@@ -1077,7 +1077,10 @@
         var initial = Array.from(brand)[0].toUpperCase();
         return '<div class="brand-list-entry"><button type="button" class="brand-list-summary" data-brand-toggle="' +
           Utils.escapeHtml(brand) + '" aria-expanded="' + String(open) + '">' +
-          '<span class="brand-avatar" data-tone="' + brandTone(brand) + '" aria-hidden="true">' + Utils.escapeHtml(initial) + '</span>' +
+          '<svg class="brand-avatar" data-tone="' + brandTone(brand) + '" aria-hidden="true" viewBox="0 0 36 36" width="34" height="34">' +
+          '<path d="M3 15 L5 3 L14 10 H22 L31 3 L33 15 Q40 34 18 34 Q-4 34 3 15Z" fill="color-mix(in srgb, var(--brand-avatar-color) 16%, var(--card-bg))"/>' +
+          '<text x="18" y="25" font-size="15" font-weight="600" text-anchor="middle" fill="var(--brand-avatar-color)">' +
+          Utils.escapeHtml(initial) + '</text></svg>' +
           '<span class="brand-list-info"><span class="brand-list-name">' + Utils.escapeHtml(brand) + '</span>' +
           '<span class="brand-list-stock">在库 ' + Utils.formatQuantity(group.activeSkus, '款') + '</span></span>' +
           '<span class="brand-list-value"><span class="brand-list-spend" title="' + Utils.escapeHtml(primaryText) + '">' +

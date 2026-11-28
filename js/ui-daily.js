@@ -17,6 +17,11 @@
   var esc = Utils.escapeHtml;
   var quantity = Utils.formatQuantity;
   var bell = '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8m-8 12a2 2 0 0 0 4 0"/></svg>';
+  // Fixed ear viewports keep their shape as the label and oval widen.
+  var amountSilhouette = '<svg class="daily-amount-silhouette" aria-hidden="true" focusable="false" width="100%" height="30" xmlns="http://www.w3.org/2000/svg">' +
+    '<ellipse cx="50%" cy="17" rx="50%" ry="13"/>' +
+    '<svg x="0" width="16" height="30" viewBox="0 0 16 30" overflow="visible"><path d="M5 13L3 3Q2.6 .7 4.8 2L14 9Z"/></svg>' +
+    '<svg x="100%" width="16" height="30" viewBox="0 0 16 30" overflow="visible"><path d="M-5 13L-3 3Q-2.6 .7-4.8 2L-14 9Z"/></svg></svg>';
 
   var MED_REMINDER_WINDOW_DAYS = 7;
   var reminderIntervals = { 30: '1个月后', 60: '2个月后', 90: '3个月后', 180: '半年后', 365: '1年后' };
@@ -111,17 +116,14 @@
         '"><span>' + checkIcon + '记录</span></button></div>';
     }
 
-    if (due.length === 1) { box.innerHTML = renderEntry(due[0]); return; }
     var first = due[0];
-    var more = [];
-    if (overdue > 1) more.push('另 ' + (overdue - 1) + ' 项已过期');
-    if (due.length - Math.max(1, overdue)) more.push('另 ' + (due.length - Math.max(1, overdue)) + ' 项临近计划日');
-    var summary = [knownBrand(first.product), first.product.name].filter(Boolean).join(' ') +
-      ' · ' + reminderStatus(first.days) + (more.length ? '，' + more.join('，') : '');
+    var summary = due.map(function (entry) {
+      return entry.product.name + ' ' + (entry.days > 0 ? entry.days + '天后' : reminderStatus(entry.days));
+    }).join(' · ');
     box.innerHTML = '<details class="med-reminder-group" data-reminder-tone="' + reminderTone(first.days) +
-      '"' + (wasExpanded ? ' open' : '') + '><summary class="med-reminder-card"><span class="med-reminder-icon">' +
-      stethoscope + '</span><div class="med-reminder-copy"><strong>' + due.length + ' 项' + (dueNursing.length === due.length ? '护理' : dueNursing.length ? '待办' : '用药') + '提醒</strong><p title="' +
-      esc(summary) + '">' + esc(summary) + '</p></div><span class="med-reminder-action"><span>查看</span></span></summary>' +
+      '"' + (wasExpanded ? ' open' : '') + '><summary class="daily-care-reminder-summary"><span class="med-reminder-icon">' +
+      bell + '</span><div class="med-reminder-copy"><strong>' + due.length + ' 项' + (dueNursing.length === due.length ? '护理' : dueNursing.length ? '待办' : '用药') + '提醒</strong><p title="' +
+      esc(summary) + '">' + esc(summary) + '</p></div><span class="daily-care-reminder-arrow" aria-hidden="true"></span></summary>' +
       '<div class="med-reminder-list">' + due.map(renderEntry).join('') + '</div></details>';
   };
 
@@ -170,8 +172,14 @@
       var date = Utils.shiftDaysFromDate(first, index);
       var count = (logsByDate.get(date) || []).length;
       var label = dateLabel(date) + '，' + quantity(count, '条记录');
+      var background = date === selected
+        ? '<path d="M32 77C46 83 48 65 43 55" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round"/>' +
+          '<path d="M7 25L6 7Q6 3 10 6L18 15Q22 13 26 15L34 6Q38 3 38 8L37 25Q43 35 35 44Q43 57 43 68Q44 82 30 82H14Q0 82 1 68Q1 57 9 44Q1 35 7 25Z" fill="currentColor"/>' +
+          '<path d="M9 10L10 20L15 16ZM35 10L34 20L29 16Z" fill="#E9BBA5"/>'
+        : '<rect x="-1.3" y="19" width="46.6" height="63" rx="23.3" fill="#FFFAF3" stroke="#F0E2D3"/>';
       return '<button type="button" data-daily-date="' + date + '" aria-label="' + esc(label) + '"' +
-        (date === selected ? ' aria-current="date"' : '') + '><span>' + Utils.getWeekdayName(date).slice(-1) + '</span><strong>' +
+        (date === selected ? ' aria-current="date"' : '') + '><svg class="daily-date-background" aria-hidden="true" viewBox="0 0 48 88" preserveAspectRatio="xMinYMid meet" xmlns="http://www.w3.org/2000/svg">' +
+        background + '</svg><span>' + Utils.getWeekdayName(date).slice(-1) + '</span><strong>' +
         Number(date.slice(-2)) + '</strong><i class="' + (count ? 'has-record' : '') + '" aria-hidden="true"></i></button>';
     }).join('');
   }
@@ -369,26 +377,30 @@
       '<img class="daily-record-thumb" src="' + esc(MP.getItemCoverSrc(Domain.resolveLogProduct(log, true))) + '" alt="" loading="lazy">';
     var nameText = nursing ? nursingProject : product.name;
     var name = '<p class="daily-card-title daily-record-name" title="' + esc([nameText, log.note].filter(Boolean).join(' · ')) + '">' +
-      esc(nameText) + '</p>';
+      (nursing ? thumb : '') + esc(nameText) + '</p>';
     var slot = Utils.mealSlotOptions().find(function (option) { return option.id === Utils.normalizeMealSlot(log.mealSlot); });
     var type = recordType(log);
     var metaLabel = type === 'food' ? (slot?.label || '其他') : recordTypes[type][0];
     var metaIcon = type === 'food' ? (slot?.icon || 'utensils') : (type === 'medication' ? 'stethoscope' : icon);
     var medicationOutcome = type === 'medication'
-      ? '<span class="daily-medication-outcome">' + Utils.formatMedicationOutcome(log.medicationOutcome || '') + '</span>'
+      ? '<span class="daily-medication-outcome">' + Utils.formatMedicationOutcome(log.medicationOutcome || '', product.category) + '</span>'
       : '';
     var reminder = nursing ? nursingDetailReminder(log) : detailReminder(log, careInfo(log, product), Utils.getTodayStr());
-    var copy = nursing ? name : '<p class="daily-support daily-record-meta">' + Utils.uiIcon(metaIcon, 14) +
-      '<span>' + esc([metaLabel, brand].filter(Boolean).join(' · ')) + '</span>' + medicationOutcome + '</p>' + name;
+    var copy = name + (nursing ? '' : '<p class="daily-support daily-record-meta">' + Utils.uiIcon(metaIcon, 14) +
+      '<span>' + esc([metaLabel, brand].filter(Boolean).join(' · ')) + medicationOutcome + '</span></p>');
     copy += reminder;
     var amountText = nursing ? (String(log.amount || '').trim() || '1次') : row.amount.primary;
-    var amount = '<div class="daily-record-amount"><strong>' + esc(amountText) +
+    var amountParts = /^((?:约)?(?:\d[\d,]*(?:\.\d+)?(?:\/\d+)?|半))(\s*[a-zA-Z\u4e00-\u9fff].*)$/.exec(amountText);
+    var amountLabel = amountParts ? esc(amountParts[1]) + '<span class="daily-record-unit">' + esc(amountParts[2]) + '</span>' : esc(amountText);
+    var amount = '<div class="daily-record-amount">' + amountSilhouette + '<strong>' + amountLabel +
       (row.amount.secondary ? '<span class="daily-record-conversion">' + esc(row.amount.secondary) + '</span>' : '') + '</strong></div>';
     var id = esc(log.id);
-    return '<li class="daily-record' + (nursing ? ' daily-record--nursing' : '') + '">' + thumb +
+    return '<li class="daily-record' + (nursing ? ' daily-record--nursing' : '') + '">' +
+      '<span class="daily-record-timeline" aria-hidden="true">' + Utils.uiIcon('paw-print', 14) + '</span>' +
+      '<div class="daily-record-content">' + (nursing ? '' : thumb) +
       '<div class="daily-record-copy">' + copy + '</div>' + amount +
       '<details class="daily-record-menu"><summary class="daily-record-more" aria-label="更多操作">' + Utils.uiIcon('more-vertical', 20) + '</summary><div class="daily-record-menu-items">' +
-      '<button type="button" data-edit-log="' + id + '">编辑</button><button type="button" data-del-log="' + id + '">删除</button></div></details></li>';
+      '<button type="button" data-edit-log="' + id + '">编辑</button><button type="button" data-del-log="' + id + '">删除</button></div></details></div></li>';
   }
 
   function nursingDetailReminder(log) {
@@ -417,7 +429,7 @@
       var product = Domain.resolveLogProduct(log);
       var amount = type === 'medication' ? displayAmount(log).primary : log.amount;
       var name = type === 'nursing' ? Domain.nursingLabel(log) : product.name;
-      var outcome = type === 'medication' ? MP.getMedicationOutcomeInfo(log.medicationOutcome || '') : null;
+      var outcome = type === 'medication' ? MP.getMedicationOutcomeInfo(log.medicationOutcome || '', product.category) : null;
       var text = type === 'medication'
         ? [knownBrand(product), name, amount, outcome && outcome.emoji + ' ' + outcome.label].filter(Boolean).join(' ')
         : name;
@@ -514,7 +526,7 @@
     el('dailyHistory').classList.toggle('hidden-view', !showingHistory);
     if (showingHistory) { renderHistory(logs, today); return; }
     UI.syncDailyWeek(selected);
-    el('dailyDateLabel').textContent = dateLabel(selected) + (selected === today ? ' · 今天' : '');
+    el('dailyDateLabel').textContent = dateLabel(selected);
     renderWeek(logs, selected, today);
     renderQuickFeed(MP.state.items);
     var rows = (logs.get(selected) || []).slice().reverse().map(function (log) { return { log: log, amount: displayAmount(log) }; });

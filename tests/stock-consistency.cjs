@@ -1864,8 +1864,13 @@ async function run() {
   assert.equal(unopenedCard.querySelector('.detail-card-open-stock'), null);
   assert.equal(unopenedCard.querySelector('.cat-stock-column--stock').getAttribute('aria-label'), '在库 2杯');
   assert.equal(unopenedCard.querySelector('.cat-stock-column--used').getAttribute('aria-label'), '已用 2杯');
+  assert.deepEqual(Array.from(unopenedCard.querySelectorAll('.cat-stock-label'), label => label.textContent),
+    ['在库 2', '开封 0', '已用 2']);
+  assert.equal(unopenedCard.querySelector('.cat-stock-label small'), null);
   assert.equal(card(multiCardItem.id).querySelector('.cat-stock-column--opened').getAttribute('aria-label'), '开封 2杯');
   assert.equal(card(sharedMixed.id).querySelector('.cat-stock-column--opened').getAttribute('aria-label'), '开封 1盒');
+  assert.deepEqual(Array.from(card(sharedMixed.id).querySelectorAll('.cat-stock-label small'), unit => unit.textContent),
+    [sharedMixed.unit, '盒', sharedMixed.unit]);
   assert.ok(unopenedCard.querySelector('.cat-stock-column--opened').classList.contains('is-zero'));
   assert.ok(Array.from(activeCard.querySelectorAll('.cat-stock-icon')).every(svg => svg.getAttribute('aria-hidden') === 'true'));
   const checkOpenedStock = (item, expected) => {
@@ -2089,7 +2094,7 @@ async function run() {
   mixedRating.flavors[1].palatability = 'meh';
   const medicationRating = make('medication-rating', 1, '粒', { category: 'med', palatability: 'ok' });
   reset(mixedRating, medicationRating);
-  for (const [id, emoji, label] of [['mix', '😍😣', '鸡：超爱吃；鱼：不爱吃'], ['medication-rating', '🥹', '需哄喂']]) {
+  for (const [id, emoji, label] of [['mix', '😍😣', '鸡：超爱吃；鱼：不爱吃'], ['medication-rating', '🥺', '需哄喂']]) {
     const row = w.document.querySelector('.compact-stock-card[data-id="' + id + '"]');
     assert.ok(!row.textContent.includes(emoji));
     const detail = w.document.createElement('div');
@@ -2249,7 +2254,10 @@ async function run() {
   assert.match(card(catUnknown.id).querySelector('.cat-stock-column--opened').textContent, /—/);
   state.items = [catBatchA, catUnknown];
   ui.renderPantryList();
-  assert.equal(stockFace(catBatchA.id).querySelectorAll('circle').length, 3);
+  assert.equal(stockFace(catBatchA.id).querySelectorAll('circle').length, 2);
+  const lowMouth = stockFace(catBatchA.id).querySelector('.cat-stock-expression ellipse');
+  assert.deepEqual(['cx', 'cy', 'rx', 'ry', 'stroke'].map(attribute => lowMouth.getAttribute(attribute)),
+    ['16', '17.5', '1.2', '1.7', 'none']);
 
   const archived = make('archive-balance', 0, '杯', { name: '同款测试', consumedCount: 2 });
   reset(archived,
@@ -2312,7 +2320,8 @@ async function run() {
   const lowStock = Array.from(w.document.querySelectorAll('.archive-card')).find(node => node.textContent.includes('低库存'));
   const weightStock = Array.from(w.document.querySelectorAll('.archive-card')).find(node => node.textContent.includes('重量库存'));
   assert.equal(lowStock.querySelector('.archive-live-stock').textContent, '同款在库 1杯');
-  assert.equal(lowStock.querySelectorAll('.cat-stock-expression circle').length, 3);
+  assert.equal(lowStock.querySelectorAll('.cat-stock-expression circle').length, 2);
+  assert.equal(lowStock.querySelector('.cat-stock-expression ellipse').outerHTML, lowMouth.outerHTML);
   assert.equal(weightStock.querySelector('.archive-live-stock').textContent, '同款在库 1克');
   assert.equal(weightStock.querySelectorAll('.cat-stock-expression circle').length, 0);
 
@@ -2889,6 +2898,13 @@ async function run() {
   brandScope('all');
   assert.equal(el('brandStatsList').querySelectorAll('.brand-list-entry').length, 2);
   const brandEntry = el('brandStatsList').querySelector('.brand-list-summary');
+  for (const entry of el('brandStatsList').querySelectorAll('.brand-list-summary')) {
+    const avatar = entry.querySelector('svg.brand-avatar');
+    assert.equal(avatar.querySelector('path').getAttribute('d'),
+      'M3 15 L5 3 L14 10 H22 L31 3 L33 15 Q40 34 18 34 Q-4 34 3 15Z');
+    assert.equal(avatar.children.length, 2);
+    assert.equal(avatar.querySelector('text').textContent, Array.from(entry.dataset.brandToggle)[0].toUpperCase());
+  }
   assert.equal(brandEntry.getAttribute('aria-expanded'), 'false');
   assert.ok(brandEntry.nextElementSibling.hasAttribute('inert'));
   brandEntry.click();
@@ -3684,7 +3700,25 @@ async function run() {
   assert.equal(el('dailyWeekDays').lastElementChild.getAttribute('aria-current'), 'date');
   assert.ok(el('dailyWeekDays').lastElementChild.querySelector('.has-record'));
   assert.ok(el('dailyNextWeek').disabled);
-  assert.match(el('dailyDateLabel').textContent, /月.*日 周. · 今天/);
+  assert.match(el('dailyDateLabel').textContent, /月.*日 周.$/);
+  assert.ok(el('dailyDateLabel').closest('.daily-calendar-card'));
+  assert.ok(el('openQuickFeedBtn').closest('.daily-calendar-card'));
+  assert.equal(el('dailyMedReminders').previousElementSibling, el('unbackedBanner'));
+  assert.ok(el('unbackedBanner').previousElementSibling.classList.contains('daily-calendar-card'));
+  assert.equal(el('dailyMedReminders').nextElementSibling.id, 'dailyQuickFeedBox');
+  const selectedDay = el('dailyWeekDays').querySelector('[aria-current="date"]');
+  assert.equal(selectedDay.querySelector('.daily-date-background').getAttribute('viewBox'), '0 0 48 88');
+  assert.equal(selectedDay.querySelector('.daily-date-background path:nth-child(2)').getAttribute('d'),
+    'M7 25L6 7Q6 3 10 6L18 15Q22 13 26 15L34 6Q38 3 38 8L37 25Q43 35 35 44Q43 57 43 68Q44 82 30 82H14Q0 82 1 68Q1 57 9 44Q1 35 7 25Z');
+  const unrecordedDate = utils.shiftDaysFromToday(-1);
+  state.logs = state.logs.filter(log => log.date !== unrecordedDate);
+  ui.renderDailyView();
+  assert.equal(el('dailyWeekDays').querySelector('[data-daily-date="' + unrecordedDate + '"] .has-record'), null);
+  el('dailyWeekDays').querySelector('[data-daily-date="' + unrecordedDate + '"]').click();
+  assert.ok(el('dailyWeekDays').querySelector('[data-daily-date="' + today + '"] .daily-date-background rect'));
+  assert.ok(el('dailyWeekDays').querySelector('[aria-current="date"] .daily-date-background path'));
+  state.logs.push(log('daily-care-yesterday', { date: yesterday, category: 'supp', name: '营养品', amount: '1支' }));
+  el('dailyWeekDays').querySelector('[data-daily-date="' + today + '"]').click();
   assert.equal(el('recentSevenDaysList'), null);
   assert.equal(el('dailyModeSwitch'), null);
   assert.deepEqual(Array.from(el('dailyTotals').querySelectorAll('[data-consumed-grams]'), node => node.textContent), ['41', '0克', '21']);
@@ -3696,11 +3730,18 @@ async function run() {
   assert.match(el('dailyFeedTimeline').textContent, /1\/4罐约21克/);
   assert.deepEqual(Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-card-title'), node => node.textContent),
     ['上午猫粮', '午后猫粮', '零食', '鸡肉湿粮', '外驱']);
+  const detailRows = Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-record'));
+  assert.ok(detailRows.every(row => row.querySelector('.daily-record-timeline').getAttribute('aria-hidden') === 'true'));
+  assert.ok(detailRows.every(row => row.querySelector('.daily-record-copy').firstElementChild.classList.contains('daily-record-name')));
+  assert.equal(detailRows[0].querySelector('.daily-record-amount strong').textContent, '19克');
+  assert.equal(detailRows[0].querySelector('.daily-record-unit').textContent, '克');
+  assert.equal(detailRows[3].querySelector('.daily-record-amount strong').textContent, '1/4罐约21克');
+  assert.equal(detailRows[3].querySelector('.daily-record-unit').textContent, '罐');
   assert.equal(el('copyPrevDayLogsBtn'), null);
   assert.equal(el('dailyFeedTimeline').querySelector('.daily-record-group'), null);
   assert.match(el('dailyFeedTimeline').querySelector('.daily-reminder').textContent, /下次用药/);
   assert.deepEqual(Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-record-meta'), node => node.textContent),
-    ['中午', '中午', '晚上', '零食加餐 · 测试牌', '用药 · 大宠爱✅顺利']);
+    ['中午', '中午', '晚上', '零食加餐 · 测试牌', '用药 · 大宠爱😊顺利']);
   assert.equal(el('dailyFeedTimeline').querySelectorAll('.daily-record-meta use')[2].getAttribute('href'), '#ui-utensils');
   el('dailyPrevWeek').click();
   assert.ok(!el('dailyPastWeek').classList.contains('hidden-view'));
@@ -3724,7 +3765,7 @@ async function run() {
   assert.deepEqual(scrolled.at(-1), [0, 240]);
   el('dailyHistoryFilters').querySelector('[data-daily-history-filter="medication"]').click();
   assert.equal(el('dailyHistoryList').querySelectorAll('[data-daily-history-date]').length, 1);
-  assert.match(el('dailyHistoryList').textContent, /大宠爱 外驱 1支 ✅ 顺利/);
+  assert.match(el('dailyHistoryList').textContent, /大宠爱 外驱 1支 😊 顺利/);
   assert.equal(el('dailyHistoryList').querySelector('.daily-history-counts > :last-child').textContent, '用药 1次');
   el('dailyHistoryFilters').querySelector('[data-daily-history-filter="nursing"]').click();
   assert.equal(el('dailyHistoryList').textContent, '没有护理记录');
@@ -3769,6 +3810,8 @@ async function run() {
   ui.switchTab('daily');
   ui.renderAll();
   assert.equal(el('dailyMedReminders').querySelectorAll('.med-reminder-card').length, 1);
+  assert.ok(!el('dailyMedReminders').querySelector('details').open);
+  assert.equal(el('dailyMedReminders').querySelector('summary .med-reminder-copy p').textContent, '外驱 7天后');
   assert.match(el('dailyMedReminders').textContent, /大宠爱 外驱还有 7 天/);
   assert.ok(el('dailyMedReminders').querySelector('[data-reminder-tone="warning"]'));
   assert.ok(el('pantryOverdueMedReminder').classList.contains('hidden-view'));
@@ -3793,7 +3836,7 @@ async function run() {
   assert.equal(state.logs[0].subtype, '外驱');
   assert.equal(state.logs[0].nextDueDate, utils.shiftDaysFromToday(30));
   assert.ok(!el('dailyMedReminders').querySelector('[data-record-reminder="upcoming-reminder"]'));
-  assert.match(el('dailyFeedTimeline').textContent, /用药 · 大宠爱➖未记录外驱/);
+  assert.match(el('dailyFeedTimeline').textContent, /外驱用药 · 大宠爱➖未记录/);
   assert.match(el('dailyFeedTimeline').textContent, /下次驱虫/);
   el('dailyMedReminders').querySelector('[data-record-reminder="other-reminder"]').click();
   assert.equal(el('feedItemId').value, '');
@@ -3812,11 +3855,28 @@ async function run() {
     log('legacy-completed', { category: 'med', name: '旧药品', nextDueDate: yesterday, reminderDone: true })];
   ui.renderAll();
   assert.ok(el('dailyMedReminders').classList.contains('hidden-view'));
+  state.logs = [
+    log('nursing-groom', { date: yesterday, mealSlot: 'care', category: 'med', careType: 'nursing',
+      careProjects: ['梳毛'], nextDueDate: utils.shiftDaysFromToday(3) }),
+    log('nursing-teeth', { date: yesterday, mealSlot: 'care', category: 'med', careType: 'nursing',
+      careProjects: ['刷牙'], nextDueDate: utils.shiftDaysFromToday(4) })
+  ];
+  ui.renderMedReminderBanner();
+  assert.equal(el('dailyMedReminders').querySelector('summary .med-reminder-copy strong').textContent, '2 项护理提醒');
+  assert.equal(el('dailyMedReminders').querySelector('summary .med-reminder-copy p').textContent, '梳毛 3天后 · 刷牙 4天后');
+  assert.ok(!el('dailyMedReminders').querySelector('details').open);
+  el('dailyMedReminders').querySelector('summary').click();
+  ui.renderMedReminderBanner();
+  assert.ok(el('dailyMedReminders').querySelector('details').open);
+  el('dailyMedReminders').querySelector('[data-record-reminder="nursing-groom"]').click();
+  assert.equal(el('feedForm').dataset.careType, 'nursing');
+  assert.ok(el('feedForm').querySelector('[data-nursing-project][value="梳毛"]').checked);
+  ui.closeFeedModal();
   const careBatch = make('care-tablet', 1, '片', { category: 'med' });
   const medicineBadge = w.MeowPantry.getPalatabilityBadgeInfo({ category: 'med', palatability: 'love' });
   assert.equal(medicineBadge.label, '顺利');
-  assert.equal(medicineBadge.emoji, '✅');
-  assert.match(utils.formatPalatabilityBadge({ category: 'med' }, medicineBadge), /✅.*顺利/);
+  assert.equal(medicineBadge.emoji, '😊');
+  assert.match(utils.formatPalatabilityBadge({ category: 'med' }, medicineBadge), /😊.*顺利/);
   assert.doesNotMatch(utils.formatPalatabilityBadge({ category: 'med' }, medicineBadge), /😍|顺利无异常/);
   reset(careBatch);
   ui.openFeedModal(careBatch.id, today);
@@ -3831,7 +3891,7 @@ async function run() {
   assert.ok(el('feedDeductStock').checked);
   assert.equal(el('feedMedicationOutcome').value, '');
   assert.deepEqual(Array.from(el('feedMedicationOutcomeChoices').children, button => button.textContent),
-    ['✅顺利', '🥹需哄喂', '🙅抗拒', '🤮吐了']);
+    ['😊顺利', '🥺需哄喂', '😣抗拒', '🤮吐了']);
   const medicationChoice = el('feedMedicationOutcomeChoices').querySelector('[data-outcome="smooth"]');
   assert.ok(Array.from(el('feedMedicationOutcomeChoices').children).every(button => button.getAttribute('aria-pressed') === 'false'));
   medicationChoice.click();
@@ -3919,9 +3979,13 @@ async function run() {
   assert.match(el('feedStockManualChoices').textContent, /记录未入库营养品.*填写名称、用量 · 不扣库存/);
   assert.ok(el('medNextReminderBox').classList.contains('hidden-view'));
   assert.ok(!el('feedMedicationOutcomeField').classList.contains('hidden-view'));
+  assert.deepEqual(Array.from(el('feedMedicationOutcomeChoices').children, button => button.textContent),
+    ['✅顺利', '🥹需哄喂', '🙅抗拒', '🤮吐了']);
   const visiblePortions = () => Array.from(el('feedPortionChips').querySelectorAll('button:not(.hidden-view)'), button => button.textContent.trim());
   assert.deepEqual(visiblePortions(), ['1份', '2份']);
   el('feedCareTypeGroup').querySelector('[data-feed-care-type="medication"]').click();
+  assert.deepEqual(Array.from(el('feedMedicationOutcomeChoices').children, button => button.textContent),
+    ['😊顺利', '🥺需哄喂', '😣抗拒', '🤮吐了']);
   assert.equal(el('feedAmountError').textContent, '请填写用量');
   assert.equal(el('feedNextReminderDays').value, '0');
   el('feedCareTypeGroup').querySelector('[data-feed-care-type="supplement"]').click();
@@ -3963,6 +4027,8 @@ async function run() {
   assert.equal(state.logs[0].medicationOutcome, 'smooth');
   assert.equal(state.logs[0].nextDueDate, '');
   assert.equal(state.logs[0].deductedFrac, 0.05);
+  ui.renderDailyView();
+  assert.equal(el('dailyFeedTimeline').querySelector('.daily-medication-outcome').textContent, '✅顺利');
   ui.openEditFeedModal(state.logs[0].id);
   assert.match(el('feedModalTitle').textContent, /编辑营养品记录/);
   assert.ok(el('medNextReminderBox').classList.contains('hidden-view'));
@@ -4078,6 +4144,23 @@ async function run() {
   assert.equal(state.activeTab, 'pantry');
   assert.equal(state.catFilter, categoryJump.dataset.jumpCat);
   ui.switchTab('settings');
+  const backupBannerNode = el('unbackedBanner');
+  const quickBackupButtonNode = el('quickBackupNowBtn');
+  const assertBackupBannerPlacement = () => {
+    for (const tab of ['pantry', 'daily', 'stats', 'settings']) {
+      const wasHidden = backupBannerNode.classList.contains('hidden-view');
+      ui.switchTab(tab);
+      const host = el('view' + (tab === 'settings' ? 'Pantry' : tab[0].toUpperCase() + tab.slice(1)));
+      assert.equal(backupBannerNode.previousElementSibling, host.querySelector('.page-hero-card'));
+      assert.equal(el('unbackedBanner'), backupBannerNode);
+      assert.equal(el('quickBackupNowBtn'), quickBackupButtonNode);
+      assert.equal(w.document.querySelectorAll('#unbackedBanner').length, 1);
+      assert.equal(backupBannerNode.classList.contains('hidden-view'), wasHidden);
+      if (tab === 'daily') assert.equal(backupBannerNode.nextElementSibling, el('dailyMedReminders'));
+      if (tab === 'stats') assert.ok(backupBannerNode.nextElementSibling.classList.contains('feeding-tabs'));
+      if (tab === 'settings') assert.ok(backupBannerNode.closest('.hidden-view'));
+    }
+  };
   state.settings.unsavedChangesCount = 0;
   state.settings.lastBackupDate = '';
   state.settings.lastJsonExportAt = '';
@@ -4085,6 +4168,7 @@ async function run() {
   assert.ok(el('backupNoticeDot').classList.contains('hidden-view'));
   assert.equal(el('backupStatusTitle').textContent, '尚无备份');
   assert.equal(el('backupStatusTime').textContent, '尚未备份过');
+  assertBackupBannerPlacement();
   state.settings.unsavedChangesCount = 101;
   ui.renderSettingsView();
   assert.equal(el('backupNoticeDot').textContent, '');
@@ -4093,6 +4177,7 @@ async function run() {
   assert.equal(w.document.querySelectorAll('#backupStatusCard .backup-status-help').length, 1);
   assert.equal(el('backupStatusTitle').textContent, '101 次保存未备份');
   assert.equal(el('unbackedBannerText').textContent, '101 次本地保存尚未备份');
+  assertBackupBannerPlacement();
   state.settings.lastBackupDate = '2024-01-02';
   ui.renderSettingsView();
   assert.equal(el('backupStatusTime').textContent, '上次 2024/01/02');
@@ -4435,7 +4520,7 @@ async function run() {
   assert.equal(supplyCard.querySelector('.btn-feed').textContent, '记用完');
   assert.ok(supplyCard.querySelector('.btn-feed').classList.contains('inventory-primary-action'));
   assert.equal(supplyCard.querySelector('.btn-feed use').getAttribute('href'), '#feed-paw');
-  assert.match(supplyCard.textContent, /在库 2包开封 1/);
+  assert.match(supplyCard.textContent, /在库 2开封 1/);
   assert.ok(supplyCard.querySelector('.detail-card-photo img'));
   assert.match(supplyCard.querySelector('.supply-detail-identity').textContent, /日用品·喵洁/);
   assert.equal(supplyCard.querySelector('.supply-detail-identity b').getAttribute('title'), '喵洁');
@@ -4470,7 +4555,7 @@ async function run() {
   assert.ok(cleanerUsage.querySelector('[data-action="item-history"]'));
   cleanerUsage.querySelector('[data-action="card-menu"]').click();
   assert.equal(cleanerUsage.querySelector('[data-action="toggle-open"]').textContent, '开封');
-  assert.match(cleanerUsage.textContent, /在库 1瓶/);
+  assert.match(cleanerUsage.querySelector('.cat-stock-column--stock').textContent, /^在库 1$/);
   state.pantryDisplayMode = 'compact';
   ui.renderPantryList();
   const compactSupplyRows = Array.from(el('pantryList').querySelectorAll('.compact-stock-card'));
@@ -4575,7 +4660,7 @@ async function run() {
   ui.renderAll();
   let batchRows = Array.from(el('pantryList').querySelectorAll('.supply-detail-card'));
   assert.deepEqual(batchRows.map(row => row.dataset.id), ['supply-batch-a']);
-  assert.match(batchRows[0].textContent, /旧柜.*CODE-A.*在库 1包/);
+  assert.match(batchRows[0].textContent, /旧柜.*CODE-A.*在库 1/);
   assert.doesNotMatch(batchRows[0].textContent, /新柜|在库 3包/);
   assert.match(el('filterResultCountText').textContent, /1批商品/);
   state.statusFilter = 'in_stock';
@@ -5136,10 +5221,13 @@ async function run() {
   assert.equal(el('palGroupSwitch').querySelector('[data-pal-group="med"] [data-pal-group-count]').textContent, '1');
   assert.deepEqual(Array.from(el('palTierTabBar').querySelectorAll('[data-tier-label]'), label => label.textContent),
     ['顺利', '需哄喂', '抗拒', '吐了']);
+  assert.deepEqual(Array.from(el('palTierTabBar').querySelectorAll('[data-tier-emoji]'), emoji => emoji.textContent),
+    ['😊', '🥺', '😣', '🤮']);
   assert.equal(el('palTierTabBar').querySelector('[data-tier-tab="love"] [data-tier-count]').textContent, '1');
   assert.equal(el('palTierCardsList').children.length, 1);
   assert.match(el('palTierCardsList').textContent, /外驱.*大宠爱/);
   assert.equal(el('palTierCardsList').querySelector('.palatability-label').getAttribute('aria-label'), '顺利');
+  assert.equal(el('palTierCardsList').querySelector('.palatability-label').textContent, '😊');
   el('palGroupSwitch').querySelector('[data-pal-group="supp"]').click();
   assert.equal(el('palTierTabBar').querySelector('[data-tier-tab="love"] [data-tier-label]').textContent, '主动爱吃');
   assert.match(el('palTierCardsList').textContent, /还没有营养品评价记录/);

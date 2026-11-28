@@ -67,8 +67,8 @@
     return icon + ' ' + Utils.escapeHtml(badge.label);
   };
 
-  Utils.formatMedicationOutcome = function (value) {
-    var info = MP.getMedicationOutcomeInfo(value || '');
+  Utils.formatMedicationOutcome = function (value, category) {
+    var info = MP.getMedicationOutcomeInfo(value || '', category);
     return '<span class="medication-outcome-emoji" aria-hidden="true">' + Utils.escapeHtml(info.emoji) + '</span>' +
       '<span>' + Utils.escapeHtml(info.label) + '</span>';
   };

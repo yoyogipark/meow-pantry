@@ -90,14 +90,15 @@
 
   function catStockIcon(expression) {
     var eyes = expression === 'low'
-      ? '<circle cx="10.5" cy="12.5" r="1.25" fill="currentColor"/><circle cx="21.5" cy="12.5" r="1.25" fill="currentColor"/><circle cx="16" cy="16.5" r="1.1" fill="currentColor"/>'
+      ? '<circle cx="10.5" cy="12.5" r="1.25" fill="currentColor"/><circle cx="21.5" cy="12.5" r="1.25" fill="currentColor"/><ellipse cx="16" cy="17.5" rx="1.2" ry="1.7" fill="currentColor" stroke="none"/>'
       : expression === 'empty'
         ? '<path d="M8.5 13l3-1.5 2 1.5m5 0 2-1.5 3 1.5M13.5 17q2.5-2 5 0"/>'
         : expression === 'closed'
           ? '<path d="M8.5 12.5q2 2 4 0m7 0q2 2 4 0m-9.5 4q2 1.5 4 0"/>'
           : '<path d="M8.5 13q2-3 4 0m7 0q2-3 4 0m-9.5 3q2 2 4 0"/>';
     return '<svg class="cat-stock-icon" aria-hidden="true" viewBox="0 0 32 24" width="32" height="24">' +
-      '<path class="cat-stock-face" d="M4 3l6 3.5a18 18 0 0 1 12 0L28 3l2 12c.5 5-5 8-14 8S1.5 20 2 15z"/>' +
+      '<path class="cat-stock-face" d="M3 1l7 4.5h12L29 1l2 14c.5 5-5 8-15 8S.5 20 1 15z"/>' +
+      '<g fill="#EBC0B3" opacity=".8"><ellipse cx="6" cy="17" rx="2.3" ry="1.1"/><ellipse cx="26" cy="17" rx="2.3" ry="1.1"/></g>' +
       '<g class="cat-stock-expression" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">' +
       eyes + '</g></svg>';
   }
@@ -113,13 +114,14 @@
 
   function catStockBar(quantity, unit, opened, used, productQuantity) {
     var face = productQuantity <= 0 ? 'empty' : productQuantity <= 1 ? 'low' : 'full';
+    var showUnits = opened.unit !== unit;
     function column(kind, label, count, countUnit, expression) {
       var formatted = count === null ? '—' : Utils.formatNumber(count);
       var spoken = count === null ? label + '数量未确认' : label + ' ' + Utils.formatQuantity(count, countUnit);
       return '<span class="cat-stock-column cat-stock-column--' + kind + (count === 0 ? ' is-zero' : '') +
         '" role="group" aria-label="' + Utils.escapeHtml(spoken) + '">' + catStockIcon(expression) +
         '<span class="cat-stock-label" aria-hidden="true">' + label + ' <strong>' + Utils.escapeHtml(formatted) +
-        '</strong>' + (count === null ? '' : '<small>' + Utils.escapeHtml(countUnit) + '</small>') + '</span></span>';
+        '</strong>' + (count === null || !showUnits ? '' : '<small>' + Utils.escapeHtml(countUnit) + '</small>') + '</span></span>';
     }
     return '<div class="cat-stock-bar">' + column('stock', '在库', quantity, unit, face) +
       column('opened', '开封', opened.count, opened.unit, 'smile') +

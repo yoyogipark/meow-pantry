@@ -13,11 +13,30 @@
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
-  <link rel="stylesheet" href="./css/tokens.css?v=370">
-  <link rel="stylesheet" href="./css/styles.css?v=370">
+  <link rel="stylesheet" href="./css/tokens.css?v=385">
+  <link rel="stylesheet" href="./css/styles.css?v=385">
 </head>
 <body>
   <svg class="icon-definitions" width="0" height="0" aria-hidden="true">
+    <symbol id="header-cat-face" viewBox="0 0 100 70">
+      <path d="M19 36L17 7Q17 1 24 6L43 20H61L80 5Q85 1 85 9L84 36" fill="#DBA16D"/>
+      <path d="M23 12L25 26L36 21M79 12L68 22L78 27" fill="#EDB7A3"/>
+      <ellipse cx="51" cy="44" rx="36" ry="28" fill="#DBA16D"/>
+      <ellipse cx="51" cy="54" rx="24" ry="17" fill="#F9E5CA"/>
+      <path d="M40 21L43 30M51 20V29M62 21L59 30" stroke="#B78053" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="36" cy="41" rx="4" ry="5" fill="#624936"/>
+      <ellipse cx="66" cy="41" rx="4" ry="5" fill="#624936"/>
+      <ellipse cx="27" cy="50" rx="6" ry="3" fill="#E8AA94"/>
+      <ellipse cx="75" cy="50" rx="6" ry="3" fill="#E8AA94"/>
+      <path d="M47 48Q51 45 55 48L51 52Z" fill="#AD7762"/>
+      <path d="M51 52Q46 59 42 53M51 52Q56 59 60 53" fill="none" stroke="#79583F" stroke-width="1.5" stroke-linecap="round"/>
+      <rect x="0" y="60" width="100" height="12" fill="var(--page-header-bg)"/>
+    </symbol>
+    <symbol id="header-cat-paws" viewBox="0 0 100 70">
+      <ellipse cx="29" cy="60" rx="11" ry="6" fill="#F7D9B7" stroke="#C99569"/>
+      <ellipse cx="73" cy="60" rx="11" ry="6" fill="#F7D9B7" stroke="#C99569"/>
+      <path d="M26 57V61M32 57V61M70 57V61M76 57V61" stroke="#D0A17B" stroke-width="1.3"/>
+    </symbol>
     <symbol id="feed-paw" viewBox="0 0 24 24">
       <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <ellipse cx="5" cy="10" rx="2" ry="2.6"/><ellipse cx="9.5" cy="5.8" rx="2" ry="2.7"/>
@@ -77,14 +96,6 @@
       <h1 id="headerProfileName">喵喵粮仓</h1>
     </header>
 
-    <section id="dailyMedReminders" class="hidden-view" aria-label="用药提醒"></section>
-    <div id="unbackedBanner" class="ios-card hidden-view">
-      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></svg>
-      <span id="unbackedBannerText"></span>
-      <button id="quickBackupNowBtn" type="button">导出备份</button>
-      <button id="dismissBackupBannerBtn" type="button" aria-label="稍后提醒"><span>稍后</span></button>
-    </div>
-
     <!-- Sample Data Notice Banner (Fixed duplicate class attribute) -->
     <div id="sampleBanner" class="ios-card hidden-view" style="padding:12px 14px;margin-bottom:14px;background:var(--warn-soft);border-color:var(--alert-border);">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
@@ -99,18 +110,33 @@
 
     <!-- ==================== TAB 1: 粮仓库存 (PANTRY LIST) ==================== -->
     <main id="viewPantry">
-      <header class="page-header">
-        <div class="page-header__copy">
+      <header class="page-header page-hero-card page-hero-header page-hero-header--action">
+        <div class="page-header__copy page-hero-copy">
           <h2 class="page-title">粮仓库存</h2>
           <p id="pantryStockSummary" class="daily-support"></p>
         </div>
+        <span class="page-hero-cat" aria-hidden="true">
+          <svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg">
+            <use href="#header-cat-face"/>
+            <rect x="18" y="56" width="66" height="13" rx="2" fill="#E9C69D" stroke="#C99569" stroke-width="1.3"/>
+            <path d="M18 59H84M51 59V69" fill="none" stroke="#C99569" stroke-width="1.3"/>
+            <rect x="43" y="61" width="16" height="5" rx="1.5" fill="#F9E5CA"/>
+            <use href="#header-cat-paws"/>
+          </svg>
+        </span>
         <div class="page-header__actions">
-          <button id="openAddModalBtn" type="button" class="ios-btn ios-btn-primary">
+          <button id="openAddModalBtn" type="button" class="ios-btn ios-btn-primary page-hero-action">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             <span>记囤货</span>
           </button>
         </div>
       </header>
+      <div id="unbackedBanner" class="ios-card hidden-view">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></svg>
+        <span id="unbackedBannerText"></span>
+        <button id="quickBackupNowBtn" type="button">导出备份</button>
+        <button id="dismissBackupBannerBtn" type="button" aria-label="稍后提醒"><span>稍后</span></button>
+      </div>
       <button type="button" id="pantryOverdueMedReminder" class="ios-btn-text hidden-view"></button>
       <!-- 4 Primary Status Filter Cards -->
       <section class="status-card-grid">
@@ -224,18 +250,21 @@
     <!-- ==================== TAB 2: 每日记录 (DAILY FEEDING LOG) ==================== -->
     <section id="viewDaily" class="hidden-view">
       <div id="dailyHome">
-        <header class="page-header">
-          <div class="page-header__copy">
-            <h2 class="page-title">每日记录</h2>
-            <p id="dailyDateLabel" class="daily-support"></p>
-          </div>
-          <div class="page-header__actions">
-            <button id="openQuickFeedBtn" type="button" class="btn-feed"><svg class="btn-feed__icon" width="16" height="16" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>记录</span></button>
-          </div>
-        </header>
-
         <div class="daily-stack">
-          <section class="daily-week" aria-label="选择记录日期">
+          <section class="daily-week daily-calendar-card page-hero-card" aria-label="选择记录日期">
+            <header class="daily-calendar-header page-hero-header page-hero-header--action">
+              <div class="daily-calendar-copy page-hero-copy">
+                <h2 class="page-title">每日记录</h2>
+                <p id="dailyDateLabel" class="daily-support"></p>
+              </div>
+              <span class="page-hero-cat" aria-hidden="true">
+                <svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg">
+                  <use href="#header-cat-face"/>
+                  <use href="#header-cat-paws"/>
+                </svg>
+              </span>
+              <button id="openQuickFeedBtn" type="button" class="btn-feed page-hero-action"><svg class="btn-feed__icon" width="14" height="14" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>记录</span></button>
+            </header>
             <div class="daily-week-heading">
               <button id="dailyPrevWeek" type="button" class="daily-icon-btn" aria-label="上一周"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
               <button id="dailyWeekTitle" type="button" class="daily-week-title" aria-label="查看全部历史记录">
@@ -243,14 +272,15 @@
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
               </button>
               <button id="dailyNextWeek" type="button" class="daily-icon-btn" aria-label="下一周"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+              <div id="dailyPastWeek" class="hidden-view">
+                <button id="goTodayBtn" type="button" class="ios-btn-text" aria-label="回到今天">今天</button>
+                <span id="dailyPastDate" class="hidden-view"></span>
+              </div>
             </div>
             <div id="dailyWeekDays" class="daily-week-days"></div>
-            <div id="dailyPastWeek" class="daily-heading hidden-view">
-              <button id="goTodayBtn" type="button" class="ios-btn-text">↶ 回到今天</button>
-              <span id="dailyPastDate" class="daily-support"></span>
-            </div>
           </section>
 
+          <section id="dailyMedReminders" class="hidden-view" aria-label="护理与用药提醒"></section>
           <div id="dailyQuickFeedBox"></div>
           <section id="dailyTotals" class="ios-card daily-card" aria-label="喂食合计"></section>
 
@@ -291,7 +321,19 @@
 
     <!-- ==================== TAB 3: 喂养分析 (FEEDING ANALYTICS) ==================== -->
     <section id="viewStats" class="hidden-view">
-      <header class="page-header"><div class="page-header__copy"><h2 class="page-title">喂养分析</h2></div></header>
+      <header class="page-header page-hero-card page-hero-header">
+        <div class="page-header__copy page-hero-copy"><h2 class="page-title">喂养分析</h2><p class="daily-support">消耗、到期与口味偏好</p></div>
+        <span class="page-hero-cat" aria-hidden="true">
+          <svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg">
+            <use href="#header-cat-face"/>
+            <rect x="18" y="54" width="66" height="15" rx="3" fill="#F9E5CA" stroke="#C99569" stroke-width="1.3"/>
+            <rect x="42" y="61" width="5" height="5" rx="1" fill="#DBA16D"/>
+            <rect x="49" y="57" width="5" height="9" rx="1" fill="#B78053"/>
+            <rect x="56" y="59" width="5" height="7" rx="1" fill="#E9BBA5"/>
+            <use href="#header-cat-paws"/>
+          </svg>
+        </span>
+      </header>
       <div class="feeding-tabs">
         <div id="statsSubTabSwitch" role="group" aria-label="喂养分析视图">
           <button type="button" data-stats-subtab="stock" class="active">消耗与到期</button>
@@ -447,7 +489,17 @@
 
     <!-- ==================== TAB 4: 备份设置 (SETTINGS & BACKUP) ==================== -->
     <section id="viewSettings" class="hidden-view">
-      <header class="page-header"><div class="page-header__copy"><h2 class="page-title">备份设置</h2></div></header>
+      <header class="page-header page-hero-card page-hero-header">
+        <div class="page-header__copy page-hero-copy"><h2 class="page-title">备份设置</h2><p class="daily-support">数据备份与本地存储</p></div>
+        <span class="page-hero-cat" aria-hidden="true">
+          <svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg">
+            <use href="#header-cat-face"/>
+            <path d="M51 53L63 57V62Q63 68 51 69Q39 68 39 62V57Z" fill="#F9E5CA" stroke="#C99569" stroke-width="1.3" stroke-linejoin="round"/>
+            <path d="M46 61L50 65L57 58" fill="none" stroke="#B78053" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            <use href="#header-cat-paws"/>
+          </svg>
+        </span>
+      </header>
       <div class="settings-panel">
         <section class="ios-card settings-section" aria-labelledby="settingsBackupTitle">
           <div class="settings-heading">
@@ -1273,18 +1325,18 @@
   </div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=370"></script>
-  <script src="./js/constants.js?v=370"></script>
-  <script src="./js/utils.js?v=370"></script>
-  <script src="./js/forecast.js?v=370"></script>
-  <script src="./js/domain.js?v=370"></script>
-  <script src="./js/storage.js?v=370"></script>
-  <script src="./js/stats.js?v=370"></script>
-  <script src="./js/modal.js?v=370"></script>
-  <script src="./js/ui.js?v=370"></script>
-  <script src="./js/ui-pantry.js?v=370"></script>
-  <script src="./js/ui-daily.js?v=370"></script>
-  <script src="./js/ui-settings.js?v=370"></script>
-  <script src="./js/app.js?v=370"></script>
+  <script src="./js/covers.js?v=385"></script>
+  <script src="./js/constants.js?v=385"></script>
+  <script src="./js/utils.js?v=385"></script>
+  <script src="./js/forecast.js?v=385"></script>
+  <script src="./js/domain.js?v=385"></script>
+  <script src="./js/storage.js?v=385"></script>
+  <script src="./js/stats.js?v=385"></script>
+  <script src="./js/modal.js?v=385"></script>
+  <script src="./js/ui.js?v=385"></script>
+  <script src="./js/ui-pantry.js?v=385"></script>
+  <script src="./js/ui-daily.js?v=385"></script>
+  <script src="./js/ui-settings.js?v=385"></script>
+  <script src="./js/app.js?v=385"></script>
 </body>
 </html>

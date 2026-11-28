@@ -172,9 +172,9 @@
 
   MP.MEDICATION_OUTCOMES = {
     '':        { label: '未记录', emoji: '➖' },
-    smooth:    { label: '顺利',   emoji: '✅' },
-    coaxed:    { label: '需哄喂', emoji: '🥹' },
-    resisted:  { label: '抗拒',   emoji: '🙅' },
+    smooth:    { label: '顺利',   emoji: '😊' },
+    coaxed:    { label: '需哄喂', emoji: '🥺' },
+    resisted:  { label: '抗拒',   emoji: '😣' },
     vomited:   { label: '吐了',   emoji: '🤮' }
   };
 
@@ -185,8 +185,13 @@
     meh: 'vomited'
   };
 
-  MP.getMedicationOutcomeInfo = function (value) {
-    return MP.MEDICATION_OUTCOMES[Object.hasOwn(MP.MEDICATION_OUTCOMES, value) ? value : ''];
+  var supplementOutcomeEmoji = { smooth: '✅', coaxed: '🥹', resisted: '🙅' };
+
+  MP.getMedicationOutcomeInfo = function (value, category) {
+    var key = Object.hasOwn(MP.MEDICATION_OUTCOMES, value) ? value : '';
+    var info = MP.MEDICATION_OUTCOMES[key];
+    return MP.getCategoryGroup(category) === 'supp' && Object.hasOwn(supplementOutcomeEmoji, key)
+      ? Object.assign({}, info, { emoji: supplementOutcomeEmoji[key] }) : info;
   };
 
   MP.STOCK_ACTION_META = {

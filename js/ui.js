@@ -109,6 +109,10 @@
       if (views[k]) views[k].classList.toggle('hidden-view', k !== tabName);
       if (navs[k]) navs[k].classList.toggle('active', k === tabName);
     });
+    var banner = document.getElementById('unbackedBanner');
+    var bannerView = tabName === 'settings' ? views.pantry : views[tabName];
+    var bannerAnchor = bannerView.querySelector('.page-hero-card');
+    bannerAnchor.after(banner);
     if (tabName === 'daily') UI.syncDailyQuickFeedFade();
     if (tabName === 'stats') {
       Stats.syncCareExpandability();
@@ -534,11 +538,13 @@
   UI.syncMedicationOutcome = function () {
     var select = document.getElementById('feedMedicationOutcome');
     var choices = document.getElementById('feedMedicationOutcomeChoices');
-    if (!choices.childElementCount) {
+    var category = document.getElementById('feedForm').dataset.careType === 'supplement' ? 'supp' : 'med';
+    if (!choices.childElementCount || choices.dataset.outcomeCategory !== category) {
       choices.innerHTML = Array.from(select.options).filter(function (option) { return option.value; }).map(function (option) {
         return '<button type="button" class="care-chip" data-outcome="' + Utils.escapeHtml(option.value) + '">' +
-          '<span class="care-chip-copy feed-rating-copy">' + Utils.formatMedicationOutcome(option.value) + '</span></button>';
+          '<span class="care-chip-copy feed-rating-copy">' + Utils.formatMedicationOutcome(option.value, category) + '</span></button>';
       }).join('');
+      choices.dataset.outcomeCategory = category;
     }
     Array.from(choices.children).forEach(function (button) {
       button.setAttribute('aria-pressed', String(button.dataset.outcome === select.value));
