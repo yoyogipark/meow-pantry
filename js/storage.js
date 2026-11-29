@@ -8,6 +8,39 @@
 
   var dbInstance = null;
   var dbOpeningCallbacks = null;
+  var photoReadOnly = false;
+  var loading = true;
+  var photoWarning = '照片数据可能不完整，已进入只读保护。本版本暂不支持在此状态下继续编辑，请勿清除浏览器数据。';
+
+  Storage.isPhotoReadOnly = function () { return photoReadOnly; };
+  Storage.isLoading = function () { return loading; };
+  Storage.notifyPhotoReadOnly = function () {
+    if (MP.UI && MP.UI.showToast) MP.UI.showToast('当前处于只读保护，操作未保存。');
+  };
+
+  function writeBlockMessage(silent) {
+    if (!photoReadOnly && !loading) return '';
+    var message = photoReadOnly ? '当前处于只读保护，操作未保存。' : '正在读取数据，请稍候。';
+    if (!silent && MP.UI && MP.UI.showToast) MP.UI.showToast(message);
+    return message;
+  }
+
+  Storage.recordCompactSwipeHint = function () {
+    if (photoReadOnly || loading) return false;
+    try {
+      if (global.localStorage.getItem('meow_pantry_compact_swipe_hint_seen')) return false;
+      global.localStorage.setItem('meow_pantry_compact_swipe_hint_seen', '1');
+    } catch (error) {
+      console.warn('无法保存极简模式手势提示状态', error);
+    }
+    return true;
+  };
+
+  function protectPhotos(hasOldPhotos) {
+    photoReadOnly = true;
+    showStorageWriteWarning(photoWarning + (hasOldPhotos
+      ? ' 预览的照片可能是旧版本，未保存成功的新照片无法从这里找回。' : ' 暂时无法核对原有照片。'));
+  }
 
   Storage.openIDB = function (callback) {
     if (dbInstance) {
@@ -118,6 +151,7 @@
   function showStorageWriteWarning(message) {
     var warning = global.document && global.document.getElementById('storageWriteWarning');
     if (!warning) return;
+    if (photoReadOnly && (!message || message.indexOf(photoWarning) !== 0)) return;
     warning.textContent = message || '';
     warning.classList.toggle('hidden-view', !message);
   }
@@ -135,6 +169,10 @@
   }
 
   Storage.saveToStorage = function (isSilentInit, onComplete) {
+    if (writeBlockMessage(isSilentInit)) {
+      if (typeof onComplete === 'function') onComplete(false);
+      return;
+    }
     if (pendingSmartMerge) {
       var merge = pendingSmartMerge;
       pendingSmartMerge = null;
@@ -270,6 +308,7 @@
   }
 
   Storage.loadFromStorage = function (done) {
+    loading = true;
     var st = MP.state;
     var lsItems = null;
     var lsSettings = null;
@@ -298,6 +337,7 @@
     }
 
     function finalizeLoad(chosenItems, chosenLogs, chosenHist, chosenSettings, snapObj) {
+      loading = false;
       st.storageHealth.writeConflict = false;
       committedRevision = (chosenSettings && Number(chosenSettings.lastSavedAt)) || 0;
       if (snapObj && Array.isArray(snapObj.items)) {
@@ -330,7 +370,7 @@
         var migratedImages = chosenItems.some(function (item) {
           return item && !Array.isArray(item.images) && (item.imageData || item.image);
         });
-        if (migratedWeight || migratedSpec || migratedImages) Storage.saveToStorage(true);
+        if (!photoReadOnly && (migratedWeight || migratedSpec || migratedImages)) Storage.saveToStorage(true);
       } else {
         // Brand-new user first visit: initialize sample items & logs without touching any existing records
         st.items = Domain.buildSampleItems();
@@ -343,6 +383,7 @@
 
     Storage.openIDB(function (db) {
       if (!db) {
+        if (Array.isArray(lsItems) && lsSettings && lsSettings.lsSlimMode === true) protectPhotos(false);
         finalizeLoad(lsItems, lsLogs, lsHist, lsSettings, lsSnap);
         return;
       }
@@ -369,6 +410,7 @@
           // Prefer whichever store has a newer valid write timestamp; if equal (or v1/v2 legacy without lastSavedAt), prefer IDB for full photos!
           if (Array.isArray(lsItems) && Array.isArray(idbItems)) {
             if (lsTs > idbTs) {
+              if (lsSettings && lsSettings.lsSlimMode === true) protectPhotos(true);
               var mergedLsItems = lsSettings && lsSettings.lsSlimMode
                 ? rehydrateImagesFromIdb(lsItems, idbItems)
                 : lsItems;
@@ -380,7 +422,7 @@
                 idbSnap
               );
               // Heal IndexedDB asynchronously with the newer state
-              Storage.saveToStorage(true);
+              if (!photoReadOnly) Storage.saveToStorage(true);
               return;
             }
             finalizeLoad(
@@ -396,14 +438,17 @@
           if (Array.isArray(idbItems)) {
             finalizeLoad(idbItems, idbLogs || lsLogs, idbHist || lsHist, idbSet || lsSettings, idbSnap);
           } else {
+            if (Array.isArray(lsItems) && lsSettings && lsSettings.lsSlimMode === true) protectPhotos(false);
             finalizeLoad(lsItems, lsLogs, lsHist, lsSettings, idbSnap);
           }
         };
 
-        tx.onerror = function () {
+        tx.onabort = function () {
+          if (Array.isArray(lsItems) && lsSettings && lsSettings.lsSlimMode === true) protectPhotos(false);
           finalizeLoad(lsItems, lsLogs, lsHist, lsSettings, lsSnap);
         };
       } catch (err) {
+        if (Array.isArray(lsItems) && lsSettings && lsSettings.lsSlimMode === true) protectPhotos(false);
         finalizeLoad(lsItems, lsLogs, lsHist, lsSettings, lsSnap);
       }
     });
@@ -411,6 +456,10 @@
 
   // ==================== SAFETY SNAPSHOT BEFORE FULL OVERWRITE RESTORE ====================
   Storage.savePreRestoreSnapshot = function (callback) {
+    if (writeBlockMessage(false)) {
+      if (typeof callback === 'function') callback(false);
+      return;
+    }
     var st = MP.state;
     var snapObj = {
       savedAt: Utils.getNowDateTimeStr(),
@@ -460,6 +509,10 @@
   };
 
   Storage.restorePreRestoreSnapshot = function (callback) {
+    if (writeBlockMessage(false)) {
+      if (typeof callback === 'function') callback(false, true);
+      return;
+    }
     function applySnap(snap) {
       if (!snap || !Array.isArray(snap.items)) {
         if (typeof callback === 'function') callback(false);
@@ -726,6 +779,11 @@
   var pendingSmartMerge = null;
 
   function commitBackupState(plan, done) {
+    var blocked = writeBlockMessage(false);
+    if (blocked) {
+      done(false, blocked);
+      return;
+    }
     if (plan.error) { done(false, plan.error); return; }
     if (pendingSmartMerge) { done(false, '正在恢复备份，请稍后再试。'); return; }
     var st = MP.state;
@@ -794,6 +852,11 @@
   }
 
   Storage.applyBackupData = function (validated, useSmartMerge, onDone) {
+    var blocked = writeBlockMessage(false);
+    if (blocked) {
+      if (typeof onDone === 'function') onDone(false, blocked);
+      return;
+    }
     var st = MP.state;
     var incomingItems = validated.items || [];
     var incomingLogs = validated.logs || [];
@@ -863,6 +926,10 @@
   };
 
   Storage.exportJsonBackup = function (onAfter) {
+    if (writeBlockMessage(false)) {
+      if (typeof onAfter === 'function') onAfter(false);
+      return;
+    }
     var st = MP.state;
     var now = new Date();
     var localTime = Utils.getNowDateTimeStr(now);
@@ -950,7 +1017,7 @@
         }).join('；')
       ]);
     });
-    Storage.triggerFileDownload('猫咪粮仓盘点表_' + Utils.getTodayStr() + '.csv', rowsToCsv(rows), 'text/csv;charset=utf-8');
+    return Storage.triggerFileDownload('猫咪粮仓盘点表_' + Utils.getTodayStr() + '.csv', rowsToCsv(rows), 'text/csv;charset=utf-8');
   };
 
   Storage.exportLogsCsv = function () {
@@ -976,7 +1043,7 @@
         lg.note || ''
       ]);
     });
-    Storage.triggerFileDownload('猫咪每日记录_' + Utils.getTodayStr() + '.csv', rowsToCsv(rows), 'text/csv;charset=utf-8');
+    return Storage.triggerFileDownload('猫咪每日记录_' + Utils.getTodayStr() + '.csv', rowsToCsv(rows), 'text/csv;charset=utf-8');
   };
 
   Storage.exportStockHistoryCsv = function () {
@@ -998,6 +1065,6 @@
         Utils.formatStockHistoryNote(h.action, h.note)
       ]);
     });
-    Storage.triggerFileDownload('猫咪粮仓库存变动流水_' + Utils.getTodayStr() + '.csv', rowsToCsv(rows), 'text/csv;charset=utf-8');
+    return Storage.triggerFileDownload('猫咪粮仓库存变动流水_' + Utils.getTodayStr() + '.csv', rowsToCsv(rows), 'text/csv;charset=utf-8');
   };
 })(typeof window !== 'undefined' ? window : globalThis);

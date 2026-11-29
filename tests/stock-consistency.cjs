@@ -5846,6 +5846,9 @@ async function run() {
   });
   console.log('Multi-photo forms, galleries, backups, cancellation and deletion pass');
 
+  // The preceding scenario leaves a newer slim copy. Isolate later, unrelated tests
+  // from its intentionally read-only restart state.
+  w.localStorage.removeItem(keys.LOCAL_STATE);
   await new Promise(resolve => storage.loadFromStorage(resolve));
   reset();
   state.catFilter = 'all';

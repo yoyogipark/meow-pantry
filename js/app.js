@@ -49,6 +49,22 @@
     document.body.removeChild(ta);
   }
 
+  function exportCsv(exporter, successMessage) {
+    if (!Storage.isPhotoReadOnly()) {
+      exporter();
+      UI.showToast(successMessage);
+      return;
+    }
+    try {
+      UI.showToast(exporter()
+        ? '已发起 CSV 导出，数据可能不完整，CSV 不是备份。'
+        : '未能发起 CSV 导出，请重试。');
+    } catch (error) {
+      console.warn('无法发起 CSV 导出', error);
+      UI.showToast('未能发起 CSV 导出，请重试。');
+    }
+  }
+
   var lastActiveDayStr = Utils.getTodayStr();
   var lastExpiryDayStr = Utils.getLocalTodayStr();
   var followToday = true;
@@ -144,6 +160,44 @@
   App.bindEvents = function () {
     var st = MP.state;
 
+    function blockUnavailableAction(ev) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      if (Storage.isPhotoReadOnly()) Storage.notifyPhotoReadOnly();
+      else UI.showToast('正在读取数据，请稍候。');
+    }
+    document.addEventListener('click', function (ev) {
+      if (!Storage.isPhotoReadOnly() && !Storage.isLoading()) return;
+      var target = ev.target.closest('button, a, [role="button"], [data-action]');
+      if (!target) return;
+      if (Storage.isLoading()) {
+        blockUnavailableAction(ev);
+        return;
+      }
+      if (target.matches('a[download]') ||
+          target.closest('#navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnSettings') ||
+          target.matches('[data-action="preview-img"], [data-action="item-history"], [data-action="archive-history"]') ||
+          target.closest('#closeLightboxBtn, #lightboxDots, #closePantryDetailBtn, #closeHistoryModalBtn, #dailyHistoryBack, ' +
+            '#categoryBar, #pantryPaginationBar, #statsSubTabSwitch, #palGroupSwitch, #palTierTabBar, ' +
+            '#brandScopeBar, #brandCurrencyBar, #brandSortBtn, #brandShowAllBtn, #dailyWeekDays, ' +
+            '#dailyHistoryFilters, #dailyHistoryMore, #dailyHistoryList, #prevHistoryPageBtn, #nextHistoryPageBtn, ' +
+            '#historyTypeFilterBar, #dailyPrevWeek, #dailyNextWeek, #goTodayBtn, #dailyWeekTitle, #jumpToAllDatesBtn, ' +
+            '#openStockHistoryBtn, #settingsOpenHistoryBtn, #clearHistoryItemFilterBtn, #clearPantryFiltersBtn, ' +
+            '#resetFiltersBtn, #clearPalFilterBtn, #prevTierPageBtn, #nextTierPageBtn, #pantryDisplayToggle, ' +
+            '#exportCsvBtn, #exportLogsCsvBtn, #exportStockHistoryCsvBtn, #copySummaryBtn') ||
+          target.matches('[data-status-filter], [data-compact-detail]')) return;
+      blockUnavailableAction(ev);
+    }, true);
+    document.addEventListener('submit', function (ev) {
+      if (!Storage.isPhotoReadOnly() && !Storage.isLoading()) return;
+      blockUnavailableAction(ev);
+    }, true);
+    document.addEventListener('change', function (ev) {
+      if ((!Storage.isPhotoReadOnly() && !Storage.isLoading()) ||
+          !ev.target.closest('#dailyFeedSettings, #pageSizeSelect, #importJsonInput')) return;
+      blockUnavailableAction(ev);
+    }, true);
+
     // 1. Unified 4 Bottom Navigation Tabs: 粮仓库存 / 每日记录 / 喂养分析 / 备份设置
     document.getElementById('navBtnPantry').addEventListener('click', function () { UI.switchTab('pantry'); });
     document.getElementById('navBtnDaily').addEventListener('click', function () { UI.switchTab('daily'); });
@@ -225,10 +279,13 @@
       st.pantryDisplayMode = btn.getAttribute('data-display-mode');
       st.pantryPageSize = st.pantryDisplayMode === 'compact' ? st.settings.compactPantryPageSize : st.settings.pantryPageSize;
       st.pantryPage = 1;
-      st.settings.pantryDisplayMode = st.pantryDisplayMode;
-      Storage.saveToStorage(true);
+      if (!Storage.isPhotoReadOnly()) {
+        st.settings.pantryDisplayMode = st.pantryDisplayMode;
+        Storage.saveToStorage(true);
+      }
       UI.renderPantryList();
-      UI.showToast(st.pantryDisplayMode === 'compact' ? '已切换为「极简清单」视图' : '已切换为「详细卡片」视图', '', 'bottom');
+      UI.showToast((st.pantryDisplayMode === 'compact' ? '已切换为「极简清单」视图' : '已切换为「详细卡片」视图') +
+        (Storage.isPhotoReadOnly() ? '（仅本次）' : ''), '', 'bottom');
     });
 
     function bindListPageButtons(pagerId, listId, pageKey, render) {
@@ -286,16 +343,12 @@
       openCompactRow = open ? row : null;
     }
     UI.maybeShowCompactSwipeHint = function () {
+      if (Storage.isPhotoReadOnly()) return;
       if (compactHintChecked) return;
       var row = pantryList.querySelector('.compact-stock-card:has(.compact-swipe-action)');
       if (!row) return;
       compactHintChecked = true;
-      try {
-        if (global.localStorage.getItem('meow_pantry_compact_swipe_hint_seen')) return;
-        global.localStorage.setItem('meow_pantry_compact_swipe_hint_seen', '1');
-      } catch (error) {
-        console.warn('无法保存极简模式手势提示状态', error);
-      }
+      if (!Storage.recordCompactSwipeHint()) return;
       if (global.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
       row.classList.add('compact-swipe-hint');
       row.addEventListener('animationend', function () { row.classList.remove('compact-swipe-hint'); }, { once: true });
@@ -1579,8 +1632,7 @@
       st.historyPage += 1; UI.renderStockHistoryModal();
     });
     document.getElementById('exportStockHistoryCsvBtn').addEventListener('click', function () {
-      Storage.exportStockHistoryCsv();
-      UI.showToast('已导出库存变动流水 CSV');
+      exportCsv(Storage.exportStockHistoryCsv, '已导出库存变动流水 CSV');
     });
 
     // 9. Item Add / Edit Form Controls & Validation
@@ -2418,12 +2470,10 @@
     });
 
     document.getElementById('exportCsvBtn').addEventListener('click', function () {
-      Storage.exportItemsCsv();
-      UI.showToast('已导出库存盘点表 CSV');
+      exportCsv(Storage.exportItemsCsv, '已导出库存盘点表 CSV');
     });
     document.getElementById('exportLogsCsvBtn').addEventListener('click', function () {
-      Storage.exportLogsCsv();
-      UI.showToast('已导出每日记录 CSV');
+      exportCsv(Storage.exportLogsCsv, '已导出每日记录 CSV');
     });
     document.getElementById('copySummaryBtn').addEventListener('click', copyTextSummary);
 
@@ -2603,7 +2653,7 @@
     App.bindEvents();
     Storage.loadFromStorage(function () {
       UI.renderAll();
-      if (!st.settings.pantryHistoryHintSeen && st.activeTab === 'pantry') {
+      if (!Storage.isPhotoReadOnly() && !st.settings.pantryHistoryHintSeen && st.activeTab === 'pantry') {
         showPantryHistoryHint();
         st.settings.pantryHistoryHintSeen = true;
         Storage.saveToStorage(true);
