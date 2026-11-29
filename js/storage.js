@@ -954,7 +954,7 @@
   };
 
   Storage.exportLogsCsv = function () {
-    var headers = ['喂食日期', '星期', '餐次时段', '属性分组', '分类', '品牌', '品名/口味', '投喂份量', '下次提醒日', '备注'];
+    var headers = ['记录日期', '星期', '记录时段', '属性分组', '分类', '品牌', '品名/口味', '份量/用量', '下次提醒日', '备注'];
     var rows = [headers];
     var sorted = MP.state.logs.slice().sort(function (a, b) {
       return String(b.date || '').localeCompare(String(a.date || ''));

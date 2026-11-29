@@ -300,7 +300,12 @@ async function run() {
   ui.openFeedModal(openingMix.id, yesterday);
   assert.ok(el('feedAutoOpenBox').classList.contains('hidden-view'));
   set('feedFlavorSelect', 'chicken');
-  assert.equal(el('feedAutoOpenTitle').textContent, '同时记为 ' + yesterday.slice(5) + ' 开封（鸡）');
+  const yesterdayLabel = yesterday.slice(0, 4) === today.slice(0, 4) ? yesterday.slice(5) : yesterday;
+  assert.equal(el('feedAutoOpenTitle').textContent, '同时记为 ' + yesterdayLabel + ' 开封（鸡）');
+  const priorYearDate = (Number(today.slice(0, 4)) - 1) + '-12-31';
+  set('feedDateInput', priorYearDate);
+  assert.equal(el('feedAutoOpenTitle').textContent, '同时记为 ' + priorYearDate + ' 开封（鸡）');
+  set('feedDateInput', yesterday);
   assert.equal(el('feedAutoOpen').checked, true);
   set('feedAmountInput', '半杯');
   el('feedDeductStock').click();
@@ -2478,19 +2483,19 @@ async function run() {
   state.pantryDisplayMode = 'compact';
   ui.renderPantryList();
   const crossYear = Array.from(w.document.querySelectorAll('.redeemed-compact')).find(node => node.textContent.includes('跨年药品'));
-  assert.match(crossYear.querySelector('.redeemed-batches').textContent, /2024-12-30 使用.*2025-01-03 用完/);
+  assert.match(crossYear.querySelector('.redeemed-batches').textContent, /2024-12-30 使用.*2025-01-03 核销/);
   assert.match(crossYear.querySelector('.redeemed-batches').textContent, /用时/);
   const unknown = Array.from(w.document.querySelectorAll('.redeemed-compact')).find(node => node.textContent.includes('旧药品'));
   assert.match(unknown.querySelector('.redeemed-collapsed-meta').textContent, /核销 1片/);
-  assert.match(unknown.querySelector('.redeemed-batches').textContent, /01-02 使用.*01-03 用完/);
+  assert.match(unknown.querySelector('.redeemed-batches').textContent, /01-02 使用.*01-03 核销/);
   state.pantryDisplayMode = 'card';
   ui.renderPantryList();
   const oldCard = Array.from(w.document.querySelectorAll('.redeemed-card')).find(node => node.textContent.includes('旧药品'));
   assert.match(oldCard.querySelector('.redeemed-batches').textContent, today.startsWith('2025-')
-    ? /01-02 使用.*01-03 用完/ : /2025-01-02 使用.*2025-01-03 用完/);
+    ? /01-02 使用.*01-03 核销/ : /2025-01-02 使用.*2025-01-03 核销/);
   assert.match(oldCard.querySelector('.redeemed-summary').textContent, /均每/);
   const continuousCard = Array.from(w.document.querySelectorAll('.redeemed-card')).find(node => node.textContent.includes('跨年药品'));
-  assert.match(continuousCard.querySelector('.redeemed-batches').textContent, /2024-12-30 使用.*2025-01-03 用完.*用时/);
+  assert.match(continuousCard.querySelector('.redeemed-batches').textContent, /2024-12-30 使用.*2025-01-03 核销.*用时/);
   assert.match(continuousCard.querySelector('.redeemed-summary').textContent, /均每/);
   const mixedMedicine = make('mixed-mode-med', 0, '瓶', {
     category: 'med', name: '混合用药', consumedCount: 2, archivedOpenedDate: '2025-01-01', finishedDate: '2025-01-03',
@@ -2638,7 +2643,7 @@ async function run() {
   assert.match(el('feedingTaskList').textContent, /吃不完风险/);
   assert.match(el('feedingExpiredList').textContent, /已过期测试牌 小灶猫饭2杯过期 3 天/);
   assert.equal(el('feedingAttentionCount').textContent, '2项');
-  assert.match(el('feedingExpiredCount').textContent, /^1批已过期$/);
+  assert.match(el('feedingExpiredCount').textContent, /^1项已过期$/);
   assert.match(el('feedingExpiredSummary').textContent, /小灶猫饭 · 共 2杯/);
   assert.equal(el('feedingExpiredTasks').open, false);
   assert.ok(el('categoryStatsGrid').querySelector('.forecast-tile--can .forecast-result--urgent'));
@@ -2921,6 +2926,24 @@ async function run() {
   brandScope('med');
   assert.equal(el('brandStatsList').textContent, '这个分类还没有品牌');
   assert.equal(el('brandScopeBar').querySelector('[data-brand-scope="med"]').getAttribute('aria-pressed'), 'true');
+  reset(
+    make('empty-rated', 0, '杯', { brand: '空库存品牌', name: '空库存食品', palatability: 'love' }),
+    make('discard-rated', 0, '杯', { brand: '丢弃品牌', name: '丢弃食品', palatability: 'love', discardedCount: 1 }),
+    make('in-stock-rated', 2, '杯', { brand: '在库品牌', name: '在库食品', palatability: 'love' })
+  );
+  state.statsPalGroup = 'food';
+  state.statsTierTab = 'all';
+  brandScope('all');
+  const palRow = name => Array.from(el('palTierCardsList').querySelectorAll('.pal-record-row'))
+    .find(row => row.textContent.includes(name));
+  assert.match(palRow('空库存食品').textContent, /暂无库存/);
+  assert.match(palRow('丢弃食品').textContent, /已核销\/断货/);
+  assert.match(palRow('在库食品').textContent, /在库 2杯/);
+  const brandStock = brand => el('brandStatsList').querySelector('[data-brand-toggle="' + brand + '"]')
+    .nextElementSibling.querySelector('.brand-product-stock').textContent;
+  assert.equal(brandStock('空库存品牌'), '暂无库存');
+  assert.equal(brandStock('丢弃品牌'), '已核销');
+  assert.equal(brandStock('在库品牌'), '余 2杯');
   reset(make('recent-dry', 2, '袋', { name: '猫粮甲', category: 'dry', price: 64.25, currency: 'CNY' }),
     make('recent-wet', 1, '杯', { name: '湿粮甲', price: 5754, currency: 'JPY' }));
   state.logs = ['recent-wet', 'recent-dry', 'recent-wet'].map((itemId, index) =>
@@ -2933,8 +2956,8 @@ async function run() {
   }));
   ui.renderAll();
   brandScope('all');
-  assert.equal(el('recent30CountBadge').textContent, '3顿');
-  assert.match(el('recent30PrefBox').querySelector('.feeding-ratio-legend').textContent, /湿粮 2顿 · 66.7%/);
+  assert.equal(el('recent30CountBadge').textContent, '3次');
+  assert.match(el('recent30PrefBox').querySelector('.feeding-ratio-legend').textContent, /湿粮 2次 · 66.7%/);
   assert.equal(el('recent30PrefBox').querySelector('.feeding-ratio-can .feeding-rank-name').textContent, '湿粮甲');
   assert.equal(el('recent30PrefBox').querySelector('.feeding-ratio-can .feeding-rank-brand').textContent, '测试牌');
   assert.equal(el('recent30PrefBox').querySelector('.feeding-care-summary'), null);
@@ -2951,22 +2974,22 @@ async function run() {
   assert.equal(el('recent30CareBox').querySelector('.feeding-care-supp .feeding-care-preview').textContent, '营养粉');
   assert.match(el('recent30CareBox').textContent, /梳毛 1 · 剪指甲 1/);
   assert.doesNotMatch(el('recent30CareBox').textContent, /洗澡/);
-  assert.equal(el('recent30CountBadge').textContent, '3顿');
+  assert.equal(el('recent30CountBadge').textContent, '3次');
   state.logs = state.logs.filter(entry => entry.id === 'recent-nursing');
   ui.renderAll();
-  assert.equal(el('recent30CountBadge').textContent, '0顿');
+  assert.equal(el('recent30CountBadge').textContent, '0次');
   assert.match(el('recent30PrefBox').textContent, /暂无普通食品记录/);
   assert.deepEqual(Array.from(el('recent30CareBox').querySelectorAll('.feeding-care-count'), node => node.textContent),
     ['0次', '2次', '0次']);
   state.logs = recentFoodAndMed;
   ui.renderAll();
   assert.equal(el('brandStatsList').querySelector('.brand-list-spend').textContent, '128.50元');
-  assert.equal(el('brandCurrencyNote').textContent, '进度条表示占全部人民币购入额的比例');
+  assert.equal(el('brandCurrencyNote').textContent, '各品牌购入额占比（人民币）');
   const brandCurrency = currency => el('brandCurrencyBar').querySelector('[data-brand-currency="' + currency + '"]').click();
   assert.equal(el('brandCurrencyBar').querySelector('[data-brand-currency="CNY"]').getAttribute('aria-pressed'), 'true');
   brandCurrency('JPY');
   assert.equal(el('brandStatsList').querySelector('.brand-list-spend').textContent, '5,754円');
-  assert.equal(el('brandCurrencyNote').textContent, '进度条表示占全部日元购入额的比例');
+  assert.equal(el('brandCurrencyNote').textContent, '各品牌购入额占比（日元）');
   assert.equal(el('brandCurrencyBar').querySelector('[data-brand-currency="JPY"]').getAttribute('aria-pressed'), 'true');
   assert.doesNotMatch(el('brandStatsList').textContent, /128\.50/);
   brandCurrency('CNY');
@@ -3004,14 +3027,17 @@ async function run() {
   brandCurrency('CNY');
   el('brandSortBtn').click();
   assert.equal(el('brandSortBtn').textContent.trim(), '排序：在库款数');
-  assert.equal(el('brandCurrencyNote').textContent, '进度条表示占全部人民币购入额的比例');
+  assert.equal(el('brandCurrencyNote').textContent, '各品牌购入额占比（人民币）');
   assert.match(el('brandSortBtn').getAttribute('aria-label'), /当前按在库款数排序/);
   assert.equal(el('brandStatsList').querySelector('[data-brand-toggle]').dataset.brandToggle, '品牌0');
   assert.equal(el('brandStatsList').querySelectorAll('[data-brand-toggle]').length, 6);
   assert.equal(el('brandShowAllBtn').getAttribute('aria-expanded'), 'false');
   brandScope('med');
   assert.equal(el('brandStatsList').querySelectorAll('[data-brand-toggle]').length, 1);
-  assert.equal(el('brandCurrencyNote').textContent, '进度条表示当前分类购入额占全部人民币购入额的比例');
+  assert.equal(el('brandCurrencyNote').textContent, '各品牌本分类购入额占全部购入额的比例（人民币）');
+  brandCurrency('JPY');
+  assert.equal(el('brandCurrencyNote').textContent, '各品牌本分类购入额占全部购入额的比例（日元）');
+  brandCurrency('CNY');
   assert.match(el('brandStatsList').querySelector('.brand-spend-track').getAttribute('aria-label'), /6\.67%/);
   assert.ok(el('brandShowAllBtn').classList.contains('hidden-view'));
   state.settings.defaultCurrency = 'JPY';
@@ -3066,7 +3092,7 @@ async function run() {
   reset();
   state.logs = [];
   ui.renderAll();
-  assert.equal(el('recent30CountBadge').textContent, '0顿');
+  assert.equal(el('recent30CountBadge').textContent, '0次');
   assert.match(el('recent30PrefBox').textContent, /暂无喂食记录/);
   assert.deepEqual(Array.from(el('recent30CareBox').querySelectorAll('.feeding-care-count'), node => node.textContent),
     ['0次', '0次', '0次']);
@@ -3087,10 +3113,10 @@ async function run() {
   ];
   ui.renderAll();
   const foodBox = el('recent30PrefBox');
-  assert.equal(el('recent30CountBadge').textContent, '4顿');
+  assert.equal(el('recent30CountBadge').textContent, '4次');
   assert.equal(foodBox.querySelectorAll('.feeding-ratio-bar span').length, 2);
-  assert.match(foodBox.querySelector('.feeding-ratio-legend').textContent, /猫粮 3顿 · 75%/);
-  assert.match(foodBox.querySelector('.feeding-ratio-legend').textContent, /冻干 1顿 · 25%/);
+  assert.match(foodBox.querySelector('.feeding-ratio-legend').textContent, /猫粮 3次 · 75%/);
+  assert.match(foodBox.querySelector('.feeding-ratio-legend').textContent, /冻干 1次 · 25%/);
   assert.equal(foodBox.querySelector('.feeding-ratio-can'), null);
   assert.equal(foodBox.querySelector('.feeding-rank-group.feeding-ratio-freeze .feeding-rank-spec'), null);
   const dryGroup = foodBox.querySelector('.feeding-rank-group.feeding-ratio-dry');
@@ -3101,7 +3127,7 @@ async function run() {
   assert.equal(dryGroup.querySelector('.feeding-amount').textContent, '投喂量不完整');
   assert.ok(foodBox.querySelector('.feeding-ratio-freeze h3 .record-category-icon--freeze'));
   assert.equal(dryGroup.querySelector('.feeding-rank-count strong').textContent, '1');
-  assert.equal(dryGroup.querySelector('.feeding-rank-count span').textContent, '顿');
+  assert.equal(dryGroup.querySelector('.feeding-rank-count span').textContent, '次');
   const foodDetail = dryGroup.querySelector('.feeding-rank-detail');
   assert.equal(foodDetail.open, false);
   foodDetail.querySelector('summary').click();
@@ -3138,8 +3164,8 @@ async function run() {
   assert.match(moreFoods.textContent, /干粮三/);
   state.logs.push(domain.sanitizeLog({ id: 'rank-treat', date: today, category: 'treat', name: '零食' }));
   ui.renderAll();
-  assert.equal(el('recent30CountBadge').textContent, '5顿');
-  assert.match(foodBox.querySelector('.feeding-ratio-legend').textContent, /零食 1顿 · 20%/);
+  assert.equal(el('recent30CountBadge').textContent, '5次');
+  assert.match(foodBox.querySelector('.feeding-ratio-legend').textContent, /零食 1次 · 20%/);
   assert.equal(foodBox.querySelector('.feeding-ratio-treat h3 > span').textContent, '零食常喂');
   assert.ok(foodBox.querySelector('.feeding-ratio-treat h3 .record-category-icon--treat'));
   assert.equal(foodBox.querySelector('.feeding-ratio-other'), null);
@@ -3250,7 +3276,7 @@ async function run() {
     ['同名湿粮', '同名湿粮']);
   assert.deepEqual(Array.from(el('recent30PrefBox').querySelectorAll('.feeding-rank-spec'), node => node.textContent),
     ['50g', '85g']);
-  assert.match(el('recent30PrefBox').querySelector('.feeding-rank-name').closest('li').textContent, /2顿/);
+  assert.match(el('recent30PrefBox').querySelector('.feeding-rank-name').closest('li').textContent, /2次/);
 
   const oldBundle = make('old-bundle', 3, '罐', {
     subtype: '罐头', prodDate: '2026-01-10', unit_net_weight_g: 85.5,
@@ -3799,7 +3825,7 @@ async function run() {
     ['夜宵', '零食加餐']);
   assert.deepEqual(Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-card-title'), node => node.textContent),
     ['夜宵湿粮', '加餐零食']);
-  assert.match(el('dailyTotalCountBadge').textContent, /喂食 2顿/);
+  assert.match(el('dailyTotalCountBadge').textContent, /喂食 2次/);
   assert.equal(storage.validateAndParseBackup(JSON.stringify(backup())).logs[0].mealSlot, 'late_night');
 
   const medItem = make('reminder-med', 1, '支', { category: 'med', brand: '大宠爱', name: '外驱' });
@@ -3828,7 +3854,7 @@ async function run() {
   ui.renderAll();
   assert.ok(el('dailyMedReminders').querySelector('details[data-reminder-tone="danger"]'));
   assert.match(el('dailyMedReminders').querySelector('summary').textContent, /2 项用药提醒/);
-  assert.match(el('pantryOverdueMedReminder').textContent, /1 项用药已过期/);
+  assert.match(el('pantryOverdueMedReminder').textContent, /1 项提醒已逾期/);
   ui.switchTab('pantry');
   el('pantryOverdueMedReminder').click();
   assert.equal(state.activeTab, 'daily');
@@ -3881,6 +3907,22 @@ async function run() {
   assert.equal(el('feedForm').dataset.careType, 'nursing');
   assert.ok(el('feedForm').querySelector('[data-nursing-project][value="梳毛"]').checked);
   ui.closeFeedModal();
+  for (const days of [31, 180, 365]) {
+    state.logs = [medLog('interval-' + days, {
+      date: today, nextDueDate: utils.shiftDaysFromToday(days), reminderDays: days
+    })];
+    ui.renderDailyView();
+    assert.match(el('dailyFeedTimeline').textContent, new RegExp(days + '天后'));
+  }
+  state.logs = [
+    medLog('overdue-med-detail', { date: today, nextDueDate: yesterday }),
+    log('overdue-nursing-detail', { date: today, mealSlot: 'care', category: 'med',
+      careType: 'nursing', careProjects: ['梳毛'], nextDueDate: yesterday })
+  ];
+  ui.renderAll();
+  assert.equal(el('dailyFeedTimeline').querySelectorAll('.daily-reminder[data-reminder-tone="danger"]').length, 2);
+  assert.equal((el('dailyFeedTimeline').textContent.match(/已逾期 1 天/g) || []).length, 2);
+  assert.equal((el('dailyMedReminders').querySelector('.med-reminder-list').textContent.match(/已逾期 1 天/g) || []).length, 2);
   const careBatch = make('care-tablet', 1, '片', { category: 'med' });
   const medicineBadge = w.MeowPantry.getPalatabilityBadgeInfo({ category: 'med', palatability: 'love' });
   assert.equal(medicineBadge.label, '顺利');
@@ -3909,7 +3951,7 @@ async function run() {
   assert.equal(el('feedMedicationOutcome').value, '');
   const medReminders = el('feedMedicationReminderChoices');
   assert.deepEqual(Array.from(medReminders.children, button => button.textContent),
-    ['不设', '1个月后', '2个月后', '3个月后', '自定义']);
+    ['不设', '30天后', '60天后', '90天后', '自定义']);
   medReminders.querySelector('[data-medication-reminder="60"]').click();
   assert.equal(el('feedNextReminderDays').value, '60');
   assert.equal(medReminders.querySelector('[data-medication-reminder="60"]').getAttribute('aria-pressed'), 'true');
@@ -4081,7 +4123,7 @@ async function run() {
   assert.equal(project('清理眼屎'), undefined);
   project('剪指甲').click();
   assert.equal(project('剪指甲').closest('label').querySelector('.care-chip-check'), null);
-  assert.match(el('feedNursingSuggestion').textContent, /建议：2周后/);
+  assert.match(el('feedNursingSuggestion').textContent, /建议：14天后/);
   assert.equal(el('feedNextReminderDays').value, '14');
   assert.equal(el('feedNursingReminderChoices').querySelector('[data-nursing-reminder="14"] .care-chip-check'), null);
   assert.equal(el('feedNursingReminderChoices').querySelector('small'), null);
@@ -5399,7 +5441,7 @@ async function run() {
     { id: 'not-food', date: today, category: 'supp', name: '营养品', amount: '100克' }
   ].map(domain.sanitizeLog);
   ui.renderAll();
-  assert.equal(el('recent30CountBadge').textContent, '5顿');
+  assert.equal(el('recent30CountBadge').textContent, '5次');
   assert.equal(el('recent30PrefBox').querySelector('.feeding-rank-group.feeding-ratio-dry .feeding-amount').textContent, '45克 · 日均1.5克 · 部分记录无法准确换算');
   assert.equal(el('recent30PrefBox').querySelector('.feeding-rank-group.feeding-ratio-can .feeding-amount').textContent, '50克 · 日均1.7克');
   assert.equal(el('recent30PrefBox').querySelector('.feeding-rank-group.feeding-ratio-treat .feeding-amount').textContent, '3克 · 日均0.1克');

@@ -195,12 +195,12 @@
   };
 
   MP.STOCK_ACTION_META = {
-    create:  { label: '新购入库', icon: 'package-plus', bg: 'var(--ok-soft)', text: 'var(--ok)', group: 'in' },
+    create:  { label: '新增入库', icon: 'package-plus', bg: 'var(--ok-soft)', text: 'var(--ok)', group: 'in' },
     restock: { label: '同款复购', icon: 'shopping-cart', bg: 'var(--ok-soft)', text: 'var(--ok)', group: 'in' },
     open:    { label: '拆封启用', icon: 'lock-open', bg: 'var(--accent-soft)', text: 'var(--accent-strong)', group: 'consume' },
     unopen:  { label: '取消拆封', icon: 'lock', bg: 'var(--status-neutral-bg)', text: 'var(--text-muted)', group: 'adjust' },
     partial: { label: '分顿投喂', icon: 'utensils', bg: 'var(--warn-soft)', text: 'var(--status-warning-text)', group: 'consume' },
-    consume: { label: '吃完核销', icon: 'circle-check', bg: 'var(--ok-soft)', text: 'var(--ok)', group: 'consume' },
+    consume: { label: '库存核销', icon: 'circle-check', bg: 'var(--ok-soft)', text: 'var(--ok)', group: 'consume' },
     discard: { label: '过期丢弃', icon: 'trash-2', bg: 'var(--danger-soft)', text: 'var(--status-danger-text)', group: 'adjust' },
     revert:  { label: '撤回退库', icon: 'refresh-cw', bg: 'var(--purple-bg)', text: 'var(--purple-text)', group: 'adjust' },
     adjust:  { label: '手动改库存', icon: 'pencil', bg: 'var(--status-neutral-bg)', text: 'var(--text-main)', group: 'adjust' },

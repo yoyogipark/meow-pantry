@@ -13,8 +13,8 @@
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
-  <link rel="stylesheet" href="./css/tokens.css?v=397">
-  <link rel="stylesheet" href="./css/styles.css?v=397">
+  <link rel="stylesheet" href="./css/tokens.css?v=398">
+  <link rel="stylesheet" href="./css/styles.css?v=398">
 </head>
 <body>
   <svg class="icon-definitions" width="0" height="0" aria-hidden="true">
@@ -139,7 +139,7 @@
     <div id="sampleBanner" class="ios-card hidden-view" style="padding:12px 14px;margin-bottom:14px;background:var(--warn-soft);border-color:var(--alert-border);">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
         <div style="font-size:12px;color:var(--status-warning-text);flex:1;min-width:190px;">
-          <strong>示例体验中：</strong>已预置 4 条猫粮/湿粮/冻干示例，可直接点「记喂食」或录入你的囤货。
+          <strong>示例体验中：</strong>已预置4条食品示例，可直接点「记喂食」或录入你的囤货。
         </div>
         <button id="clearSamplesBtn" type="button" style="border:none;padding:5px 10px;border-radius:8px;background:var(--alert-border);color:var(--status-warning-text);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">
           一键清空示例
@@ -482,7 +482,7 @@
         <div class="ios-card stats-panel recent-analysis-panel recent-food-panel">
           <div class="recent-analysis-heading analysis-card-heading">
             <h2 class="stats-panel-title analysis-card-title">近30天喂食统计</h2>
-            <span id="recent30CountBadge" class="recent-analysis-badge analysis-card-badge">0顿</span>
+            <span id="recent30CountBadge" class="recent-analysis-badge analysis-card-badge">0次</span>
           </div>
           <div id="recent30PrefBox"></div>
         </div>
@@ -998,7 +998,7 @@
                   <input id="fieldFreshUntil" type="text" class="ios-input" readonly value="—">
                 </div>
                 <div id="finishedDateColWrap" class="hidden-view">
-                  <label for="fieldFinishedDate">用完日期</label>
+                  <label for="fieldFinishedDate">核销日期</label>
                   <div class="ios-date-wrap"><span id="fieldFinishedDateText" class="ios-date-display">选择日期</span><svg class="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#stock-calendar-icon"></use></svg><input id="fieldFinishedDate" type="date"></div>
                 </div>
               </div>
@@ -1197,14 +1197,14 @@
             <p id="feedNursingSuggestion" class="hidden-view" aria-live="polite"></p>
             <select id="feedNextReminderDays" class="ios-input" style="width:auto;background-color:var(--card-bg);">
               <option value="0">不设提醒</option>
-              <option value="3" data-nursing-interval hidden>3 天后</option>
-              <option value="7" data-care-interval hidden>1 周后</option>
-              <option value="14" data-care-interval hidden>2 周后</option>
-              <option value="30">1个月后 (30天)</option>
-              <option value="60" data-medication-interval>2个月后 (60天)</option>
-              <option value="90" data-medication-interval>3个月后 / 季度 (90天)</option>
-              <option value="180" data-medication-interval>半年后 (180天)</option>
-              <option value="365" data-medication-interval>1年后 (365天)</option>
+              <option value="3" data-nursing-interval hidden>3天后</option>
+              <option value="7" data-care-interval hidden>7天后</option>
+              <option value="14" data-care-interval hidden>14天后</option>
+              <option value="30">30天后</option>
+              <option value="60" data-medication-interval>60天后</option>
+              <option value="90" data-medication-interval>90天后</option>
+              <option value="180" data-medication-interval>180天后</option>
+              <option value="365" data-medication-interval>365天后</option>
               <option value="custom" data-care-interval hidden>自定义</option>
             </select>
             <div id="feedNursingReminderChoices" class="feed-outcome-choices hidden-view" role="group" aria-labelledby="feedReminderTitle"></div>
@@ -1368,18 +1368,18 @@
   </div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=397"></script>
-  <script src="./js/constants.js?v=397"></script>
-  <script src="./js/utils.js?v=397"></script>
-  <script src="./js/forecast.js?v=397"></script>
-  <script src="./js/domain.js?v=397"></script>
-  <script src="./js/storage.js?v=397"></script>
-  <script src="./js/stats.js?v=397"></script>
-  <script src="./js/modal.js?v=397"></script>
-  <script src="./js/ui.js?v=397"></script>
-  <script src="./js/ui-pantry.js?v=397"></script>
-  <script src="./js/ui-daily.js?v=397"></script>
-  <script src="./js/ui-settings.js?v=397"></script>
-  <script src="./js/app.js?v=397"></script>
+  <script src="./js/covers.js?v=398"></script>
+  <script src="./js/constants.js?v=398"></script>
+  <script src="./js/utils.js?v=398"></script>
+  <script src="./js/forecast.js?v=398"></script>
+  <script src="./js/domain.js?v=398"></script>
+  <script src="./js/storage.js?v=398"></script>
+  <script src="./js/stats.js?v=398"></script>
+  <script src="./js/modal.js?v=398"></script>
+  <script src="./js/ui.js?v=398"></script>
+  <script src="./js/ui-pantry.js?v=398"></script>
+  <script src="./js/ui-daily.js?v=398"></script>
+  <script src="./js/ui-settings.js?v=398"></script>
+  <script src="./js/app.js?v=398"></script>
 </body>
 </html>

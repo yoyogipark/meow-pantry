@@ -8,7 +8,7 @@
   var PAGE_SIZE = 20;
   var categories = ['dry', 'can', 'freeze'];
   var slots = Utils.mealSlotOptions().map(function (slot) { return slot.id; }).filter(function (id) { return id !== 'care'; }).concat('other');
-  var recordTypes = { food: ['喂食', '顿'], medication: ['用药', '次'], nursing: ['护理', '次'] };
+  var recordTypes = { food: ['喂食', '次'], medication: ['用药', '次'], nursing: ['护理', '次'] };
   var weekEnd = Utils.getTodayStr();
   var showingHistory = false;
   var historyFilter = 'all';
@@ -18,7 +18,6 @@
   var quantity = Utils.formatQuantity;
   var bell = '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8m-8 12a2 2 0 0 0 4 0"/></svg>';
   var MED_REMINDER_WINDOW_DAYS = 7;
-  var reminderIntervals = { 30: '1个月后', 60: '2个月后', 90: '3个月后', 180: '半年后', 365: '1年后' };
   var stethoscope = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 3v1m6-1v1M4 4H3v5a5 5 0 0 0 10 0V4h-1M8 14v2a5 5 0 0 0 10 0v-2"/><circle cx="18" cy="11" r="3"/></svg>';
   var checkIcon = '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10"/></svg>';
 
@@ -35,7 +34,7 @@
   }
 
   function reminderStatus(days) {
-    return days < 0 ? '已过期 ' + -days + ' 天' : days === 0 ? '今天' : '还有 ' + days + ' 天';
+    return days < 0 ? '已逾期 ' + -days + ' 天' : days === 0 ? '今天' : '还有 ' + days + ' 天';
   }
 
   function reminderTone(days) {
@@ -44,10 +43,7 @@
 
   function reminderInterval(days) {
     if (!(days > 0)) return '';
-    if (reminderIntervals[days]) return reminderIntervals[days];
-    if (days < 30) return days + '天后';
-    if (days < 360) return Math.round(days / 30) + '个月后';
-    return Math.round(days / 365) + '年后';
+    return days + '天后';
   }
 
   function detailReminder(log, care, today) {
@@ -90,7 +86,7 @@
     var wasExpanded = Boolean(box.querySelector('details[open]'));
     var pantry = el('pantryOverdueMedReminder');
     pantry.classList.toggle('hidden-view', !overdueMedication);
-    pantry.textContent = overdueMedication ? '有 ' + overdueMedication + ' 项用药已过期 ›' : '';
+    pantry.textContent = overdueMedication ? '有 ' + overdueMedication + ' 项提醒已逾期 ›' : '';
     el('dailyMedReminderDot').classList.toggle('hidden-view', !due.length);
     el('navBtnDaily').setAttribute('aria-label', due.length ? '每日记录，有' + (dueNursing.length ? '待办提醒' : '用药提醒') : '每日记录');
     box.classList.toggle('hidden-view', !due.length);
@@ -409,7 +405,7 @@
     var due = Utils.formatRelativeYearDate(log.nextDueDate, today);
     var days = Utils.diffDaysFromToday(log.nextDueDate, today);
     if (!due || days === null) return '';
-    var relative = days === 0 ? '今天' : days > 0 ? days + '天后' : '已过期 ' + -days + ' 天';
+    var relative = days === 0 ? '今天' : days > 0 ? days + '天后' : '已逾期 ' + -days + ' 天';
     return '<p class="daily-support daily-reminder" data-reminder-tone="' + reminderTone(days) + '">' + bell +
       '<span>下次 ' + esc(due) + ' · ' + esc(relative) + '</span></p>';
   }

@@ -691,7 +691,7 @@
           return date.slice(0, 4) === referenceYear;
         }) ? referenceYear : '';
         var parts = [opening && dateText(opening, year) + (category === 'med' ? ' 使用' : ' 开封'),
-          finished && dateText(finished, year) + (discarded ? ' 核销（含丢弃 ' + Utils.formatQuantity(discarded, unit) + '）' : ' 用完')].filter(Boolean);
+          finished && dateText(finished, year) + (discarded ? ' 核销（含丢弃 ' + Utils.formatQuantity(discarded, unit) + '）' : ' 核销')].filter(Boolean);
         return parts.length ? parts.map(function (date) { return '<span>' + esc(date) + '</span>'; }).join(' <wbr>→ ') : '核销日期未记录';
       }
       function archiveBody(group, batches, total, unit, showSummaryPrice, referenceYear) {
@@ -896,9 +896,9 @@
         if (bItem.discardedCount && bFin) {
           openFinishLine = '<div style="margin-top:3px;font-size:11.5px;color:var(--text-muted);">核销日期 ' + Utils.escapeHtml(bFin) + ' · 含丢弃 ' + Utils.escapeHtml(Utils.formatQuantity(bItem.discardedCount, bItem.unit || '件')) + '</div>';
         } else if (bOpen && bFin) {
-          openFinishLine = '<div style="margin-top:3px;font-size:11.5px;color:var(--text-main);font-weight:600;">' + Utils.uiIcon('lock-open') + '开封日期 ' + Utils.escapeHtml(bOpen) + ' → ' + Utils.uiIcon('circle-check') + '用完日期 ' + Utils.escapeHtml(bFin) + '</div>';
+          openFinishLine = '<div style="margin-top:3px;font-size:11.5px;color:var(--text-main);font-weight:600;">' + Utils.uiIcon('lock-open') + '开封日期 ' + Utils.escapeHtml(bOpen) + ' → ' + Utils.uiIcon('circle-check') + '核销日期 ' + Utils.escapeHtml(bFin) + '</div>';
         } else if (bFin) {
-          openFinishLine = '<div style="margin-top:3px;font-size:11.5px;color:var(--text-muted);">✓ 用完日期 ' + Utils.escapeHtml(bFin) + '</div>';
+          openFinishLine = '<div style="margin-top:3px;font-size:11.5px;color:var(--text-muted);">✓ 核销日期 ' + Utils.escapeHtml(bFin) + '</div>';
         } else if (bOpen) {
           openFinishLine = '<div style="margin-top:3px;font-size:11.5px;color:var(--text-muted);">' + Utils.uiIcon('lock-open') + '开封日期 ' + Utils.escapeHtml(bOpen) + '</div>';
         }

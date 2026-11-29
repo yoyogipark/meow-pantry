@@ -57,7 +57,7 @@
       if (plain) return text;
       var escaped = Utils.escapeHtml(text);
       if (remainingView && Number(flavor.quantity) <= 0) {
-        escaped = '<s class="flavor-stock-finished" aria-label="' + Utils.escapeHtml(flavor.name + ' 已吃完') + '">' + escaped + '</s>';
+        escaped = '<s class="flavor-stock-finished" aria-label="' + Utils.escapeHtml(flavor.name + ' 暂无库存') + '">' + escaped + '</s>';
       }
       if (!remainingView) return escaped;
       var badge = MP.getPalatabilityBadgeInfo({ category: item.category, palatability: flavor.palatability });
@@ -441,8 +441,8 @@
   function renderCareReminders(selected, nursing, suggestion) {
     var choices = document.getElementById(nursing ? 'feedNursingReminderChoices' : 'feedMedicationReminderChoices');
     var options = nursing
-      ? [['0', '不设'], ['7', '1周后'], ['14', '2周后'], ['30', '1个月后'], ['custom', '自定义']]
-      : [['0', '不设'], ['30', '1个月后'], ['60', '2个月后'], ['90', '3个月后'], ['custom', '自定义']];
+      ? [['0', '不设'], ['7', '7天后'], ['14', '14天后'], ['30', '30天后'], ['custom', '自定义']]
+      : [['0', '不设'], ['30', '30天后'], ['60', '60天后'], ['90', '90天后'], ['custom', '自定义']];
     [Number(selected), nursing ? suggestion : 0].forEach(function (days) {
       if (days > 0 && !options.some(function (option) { return option[0] === String(days); })) {
         options.splice(1, 0, [String(days), days + '天后']);
@@ -623,12 +623,6 @@
     document.querySelectorAll('[data-nursing-interval]').forEach(function (option) { option.hidden = !nursing; });
     document.querySelectorAll('[data-medication-interval]').forEach(function (option) {
       option.hidden = nursing || (care && Number(option.value) > 90 && !option.selected);
-    });
-    var reminder = document.getElementById('feedNextReminderDays');
-    ['30', '60', '90'].forEach(function (value) {
-      var option = reminder.querySelector('[value="' + value + '"]');
-      if (!option.dataset.originalLabel) option.dataset.originalLabel = option.textContent;
-      option.textContent = care && !nursing ? Number(value) / 30 + '个月后' : option.dataset.originalLabel;
     });
     syncFeedBatchDisplay(target);
     syncPortionChips(target, care);
@@ -1210,7 +1204,9 @@
       ? plan.error || '上一' + (item.unit || '件') + '还剩 ' + feedPortionDetail(item, remaining) + '，将先用完再开新的'
       : '这批还没开封，记录后开始保鲜倒计时';
     var date = document.getElementById('feedDateInput').value;
-    var dateLabel = date === Utils.getTodayStr() ? '今天' : Utils.normalizeDateStr(date) ? date.slice(5) : '所选日期';
+    var today = Utils.getTodayStr();
+    var dateLabel = date === today ? '今天' : Utils.normalizeDateStr(date)
+      ? (date.slice(0, 4) === today.slice(0, 4) ? date.slice(5) : date) : '所选日期';
     document.getElementById('feedAutoOpenTitle').textContent =
       '同时记为' + (dateLabel === '今天' ? '今天' : ' ' + dateLabel + ' ') + '开封' + (flavor ? '（' + flavor.name + '）' : '');
   };

@@ -2070,7 +2070,7 @@
       }
       var finishedInForm = Utils.normalizeDateStr(document.getElementById('fieldFinishedDate').value);
       if (newQty <= 0 && openedInForm && finishedInForm && finishedInForm < openedInForm) {
-        UI.showToast('用完日期不能早于开封日期');
+        UI.showToast('核销日期不能早于开封日期');
         return;
       }
 

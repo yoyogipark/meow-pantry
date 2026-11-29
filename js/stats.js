@@ -656,7 +656,7 @@
       return order[a.kind] - order[b.kind] || a.days - b.days;
     });
     document.getElementById('feedingExpiredTasks').classList.toggle('hidden-view', !expiredTasks.length);
-    document.getElementById('feedingExpiredCount').textContent = Utils.formatQuantity(expiredTasks.length, '批') + '已过期';
+    document.getElementById('feedingExpiredCount').textContent = Utils.formatQuantity(expiredTasks.length, '项') + '已过期';
     var expiredTotals = Object.create(null);
     expiredTasks.forEach(function (entry) { addUnitQuantity(expiredTotals, entry.item.unit || '件', Number(entry.quantity) || 0); });
     document.getElementById('feedingExpiredSummary').textContent = expiredTasks.length
@@ -945,7 +945,7 @@
         var palBadge = prod.badge;
         var stockText = prod.inStockQty > 0
           ? '<span class="pal-record-stock">在库 ' + Utils.escapeHtml(Utils.formatQuantity(prod.inStockQty, prod.unit)) + '</span>'
-          : '<span>' + (prod.rep.discardedCount ? '已核销/断货' : '已用完/断货') + '</span>';
+          : '<span>' + (prod.rep.discardedCount ? '已核销/断货' : '暂无库存') + '</span>';
         var title = prod.name + (prod.flavor ? ' · ' + prod.flavor.name : '');
         return '<div class="pal-record-row">' +
             '<span class="pal-record-thumb"><img class="pal-record-cover" src="' + MP.getItemCoverSrc(prod.rep) + '" alt="">' +
@@ -964,7 +964,7 @@
     // ==================== SUB-VIEW 3A: 30-DAY FEEDING PREFERENCES (Food Strictly Separated from Supp & Med!) ====================
     var r30 = metrics.recent30;
     document.getElementById('recent30CountBadge').textContent =
-      Utils.formatQuantity(r30.food.length, '顿');
+      Utils.formatQuantity(r30.food.length, '次');
 
     var prefBox = document.getElementById('recent30PrefBox');
     var foodHtml;
@@ -996,7 +996,7 @@
           row.count += 1;
         });
         var total = Object.values(counts).reduce(function (sum, count) { return sum + count; }, 0);
-        var countUnit = total === r30.food.length ? '顿' : '次喂食';
+        var countUnit = '次';
         var ratioKeys = ['dry', 'can', 'freeze', 'treat', 'other'].filter(function (key) { return counts[key] > 0; });
         var legend = ratioKeys.map(function (key) {
           var percent = (counts[key] / total * 100).toLocaleString('zh-CN', { maximumFractionDigits: 1 });
@@ -1174,8 +1174,8 @@
     document.getElementById('brandSortBtn').setAttribute('aria-label', sortingStock
       ? '当前按在库款数排序，点击切换至累计购入' : '当前按累计购入排序，点击切换至在库款数');
     document.getElementById('brandCurrencyNote').textContent =
-      '进度条表示' + (bScope === 'all' ? '' : '当前分类购入额') + '占全部' +
-      (primaryCurrency === 'JPY' ? '日元' : '人民币') + '购入额的比例';
+      (bScope === 'all' ? '各品牌购入额占比' : '各品牌本分类购入额占全部购入额的比例') +
+      '（' + (primaryCurrency === 'JPY' ? '日元' : '人民币') + '）';
     document.getElementById('brandTotalCountBadge').textContent = '共 ' + Utils.formatQuantity(brandNames.length, '个品牌');
     var brandEl = document.getElementById('brandStatsList');
     var showAllBtn = document.getElementById('brandShowAllBtn');
@@ -1205,7 +1205,7 @@
             Utils.getCategoryIcon(product.category, 20) +
             '<span class="brand-product-name" title="' + Utils.escapeHtml(product.name) + '">' + Utils.escapeHtml(product.name) + '</span>' +
             '<span class="brand-product-stock' + (low ? ' is-low' : inStock ? ' has-stock' : '') + '">' +
-              (inStock ? '余 ' + Utils.escapeHtml(Utils.formatQuantity(product.inStockQty, product.unit)) : product.discardedCount ? '已核销' : '已用完') +
+              (inStock ? '余 ' + Utils.escapeHtml(Utils.formatQuantity(product.inStockQty, product.unit)) : product.discardedCount ? '已核销' : '暂无库存') +
             '</span></li>';
         }).join('');
         var amount = group[primaryKey];
