@@ -50,6 +50,11 @@
       '" aria-hidden="true"><use href="#' + Utils.escapeHtml(id) + '"></use></svg>';
   };
 
+  Utils.nursingProjectIcon = function (project) {
+    return '<svg class="nursing-project-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#' +
+      Utils.escapeHtml(MP.getNursingProjectIcon(project)) + '"></use></svg>';
+  };
+
   Utils.iconLabel = function (name, label, size) {
     return Utils.uiIcon(name, size) + Utils.escapeHtml(label);
   };
@@ -88,6 +93,10 @@
       return result;
     }, {});
     return parts.year + '-' + parts.month + '-' + parts.day;
+  };
+
+  Utils.getLocalTodayStr = function () {
+    return Utils.formatDateObj(new Date());
   };
 
   Utils.getNowDateTimeStr = function (date) {
@@ -131,20 +140,23 @@
     return y + '-' + m + '-' + d;
   };
 
-  Utils.addShelfLife = function (dateStr, val, unit) {
-    var dt = Utils.parseLocalDate(dateStr);
-    var num = parseInt(val, 10);
-    if (!dt || isNaN(num) || num <= 0) return '';
+  function shiftShelfDate(dt, num, unit) {
     if (unit === 'days') {
       dt.setDate(dt.getDate() + num);
     } else {
       var origDay = dt.getDate();
       dt.setMonth(dt.getMonth() + num);
-      // Clamp month-end overflow (e.g., Jan 31 + 1 month -> Feb 28/29; Leap Feb 29 + 12 months -> Feb 28)
       if (dt.getDate() !== origDay) {
         dt.setDate(0);
       }
     }
+  }
+
+  Utils.addShelfLife = function (dateStr, val, unit) {
+    var dt = Utils.parseLocalDate(dateStr);
+    var num = parseInt(val, 10);
+    if (!dt || isNaN(num) || num <= 0) return '';
+    shiftShelfDate(dt, num, unit);
     return Utils.formatDateObj(dt);
   };
 
@@ -152,23 +164,35 @@
     var dt = Utils.parseLocalDate(expStr);
     var num = parseInt(val, 10);
     if (!dt || isNaN(num) || num <= 0) return '';
-    if (unit === 'days') {
-      dt.setDate(dt.getDate() - num);
-    } else {
-      var origDay = dt.getDate();
-      dt.setMonth(dt.getMonth() - num);
-      if (dt.getDate() !== origDay) {
-        dt.setDate(0);
-      }
-    }
+    shiftShelfDate(dt, -num, unit);
     return Utils.formatDateObj(dt);
+  };
+
+  Utils.calculateExpiryDate = function (production, value, unit) {
+    var dt = Utils.parseLocalDate(production);
+    var amount = Number(value);
+    if (!dt || !Number.isSafeInteger(amount) || amount <= 0 || !['days', 'months', 'years'].includes(unit)) return '';
+    shiftShelfDate(dt, unit === 'years' ? amount * 12 : amount, unit === 'years' ? 'months' : unit);
+    dt.setDate(dt.getDate() - 1);
+    return Utils.normalizeDateStr(Utils.formatDateObj(dt));
+  };
+
+  Utils.calculateProductionDate = function (expiry, value, unit) {
+    var dt = Utils.parseLocalDate(expiry);
+    var amount = Number(value);
+    if (!dt || !Number.isSafeInteger(amount) || amount <= 0 ||
+        !['days', 'months', 'years'].includes(unit)) return '';
+    dt.setDate(dt.getDate() + 1);
+    shiftShelfDate(dt, -(unit === 'years' ? amount * 12 : amount), unit === 'years' ? 'months' : unit);
+    return Utils.normalizeDateStr(Utils.formatDateObj(dt));
   };
 
   Utils.diffDaysBetween = function (fromDateStr, toDateStr) {
     var dFrom = Utils.parseLocalDate(fromDateStr);
     var dTo = Utils.parseLocalDate(toDateStr);
     if (!dFrom || !dTo) return null;
-    return Math.round((dTo.getTime() - dFrom.getTime()) / 86400000);
+    return (Date.UTC(dTo.getFullYear(), dTo.getMonth(), dTo.getDate()) -
+      Date.UTC(dFrom.getFullYear(), dFrom.getMonth(), dFrom.getDate())) / 86400000;
   };
 
   Utils.diffDaysFromToday = function (targetDateStr, refTodayStr) {
@@ -180,7 +204,7 @@
   };
 
   Utils.openShelfDaysRemaining = function (openedDate, limit, today) {
-    return Utils.diffDaysFromToday(Utils.openShelfEndDate(openedDate, limit), today);
+    return Utils.diffDaysFromToday(Utils.openShelfEndDate(openedDate, limit), today || Utils.getLocalTodayStr());
   };
 
   Utils.shiftDaysFromDate = function (baseDateStr, offsetDays) {
@@ -306,7 +330,7 @@
     if (!Number.isFinite(days)) return '—';
     var rounded = Math.round(days);
     if (days < 0) return '已过期 ' + Utils.formatNumber(Math.abs(rounded)) + ' 天';
-    return rounded === 0 ? '今天到期' : '还有 ' + Utils.formatNumber(rounded) + ' 天到期';
+    return rounded === 0 ? '还有 0 天到期' : '还有 ' + Utils.formatNumber(rounded) + ' 天到期';
   };
 
   Utils.formatExpiryShort = function (days, opening) {
@@ -314,7 +338,7 @@
     var prefix = opening ? '开封' : '';
     var rounded = Math.round(days);
     if (days < 0) return prefix + '过期 ' + Utils.formatNumber(Math.abs(rounded)) + ' 天';
-    return rounded === 0 ? prefix + '今天到期' : prefix + '剩 ' + Utils.formatNumber(rounded) + ' 天';
+    return rounded === 0 && opening ? '开封今天到期' : prefix + '剩 ' + Utils.formatNumber(rounded) + ' 天';
   };
 
   Utils.formatOpeningExpiry = function (days) {

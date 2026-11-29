@@ -378,6 +378,7 @@
   function shelfRemainingPercentage(item, days) {
     if (days === null || !item.prodDate || !item.expDate) return null;
     var duration = Utils.diffDaysBetween(item.prodDate, item.expDate);
+    if (duration === 0) return days > 0 ? 100 : 0;
     return duration > 0 ? Math.max(0, Math.min(100, days / duration * 100)) : null;
   }
 

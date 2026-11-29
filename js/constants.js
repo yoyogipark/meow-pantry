@@ -60,12 +60,12 @@
 
   // Single source of truth for nursing projects used by the form and daily details.
   MP.NURSING_PROJECTS = {
-    梳毛: { icon: 'brush', reminderDays: 3 },
-    剪指甲: { icon: 'scissors', reminderDays: 14 },
-    洗耳朵: { icon: 'ear', reminderDays: 14 },
-    刷牙: { icon: 'sparkles', reminderDays: 1 },
-    洗澡: { icon: 'bath', reminderDays: 30 },
-    其他: { icon: 'clipboard-check', reminderDays: 0 }
+    梳毛: { icon: 'nursing-comb', reminderDays: 3 },
+    剪指甲: { icon: 'nursing-clippers', reminderDays: 14 },
+    洗耳朵: { icon: 'nursing-ear', reminderDays: 14 },
+    刷牙: { icon: 'nursing-toothbrush', reminderDays: 1 },
+    洗澡: { icon: 'nursing-bath', reminderDays: 30 },
+    其他: { icon: 'nursing-paw', reminderDays: 0 }
   };
 
   MP.NURSING_REMINDER_DAYS = Object.fromEntries(Object.entries(MP.NURSING_PROJECTS).map(function (entry) {

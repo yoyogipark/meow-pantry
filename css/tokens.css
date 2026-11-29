@@ -60,7 +60,7 @@
   --weight-semibold: 600;
   --weight-heading: 700;
 
-  --radius-card: 12px;
+  --radius-card: 14px;
   --radius-pill: 999px;
   --radius-input: 10px;
   --border-default-width: 0.5px;
@@ -101,7 +101,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --font-section-title: 16px;
   --font-number: 22px;
   --weight-heading: 600;
-  --radius-card: 14px;
   --radius-pill: 99px;
   --radius-input: 12px;
   --icon-button-size: 40px;

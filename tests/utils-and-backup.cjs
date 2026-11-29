@@ -29,12 +29,12 @@ for (const [days, label, tone] of [
   assert.equal(Utils.formatDays(days).text, label);
   assert.equal(Utils.formatDays(days).tone, tone);
 }
-for (const [days, label] of [[null, '—'], [-3, '已过期 3 天'], [0, '今天到期'], [7, '还有 7 天到期']]) {
+for (const [days, label] of [[null, '—'], [-3, '已过期 3 天'], [0, '还有 0 天到期'], [7, '还有 7 天到期']]) {
   assert.equal(Utils.formatExpiryCountdown(days), label);
 }
 for (const [days, packaging, opening, detail] of [
   [null, '—', '—', '—'], [-3, '过期 3 天', '开封过期 3 天', '开封保鲜期已过 3 天'],
-  [0, '今天到期', '开封今天到期', '开封保鲜期今天到期'],
+  [0, '剩 0 天', '开封今天到期', '开封保鲜期今天到期'],
   [7, '剩 7 天', '开封剩 7 天', '开封保鲜期剩 7 天']
 ]) {
   assert.equal(Utils.formatExpiryShort(days, false), packaging);
@@ -52,6 +52,28 @@ assert.equal(Utils.addShelfLife('2024-01-31', 1, 'months'), '2024-02-29');
 assert.equal(Utils.addShelfLife('2023-01-31', 1, 'months'), '2023-02-28');
 assert.equal(Utils.addShelfLife('2024-02-29', 12, 'months'), '2025-02-28');
 assert.equal(Utils.subtractShelfLife('2024-02-29', 1, 'months'), '2024-01-29');
+for (const [production, value, unit, expected] of [
+  ['2026-01-01', 12, 'months', '2026-12-31'],
+  ['2026-03-15', 18, 'months', '2027-09-14'],
+  ['2026-11-01', 30, 'days', '2026-11-30'],
+  ['2024-01-31', 1, 'months', '2024-02-28'],
+  ['2023-01-31', 1, 'months', '2023-02-27'],
+  ['2024-02-29', 1, 'years', '2025-02-27'],
+  ['2026-12-31', 1, 'days', '2026-12-31'],
+  ['2100-01-01', 1, 'years', '2100-12-31']
+]) assert.equal(Utils.calculateExpiryDate(production, value, unit), expected);
+assert.equal(Utils.calculateProductionDate('2026-12-31', 12, 'months'), '2026-01-01');
+assert.equal(Utils.calculateProductionDate('2026-11-30', 30, 'days'), '2026-11-01');
+assert.equal(Utils.calculateProductionDate('2100-12-31', 1, 'years'), '2100-01-01');
+assert.equal(Utils.calculateExpiryDate('2026-01-01', 1.5, 'months'), '');
+assert.equal(Domain.sanitizeItem({ prodDate: '2026-01-01', shelfLifeValue: 12, shelfLifeUnit: 'months', expDate: '2027-01-01' }).expDate, '2027-01-01');
+assert.equal(Domain.evaluateItem({ quantity: 1, expDate: '2026-12-31' }, '2026-12-31').expDays, 0);
+assert.notEqual(Domain.evaluateItem({ quantity: 1, expDate: '2026-12-31' }, '2026-12-31').status, 'expired');
+assert.equal(Domain.evaluateItem({ quantity: 1, expDate: '2026-12-31' }, '2027-01-01').status, 'expired');
+const legacyExpiry = Storage.validateAndParseBackup(JSON.stringify({ items: [
+  { id: 'legacy-expiry', prodDate: '2026-01-01', shelfLifeValue: 12, shelfLifeUnit: 'months', expDate: '2027-01-01' }
+] }));
+assert.equal(legacyExpiry.items[0].expDate, '2027-01-01');
 assert.equal(Utils.diffDaysBetween('2024-02-28', '2024-03-01'), 2);
 assert.deepEqual(Array.from(Utils.parsePortionSpec('50g/罐')).slice(1), ['50', 'g', '罐']);
 assert.equal(Utils.escapeHtml(`<img src=x onerror="alert('x')">`), '&lt;img src=x onerror=&quot;alert(&#39;x&#39;)&quot;&gt;');

@@ -50,6 +50,7 @@
   }
 
   var lastActiveDayStr = Utils.getTodayStr();
+  var lastExpiryDayStr = Utils.getLocalTodayStr();
   var followToday = true;
 
   function selectLogDate(date) {
@@ -146,10 +147,7 @@
     // 1. Unified 4 Bottom Navigation Tabs: 粮仓库存 / 每日记录 / 喂养分析 / 备份设置
     document.getElementById('navBtnPantry').addEventListener('click', function () { UI.switchTab('pantry'); });
     document.getElementById('navBtnDaily').addEventListener('click', function () { UI.switchTab('daily'); });
-    document.getElementById('navBtnStats').addEventListener('click', function () {
-      UI.switchTab('stats');
-      Stats.syncScopeScroll(true);
-    });
+    document.getElementById('navBtnStats').addEventListener('click', function () { UI.switchTab('stats'); });
     document.getElementById('navBtnSettings').addEventListener('click', function () { UI.switchTab('settings'); });
 
     // 2. Stock entry
@@ -461,6 +459,16 @@
       if (!silent) UI.showToast(toastText || (openedDate === Utils.getTodayStr() ? '已记录今天开封' : '已记录开封日期：' + Utils.formatCnDateText(openedDate)));
       return true;
     }
+    function openPantryDetail(id) {
+      var detail = UI.renderPantryDetail(id);
+      if (!detail) { UI.showToast('该批次已不存在，请刷新列表'); return; }
+      pantryDetailBody.innerHTML = detail;
+      pantryDetailScroll = global.scrollY || 0;
+      document.body.style.setProperty('--pantry-detail-scroll', -pantryDetailScroll + 'px');
+      document.body.classList.add('pantry-detail-open');
+      UI.showModal('pantryDetailBackdrop', 'closePantryDetailBtn');
+    }
+
     function handlePantryAction(ev) {
       var compactDetail = ev.target.closest('[data-compact-detail]');
       if (compactDetail) {
@@ -468,13 +476,7 @@
         var row = compactDetail.closest('.compact-stock-card');
         if (row.classList.contains('is-open')) { setCompactRowOpen(row, false); return; }
         if (openCompactRow) setCompactRowOpen(openCompactRow, false);
-        var detail = UI.renderPantryDetail(compactDetail.dataset.compactDetail);
-        if (!detail) { UI.showToast('该批次已不存在，请刷新列表'); return; }
-        pantryDetailBody.innerHTML = detail;
-        pantryDetailScroll = global.scrollY || 0;
-        document.body.style.setProperty('--pantry-detail-scroll', -pantryDetailScroll + 'px');
-        document.body.classList.add('pantry-detail-open');
-        UI.showModal('pantryDetailBackdrop', 'closePantryDetailBtn');
+        openPantryDetail(compactDetail.dataset.compactDetail);
         return;
       }
       if (handleShelfTip(ev)) return;
@@ -875,6 +877,8 @@
     }
 
     deductionSwitch.addEventListener('change', function () {
+      if (this.checked) delete this.dataset.userOff;
+      else this.dataset.userOff = 'true';
       if (!this.checked && document.getElementById('feedAutoOpenBox').dataset.rollover === 'true') {
         document.getElementById('feedAutoOpen').checked = false;
       }
@@ -883,7 +887,7 @@
     document.getElementById('feedAutoOpen').addEventListener('change', function () {
       if (!this.checked) {
         var target = selectedFeedItem();
-        var portion = target && UI.parseFeedPortion(feedAmount.value, target, UI.getFeedFlavor(target));
+        var portion = target && UI.parseFeedPortion(UI.currentFeedAmount(target), target, UI.getFeedFlavor(target));
         if (document.getElementById('feedAutoOpenBox').dataset.rollover === 'true' ||
             (!document.getElementById('feedForm').classList.contains('feed-care-mode') &&
              (!portion || !Number.isSafeInteger(portion.fraction)))) deductionSwitch.checked = false;
@@ -1005,6 +1009,17 @@
         UI.showToast(isMedication ? '请填写' + (isSupplement ? '营养品' : '药品') + '名称和用量' : isUnstocked ? '请填写食物名称和投喂份量' : '请填写品牌、品名和投喂份量');
         return;
       }
+      if (!isMedication) {
+        var normalizedAmount = feedAmount.dataset.requireExplicitUnit && feedAmount.dataset.automaticPortion
+          ? { error: '请选择或输入投喂单位' }
+          : UI.normalizeFeedAmount(fAmount, selectedFeedItem(), fCat, !feedAmount.dataset.requireExplicitUnit);
+        if (normalizedAmount.error) {
+          UI.showFeedAmountError(normalizedAmount.error);
+          feedAmount.focus();
+          return;
+        }
+        fAmount = normalizedAmount.value;
+      }
       if (fCat === 'med' && !isNursing && !editLogId && !medicationUsageMode) {
         UI.showToast('请选择用药方式');
         document.getElementById('feedMedicationUsageMode').focus();
@@ -1106,7 +1121,7 @@
           }
         }
         var portion = UI.parseFeedPortion(fAmount, stItem, flavor);
-        if (flavor && !portion.valid && !(deduct && portion.finish)) {
+        if (isMedication && flavor && !portion.valid && !(deduct && portion.finish)) {
           UI.showToast('请输入有效份量，例如「1' + stItem.unit + '」或「半' + stItem.unit + '」。');
           return;
         }
@@ -1238,19 +1253,19 @@
       Stats.renderStatsView();
     });
 
-    document.getElementById('statsScopeBar').addEventListener('click', function (ev) {
-      var btn = ev.target.closest('[data-stats-scope]');
-      if (!btn) return;
-      st.statsScopeFilter = btn.getAttribute('data-stats-scope');
-      Stats.renderStatsView();
-      Stats.syncScopeScroll(true);
-    });
-    document.getElementById('statsScopeBar').addEventListener('scroll', function () { Stats.syncScopeScroll(false); });
     global.addEventListener('resize', function () {
-      Stats.syncScopeScroll(false);
       Stats.syncCareExpandability();
       Stats.syncFeedingRankExpandability();
     });
+    document.getElementById('effectReserveGrid').addEventListener('click', function (ev) {
+      var button = ev.target.closest('[data-effect-reserve]');
+      if (button) Stats.toggleEffect(button.dataset.effectReserve);
+    });
+    document.getElementById('effectReserveList').addEventListener('click', function (ev) {
+      var button = ev.target.closest('[data-effect-product]');
+      if (button) openPantryDetail(button.dataset.effectProduct);
+    });
+    document.getElementById('effectReserveList').addEventListener('scroll', Stats.syncEffectListHint);
     document.getElementById('expiryMonthTimelineList').addEventListener('click', function (ev) {
       if (ev.target.closest('[data-toggle-timeline]')) Stats.toggleTimeline();
     });
@@ -1793,13 +1808,16 @@
       UI.syncStockRequiredProgress();
     });
     document.getElementById('fieldExpDate').addEventListener('change', function () {
-      delete this.dataset.computed;
       document.getElementById('dateCalcHint').textContent = '';
       if (!acceptSupplyDateOrder(this)) return;
+      delete this.dataset.computed;
+      if (this.value) this.dataset.manual = '1';
+      else delete this.dataset.manual;
       if (!document.getElementById('fieldId').value) {
         UI.selectStockDateMode('expiry');
         UI.autoComputeExpDate();
       }
+      UI.renderStockDateEstimate();
       UI.syncAllDateDisplays();
       UI.syncStockRequiredProgress();
     });
@@ -1835,7 +1853,7 @@
       if (!document.getElementById('fieldId').value || document.getElementById('fieldProdDate').value) {
         updateStockShelfLife();
       } else if (document.getElementById('fieldExpDate').value) {
-        var backProd = Utils.subtractShelfLife(
+        var backProd = Utils.calculateProductionDate(
           document.getElementById('fieldExpDate').value,
           btn.getAttribute('data-preset-months'),
           'months'
@@ -1858,7 +1876,7 @@
         UI.showToast('请先填写「到期日期」和「保质期」');
         return;
       }
-      var prod = Utils.subtractShelfLife(exp, val, unit);
+      var prod = Utils.calculateProductionDate(exp, val, unit);
       if (prod) {
         document.getElementById('fieldProdDate').value = prod;
         UI.confirmProductionDate();
@@ -2111,8 +2129,9 @@
         price: unitPrice,
         currency: st.formCurrency || 'CNY',
         prodDate: prodDate,
-        shelfLifeValue: document.getElementById('fieldShelfValue').value ? Number(document.getElementById('fieldShelfValue').value) : '',
-        shelfLifeUnit: document.getElementById('fieldShelfUnit').value,
+        shelfLifeValue: document.getElementById('fieldShelfValue').value
+          ? Number(document.getElementById('fieldShelfValue').value) * (document.getElementById('fieldShelfUnit').value === 'years' ? 12 : 1) : '',
+        shelfLifeUnit: document.getElementById('fieldShelfUnit').value === 'years' ? 'months' : document.getElementById('fieldShelfUnit').value,
         expDate: expDate,
         isOpened: isOpened,
         openedDate: flavors && original && newQty > 0 ? original.openedDate : openedInForm,
@@ -2552,9 +2571,12 @@
 
   function refreshToday() {
     var today = Utils.getTodayStr();
-    if (today === lastActiveDayStr) return false;
+    var expiryToday = Utils.getLocalTodayStr();
+    if (today === lastActiveDayStr && expiryToday === lastExpiryDayStr) return false;
+    var changedDay = today !== lastActiveDayStr;
     lastActiveDayStr = today;
-    if (followToday) {
+    lastExpiryDayStr = expiryToday;
+    if (changedDay && followToday) {
       selectLogDate(today);
       UI.syncDailyWeek(today, true);
     }

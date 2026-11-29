@@ -503,7 +503,7 @@
     box.innerHTML = Object.keys(MP.NURSING_PROJECTS).map(function (project) {
       return '<label class="care-chip"><input type="checkbox" value="' + Utils.escapeHtml(project) +
         '" data-nursing-project><span class="care-chip-copy" data-label="' + Utils.escapeHtml(project) + '">' +
-        Utils.uiIcon(MP.getNursingProjectIcon(project), 16) + '<span>' + Utils.escapeHtml(project) + '</span></span></label>';
+        Utils.nursingProjectIcon(project) + '<span>' + Utils.escapeHtml(project) + '</span></span></label>';
     }).join('');
   };
 
@@ -731,7 +731,29 @@
     careHelp.classList.toggle('hidden-view', !care);
     info.classList.toggle('hidden-view', care);
     var amount = document.getElementById('feedAmountInput');
-    var dose = amount.value.trim();
+    var rawDose = amount.value.trim();
+    var normalized = care ? { value: rawDose } : UI.normalizeFeedAmount(rawDose, target,
+      document.getElementById('feedCategorySelect').value, !amount.dataset.requireExplicitUnit);
+    var dose = normalized.value || '';
+    var defaultUnit = care ? '' : UI.defaultFeedUnit(target, document.getElementById('feedCategorySelect').value);
+    var defaultLabel = document.getElementById('feedAmountDefaultUnit');
+    defaultLabel.textContent = defaultUnit ? '默认：' + (defaultUnit === 'g' ? '克' : defaultUnit) : '';
+    defaultLabel.classList.toggle('hidden-view', !defaultUnit);
+    defaultLabel.parentElement.classList.toggle('has-default-unit', Boolean(defaultUnit));
+    var amountHint = document.getElementById('feedAmountHint');
+    var warnings = [];
+    if (!care && dose) {
+      var log = { amount: dose, category: target?.category || document.getElementById('feedCategorySelect').value,
+        itemId: target?.id, productUnit: target?.unit, productUnitWeightGrams: target?.unit_net_weight_g,
+        productFeedUsageUnit: UI.feedUsageUnit(target), productFeedUsagePerItem: target?.feedUsagePerItem };
+      if (UI.getFeedingAmount(log).grams === null) warnings.push('无法换算为克数，请检查商品净含量及投喂单位设置');
+      var stockPortion = target && UI.parseFeedPortion(dose, target, flavor);
+      if (target && (!stockPortion.valid || !(stockPortion.fraction > 0))) {
+        warnings.push('无法换算库存扣减量，请检查商品规格及投喂单位换算');
+      }
+    }
+    amountHint.textContent = warnings.join('；');
+    amountHint.classList.toggle('hidden-view', !warnings.length);
     amount.dataset.lastDeductionAmount = amount.value;
     var portion = target ? UI.parseFeedPortion(dose, target, flavor) : null;
     var convertible = Boolean(dose && portion && (portion.finish ||
@@ -749,14 +771,15 @@
     var pendingUnit = target && UI.feedUsageUnit(target);
     var reason = !target ? (care ? '选择' + (document.getElementById('feedForm').dataset.careType === 'supplement' ? '营养品' : '药品') + '批次后可扣减' : '请选择库存商品')
       : editing ? '' : target.flavors && !flavor ? '请先选择实际喂食的口味'
-      : !dose ? '请填写份量或选择快捷份量'
+      : !rawDose ? '请填写份量或选择快捷份量'
+      : !dose ? normalized.error
       : !convertible ? (pendingUnit && pendingUnit !== target.unit && dose.endsWith(pendingUnit) && !(Number(target.feedUsagePerItem) > 0)
         ? '份量无法换算，请先填写每' + unit + '的' + pendingUnit + '数；不会扣减库存'
         : '份量无法换算，不会扣减库存')
       : plan.error || (rollover && !openingToggle.checked ? '请先打开开封开关，再扣减库存。' : '');
     deduct.disabled = !target || editing || Boolean(reason);
     if (deduct.disabled) deduct.checked = false;
-    else if (!care && amountChanged && document.getElementById('feedDateInput').value === Utils.getTodayStr()) deduct.checked = true;
+    else if (!care && amountChanged && !deduct.dataset.userOff && document.getElementById('feedDateInput').value === Utils.getTodayStr()) deduct.checked = true;
     var choice = amount.dataset.doseChoice;
     var chips = Array.from(document.querySelectorAll('#feedPortionChips button:not(.hidden-view)'));
     chips.forEach(function (button) {
@@ -765,9 +788,8 @@
       button.disabled = Boolean(target.flavors && !flavor) || !value.valid || !(value.fraction > 0) ||
         Boolean(Domain.planFeedingPortion(target, flavor, value).error);
     });
-    var portionError = stickPortions && !editing && dose && (!target.flavors || flavor) &&
-      (!convertible ? '请输入有效份量，如半支、1支；克数需填写每支净含量后才能换算。'
-        : Number((flavor || target).quantity) > 0 ? plan?.error || '' : '');
+    var portionError = stickPortions && !editing && convertible && (!target.flavors || flavor) &&
+      Number((flavor || target).quantity) > 0 ? plan?.error || '' : '';
     amount.setCustomValidity(portionError || '');
     UI.showFeedAmountError(portionError || '');
     var selected = dose && (care || stickPortions || !amount.dataset.automaticPortion) && (chips.find(function (button) {
@@ -832,6 +854,48 @@
 
   UI.usesStickPortions = function (item) {
     return Boolean(item && item.category === 'treat' && item.unit === '支');
+  };
+
+  UI.defaultFeedUnit = function (item, category) {
+    category = item?.category || category;
+    if (category === 'dry') return 'g';
+    if (!item) return '';
+    if (category === 'can') return item.unit || '';
+    if (category === 'freeze') return UI.feedUsageUnit(item) || 'g';
+    if (category === 'treat') return UI.feedUsageUnit(item) || item.unit || '';
+    return '';
+  };
+
+  UI.normalizeFeedAmount = function (amount, item, category, allowDefault) {
+    var text = String(amount || '').trim();
+    var hint = /\s*[（(](?:约?\s*\d+(?:\.\d+)?\s*(?:g|克|kg|千克|ml|毫升)|1\/2)[）)]$/i.exec(text);
+    var base = hint ? text.slice(0, hint.index).trim() : text;
+    var match = /^(半|\d+(?:\.\d+)?(?:整)?|\d+\s*\/\s*\d+)\s*([^\d\s/（）()]*)$/.exec(base);
+    if (!match) return { error: text ? '请输入有效的正数份量及单位' : '请填写投喂份量或选择下方快捷份量' };
+    var numberText = match[1];
+    var parts = /^(\d+)\s*\/\s*(\d+)$/.exec(numberText);
+    var value = numberText === '半' ? 0.5 : parts ? Number(parts[1]) / Number(parts[2]) : Number(numberText.replace(/整$/, ''));
+    if (!Number.isFinite(value) || value <= 0) return { error: '请输入大于 0 的有效份量' };
+    var unit = match[2];
+    if (!unit) {
+      unit = allowDefault ? UI.defaultFeedUnit(item, category) : '';
+      if (!unit) return { error: '请选择或输入投喂单位', missingUnit: true };
+    }
+    var units = MP.FEED_USAGE_UNITS.concat(MP.ITEM_FORM_DEFAULTS.units, ['件', '克', 'kg', '千克', '毫升']);
+    if (item?.unit) units.push(item.unit);
+    if (UI.feedUsageUnit(item)) units.push(UI.feedUsageUnit(item));
+    if (!units.some(function (allowed) { return allowed.toLowerCase() === unit.toLowerCase(); })) {
+      return { error: '请输入有效的投喂单位' };
+    }
+    if (/^(g|克|kg|千克|ml|毫升)$/i.test(unit) && (parts || numberText === '半')) numberText = String(value);
+    return { value: numberText.replace(/\s+/g, '').replace(/整$/, '') + unit + (hint ? hint[0] : '') };
+  };
+
+  UI.currentFeedAmount = function (item) {
+    var input = document.getElementById('feedAmountInput');
+    if (document.getElementById('feedForm').classList.contains('feed-care-mode')) return input.value.trim();
+    return UI.normalizeFeedAmount(input.value, item, document.getElementById('feedCategorySelect').value,
+      !input.dataset.requireExplicitUnit).value || '';
   };
 
   UI.showFeedAmountError = function (message) {
@@ -1034,6 +1098,7 @@
           (log.category === 'med' || log.mealSlot === 'care')));
     });
     if (!care && editing) last = null;
+    if (!care && last?.amount && !UI.normalizeFeedAmount(last.amount, item, item?.category, false).value) last = null;
     chip.classList.toggle('hidden-view', !last?.amount);
     if (last?.amount) {
       chip.dataset.portion = last.amount;
@@ -1071,6 +1136,8 @@
       document.getElementById('feedNameInput').value = target.name || '';
 
       var lastFed = Domain.getLastFedInfoForItem(target);
+      if (lastFed?.amount && MP.isFoodCategory(target.category) &&
+          !UI.normalizeFeedAmount(lastFed.amount, target, target.category, false).value) lastFed = null;
       syncLastPortionChip(target, false, false);
 
       var defaultPortion = '40g';
@@ -1129,7 +1196,7 @@
       toggle.checked = true;
     }
     var opened = eligible && (flavor ? (Domain.hasSharedSeal(item) ? item.isOpened : Boolean(flavor.openedDate)) : item.isOpened);
-    var portion = eligible ? UI.parseFeedPortion(document.getElementById('feedAmountInput').value, item, flavor) : null;
+    var portion = eligible ? UI.parseFeedPortion(UI.currentFeedAmount(item), item, flavor) : null;
     var remaining = opened && Number(stock.openRemainFraction);
     var needsNext = Boolean(remaining > 0 && portion?.valid && portion.fraction - remaining > 1e-12);
     if (needsNext && box.dataset.rollover !== 'true') toggle.checked = true;
@@ -1193,6 +1260,8 @@
     document.getElementById('feedForm').classList.remove('feed-care-mode');
     delete document.getElementById('feedAmountInput').dataset.doseChoice;
     delete document.getElementById('feedAmountInput').dataset.automaticPortion;
+    delete document.getElementById('feedAmountInput').dataset.requireExplicitUnit;
+    delete document.getElementById('feedDeductStock').dataset.userOff;
     document.getElementById('feedMedicationOutcome').value = '';
     document.getElementById('feedMedicationUsageMode').value = '';
     document.getElementById('feedCustomReminderDays').value = '';
@@ -1311,6 +1380,10 @@
     document.getElementById('feedBrandInput').value = lg.brand || '';
     document.getElementById('feedNameInput').value = lg.name || '';
     document.getElementById('feedAmountInput').value = lg.amount || '';
+    var legacyAmount = UI.normalizeFeedAmount(lg.amount, linkedBatch, lg.category, false);
+    if (MP.isFoodCategory(lg.category) && !legacyAmount.value) document.getElementById('feedAmountInput').dataset.requireExplicitUnit = 'true';
+    else delete document.getElementById('feedAmountInput').dataset.requireExplicitUnit;
+    delete document.getElementById('feedDeductStock').dataset.userOff;
     document.getElementById('feedNoteInput').value = lg.note || '';
     delete document.getElementById('feedForm').dataset.reminderSourceId;
     setFeedReminderDays(lg.reminderDays);
@@ -2726,12 +2799,16 @@
     var source = byExpiry ? expiry : production;
     var derived = byExpiry ? production : expiry;
     var shelf = document.getElementById('fieldShelfValue');
-    var hasEstimate = Boolean(source.value && shelf.validity.valid && Number(shelf.value) > 0 && derived.value);
+    var hasDate = Boolean(source.value && shelf.validity.valid && Number(shelf.value) > 0 && derived.value);
+    var hasEstimate = Boolean(hasDate && derived.dataset.computed && derived.value === derived.dataset.computed);
     estimate.classList.toggle('hidden-view', Boolean(document.getElementById('fieldId').value));
     document.getElementById('stockDateEstimateBadge').classList.toggle('hidden-view', !hasEstimate);
-    document.getElementById('stockDateEstimateText').textContent = hasEstimate
+    var expiryEstimated = Boolean(expiry.dataset.computed && expiry.value === expiry.dataset.computed);
+    document.getElementById('fieldExpDateEstimate').classList.toggle('hidden-view', !expiryEstimated);
+    document.getElementById('fieldExpDateInlineEstimate').classList.toggle('hidden-view', !expiryEstimated);
+    document.getElementById('stockDateEstimateText').textContent = hasDate
       ? (byExpiry ? '生产日期：' : '到期日期：') + derived.value : '填保质期后自动推算';
-    estimate.classList.toggle('is-expired', Boolean(hasEstimate && !byExpiry && expiry.value < Utils.getTodayStr()));
+    estimate.classList.toggle('is-expired', Boolean(hasDate && !byExpiry && expiry.value < Utils.getLocalTodayStr()));
     var unit = document.getElementById('fieldShelfUnit').value;
     var value = shelf.value;
     document.querySelectorAll('[data-preset-months]').forEach(function (button) {
@@ -2748,22 +2825,25 @@
       var expiry = document.getElementById('fieldExpDate');
       var byExpiry = document.getElementById('stockDateMode').dataset.mode === 'expiry';
       var target = byExpiry ? production : expiry;
-      var computedDate = byExpiry ? Utils.subtractShelfLife(expiry.value, val, unit) : Utils.addShelfLife(prod, val, unit);
-      target.value = computedDate || '';
-      target.dataset.computed = target.value;
+      if (byExpiry || !expiry.dataset.manual) {
+        var computedDate = byExpiry ? Utils.calculateProductionDate(expiry.value, val, unit) : Utils.calculateExpiryDate(prod, val, unit);
+        target.value = computedDate || '';
+        target.dataset.computed = target.value;
+      }
       UI.renderStockDateEstimate();
       UI.syncOpenedFieldsVisibility();
       return;
     }
-    if (prod && val) {
-      var computed = Utils.addShelfLife(prod, val, unit);
+    var expiry = document.getElementById('fieldExpDate');
+    if (!expiry.dataset.manual) {
+      var computed = Utils.calculateExpiryDate(prod, val, unit);
+      expiry.value = computed;
+      expiry.dataset.computed = computed;
       if (computed) {
-        var expiry = document.getElementById('fieldExpDate');
-        expiry.value = computed;
-        expiry.dataset.computed = computed;
         document.getElementById('dateCalcHint').textContent = '已根据生产日期和保质期算出到期日期';
-        UI.syncAllDateDisplays();
       }
+      UI.renderStockDateEstimate();
+      UI.syncAllDateDisplays();
     }
   };
 
@@ -2774,6 +2854,7 @@
     delete input.dataset.confirmed;
     delete input.dataset.computed;
     delete document.getElementById('fieldExpDate').dataset.computed;
+    delete document.getElementById('fieldExpDate').dataset.manual;
     delete document.getElementById('fieldShelfValue').dataset.custom;
     delete document.getElementById('fieldOpenLimit').dataset.custom;
     document.getElementById('stockFormMore').open = false;
@@ -2867,6 +2948,7 @@
     document.getElementById('fieldShelfUnit').value = item.shelfLifeUnit || 'months';
     document.getElementById('fieldExpDate').value = item.expDate || '';
     document.getElementById('fieldExpDate').dataset.lastValid = document.getElementById('fieldExpDate').value;
+    if (item.expDate) document.getElementById('fieldExpDate').dataset.manual = '1';
     document.getElementById('fieldIsOpened').checked = Boolean(item.isOpened);
     document.getElementById('fieldOpenedDate').value = (item.quantity > 0 ? item.openedDate : item.archivedOpenedDate || item.openedDate) || '';
     document.getElementById('fieldFinishedDate').value = item.finishedDate || '';

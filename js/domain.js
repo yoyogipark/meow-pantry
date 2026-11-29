@@ -334,7 +334,7 @@
       ? Math.round(Number(raw.shelfLifeValue))
       : '';
     clean.shelfLifeUnit = raw.shelfLifeUnit === 'days' ? 'days' : 'months';
-    clean.expDate = Utils.normalizeDateStr(raw.expDate) || (clean.prodDate && clean.shelfLifeValue ? Utils.addShelfLife(clean.prodDate, clean.shelfLifeValue, clean.shelfLifeUnit) : '');
+    clean.expDate = Utils.normalizeDateStr(raw.expDate) || (clean.prodDate && clean.shelfLifeValue ? Utils.calculateExpiryDate(clean.prodDate, clean.shelfLifeValue, clean.shelfLifeUnit) : '');
     clean.isOpened = isOpened;
     clean.openedDate = Utils.normalizeDateStr(raw.openedDate);
     clean.archivedOpenedDate = Utils.normalizeDateStr(raw.archivedOpenedDate) || (qty <= 0 ? clean.openedDate : '');
@@ -1153,6 +1153,7 @@
 
   // ==================== EXPIRY & FRESHNESS EVALUATION ====================
   Domain.evaluateItem = function (item, refTodayStr) {
+    refTodayStr = refTodayStr || Utils.getLocalTodayStr();
     var expDays = Utils.diffDaysFromToday(item.expDate, refTodayStr);
     var openRemaining = null;
     if (item.isOpened && item.openedDate && item.openDaysLimit > 0) {
@@ -1191,6 +1192,8 @@
       var totalDays = Utils.diffDaysBetween(item.prodDate, item.expDate);
       if (totalDays !== null && totalDays > 0) {
         pctRemaining = Math.max(0, Math.min(100, Math.round(((expDays || 0) / totalDays) * 100)));
+      } else if (totalDays === 0 && expDays !== null) {
+        pctRemaining = expDays > 0 ? 100 : 0;
       }
     } else if (expDays !== null) {
       pctRemaining = expDays < 0 ? 0 : Math.min(100, Math.round((expDays / 365) * 100));
@@ -1294,7 +1297,7 @@
   };
 
   Domain.summarizeStockDetailStatuses = function (items, refTodayStr) {
-    var today = refTodayStr || Utils.getTodayStr();
+    var today = refTodayStr || Utils.getLocalTodayStr();
     var totals = Object.create(null);
     items.forEach(function (item) {
       var packages = Domain.summarizeStockQuantity([item]).units;

@@ -12,7 +12,7 @@
       if (input !== document.activeElement && input.value !== String(savedGrams)) input.value = savedGrams;
       input.nextElementSibling.textContent = savedGrams;
     });
-    var missing = MP.Forecast.compute(MP.state.items, [], {}, Utils.getTodayStr()).can.missing;
+    var missing = MP.Forecast.compute(MP.state.items, [], {}, Utils.getTodayStr(), Utils.getLocalTodayStr()).can.missing;
     var weightAlert = document.getElementById('settingsWeightAlert');
     weightAlert.innerHTML = MP.Stats.missingWeightNotice(missing, true);
     weightAlert.classList.toggle('hidden-view', !missing.length);
@@ -61,11 +61,11 @@
     if (statusCard) {
       statusCard.classList.toggle('needs-backup', needBackup);
       document.getElementById('backupStatusTitle').textContent = needBackup
-        ? Utils.formatNumber(badgeCount) + ' 次保存未备份' : backupDate ? '已是最新备份' : '尚无备份';
+        ? Utils.formatNumber(badgeCount) + '次保存未备份' : backupDate ? '已是最新备份' : '尚无备份';
       var timeLabel = document.getElementById('backupStatusTime');
       timeLabel.textContent = backupDate
-        ? '上次 ' + Utils.formatListDate(backupDate, backupDate).replace(/-/g, '/') + (backupTime ? ' ' + backupTime : '') : '尚未备份过';
-      timeLabel.title = backupDate ? '上次备份：' + backupDate + (backupTime ? ' ' + backupTime : '（时间未记录）') : '';
+        ? '上次备份：' + Utils.formatListDate(backupDate, backupDate).replace(/-/g, '/') + (backupTime ? ' ' + backupTime : '') : '尚未备份过';
+      timeLabel.title = backupDate ? '上次备份时间：' + backupDate + (backupTime ? ' ' + backupTime : '（时间未记录）') : '';
     }
 
     var dotEl = document.getElementById('backupNoticeDot');

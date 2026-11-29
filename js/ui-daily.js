@@ -6,7 +6,7 @@
   var Domain = MP.Domain;
   var UI = MP.UI;
   var PAGE_SIZE = 20;
-  var categories = ['dry', 'freeze', 'can'];
+  var categories = ['dry', 'can', 'freeze'];
   var slots = Utils.mealSlotOptions().map(function (slot) { return slot.id; }).filter(function (id) { return id !== 'care'; }).concat('other');
   var recordTypes = { food: ['喂食', '顿'], medication: ['用药', '次'], nursing: ['护理', '次'] };
   var weekEnd = Utils.getTodayStr();
@@ -17,12 +17,6 @@
   var esc = Utils.escapeHtml;
   var quantity = Utils.formatQuantity;
   var bell = '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8m-8 12a2 2 0 0 0 4 0"/></svg>';
-  // Fixed ear viewports keep their shape as the label and oval widen.
-  var amountSilhouette = '<svg class="daily-amount-silhouette" aria-hidden="true" focusable="false" width="100%" height="30" xmlns="http://www.w3.org/2000/svg">' +
-    '<ellipse cx="50%" cy="17" rx="50%" ry="13"/>' +
-    '<svg x="0" width="16" height="30" viewBox="0 0 16 30" overflow="visible"><path d="M5 13L3 3Q2.6 .7 4.8 2L14 9Z"/></svg>' +
-    '<svg x="100%" width="16" height="30" viewBox="0 0 16 30" overflow="visible"><path d="M-5 13L-3 3Q-2.6 .7-4.8 2L-14 9Z"/></svg></svg>';
-
   var MED_REMINDER_WINDOW_DAYS = 7;
   var reminderIntervals = { 30: '1个月后', 60: '2个月后', 90: '3个月后', 180: '半年后', 365: '1年后' };
   var stethoscope = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 3v1m6-1v1M4 4H3v5a5 5 0 0 0 10 0V4h-1M8 14v2a5 5 0 0 0 10 0v-2"/><circle cx="18" cy="11" r="3"/></svg>';
@@ -105,10 +99,15 @@
     function renderEntry(entry) {
       var log = entry.log;
       var product = entry.product;
+      var nursing = Domain.getCareType(log) === 'nursing';
+      var projects = nursing ? (log.careProjects?.length ? log.careProjects : [log.careOther || '其他']) : [];
+      var name = nursing && projects.length > 1 ? projects.map(function (project) {
+        return Utils.nursingProjectIcon(project) + esc(project);
+      }).join(' · ') : esc(product.name);
       return '<div class="med-reminder-card" data-reminder-tone="' + reminderTone(entry.days) + '">' +
-        '<span class="med-reminder-icon">' + (Domain.getCareType(log) === 'nursing' ? Utils.uiIcon('clipboard-copy', 20) : stethoscope) + '</span><div class="med-reminder-copy">' +
+        '<span class="med-reminder-icon">' + (nursing ? Utils.nursingProjectIcon(projects.length === 1 ? projects[0] : '其他') : stethoscope) + '</span><div class="med-reminder-copy">' +
         '<div class="med-reminder-title"><span class="med-reminder-name"><span>' + esc(knownBrand(product)) +
-        '</span> <strong>' + esc(product.name) + '</strong></span><span class="med-reminder-status">' +
+        '</span> <strong>' + name + '</strong></span><span class="med-reminder-status">' +
         esc(reminderStatus(entry.days)) + '</span></div><p>上次 ' +
         esc(Utils.formatRelativeYearDate(log.date, today)) + ' · 计划 ' +
         esc(Utils.formatRelativeYearDate(log.nextDueDate, today)) + '</p></div>' +
@@ -230,20 +229,21 @@
     return { grams: Number(value[2]) * (/^(kg|千克)$/i.test(value[3]) ? 1000 : 1), estimated: Boolean(value[1]) };
   }
 
-  function displayAmount(log) {
+  function displayAmount(log, allFood) {
     var amount = String(log.amount || '').trim();
     var primary = amount;
     var piece = /^(\d+(?:\.\d+)?)\s*([支包袋盒杯罐瓶粒件份])$/.exec(amount);
     if (piece) primary = quantity(Number(piece[1]), piece[2]);
     var weight = parseWeight(amount);
-    if (weight) return { primary: (weight.estimated ? '约' : '') + quantity(weight.grams, '克'), grams: isFood(log) ? weight.grams : null };
+    if (weight) return { primary: (weight.estimated ? '约' : '') + quantity(weight.grams, '克'), grams: isFood(log) ? weight.grams : null, estimated: weight.estimated };
     if (!isFood(log)) return { primary: primary, grams: null };
 
-    if (!categories.includes(log.category)) return { primary: amount, grams: null };
+    if (!allFood && !categories.includes(log.category)) return { primary: amount, grams: null };
 
     var product = Domain.resolveLogProduct(log, true);
     var hint = /\s*[（(]([^（）()]+)[）)]$/.exec(amount);
     var portion = hint ? amount.slice(0, hint.index).trim() : amount;
+    if (/^(?:半|\d+(?:\.\d+)?|\d+\s*\/\s*\d+)$/.test(portion)) return { primary: amount, grams: null };
     var packageItem = { unit: log.productUnit || product.unit,
       feedUsageUnit: log.productFeedUsageUnit, feedUsagePerItem: log.productFeedUsagePerItem };
     var specifiedUnit = /(支|包|袋|盒|杯|罐|瓶|粒|件|份)$/.exec(portion);
@@ -252,16 +252,18 @@
     var fraction = parsed.valid ? parsed.fraction : parsed.finish ? (log.deductedFrac || log.deductedUnit) : 0;
     var unitWeight = Number(log.productUnitWeightGrams || product.unit_net_weight_g);
     var grams = fraction > 0 && unitWeight > 0 ? fraction * unitWeight : null;
+    var approximate = false;
     if (grams === null && hint) {
       var recordedEstimate = parseWeight(hint[1]);
-      if (recordedEstimate) grams = recordedEstimate.grams;
+      if (recordedEstimate) { grams = recordedEstimate.grams; approximate = recordedEstimate.estimated; }
     }
     if (grams === null) return { primary: amount, grams: null };
     var estimated = '约' + quantity(grams, '克');
     return log.category === 'can' && specifiedUnit
-      ? { primary: portion.replace(/\s+/g, ''), secondary: estimated, grams: grams }
-      : { primary: estimated, grams: grams };
+      ? { primary: portion.replace(/\s+/g, ''), secondary: estimated, grams: grams, estimated: approximate }
+      : { primary: estimated, grams: grams, estimated: approximate };
   }
+  UI.getFeedingAmount = function (log) { return displayAmount(log, true); };
 
   function clock(log) {
     var raw = typeof log.time === 'string' ? log.time : '';
@@ -372,8 +374,7 @@
     var product = Domain.resolveLogProduct(log);
     var nursing = recordType(log) === 'nursing';
     var brand = knownBrand(product);
-    var icon = MP.getNursingProjectIcon(nursingProject);
-    var thumb = nursing ? '<span class="daily-nursing-icon">' + Utils.uiIcon(icon, 20) + '</span>' :
+    var thumb = nursing ? '<span class="daily-nursing-icon">' + Utils.nursingProjectIcon(nursingProject) + '</span>' :
       '<img class="daily-record-thumb" src="' + esc(MP.getItemCoverSrc(Domain.resolveLogProduct(log, true))) + '" alt="" loading="lazy">';
     var nameText = nursing ? nursingProject : product.name;
     var name = '<p class="daily-card-title daily-record-name" title="' + esc([nameText, log.note].filter(Boolean).join(' · ')) + '">' +
@@ -381,7 +382,7 @@
     var slot = Utils.mealSlotOptions().find(function (option) { return option.id === Utils.normalizeMealSlot(log.mealSlot); });
     var type = recordType(log);
     var metaLabel = type === 'food' ? (slot?.label || '其他') : recordTypes[type][0];
-    var metaIcon = type === 'food' ? (slot?.icon || 'utensils') : (type === 'medication' ? 'stethoscope' : icon);
+    var metaIcon = type === 'food' ? (slot?.icon || 'utensils') : 'stethoscope';
     var medicationOutcome = type === 'medication'
       ? '<span class="daily-medication-outcome">' + Utils.formatMedicationOutcome(log.medicationOutcome || '', product.category) + '</span>'
       : '';
@@ -392,7 +393,7 @@
     var amountText = nursing ? (String(log.amount || '').trim() || '1次') : row.amount.primary;
     var amountParts = /^((?:约)?(?:\d[\d,]*(?:\.\d+)?(?:\/\d+)?|半))(\s*[a-zA-Z\u4e00-\u9fff].*)$/.exec(amountText);
     var amountLabel = amountParts ? esc(amountParts[1]) + '<span class="daily-record-unit">' + esc(amountParts[2]) + '</span>' : esc(amountText);
-    var amount = '<div class="daily-record-amount">' + amountSilhouette + '<strong>' + amountLabel +
+    var amount = '<div class="daily-record-amount"><strong>' + amountLabel +
       (row.amount.secondary ? '<span class="daily-record-conversion">' + esc(row.amount.secondary) + '</span>' : '') + '</strong></div>';
     var id = esc(log.id);
     return '<li class="daily-record' + (nursing ? ' daily-record--nursing' : '') + '">' +

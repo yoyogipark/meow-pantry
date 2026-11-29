@@ -18,6 +18,7 @@
   }
 
   Forecast.batchStock = function (item, today) {
+    today = today || Utils.getLocalTodayStr();
     if (!item || item.isSample || !categories.includes(item.category) || !positive(item.quantity) ||
         Utils.diffDaysFromToday(item.expDate, today) < 0) return null;
     var shared = item.purchasePackaging && item.purchasePackaging.seal === 'shared';
@@ -73,6 +74,7 @@
   };
 
   Forecast.expiryRisk = function (item, dailyGrams, today) {
+    today = today || Utils.getLocalTodayStr();
     var stock = Forecast.batchStock(item, today);
     var days = item && Utils.diffDaysFromToday(item.expDate, today);
     var rate = positive(dailyGrams);
@@ -104,7 +106,7 @@
     };
   };
 
-  Forecast.compute = function (items, history, dailyFeedGrams, today) {
+  Forecast.compute = function (items, history, dailyFeedGrams, today, expiryToday) {
     var result = {};
     categories.forEach(function (key) {
       result[key] = { grams: 0, missing: [], estimated: false, dailyGrams: 0, days: null, source: '', low: false, samples: 0, realStock: 0 };
@@ -116,7 +118,7 @@
       if (!category || !positive(item.quantity)) return;
       if (item.isSample) { category.samples++; return; }
       category.realStock++;
-      var stock = Forecast.batchStock(item, today);
+      var stock = Forecast.batchStock(item, expiryToday || today);
       if (!stock) return;
       if (stock.grams === null) { category.missing.push(item.id); return; }
       category.estimated = category.estimated || stock.estimated;
