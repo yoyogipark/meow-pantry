@@ -36,10 +36,11 @@
     return true;
   };
 
-  function protectPhotos(hasOldPhotos) {
+  function protectPhotos(hasOldPhotos, newerLegacyData) {
     photoReadOnly = true;
     showStorageWriteWarning(photoWarning + (hasOldPhotos
-      ? ' 预览的照片可能是旧版本，未保存成功的新照片无法从这里找回。' : ' 暂时无法核对原有照片。'));
+      ? ' 预览的照片可能是旧版本，未保存成功的新照片无法从这里找回。' : ' 暂时无法核对原有照片。') +
+      (newerLegacyData ? ' 另有时间戳较新的旧版数据，当前预览可能不完整。' : ''));
   }
 
   Storage.openIDB = function (callback) {
@@ -315,6 +316,8 @@
     var lsLogs = null;
     var lsHist = null;
     var lsSnap = null;
+    var slimState = null;
+    var newerLegacyData = false;
 
     try {
       lsItems = safeJsonParse(global.localStorage.getItem(MP.STORAGE_KEYS.ITEMS));
@@ -322,8 +325,13 @@
       lsLogs = safeJsonParse(global.localStorage.getItem(MP.STORAGE_KEYS.LOGS));
       lsHist = safeJsonParse(global.localStorage.getItem(MP.STORAGE_KEYS.STOCK_HISTORY));
       var localState = safeJsonParse(global.localStorage.getItem(MP.STORAGE_KEYS.LOCAL_STATE));
-      if (localState && Array.isArray(localState.items) && Array.isArray(localState.logs) &&
-          Array.isArray(localState.stockHistory) && localState.settings &&
+      var validLocalState = localState && Array.isArray(localState.items) && Array.isArray(localState.logs) &&
+          Array.isArray(localState.stockHistory) && localState.settings;
+      if (validLocalState && localState.settings.lsSlimMode === true) {
+        slimState = localState;
+        newerLegacyData = Number(lsSettings && lsSettings.lastSavedAt) > Number(localState.settings.lastSavedAt);
+      }
+      if (validLocalState &&
           localState.settings.lastSavedAt >= ((lsSettings && lsSettings.lastSavedAt) || 0)) {
         lsItems = localState.items;
         lsLogs = localState.logs;
@@ -381,8 +389,21 @@
       if (typeof done === 'function') done();
     }
 
+    function loadProtectedSlim(idbItems, idbSettings, snapshot) {
+      if (!slimState) return false;
+      var slimTime = Number(slimState.settings.lastSavedAt) || 0;
+      var idbTime = (idbSettings && typeof idbSettings.lastSavedAt === 'number') ? idbSettings.lastSavedAt : 0;
+      if (Array.isArray(idbItems) && idbTime >= slimTime) return false;
+      var hasIdbItems = Array.isArray(idbItems);
+      protectPhotos(hasIdbItems, newerLegacyData);
+      var items = hasIdbItems ? rehydrateImagesFromIdb(slimState.items, idbItems) : slimState.items;
+      finalizeLoad(items, slimState.logs, slimState.stockHistory, slimState.settings, snapshot);
+      return true;
+    }
+
     Storage.openIDB(function (db) {
       if (!db) {
+        if (loadProtectedSlim(null, null, lsSnap)) return;
         if (Array.isArray(lsItems) && lsSettings && lsSettings.lsSlimMode === true) protectPhotos(false);
         finalizeLoad(lsItems, lsLogs, lsHist, lsSettings, lsSnap);
         return;
@@ -403,6 +424,7 @@
           var idbHist = safeJsonParse(reqHist.result);
           var idbSnap = newestRestoreSnapshot(safeJsonParse(reqSnap.result), lsSnap);
 
+          if (loadProtectedSlim(idbItems, idbSet, idbSnap)) return;
           var idbTs = (idbSet && typeof idbSet.lastSavedAt === 'number') ? idbSet.lastSavedAt : 0;
           var lsTs = (lsSettings && typeof lsSettings.lastSavedAt === 'number') ? lsSettings.lastSavedAt : 0;
 
@@ -444,10 +466,12 @@
         };
 
         tx.onabort = function () {
+          if (loadProtectedSlim(null, null, lsSnap)) return;
           if (Array.isArray(lsItems) && lsSettings && lsSettings.lsSlimMode === true) protectPhotos(false);
           finalizeLoad(lsItems, lsLogs, lsHist, lsSettings, lsSnap);
         };
       } catch (err) {
+        if (loadProtectedSlim(null, null, lsSnap)) return;
         if (Array.isArray(lsItems) && lsSettings && lsSettings.lsSlimMode === true) protectPhotos(false);
         finalizeLoad(lsItems, lsLogs, lsHist, lsSettings, lsSnap);
       }

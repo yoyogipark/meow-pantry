@@ -69,7 +69,12 @@ async function boot(env, available, observeSaves = false, beforeLoad) {
   Object.defineProperty(window, 'localStorage', {
     value: {
       getItem: key => env.local.has(key) ? env.local.get(key) : null,
-      setItem: (key, value) => env.local.set(key, String(value)),
+      setItem: (key, value) => {
+        if (env.failFullLocal && key === keys.local && JSON.parse(value).settings.lsSlimMode === false) {
+          throw new window.DOMException('Injected quota failure', 'QuotaExceededError');
+        }
+        env.local.set(key, String(value));
+      },
       removeItem: key => env.local.delete(key)
     }
   });
@@ -298,6 +303,214 @@ async function run() {
       } finally { window.close(); }
     }
     env.db.close();
+  }
+  for (const scenario of [
+    { name: 'older IndexedDB', available: true, idbTime: 1000, protected: true },
+    { name: 'unavailable IndexedDB', available: false, idbTime: 1000, protected: true },
+    { name: 'failed IndexedDB read', available: true, idbTime: 1000, protected: true, readFailure: true },
+    { name: 'empty IndexedDB', available: true, idbTime: 1000, protected: true, empty: true },
+    { name: 'equal IndexedDB with newer legacy', available: true, idbTime: 2000, protected: false },
+    { name: 'newer IndexedDB with newer legacy', available: true, idbTime: 2500, protected: false },
+    { name: 'equal IndexedDB selected', available: true, idbTime: 2000, legacyTime: 1500, protected: false },
+    { name: 'newer IndexedDB selected', available: true, idbTime: 2500, legacyTime: 1500, protected: false }
+  ]) {
+    const env = await setup(scenario.empty ? null : [item]);
+    await new Promise((resolve, reject) => {
+      const tx = env.db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put(JSON.stringify({ lastSavedAt: scenario.idbTime }), keys.settings);
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+    });
+    const legacyItem = { ...newerItem, quantity: 7 };
+    env.local.set(keys.items, JSON.stringify([legacyItem]));
+    env.local.set(keys.settings, JSON.stringify({ lastSavedAt: scenario.legacyTime || 3000, lsSlimMode: false }));
+    env.local.set(keys.logs, '[]');
+    env.local.set(keys.history, '[]');
+    const beforeLocal = Array.from(env.local);
+    const beforeIdb = await readDb(env.db);
+    if (scenario.readFailure) {
+      const open = env.factory.open.bind(env.factory);
+      env.factory.open = (...args) => {
+        const request = open(...args);
+        request.addEventListener('success', () => {
+          request.result.transaction = () => { throw new Error('injected read failure'); };
+        });
+        return request;
+      };
+    }
+    try {
+      for (let restart = 0; restart < (scenario.protected ? 2 : 1); restart++) {
+        const window = await boot(env, scenario.available);
+        try {
+          assert.equal(window.MeowPantry.Storage.isPhotoReadOnly(), scenario.protected, scenario.name);
+          if (scenario.protected) {
+            const afterIdb = await readDb(env.db);
+            const photoCount = raw => raw ? JSON.parse(raw).reduce((count, row) => count + (row.images || []).length, 0) : 0;
+            assert.equal(photoCount(afterIdb[0]), photoCount(beforeIdb[0]), scenario.name + ': IndexedDB photos');
+            assert.equal(photoCount(JSON.stringify(JSON.parse(env.local.get(keys.local)).items)), 0);
+            assert.equal(window.MeowPantry.state.items[0].quantity, 1,
+              'the selected state must come from the newer slim local-state candidate');
+            assert.match(window.document.getElementById('storageWriteWarning').textContent,
+              /另有时间戳较新的旧版数据，当前预览可能不完整/);
+            assert.deepEqual(Array.from(env.local), beforeLocal, scenario.name + ': local storage unchanged');
+            assert.deepEqual(afterIdb, beforeIdb, scenario.name + ': IndexedDB unchanged');
+          } else if (scenario.legacyTime) {
+            assert.equal(window.MeowPantry.state.items[0].quantity, 2, scenario.name);
+            assert.deepEqual(Array.from(window.MeowPantry.state.items[0].images), [photo], scenario.name);
+          }
+        } finally { window.close(); }
+      }
+    } finally { env.db.close(); }
+  }
+  for (const availableOnRestart of [false, true]) {
+    const env = await setup();
+    const initialSettings = { lastSavedAt: 1000, pantryHistoryHintSeen: true };
+    env.local.set(keys.local, JSON.stringify({ items: [item], logs: [], stockHistory: [], settings: initialSettings }));
+    await new Promise((resolve, reject) => {
+      const tx = env.db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put(JSON.stringify(initialSettings), keys.settings);
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+    });
+    const window = await boot(env, true);
+    const beforeIdb = await readDb(env.db);
+    try {
+      window.MeowPantry.state.items[0].quantity = 1;
+      window.MeowPantry.state.items[0].images = [photo, 'data:image/jpeg;base64,QkJCQkJCQkJCQkJC'];
+      env.failFullLocal = true;
+      window.MeowPantry.Storage.openIDB = callback => callback({
+        transaction: (...args) => {
+          const tx = env.db.transaction(...args);
+          queueMicrotask(() => tx.abort());
+          return tx;
+        }
+      });
+      assert.equal(await new Promise(resolve => window.MeowPantry.Storage.saveToStorage(false, resolve)), false);
+      const saved = JSON.parse(env.local.get(keys.local));
+      assert.equal(saved.settings.lsSlimMode, true);
+      assert.equal(saved.items[0].quantity, 1);
+      assert.equal(Object.hasOwn(saved.items[0], 'images'), false);
+      assert.deepEqual(await readDb(env.db), beforeIdb, 'aborted transaction preserves old photos');
+    } finally { window.close(); }
+    env.failFullLocal = false;
+    const beforeLocal = Array.from(env.local);
+    for (let restart = 0; restart < 2; restart++) {
+      const reloaded = await boot(env, availableOnRestart);
+      try {
+        assert.equal(reloaded.MeowPantry.Storage.isPhotoReadOnly(), true);
+        assert.equal(reloaded.MeowPantry.state.items[0].quantity, 1);
+        assert.equal(reloaded.MeowPantry.state.items[0].images.length, availableOnRestart ? 1 : 0);
+        assert.deepEqual(Array.from(env.local), beforeLocal);
+        assert.deepEqual(await readDb(env.db), beforeIdb);
+      } finally { reloaded.close(); }
+    }
+    env.db.close();
+  }
+  {
+    const env = await setup();
+    const now = new Date();
+    const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+    env.local.set(keys.local, JSON.stringify({
+      ...slim,
+      logs: [{ id: 'synthetic-log', date: today, itemId: item.id, category: 'can', name: item.name, amount: '1杯', mealSlot: 'breakfast' }]
+    }));
+    const beforeLocal = Array.from(env.local);
+    const beforeIdb = await readDb(env.db);
+    const window = await boot(env, true);
+    try {
+      const state = window.MeowPantry.state;
+      const data = () => JSON.stringify([state.items, state.logs, state.stockHistory, state.settings]);
+      const beforeData = data();
+      const toasts = [];
+      window.MeowPantry.UI.showToast = message => toasts.push(message);
+      window.document.getElementById('statCardExpiring').click();
+      assert.equal(state.statusFilter, 'expiring');
+      assert.equal(data(), beforeData, 'browsing a status card must not mutate persisted data or settings');
+      window.document.getElementById('statCardExpiring').click();
+      const containers = [
+        'lightboxDots', 'categoryBar', 'pantryPaginationBar', 'statsSubTabSwitch', 'palGroupSwitch',
+        'palTierTabBar', 'brandScopeBar', 'brandCurrencyBar', 'dailyWeekDays',
+        'dailyHistoryFilters', 'dailyHistoryList', 'historyTypeFilterBar', 'pantryDisplayToggle'
+      ];
+      for (const id of containers) {
+        const container = window.document.getElementById(id);
+        const button = window.document.createElement('button');
+        button.textContent = 'test mutation';
+        button.addEventListener('click', () => { state.items[0].quantity = 99; });
+        container.appendChild(button);
+        const count = toasts.length;
+        button.click();
+        assert.equal(data(), beforeData, id + ' must not allow arbitrary descendant actions');
+        assert.match(toasts[count], /只读保护/);
+        button.remove();
+      }
+      for (const id of ['clearSamplesBtn', 'openAddModalBtn', 'clearAllDataBtn', 'exportJsonBtn']) {
+        const count = toasts.length;
+        window.document.getElementById(id).click();
+        assert.match(toasts[count], /只读保护/, id);
+        assert.equal(data(), beforeData);
+      }
+      for (const id of ['pageSizeSelect', 'importJsonInput', 'fieldPhotoInput', 'feedDeductStock']) {
+        const count = toasts.length;
+        window.document.getElementById(id).dispatchEvent(new window.Event('change', { bubbles: true, cancelable: true }));
+        assert.match(toasts[count], /只读保护/, id);
+        assert.equal(data(), beforeData);
+      }
+      for (const id of ['itemForm', 'feedForm']) {
+        const count = toasts.length;
+        window.document.getElementById(id).dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+        assert.match(toasts[count], /只读保护/, id);
+        assert.equal(data(), beforeData);
+      }
+      window.document.querySelector('#pantryDisplayToggle [data-display-mode="compact"]').click();
+      const row = window.document.querySelector('.compact-stock-card');
+      const main = row.querySelector('.compact-row-main');
+      const action = row.querySelector('.compact-swipe-action');
+      assert.ok(action);
+      main.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+      assert.equal(row.classList.contains('is-open'), true);
+      const count = toasts.length;
+      action.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+      assert.match(toasts[count], /只读保护/);
+      assert.equal(data(), beforeData);
+      const pointer = (type, x) => {
+        const event = new window.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: 0, button: 0 });
+        Object.defineProperties(event, { isPrimary: { value: true }, pointerId: { value: 1 } });
+        main.dispatchEvent(event);
+      };
+      pointer('pointerdown', 100);
+      pointer('pointermove', 20);
+      pointer('pointerup', 20);
+      action.click();
+      assert.equal(data(), beforeData, 'swipe actions must not change in-memory data');
+      main.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+      await new Promise(resolve => setTimeout(resolve, 400));
+      main.click();
+      const detail = window.document.getElementById('pantryDetailBody');
+      const mutations = Array.from(detail.querySelectorAll('[data-action]')).filter(button =>
+        !['preview-img', 'item-history', 'archive-history', 'card-menu'].includes(button.dataset.action));
+      assert.ok(mutations.length, 'the detail view must contain a real mutation action');
+      for (const button of mutations) {
+        const toastCount = toasts.length;
+        button.click();
+        assert.match(toasts[toastCount], /只读保护/);
+        assert.equal(data(), beforeData);
+      }
+      window.document.getElementById('closePantryDetailBtn').click();
+      window.document.getElementById('navBtnDaily').click();
+      for (const selector of ['[data-edit-log]', '[data-del-log]']) {
+        const button = window.document.querySelector('#dailyFeedTimeline ' + selector);
+        assert.ok(button, 'daily timeline contains ' + selector);
+        const toastCount = toasts.length;
+        button.click();
+        assert.match(toasts[toastCount], /只读保护/);
+        assert.equal(data(), beforeData);
+      }
+      assert.deepEqual(Array.from(env.local), beforeLocal);
+      assert.deepEqual(await readDb(env.db), beforeIdb);
+      assert.ok(toasts.filter(message => !/仅本次/.test(message)).every(message => /只读保护/.test(message)),
+        'blocked operations must not report success');
+    } finally { window.close(); env.db.close(); }
   }
   {
     const env = await setup();

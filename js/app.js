@@ -175,17 +175,19 @@
         return;
       }
       if (target.matches('a[download]') ||
-          target.closest('#navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnSettings') ||
-          target.matches('[data-action="preview-img"], [data-action="item-history"], [data-action="archive-history"]') ||
-          target.closest('#closeLightboxBtn, #lightboxDots, #closePantryDetailBtn, #closeHistoryModalBtn, #dailyHistoryBack, ' +
-            '#categoryBar, #pantryPaginationBar, #statsSubTabSwitch, #palGroupSwitch, #palTierTabBar, ' +
-            '#brandScopeBar, #brandCurrencyBar, #brandSortBtn, #brandShowAllBtn, #dailyWeekDays, ' +
-            '#dailyHistoryFilters, #dailyHistoryMore, #dailyHistoryList, #prevHistoryPageBtn, #nextHistoryPageBtn, ' +
-            '#historyTypeFilterBar, #dailyPrevWeek, #dailyNextWeek, #goTodayBtn, #dailyWeekTitle, #jumpToAllDatesBtn, ' +
+          target.matches('#navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnSettings, ' +
+            '[data-action="preview-img"], [data-action="item-history"], [data-action="archive-history"], ' +
+            '[data-action="card-menu"], [data-compact-detail], [data-compact-tip], [data-shelf-progress], [data-open-progress], ' +
+            '#closeLightboxBtn, #lightboxDots [data-photo-index], #closePantryDetailBtn, #closeHistoryModalBtn, #dailyHistoryBack, ' +
+            '#categoryBar [data-cat], #prevPageBtn, #nextPageBtn, #statsSubTabSwitch [data-stats-subtab], ' +
+            '#palGroupSwitch [data-pal-group], #palTierTabBar [data-tier-tab], ' +
+            '#brandScopeBar [data-brand-scope], #brandCurrencyBar [data-brand-currency], #brandSortBtn, #brandShowAllBtn, ' +
+            '#dailyWeekDays [data-daily-date], #dailyHistoryFilters [data-daily-history-filter], ' +
+            '#dailyHistoryMore, #dailyHistoryList [data-daily-history-date], #prevHistoryPageBtn, #nextHistoryPageBtn, ' +
+            '#historyTypeFilterBar [data-hist-type], #dailyPrevWeek, #dailyNextWeek, #goTodayBtn, #dailyWeekTitle, #jumpToAllDatesBtn, ' +
             '#openStockHistoryBtn, #settingsOpenHistoryBtn, #clearHistoryItemFilterBtn, #clearPantryFiltersBtn, ' +
-            '#resetFiltersBtn, #clearPalFilterBtn, #prevTierPageBtn, #nextTierPageBtn, #pantryDisplayToggle, ' +
-            '#exportCsvBtn, #exportLogsCsvBtn, #exportStockHistoryCsvBtn, #copySummaryBtn') ||
-          target.matches('[data-status-filter], [data-compact-detail]')) return;
+            '#resetFiltersBtn, #clearPalFilterBtn, #prevTierPageBtn, #nextTierPageBtn, #pantryDisplayToggle [data-display-mode], ' +
+            '#exportCsvBtn, #exportLogsCsvBtn, #exportStockHistoryCsvBtn, #copySummaryBtn, [data-status-filter]')) return;
       blockUnavailableAction(ev);
     }, true);
     document.addEventListener('submit', function (ev) {
@@ -194,7 +196,7 @@
     }, true);
     document.addEventListener('change', function (ev) {
       if ((!Storage.isPhotoReadOnly() && !Storage.isLoading()) ||
-          !ev.target.closest('#dailyFeedSettings, #pageSizeSelect, #importJsonInput')) return;
+          !ev.target.closest('#dailyFeedSettings, #pageSizeSelect, #importJsonInput, #itemForm, #feedForm')) return;
       blockUnavailableAction(ev);
     }, true);
 
@@ -232,7 +234,7 @@
         if (st.statusFilter === 'empty') st.archiveSortBy = 'finished_desc';
         st.pantryHealthFilter = '';
         st.pantryPage = 1;
-        if (!st.settings.pantryStatusHintSeen) {
+        if (!Storage.isPhotoReadOnly() && !st.settings.pantryStatusHintSeen) {
           st.settings.pantryStatusHintSeen = true;
           Storage.saveToStorage(true);
         }
