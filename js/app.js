@@ -10,8 +10,14 @@
   var App = MP.App = {};
 
   function copyTextSummary() {
+    var preview = Storage.getPreviewSources();
+    if (preview && preview.items === '无法核对') {
+      UI.showToast('商品无法核对，不能复制摘要。');
+      return;
+    }
     var active = MP.state.items.filter(function (it) { return (Number(it.quantity) || 0) > 0; });
     var lines = ['【喵喵粮仓盘点】截至 ' + Utils.getTodayStr() + '（共 ' + Utils.formatQuantity(active.length, '批') + '在库）'];
+    if (preview) lines.unshift('数据不完整，仅供预览，不是备份；商品来源：' + preview.items);
     active.sort(function (a, b) { return Domain.evaluateItem(a).effectiveDays - Domain.evaluateItem(b).effectiveDays; });
     active.forEach(function (it) {
       var ev = Domain.evaluateItem(it);
@@ -175,7 +181,7 @@
         return;
       }
       if (target.matches('a[download]') ||
-          target.matches('#navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnSettings, ' +
+          target.matches('#retryStorageReadBtn, #navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnSettings, ' +
             '[data-action="preview-img"], [data-action="item-history"], [data-action="archive-history"], ' +
             '[data-action="card-menu"], [data-compact-detail], [data-compact-tip], [data-shelf-progress], [data-open-progress], ' +
             '#closeLightboxBtn, #lightboxDots [data-photo-index], #closePantryDetailBtn, #closeHistoryModalBtn, #dailyHistoryBack, ' +
@@ -205,6 +211,9 @@
     document.getElementById('navBtnDaily').addEventListener('click', function () { UI.switchTab('daily'); });
     document.getElementById('navBtnStats').addEventListener('click', function () { UI.switchTab('stats'); });
     document.getElementById('navBtnSettings').addEventListener('click', function () { UI.switchTab('settings'); });
+    document.getElementById('retryStorageReadBtn').addEventListener('click', function () {
+      Storage.loadFromStorage(function () { UI.renderAll(); }, { retry: true });
+    });
 
     // 2. Stock entry
     document.getElementById('openAddModalBtn').addEventListener('click', UI.openAddModal);

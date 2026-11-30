@@ -113,7 +113,10 @@
     var bannerView = tabName === 'settings' ? views.pantry : views[tabName];
     var bannerAnchor = bannerView.querySelector('.page-hero-card');
     bannerAnchor.after(banner);
-    if (tabName === 'daily') UI.syncDailyQuickFeedFade();
+    if (tabName === 'daily') {
+      UI.syncDailyQuickFeedFade();
+      UI.syncDailyRecordTimes();
+    }
     if (tabName === 'stats') {
       Stats.syncCareExpandability();
       Stats.syncFeedingRankExpandability();
@@ -1424,6 +1427,12 @@
   // ==================== STOCK OPERATION HISTORY MODAL ====================
   UI.openStockHistoryModal = function (filterItemId, byProduct) {
     var st = MP.state;
+    var preview = MP.Storage.getPreviewSources();
+    if (filterItemId && preview && preview.mixed) {
+      UI.showToast('数据来源不同，无法核对商品与流水的关联，显示全部流水。');
+      filterItemId = '';
+      byProduct = false;
+    }
     st.historyItemFilter = filterItemId || '';
     var item = byProduct && st.items.find(function (entry) { return entry.id === filterItemId; });
     st.historyProductFilter = item ? Domain.getProductGroupKey(item) : '';
@@ -1463,6 +1472,14 @@
       tBtns[i].classList.toggle('active', tk === st.historyTypeFilter);
     }
 
+    var preview = MP.Storage.getPreviewSources();
+    if (preview && preview.stockHistory === '无法核对') {
+      document.getElementById('stockHistoryList').textContent = '库存流水无法核对。';
+      document.getElementById('historyCountBadge').textContent = '无法核对';
+      document.getElementById('historyRetentionNotice').textContent = '库存流水无法核对。';
+      document.getElementById('historyPaginationBar').classList.add('hidden-view');
+      return;
+    }
     var q = (st.historySearchQuery || '').trim().toLowerCase();
     var productIds = st.historyProductFilter ? new Set(st.items.filter(function (item) {
       return Domain.getProductGroupKey(item) === st.historyProductFilter;

@@ -478,6 +478,24 @@
 
   Stats.renderStatsView = function () {
     var st = MP.state;
+    var preview = MP.Storage.getPreviewSources();
+    var view = document.getElementById('viewStats');
+    var unavailable = document.getElementById('statsPreviewUnavailable');
+    if (!unavailable) {
+      unavailable = document.createElement('p');
+      unavailable.id = 'statsPreviewUnavailable';
+      unavailable.className = 'ios-card hidden-view';
+      unavailable.textContent = '数据来源不一致或无法核对，统计和分析暂不可用。';
+      view.querySelector('.feeding-tabs').after(unavailable);
+    }
+    var blocked = Boolean(preview && preview.mixed);
+    unavailable.classList.toggle('hidden-view', !blocked);
+    if (blocked) {
+      ['statsSubViewStock', 'statsSubViewPal', 'statsSubViewBrand'].forEach(function (id) {
+        document.getElementById(id).classList.add('hidden-view');
+      });
+      return;
+    }
     var subTab = st.statsSubTab || 'stock';
     var subBtns = document.querySelectorAll('#statsSubTabSwitch [data-stats-subtab]');
     for (var sIdx = 0; sIdx < subBtns.length; sIdx++) {

@@ -533,6 +533,16 @@
   }
 
   UI.renderPantryList = function () {
+    var currentPreview = MP.Storage.getPreviewSources();
+    var missingItems = Boolean(currentPreview && currentPreview.items === '无法核对');
+    document.querySelector('.status-card-grid').classList.toggle('hidden-view', missingItems);
+    if (missingItems) {
+      document.getElementById('pantryStockSummary').textContent = '商品数据无法核对';
+      document.getElementById('pantryList').textContent = '商品数据无法核对。';
+      document.getElementById('emptyStateBox').classList.add('hidden-view');
+      document.getElementById('pantryPaginationBar').classList.add('hidden-view');
+      return;
+    }
     var historyIcon = document.querySelector('#openStockHistoryBtn svg').outerHTML;
     var st = MP.state;
     var archiveMode = st.statusFilter === 'empty';
@@ -586,7 +596,9 @@
     }
 
     var entries = pantryEntries(filtered);
-    var supplyEstimateMap = new Map(Domain.getSupplyUsageEstimates(st.items, st.stockHistory).map(function (group) {
+    var preview = MP.Storage.getPreviewSources();
+    var supplyGroups = preview && preview.mixed ? [] : Domain.getSupplyUsageEstimates(st.items, st.stockHistory);
+    var supplyEstimateMap = new Map(supplyGroups.map(function (group) {
       return [group.key, group];
     }));
     function supplyBatchEstimate(item) {

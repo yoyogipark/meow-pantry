@@ -6,38 +6,42 @@
   var UI = MP.UI = MP.UI || {};
 
   UI.renderSettingsView = function () {
+    var preview = MP.Storage.getPreviewSources();
     var forecastSettings = MP.state.settings.dailyFeedGrams;
     document.querySelectorAll('[data-daily-feed]').forEach(function (input) {
       var savedGrams = forecastSettings[input.dataset.dailyFeed] ?? 0;
       if (input !== document.activeElement && input.value !== String(savedGrams)) input.value = savedGrams;
-      input.nextElementSibling.textContent = savedGrams;
+      input.nextElementSibling.textContent = preview && preview.settings === '无法核对' ? '无法核对' : savedGrams;
     });
-    var missing = MP.Forecast.compute(MP.state.items, [], {}, Utils.getTodayStr(), Utils.getLocalTodayStr()).can.missing;
+    var missing = preview && preview.mixed ? [] : MP.Forecast.compute(MP.state.items, [], {}, Utils.getTodayStr(), Utils.getLocalTodayStr()).can.missing;
     var weightAlert = document.getElementById('settingsWeightAlert');
     weightAlert.innerHTML = MP.Stats.missingWeightNotice(missing, true);
     weightAlert.classList.toggle('hidden-view', !missing.length);
     var st = MP.state;
-    var photos = st.items.flatMap(MP.getItemImages);
-    var photoBytes = photos.reduce(function (total, src) { return total + src.length; }, 0);
-    // Estimate Base64 photo bytes separately so normal renders do not copy all photos into another large Blob.
-    var metadataJson = JSON.stringify(MP.Storage.buildBackupObject(), function (key, value) {
-      return key === 'images' && Array.isArray(value) ? [] : value;
-    }, 2);
-    function sizeLabel(bytes) {
-      return bytes >= 1024 * 1024 ? (bytes / (1024 * 1024)).toFixed(1) + ' MB' : Math.ceil(bytes / 1024) + ' KB';
+    if (preview) {
+      document.getElementById('backupPhotoSize').textContent = '数据无法完整核对，无法估算完整备份。';
+    } else {
+      var photos = st.items.flatMap(MP.getItemImages);
+      var photoBytes = photos.reduce(function (total, src) { return total + src.length; }, 0);
+      var metadataJson = JSON.stringify(MP.Storage.buildBackupObject(), function (key, value) {
+        return key === 'images' && Array.isArray(value) ? [] : value;
+      }, 2);
+      function sizeLabel(bytes) {
+        return bytes >= 1024 * 1024 ? (bytes / (1024 * 1024)).toFixed(1) + ' MB' : Math.ceil(bytes / 1024) + ' KB';
+      }
+      document.getElementById('backupPhotoSize').textContent = '照片（含归档）：' + photos.length + ' 张，约 ' +
+        sizeLabel(photoBytes) + '\n预计 JSON 备份：约 ' +
+        sizeLabel(new Blob([metadataJson]).size + photoBytes);
     }
-    document.getElementById('backupPhotoSize').textContent = '照片（含归档）：' + photos.length + ' 张，约 ' +
-      sizeLabel(photoBytes) + '\n预计 JSON 备份：约 ' +
-      sizeLabel(new Blob([metadataJson]).size + photoBytes);
     var btns = document.querySelectorAll('#warnDaysGroup [data-warn-days]');
     for (var i = 0; i < btns.length; i++) {
       var d = parseInt(btns[i].getAttribute('data-warn-days'), 10);
-      btns[i].setAttribute('aria-pressed', d === st.settings.warnDays);
+      btns[i].setAttribute('aria-pressed', (!preview || preview.settings !== '无法核对') && d === st.settings.warnDays);
     }
     var curBtns = document.querySelectorAll('#defaultCurrencyGroup [data-def-currency]');
     for (var j = 0; j < curBtns.length; j++) {
       var ck = curBtns[j].getAttribute('data-def-currency');
-      var isCurrencySelected = ck === (st.settings.defaultCurrency || 'CNY');
+      var isCurrencySelected = (!preview || preview.settings !== '无法核对') && ck === (st.settings.defaultCurrency || 'CNY');
       curBtns[j].setAttribute('aria-pressed', isCurrencySelected);
     }
 
@@ -54,16 +58,16 @@
     var lastBk = st.settings.lastBackupDate || '';
     var lastExport = new Date(st.settings.lastJsonExportAt || NaN);
     var badgeCount = Math.max(0, Math.floor(unsaved));
-    var needBackup = badgeCount > 0;
+    var needBackup = !preview && badgeCount > 0;
     var backupDate = Number.isFinite(lastExport.getTime()) ? Utils.formatDateObj(lastExport) : lastBk;
     var backupTime = Number.isFinite(lastExport.getTime()) ? Utils.getNowDateTimeStr(lastExport).slice(11, 16) : '';
     var statusCard = document.getElementById('backupStatusCard');
     if (statusCard) {
       statusCard.classList.toggle('needs-backup', needBackup);
-      document.getElementById('backupStatusTitle').textContent = needBackup
+      document.getElementById('backupStatusTitle').textContent = preview ? '备份状态无法核对' : needBackup
         ? Utils.formatNumber(badgeCount) + '次保存未备份' : backupDate ? '已是最新备份' : '尚无备份';
       var timeLabel = document.getElementById('backupStatusTime');
-      timeLabel.textContent = backupDate
+      timeLabel.textContent = preview ? '数据可能不完整' : backupDate
         ? '上次备份：' + Utils.formatListDate(backupDate, backupDate).replace(/-/g, '/') + (backupTime ? ' ' + backupTime : '') : '尚未备份过';
       timeLabel.title = backupDate ? '上次备份时间：' + backupDate + (backupTime ? ' ' + backupTime : '（时间未记录）') : '';
     }
@@ -97,8 +101,8 @@
     var health = st.storageHealth;
     var storageStatus = document.getElementById('storageStatusText');
     var dualEngineHealthy = health.idbAvailable && health.lsAvailable;
-    storageStatus.classList.toggle('is-healthy', dualEngineHealthy);
-    storageStatus.textContent = dualEngineHealthy
+    storageStatus.classList.toggle('is-healthy', dualEngineHealthy && !preview);
+    storageStatus.textContent = preview ? '本地存储 · 只读保护' : dualEngineHealthy
       ? '本地存储 · 双引擎正常'
       : health.lsAvailable ? '本地存储 · LocalStorage'
         : health.idbAvailable ? '本地存储 · IndexedDB' : '本地存储 · 仅当前会话';

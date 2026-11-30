@@ -5215,6 +5215,21 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .daily-record-card .daily-record-amount {
   display: flex; align-items: center; justify-content: flex-end; max-width: none; color: #956334;
 }
+.daily-record-card .daily-record-amount.has-record-time { position: relative; transform: translateY(-8px); }
+.daily-record-time {
+  position: absolute; top: calc(100% + 2px); right: 0;
+  color: #786857; font-size: 11px; font-weight: 400; line-height: 14px;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.daily-record-card .daily-record--time-wrapped .daily-record-content {
+  position: relative; padding-bottom: 20px;
+}
+.daily-record-card .daily-record--time-wrapped .daily-record-amount.has-record-time {
+  position: static; transform: none; align-self: end;
+}
+.daily-record-card .daily-record--time-wrapped .daily-record-time {
+  top: auto; right: 50px; bottom: 2px;
+}
 .daily-record-card .daily-record-amount strong { position: relative; display: inline-flex; align-items: baseline; }
 .daily-record-card .daily-record-unit { font-size: 12px; }
 .daily-record-card .daily-record--nursing .daily-record-amount { color: #657A55; }

@@ -2574,8 +2574,8 @@ async function run() {
     assert.match(el('storageWriteWarning').textContent, /本地保存未完成/);
 
     w.Storage.prototype.setItem = originalSetItem;
-    assert.equal(await save(), true, 'Full LocalStorage save works without IndexedDB');
-    assert.equal(el('storageWriteWarning').textContent, '');
+    assert.equal(await save(), false, 'A full local copy cannot be written while IndexedDB is unavailable');
+    assert.match(el('storageWriteWarning').textContent, /本地保存未完成/);
     const savedSnapshot = w.localStorage.getItem(keys.LOCAL_STATE);
     assert.equal((await restore([{ id: 'failed-overwrite', quantity: 1 }], false)).ok, false);
     assert.ok(byId('quota-test'));
@@ -3828,6 +3828,57 @@ async function run() {
   assert.match(el('dailyTotalCountBadge').textContent, /喂食 2次/);
   assert.equal(storage.validateAndParseBackup(JSON.stringify(backup())).logs[0].mealSlot, 'late_night');
 
+  reset(dailyWet);
+  state.selectedLogDate = today;
+  const recordedId = (hour, minute, suffix) => 'log_' +
+    new Date(2025, 0, 3, hour, minute).getTime() + '_' + suffix;
+  state.logs = [
+    log(recordedId(18, 30, 2), { name: '记录晚饭', mealSlot: 'dinner', amount: '2份' }),
+    log('legacy-lunch', { name: '旧午饭', mealSlot: 'lunch', amount: '1份' }),
+    log(recordedId(9, 15, 2), { name: '同刻二', mealSlot: 'breakfast', amount: '1份' }),
+    log(recordedId(7, 5, 1), { name: '早间加餐', mealSlot: 'snack', amount: '1份' }),
+    log(recordedId(9, 15, 1), { name: '同刻一', mealSlot: 'breakfast', amount: '1份' }),
+    log('legacy-breakfast', { name: '旧早饭', mealSlot: 'breakfast', amount: '1份' })
+  ];
+  const detailNames = window => Array.from(window.document.querySelectorAll('#dailyFeedTimeline .daily-card-title'),
+    node => node.textContent);
+  const expectedDetails = ['早间加餐', '同刻一', '同刻二', '记录晚饭', '旧早饭', '旧午饭'];
+  const beforeRender = JSON.stringify(state.logs);
+  ui.renderDailyView();
+  assert.deepEqual(detailNames(w), expectedDetails, 'recognized record times sort before unknown legacy records');
+  assert.equal(JSON.stringify(state.logs), beforeRender, 'display sorting does not modify logs');
+  const recordTimeLabels = Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-record-time'), node => node.textContent);
+  assert.deepEqual(recordTimeLabels, ['记录 07:05', '记录 09:15', '记录 09:15', '记录 18:30']);
+  state.logs.reverse();
+  ui.renderDailyView();
+  assert.deepEqual(detailNames(w), expectedDetails, 'equal-time order does not depend on array order');
+  assert.ok(await save());
+  const recordBackup = backup();
+  const reopenedRecords = boot(Object.keys(w.localStorage).map(key => [key, w.localStorage.getItem(key)]));
+  await reopenedRecords.__appReady;
+  reopenedRecords.MeowPantry.state.selectedLogDate = today;
+  reopenedRecords.MeowPantry.UI.renderDailyView();
+  assert.deepEqual(detailNames(reopenedRecords), expectedDetails, 'record-time order survives restart');
+  reopenedRecords.close();
+  assert.ok((await restore(recordBackup, false)).ok);
+  state.selectedLogDate = today;
+  ui.renderDailyView();
+  assert.deepEqual(detailNames(w), expectedDetails, 'record-time order survives backup restore');
+  const editedId = recordedId(9, 15, 2);
+  el('dailyFeedTimeline').querySelector('[data-edit-log="' + editedId + '"]').click();
+  el('feedMealChoices').querySelector('[data-meal-slot="snack"]').click();
+  set('feedDateInput', yesterday);
+  el('feedForm').requestSubmit();
+  await settle();
+  assert.equal(state.logs.find(row => row.id === editedId).date, yesterday, 'edited date moves the record');
+  assert.equal(state.logs.find(row => row.id === editedId).mealSlot, 'snack', 'edited meal slot is retained');
+  assert.deepEqual(detailNames(w), ['同刻二']);
+  assert.equal(el('dailyFeedTimeline').querySelector('.daily-record-time').textContent, '记录 09:15');
+  state.selectedLogDate = today;
+  ui.renderDailyView();
+  assert.deepEqual(detailNames(w), ['早间加餐', '同刻一', '记录晚饭', '旧早饭', '旧午饭']);
+  console.log('Daily record creation time ordering and legacy compatibility pass');
+
   const medItem = make('reminder-med', 1, '支', { category: 'med', brand: '大宠爱', name: '外驱' });
   reset(medItem);
   const medLog = (id, properties) => log(id, {
@@ -4147,7 +4198,8 @@ async function run() {
   assert.equal(nursing.note, '状态配合');
   const nursingRows = Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-record--nursing'));
   assert.deepEqual(nursingRows.map(row => row.querySelector('.daily-record-name').textContent), ['梳毛', '擦脚']);
-  assert.deepEqual(nursingRows.map(row => row.querySelector('.daily-record-amount').textContent), ['1次', '1次']);
+  assert.deepEqual(nursingRows.map(row => row.querySelector('.daily-record-amount strong').textContent), ['1次', '1次']);
+  assert.ok(nursingRows.every(row => /^记录 \d{2}:\d{2}$/.test(row.querySelector('.daily-record-time').textContent)));
   assert.ok(nursingRows.every(row => !row.querySelector('.daily-record-amount svg') &&
     row.querySelector('.daily-record-timeline use').getAttribute('href') === '#feed-paw'));
   assert.ok(nursingRows.every(row => !row.querySelector('.daily-record-meta')));
@@ -5823,6 +5875,7 @@ async function run() {
   const retainedGallery = make('retained-gallery', 1, '杯', { images: [secondPhoto] });
   reset(clearedGallery, retainedGallery);
   assert.ok(await save());
+  const beforeUnavailableSave = w.localStorage.getItem(keys.LOCAL_STATE);
   clearedGallery.images = [];
   storage.openIDB = callback => callback(null);
   w.Storage.prototype.setItem = function (key, value) {
@@ -5833,21 +5886,20 @@ async function run() {
   };
   try {
     assert.equal(await save(), false);
-    const slim = JSON.parse(w.localStorage.getItem(keys.LOCAL_STATE));
-    assert.deepEqual(slim.items.find(row => row.id === clearedGallery.id).images, []);
-    assert.equal(slim.items.find(row => row.id === retainedGallery.id).images, undefined);
+    assert.equal(w.localStorage.getItem(keys.LOCAL_STATE), beforeUnavailableSave,
+      'an unavailable IndexedDB must not overwrite the complete local copy');
   } finally {
     storage.openIDB = originalOpen;
     w.Storage.prototype.setItem = originalSetItem;
   }
+  assert.equal(await save(), true, 'the photo deletion can be saved after IndexedDB is readable');
   await persisted(s => {
     assert.deepEqual(json(s.items.find(row => row.id === clearedGallery.id).images), [], 'Cleared photos must not return from older IDB data');
     assert.deepEqual(json(s.items.find(row => row.id === retainedGallery.id).images), [secondPhoto]);
   });
   console.log('Multi-photo forms, galleries, backups, cancellation and deletion pass');
 
-  // The preceding scenario leaves a newer slim copy. Isolate later, unrelated tests
-  // from its intentionally read-only restart state.
+  // Isolate later tests from the preceding local copy.
   w.localStorage.removeItem(keys.LOCAL_STATE);
   await new Promise(resolve => storage.loadFromStorage(resolve));
   reset();

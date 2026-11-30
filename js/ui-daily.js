@@ -6,6 +6,7 @@
   var Domain = MP.Domain;
   var UI = MP.UI;
   var PAGE_SIZE = 20;
+  var detailResizeObserver = null;
   var categories = ['dry', 'can', 'freeze'];
   var slots = Utils.mealSlotOptions().map(function (slot) { return slot.id; }).filter(function (id) { return id !== 'care'; }).concat('other');
   var recordTypes = { food: ['喂食', '次'], medication: ['用药', '次'], nursing: ['护理', '次'] };
@@ -56,11 +57,31 @@
       '下次' + esc(care.verb) + ' ' + esc(due) + (suffix ? ' · ' + esc(suffix) : '') + '</p>';
   }
 
+  function displayLogProduct(log, forRanking) {
+    var preview = MP.Storage.getPreviewSources();
+    if (!preview || !preview.mixed) return Domain.resolveLogProduct(log, forRanking);
+    if (Domain.getCareType(log) === 'nursing') {
+      return { brand: '', category: log.category, name: Domain.nursingLabel(log) };
+    }
+    return {
+      brand: log.brand, category: log.category, subtype: log.subtype || '',
+      name: log.name + (!forRanking && log.flavorName ? ' · ' + log.flavorName : ''),
+      spec: log.productSpec, unit: log.productUnit, unit_net_weight_g: log.productUnitWeightGrams
+    };
+  }
+
   UI.renderMedReminderBanner = function () {
+    var preview = MP.Storage.getPreviewSources();
+    if (preview && preview.mixed) {
+      el('dailyMedReminders').classList.add('hidden-view');
+      el('pantryOverdueMedReminder').classList.add('hidden-view');
+      el('dailyMedReminderDot').classList.add('hidden-view');
+      return;
+    }
     var today = Utils.getTodayStr();
     var latest = new Map();
     MP.state.logs.forEach(function (log) {
-      var product = Domain.resolveLogProduct(log);
+      var product = displayLogProduct(log);
       var care = careInfo(log, product);
       if (!care) return;
       var identity = care.type === '护理' ? (log.careProjects || []).slice().sort() : [product.brand, product.name, log.category];
@@ -236,7 +257,7 @@
 
     if (!allFood && !categories.includes(log.category)) return { primary: amount, grams: null };
 
-    var product = Domain.resolveLogProduct(log, true);
+    var product = displayLogProduct(log, true);
     var hint = /\s*[（(]([^（）()]+)[）)]$/.exec(amount);
     var portion = hint ? amount.slice(0, hint.index).trim() : amount;
     if (/^(?:半|\d+(?:\.\d+)?|\d+\s*\/\s*\d+)$/.test(portion)) return { primary: amount, grams: null };
@@ -267,6 +288,18 @@
     var value = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(raw);
     if (!value || Number(value[1]) > 23 || Number(value[2]) > 59 || Number(value[3] || 0) > 59) return null;
     return Number(value[1]) * 3600 + Number(value[2]) * 60 + Number(value[3] || 0);
+  }
+
+  function recordedTime(log) {
+    var match = /^log_(\d{13})_\d{1,4}$/.exec(typeof log.id === 'string' ? log.id : '');
+    if (!match) return null;
+    var date = new Date(Number(match[1]));
+    if (!Number.isFinite(date.getTime())) return null;
+    return {
+      timestamp: date.getTime(),
+      minutes: date.getHours() * 60 + date.getMinutes(),
+      label: String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0')
+    };
   }
 
   function orderedLogs(logs) {
@@ -348,14 +381,30 @@
     var empty = rows.length ? '' : '<div class="empty-state daily-empty">' +
       '<span>' + (isToday ? '今天还没有记录' : '这天没有记录') +
       '</span><button type="button" class="ios-btn-text" data-daily-add>记一条</button></div>';
-    var records = rows.slice().sort(function (a, b) {
+    var records = rows.map(function (row) {
+      return { log: row.log, amount: row.amount, recorded: recordedTime(row.log) };
+    }).sort(function (a, b) {
       function key(row) {
         var type = recordType(row.log);
         if (type !== 'food') return detailOrder.indexOf(type);
         var slot = Utils.normalizeMealSlot(row.log.mealSlot);
         return detailOrder.indexOf(slots.includes(slot) ? slot : 'other');
       }
-      return key(a) - key(b) || (clock(a.log) ?? 86400) - (clock(b.log) ?? 86400);
+      var order;
+      if (a.recorded && b.recorded) {
+        order = a.recorded.minutes - b.recorded.minutes || a.recorded.timestamp - b.recorded.timestamp;
+      } else if (a.recorded || b.recorded) {
+        return a.recorded ? -1 : 1;
+      } else {
+        order = key(a) - key(b) || (clock(a.log) ?? 86400) - (clock(b.log) ?? 86400);
+      }
+      if (order) return order;
+      var aId = String(a.log.id || '');
+      var bId = String(b.log.id || '');
+      if (aId !== bId) return aId < bId ? -1 : 1;
+      var aContent = JSON.stringify(a.log);
+      var bContent = JSON.stringify(b.log);
+      return aContent < bContent ? -1 : aContent > bContent ? 1 : 0;
     }).map(function (row) {
       if (recordType(row.log) !== 'nursing') return renderDetailRow(row);
       var projects = row.log.careProjects?.filter(Boolean) || [];
@@ -363,15 +412,63 @@
       return projects.map(function (project) { return renderDetailRow(row, project); }).join('');
     }).join('');
     el('dailyFeedTimeline').innerHTML = empty + (records ? '<div class="daily-record-card"><ul class="daily-records">' + records + '</ul></div>' : '');
+    if (detailResizeObserver) detailResizeObserver.disconnect();
+    if (global.ResizeObserver) {
+      if (!detailResizeObserver) detailResizeObserver = new global.ResizeObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.contentRect.width > 0) adjustRecordTime(entry.target.closest('.daily-record'));
+        });
+      });
+      el('dailyFeedTimeline').querySelectorAll('.has-record-time').forEach(function (amount) {
+        detailResizeObserver.observe(amount.closest('.daily-record').querySelector('.daily-record-copy'));
+      });
+    }
+    UI.syncDailyRecordTimes();
   }
+
+  function adjustRecordTime(record) {
+    if (!record) return;
+    var time = record.querySelector('.daily-record-time');
+    var copy = record.querySelector('.daily-record-copy');
+    if (!time || !copy || !copy.getBoundingClientRect().width) return;
+    record.classList.remove('daily-record--time-wrapped');
+    var timeRect = time.getBoundingClientRect();
+    var copyRect = copy.getBoundingClientRect();
+    function overlaps(rect) {
+      return rect.width > 0 && rect.height > 0 &&
+        Math.max(rect.left, copyRect.left) < timeRect.right &&
+        Math.min(rect.right, copyRect.right) > timeRect.left &&
+        rect.top < timeRect.bottom && rect.bottom > timeRect.top;
+    }
+    var walker = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+    var range = document.createRange();
+    var hit = false;
+    while (walker.nextNode()) {
+      if (!walker.currentNode.textContent.trim()) continue;
+      range.selectNodeContents(walker.currentNode);
+      if (typeof range.getClientRects === 'function' && Array.from(range.getClientRects()).some(overlaps)) {
+        hit = true;
+        break;
+      }
+    }
+    if (!hit) hit = Array.from(copy.querySelectorAll('svg, img')).some(function (element) {
+      return overlaps(element.getBoundingClientRect());
+    });
+    record.classList.toggle('daily-record--time-wrapped', hit);
+  }
+
+  UI.syncDailyRecordTimes = function () {
+    el('dailyFeedTimeline').querySelectorAll('.daily-record').forEach(adjustRecordTime);
+  };
+  global.addEventListener('resize', UI.syncDailyRecordTimes);
 
   function renderDetailRow(row, nursingProject) {
     var log = row.log;
-    var product = Domain.resolveLogProduct(log);
+    var product = displayLogProduct(log);
     var nursing = recordType(log) === 'nursing';
     var brand = knownBrand(product);
     var thumb = nursing ? '<span class="daily-nursing-icon">' + Utils.nursingProjectIcon(nursingProject) + '</span>' :
-      '<img class="daily-record-thumb" src="' + esc(MP.getItemCoverSrc(Domain.resolveLogProduct(log, true))) + '" alt="" loading="lazy">';
+      '<img class="daily-record-thumb" src="' + esc(MP.getItemCoverSrc(displayLogProduct(log, true))) + '" alt="" loading="lazy">';
     var nameText = nursing ? nursingProject : product.name;
     var name = '<p class="daily-card-title daily-record-name" title="' + esc([nameText, log.note].filter(Boolean).join(' · ')) + '">' +
       (nursing ? thumb : '') + esc(nameText) + '</p>';
@@ -389,8 +486,9 @@
     var amountText = nursing ? (String(log.amount || '').trim() || '1次') : row.amount.primary;
     var amountParts = /^((?:约)?(?:\d[\d,]*(?:\.\d+)?(?:\/\d+)?|半))(\s*[a-zA-Z\u4e00-\u9fff].*)$/.exec(amountText);
     var amountLabel = amountParts ? esc(amountParts[1]) + '<span class="daily-record-unit">' + esc(amountParts[2]) + '</span>' : esc(amountText);
-    var amount = '<div class="daily-record-amount"><strong>' + amountLabel +
-      (row.amount.secondary ? '<span class="daily-record-conversion">' + esc(row.amount.secondary) + '</span>' : '') + '</strong></div>';
+    var amount = '<div class="daily-record-amount' + (row.recorded ? ' has-record-time' : '') + '"><strong>' + amountLabel +
+      (row.amount.secondary ? '<span class="daily-record-conversion">' + esc(row.amount.secondary) + '</span>' : '') + '</strong>' +
+      (row.recorded ? '<span class="daily-record-time" title="由记录 ID 推算的创建时间">记录 ' + row.recorded.label + '</span>' : '') + '</div>';
     var id = esc(log.id);
     return '<li class="daily-record' + (nursing ? ' daily-record--nursing' : '') + '">' +
       '<span class="daily-record-timeline" aria-hidden="true">' + Utils.uiIcon('paw-print', 14) + '</span>' +
@@ -423,7 +521,7 @@
     var entries = new Map();
     orderedLogs(logs).forEach(function (log) {
       var type = recordType(log);
-      var product = Domain.resolveLogProduct(log);
+      var product = displayLogProduct(log);
       var amount = type === 'medication' ? displayAmount(log).primary : log.amount;
       var name = type === 'nursing' ? Domain.nursingLabel(log) : product.name;
       var outcome = type === 'medication' ? MP.getMedicationOutcomeInfo(log.medicationOutcome || '', product.category) : null;
@@ -521,13 +619,31 @@
     var logs = groupedLogs();
     el('dailyHome').classList.toggle('hidden-view', showingHistory);
     el('dailyHistory').classList.toggle('hidden-view', !showingHistory);
+    var currentPreview = MP.Storage.getPreviewSources();
+    var missingLogs = Boolean(currentPreview && currentPreview.logs === '无法核对');
+    el('dailyWeekDays').classList.toggle('hidden-view', missingLogs);
+    if (missingLogs) {
+      el('dailyTotals').textContent = '每日记录无法核对。';
+      el('dailyQuickFeedBox').replaceChildren();
+      el('dailyTotalCountBadge').textContent = '无法核对';
+      el('dailyFeedTimeline').textContent = '每日记录无法核对。';
+      el('dailyHistoryCount').textContent = '每日记录无法核对。';
+      el('dailyHistoryList').textContent = '每日记录无法核对。';
+      el('dailyHistoryMore').classList.add('hidden-view');
+      el('dailyHistoryEnd').textContent = '每日记录无法核对。';
+      return;
+    }
     if (showingHistory) { renderHistory(logs, today); return; }
     UI.syncDailyWeek(selected);
     el('dailyDateLabel').textContent = dateLabel(selected);
     renderWeek(logs, selected, today);
-    renderQuickFeed(MP.state.items);
+    var preview = MP.Storage.getPreviewSources();
+    var mixed = Boolean(preview && preview.mixed);
+    if (mixed) el('dailyQuickFeedBox').replaceChildren();
+    else renderQuickFeed(MP.state.items);
     var rows = (logs.get(selected) || []).slice().reverse().map(function (log) { return { log: log, amount: displayAmount(log) }; });
-    renderTotals(rows, selected === today);
+    if (mixed) el('dailyTotals').textContent = '数据来源不一致或无法核对，统计暂不可用。';
+    else renderTotals(rows, selected === today);
     renderDetails(rows, selected === today);
   };
 })(typeof window !== 'undefined' ? window : globalThis);
