@@ -10,6 +10,49 @@
   var dbOpeningCallbacks = null;
   var photoReadOnly = false;
   var loading = true;
+  var trustedMemory = false;
+  var memoryRevision = 0;
+  var fullRevision = 0;
+  var indexedFullRevision = 0;
+  var slimRevision = 0;
+  var saveOutcome = '';
+  var sessionProtected = false;
+  var retrying = false;
+  var savesInFlight = 0;
+  var fullCommitPending = false;
+  var pendingRestore = false;
+  var lastFullContent = null;
+
+  function memoryContent() {
+    var st = MP.state;
+    var settings = Object.assign({}, st.settings);
+    delete settings.lastSavedAt;
+    delete settings.lsSlimMode;
+    return JSON.stringify([st.items, st.logs, st.stockHistory, settings]);
+  }
+
+  Storage.getSaveState = function () {
+    return { outcome: saveOutcome, memoryRevision: memoryRevision, fullRevision: fullRevision,
+      slimRevision: slimRevision, protected: sessionProtected, retrying: retrying };
+  };
+  Storage.isSessionProtected = function () { return sessionProtected; };
+
+  function renderSaveProtection() {
+    var document = global.document;
+    if (!document) return;
+    var actions = document.getElementById('sessionSaveProtection');
+    if (!actions) return;
+    actions.classList.toggle('hidden-view', !sessionProtected);
+    document.getElementById('retryFullSaveBtn').disabled = loading || retrying || savesInFlight > 0;
+    document.getElementById('exportPreservedMemoryBtn').disabled = loading;
+    document.getElementById('rereadStorageBtn').disabled = loading || retrying || savesInFlight > 0;
+    document.getElementById('sessionSaveProtectionText').textContent = !sessionProtected ? '' :
+      (saveOutcome === 'slim-only' ? '数据尚未完整保存。' :
+        saveOutcome === 'blocked' ? '安全检查未通过，本次修改未写入。' : '本次保存失败。') +
+      ' 当前数据仍保留在页面内，请先保全数据，暂勿关闭或刷新页面。';
+  }
+
+  Storage.canMutate = function () { return !writeBlockMessage(true); };
   var snapshotUnsafe = false;
   var previewSources = null;
   var photoWarning = '数据可能不完整，已进入只读保护。本版本暂不支持在此状态下继续编辑，请勿清除浏览器数据。';
@@ -20,22 +63,37 @@
     if (MP.UI && MP.UI.showToast) MP.UI.showToast('当前处于只读保护，操作未保存。');
   };
 
-  function writeBlockMessage(silent) {
-    if (!photoReadOnly && !loading) return '';
+  function writeBlockMessage(silent, duringRestore) {
+    if (pendingRestore && !duringRestore) return '正在恢复备份，请稍候。';
+    if (!photoReadOnly && !loading && !sessionProtected && !fullCommitPending) return '';
+    if (fullCommitPending && !sessionProtected) return '正在完整保存，请稍候。';
+    if (sessionProtected) {
+      var protectedMessage = '当前数据尚未完整保存，编辑已暂停。';
+      if (!silent && MP.UI && MP.UI.showToast) MP.UI.showToast(protectedMessage);
+      return protectedMessage;
+    }
     var message = photoReadOnly ? '当前处于只读保护，操作未保存。' : '正在读取数据，请稍候。';
     if (!silent && MP.UI && MP.UI.showToast) MP.UI.showToast(message);
     return message;
   }
 
-  Storage.recordCompactSwipeHint = function () {
-    if (photoReadOnly || loading) return false;
-    if (localWriteStatus(committedRevision) !== 'ok') return false;
-    try {
-      if (global.localStorage.getItem('meow_pantry_compact_swipe_hint_seen')) return false;
-      global.localStorage.setItem('meow_pantry_compact_swipe_hint_seen', '1');
-    } catch (error) {
-      console.warn('无法保存极简模式手势提示状态', error);
-    }
+  Storage.recordCompactSwipeHint = function (onComplete) {
+    function finish(ok) { if (typeof onComplete === 'function') onComplete(ok); }
+    if (writeBlockMessage(true)) { finish(false); return false; }
+    var status = localWriteStatus(committedRevision);
+    if (!permitMainWrite(status)) { finish(false); return false; }
+    verifyMainForWrite(function (safe) {
+      if (!safe) { finish(false); return; }
+      try {
+        if (global.localStorage.getItem('meow_pantry_compact_swipe_hint_seen')) { finish(false); return; }
+        global.localStorage.setItem('meow_pantry_compact_swipe_hint_seen', '1');
+      } catch (error) {
+        console.warn('无法保存极简模式手势提示状态', error);
+        finish(false);
+        return;
+      }
+      finish(true);
+    });
     return true;
   };
 
@@ -169,153 +227,190 @@
   var committedRevision = 0;
 
   function localWriteStatus(revision) {
-    var snapshot = readLocalValue(MP.STORAGE_KEYS.LOCAL_STATE, 'object');
-    var legacy = readLocalValue(MP.STORAGE_KEYS.SETTINGS, 'object');
-    var others = [MP.STORAGE_KEYS.ITEMS, MP.STORAGE_KEYS.LOGS, MP.STORAGE_KEYS.STOCK_HISTORY].map(function (key) {
-      return readLocalValue(key, 'array');
+    var records = [MP.STORAGE_KEYS.ITEMS, MP.STORAGE_KEYS.SETTINGS,
+      MP.STORAGE_KEYS.LOGS, MP.STORAGE_KEYS.STOCK_HISTORY].map(function (key, index) {
+      return readLocalValue(key, index === 1 ? 'object' : 'array');
     });
-    if ([snapshot, legacy].concat(others).some(function (record) {
-      return record.status === 'error' || record.status === 'invalid';
-    })) return 'unreadable';
-    if (others.some(function (record) { return record.value && hasInvalidRows(record.value); })) return 'unreadable';
-    if (snapshot.value && (!Array.isArray(snapshot.value.items) || hasDamagedPhotos(snapshot.value.items) ||
-        hasInvalidRows(snapshot.value.items) || !Array.isArray(snapshot.value.logs) ||
-        hasInvalidRows(snapshot.value.logs) || !Array.isArray(snapshot.value.stockHistory) ||
-        hasInvalidRows(snapshot.value.stockHistory) || !snapshot.value.settings ||
-        typeof snapshot.value.settings !== 'object' || Array.isArray(snapshot.value.settings))) return 'unreadable';
-    return [snapshot.value && snapshot.value.settings, legacy.value].some(function (settings) {
-      return settings && settings.lastSavedAt > revision;
-    }) ? 'conflict' : 'ok';
+    return sourceWriteStatus([
+      Storage.inspectDataSource('split', records),
+      Storage.inspectDataSource('state', readLocalValue(MP.STORAGE_KEYS.LOCAL_STATE, 'object'))
+    ], revision);
   }
 
-  function newerLocalState(revision) { return localWriteStatus(revision) !== 'ok'; }
-
-  Storage.saveToStorage = function (isSilentInit, onComplete) {
+  Storage.saveToStorage = function (isSilentInit, onComplete, options) {
     if (writeBlockMessage(isSilentInit)) {
-      if (typeof onComplete === 'function') onComplete(false);
+      if (typeof onComplete === 'function') onComplete(false, 'blocked');
       return;
     }
-    if (localWriteStatus(committedRevision) === 'unreadable') {
-      showStorageWriteWarning('本地主数据无法读取或已损坏，当前修改未写入。请勿清除浏览器数据。');
-      if (typeof onComplete === 'function') onComplete(false);
+    var requireComplete = Boolean(options && options.requireComplete);
+    if (requireComplete) fullCommitPending = true;
+    saveMain(isSilentInit, function (ok, outcome, revision) {
+      if (requireComplete) fullCommitPending = false;
+      if (typeof onComplete === 'function') onComplete(ok, outcome, revision);
+    }, false, requireComplete);
+  };
+
+  Storage.recordSaveRollback = function (revision) {
+    if (sessionProtected && revision === memoryRevision) memoryRevision++;
+  };
+
+  Storage.retryFullSave = function (onComplete) {
+    if (!sessionProtected || retrying || savesInFlight || loading || !trustedMemory) {
+      if (typeof onComplete === 'function') onComplete(false, 'blocked');
       return;
     }
-    if (pendingSmartMerge) {
-      var merge = pendingSmartMerge;
-      pendingSmartMerge = null;
-      if (merge.transaction) {
-        try { merge.transaction.abort(); } catch (error) { /* Transaction already finished. */ }
-      }
-    }
+    retrying = true;
+    renderSaveProtection();
+    saveMain(true, function (ok, outcome, revision) {
+      retrying = false;
+      renderSaveProtection();
+      if (typeof onComplete === 'function') onComplete(ok, outcome, revision);
+    }, true, true);
+  };
+
+  function saveMain(silent, onComplete, retry, requireComplete) {
     var st = MP.state;
-    if (!isSilentInit) {
-      st.settings.unsavedChangesCount = (Number(st.settings.unsavedChangesCount) || 0) + 1;
+    var validMemory = Storage.inspectDataSource('state', valueRecord(st, true)).status === 'complete' &&
+      st.settings.lsSlimMode !== true;
+    var nowTs = retry ? memoryRevision : Math.max(Date.now(), memoryRevision + 1,
+      committedRevision + 1, (st.settings.lastSavedAt || 0) + 1);
+    var content = validMemory ? memoryContent() : null;
+    memoryRevision = nowTs;
+    savesInFlight++;
+    if (!validMemory || localWriteStatus(committedRevision) === 'unreadable') {
+      permitMainWrite('unreadable');
+      finish('blocked');
+      return;
     }
-    var nowTs = Date.now();
-    // Ensure strictly monotonic timestamp even if two saves occur in the same millisecond
-    if (nowTs <= (st.settings.lastSavedAt || 0)) {
-      nowTs = (st.settings.lastSavedAt || 0) + 1;
-    }
+    if (!silent) st.settings.unsavedChangesCount = (Number(st.settings.unsavedChangesCount) || 0) + 1;
     st.settings.lastSavedAt = nowTs;
     st.settings.schemaVersion = MP.SCHEMA_VERSION;
-
     var itemsPayload = JSON.stringify(st.items);
     var logsPayload = JSON.stringify(st.logs);
     var histPayload = JSON.stringify(st.stockHistory);
     var saveSettings = Object.assign({}, st.settings, { lsSlimMode: false });
-    var fullSettingsPayload = JSON.stringify(saveSettings);
+    var savedContent = memoryContent();
 
     function saveLocal() {
       var items = safeJsonParse(itemsPayload);
-      function writeLocalState(rows, slimMode) {
+      function writeLocalState(slimMode) {
         global.localStorage.setItem(MP.STORAGE_KEYS.LOCAL_STATE, JSON.stringify({
-          items: rows, logs: safeJsonParse(logsPayload), stockHistory: safeJsonParse(histPayload),
+          items: items, logs: safeJsonParse(logsPayload), stockHistory: safeJsonParse(histPayload),
           settings: Object.assign({}, saveSettings, { lsSlimMode: slimMode })
         }));
-        committedRevision = Math.max(committedRevision, nowTs);
       }
       try {
-        writeLocalState(items, false);
-        st.storageHealth.lsAvailable = true;
-        return true;
-      } catch (quotaErr) {
-        items.forEach(function (item) {
-          // Keep an explicit empty array so deleted photos cannot reappear from older IDB data.
-          if (MP.getItemImages(item).length) delete item.images;
-          delete item.imageData;
-          delete item.image;
-        });
-        try {
-          writeLocalState(items, true);
-          st.storageHealth.lsAvailable = true;
-        } catch (error) { st.storageHealth.lsAvailable = false; }
-        return false;
+        writeLocalState(false);
+        return 'full';
+      } catch (error) {
+        if (requireComplete || !error || error.name !== 'QuotaExceededError') return '';
       }
+      var previous = readLocalValue(MP.STORAGE_KEYS.LOCAL_STATE, 'object');
+      if (previous.status === 'valid' && previous.value.settings && previous.value.settings.lsSlimMode === false &&
+          sourceTimestamp(previous.value) > indexedFullRevision) return '';
+      items.forEach(function (item) {
+        if (MP.getItemImages(item).length) delete item.images;
+        delete item.imageData;
+        delete item.image;
+      });
+      try { writeLocalState(true); return 'slim'; }
+      catch (error) { return ''; }
     }
 
-    var readFailure = false;
-    function finish(idbComplete, conflict, unavailable) {
-      if (conflict && !readFailure) st.storageHealth.writeConflict = true;
-      var localComplete = !photoReadOnly && !loading && !conflict && !unavailable &&
-        !newerLocalState(committedRevision) && saveLocal();
-      if (idbComplete) committedRevision = Math.max(committedRevision, nowTs);
-      var ok = !conflict && (localComplete || idbComplete);
-      if (st.settings.lastSavedAt === nowTs) {
-        showStorageWriteWarning(readFailure ? '主数据无法读取或已损坏，当前修改未写入。请勿清除浏览器数据。' :
-          conflict ? '其他页面已保存更新，本页修改未写入。请先导出备份保留本页修改，再刷新页面。' :
-          (ok ? (snapshotUnsafe ? '快照不可读取或已损坏，恢复及覆盖快照的操作已暂停。' : '') :
-            '本地保存未完成，刷新前请导出 JSON 备份。当前修改或图片可能只在本次会话中可用。'));
+    function finish(outcome) {
+      var ok = ['dual-full', 'idb-full', 'local-full'].includes(outcome);
+      savesInFlight--;
+      if (ok && nowTs >= fullRevision) {
+        fullRevision = nowTs;
+        lastFullContent = savedContent;
       }
-      if (typeof onComplete === 'function') onComplete(ok);
+      if (ok || outcome === 'slim-only') committedRevision = Math.max(committedRevision, nowTs);
+      if (nowTs === memoryRevision) {
+        saveOutcome = outcome;
+        var needsProtection = !ok && trustedMemory && validMemory &&
+          (sessionProtected || outcome !== 'blocked' || content !== lastFullContent);
+        if (needsProtection && !sessionProtected && st.photoUploadPending) {
+          st.photoUploadToken++;
+          st.photoUploadPending = false;
+          if (MP.UI && MP.UI.syncModalPhotoUI) MP.UI.syncModalPhotoUI();
+        }
+        sessionProtected = needsProtection;
+        if (ok && retry) photoReadOnly = false;
+        if (ok && !photoReadOnly) {
+          showStorageWriteWarning(outcome === 'idb-full' ? '已完整保存至 IndexedDB，本地备用副本未完整更新。' :
+            outcome === 'local-full' ? '已完整保存至 LocalStorage，IndexedDB 未更新。' :
+            snapshotUnsafe ? '快照不可读取或已损坏，恢复及覆盖快照的操作已暂停。' : '');
+        }
+      }
+      renderSaveProtection();
+      if (typeof onComplete === 'function') onComplete(ok, outcome, nowTs);
     }
 
-    if (st.storageHealth.writeConflict || newerLocalState(committedRevision)) { finish(false, true); return; }
-
-    Storage.openIDB(function (db) {
-      if (!db) {
-        finish(false, false, true);
+    function finishWrite(idbComplete, status) {
+      if (status !== 'ok') {
+        if (status !== 'stale' && nowTs === memoryRevision) permitMainWrite(status);
+        finish('blocked');
         return;
       }
+      if (idbComplete) indexedFullRevision = Math.max(indexedFullRevision, nowTs);
+      var local = '';
+      if (nowTs >= committedRevision && (!photoReadOnly || retry) && !loading &&
+          localWriteStatus(committedRevision) === 'ok') {
+        local = saveLocal();
+        st.storageHealth.lsAvailable = Boolean(local);
+      }
+      if (local === 'slim') {
+        slimRevision = Math.max(slimRevision, nowTs);
+        committedRevision = Math.max(committedRevision, nowTs);
+      }
+      finish(idbComplete ? (local === 'full' ? 'dual-full' : 'idb-full') :
+        local === 'full' ? 'local-full' : local === 'slim' ? 'slim-only' : 'failed');
+    }
+
+    var preflight = localWriteStatus(committedRevision);
+    if (preflight !== 'ok' || st.storageHealth.writeConflict) {
+      finishWrite(false, preflight === 'ok' ? 'conflict' : preflight);
+      return;
+    }
+
+    Storage.openIDB(function (db) {
+      if (!db) { finishWrite(false, 'unreadable'); return; }
+      var tx;
+      var status = 'unreadable';
       try {
-        var tx = db.transaction(MP.IDB_CONFIG.STORE, 'readwrite');
+        tx = db.transaction(MP.IDB_CONFIG.STORE, 'readwrite');
         var store = tx.objectStore(MP.IDB_CONFIG.STORE);
-        var conflict = false;
         var requests = [MP.STORAGE_KEYS.ITEMS, MP.STORAGE_KEYS.SETTINGS, MP.STORAGE_KEYS.LOGS,
           MP.STORAGE_KEYS.STOCK_HISTORY].map(function (key) { return store.get(key); });
-        requests.forEach(function (request) {
-          request.onerror = function () { readFailure = true; conflict = true; };
-        });
+        tx.oncomplete = function () { finishWrite(true, status); };
+        tx.onabort = function () { finishWrite(false, status); };
         requests[requests.length - 1].onsuccess = function () {
           var idbStatus = checkIdbRequests(requests, committedRevision);
-          if (idbStatus === 'unreadable') {
-            readFailure = true; conflict = true; tx.abort(); return;
-          }
           var localStatus = localWriteStatus(committedRevision);
-          if (localStatus === 'unreadable') readFailure = true;
-          conflict = photoReadOnly || loading || st.storageHealth.writeConflict || idbStatus !== 'ok' || localStatus !== 'ok';
-          if (conflict) { tx.abort(); return; }
-          store.put(itemsPayload, MP.STORAGE_KEYS.ITEMS);
-          store.put(fullSettingsPayload, MP.STORAGE_KEYS.SETTINGS);
-          store.put(logsPayload, MP.STORAGE_KEYS.LOGS);
-          store.put(histPayload, MP.STORAGE_KEYS.STOCK_HISTORY);
-        };
-        tx.oncomplete = function () {
-          finish(true);
-        };
-        tx.onabort = function () {
-          finish(false, conflict || newerLocalState(committedRevision));
-        };
-      } catch (txErr) {
-        verifyIdbMain(db, committedRevision, function (status) {
-          if (status === 'ok') finish(false);
-          else {
-            readFailure = status === 'unreadable';
-            finish(false, true);
+          status = idbStatus === 'unreadable' || localStatus === 'unreadable' ? 'unreadable' :
+            idbStatus !== 'ok' || localStatus !== 'ok' || st.storageHealth.writeConflict ? 'conflict' : 'ok';
+          if (status !== 'ok' || loading || (photoReadOnly && !retry) || nowTs < committedRevision) {
+            if (status === 'ok') status = 'stale';
+            tx.abort();
+            return;
           }
-        });
+          try {
+            store.put(itemsPayload, MP.STORAGE_KEYS.ITEMS);
+            store.put(JSON.stringify(saveSettings), MP.STORAGE_KEYS.SETTINGS);
+            store.put(logsPayload, MP.STORAGE_KEYS.LOGS);
+            store.put(histPayload, MP.STORAGE_KEYS.STOCK_HISTORY);
+          } catch (error) { tx.abort(); }
+        };
+      } catch (error) {
+        if (tx) {
+          tx.onabort = function () { finishWrite(false, 'unreadable'); };
+          tx.abort();
+        } else {
+          verifyIdbMain(db, function (verifiedStatus) { finishWrite(false, verifiedStatus); });
+        }
       }
     });
-  };
+  }
 
   function safeJsonParse(raw) {
     if (!raw || typeof raw !== 'string') return null;
@@ -343,13 +438,13 @@
       if (typeof raw !== 'string') throw new TypeError('Invalid stored value');
       value = JSON.parse(raw);
     } catch (error) {
-      return { status: 'invalid', value: null };
+      return { status: 'invalid', problem: 'parse', value: null, raw: raw };
     }
     if (shape === 'array' ? !Array.isArray(value) :
         (!value || typeof value !== 'object' || Array.isArray(value))) {
-      return { status: 'invalid', value: null };
+      return { status: 'invalid', problem: 'structure', value: null, raw: raw };
     }
-    return { status: 'valid', value: value };
+    return { status: 'valid', value: value, raw: raw };
   }
 
   function readLocalValue(key, shape) {
@@ -357,40 +452,115 @@
       var raw = global.localStorage.getItem(key);
       return raw === null ? { status: 'absent', value: null } : readStoredValue(raw, shape);
     } catch (error) {
-      return { status: 'error', value: null };
+      return { status: 'error', problem: 'read', value: null };
     }
   }
 
   function checkSnapshotRecord(record) {
     if (record.status !== 'valid') return record;
-    var value = record.value;
-    if (!Array.isArray(value.items) || hasInvalidRows(value.items) || hasDamagedPhotos(value.items) ||
-        ['logs', 'stockHistory'].some(function (key) {
-          return !Array.isArray(value[key]) || hasInvalidRows(value[key]);
-        }) || !value.settings || typeof value.settings !== 'object' || Array.isArray(value.settings)) {
-      return { status: 'invalid', value: value };
+    var report = Storage.inspectDataSource('snapshot', record);
+    if (report.status !== 'complete') {
+      return { status: 'invalid', problem: report.reason, value: record.value, raw: record.raw };
     }
     return record;
   }
 
+  function schemaState(settings) {
+    if (!Object.prototype.hasOwnProperty.call(settings, 'schemaVersion')) return 'unversioned';
+    var version = settings.schemaVersion;
+    if (typeof version !== 'number' || !Number.isSafeInteger(version) || version <= 0) return 'invalid';
+    if (version === 3) return 'historical';
+    if (version === 4) return 'current';
+    return version > MP.SCHEMA_VERSION ? 'future' : 'unsupported';
+  }
+
+  function supportedSchema(state) {
+    return ['unversioned', 'historical', 'current'].includes(state);
+  }
+
+  function valueRecord(value, object) {
+    var valid = object ? value && typeof value === 'object' && !Array.isArray(value) : Array.isArray(value);
+    return { status: valid ? 'valid' : 'invalid', problem: valid ? '' : 'structure', value: value };
+  }
+
+  Storage.inspectDataSource = function (kind, input) {
+    var names = ['items', 'settings', 'logs', 'stockHistory'];
+    var records;
+    var value;
+    var legacyArray = false;
+    if (kind === 'split') {
+      records = input;
+    } else {
+      if (input.status !== 'valid') {
+        return { status: input.status === 'absent' ? 'absent' : 'unsafe',
+          reason: input.problem || input.status, versionState: 'unavailable', input: input };
+      }
+      value = input.value;
+      legacyArray = kind === 'backup' && Array.isArray(value);
+      if (legacyArray) {
+        records = [valueRecord(value), valueRecord({}, true), valueRecord([]), valueRecord([])];
+      } else {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) {
+          return { status: 'unsafe', reason: 'structure', versionState: 'unavailable', input: input };
+        }
+        records = names.map(function (name, index) {
+          return Object.prototype.hasOwnProperty.call(value, name) ? valueRecord(value[name], index === 1)
+            : { status: 'absent', value: null };
+        });
+      }
+    }
+    var state = records[1].status === 'valid' ? schemaState(records[1].value) : 'unavailable';
+    var reason = '';
+    if (records.some(function (record) { return record.status === 'error'; })) reason = 'read';
+    else if (records.some(function (record) { return record.status === 'invalid'; })) {
+      reason = records.some(function (record) { return record.problem === 'parse'; }) ? 'parse' : 'structure';
+    } else if (records.some(function (record) { return record.status !== 'valid'; })) reason = 'partial';
+    else if (!supportedSchema(state)) reason = 'version';
+    else if ([0, 2, 3].some(function (index) { return hasInvalidRows(records[index].value); })) reason = 'rows';
+    else if (hasDamagedPhotos(records[0].value)) reason = 'photos';
+    else if ((kind === 'snapshot' || kind === 'backup') && records[1].value.lsSlimMode === true) reason = 'slim';
+    if (kind === 'backup' && !legacyArray) {
+      if (Object.prototype.hasOwnProperty.call(value, 'version') &&
+          ![1, 2, 3, 4].includes(value.version)) reason = 'container-version';
+      if (Object.prototype.hasOwnProperty.call(value, 'schemaVersion')) {
+        var outer = schemaState(value);
+        if (!supportedSchema(outer)) reason = 'version';
+        else if (state !== 'unversioned' && state !== 'unavailable' &&
+            value.schemaVersion !== records[1].value.schemaVersion) reason = 'version-conflict';
+      }
+    }
+    return {
+      status: kind === 'split' && records.every(function (record) { return record.status === 'absent'; })
+        ? 'absent' : reason ? 'unsafe' : 'complete',
+      reason: reason,
+      versionState: state,
+      records: records,
+      input: input,
+      legacyArray: legacyArray
+    };
+  };
+
+  function sourceWriteStatus(reports, revision) {
+    if (reports.some(function (report) { return report.status === 'unsafe'; })) return 'unreadable';
+    return reports.some(function (report) {
+      return report.status === 'complete' && report.records[1].value.lastSavedAt > revision;
+    }) ? 'conflict' : 'ok';
+  }
+
   function hasDamagedPhotos(items) {
+    function invalidReference(image) {
+      return image != null && image !== '' && (typeof image !== 'string' || image.length <= 20);
+    }
     return items.some(function (item) {
       if (!item || typeof item !== 'object') return false;
       if (Object.prototype.hasOwnProperty.call(item, 'images') && !Array.isArray(item.images)) return true;
-      return Array.isArray(item.images) && item.images.some(function (image) {
-        return image != null && (typeof image !== 'string' || (image.length > 0 && image.length <= 20));
-      });
+      return ['imageData', 'image'].some(function (key) { return invalidReference(item[key]); }) ||
+        (Array.isArray(item.images) && item.images.some(invalidReference));
     });
   }
 
   function hasInvalidRows(rows) {
     return rows.some(function (row) { return !row || typeof row !== 'object' || Array.isArray(row); });
-  }
-
-  function validIdbGroup(present, settings) {
-    if (!present.some(Boolean)) return true;
-    if (!present[0] || !present[1] || (present[3] && !present[2])) return false;
-    return !(settings && Number(settings.schemaVersion) >= 3) || (present[2] && present[3]);
   }
 
   function checkIdbRequests(requests, revision) {
@@ -402,29 +572,56 @@
     } catch (error) {
       return 'unreadable';
     }
-    if (records.some(function (record) { return record.status === 'invalid' || record.status === 'error'; })) {
-      return 'unreadable';
-    }
-    var present = records.map(function (record) { return record.status === 'valid'; });
-    if (!validIdbGroup(present, records[1].value) ||
-        [0, 2, 3].some(function (index) { return records[index].value && hasInvalidRows(records[index].value); }) ||
-        (records[0].value && hasDamagedPhotos(records[0].value))) {
-      return 'unreadable';
-    }
-    return records[1].value && records[1].value.lastSavedAt > revision ? 'conflict' : 'ok';
+    return sourceWriteStatus([Storage.inspectDataSource('split', records)], revision);
   }
 
-  function verifyIdbMain(db, revision, callback) {
+  function verifyIdbMain(db, callback) {
     try {
       var tx = db.transaction(MP.IDB_CONFIG.STORE, 'readonly');
       var store = tx.objectStore(MP.IDB_CONFIG.STORE);
       var requests = [MP.STORAGE_KEYS.ITEMS, MP.STORAGE_KEYS.SETTINGS, MP.STORAGE_KEYS.LOGS,
         MP.STORAGE_KEYS.STOCK_HISTORY].map(function (key) { return store.get(key); });
-      tx.oncomplete = function () { callback(checkIdbRequests(requests, revision)); };
+      tx.oncomplete = function () { callback(checkIdbRequests(requests, committedRevision)); };
       tx.onabort = function () { callback('unreadable'); };
     } catch (error) {
       callback('unreadable');
     }
+  }
+
+  function permitMainWrite(status, duringRestore) {
+    if (status === 'unreadable') {
+      protectData('本地保存未完成：主数据无法读取、版本不受支持或数据不完整，当前修改未写入。请勿清除浏览器数据。');
+      return false;
+    }
+    if (status === 'conflict' || MP.state.storageHealth.writeConflict) {
+      MP.state.storageHealth.writeConflict = true;
+      showStorageWriteWarning('其他页面已保存更新，本页修改未写入。请先导出备份保留本页修改，再刷新页面。');
+      return false;
+    }
+    return !writeBlockMessage(false, duringRestore);
+  }
+
+  function verifyMainForWrite(callback, duringRestore) {
+    if (Storage.inspectDataSource('state', valueRecord(MP.state, true)).status !== 'complete') {
+      permitMainWrite('unreadable');
+      callback(false);
+      return;
+    }
+    if (!permitMainWrite(localWriteStatus(committedRevision), duringRestore)) { callback(false); return; }
+    Storage.openIDB(function (db) {
+      if (!db) {
+        permitMainWrite('unreadable');
+        callback(false);
+        return;
+      }
+      verifyIdbMain(db, function (status) {
+        if (!permitMainWrite(status, duringRestore) || !permitMainWrite(localWriteStatus(committedRevision), duringRestore)) {
+          callback(false);
+          return;
+        }
+        callback(true, db);
+      });
+    });
   }
 
   function sourceTimestamp(source) {
@@ -477,21 +674,36 @@
       return stableJson(a) !== stableJson(b);
     });
     if (!conflict && left.settings && right.settings) {
-      conflict = Object.keys(left.settings).some(function (key) {
-        return !['lastSavedAt', 'lsSlimMode', 'schemaVersion'].includes(key) &&
-          Object.prototype.hasOwnProperty.call(right.settings, key) &&
+      conflict = Array.from(new Set(Object.keys(left.settings).concat(Object.keys(right.settings)))).some(function (key) {
+        return !['lastSavedAt', 'lsSlimMode', 'schemaVersion', 'pantryHistoryHintSeen', 'pantryStatusHintSeen'].includes(key) &&
           stableJson(left.settings[key]) !== stableJson(right.settings[key]);
       });
     }
     return conflict ? 'conflict' : uncertain ? 'unknown' : 'equal';
   }
 
-  Storage.getPreviewSources = function () { return previewSources; };
+  Storage.getPreviewSources = function () {
+    if (previewSources || !photoReadOnly) return previewSources;
+    var source = '本页内存数据（未重新核对）';
+    return { items: source, logs: source, stockHistory: source, settings: source, mixed: true };
+  };
 
   Storage.loadFromStorage = function (done, options) {
+    loadMain(done, options, false);
+  };
+
+  function loadMain(done, options, confirmedReread) {
+    if ((loading && confirmedReread) || (sessionProtected && !confirmedReread) || retrying || savesInFlight || pendingRestore) {
+      if (typeof done === 'function') done(false);
+      return;
+    }
+    var priorPreview = previewSources;
     loading = true;
+    if (!confirmedReread) indexedFullRevision = 0;
+    if (!confirmedReread) trustedMemory = false;
     photoReadOnly = false;
     previewSources = null;
+    renderSaveProtection();
     var st = MP.state;
     var lsItems = null;
     var lsSettings = null;
@@ -510,24 +722,19 @@
     ];
     var localSnapshot = checkSnapshotRecord(readLocalValue(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT, 'object'));
     var localReadComplete = localRecords.every(function (record) { return record.status !== 'error'; });
-    var localProblem = localRecords.some(function (record) {
-      return record.status === 'error' || record.status === 'invalid';
+    var localSplitReport = Storage.inspectDataSource('split', localRecords.slice(0, 4));
+    var localStateReport = Storage.inspectDataSource('state', localRecords[4]);
+    var localProblem = [localSplitReport, localStateReport].some(function (report) {
+      return report.status === 'unsafe';
     });
     hasLocalData = localRecords.some(function (record) { return record.status !== 'absent'; }) ||
       localSnapshot.status !== 'absent';
     lsItems = localRecords[0].value;
-    if ([localRecords[0], localRecords[2], localRecords[3]].some(function (record) {
-      return record.value && hasInvalidRows(record.value);
-    }) || (lsItems && hasDamagedPhotos(lsItems))) localProblem = true;
     lsSettings = localRecords[1].value;
     lsLogs = localRecords[2].value;
     lsHist = localRecords[3].value;
     var localState = localRecords[4].value;
-    var validLocalState = localState && Array.isArray(localState.items) && !hasInvalidRows(localState.items) &&
-      !hasDamagedPhotos(localState.items) && Array.isArray(localState.logs) && !hasInvalidRows(localState.logs) &&
-      Array.isArray(localState.stockHistory) && !hasInvalidRows(localState.stockHistory) && localState.settings &&
-      typeof localState.settings === 'object' && !Array.isArray(localState.settings);
-    if (localState && !validLocalState) localProblem = true;
+    var validLocalState = localStateReport.status === 'complete';
     if (localState && localState.settings && typeof localState.settings === 'object' &&
         !Array.isArray(localState.settings) && localState.settings.lsSlimMode === true) {
       slimState = localState;
@@ -546,6 +753,17 @@
 
     function finalizeLoad(chosenItems, chosenLogs, chosenHist, chosenSettings, snapObj) {
       loading = false;
+      if (confirmedReread) {
+        if (photoReadOnly || !Array.isArray(chosenItems)) {
+          photoReadOnly = true;
+          previewSources = priorPreview;
+          renderSaveProtection();
+          if (typeof done === 'function') done(false);
+          return;
+        }
+        sessionProtected = false;
+        renderSaveProtection();
+      }
       if (photoReadOnly && !previewSources) {
         previewSources = {
           items: Array.isArray(chosenItems) ? '本地旧版副本' : '无法核对',
@@ -570,6 +788,11 @@
       }
       st.storageHealth.writeConflict = false;
       committedRevision = (chosenSettings && Number(chosenSettings.lastSavedAt)) || 0;
+      trustedMemory = !photoReadOnly;
+      memoryRevision = committedRevision;
+      fullRevision = trustedMemory ? committedRevision : indexedFullRevision;
+      slimRevision = validLocalState && slimState ? sourceTimestamp(slimState) : 0;
+      saveOutcome = '';
       if (snapObj && Array.isArray(snapObj.items)) {
         st.storageHealth.hasPreRestoreSnapshot = true;
         st.storageHealth.preRestoreSnapshotTime = snapObj.savedAt || '';
@@ -615,7 +838,8 @@
           ? chosenHist.map(Domain.sanitizeStockHistoryEntry).filter(Boolean).slice(0, MP.MAX_STOCK_HISTORY) : [];
         Storage.applyLoadedSettings(chosenSettings);
       }
-      if (typeof done === 'function') done();
+      if (trustedMemory && !savesInFlight) lastFullContent = memoryContent();
+      if (typeof done === 'function') done(true);
     }
 
     function loadProtectedSlim(idbItems, idbSettings, snapshot) {
@@ -700,48 +924,26 @@
 
         tx.oncomplete = function () {
           var requests = [reqItems, reqSet, reqLogs, reqHist];
-          var parsed = [];
-          var present = [];
-          var uncertainReason = '';
-          for (var i = 0; i < requests.length; i++) {
-            var raw;
+          var records = requests.map(function (request, index) {
             try {
-              raw = requests[i].result;
+              return readStoredValue(request.result, index === 1 ? 'object' : 'array');
             } catch (error) {
-              if (!uncertainReason) uncertainReason = '主存储读取失败，无法确认原数据。';
-              present.push(false);
-              parsed.push(null);
-              continue;
+              return { status: 'error', problem: 'read', value: null };
             }
-            present.push(raw !== undefined);
-            if (raw === undefined) { parsed.push(null); continue; }
-            var value;
-            try {
-              if (typeof raw !== 'string') throw new TypeError('invalid stored value');
-              value = JSON.parse(raw);
-            } catch (error) {
-              if (!uncertainReason) uncertainReason = '主存储数据解析失败，无法确认原数据。';
-              parsed.push(null);
-              continue;
-            }
-            if (i === 1 ? (!value || typeof value !== 'object' || Array.isArray(value)) : !Array.isArray(value)) {
-              if (!uncertainReason) uncertainReason = '主存储数据结构无效，无法确认原数据。';
-              parsed.push(null);
-              continue;
-            }
-            parsed.push(value);
-          }
-          if (uncertainReason) {
-            loadUncertain(uncertainReason, parsed[0], parsed[2], parsed[3], parsed[1], idbSnap);
+          });
+          var parsed = records.map(function (record) { return record.value; });
+          var idbReport = Storage.inspectDataSource('split', records);
+          if (idbReport.status === 'unsafe') {
+            var reasons = {
+              read: '主存储读取失败，无法确认原数据。',
+              parse: '主存储数据解析失败，无法确认原数据。',
+              structure: '主存储数据结构无效，无法确认原数据。'
+            };
+            loadUncertain(reasons[idbReport.reason] || '主存储数据不完整，无法确认原数据。',
+              parsed[0], parsed[2], parsed[3], parsed[1], idbSnap);
             return;
           }
-          var anyIdbData = present.some(Boolean);
-          if (!validIdbGroup(present, parsed[1]) ||
-              [0, 2, 3].some(function (index) { return parsed[index] && hasInvalidRows(parsed[index]); }) ||
-              (parsed[0] && hasDamagedPhotos(parsed[0]))) {
-            loadUncertain('主存储数据不完整，无法确认原数据。', parsed[0], parsed[2], parsed[3], parsed[1], idbSnap);
-            return;
-          }
+          var anyIdbData = idbReport.status !== 'absent';
           if (!anyIdbData && !Array.isArray(lsItems) &&
               (hasLocalData || !localReadComplete || idbSnapshot.status !== 'absent')) {
             loadUncertain('存在残留数据或无法读取本地数据，无法确认是否有原数据。', null, null, null, null, idbSnap);
@@ -757,6 +959,7 @@
             return;
           }
           var idbSource = { items: idbItems, logs: idbLogs, stockHistory: idbHist, settings: idbSet };
+          indexedFullRevision = idbSet && idbSet.lsSlimMode !== true ? sourceTimestamp(idbSource) : 0;
           var sameTime = sourceTimestamp(idbSource) > 0 && sourceTimestamp(idbSource) === sourceTimestamp(localState || {});
           var comparison = validLocalState && Array.isArray(idbItems)
             ? clearContentConflict(localState, idbSource, Boolean(slimState)) : 'unknown';
@@ -815,6 +1018,11 @@
       }
       });
     });
+  }
+
+  Storage.rereadAfterConfirmation = function (done) {
+    if (loading || retrying || savesInFlight || !sessionProtected) return;
+    loadMain(done, { retry: true }, true);
   };
 
   // ==================== SAFETY SNAPSHOT BEFORE FULL OVERWRITE RESTORE ====================
@@ -856,18 +1064,11 @@
         if (typeof callback === 'function') callback(false);
         return;
       }
-    Storage.openIDB(function (db) {
-      if (!db) {
-        showStorageWriteWarning('主数据无法读取，已阻止覆盖快照。');
+    verifyMainForWrite(function (safe) {
+      if (!safe) {
         if (typeof callback === 'function') callback(false);
         return;
       }
-      verifyIdbMain(db, committedRevision, function (status) {
-        if (status !== 'ok' || localWriteStatus(committedRevision) !== 'ok' || writeBlockMessage(false)) {
-          showStorageWriteWarning('主数据无法核对，已阻止覆盖快照。');
-          if (typeof callback === 'function') callback(false);
-          return;
-        }
     var st = MP.state;
     var snapObj = {
       savedAt: Utils.getNowDateTimeStr(),
@@ -897,7 +1098,7 @@
     }
 
     Storage.openIDB(function (db) {
-      if (!db) {
+      if (!db || writeBlockMessage(true)) {
         finish(localSaved);
         return;
       }
@@ -913,7 +1114,6 @@
       } catch (err) {
         finish(localSaved);
       }
-    });
       });
     });
     });
@@ -949,11 +1149,24 @@
       });
     }
 
-    applySnap(newestRestoreSnapshot(indexedSnapshot, localSnapshot));
+    verifyMainForWrite(function (safe) {
+      if (!safe) {
+        if (typeof callback === 'function') callback(false, true);
+        return;
+      }
+      applySnap(newestRestoreSnapshot(indexedSnapshot, localSnapshot));
+    });
     });
   };
 
   // ==================== BACKUP VALIDATION, IMPORT & EXPORT ====================
+  var backupReceipts = new WeakMap();
+
+  function rememberBackup(result, rawText) {
+    backupReceipts.set(result, { raw: rawText, fingerprint: stableJson(result) });
+    return result;
+  }
+
   Storage.validateAndParseBackup = function (rawText) {
     if (!rawText || typeof rawText !== 'string') {
       return { ok: false, error: '备份文件内容为空' };
@@ -962,6 +1175,9 @@
     if (!parsed || typeof parsed !== 'object') {
       return { ok: false, error: 'JSON 格式解析失败，请确认选择的是 .json 备份文件' };
     }
+    var report = Storage.inspectDataSource('backup', { status: 'valid', value: parsed });
+    var canRestore = report.status === 'complete';
+    var restoreError = canRestore ? '' : '备份数据不完整、版本不受支持或版本标记冲突，不能恢复。原始文件未更改。';
 
     var rawItems = null;
     var rawLogs = [];
@@ -1048,6 +1264,16 @@
         return false;
       });
     });
+    if ((!supportedSchema(report.versionState) && report.versionState !== 'unavailable') ||
+        (report.status === 'unsafe' && report.reason !== 'partial')) {
+      return rememberBackup({
+        ok: true, canRestore: false, error: restoreError,
+        version: Array.isArray(parsed) ? 1 : parsed.version,
+        items: rawItems, logs: parsed.logs, stockHistory: parsed.stockHistory, settings: rawSettings
+      }, rawText);
+    }
+
+    // Known fields may be inspected as a preview; only a complete source can be restored.
     var validItems = Domain.reconcileBatches(rawItems);
     var validLogs = rawLogs.map(Domain.sanitizeLog).filter(Boolean);
     var validHist = rawHist.map(Domain.sanitizeStockHistoryEntry).filter(Boolean);
@@ -1063,17 +1289,19 @@
       return item && log.portionChange && item.flavors;
     })) return { ok: false, error: '备份中的分顿扣减凭据指向了混合口味批次' };
 
-    return {
+    return rememberBackup({
       ok: true,
-      version: parsed.version || 1,
+      canRestore: canRestore,
+      error: restoreError,
+      version: Array.isArray(parsed) ? 1 : parsed.version,
       unstableIds: unstableIds,
       missingDeductionTargets: missingDeductionTargets,
       detachedArchives: detachedArchives,
       items: validItems,
-      logs: validLogs,
-      stockHistory: validHist,
+      logs: Array.isArray(parsed) || Array.isArray(parsed.logs) ? validLogs : undefined,
+      stockHistory: Array.isArray(parsed) || Array.isArray(parsed.stockHistory) ? validHist : undefined,
       settings: rawSettings
-    };
+    }, rawText);
   };
 
   function deductionSignature(log) {
@@ -1131,7 +1359,7 @@
       } else {
         var local = localItems.get(item.id);
         if ((!local || stockSignature(local) !== stockSignature(item)) &&
-            (backup.version < 2 || !localEvidence.has(id))) return conflict(id);
+            (backup.version === undefined || backup.version < 2 || !localEvidence.has(id))) return conflict(id);
       }
     }
     for (var log of incomingLogs) {
@@ -1167,8 +1395,6 @@
     };
   }
 
-  var pendingSmartMerge = null;
-
   function commitBackupState(plan, done) {
     var blocked = writeBlockMessage(false);
     if (blocked) {
@@ -1176,16 +1402,22 @@
       return;
     }
     if (plan.error) { done(false, plan.error); return; }
-    if (pendingSmartMerge) { done(false, '正在恢复备份，请稍后再试。'); return; }
+    if (Storage.inspectDataSource('state', valueRecord({
+      items: plan.items, logs: plan.logs, stockHistory: plan.stockHistory,
+      settings: plan.settings || MP.state.settings
+    }, true)).status !== 'complete') {
+      done(false, '恢复计划不完整或版本不受支持，未写入数据。');
+      return;
+    }
+    if (savesInFlight) { done(false, '正在保存当前数据，请稍后再恢复。'); return; }
     var st = MP.state;
-    var operation = { transaction: null };
-    pendingSmartMerge = operation;
+    pendingRestore = true;
     function finish(ok) {
-      if (pendingSmartMerge === operation) pendingSmartMerge = null;
+      pendingRestore = false;
       done(ok, ok ? '' : '无法完整保存恢复结果，本地数据未更改。');
     }
-    Storage.openIDB(function (db) {
-      if (pendingSmartMerge !== operation || !db) { finish(false); return; }
+    verifyMainForWrite(function (safe, db) {
+      if (!safe) { finish(false); return; }
       var changed = JSON.stringify([plan.items, plan.logs, plan.stockHistory]) !==
         JSON.stringify([st.items, st.logs, st.stockHistory]);
       var dailyFeedGrams = plan.dailyFeedGrams;
@@ -1203,22 +1435,26 @@
         unsavedChangesCount: (Number(st.settings.unsavedChangesCount) || 0) + (changed ? 1 : 0)
       });
       var settings = Object.assign({}, plan.settings || mergeSettings, {
-        lastSavedAt: Math.max(Date.now(), (st.settings.lastSavedAt || 0) + 1),
+        lastSavedAt: Math.max(Date.now(), memoryRevision + 1, committedRevision + 1, (st.settings.lastSavedAt || 0) + 1),
         schemaVersion: MP.SCHEMA_VERSION, lsSlimMode: false
       });
+      var tx;
       try {
-        var tx = db.transaction(MP.IDB_CONFIG.STORE, 'readwrite');
-        operation.transaction = tx;
+        tx = db.transaction(MP.IDB_CONFIG.STORE, 'readwrite');
         tx.onabort = function () { finish(false); };
         tx.oncomplete = function () {
-          if (pendingSmartMerge !== operation) { finish(false); return; }
           st.items = plan.items;
           st.logs = plan.logs;
           st.stockHistory = plan.stockHistory;
           st.settings = settings;
           committedRevision = settings.lastSavedAt;
+          memoryRevision = committedRevision;
+          fullRevision = committedRevision;
+          indexedFullRevision = committedRevision;
+          saveOutcome = 'idb-full';
           st.storageHealth.writeConflict = false;
           Storage.applyLoadedSettings(settings);
+          lastFullContent = memoryContent();
           showStorageWriteWarning('');
           finish(true);
         };
@@ -1226,8 +1462,8 @@
         var requests = [MP.STORAGE_KEYS.ITEMS, MP.STORAGE_KEYS.SETTINGS, MP.STORAGE_KEYS.LOGS,
           MP.STORAGE_KEYS.STOCK_HISTORY].map(function (key) { return store.get(key); });
         requests[requests.length - 1].onsuccess = function () {
-          if (photoReadOnly || loading || st.storageHealth.writeConflict || checkIdbRequests(requests, committedRevision) !== 'ok' ||
-              localWriteStatus(committedRevision) !== 'ok') { tx.abort(); return; }
+          if (!permitMainWrite(checkIdbRequests(requests, committedRevision), true) ||
+              !permitMainWrite(localWriteStatus(committedRevision), true)) { tx.abort(); return; }
           try {
             store.put(JSON.stringify(plan.items), MP.STORAGE_KEYS.ITEMS);
             store.put(JSON.stringify(plan.logs), MP.STORAGE_KEYS.LOGS);
@@ -1236,10 +1472,10 @@
           } catch (error) { tx.abort(); }
         };
       } catch (error) {
-        if (operation.transaction) operation.transaction.abort();
+        if (tx) tx.abort();
         else finish(false);
       }
-    });
+    }, true);
   }
 
   Storage.applyBackupData = function (validated, useSmartMerge, onDone) {
@@ -1248,22 +1484,41 @@
       if (typeof onDone === 'function') onDone(false, blocked);
       return;
     }
+    var receipt = backupReceipts.get(validated);
+    var safe = false;
+    try {
+      safe = Boolean(receipt && validated.canRestore && receipt.fingerprint === stableJson(validated) &&
+        Storage.inspectDataSource('backup', { status: 'valid', value: JSON.parse(receipt.raw) }).status === 'complete');
+    } catch (error) {
+      safe = false;
+    }
+    if (!safe) {
+      var errorMessage = validated && validated.error || '备份未完成安全校验或校验结果已改变，不能恢复。请重新选择备份。';
+      if (typeof onDone === 'function') onDone(false, errorMessage);
+      else if (MP.UI && MP.UI.showToast) MP.UI.showToast(errorMessage);
+      return;
+    }
     var st = MP.state;
-    var incomingItems = validated.items || [];
-    var incomingLogs = validated.logs || [];
-    var incomingHist = validated.stockHistory || [];
+    var incomingItems = validated.items;
+    var incomingLogs = validated.logs;
+    var incomingHist = validated.stockHistory;
 
+    verifyMainForWrite(function (safe) {
+    if (!safe) {
+      if (typeof onDone === 'function') onDone(false, '主数据无法核对，未恢复备份。');
+      return;
+    }
     if (useSmartMerge) {
       commitBackupState(planSmartMerge(validated), onDone || function () {});
     } else {
-      var beforeSnapshotRevision = st.settings.lastSavedAt;
+      var beforeSnapshotRevision = memoryRevision;
       // Save automatic pre-restore snapshot before full overwrite so user never loses local data accidentally!
       Storage.savePreRestoreSnapshot(function (ok) {
         if (!ok) {
           if (typeof onDone === 'function') onDone(false);
           return;
         }
-        if (st.settings.lastSavedAt !== beforeSnapshotRevision) {
+        if (memoryRevision !== beforeSnapshotRevision) {
           if (typeof onDone === 'function') onDone(false, '保存保护快照期间数据发生了变更，请重新发起恢复。');
           return;
         }
@@ -1279,10 +1534,15 @@
         }, onDone || function () {});
       });
     }
+    });
   };
 
-  Storage.buildBackupObject = function (date) {
-    if (photoReadOnly || loading) throw new Error('只读预览不能生成完整备份。');
+  function buildBackupObject(date, preserveMemory) {
+    if (loading || (preserveMemory ? !trustedMemory : photoReadOnly)) throw new Error('只读预览不能生成完整备份。');
+    if (Storage.inspectDataSource('state', valueRecord(MP.state, true)).status !== 'complete') {
+      if (!preserveMemory) permitMainWrite('unreadable');
+      throw new Error('数据不完整或版本不受支持，不能生成完整备份。');
+    }
     var st = MP.state;
     var settings = Object.assign({}, st.settings);
     // The last export attempt belongs to this device, not to the portable backup.
@@ -1297,6 +1557,18 @@
       logs: st.logs,
       stockHistory: st.stockHistory
     };
+  }
+
+  Storage.buildBackupObject = function (date) { return buildBackupObject(date, false); };
+
+  Storage.exportPreservedMemory = function () {
+    if (!sessionProtected || !trustedMemory || loading) return false;
+    try {
+      var backup = buildBackupObject(new Date(), true);
+      if (Storage.inspectDataSource('backup', valueRecord(backup, true)).status !== 'complete') return false;
+      return Storage.triggerFileDownload('meow-pantry-preserved-' +
+        backup.exportedAt.replace(/[:.]/g, '-') + '.json', JSON.stringify(backup, null, 2), 'application/json;charset=utf-8');
+    } catch (error) { return false; }
   };
 
   Storage.triggerFileDownload = function (filename, content, mimeType) {
@@ -1319,6 +1591,11 @@
 
   Storage.exportJsonBackup = function (onAfter) {
     if (writeBlockMessage(false)) {
+      if (typeof onAfter === 'function') onAfter(false);
+      return;
+    }
+    verifyMainForWrite(function (safe) {
+    if (!safe) {
       if (typeof onAfter === 'function') onAfter(false);
       return;
     }
@@ -1350,6 +1627,7 @@
     st.settings.unsavedChangesCount = 0;
     Storage.saveToStorage(true);
     if (typeof onAfter === 'function') onAfter(true);
+    });
   };
 
   function rowsToCsv(rows) {
@@ -1362,6 +1640,10 @@
   }
 
   function exportCsvRows(name, rows, part) {
+    if (loading) {
+      writeBlockMessage(false);
+      return false;
+    }
     if (photoReadOnly) {
       if (!previewSources || previewSources[part] === '无法核对') {
         if (MP.UI && MP.UI.showToast) MP.UI.showToast('该分区无法核对，不能导出。');
@@ -1425,7 +1707,7 @@
   };
 
   Storage.exportLogsCsv = function () {
-    var headers = ['记录日期', '星期', '记录时段', '属性分组', '分类', '品牌', '品名/口味', '份量/用量', '下次提醒日', '备注'];
+    var headers = ['归属日期', '星期', '记录时段', '属性分组', '分类', '品牌', '品名/口味', '份量/用量', '下次提醒日', '备注', '实际喂食时间'];
     var rows = [headers];
     var sorted = MP.state.logs.slice().sort(function (a, b) {
       return String(b.date || '').localeCompare(String(a.date || ''));
@@ -1444,7 +1726,8 @@
         product.name || '',
         lg.amount || '',
         lg.nextDueDate || '',
-        lg.note || ''
+        lg.note || '',
+        MP.isFoodCategory(lg.category) && !Domain.getCareType(lg) ? Utils.normalizeFeedingDateTime(lg.fedAt).replace('T', ' ') : ''
       ]);
     });
     return exportCsvRows('猫咪每日记录_' + Utils.getTodayStr() + '.csv', rows, 'logs');

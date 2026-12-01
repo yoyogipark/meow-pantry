@@ -410,6 +410,41 @@
     UI.syncNursingOther();
     UI.syncNursingProjects();
     UI.syncFeedReminderInterval();
+    UI.syncFeedDate();
+  };
+
+  UI.syncFeedDate = function () {
+    var form = document.getElementById('feedForm');
+    var care = document.getElementById('feedMealSlot').value === 'care';
+    var input = document.getElementById('feedActualTime');
+    var dateInput = document.getElementById('feedDateInput');
+    var editing = Boolean(document.getElementById('feedLogEditId').value);
+    input.disabled = care;
+    document.getElementById('feedActualTimeField').classList.toggle('hidden-view', care);
+    document.getElementById('feedDateLabel').textContent = care ? '日期' : '归属日期';
+    if (!editing && form.dataset.dateManual !== 'true') {
+      dateInput.value = care ? form.dataset.careDate :
+        Utils.getFeedingDateFromTime(input.value) || form.dataset.defaultFeedingDate;
+    }
+    var actual = Utils.normalizeFeedingDateTime(input.value);
+    var hint = !actual ? '补记可留空；不会用录入时间推测实际喂食时间。' :
+      '实际喂食时间用于排序，归属日期用于每日统计。';
+    if (actual && dateInput.value === Utils.shiftDaysFromDate(actual.slice(0, 10), -1)) {
+      var attributionMonth = Number(dateInput.value.slice(5, 7));
+      var attributionDay = Number(dateInput.value.slice(8, 10));
+      hint = '计入' + attributionMonth + '月' + attributionDay + '日（次日 ' + actual.slice(11, 16) + '）';
+    }
+    document.getElementById('feedDateHint').textContent = hint;
+    UI.syncAllDateDisplays();
+  };
+
+  UI.isCurrentFeedEntry = function () {
+    var actual = Utils.normalizeFeedingDateTime(document.getElementById('feedActualTime').value);
+    if (document.getElementById('feedMealSlot').value !== 'care' && actual) {
+      return actual.slice(0, 10) === Utils.getLocalTodayStr();
+    }
+    return document.getElementById('feedDateInput').value ===
+      (document.getElementById('feedMealSlot').value === 'care' ? Utils.getTodayStr() : Utils.getLocalTodayStr());
   };
 
   UI.syncFeedReminderInterval = function () {
@@ -760,7 +795,7 @@
     var openingToggle = document.getElementById('feedAutoOpen');
     var openingVisible = !openingBox.classList.contains('hidden-view');
     var rollover = openingBox.dataset.rollover === 'true';
-    if ((deduct.checked || (amountChanged && !care && document.getElementById('feedDateInput').value === Utils.getTodayStr())) &&
+    if ((deduct.checked || (amountChanged && !care && UI.isCurrentFeedEntry())) &&
         openingVisible && !openingToggle.disabled &&
         (rollover || (portion && !Number.isSafeInteger(portion.fraction)))) openingToggle.checked = true;
     var sealedOnly = openingVisible && !rollover && !openingToggle.checked;
@@ -776,7 +811,7 @@
       : plan.error || (rollover && !openingToggle.checked ? '请先打开开封开关，再扣减库存。' : '');
     deduct.disabled = !target || editing || Boolean(reason);
     if (deduct.disabled) deduct.checked = false;
-    else if (!care && amountChanged && !deduct.dataset.userOff && document.getElementById('feedDateInput').value === Utils.getTodayStr()) deduct.checked = true;
+    else if (!care && amountChanged && !deduct.dataset.userOff && UI.isCurrentFeedEntry()) deduct.checked = true;
     var choice = amount.dataset.doseChoice;
     var chips = Array.from(document.querySelectorAll('#feedPortionChips button:not(.hidden-view)'));
     chips.forEach(function (button) {
@@ -1242,6 +1277,11 @@
     manualFeedDrafts = Object.create(null);
     careAmountErrors = Object.create(null);
     var feedForm = document.getElementById('feedForm');
+    feedForm.dataset.dateManual = String(Boolean(customDate));
+    feedForm.dataset.actualTimeManual = 'false';
+    feedForm.dataset.careDate = customDate || Utils.getTodayStr();
+    feedForm.dataset.defaultFeedingDate = Utils.getFeedingDate();
+    document.getElementById('feedActualTime').value = customDate ? '' : Utils.getNowDateTimeStr().replace(' ', 'T');
     delete feedForm.dataset.nursingReminderManual;
     delete feedForm.dataset.feedNoteOpen;
     feedForm.dataset.productEntry = String(Boolean(productEntry));
@@ -1268,7 +1308,7 @@
     delete document.getElementById('feedFlavorPal').dataset.manual;
     UI.syncFeedFlavor(null);
     syncPortionChips(null);
-    var dateToUse = customDate || (MP.state.activeTab === 'daily' ? MP.state.selectedLogDate : Utils.getTodayStr());
+    var dateToUse = customDate || Utils.getFeedingDate();
     document.getElementById('feedDateInput').value = dateToUse;
     selectMealSlot(Utils.getCurrentMealSlot());
     document.getElementById('feedDeductStock').checked = false;
@@ -1348,6 +1388,9 @@
     manualFeedDrafts = Object.create(null);
     careAmountErrors = Object.create(null);
     var feedForm = document.getElementById('feedForm');
+    feedForm.dataset.dateManual = 'true';
+    feedForm.dataset.actualTimeManual = 'true';
+    document.getElementById('feedActualTime').value = Utils.normalizeFeedingDateTime(lg.fedAt);
     feedForm.dataset.nursingReminderManual = 'true';
     delete feedForm.dataset.feedNoteOpen;
     delete feedForm.dataset.productEntry;

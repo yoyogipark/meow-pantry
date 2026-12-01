@@ -71,13 +71,13 @@
     }
   }
 
-  var lastActiveDayStr = Utils.getTodayStr();
+  var lastActiveDayStr = Utils.getLocalTodayStr();
   var lastExpiryDayStr = Utils.getLocalTodayStr();
   var followToday = true;
 
   function selectLogDate(date) {
     MP.state.selectedLogDate = date;
-    followToday = date === Utils.getTodayStr();
+    followToday = date === Utils.getLocalTodayStr();
   }
 
   function clearPantryFilters() {
@@ -136,6 +136,7 @@
     UI.showToast(opened ? '已记录开封，库存已扣减' : '已记录，库存已扣减', '', '', {
       label: '撤销',
       onClick: function () {
+        if (!Storage.canMutate()) return;
         var st = MP.state;
         var log = st.logs.find(function (entry) { return entry.id === logId; });
         if (!log) {
@@ -169,11 +170,13 @@
     function blockUnavailableAction(ev) {
       ev.preventDefault();
       ev.stopImmediatePropagation();
-      if (Storage.isPhotoReadOnly()) Storage.notifyPhotoReadOnly();
+      if (Storage.isSessionProtected()) UI.showToast('当前数据尚未完整保存，编辑已暂停。');
+      else if (!Storage.isLoading() && !Storage.isPhotoReadOnly()) UI.showToast('正在完整保存，请稍候。');
+      else if (Storage.isPhotoReadOnly()) Storage.notifyPhotoReadOnly();
       else UI.showToast('正在读取数据，请稍候。');
     }
     document.addEventListener('click', function (ev) {
-      if (!Storage.isPhotoReadOnly() && !Storage.isLoading()) return;
+      if (Storage.canMutate()) return;
       var target = ev.target.closest('button, a, [role="button"], [data-action]');
       if (!target) return;
       if (Storage.isLoading()) {
@@ -181,7 +184,7 @@
         return;
       }
       if (target.matches('a[download]') ||
-          target.matches('#retryStorageReadBtn, #navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnSettings, ' +
+          target.matches('#retryFullSaveBtn, #exportPreservedMemoryBtn, #rereadStorageBtn, #retryStorageReadBtn, #confirmCancelBtn, #closeItemModalBtn, #cancelModalBtn, #closeFeedModalBtn, #cancelFeedModalBtn, #closeFlavorOpenModalBtn, #navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnSettings, ' +
             '[data-action="preview-img"], [data-action="item-history"], [data-action="archive-history"], ' +
             '[data-action="card-menu"], [data-compact-detail], [data-compact-tip], [data-shelf-progress], [data-open-progress], ' +
             '#closeLightboxBtn, #lightboxDots [data-photo-index], #closePantryDetailBtn, #closeHistoryModalBtn, #dailyHistoryBack, ' +
@@ -197,11 +200,11 @@
       blockUnavailableAction(ev);
     }, true);
     document.addEventListener('submit', function (ev) {
-      if (!Storage.isPhotoReadOnly() && !Storage.isLoading()) return;
+      if (Storage.canMutate()) return;
       blockUnavailableAction(ev);
     }, true);
     document.addEventListener('change', function (ev) {
-      if ((!Storage.isPhotoReadOnly() && !Storage.isLoading()) ||
+      if (Storage.canMutate() ||
           !ev.target.closest('#dailyFeedSettings, #pageSizeSelect, #importJsonInput, #itemForm, #feedForm')) return;
       blockUnavailableAction(ev);
     }, true);
@@ -212,7 +215,29 @@
     document.getElementById('navBtnStats').addEventListener('click', function () { UI.switchTab('stats'); });
     document.getElementById('navBtnSettings').addEventListener('click', function () { UI.switchTab('settings'); });
     document.getElementById('retryStorageReadBtn').addEventListener('click', function () {
-      Storage.loadFromStorage(function () { UI.renderAll(); }, { retry: true });
+      if (!Storage.isSessionProtected()) Storage.loadFromStorage(function () { UI.renderAll(); }, { retry: true });
+    });
+    document.getElementById('retryFullSaveBtn').addEventListener('click', function () {
+      Storage.retryFullSave(function (ok) {
+        if (!ok) return;
+        UI.renderAll();
+        UI.showToast('当前数据已完整保存');
+      });
+    });
+    document.getElementById('exportPreservedMemoryBtn').addEventListener('click', function () {
+      UI.showToast(Storage.exportPreservedMemory() ? '已发起 JSON 导出，请确认文件已保存' : '未能导出当前完整数据');
+    });
+    document.getElementById('rereadStorageBtn').addEventListener('click', function () {
+      if (!Storage.isSessionProtected()) return;
+      if (!global.confirm('重新读取存储数据可能丢弃尚未完整保存的最新修改。请先使用「导出当前完整数据」并确认文件已保存。仍要重新读取吗？')) return;
+      UI.closeConfirm();
+      UI.closeItemModal();
+      UI.closeFeedModal();
+      UI.closeFlavorOpenModal();
+      Storage.rereadAfterConfirmation(function (ok) {
+        UI.renderAll();
+        if (!ok) UI.showToast('未读到可替换的完整副本，当前数据仍保留在页面内');
+      });
     });
 
     // 2. Stock entry
@@ -229,9 +254,10 @@
       st.items = st.items.filter(function (it) { return !sampleIds.has(it.id); });
       st.logs = st.logs.filter(function (lg) { return !lg.isSample && !sampleIds.has(lg.itemId); });
       st.stockHistory = st.stockHistory.filter(function (h) { return !h.isSample && !sampleIds.has(h.itemId); });
-      Storage.saveToStorage();
+      Storage.saveToStorage(false, function (ok) {
+        if (ok) UI.showToast('示例体验数据已清空');
+      });
       UI.renderAll();
-      UI.showToast('示例体验数据已清空');
     });
 
     // 3. Pantry status cards, category pills, search and sort
@@ -243,7 +269,7 @@
         if (st.statusFilter === 'empty') st.archiveSortBy = 'finished_desc';
         st.pantryHealthFilter = '';
         st.pantryPage = 1;
-        if (!Storage.isPhotoReadOnly() && !st.settings.pantryStatusHintSeen) {
+        if (Storage.canMutate() && !st.settings.pantryStatusHintSeen) {
           st.settings.pantryStatusHintSeen = true;
           Storage.saveToStorage(true);
         }
@@ -290,13 +316,13 @@
       st.pantryDisplayMode = btn.getAttribute('data-display-mode');
       st.pantryPageSize = st.pantryDisplayMode === 'compact' ? st.settings.compactPantryPageSize : st.settings.pantryPageSize;
       st.pantryPage = 1;
-      if (!Storage.isPhotoReadOnly()) {
+      if (Storage.canMutate()) {
         st.settings.pantryDisplayMode = st.pantryDisplayMode;
         Storage.saveToStorage(true);
       }
       UI.renderPantryList();
       UI.showToast((st.pantryDisplayMode === 'compact' ? '已切换为「极简清单」视图' : '已切换为「详细卡片」视图') +
-        (Storage.isPhotoReadOnly() ? '（仅本次）' : ''), '', 'bottom');
+        (!Storage.canMutate() ? '（仅本次）' : ''), '', 'bottom');
     });
 
     function bindListPageButtons(pagerId, listId, pageKey, render) {
@@ -359,10 +385,12 @@
       var row = pantryList.querySelector('.compact-stock-card:has(.compact-swipe-action)');
       if (!row) return;
       compactHintChecked = true;
-      if (!Storage.recordCompactSwipeHint()) return;
-      if (global.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-      row.classList.add('compact-swipe-hint');
-      row.addEventListener('animationend', function () { row.classList.remove('compact-swipe-hint'); }, { once: true });
+      Storage.recordCompactSwipeHint(function (recorded) {
+        if (!recorded || !row.isConnected) return;
+        if (global.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+        row.classList.add('compact-swipe-hint');
+        row.addEventListener('animationend', function () { row.classList.remove('compact-swipe-hint'); }, { once: true });
+      });
     };
     UI.closePantryDetail = function () {
       if (pantryDetailBackdrop.classList.contains('hidden-view')) return;
@@ -491,7 +519,8 @@
         menu.previousElementSibling?.setAttribute('aria-expanded', 'false');
       });
     }
-    function recordItemOpened(target, date, silent) {
+    function recordItemOpened(target, date) {
+      if (!Storage.canMutate()) return false;
       if (!target || target.isOpened || target.flavors) return false;
       var unit = target.unit || '件';
       var quantity = Number(target.quantity) || 0;
@@ -508,20 +537,23 @@
         note: target.category === 'supplies' ? '记录日用品开始使用日期'
           : target.openDaysLimit > 0 ? '开启拆封保鲜倒计时（建议 ' + target.openDaysLimit + ' 天内吃完）' : '已记录开封日期'
       });
-      if (!silent) UI.showToast(target.openedDate === Utils.getTodayStr() ? '已记录今天开封' : '已记录开封日期：' + Utils.formatCnDateText(target.openedDate), '', target.category === 'supplies' ? 'bottom' : '');
       return true;
     }
-    function recordFlavorOpened(item, flavor, date, silent, toastText) {
+    function recordFlavorOpened(item, flavor, date) {
+      if (!Storage.canMutate()) return false;
       var openedDate = Utils.normalizeDateStr(date) || Utils.getTodayStr();
       if (!item || !flavor || !Domain.openFlavor(item, flavor, openedDate)) return false;
-      Storage.saveToStorage();
+      Storage.saveToStorage(false, function (ok) { if (ok) toastOpened(openedDate); });
       if (!document.getElementById('feedModalBackdrop').classList.contains('hidden-view') &&
           document.getElementById('feedItemId').value === item.id) {
         UI.updateFeedFlavor(item);
       }
       UI.renderAll();
-      if (!silent) UI.showToast(toastText || (openedDate === Utils.getTodayStr() ? '已记录今天开封' : '已记录开封日期：' + Utils.formatCnDateText(openedDate)));
       return true;
+    }
+    function toastOpened(date, placement) {
+      UI.showToast(date === Utils.getTodayStr() ? '已记录今天开封' :
+        '已记录开封日期：' + Utils.formatCnDateText(date), '', placement);
     }
     function openPantryDetail(id) {
       var detail = UI.renderPantryDetail(id);
@@ -587,7 +619,7 @@
         return;
       }
       if (target.flavors && ['consume-one', 'mark-empty'].indexOf(action) !== -1) {
-        UI.openFeedModal(target.id, Utils.getTodayStr());
+        UI.openFeedModal(target.id);
         UI.showToast('选择口味并填写份量，保存时可同步扣减库存');
         return;
       }
@@ -595,7 +627,7 @@
       if (action === 'preview-img') {
         UI.openLightbox(target);
       } else if (action === 'log-feed') {
-        UI.openFeedModal(target.id, Utils.getTodayStr(), false, true);
+        UI.openFeedModal(target.id, undefined, false, true);
       } else if (action === 'restock-new' || action === 'restore-stock') {
         UI.openRestockModal(target);
       } else if (action === 'edit') {
@@ -605,7 +637,10 @@
         UI.openConfirm('确认记录开封？', '', '确认开封', function (checked, quantity, mealQuantity, selectedDate) {
           if (!st.items.includes(target) || target.isOpened) return;
           if (recordItemOpened(target, selectedDate)) {
-            Storage.saveToStorage();
+            var openedDate = target.openedDate;
+            Storage.saveToStorage(false, function (ok) {
+              if (ok) toastOpened(openedDate, target.category === 'supplies' ? 'bottom' : '');
+            });
             UI.renderAll();
           }
         }, { confirmTone: 'accent', openDateItem: target, openDate: openToday });
@@ -618,9 +653,10 @@
         }
         var unit = target.unit || '件';
         var fraction = target.isOpened && Number(target.openRemainFraction) > 0 ? Number(target.openRemainFraction) : 1;
+        var feedingDate = MP.isFoodCategory(target.category) ? Utils.getFeedingDate() : Utils.getTodayStr();
         UI.openConfirm('确认库存核销？', target.category === 'supplies'
           ? '核销后将减少库存并更新日用品使用周期。'
-          : '核销后将减少库存并更新归档。只有勾选且确认实际份量，才补记今日喂食。', '确认核销', function (alsoLogMeal, quantity, mealQuantity, medicationUsageMode) {
+          : '核销后将减少库存并更新归档。只有勾选且确认实际份量，才补记喂食；默认归属 ' + feedingDate + '，保存后可在每日记录中修改日期。', '确认核销', function (alsoLogMeal, quantity, mealQuantity, medicationUsageMode) {
           if (target.category === 'supplies') alsoLogMeal = false;
           if (!st.items.includes(target) || Number(target.quantity) !== curQ) {
             UI.showToast('库存已变化，请重新核销');
@@ -635,7 +671,7 @@
             var confirmed = Math.min(usedCount, mealQuantity);
             var amount = redemptionMealAmount(target, confirmed, fraction);
             Domain.appendFeedingLog({
-              date: today,
+              date: feedingDate,
               mealSlot: target.category === 'med' ? 'care' : Utils.getCurrentMealSlot(),
               itemId: target.id, category: target.category, subtype: target.subtype,
               brand: target.brand, name: target.name, amount: amount,
@@ -646,7 +682,7 @@
             });
           }
           Storage.saveToStorage(false, function (ok) {
-            if (ok) UI.showToast(alsoLogMeal ? '已核销库存并补记喂食' : '已核销库存', '', target.category === 'supplies' ? 'bottom' : '');
+            if (ok) UI.showToast(alsoLogMeal ? '已核销库存并补记喂食，归属 ' + feedingDate + '，可在每日记录中修改日期' : '已核销库存', '', target.category === 'supplies' ? 'bottom' : '');
           });
           UI.renderAll();
         }, {
@@ -680,9 +716,10 @@
             afterQty: 0,
             note: '手动删除批次记录'
           });
-          Storage.saveToStorage();
+          Storage.saveToStorage(false, function (ok) {
+            if (ok) UI.showToast('批次记录已删除');
+          });
           UI.renderAll();
-          UI.showToast('批次记录已删除');
         });
       }
     }
@@ -705,12 +742,12 @@
 
     // 5. Daily Feeding Log Controls & Quick Feed
     document.getElementById('openQuickFeedBtn').addEventListener('click', function () {
-      UI.openFeedModal('', st.selectedLogDate, false, false, true);
+      UI.openFeedModal('', st.dailyDateSelected ? st.selectedLogDate : undefined, false, false, true);
     });
     document.getElementById('dailyQuickFeedBox').addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-quick-feed-item]');
       if (!btn) return;
-      UI.openFeedModal(btn.getAttribute('data-quick-feed-item'), st.selectedLogDate, false, false, true);
+      UI.openFeedModal(btn.getAttribute('data-quick-feed-item'), st.dailyDateSelected ? st.selectedLogDate : undefined, false, false, true);
     });
     document.getElementById('closeFeedModalBtn').addEventListener('click', UI.closeFeedModal);
     document.getElementById('cancelFeedModalBtn').addEventListener('click', UI.closeFeedModal);
@@ -720,12 +757,14 @@
 
     ['dailyPrevWeek', 'dailyNextWeek'].forEach(function (id, index) {
       document.getElementById(id).addEventListener('click', function () {
+        st.dailyDateSelected = true;
         selectLogDate(UI.shiftDailyWeek(index ? 7 : -7));
         UI.renderDailyView();
       });
     });
     document.getElementById('goTodayBtn').addEventListener('click', function () {
-      var today = Utils.getTodayStr();
+      st.dailyDateSelected = true;
+      var today = Utils.getLocalTodayStr();
       selectLogDate(today);
       UI.syncDailyWeek(today, true);
       UI.renderDailyView();
@@ -734,6 +773,7 @@
     document.getElementById('dailyWeekDays').addEventListener('click', function (ev) {
       var day = ev.target.closest('[data-daily-date]');
       if (!day) return;
+      st.dailyDateSelected = true;
       selectLogDate(day.dataset.dailyDate);
       UI.renderDailyView();
       document.querySelector('#dailyWeekDays [aria-current="date"]').focus();
@@ -741,7 +781,7 @@
 
     document.getElementById('dailyFeedTimeline').addEventListener('click', function (ev) {
       var addBtn = ev.target.closest('[data-daily-add]');
-      if (addBtn) { UI.openFeedModal('', st.selectedLogDate, false, false, true); return; }
+      if (addBtn) { UI.openFeedModal('', st.dailyDateSelected ? st.selectedLogDate : undefined, false, false, true); return; }
       var action = ev.target.closest('[data-edit-log], [data-del-log]');
       if (action) {
         var menu = action.closest('details');
@@ -769,6 +809,7 @@
     document.getElementById('dailyHistoryList').addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-daily-history-date]');
       if (!btn) return;
+      st.dailyDateSelected = true;
       selectLogDate(btn.dataset.dailyHistoryDate);
       UI.syncDailyWeek(st.selectedLogDate);
       UI.closeDailyHistory();
@@ -956,7 +997,7 @@
             (!document.getElementById('feedForm').classList.contains('feed-care-mode') &&
              (!portion || !Number.isSafeInteger(portion.fraction)))) deductionSwitch.checked = false;
         else if (deductionSwitch.disabled && portion && Number.isSafeInteger(portion.fraction) &&
-                 document.getElementById('feedDateInput').value === Utils.getTodayStr()) deductionSwitch.checked = true;
+                 UI.isCurrentFeedEntry()) deductionSwitch.checked = true;
       }
       refreshFeedPortion();
     });
@@ -966,10 +1007,21 @@
       refreshFeedPortion(feedAmount.value !== feedAmount.dataset.lastDeductionAmount);
     });
     document.getElementById('feedDateInput').addEventListener('change', function () {
-      if (this.value !== Utils.getTodayStr()) deductionSwitch.checked = false;
+      var form = document.getElementById('feedForm');
+      form.dataset.dateManual = 'true';
+      if (!document.getElementById('feedLogEditId').value && form.dataset.actualTimeManual !== 'true' &&
+          this.value !== Utils.getLocalTodayStr()) document.getElementById('feedActualTime').value = '';
+      if (!UI.isCurrentFeedEntry()) deductionSwitch.checked = false;
+      UI.syncFeedDate();
       UI.syncAllDateDisplays();
       UI.syncFeedReminderInterval();
       UI.syncFeedAutoOpen(selectedFeedItem());
+      refreshFeedPortion();
+    });
+    document.getElementById('feedActualTime').addEventListener('change', function () {
+      document.getElementById('feedForm').dataset.actualTimeManual = 'true';
+      UI.syncFeedDate();
+      UI.syncFeedReminderInterval();
       refreshFeedPortion();
     });
 
@@ -1007,6 +1059,12 @@
       var isNursing = fSlot === 'care' && document.getElementById('feedForm').dataset.careType === 'nursing';
       var isSupplement = fSlot === 'care' && document.getElementById('feedForm').dataset.careType === 'supplement';
       var isMedication = fSlot === 'care' && !isNursing;
+      var actualTimeInput = document.getElementById('feedActualTime').value;
+      var fedAt = !isNursing && !isMedication ? Utils.normalizeFeedingDateTime(actualTimeInput) : '';
+      if (!isNursing && !isMedication && actualTimeInput && !fedAt) {
+        UI.showToast('请选择有效的实际喂食时间，或留空');
+        return;
+      }
       var medicationOutcome = isMedication ? document.getElementById('feedMedicationOutcome').value : undefined;
       var medicationUsageMode = fCat === 'med' && !isNursing && !isSupplement
         ? document.getElementById('feedMedicationUsageMode').value : '';
@@ -1098,6 +1156,10 @@
             preservesDeduction = previousLog.amount !== fAmount && Boolean(previousLog.portionChange ||
               previousLog.flavorChange || previousLog.deductedUnit || previousLog.deductedFrac);
             st.logs[k].date = fDate;
+            if (!isMedication) {
+              if (fedAt) st.logs[k].fedAt = fedAt;
+              else delete st.logs[k].fedAt;
+            }
             st.logs[k].mealSlot = fSlot;
             st.logs[k].careType = isMedication ? 'medication' : undefined;
             delete st.logs[k].careProjects;
@@ -1212,7 +1274,7 @@
             didAutoOpen = true;
           } else if (autoOpenRequested && !flavor && !stItem.isOpened) {
             beforeAutoOpen = { revision: stItem.portionRevision || '', opened: false, openedDate: '', fraction: 0 };
-            didAutoOpen = recordItemOpened(stItem, fDate, true);
+            didAutoOpen = recordItemOpened(stItem, fDate);
           } else if (autoOpenRequested && flavor) {
             beforeFlavorOpen = {
               revision: flavor.revision, openedDate: flavor.openedDate, fraction: flavor.openRemainFraction,
@@ -1245,7 +1307,7 @@
             UI.showToast('请先开启库存扣减，用完旧余量后才能开新件');
             return;
           }
-          didAutoOpen = flavor ? Domain.openFlavor(stItem, flavor, fDate) : recordItemOpened(stItem, fDate, true);
+          didAutoOpen = flavor ? Domain.openFlavor(stItem, flavor, fDate) : recordItemOpened(stItem, fDate);
           if (!didAutoOpen) {
             UI.showToast('无法记录开封，请先检查库存状态');
             return;
@@ -1255,6 +1317,7 @@
 
       var savedFeedLog = Domain.appendFeedingLog({
         date: fDate,
+        fedAt: fedAt || undefined,
         mealSlot: fSlot,
         itemId: fItemId,
         unstocked: isUnstocked,
@@ -1380,7 +1443,7 @@
     });
 
     function saveDailyFeedInput(input) {
-      if (!input) return;
+      if (!input || !Storage.canMutate()) return;
       var category = input.dataset.dailyFeed;
       var grams = Number(input.value);
       if (!/^[0-9]+$/.test(input.value) || !Number.isSafeInteger(grams)) {
@@ -1565,7 +1628,7 @@
       }
       var btn = ev.target.closest('[data-priority-feed]');
       if (!btn) return;
-      UI.openFeedModal(btn.getAttribute('data-priority-feed'), Utils.getTodayStr());
+      UI.openFeedModal(btn.getAttribute('data-priority-feed'));
       if (btn.dataset.priorityFlavor) {
         var select = document.getElementById('feedFlavorSelect');
         select.value = btn.dataset.priorityFlavor;
@@ -1982,6 +2045,7 @@
     });
 
     function saveItemForm(confirmedLocation, unitConfirmed, unitSnapshotReady) {
+      if (!Storage.canMutate()) return;
       if (st.photoUploadPending) {
         UI.showToast('照片正在压缩，请完成后再保存');
         return;
@@ -2156,14 +2220,26 @@
         }, { alternativeLabel: '保持独立', onAlternative: function () { saveItemForm(location, unitConfirmed, unitSnapshotReady); } });
         return;
       }
+      var unitFormToken = st.photoUploadToken;
+      var unitRevision = Storage.getSaveState().memoryRevision;
+      function unitFormStillCurrent() {
+        return Storage.canMutate() && st.photoUploadToken === unitFormToken &&
+          Storage.getSaveState().memoryRevision === unitRevision &&
+          document.getElementById('fieldId').value === id &&
+          document.getElementById('fieldUnit').value === selectedUnit &&
+          !document.getElementById('itemModalBackdrop').classList.contains('hidden-view');
+      }
       if (unitChanged && !unitConfirmed) {
         UI.openConfirm('确认更正内包装单位？',
           '仅更正单位，数量 ' + Utils.formatNumber(Number(original.quantity) || 0) + ' 不变，历史记录里的单位也会一起更新。',
-          '确认保存', function () { saveItemForm(confirmedLocation, true, false); });
+          '确认保存', function () {
+            if (unitFormStillCurrent()) saveItemForm(confirmedLocation, true, false);
+          });
         return;
       }
       if (unitChanged && !unitSnapshotReady) {
         Storage.savePreRestoreSnapshot(function (ok) {
+          if (!unitFormStillCurrent()) return;
           if (ok) saveItemForm(confirmedLocation, true, true);
           else UI.showToast('无法保存操作前快照，单位更正已取消。');
         });
@@ -2339,13 +2415,15 @@
 
       if (unitChanged) Domain.syncStockUnitCorrection(record, original.unit);
 
-      Storage.saveToStorage(false, function (ok) {
-        if (!ok && rollbackState) {
+      var beforeSaveRevision = Storage.getSaveState().memoryRevision;
+      Storage.saveToStorage(false, function (ok, outcome, revision) {
+        if (!ok && rollbackState && (revision || beforeSaveRevision) === Storage.getSaveState().memoryRevision) {
           st.items = rollbackState.items;
           st.logs = rollbackState.logs;
           st.stockHistory = rollbackState.stockHistory;
           st.settings = rollbackState.settings;
           st.statusFilter = rollbackState.statusFilter;
+          Storage.recordSaveRollback(revision);
           UI.renderAll();
           UI.showToast('保存失败，单位及历史记录已恢复原状。');
           return;
@@ -2354,7 +2432,7 @@
           UI.showToast(id ? '修改已保存' : (isRestockMode ? '同款新批次已复购入库' : '新批次已入库'));
           if (unitChanged) UI.closeItemModal();
         }
-      });
+      }, { requireComplete: unitChanged });
       if (!unitChanged) UI.closeItemModal();
       UI.renderAll();
     }
@@ -2380,6 +2458,11 @@
       function compressNext(index) {
         Utils.compressImageFile(files[index], function (res) {
           if (token !== st.photoUploadToken) return;
+          if (!Storage.canMutate()) {
+            st.photoUploadPending = false;
+            UI.syncModalPhotoUI();
+            return;
+          }
           if (!res || !res.dataUrl) {
             st.photoUploadPending = false;
             UI.syncModalPhotoUI();
@@ -2443,19 +2526,23 @@
     document.getElementById('warnDaysGroup').addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-warn-days]');
       if (!btn) return;
-      st.settings.warnDays = parseInt(btn.getAttribute('data-warn-days'), 10) || 60;
-      Storage.saveToStorage();
+      var days = parseInt(btn.getAttribute('data-warn-days'), 10) || 60;
+      st.settings.warnDays = days;
+      Storage.saveToStorage(false, function (ok) {
+        if (ok) UI.showToast('临期预警已设为 ' + Utils.formatQuantity(days, '天'));
+      });
       UI.renderAll();
-      UI.showToast('临期预警已设为 ' + Utils.formatQuantity(st.settings.warnDays, '天'));
     });
 
     document.getElementById('defaultCurrencyGroup').addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-def-currency]');
       if (!btn) return;
-      st.settings.defaultCurrency = btn.getAttribute('data-def-currency') === 'JPY' ? 'JPY' : 'CNY';
-      Storage.saveToStorage();
+      var currency = btn.getAttribute('data-def-currency') === 'JPY' ? 'JPY' : 'CNY';
+      st.settings.defaultCurrency = currency;
+      Storage.saveToStorage(false, function (ok) {
+        if (ok) UI.showToast('默认币种已设为' + (currency === 'JPY' ? '日元' : '人民币'));
+      });
       UI.renderAll();
-      UI.showToast('默认币种已设为' + (st.settings.defaultCurrency === 'JPY' ? '日元' : '人民币'));
     });
 
     function exportJsonBackup() {
@@ -2496,8 +2583,9 @@
       if (!file) return;
       var reader = new FileReader();
       reader.onload = function (loadEv) {
+        if (!Storage.canMutate()) { ev.target.value = ''; return; }
         var check = Storage.validateAndParseBackup(String(loadEv.target.result || ''));
-        if (!check.ok) {
+        if (!check.ok || !check.canRestore) {
           UI.showToast(check.error || '备份文件校验未通过');
           ev.target.value = '';
           return;
@@ -2551,14 +2639,16 @@
 
     document.getElementById('clearAllDataBtn').addEventListener('click', function () {
       UI.openConfirm('清空全部本地数据？', '此操作仅在你确认后清空库存、每日记录与流水（清空前会自动保留一份本地恢复快照，也建议先导出 JSON 备份）。', '确认清空', function () {
+        var revision = Storage.getSaveState().memoryRevision;
         Storage.savePreRestoreSnapshot(function (ok) {
-          if (!ok) return;
+          if (!ok || !Storage.canMutate() || Storage.getSaveState().memoryRevision !== revision) return;
           st.items = [];
           st.logs = [];
           st.stockHistory = [];
-          Storage.saveToStorage();
+          Storage.saveToStorage(false, function (saved) {
+            if (saved) UI.showToast('本地数据已清空（如需找回可在设置页点撤回快照）');
+          }, { requireComplete: true });
           UI.renderAll();
-          UI.showToast('本地数据已清空（如需找回可在设置页点撤回快照）');
         });
       });
     });
@@ -2631,7 +2721,7 @@
   };
 
   function refreshToday() {
-    var today = Utils.getTodayStr();
+    var today = Utils.getLocalTodayStr();
     var expiryToday = Utils.getLocalTodayStr();
     if (today === lastActiveDayStr && expiryToday === lastExpiryDayStr) return false;
     var changedDay = today !== lastActiveDayStr;
@@ -2664,7 +2754,7 @@
     App.bindEvents();
     Storage.loadFromStorage(function () {
       UI.renderAll();
-      if (!Storage.isPhotoReadOnly() && !st.settings.pantryHistoryHintSeen && st.activeTab === 'pantry') {
+      if (Storage.canMutate() && !st.settings.pantryHistoryHintSeen && st.activeTab === 'pantry') {
         showPantryHistoryHint();
         st.settings.pantryHistoryHintSeen = true;
         Storage.saveToStorage(true);

@@ -22,10 +22,10 @@ const boot = (localEntries = []) => {
   for (const file of scripts) {
     if (file === 'js/app.js') {
       const loadFromStorage = window.MeowPantry.Storage.loadFromStorage;
-      window.MeowPantry.Storage.loadFromStorage = done => loadFromStorage(() => {
+      window.MeowPantry.Storage.loadFromStorage = (done, options) => loadFromStorage(() => {
         done();
         markReady();
-      });
+      }, options);
     }
     window.eval(fs.readFileSync(path.join(root, file), 'utf8'));
   }
@@ -142,6 +142,11 @@ async function run() {
   assert.equal((await restore([{ id: 'not-written', quantity: 1 }])).ok, false);
   storage.openIDB = originalOpen;
   assert.equal(byId('not-written'), undefined);
+  assert.equal(storage.isPhotoReadOnly(), true, 'a failed main-store read keeps protection latched');
+  const beforeRetry = Object.entries(w.localStorage);
+  await new Promise(resolve => storage.loadFromStorage(resolve, { retry: true }));
+  assert.equal(storage.isPhotoReadOnly(), false, 'editing resumes only after a complete reread');
+  assert.deepEqual(Object.entries(w.localStorage), beforeRetry, 'rereading does not automatically write back');
   pass(6);
 
   undo(state.logs[0]);
@@ -1743,6 +1748,7 @@ async function run() {
   el('confirmOkBtn').click();
   assert.equal(confirmOpenItem.isOpened, true);
   assert.equal(confirmOpenItem.openedDate, yesterday);
+  await settle();
   assert.match(el('toastEl').textContent, new RegExp(utils.formatCnDateText(yesterday)));
 
   const menuFlavorItem = mixed();
@@ -2589,6 +2595,10 @@ async function run() {
     assert.match(el('storageWriteWarning').textContent, /本地保存未完成/);
 
     storage.openIDB = originalOpen;
+    const beforeStorageRecovery = Object.entries(w.localStorage);
+    await new Promise(resolve => storage.loadFromStorage(resolve, { retry: true }));
+    assert.equal(storage.isPhotoReadOnly(), false, 'restored readability is fully rechecked before editing');
+    assert.deepEqual(Object.entries(w.localStorage), beforeStorageRecovery);
     state.items[0].quantity = 3;
     assert.equal(await save(), true, 'IndexedDB works without LocalStorage');
     await persisted(s => assert.equal(s.items.find(row => row.id === 'quota-test').quantity, 3));
@@ -3724,6 +3734,8 @@ async function run() {
       date: utils.shiftDaysFromDate(today, -index - 2), category: 'dry', amount: '10克'
     }))
   ];
+  state.selectedLogDate = utils.getLocalTodayStr();
+  state.dailyDateSelected = false;
   ui.switchTab('daily');
   ui.renderAll();
   assert.equal(el('dailyWeekDays').children.length, 7);
@@ -3752,9 +3764,20 @@ async function run() {
   el('dailyWeekDays').querySelector('[data-daily-date="' + today + '"]').click();
   assert.equal(el('recentSevenDaysList'), null);
   assert.equal(el('dailyModeSwitch'), null);
-  assert.deepEqual(Array.from(el('dailyTotals').querySelectorAll('[data-consumed-grams]'), node => node.textContent), ['41', '21', '0克']);
+  assert.deepEqual(Array.from(el('dailyTotals').querySelectorAll('[data-consumed-grams]'), node => node.textContent), ['41', '21', '0克', '100克']);
   assert.equal(el('dailyTotals').querySelector('.daily-total-values').textContent, '41/30克· 超11克');
   assert.equal(el('dailyTotals').querySelector('.daily-total-track .is-over').style.width, '100%');
+  state.selectedLogDate = '2025-01-02';
+  state.dailyDateSelected = true;
+  ui.renderDailyView();
+  assert.equal(el('dailyTotals').querySelector('.daily-heading .daily-support'), null,
+    'a historical date without a saved target omits the unsupported target note');
+  assert.equal(el('dailyTotals').querySelector('.daily-total-track'), null,
+    'a historical date without a saved target omits progress bars');
+  assert.match(el('dailyTotals').textContent, /15克/, 'historical totals remain visible');
+  state.selectedLogDate = today;
+  state.dailyDateSelected = false;
+  ui.renderDailyView();
   assert.ok(el('openAddModalBtn').closest('.hidden-view'));
   assert.equal(el('dailyWeekTitle').getAttribute('aria-label'), '查看全部历史记录');
   assert.ok(el('dailyWeekTitle').querySelector('svg'));
@@ -3798,8 +3821,9 @@ async function run() {
   assert.deepEqual(scrolled.at(-1), [0, 240]);
   el('dailyHistoryFilters').querySelector('[data-daily-history-filter="medication"]').click();
   assert.equal(el('dailyHistoryList').querySelectorAll('[data-daily-history-date]').length, 1);
-  assert.match(el('dailyHistoryList').textContent, /大宠爱 外驱 1支 😊 顺利/);
-  assert.equal(el('dailyHistoryList').querySelector('.daily-history-counts > :last-child').textContent, '用药 1次');
+  assert.equal(el('dailyHistoryList').querySelector('.daily-history-projects').textContent, '外驱');
+  assert.doesNotMatch(el('dailyHistoryList').textContent, /用药.*次|1支|顺利/);
+  assert.equal(el('dailyHistoryCount').textContent, '1天有用药记录');
   el('dailyHistoryFilters').querySelector('[data-daily-history-filter="nursing"]').click();
   assert.equal(el('dailyHistoryList').textContent, '没有护理记录');
   el('dailyHistoryFilters').querySelector('[data-daily-history-filter="all"]').click();
@@ -3810,8 +3834,11 @@ async function run() {
   assert.equal(el('feedDateInput').value, yesterday);
   ui.closeFeedModal();
   state.settings.dailyFeedGrams = { dry: null, freeze: null, can: null };
+  state.selectedLogDate = today;
   ui.renderDailyView();
   assert.match(el('dailyTotals').textContent, /设置每日喂食量，查看每日对比/);
+  assert.equal(el('dailyTotals').querySelector('[data-consumed-grams]').textContent, '41克',
+    'totals remain available without a configured target');
   console.log('Daily week, portions, care and history navigation pass');
 
   reset(dailyWet);
@@ -3842,13 +3869,13 @@ async function run() {
   ];
   const detailNames = window => Array.from(window.document.querySelectorAll('#dailyFeedTimeline .daily-card-title'),
     node => node.textContent);
-  const expectedDetails = ['早间加餐', '同刻一', '同刻二', '记录晚饭', '旧早饭', '旧午饭'];
+  const expectedDetails = ['旧早饭', '同刻一', '同刻二', '旧午饭', '记录晚饭', '早间加餐'];
   const beforeRender = JSON.stringify(state.logs);
   ui.renderDailyView();
-  assert.deepEqual(detailNames(w), expectedDetails, 'recognized record times sort before unknown legacy records');
+  assert.deepEqual(detailNames(w), expectedDetails, 'creation times do not masquerade as actual feeding order; legacy meal slots apply');
   assert.equal(JSON.stringify(state.logs), beforeRender, 'display sorting does not modify logs');
   const recordTimeLabels = Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-record-time'), node => node.textContent);
-  assert.deepEqual(recordTimeLabels, ['记录 07:05', '记录 09:15', '记录 09:15', '记录 18:30']);
+  assert.deepEqual(recordTimeLabels, ['记录 09:15', '记录 09:15', '记录 18:30', '记录 07:05']);
   state.logs.reverse();
   ui.renderDailyView();
   assert.deepEqual(detailNames(w), expectedDetails, 'equal-time order does not depend on array order');
@@ -3876,8 +3903,255 @@ async function run() {
   assert.equal(el('dailyFeedTimeline').querySelector('.daily-record-time').textContent, '记录 09:15');
   state.selectedLogDate = today;
   ui.renderDailyView();
-  assert.deepEqual(detailNames(w), ['早间加餐', '同刻一', '记录晚饭', '旧早饭', '旧午饭']);
-  console.log('Daily record creation time ordering and legacy compatibility pass');
+  assert.deepEqual(detailNames(w), ['旧早饭', '同刻一', '旧午饭', '记录晚饭', '早间加餐']);
+  assert.equal(el('dailyFeedTimeline').querySelector('.daily-record-next-day'), null,
+    'creation date alone never produces a next-day label');
+  console.log('Daily record creation labels and legacy meal ordering pass');
+
+  {
+    const OriginalDate = w.Date;
+    let localNow = new OriginalDate(2026, 11, 1, 0, 17).getTime();
+    w.Date = class extends OriginalDate {
+      constructor(...args) { super(...(args.length ? args : [localNow])); }
+      static now() { return localNow; }
+    };
+    try {
+      const midnightFood = make('midnight-food', 4, '袋', {
+        category: 'dry', name: '凌晨猫粮', unit_net_weight_g: 100, isOpened: true,
+        openedDate: '2026-11-29', openRemainFraction: 1
+      });
+      reset(midnightFood);
+      state.dailyDateSelected = false;
+      state.selectedLogDate = '2026-12-01';
+      for (const [parts, expected] of [
+        [[2026, 11, 1, 0, 17], '2026-11-30'],
+        [[2026, 11, 1, 2, 59], '2026-11-30'],
+        [[2026, 11, 1, 3, 0], '2026-12-01'],
+        [[2027, 0, 1, 0, 17], '2026-12-31']
+      ]) {
+        localNow = new OriginalDate(...parts).getTime();
+        const previousSelection = state.selectedLogDate;
+        const naturalDate = utils.formatDateObj(new OriginalDate(localNow));
+        try {
+          state.selectedLogDate = utils.getLocalTodayStr();
+          ui.renderDailyView();
+          const selected = el('dailyWeekDays').querySelector('[aria-current="date"]');
+          assert.equal(selected?.dataset.dailyDate, naturalDate, 'calendar selects the natural date at the feeding-day boundary');
+        } finally {
+          state.selectedLogDate = previousSelection;
+        }
+        ui.openFeedModal(midnightFood.id);
+        assert.equal(el('feedDateInput').value, expected, 'form uses device-local 03:00 boundary');
+        assert.equal(el('feedActualTime').value, utils.getNowDateTimeStr().replace(' ', 'T'));
+        ui.closeFeedModal();
+      }
+      localNow = new OriginalDate(2026, 11, 1, 0, 17).getTime();
+      ui.renderAll();
+      el('dailyQuickFeedBox').querySelector('[data-quick-feed-item="midnight-food"]').click();
+      assert.equal(el('feedDateInput').value, '2026-11-30', 'quick feed uses the same attribution as manual entry');
+      assert.equal(el('feedDateHint').textContent, '计入11月30日（次日 00:17）');
+      set('feedAmountInput', '10g');
+      assert.equal(el('feedDeductStock').checked, true, 'immediate after-midnight entry still deducts once');
+      el('feedForm').requestSubmit();
+      await settle();
+      const midnightLog = state.logs[0];
+      assert.equal(midnightLog.date, '2026-11-30');
+      assert.equal(midnightLog.fedAt, '2026-12-01T00:17');
+      assert.equal(midnightFood.openRemainFraction, 0.9);
+      const nextDayLabel = el('dailyFeedTimeline').querySelector('.daily-record-next-day');
+      assert.equal(nextDayLabel.textContent, '次日');
+      assert.equal(el('dailyFeedTimeline').querySelector('.daily-record-time').textContent, '次日 喂食 00:17');
+      const stockAfterFeed = JSON.stringify([state.items, state.stockHistory]);
+      ui.openEditFeedModal(midnightLog.id);
+      set('feedDateInput', '2026-11-29');
+      set('feedActualTime', '2026-11-30T23:40');
+      assert.equal(el('feedDateInput').value, '2026-11-29', 'explicit attribution wins over actual time');
+      el('feedForm').requestSubmit();
+      await settle();
+      ui.openEditFeedModal(midnightLog.id);
+      set('feedActualTime', '2026-12-01T01:20');
+      assert.equal(el('feedDateInput').value, '2026-11-29', 'editing actual time never changes existing attribution');
+      el('feedForm').requestSubmit();
+      await settle();
+      assert.equal(midnightLog.date, '2026-11-29');
+      assert.equal(JSON.stringify([state.items, state.stockHistory]), stockAfterFeed, 'date/time edits do not repeat or undo deductions');
+      await persisted(s => {
+        assert.equal(s.logs[0].date, '2026-11-29');
+        assert.equal(s.logs[0].fedAt, '2026-12-01T01:20');
+        assert.equal(JSON.stringify([s.items, s.stockHistory]), stockAfterFeed);
+      });
+      const actualTimeBackup = backup();
+      assert.ok((await restore(actualTimeBackup, false)).ok);
+      assert.equal(state.logs[0].fedAt, '2026-12-01T01:20');
+      assert.equal(state.logs[0].date, '2026-11-29');
+      assert.ok((await restore(actualTimeBackup, true)).ok);
+      assert.equal(state.logs.length, 1, 'merging actual-time backup does not duplicate feeding or deduction');
+      assert.equal(JSON.stringify([state.items, state.stockHistory]), stockAfterFeed);
+      const originalDownload = storage.triggerFileDownload;
+      let feedingCsv = '';
+      storage.triggerFileDownload = (_name, text) => { feedingCsv = text; return true; };
+      try { assert.equal(storage.exportLogsCsv(), true); } finally { storage.triggerFileDownload = originalDownload; }
+      assert.match(feedingCsv, /归属日期.*实际喂食时间/);
+      assert.match(feedingCsv, /2026-11-29/);
+      assert.match(feedingCsv, /2026-12-01 01:20/);
+
+      ui.openFeedModal(midnightFood.id, '2026-11-28');
+      assert.equal(el('feedActualTime').value, '', 'historical entry does not fabricate actual time');
+      set('feedActualTime', '2026-12-01T00:17');
+      assert.equal(el('feedDateInput').value, '2026-11-28', 'explicit historical attribution is retained');
+      ui.closeFeedModal();
+      ui.openFeedModal(midnightFood.id, utils.getLocalTodayStr());
+      assert.equal(el('feedActualTime').value, '', 'same-day backfills also require an explicit actual time');
+      ui.closeFeedModal();
+      ui.openFeedModal(midnightFood.id);
+      set('feedDateInput', '2026-11-28');
+      assert.equal(el('feedActualTime').value, '', 'changing to a historical day clears the unconfirmed default time');
+      ui.closeFeedModal();
+      el('dailyWeekDays').querySelector('[data-daily-date="2026-11-30"]').click();
+      el('openQuickFeedBtn').click();
+      assert.equal(el('feedDateInput').value, '2026-11-30', 'calendar-selected attribution wins');
+      assert.equal(el('feedActualTime').value, '');
+      el('feedMealChoices').querySelector('[data-meal-slot="care"]').click();
+      assert.equal(el('feedActualTime').disabled, true, 'care does not acquire feeding-time semantics');
+      assert.equal(el('feedDateInput').value, '2026-11-30');
+      ui.closeFeedModal();
+      ui.openFeedModal('');
+      el('feedMealChoices').querySelector('[data-meal-slot="care"]').click();
+      assert.equal(el('feedDateInput').value, utils.getTodayStr(), 'automatic care date keeps its previous rule');
+      ui.closeFeedModal();
+
+      reset(midnightFood);
+      state.settings.dailyFeedGrams = { dry: 50, can: 10, freeze: 5 };
+      state.logs = [
+        log('night-second', { date: '2026-11-30', category: 'dry', name: '凌晨', amount: '20g', fedAt: '2026-12-01T00:17' }),
+        log('night-first', { date: '2026-11-30', category: 'dry', name: '晚间', amount: '48g', fedAt: '2026-11-30T23:20' }),
+        log('night-equal-b', { date: '2026-11-30', category: 'can', name: '同刻二', amount: '12g', fedAt: '2026-12-01T00:17' }),
+        log('night-equal-a', { date: '2026-11-30', category: 'freeze', name: '同刻一', amount: '2g', fedAt: '2026-12-01T00:17' })
+      ];
+      state.selectedLogDate = '2026-11-30';
+      ui.renderDailyView();
+      const actualOrder = ['晚间', '同刻一', '同刻二', '凌晨'];
+      assert.deepEqual(detailNames(w), actualOrder, 'actual date/time orders midnight after the previous evening');
+      const rawLogs = JSON.stringify(state.logs);
+      state.logs.reverse();
+      ui.renderDailyView();
+      assert.deepEqual(detailNames(w), actualOrder, 'same actual time is stable independent of array order');
+      assert.ok(await save());
+      const actualOrderingBackup = backup();
+      const restarted = boot(Object.keys(w.localStorage).map(key => [key, w.localStorage.getItem(key)]));
+      await restarted.__appReady;
+      restarted.MeowPantry.state.selectedLogDate = '2026-11-30';
+      restarted.MeowPantry.UI.renderDailyView();
+      assert.deepEqual(detailNames(restarted), actualOrder, 'actual order survives restart');
+      restarted.close();
+      assert.ok((await restore(actualOrderingBackup, false)).ok);
+      state.selectedLogDate = '2026-11-30';
+      ui.renderDailyView();
+      assert.deepEqual(detailNames(w), actualOrder, 'actual order survives backup restore');
+      assert.deepEqual(json(state.logs).slice().reverse(), JSON.parse(rawLogs), 'rendering does not modify actual-time data');
+      const totals = Array.from(el('dailyTotals').querySelectorAll('[data-consumed-grams]'), node => node.textContent);
+      assert.deepEqual(totals, ['68克', '12克', '2克']);
+      assert.equal(el('dailyTotals').querySelector('.daily-total-over'), null, 'historical detail never compares against the current target');
+      const analysis = w.MeowPantry.Stats.computeOverviewMetrics(state.items, [
+        ...state.logs,
+        log('outside-window', { date: '2026-10-01', fedAt: '2026-12-01T00:17', category: 'dry', amount: '99g' })
+      ]).recent30.food;
+      assert.deepEqual(Array.from(analysis, row => row.id).sort(), Array.from(state.logs, row => row.id).sort(),
+        'feeding analysis uses attribution date, not actual or creation date');
+      ui.openEditFeedModal('night-second');
+      set('feedActualTime', '2026-11-30T21:00');
+      el('feedForm').requestSubmit();
+      await settle();
+      assert.deepEqual(detailNames(w), ['凌晨', '晚间', '同刻一', '同刻二'], 'editing actual time immediately reorders the detail');
+      assert.equal(state.logs.find(row => row.id === 'night-second').date, '2026-11-30');
+      ui.openDailyHistory();
+      const historyDay = date => el('dailyHistoryList').querySelector('[data-daily-history-date="' + date + '"]');
+      assert.equal(historyDay('2026-11-30').querySelector('.daily-history-totals').textContent,
+        '猫粮 68克 · 湿粮 12克 · 冻干 2克 · 4次');
+      assert.doesNotMatch(historyDay('2026-11-30').textContent, /超|条/);
+      ui.closeDailyHistory();
+      const movedId = state.logs[0].id;
+      ui.openEditFeedModal(movedId);
+      set('feedDateInput', '2026-12-01');
+      el('feedForm').requestSubmit();
+      await settle();
+      assert.equal(state.logs.find(row => row.id === movedId).date, '2026-12-01');
+      state.selectedLogDate = '2026-11-30';
+      ui.renderDailyView();
+      assert.equal(detailNames(w).length, 3);
+      ui.openDailyHistory();
+      assert.ok(historyDay('2026-12-01'));
+      assert.match(historyDay('2026-11-30').querySelector('.daily-history-totals').textContent, /3次$/);
+      ui.closeDailyHistory();
+      const removed = state.logs.find(row => row.date === '2026-11-30');
+      el('dailyFeedTimeline').querySelector('[data-del-log="' + removed.id + '"]').click();
+      el('confirmOkBtn').click();
+      await settle();
+      assert.equal(state.logs.some(row => row.id === removed.id), false);
+      ui.renderDailyView();
+      ui.openDailyHistory();
+      assert.match(historyDay('2026-11-30').querySelector('.daily-history-totals').textContent, /2次$/);
+      ui.closeDailyHistory();
+      await persisted(s => {
+        assert.equal(s.logs.length, 3);
+        assert.equal(s.logs.find(row => row.id === movedId).date, '2026-12-01');
+        assert.equal(s.logs.some(row => row.id === removed.id), false);
+      });
+
+      state.logs = [
+        log('summary-a1', { itemId: 'food-a', date: '2026-12-01', category: 'dry', name: '同名食品', amount: '20g' }),
+        log('summary-a2', { itemId: 'food-a', date: '2026-12-01', category: 'dry', name: '同名食品', amount: '48g' }),
+        log('summary-b', { itemId: 'food-b', date: '2026-12-01', category: 'can', name: '同名食品', amount: '12g' }),
+        log('summary-c', { date: '2026-12-01', category: 'freeze', name: '冻干食品', amount: '2g' }),
+        log('summary-care-1', { date: '2026-12-01', careType: 'nursing', mealSlot: 'care', category: 'med', careProjects: ['剪指甲', '梳毛'] }),
+        log('summary-care-2', { date: '2026-12-01', careType: 'nursing', mealSlot: 'care', category: 'med', careProjects: ['梳毛', '刷牙'] }),
+        log('summary-med-1', { date: '2026-12-01', category: 'med', name: '测试药品', amount: '1粒', note: '一次' }),
+        log('summary-med-2', { date: '2026-12-01', category: 'med', name: '测试药品', amount: '2粒', note: '另一次' })
+      ];
+      ui.openDailyHistory();
+      assert.equal(historyDay('2026-12-01').querySelector('.daily-history-foods').textContent, '同名食品 等3种');
+      assert.equal(historyDay('2026-12-01').querySelector('.daily-history-totals').textContent,
+        '猫粮 68克 · 超18克 · 湿粮 12克 · 超2克 · 冻干 2克 · 4次');
+      assert.match(historyDay('2026-12-01').querySelector('.daily-history-tags').textContent, /梳毛 ×2/);
+      assert.match(historyDay('2026-12-01').querySelector('.daily-history-tags').textContent, /测试药品 ×2/);
+      assert.equal(historyDay('2026-12-01').querySelector('.daily-history-today').textContent, '今天');
+      assert.equal(historyDay('2026-12-01').lastElementChild.textContent, '›');
+      ui.filterDailyHistory('nursing');
+      assert.equal(el('dailyHistoryCount').textContent, '1天有护理记录');
+      assert.match(historyDay('2026-12-01').querySelector('.daily-history-projects').textContent, /梳毛 ×2/);
+      assert.doesNotMatch(historyDay('2026-12-01').textContent, /护理\d|次|测试药品/);
+      ui.filterDailyHistory('medication');
+      assert.equal(historyDay('2026-12-01').querySelector('.daily-history-projects').textContent, '测试药品 ×2');
+      assert.equal(el('dailyHistoryCount').textContent, '1天有用药记录');
+      ui.filterDailyHistory('food');
+      assert.equal(el('dailyHistoryCount').textContent, '1天有喂食记录');
+      assert.equal(historyDay('2026-12-01').querySelector('.daily-history-tags'), null);
+      ui.filterDailyHistory('all');
+      assert.equal(el('dailyHistoryCount').textContent, '1天有记录');
+      state.logs = state.logs.filter(row => !w.MeowPantry.isFoodCategory(row.category));
+      ui.renderDailyView();
+      assert.equal(historyDay('2026-12-01').querySelector('.daily-history-totals'), null);
+      assert.match(historyDay('2026-12-01').querySelector('.daily-history-projects').textContent, /测试药品 ×2/);
+      state.logs = [
+        log('identity-a', { date: '2026-12-01', category: 'dry', brand: '品牌甲', name: '同名食品', amount: '10g' }),
+        log('identity-b', { date: '2026-12-01', category: 'dry', brand: '品牌甲', name: '同名食品', amount: '10g' }),
+        log('identity-c', { date: '2026-12-01', category: 'dry', brand: '品牌乙', name: '同名食品', amount: '10g' }),
+        log('unknown-amount', { date: '2026-12-01', category: 'can', name: '未知份量', amount: '1份' })
+      ];
+      ui.renderDailyView();
+      assert.equal(historyDay('2026-12-01').querySelector('.daily-history-foods').textContent, '同名食品 等3种',
+        'without a food ID, brand and name identify a food independently of portions');
+      assert.equal(historyDay('2026-12-01').querySelector('.daily-history-totals').textContent,
+        '猫粮 30克 · 湿粮（部分份量无法换算） · 4次');
+      ui.closeDailyHistory();
+    } finally {
+      w.Date = OriginalDate;
+      state.dailyDateSelected = false;
+      state.selectedLogDate = today;
+      ui.syncDailyWeek(today, true);
+    }
+    console.log('Local feeding-day boundary, actual time, stable ordering and history summaries pass');
+  }
 
   const medItem = make('reminder-med', 1, '支', { category: 'med', brand: '大宠爱', name: '外驱' });
   reset(medItem);
@@ -4312,10 +4586,12 @@ async function run() {
   const originalDownload = storage.triggerFileDownload;
   storage.triggerFileDownload = () => false;
   el('settingsBackupNowBtn').click();
+  await settle();
   assert.equal(state.settings.unsavedChangesCount, 101);
   assert.match(el('toastEl').textContent, /未能发起 JSON 导出/);
   storage.triggerFileDownload = () => true;
   el('quickBackupNowBtn').click();
+  await settle();
   assert.equal(state.settings.unsavedChangesCount, 0);
   assert.ok(el('backupNoticeDot').classList.contains('hidden-view'));
   assert.equal(el('backupStatusTitle').textContent, '已是最新备份');
@@ -4346,6 +4622,7 @@ async function run() {
     return true;
   };
   el('settingsBackupNowBtn').click();
+  await settle();
   storage.triggerFileDownload = originalDownload;
   assert.equal(downloadedSettings.dailyFeedGrams.dry, 57);
   assert.equal(dryInput.value, '57');
@@ -5755,6 +6032,11 @@ async function run() {
   storage.openIDB = originalOpen;
   assert.equal(state.settings.dailyFeedGrams.can, 42);
   await persisted(s => assert.equal(s.settings.dailyFeedGrams.can, 42));
+  assert.equal(storage.isPhotoReadOnly(), true);
+  const beforeRestoreRetry = Object.entries(w.localStorage);
+  await new Promise(resolve => storage.loadFromStorage(resolve, { retry: true }));
+  assert.equal(storage.isPhotoReadOnly(), false);
+  assert.deepEqual(Object.entries(w.localStorage), beforeRestoreRetry);
   reset(existing);
   assert.ok(await save());
   await chooseBackup();
@@ -5892,6 +6174,12 @@ async function run() {
     storage.openIDB = originalOpen;
     w.Storage.prototype.setItem = originalSetItem;
   }
+  assert.equal(await save(), false, 'restoring availability alone must not release protection');
+  await new Promise(resolve => storage.rereadAfterConfirmation(resolve));
+  assert.equal(storage.isPhotoReadOnly(), false);
+  assert.equal(w.localStorage.getItem(keys.LOCAL_STATE), beforeUnavailableSave, 'rereading does not save pending edits');
+  assert.deepEqual(json(byId(clearedGallery.id).images), [firstPhoto]);
+  byId(clearedGallery.id).images = [];
   assert.equal(await save(), true, 'the photo deletion can be saved after IndexedDB is readable');
   await persisted(s => {
     assert.deepEqual(json(s.items.find(row => row.id === clearedGallery.id).images), [], 'Cleared photos must not return from older IDB data');

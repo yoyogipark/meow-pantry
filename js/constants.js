@@ -6,6 +6,7 @@
   MP.APP_VERSION = '3.0.0';
   MP.SCHEMA_VERSION = 4;
   MP.MAX_ITEM_IMAGES = 6;
+  MP.FEEDING_DAY_START_HOUR = 3;
 
   // Storage keys strictly preserved for 100% backward compatibility with existing user data
   MP.STORAGE_KEYS = {

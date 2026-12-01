@@ -3330,8 +3330,14 @@ summary.feeding-care-heading { cursor: pointer; }
 .daily-history-date { justify-items: center; font-size: var(--font-caption); color: var(--text-muted); }
 .daily-history-date strong { font-size: var(--font-date-number); font-weight: var(--weight-medium); color: var(--text-main); }
 .daily-history-copy > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.daily-history-copy > .daily-history-counts { display: flex; align-items: center; gap: 5px; }
-.daily-history-counts > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.daily-history-copy > .daily-history-totals,
+.daily-history-copy > .daily-history-projects { white-space: normal; overflow-wrap: anywhere; }
+.daily-history-foods { display: flex; gap: 3px; color: var(--text-muted); font-size: var(--font-caption); }
+.daily-history-food-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.daily-history-food-count { flex: none; }
+.daily-history-copy > .daily-history-tags { display: flex; flex-wrap: wrap; gap: 4px; white-space: normal; }
+.daily-history-tag { min-width: 0; max-width: 100%; padding: 2px 6px; border-radius: 6px; background: var(--bg-cream); color: var(--text-muted); font-size: var(--font-caption); overflow-wrap: anywhere; }
+.daily-history-copy > .daily-history-today { justify-self: start; }
 .daily-history-today {
   flex: none; padding: 0 5px; border-radius: var(--radius-pill);
   background: var(--accent-soft); color: var(--accent-strong); font-size: 11px;
@@ -4379,7 +4385,7 @@ summary.feeding-care-heading { cursor: pointer; }
 .daily-care-icon .ui-icon,
 .med-reminder-icon .ui-icon { margin: 0; }
 
-.feed-form-sheet { padding: 16px 16px 0; max-width: 480px; max-height: 92dvh; }
+.feed-form-sheet { box-sizing: border-box; min-width: 0; padding: 16px 16px 0; max-width: 480px; max-height: 92dvh; }
 .feed-form-header {
   display: flex; align-items: center; justify-content: space-between;
   padding-bottom: 8px; margin-bottom: 8px; border-bottom: 0.5px solid var(--control-border);
@@ -4395,6 +4401,19 @@ summary.feeding-care-heading { cursor: pointer; }
   padding-block: 0; padding-inline-start: var(--stock-field-inset);
   color: var(--text-main); font-size: var(--stock-field-font-size); font-weight: 400;
 }
+#feedForm, #feedForm > .feed-form-fields > *, #feedForm #feedActualTimeField {
+  min-width: 0;
+  max-width: 100%;
+}
+#feedForm #feedActualTime {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+#feedForm .feed-date-meal-row { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) !important; }
 #feedForm :is(select.ios-input, .feed-meal-picker > summary) {
   -webkit-appearance: none; appearance: none; padding-inline-end: 26px;
   background-image: var(--stock-select-arrow); background-position: right 8px center;
@@ -5220,6 +5239,15 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   position: absolute; top: calc(100% + 2px); right: 0;
   color: #786857; font-size: 11px; font-weight: 400; line-height: 14px;
   font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.daily-record-next-day {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #FCEBDF;
+  color: #A9461C;
+  font-size: 10px;
+  line-height: 14px;
 }
 .daily-record-card .daily-record--time-wrapped .daily-record-content {
   position: relative; padding-bottom: 20px;

@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { JSDOM, VirtualConsole } = require('jsdom');
-const { IDBFactory } = require('fake-indexeddb');
+const { IDBFactory, IDBObjectStore } = require('fake-indexeddb');
 
 const html = fs.readFileSync('index.html', 'utf8');
 const scripts = Array.from(html.matchAll(/<script src="\.\/(js\/[^?]+)/g), ([, file]) => file);
@@ -59,6 +59,29 @@ function readDb(db) {
     tx.oncomplete = () => resolve(requests.map(request => request.result));
     tx.onabort = () => reject(tx.error);
   });
+}
+
+function observeWrites(env) {
+  env.localWrites = [];
+  const writes = [];
+  const originals = new Map();
+  for (const name of ['put', 'add', 'delete', 'clear']) {
+    originals.set(name, IDBObjectStore.prototype[name]);
+    IDBObjectStore.prototype[name] = function (...args) {
+      writes.push(name);
+      return originals.get(name).apply(this, args);
+    };
+  }
+  return {
+    check() {
+      assert.deepEqual(writes, [], 'no IndexedDB mutation was attempted');
+      assert.deepEqual(env.localWrites, [], 'no localStorage mutation was attempted');
+    },
+    close() {
+      for (const [name, method] of originals) IDBObjectStore.prototype[name] = method;
+      delete env.localWrites;
+    }
+  };
 }
 
 async function boot(env, available, observeSaves = false, beforeLoad) {
@@ -397,12 +420,25 @@ async function run() {
         tx.oncomplete = resolve;
         tx.onabort = () => reject(tx.error);
       });
-      const window = await boot(env, true);
+      const beforeDb = await readDb(env.db);
+      const beforeLocal = Array.from(env.local);
+      const observer = observeWrites(env);
       try {
-        assert.equal(window.MeowPantry.Storage.isPhotoReadOnly(), false, 'historical IndexedDB group remains usable');
-        assert.equal(window.MeowPantry.state.items[0].id, item.id);
-        assert.deepEqual(Array.from(window.MeowPantry.state.items[0].images), [photo]);
-      } finally { window.close(); }
+        for (let restart = 0; restart < 2; restart++) {
+          const window = await boot(env, true);
+          try {
+            const storage = window.MeowPantry.Storage;
+            assert.equal(storage.isPhotoReadOnly(), true, 'an unversioned partial group has no proven migration format');
+            assert.equal(window.MeowPantry.state.items[0].id, item.id);
+            assert.deepEqual(Array.from(window.MeowPantry.state.items[0].images), [photo]);
+            assert.equal(await new Promise(resolve => storage.saveToStorage(false, resolve)), false);
+            assert.equal(await new Promise(resolve => storage.savePreRestoreSnapshot(resolve)), false);
+            assert.deepEqual(await readDb(env.db), beforeDb);
+            assert.deepEqual(Array.from(env.local), beforeLocal);
+            observer.check();
+          } finally { window.close(); }
+        }
+      } finally { observer.close(); }
     } finally { env.db.close(); }
   }
   for (let missingMask = 1; missingMask < 15; missingMask++) {
@@ -1207,4 +1243,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { setup, readDb, boot, keys, newerItem };
+module.exports = { setup, readDb, boot, keys, newerItem, observeWrites };

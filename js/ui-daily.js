@@ -10,7 +10,7 @@
   var categories = ['dry', 'can', 'freeze'];
   var slots = Utils.mealSlotOptions().map(function (slot) { return slot.id; }).filter(function (id) { return id !== 'care'; }).concat('other');
   var recordTypes = { food: ['喂食', '次'], medication: ['用药', '次'], nursing: ['护理', '次'] };
-  var weekEnd = Utils.getTodayStr();
+  var weekEnd = Utils.getLocalTodayStr();
   var showingHistory = false;
   var historyFilter = 'all';
   var historyLimit = PAGE_SIZE;
@@ -169,7 +169,7 @@
   };
 
   UI.shiftDailyWeek = function (offset) {
-    var today = Utils.getTodayStr();
+    var today = Utils.getLocalTodayStr();
     if (offset > 0 && weekEnd >= today) return MP.state.selectedLogDate;
     weekEnd = Utils.shiftDaysFromDate(weekEnd, offset);
     if (weekEnd > today) weekEnd = today;
@@ -296,8 +296,6 @@
     var date = new Date(Number(match[1]));
     if (!Number.isFinite(date.getTime())) return null;
     return {
-      timestamp: date.getTime(),
-      minutes: date.getHours() * 60 + date.getMinutes(),
       label: String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0')
     };
   }
@@ -320,24 +318,26 @@
   function renderTotals(rows, isToday) {
     var settings = MP.state.settings.dailyFeedGrams || {};
     var box = el('dailyTotals');
-    if (!categories.some(function (key) { return Number(settings[key]) > 0; })) {
-      box.innerHTML = '<button type="button" class="ios-btn-text" data-forecast-action="settings" data-forecast-category="dry">设置每日喂食量，查看每日对比 ›</button>';
-      return;
-    }
-    var totals = { dry: 0, freeze: 0, can: 0 };
+    var shownCategories = categories.concat(rows.some(function (row) { return isFood(row.log) && row.log.category === 'treat'; }) ? ['treat'] : []);
+    var totals = { dry: 0, freeze: 0, can: 0, treat: 0 };
     var unknown = 0;
     rows.forEach(function (row) {
-      if (!categories.includes(row.log.category)) return;
-      if (row.amount.grams === null) unknown++;
-      else totals[row.log.category] += row.amount.grams;
+      if (!isFood(row.log) || !shownCategories.includes(row.log.category)) return;
+      var amount = displayAmount(row.log, true);
+      if (amount.grams === null) unknown++;
+      else totals[row.log.category] += amount.grams;
     });
     box.innerHTML = '<div class="daily-heading"><h3 class="daily-card-title">' + (isToday ? '今日合计' : '当日合计') +
-      '</h3><span class="daily-support">对比每日喂食量</span></div><div class="daily-total-grid">' +
-      categories.map(function (key) {
-        var target = Number(settings[key]);
+      '</h3>' + (isToday ? '<span class="daily-support">对比每日喂食量</span>' : '') + '</div><div class="daily-total-grid">' +
+      shownCategories.map(function (key) {
+        var target = isToday ? Number(settings[key]) : 0;
         var eaten = totals[key];
         var value = '<strong data-consumed-grams>' + (target > 0 ? Utils.formatNumber(eaten, 0) : quantity(eaten, '克')) + '</strong>';
         var label = '<span class="daily-support">' + MP.CATEGORIES[key].label + '</span>';
+        if (!isToday) return '<div class="daily-total-cell">' + label + '<div class="daily-total-values">' +
+          value + '</div></div>';
+        if (key === 'treat') return '<div class="daily-total-cell">' + label + '<div class="daily-total-values">' +
+          value + '</div><div class="daily-total-track" aria-hidden="true"></div></div>';
         if (!(target > 0)) return '<button type="button" class="daily-total-unset" data-forecast-action="settings" data-forecast-category="' + key + '">' +
           label + '<span class="daily-total-values">' + value + '<span class="daily-target">未设目标</span></span>' +
           '<span class="daily-total-track" aria-hidden="true"></span></button>';
@@ -349,7 +349,9 @@
           '</div>' +
           '<div class="daily-total-track" aria-hidden="true"><span class="' + (over ? 'is-over' : '') + '" style="width:' +
           Math.min(100, eaten / target * 100) + '%"></span></div></div>';
-      }).join('') + '</div>' + (unknown ? '<p class="daily-support">' + quantity(unknown, '条') + '份量无法换算，未计入合计</p>' : '');
+      }).join('') + '</div>' + (unknown ? '<p class="daily-support">' + quantity(unknown, '条') + '份量无法换算，未计入合计</p>' : '') +
+      (isToday && !categories.some(function (key) { return Number(settings[key]) > 0; })
+        ? '<button type="button" class="ios-btn-text" data-forecast-action="settings" data-forecast-category="dry">设置每日喂食量，查看每日对比 ›</button>' : '');
   }
 
   function knownBrand(product) {
@@ -382,7 +384,10 @@
       '<span>' + (isToday ? '今天还没有记录' : '这天没有记录') +
       '</span><button type="button" class="ios-btn-text" data-daily-add>记一条</button></div>';
     var records = rows.map(function (row) {
-      return { log: row.log, amount: row.amount, recorded: recordedTime(row.log) };
+      return {
+        log: row.log, amount: row.amount, recorded: recordedTime(row.log),
+        actual: isFood(row.log) ? Utils.normalizeFeedingDateTime(row.log.fedAt) : ''
+      };
     }).sort(function (a, b) {
       function key(row) {
         var type = recordType(row.log);
@@ -391,10 +396,10 @@
         return detailOrder.indexOf(slots.includes(slot) ? slot : 'other');
       }
       var order;
-      if (a.recorded && b.recorded) {
-        order = a.recorded.minutes - b.recorded.minutes || a.recorded.timestamp - b.recorded.timestamp;
-      } else if (a.recorded || b.recorded) {
-        return a.recorded ? -1 : 1;
+      if (a.actual && b.actual) {
+        order = a.actual < b.actual ? -1 : a.actual > b.actual ? 1 : 0;
+      } else if (a.actual || b.actual) {
+        return a.actual ? -1 : 1;
       } else {
         order = key(a) - key(b) || (clock(a.log) ?? 86400) - (clock(b.log) ?? 86400);
       }
@@ -486,9 +491,13 @@
     var amountText = nursing ? (String(log.amount || '').trim() || '1次') : row.amount.primary;
     var amountParts = /^((?:约)?(?:\d[\d,]*(?:\.\d+)?(?:\/\d+)?|半))(\s*[a-zA-Z\u4e00-\u9fff].*)$/.exec(amountText);
     var amountLabel = amountParts ? esc(amountParts[1]) + '<span class="daily-record-unit">' + esc(amountParts[2]) + '</span>' : esc(amountText);
-    var amount = '<div class="daily-record-amount' + (row.recorded ? ' has-record-time' : '') + '"><strong>' + amountLabel +
+    var timeLabel = row.actual ? '喂食 ' + row.actual.slice(11) : row.recorded ? '记录 ' + row.recorded.label : '';
+    var nextDay = row.actual && row.actual.slice(0, 10) === Utils.shiftDaysFromDate(log.date, 1);
+    var amount = '<div class="daily-record-amount' + (timeLabel ? ' has-record-time' : '') + '"><strong>' + amountLabel +
       (row.amount.secondary ? '<span class="daily-record-conversion">' + esc(row.amount.secondary) + '</span>' : '') + '</strong>' +
-      (row.recorded ? '<span class="daily-record-time" title="由记录 ID 推算的创建时间">记录 ' + row.recorded.label + '</span>' : '') + '</div>';
+      (timeLabel ? '<span class="daily-record-time" title="' + (row.actual ? '实际喂食时间：' + row.actual.replace('T', ' ') :
+        '由记录 ID 推算的创建时间；实际喂食时间未知') + '">' +
+        (nextDay ? '<span class="daily-record-next-day">次日</span> ' : '') + timeLabel + '</span>' : '') + '</div>';
     var id = esc(log.id);
     return '<li class="daily-record' + (nursing ? ' daily-record--nursing' : '') + '">' +
       '<span class="daily-record-timeline" aria-hidden="true">' + Utils.uiIcon('paw-print', 14) + '</span>' +
@@ -517,42 +526,80 @@
     return map;
   }
 
-  function historySummary(logs) {
+  function careSummary(logs, type) {
     var entries = new Map();
     orderedLogs(logs).forEach(function (log) {
-      var type = recordType(log);
-      var product = displayLogProduct(log);
-      var amount = type === 'medication' ? displayAmount(log).primary : log.amount;
-      var name = type === 'nursing' ? Domain.nursingLabel(log) : product.name;
-      var outcome = type === 'medication' ? MP.getMedicationOutcomeInfo(log.medicationOutcome || '', product.category) : null;
-      var text = type === 'medication'
-        ? [knownBrand(product), name, amount, outcome && outcome.emoji + ' ' + outcome.label].filter(Boolean).join(' ')
-        : name;
-      var key = JSON.stringify([type, product.category, knownBrand(product), name, amount, log.note, log.medicationOutcome, log.nextDueDate]);
-      var entry = entries.get(key);
-      if (entry) entry.count++;
-      else entries.set(key, { text: text, count: 1 });
+      if (recordType(log) !== type) return;
+      var names = type === 'nursing'
+        ? (log.careProjects?.length ? log.careProjects : [log.careOther || '护理'])
+        : [displayLogProduct(log).name];
+      Array.from(new Set(names)).forEach(function (name) {
+        var key = type === 'nursing' ? name : log.itemId ? 'id:' + log.itemId : JSON.stringify([log.brand || '', name]);
+        var entry = entries.get(key);
+        if (entry) entry.count++;
+        else entries.set(key, { name: name, count: 1 });
+      });
     });
     return Array.from(entries.values(), function (entry) {
-      return entry.text + (entry.count > 1 ? ' ×' + entry.count : '');
+      return entry.name + (entry.count > 1 ? ' ×' + entry.count : '');
     }).join(' · ');
+  }
+
+  function historySummary(logs, date, today) {
+    var foods = logs.filter(isFood);
+    var foodNames = new Map();
+    foods.forEach(function (log) {
+      var product = displayLogProduct(log);
+      var key = log.itemId ? 'id:' + log.itemId : JSON.stringify([log.brand || '', log.name || '']);
+      if (!foodNames.has(key)) foodNames.set(key, product.name);
+    });
+    var preview = MP.Storage.getPreviewSources();
+    var mixed = Boolean(preview && preview.mixed);
+    var totals = categories.concat('treat').map(function (category) {
+      var matches = foods.filter(function (log) { return log.category === category; });
+      if (!matches.length) return '';
+      var amounts = matches.map(function (log) { return displayAmount(log, true); });
+      var known = amounts.filter(function (amount) { return amount.grams !== null; });
+      var grams = known.reduce(function (sum, amount) { return sum + amount.grams; }, 0);
+      var text = MP.CATEGORIES[category].label;
+      if (known.length) text += ' ' + (known.some(function (amount) { return amount.estimated; }) ? '约' : '') + quantity(grams, '克');
+      if (known.length !== amounts.length) text += '（部分份量无法换算）';
+      var target = Number(MP.state.settings.dailyFeedGrams?.[category]);
+      if (date === today && known.length === amounts.length && !amounts.some(function (amount) { return amount.estimated; }) &&
+          target > 0 && grams > target) text += ' · 超' + quantity(grams - target, '克');
+      return text;
+    }).filter(Boolean);
+    var care = careSummary(logs, 'nursing');
+    var medication = careSummary(logs, 'medication');
+    var html = '';
+    if (foods.length) {
+      html += '<span class="daily-history-totals">' + esc(mixed ? '数据来源不一致，合计暂不可用' :
+        totals.concat(quantity(foods.length, '次')).join(' · ')) + '</span>';
+      var names = Array.from(foodNames.values());
+      html += '<span class="daily-history-foods"><span class="daily-history-food-name" title="' + esc(names[0]) + '">' + esc(names[0]) +
+        '</span>' + (names.length > 1 ? '<span class="daily-history-food-count"> 等' + names.length + '种</span>' : '') + '</span>';
+      if (care || medication) html += '<span class="daily-history-tags">' +
+        (care ? '<span class="daily-history-tag">' + esc(care) + '</span>' : '') +
+        (medication ? '<span class="daily-history-tag">' + esc(medication) + '</span>' : '') + '</span>';
+    } else {
+      html += '<span class="daily-history-projects">' + esc([care, medication].filter(Boolean).join(' · ')) + '</span>';
+    }
+    return html + (date === today ? '<span class="daily-history-today">今天</span>' : '');
   }
 
   function renderHistory(logsByDate, today) {
     var days = [];
     var availableTypes = new Set();
     Array.from(logsByDate.keys()).sort().reverse().forEach(function (date) {
-      var counts = { food: 0, medication: 0, nursing: 0 };
       var matches = logsByDate.get(date).filter(function (log) {
         var type = recordType(log);
         availableTypes.add(type);
         if (historyFilter !== 'all' && historyFilter !== type) return false;
-        counts[type]++;
         return true;
       });
-      if (matches.length) days.push({ date: date, logs: matches, counts: counts });
+      if (matches.length) days.push({ date: date, logs: matches });
     });
-    el('dailyHistoryCount').textContent = '共 ' + quantity(days.length, '天') + '有记录，空白日期不显示';
+    el('dailyHistoryCount').textContent = quantity(days.length, '天') + '有' + (recordTypes[historyFilter]?.[0] || '') + '记录';
     el('dailyHistoryFilters').querySelectorAll('button').forEach(function (button) {
       var active = button.dataset.dailyHistoryFilter === historyFilter;
       button.classList.toggle('active', active);
@@ -574,12 +621,10 @@
       return '<section><div class="daily-heading daily-detail-heading"><h3 class="daily-card-title">' +
         esc(Utils.formatMonthLabel(entry[0])) + '</h3><span class="daily-support">' + quantity(monthCounts.get(entry[0]), '天') +
         '</span></div><div class="daily-history-days">' + entry[1].map(function (day) {
-          var summary = historySummary(day.logs);
           return '<button type="button" class="ios-card daily-history-day" data-daily-history-date="' + esc(day.date) + '">' +
             '<span class="daily-history-date"><strong>' + Number(day.date.slice(-2)) + '</strong><span>' + Utils.getWeekdayName(day.date) + '</span></span>' +
-            '<span class="daily-history-copy"><span title="' + esc(summary) + '">' + esc(summary) + '</span><span class="daily-history-counts daily-support">' +
-            (day.date === today ? '<span class="daily-history-today">今天</span>' : '') + '<span>' + esc(recordCounts(day.counts)) + '</span></span></span>' +
-            '<span class="daily-support">' + quantity(day.logs.length, '条') + ' ›</span></button>';
+            '<span class="daily-history-copy">' + historySummary(day.logs, day.date, today) + '</span>' +
+            '<span class="daily-support" aria-hidden="true">›</span></button>';
         }).join('') + '</div></section>';
     }).join('') || '<p class="empty-state">没有' + (recordTypes[historyFilter]?.[0] || '每日') + '记录</p>';
     el('dailyHistoryMore').classList.toggle('hidden-view', days.length <= historyLimit);
@@ -614,7 +659,7 @@
   };
 
   UI.renderDailyView = function () {
-    var today = Utils.getTodayStr();
+    var today = Utils.getLocalTodayStr();
     var selected = MP.state.selectedLogDate || today;
     var logs = groupedLogs();
     el('dailyHome').classList.toggle('hidden-view', showingHistory);

@@ -48,6 +48,32 @@ assert.equal(Utils.formatStockHistoryNote('adjust', '手写备注 · 到期 2027
 assert.equal(Utils.normalizeDateStr('2024-2-29'), '2024-02-29');
 assert.equal(Utils.normalizeDateStr('2023-02-29'), '');
 assert.equal(Utils.normalizeDateStr('2026-02-31'), '');
+for (const [parts, expected] of [
+  [[2026, 11, 1, 0, 17], '2026-11-30'],
+  [[2026, 11, 1, 2, 59], '2026-11-30'],
+  [[2026, 11, 1, 3, 0], '2026-12-01'],
+  [[2027, 0, 1, 0, 17], '2026-12-31'],
+  [[2024, 2, 1, 2, 59], '2024-02-29']
+]) {
+  const date = new Date(...parts);
+  assert.equal(Utils.getFeedingDate(date), expected);
+  assert.equal(Utils.getFeedingDateFromTime(Utils.getNowDateTimeStr(date).replace(' ', 'T')), expected);
+}
+assert.equal(Utils.normalizeFeedingDateTime('2026-02-31T02:00'), '');
+assert.equal(Utils.normalizeFeedingDateTime('2026-12-01T24:00'), '');
+assert.equal(Utils.normalizeFeedingDateTime('2026-12-01T02:60'), '');
+const feedingBackup = Storage.validateAndParseBackup(JSON.stringify({
+  version: 4, items: [], logs: [
+    { id: 'legacy-time', date: '2026-11-30', category: 'dry', amount: '10g', historicalField: 'keep' },
+    { id: 'actual-time', date: '2026-11-30', category: 'dry', amount: '20g', fedAt: '2026-12-01T00:17' }
+  ]
+}));
+assert.equal(feedingBackup.ok, true);
+assert.equal(feedingBackup.logs[0].date, '2026-11-30');
+assert.equal(feedingBackup.logs[0].historicalField, 'keep');
+assert.equal(Object.hasOwn(feedingBackup.logs[0], 'fedAt'), false);
+assert.equal(feedingBackup.logs[1].date, '2026-11-30');
+assert.equal(feedingBackup.logs[1].fedAt, '2026-12-01T00:17');
 assert.equal(Utils.addShelfLife('2024-01-31', 1, 'months'), '2024-02-29');
 assert.equal(Utils.addShelfLife('2023-01-31', 1, 'months'), '2023-02-28');
 assert.equal(Utils.addShelfLife('2024-02-29', 12, 'months'), '2025-02-28');
@@ -84,6 +110,9 @@ assert.match(Storage.validateAndParseBackup('{}').error, /items/);
 const bomBackup = Storage.validateAndParseBackup('\uFEFF  {"version":3,"items":[]}');
 assert.equal(bomBackup.ok, true);
 assert.equal(bomBackup.version, 3);
+assert.equal(bomBackup.canRestore, false, 'parsing a partial modern backup does not authorize restoring it');
+assert.equal(bomBackup.logs, undefined, 'an absent partition is not an empty array');
+assert.match(bomBackup.error, /不完整/);
 
 const mealBackup = Storage.validateAndParseBackup(JSON.stringify({
   version: 3,

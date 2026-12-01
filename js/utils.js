@@ -109,6 +109,27 @@
     return y + '-' + mo + '-' + d + ' ' + h + ':' + mi;
   };
 
+  Utils.normalizeFeedingDateTime = function (value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return '';
+    if (!Utils.parseLocalDate(value.slice(0, 10)) || Number(value.slice(11, 13)) > 23 ||
+        Number(value.slice(14, 16)) > 59) return '';
+    return value;
+  };
+
+  Utils.getFeedingDate = function (date) {
+    var now = date || new Date();
+    var naturalDate = Utils.formatDateObj(now);
+    return now.getHours() < MP.FEEDING_DAY_START_HOUR
+      ? Utils.shiftDaysFromDate(naturalDate, -1) : naturalDate;
+  };
+
+  Utils.getFeedingDateFromTime = function (value) {
+    var time = Utils.normalizeFeedingDateTime(value);
+    if (!time) return '';
+    return Number(time.slice(11, 13)) < MP.FEEDING_DAY_START_HOUR
+      ? Utils.shiftDaysFromDate(time.slice(0, 10), -1) : time.slice(0, 10);
+  };
+
   // Strict local date parser anchored at 12:00:00 noon to avoid DST 23h/25h rounding drift
   // Also rejects impossible calendar dates like "2026-02-31" instead of rolling into March!
   Utils.parseLocalDate = function (str) {

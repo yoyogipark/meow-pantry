@@ -27,7 +27,7 @@
     items: [],
     logs: [],
     stockHistory: [],
-    selectedLogDate: Utils.getTodayStr(),
+    selectedLogDate: Utils.getLocalTodayStr(),
     settings: Domain.createDefaultSettings(),
     storageHealth: {
       idbAvailable: false,
@@ -1533,7 +1533,9 @@
     var linkedItem = state.items.find(function (item) { return item.id === entry.itemId; });
     var record = Domain.sanitizeLog({
       id: 'log_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
-      date: entry.date || Utils.getTodayStr(),
+      date: entry.date || (MP.isFoodCategory(entry.category || 'dry') && !Domain.getCareType(entry)
+        ? Utils.getFeedingDate() : Utils.getTodayStr()),
+      ...(entry.fedAt !== undefined ? { fedAt: entry.fedAt } : {}),
       mealSlot: entry.mealSlot || Utils.getCurrentMealSlot(),
       itemId: entry.itemId || '',
       unstocked: entry.unstocked,

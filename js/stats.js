@@ -403,7 +403,10 @@
 
     var today = Utils.getTodayStr();
     var cutoffStr = Utils.shiftDaysFromDate(today, -29);
+    var foodToday = Utils.getLocalTodayStr();
+    var foodCutoff = Utils.shiftDaysFromDate(foodToday, -29);
     var recentLogs = (logs || []).filter(function (lg) {
+      if (MP.isFoodCategory(lg.category) && !Domain.getCareType(lg)) return lg.date >= foodCutoff && lg.date <= foodToday;
       return lg.date >= cutoffStr && lg.date <= today;
     });
     var nursingLogs = recentLogs.filter(function (log) { return Domain.getCareType(log) === 'nursing'; });

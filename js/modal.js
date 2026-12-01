@@ -169,6 +169,10 @@
   };
 
   UI.chooseConfirmAlternative = function () {
+    if (MP.Storage && !MP.Storage.canMutate()) {
+      UI.closeConfirm();
+      return;
+    }
     var alternative = pendingAlternativeFn;
     UI.closeConfirm();
     if (alternative) alternative();
@@ -176,7 +180,7 @@
 
   UI.consumePendingConfirm = function () {
     var fn = pendingConfirmFn;
-    if (!fn) return;
+    if (!fn || (MP.Storage && !MP.Storage.canMutate())) return;
     var checked = document.getElementById('confirmExtraCheckbox').checked;
     var quantity = Number(document.getElementById('confirmStockQuantity').value);
     var modeWrap = document.getElementById('confirmMedicationUsageModeWrap');
