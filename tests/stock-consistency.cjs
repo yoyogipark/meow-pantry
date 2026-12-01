@@ -5,6 +5,12 @@ const path = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const { IDBFactory } = require('fake-indexeddb');
 
+// Default UI scenarios use a Tokyo daytime fixture. Boundary cases override the window clock below.
+process.env.TZ = 'Asia/Tokyo';
+const startedAt = performance.now();
+const fixtureTime = Date.parse('2026-12-02T12:00:00+09:00');
+const fixtureNow = () => fixtureTime + Math.floor(performance.now() - startedAt);
+
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const scripts = Array.from(html.matchAll(/<script src="\.\/(js\/[^?]+)/g), ([, file]) => file);
@@ -13,6 +19,11 @@ const boot = (localEntries = []) => {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', error => { throw error; });
   const { window } = new JSDOM(html, { url: 'https://test.example', runScripts: 'outside-only', virtualConsole });
+  const WindowDate = window.Date;
+  window.Date = class extends WindowDate {
+    constructor(...args) { super(...(args.length ? args : [fixtureNow()])); }
+    static now() { return fixtureNow(); }
+  };
   window.addEventListener('unhandledrejection', event => { throw event.reason; });
   Object.defineProperty(window, 'indexedDB', { value: db });
   window.scrollTo = () => {};
@@ -2827,7 +2838,7 @@ async function run() {
   assert.ok(el('feedingExpiredList').querySelector('[data-discard-item="blocked-risk"]'));
 
   const monthItems = Array.from({ length: 6 }, (_, index) => {
-    const date = new Date();
+    const date = new w.Date();
     date.setDate(1);
     date.setMonth(date.getMonth() + index + 1);
     return make('future-month-' + index, 1, '杯', {
