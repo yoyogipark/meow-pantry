@@ -2655,7 +2655,7 @@ async function run() {
 
   const stale = boot(Object.entries(w.localStorage));
   try {
-    await settle();
+    await stale.__appReady;
     byId('quota-test').quantity = 4;
     assert.equal(await save(), true);
     const staleApp = stale.MeowPantry;

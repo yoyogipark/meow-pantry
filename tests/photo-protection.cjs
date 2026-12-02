@@ -26,7 +26,7 @@ const slim = {
   settings: { lastSavedAt: 2000, lsSlimMode: true }
 };
 
-async function setup(idbItems = [item], version = 2) {
+async function setup(idbItems = [item], version = 2, settings = {}) {
   const factory = new IDBFactory();
   const db = await new Promise((resolve, reject) => {
     const request = factory.open('MeowPantryLocalDB', version);
@@ -38,7 +38,7 @@ async function setup(idbItems = [item], version = 2) {
     const tx = db.transaction('kv', 'readwrite');
     const store = tx.objectStore('kv');
     if (idbItems !== null) store.put(JSON.stringify(idbItems), keys.items);
-    store.put(JSON.stringify({ lastSavedAt: 1000, lsSlimMode: false }), keys.settings);
+    store.put(JSON.stringify({ lastSavedAt: 1000, lsSlimMode: false, ...settings }), keys.settings);
     store.put('[]', keys.logs);
     store.put('[]', keys.history);
     store.put('{"items":[],"logs":[],"stockHistory":[],"settings":{},"savedAt":"old"}', keys.snapshot);
@@ -885,6 +885,36 @@ async function run() {
       } finally { window.close(); }
     }
     env.db.close();
+  }
+  {
+    const settings = { pantryHistoryHintSeen: true };
+    const env = await setup([item], 2, settings);
+    const mirroredItem = { ...item };
+    delete mirroredItem.images;
+    env.local.set(keys.local, JSON.stringify({
+      ...slim, items: [mirroredItem], settings: { ...settings, lastSavedAt: 1000, lsSlimMode: true }
+    }));
+    env.local.set(keys.items, JSON.stringify([newerItem]));
+    env.local.set(keys.settings, JSON.stringify({ lastSavedAt: 500, lsSlimMode: false }));
+    env.local.set(keys.logs, '[]');
+    env.local.set(keys.history, '[]');
+    const beforeLocal = Array.from(env.local);
+    const beforeIdb = await readDb(env.db);
+    const window = await boot(env, true);
+    try {
+      const { Storage, state } = window.MeowPantry;
+      assert.equal(Storage.isPhotoReadOnly(), false);
+      assert.deepEqual(Array.from(state.items[0].images), [photo]);
+      assert.deepEqual(Array.from(env.local), beforeLocal);
+      assert.deepEqual(await readDb(env.db), beforeIdb);
+      env.failFullLocal = true;
+      assert.equal(await new Promise(resolve => Storage.saveToStorage(false, resolve)), true);
+    } finally { window.close(); }
+    const restarted = await boot(env, true);
+    try {
+      assert.equal(restarted.MeowPantry.Storage.isPhotoReadOnly(), false);
+      assert.deepEqual(Array.from(restarted.MeowPantry.state.items[0].images), [photo]);
+    } finally { restarted.close(); env.db.close(); }
   }
   for (const scenario of [
     { name: 'older IndexedDB', available: true, idbTime: 1000, protected: true },
