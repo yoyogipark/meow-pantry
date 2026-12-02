@@ -80,6 +80,34 @@
     return hashes.map(function (hash) { return ('00000000' + hash.toString(16)).slice(-8); }).join('');
   }
 
+  function stripItemPhotos(item) {
+    if (MP.getItemImages(item).length) delete item.images;
+    delete item.imageData;
+    delete item.image;
+    return item;
+  }
+
+  function legacyMirrorMatches(indexed, local, indexedFingerprint, localFingerprint) {
+    if (!indexedFingerprint || !localFingerprint) return false;
+    if (local.settings.lsSlimMode !== true) return indexedFingerprint === localFingerprint;
+    if (indexed.settings.lsSlimMode === true) return false;
+    var projected = Object.assign({}, indexed, {
+      items: indexed.items.map(function (item) { return stripItemPhotos(Object.assign({}, item)); }),
+      settings: Object.assign({}, indexed.settings, { lsSlimMode: true })
+    });
+    return sourceFingerprint(projected) === localFingerprint;
+  }
+
+  function legacySourcesChanged(indexedFingerprint, sources) {
+    var localFingerprint = sources.state.status === 'complete'
+      ? sourceFingerprint(sources.state.input.value) : null;
+    var splitFingerprint = sources.split.status === 'complete'
+      ? sourceFingerprint(sourceFromRecords(sources.split.records)) : null;
+    return Boolean(committedCommitId) || indexedFingerprint !== committedFingerprint ||
+      localFingerprint !== legacyLocalFingerprint || splitFingerprint !== legacySplitFingerprint ||
+      (sources.state.status === 'complete' && typeof sources.state.input.value.commitId === 'string');
+  }
+
   function sourceFromRecords(records) {
     return { items: records[0].value, settings: records[1].value,
       logs: records[2].value, stockHistory: records[3].value };
@@ -466,11 +494,7 @@
       var previous = readLocalValue(MP.STORAGE_KEYS.LOCAL_STATE, 'object');
       if (previous.status === 'valid' && previous.value.settings && previous.value.settings.lsSlimMode === false &&
           sourceTimestamp(previous.value) > indexedFullRevision) return '';
-      items.forEach(function (item) {
-        if (MP.getItemImages(item).length) delete item.images;
-        delete item.imageData;
-        delete item.image;
-      });
+      items.forEach(stripItemPhotos);
       try { return { status: 'slim', fingerprint: writeLocalState(true) }; }
       catch (error) { return ''; }
     }
@@ -578,31 +602,9 @@
                 !mirrorsMatch
                 ? 'conflict' : 'ok';
             } else {
-              var localStateFingerprint = localSources.state.status === 'complete'
-                ? sourceFingerprint(localSources.state.input.value) : null;
-              var localSplitFingerprint = localSources.split.status === 'complete'
-                ? sourceFingerprint(sourceFromRecords(localSources.split.records)) : null;
-              var legacyMismatch = (currentFingerprint && committedFingerprint &&
-                currentFingerprint !== committedFingerprint) ||
-                (localStateFingerprint && localStateFingerprint !== currentFingerprint &&
-                  localStateFingerprint !== legacyLocalFingerprint) ||
-                (localSplitFingerprint && localSplitFingerprint !== currentFingerprint &&
-                  localSplitFingerprint !== legacySplitFingerprint) ||
-                (localSources.state.status === 'complete' &&
-                  typeof localSources.state.input.value.commitId === 'string') ||
-                (localSources.split.status === 'complete' && !legacySplitFingerprint &&
-                  localSplitFingerprint !== currentFingerprint);
               status = idbStatus === 'unreadable' || localStatus === 'unreadable' ? 'unreadable' :
-                idbStatus !== 'ok' || localStatus !== 'ok' || st.storageHealth.writeConflict || legacyMismatch
-                ? 'conflict' : 'ok';
-              if (status === 'ok') {
-                if (!legacyLocalFingerprint && localStateFingerprint) {
-                  legacyLocalFingerprint = localStateFingerprint;
-                }
-                if (!legacySplitFingerprint && localSplitFingerprint) {
-                  legacySplitFingerprint = localSplitFingerprint;
-                }
-              }
+                idbStatus !== 'ok' || localStatus !== 'ok' || st.storageHealth.writeConflict ||
+                legacySourcesChanged(currentFingerprint, localSources) ? 'conflict' : 'ok';
             }
             if (status !== 'ok' || loading || (photoReadOnly && !retry) || nowTs < committedRevision) {
               if (status === 'ok') status = 'stale';
@@ -852,19 +854,9 @@
           var local = inspectLocalMainSources();
           var localStatus = localWriteStatus(committedRevision);
           var fingerprint = status === 'ok' ? sourceFingerprint(sourceFromRecords(records)) : null;
-          var localStateFingerprint = local.state.status === 'complete' &&
-            local.state.input.value.settings.lsSlimMode !== true
-            ? sourceFingerprint(local.state.input.value) : null;
-          var localSplitFingerprint = local.split.status === 'complete'
-            ? sourceFingerprint(sourceFromRecords(local.split.records)) : null;
-          var conflict = Boolean(committedCommitId) ||
-            (fingerprint && committedFingerprint && fingerprint !== committedFingerprint) ||
-            (localStateFingerprint && localStateFingerprint !== (fingerprint || legacyLocalFingerprint)) ||
-            (localSplitFingerprint && localSplitFingerprint !== (fingerprint || legacySplitFingerprint)) ||
-            (local.state.status === 'complete' && local.state.input.value.settings.lsSlimMode !== true &&
-              typeof local.state.input.value.commitId === 'string');
           if (status === 'unreadable' || localStatus === 'unreadable') status = 'unreadable';
-          else if (status !== 'ok' || localStatus !== 'ok' || conflict) status = 'conflict';
+          else if (status !== 'ok' || localStatus !== 'ok' ||
+              legacySourcesChanged(fingerprint, local)) status = 'conflict';
         }
         callback(status);
       };
@@ -1316,19 +1308,21 @@
             legacyLocalFingerprint = markerReport.value.legacyLocalFingerprint;
             legacySplitFingerprint = markerReport.value.legacySplitFingerprint;
           } else {
-            var localStateFingerprint = validLocalState &&
-              localStateReport.input.value.settings.lsSlimMode !== true
-              ? sourceFingerprint(localStateReport.input.value) : null;
+            var localStateFingerprint = validLocalState ? sourceFingerprint(localState) : null;
             var localSplitFingerprint = localSplitReport.status === 'complete'
               ? sourceFingerprint(sourceFromRecords(localSplitReport.records)) : null;
-            var hasCommittedLocalId = validLocalState &&
-              localStateReport.input.value.settings.lsSlimMode !== true &&
-              typeof localStateReport.input.value.commitId === 'string';
+            var hasCommittedLocalId = validLocalState && typeof localState.commitId === 'string';
+            var matchingMirror = sameTime &&
+              legacyMirrorMatches(idbSource, localState, idbFingerprint, localStateFingerprint);
+            // The previous writer updated IndexedDB and the combined mirror, leaving split keys behind.
+            var olderSplit = matchingMirror && localSplitFingerprint &&
+              sourceTimestamp(sourceFromRecords(localSplitReport.records)) < sourceTimestamp(idbSource);
+            var fullLocalFingerprint = slimState ? null : localStateFingerprint;
             var legacyConflict = hasCommittedLocalId ||
-              (idbFingerprint && localStateFingerprint && idbFingerprint !== localStateFingerprint) ||
-              (idbFingerprint && localSplitFingerprint && idbFingerprint !== localSplitFingerprint) ||
-              (localStateFingerprint && localSplitFingerprint &&
-                localStateFingerprint !== localSplitFingerprint);
+              (!olderSplit && idbFingerprint && localSplitFingerprint && idbFingerprint !== localSplitFingerprint) ||
+              (idbFingerprint && fullLocalFingerprint && idbFingerprint !== fullLocalFingerprint) ||
+              (!olderSplit && fullLocalFingerprint && localSplitFingerprint &&
+                fullLocalFingerprint !== localSplitFingerprint);
             if (legacyConflict) {
               loadUncertain('缺少提交标识且本地主数据内容不一致，无法确认提交来源。',
                 idbItems, idbLogs, idbHist, idbSet, idbSnap);
@@ -1907,18 +1901,8 @@
             if (currentFingerprint !== marker.value.fingerprint ||
                 committedCommitId !== marker.value.commitId ||
                 !localMirrorsMatch(marker.value, localSources.state, localSources.split)) chainStatus = 'conflict';
-          } else if (chainStatus === 'ok' && committedCommitId) {
+          } else if (chainStatus === 'ok' && legacySourcesChanged(currentFingerprint, localSources)) {
             chainStatus = 'conflict';
-          } else if (chainStatus === 'ok' && marker.status === 'absent') {
-            var localStateFingerprint = localSources.state.status === 'complete'
-              ? sourceFingerprint(localSources.state.input.value) : null;
-            var localSplitFingerprint = localSources.split.status === 'complete'
-              ? sourceFingerprint(sourceFromRecords(localSources.split.records)) : null;
-            if ((currentFingerprint && committedFingerprint && currentFingerprint !== committedFingerprint) ||
-                (localStateFingerprint && localStateFingerprint !== (currentFingerprint || legacyLocalFingerprint)) ||
-                (localSplitFingerprint && localSplitFingerprint !== (currentFingerprint || legacySplitFingerprint))) {
-              chainStatus = 'conflict';
-            }
           }
           if (!permitMainWrite(chainStatus, true) ||
               !permitMainWrite(idbStatus, true) || !permitMainWrite(localStatus, true)) { tx.abort(); return; }
