@@ -211,7 +211,7 @@
         ? '<path d="M32 77C46 83 48 65 43 55" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round"/>' +
           '<path d="M7 25L6 7Q6 3 10 6L18 15Q22 13 26 15L34 6Q38 3 38 8L37 25Q43 35 35 44Q43 57 43 68Q44 82 30 82H14Q0 82 1 68Q1 57 9 44Q1 35 7 25Z" fill="currentColor"/>' +
           '<path d="M9 10L10 20L15 16ZM35 10L34 20L29 16Z" fill="#E9BBA5"/>'
-        : '<rect x="-1.3" y="19" width="46.6" height="63" rx="23.3" fill="#FFFAF3" stroke="#F0E2D3"/>';
+        : '<rect class="daily-date-unselected" x="-1.3" y="19" width="46.6" height="63" rx="23.3"/>';
       return '<button type="button" data-daily-date="' + date + '" aria-label="' + esc(label) + '"' +
         (date === selected ? ' aria-current="date"' : '') + '><svg class="daily-date-background" aria-hidden="true" viewBox="0 0 48 88" preserveAspectRatio="xMinYMid meet" xmlns="http://www.w3.org/2000/svg">' +
         background + '</svg><span>' + Utils.getWeekdayName(date).slice(-1) + '</span><strong>' +
