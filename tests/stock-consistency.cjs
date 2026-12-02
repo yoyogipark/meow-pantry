@@ -62,6 +62,21 @@ async function run() {
   const w = boot();
   await w.__appReady;
   const { Domain: domain, Utils: utils, Storage: storage, UI: ui, state } = w.MeowPantry;
+  const toastHistory = [];
+  const showToast = ui.showToast;
+  ui.showToast = function (message, ...args) {
+    toastHistory.push(String(message));
+    return showToast.call(this, message, ...args);
+  };
+  const waitForToast = async (startIndex, pattern) => {
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
+      const message = toastHistory.slice(startIndex).find(value => pattern.test(value));
+      if (message) return message;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    assert.fail(`Timed out waiting for toast matching ${pattern}`);
+  };
   const today = utils.getTodayStr();
   const yesterday = utils.shiftDaysFromToday(-1);
   const el = id => w.document.getElementById(id);
@@ -1773,11 +1788,12 @@ async function run() {
   el('confirmOpenDateWrap').querySelector('[data-open-date-offset="-1"]').click();
   assert.equal(el('confirmOpenDateWrap').querySelector('[data-open-date-error]').textContent, '');
   assert.match(el('confirmMessage').textContent, new RegExp(utils.formatCnDateText(yesterday)));
+  const openedToastStart = toastHistory.length;
   el('confirmOkBtn').click();
   assert.equal(confirmOpenItem.isOpened, true);
   assert.equal(confirmOpenItem.openedDate, yesterday);
-  await settle();
-  assert.match(el('toastEl').textContent, new RegExp(utils.formatCnDateText(yesterday)));
+  assert.match(await waitForToast(openedToastStart, new RegExp(utils.formatCnDateText(yesterday))),
+    new RegExp(utils.formatCnDateText(yesterday)));
 
   const menuFlavorItem = mixed();
   reset(menuFlavorItem);
@@ -4615,10 +4631,10 @@ async function run() {
 
   const originalDownload = storage.triggerFileDownload;
   storage.triggerFileDownload = () => false;
+  const failedExportToastStart = toastHistory.length;
   el('settingsBackupNowBtn').click();
-  await settle();
+  await waitForToast(failedExportToastStart, /未能发起 JSON 导出/);
   assert.equal(state.settings.unsavedChangesCount, 101);
-  assert.match(el('toastEl').textContent, /未能发起 JSON 导出/);
   storage.triggerFileDownload = () => true;
   el('quickBackupNowBtn').click();
   await settle();
