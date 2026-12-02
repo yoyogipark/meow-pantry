@@ -654,17 +654,19 @@ input[type="checkbox"] { accent-color: var(--accent); }
   top: auto;
   bottom: calc(60px + env(safe-area-inset-bottom, 8px) + 12px);
 }
-.toast-box--action { pointer-events: auto; }
+.toast-box--action {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  box-sizing: border-box; width: min(90vw, 430px); max-width: 90vw; min-height: 48px;
+  padding: 2px 6px 2px 16px; border-radius: 14px; text-align: left; pointer-events: auto;
+}
+.toast-box__copy { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .toast-box--action button {
-  min-width: 44px;
-  min-height: 44px;
-  margin: -8px -6px -8px 8px;
-  padding: 0 6px;
+  flex: none; min-width: 52px; min-height: 44px; margin: 0; padding: 0 8px;
   border: 0;
   background: transparent;
-  color: inherit;
+  color: var(--accent-strong);
   font: inherit;
-  text-decoration: underline;
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -772,8 +774,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .feed-auto-open input:checked::after { transform: translateX(14px); background: var(--text-on-accent); }
 .feed-auto-open input:disabled { opacity: .5; }
 .feed-reopen-link {
-  margin-top: 6px; padding: 0; border: 0; background: transparent;
-  color: var(--accent-strong); font-size: 12px; text-decoration: underline; cursor: pointer;
+  min-height: 32px; margin: 4px 0 -4px; padding: 0; border: 0; background: transparent;
+  color: var(--accent-strong); font-size: 12px; text-decoration: none; cursor: pointer;
 }
 
 .clickable-stat-tile {
@@ -3213,6 +3215,8 @@ summary.feeding-care-heading { cursor: pointer; }
 #dailyTotals { padding: 14px; border: 0.5px solid var(--border-warm); border-radius: var(--radius-card); }
 #dailyTotals .daily-card-title { color: #302B26; font-size: 16px; font-weight: 600; line-height: 22px; }
 #dailyTotals .daily-heading > .daily-support, #dailyTotals .daily-total-grid .daily-support { font-size: 12px; }
+#dailyTotals .daily-heading { min-height: 22px; align-items: baseline; }
+#dailyTotals .daily-total-meta { margin-inline-start: auto; text-align: end; white-space: nowrap; }
 .daily-total-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3234,10 +3238,11 @@ summary.feeding-care-heading { cursor: pointer; }
   line-height: 18px;
 }
 .daily-total-values strong {
-  color: var(--text-main); font-size: 15px; font-weight: var(--weight-medium);
+  color: var(--text-main); font-size: 17px; font-weight: var(--weight-semibold); line-height: 20px;
 }
 .daily-total-values > * { min-width: 0; overflow-wrap: anywhere; }
-.daily-target, .daily-total-over { font-size: 12px; }
+.daily-total-unit, .daily-target, .daily-total-over { font-size: 11px; line-height: 16px; }
+.daily-total-unit { margin-inline-start: 1px; color: var(--text-muted); }
 .daily-target { color: var(--text-muted); }
 .daily-total-over { margin-inline-start: 2px; color: var(--status-warning-text); font-weight: var(--weight-medium); }
 .daily-total-unset { padding: 0; border: 0; background: transparent; color: var(--text-main); text-align: start; cursor: pointer; }
@@ -4405,21 +4410,57 @@ summary.feeding-care-heading { cursor: pointer; }
   min-width: 0;
   max-width: 100%;
 }
-#feedForm #feedActualTime {
-  -webkit-appearance: none;
-  appearance: none;
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
+#feedForm .feed-date-meal-row {
+  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 8px;
 }
-#feedForm .feed-date-meal-row { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) !important; }
+#feedForm .feed-datetime-wrap { position: relative; display: flex; align-items: center; padding-inline-end: 38px; overflow: hidden; }
+#feedActualTimeDisplay { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
+#feedForm .feed-datetime-wrap .stock-date-icon { right: 12px; }
+#feedForm #feedActualTime {
+  position: absolute; inset: 0; z-index: 1; opacity: 0;
+  -webkit-appearance: none; appearance: none; box-sizing: border-box;
+  width: 100%; min-width: 0; max-width: 100%; height: 100%; padding: 0; line-height: normal; cursor: pointer;
+}
+#feedForm #feedActualTime::-webkit-date-and-time-value { text-align: left; }
+.feed-attribution {
+  height: 28px; min-height: 28px; margin: -6px 0 4px;
+  color: var(--text-muted); font-size: 14px; line-height: 28px;
+}
+#feedAttributionSummary { display: flex; align-items: center; height: 28px; min-height: 28px; }
+#feedAttribution.is-choosing #feedAttributionSummary { display: none; }
+#feedAttributionChange, #feedAttributionChoices button {
+  position: relative; min-height: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer;
+}
+#feedAttributionChange { height: 28px; padding: 0 10px; font-size: 14px; line-height: 28px; font-weight: 600; }
+#feedAttributionChange::before, #feedAttributionChoices button::before {
+  content: ""; position: absolute; top: 50%; left: 0; width: 100%; height: 40px; transform: translateY(-50%);
+}
+#feedAttributionChoices { display: flex; align-items: center; height: 28px; min-height: 28px; gap: 8px; font-size: 14px; line-height: 28px; }
+#feedAttributionChoices::before { content: "计入"; }
+#feedAttributionChoices button {
+  display: grid; place-items: center; min-width: 0; height: 28px; padding: 0; border: 0;
+  color: var(--text-muted); background: transparent; font-size: 14px; line-height: 28px;
+}
+#feedAttributionChoices button > span {
+  display: grid; place-items: center; box-sizing: border-box; height: 28px; padding: 0 12px;
+  border: .5px solid var(--control-border); border-radius: 14px; background: var(--control-bg);
+}
+#feedAttributionChoices button[aria-pressed="true"] { color: var(--accent); }
+#feedAttributionChoices button[aria-pressed="true"] > span { border-color: var(--accent-edge); background: var(--accent-soft); }
+@media (max-width: 370px) {
+  #feedForm:not(.feed-care-mode) .feed-date-meal-row { grid-template-columns: 1fr; }
+}
 #feedForm :is(select.ios-input, .feed-meal-picker > summary) {
   -webkit-appearance: none; appearance: none; padding-inline-end: 26px;
   background-image: var(--stock-select-arrow); background-position: right 8px center;
   background-repeat: no-repeat; background-size: 13px 13px;
 }
 #feedForm .feed-meal-picker > summary { position: relative; background-image: none; }
+#feedForm :is(.feed-datetime-wrap, #feedMealPicker > summary, #feedAmountInput) {
+  height: var(--stock-control-height); min-height: var(--stock-control-height); max-height: var(--stock-control-height);
+  border: var(--border-default-width) solid var(--control-border); border-radius: var(--radius-input);
+  background-color: var(--control-bg); color: var(--text-main); font-size: var(--stock-field-font-size); font-weight: 400;
+}
 #feedForm .feed-meal-picker > summary:focus:not(:focus-visible) { box-shadow: none; border-color: var(--control-border); }
 #feedForm .feed-meal-picker > summary::after {
   content: ""; position: absolute; right: 12px; top: calc(50% - 5px);
@@ -4485,7 +4526,7 @@ summary.feeding-care-heading { cursor: pointer; }
 #feedDeductBox { padding: 8px 10px; border: 1px solid var(--border-warm); border-radius: 10px; background: var(--card-bg); }
 #feedForm #feedManualDeductLabelWrap { display: flex; min-height: 44px; margin: 0; }
 #feedForm #feedDeductLabel { font-size: 13px !important; color: var(--text-main) !important; font-weight: 400 !important; }
-:is(#feedSplitAutoInfo, #feedCareDeductHelp) { display: block; margin-top: 3px; color: var(--text-muted); font-size: 12px; }
+:is(#feedSplitAutoInfo, #feedCareDeductHelp) { display: block; margin-top: 3px; color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
 .feed-care-mode .feed-food-required { display: none; }
 .feed-form-footer { display: flex; gap: 10px; border-top: 0.5px solid var(--control-border); padding: 8px 0 max(10px, env(safe-area-inset-bottom, 0px)); }
 
@@ -4922,7 +4963,7 @@ summary.feeding-care-heading { cursor: pointer; }
   overflow: auto; padding-block: 2px 12px;
 }
 .feed-care-mode .feed-form-fields > * { flex: none; min-width: 0; }
-.feed-care-mode .feed-date-meal-row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.feed-care-mode .feed-date-meal-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #feedForm.feed-care-mode :is(.ios-input, .ios-date-wrap) {
   height: 44px; min-height: 44px; max-height: 44px; font-size: 16px;
 }
@@ -5137,7 +5178,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .daily-calendar-card .daily-week-days [aria-current="date"] strong { color: #fff; background: transparent; }
 .daily-calendar-card .daily-week-days [aria-current="date"] .has-record { background: #fff; }
 #dailyMedReminders .med-reminder-group { border: .5px solid var(--alert-border); background: var(--status-warning-bg); }
-#dailyMedReminders .med-reminder-card { background: var(--care-reminder-card-bg); border-color: var(--border-warm); }
+#dailyMedReminders .med-reminder-card { background: transparent; border: 0; border-radius: 0; }
 .daily-care-reminder-summary {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr) 10px;
@@ -5145,14 +5186,39 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   gap: 8px;
   min-height: 49px;
   padding: 7px 10px;
-  color: var(--reminder-ink);
+  color: #79583F;
 }
 .daily-care-reminder-summary .med-reminder-icon { width: 32px; height: 32px; background: var(--alert-border); }
 .daily-care-reminder-summary .med-reminder-icon svg { width: 18px; height: 18px; }
-.daily-care-reminder-summary .med-reminder-copy > strong { display: block; font-size: 14px; line-height: 18px; }
+.daily-care-reminder-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 8px; }
+.daily-care-reminder-heading strong { color: #79583F; font-size: 14px; line-height: 18px; }
+.daily-care-overdue { color: var(--status-danger-text); font-size: 12px; font-weight: var(--weight-semibold); white-space: nowrap; }
 .daily-care-reminder-summary .med-reminder-copy > p { margin-top: 2px; color: var(--text-muted); font-size: 12px; line-height: 14px; }
 .daily-care-reminder-arrow { width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .med-reminder-group[open] .daily-care-reminder-arrow { transform: rotate(225deg); }
+#dailyMedReminders .med-reminder-group[open] .daily-care-reminder-summary .med-reminder-copy > p { display: none; }
+#dailyMedReminders .med-reminder-list {
+  display: block; margin: 0 6px 6px; padding: 0 4px; overflow: hidden;
+  border: .5px solid var(--border-warm); border-radius: 12px; background: var(--care-reminder-card-bg);
+}
+#dailyMedReminders .med-reminder-card {
+  grid-template-columns: 30px minmax(0, 1fr) 54px; min-height: 58px; gap: 6px; padding: 6px 4px;
+}
+#dailyMedReminders .med-reminder-card + .med-reminder-card { border-top: .5px solid var(--border-warm); }
+#dailyMedReminders .med-reminder-card > .med-reminder-icon { width: 28px; height: 28px; background: var(--status-neutral-bg); }
+#dailyMedReminders .med-reminder-card > .med-reminder-icon svg { width: 16px; height: 16px; }
+#dailyMedReminders .med-reminder-title { align-items: flex-start; flex-wrap: wrap; gap: 2px 6px; }
+#dailyMedReminders .med-reminder-name { flex: 1 1 140px; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 18px; }
+#dailyMedReminders .med-reminder-name strong { font-size: 13px; }
+#dailyMedReminders .med-reminder-copy p { white-space: normal; overflow: visible; text-overflow: clip; line-height: 16px; }
+#dailyMedReminders .med-reminder-status { background: transparent; padding: 0; font-weight: var(--weight-medium); }
+#dailyMedReminders [data-reminder-state="overdue"] .med-reminder-status { color: var(--status-danger-text); }
+#dailyMedReminders [data-reminder-state="today"] .med-reminder-status { color: var(--status-warning-text); }
+#dailyMedReminders [data-reminder-state="future"] .med-reminder-status { color: #79583F; }
+#dailyMedReminders .med-reminder-action { min-width: 44px; min-height: 44px; color: #79583F; }
+#dailyMedReminders .med-reminder-action > span {
+  height: 30px; padding-inline: 7px; border-color: transparent; border-radius: 9px; background: var(--status-neutral-bg);
+}
 @media (max-width: 359px) {
   .page-hero-header--action { grid-template-columns: minmax(0, 1fr) 56px auto; }
   .page-hero-header--action .page-hero-cat { width: 56px; }

@@ -42,6 +42,17 @@
     return days < 0 ? 'danger' : days <= MED_REMINDER_WINDOW_DAYS ? 'warning' : '';
   }
 
+  function compactReminderStatus(days) {
+    return days < 0 ? '逾期' + -days + '天' : days === 0 ? '今天' : days + '天后';
+  }
+
+  function compactReminderDate(date, today) {
+    if (!Utils.normalizeDateStr(date)) return '—';
+    return date.slice(0, 4) === today.slice(0, 4)
+      ? Number(date.slice(5, 7)) + '/' + Number(date.slice(8, 10))
+      : Number(date.slice(0, 4)) + '/' + Number(date.slice(5, 7)) + '/' + Number(date.slice(8, 10));
+  }
+
   function reminderInterval(days) {
     if (!(days > 0)) return '';
     return days + '天后';
@@ -121,24 +132,30 @@
       var name = nursing && projects.length > 1 ? projects.map(function (project) {
         return Utils.nursingProjectIcon(project) + esc(project);
       }).join(' · ') : esc(product.name);
-      return '<div class="med-reminder-card" data-reminder-tone="' + reminderTone(entry.days) + '">' +
+      var state = entry.days < 0 ? 'overdue' : entry.days === 0 ? 'today' : 'future';
+      return '<div class="med-reminder-card" data-reminder-tone="' + reminderTone(entry.days) + '" data-reminder-state="' + state + '">' +
         '<span class="med-reminder-icon">' + (nursing ? Utils.nursingProjectIcon(projects.length === 1 ? projects[0] : '其他') : stethoscope) + '</span><div class="med-reminder-copy">' +
         '<div class="med-reminder-title"><span class="med-reminder-name"><span>' + esc(knownBrand(product)) +
         '</span> <strong>' + name + '</strong></span><span class="med-reminder-status">' +
-        esc(reminderStatus(entry.days)) + '</span></div><p>上次 ' +
-        esc(Utils.formatRelativeYearDate(log.date, today)) + ' · 计划 ' +
-        esc(Utils.formatRelativeYearDate(log.nextDueDate, today)) + '</p></div>' +
+        esc(compactReminderStatus(entry.days)) + '</span></div><p>上次 ' +
+        esc(compactReminderDate(log.date, today)) + ' · 计划 ' +
+        esc(compactReminderDate(log.nextDueDate, today)) + '</p></div>' +
         '<button class="med-reminder-action" type="button" data-record-reminder="' + esc(log.id) +
         '"><span>' + checkIcon + '记录</span></button></div>';
     }
 
     var first = due[0];
-    var summary = due.map(function (entry) {
-      return entry.product.name + ' ' + (entry.days > 0 ? entry.days + '天后' : reminderStatus(entry.days));
+    var urgent = due.filter(function (entry) { return entry.days <= 0; });
+    var summaryEntries = urgent.slice(0, 2);
+    var summary = summaryEntries.map(function (entry) {
+      return entry.product.name + ' ' + compactReminderStatus(entry.days);
     }).join(' · ');
+    var remaining = due.length - summaryEntries.length;
+    if (remaining) summary += (summary ? ' · ' : '') + '另' + remaining + '项';
+    var overdueLabel = overdue ? '<span class="daily-care-overdue">' + overdue + '项逾期</span>' : '';
     box.innerHTML = '<details class="med-reminder-group" data-reminder-tone="' + reminderTone(first.days) +
       '"' + (wasExpanded ? ' open' : '') + '><summary class="daily-care-reminder-summary"><span class="med-reminder-icon">' +
-      bell + '</span><div class="med-reminder-copy"><strong>' + due.length + ' 项' + (dueNursing.length === due.length ? '护理' : dueNursing.length ? '待办' : '用药') + '提醒</strong><p title="' +
+      bell + '</span><div class="med-reminder-copy"><div class="daily-care-reminder-heading"><strong>' + due.length + ' 项' + (dueNursing.length === due.length ? '护理' : dueNursing.length ? '待办' : '用药') + '提醒</strong>' + overdueLabel + '</div><p title="' +
       esc(summary) + '">' + esc(summary) + '</p></div><span class="daily-care-reminder-arrow" aria-hidden="true"></span></summary>' +
       '<div class="med-reminder-list">' + due.map(renderEntry).join('') + '</div></details>';
   };
@@ -156,11 +173,13 @@
     var to = end.slice(0, 7);
     var firstDay = Number(start.slice(-2));
     var lastDay = Number(end.slice(-2));
-    var firstMonth = Utils.formatMonthLabel(from);
-    if (from === to) return firstMonth + ' · ' + firstDay + '–' + lastDay + '日';
-    var secondMonth = from.slice(0, 4) === to.slice(0, 4)
-      ? Number(to.slice(5)) + '月' : Utils.formatMonthLabel(to);
-    return firstMonth + '–' + secondMonth + ' · ' + firstDay + '日–' + lastDay + '日';
+    var firstYear = start.slice(0, 4);
+    var lastYear = end.slice(0, 4);
+    var firstMonth = Number(start.slice(5, 7));
+    var lastMonth = Number(end.slice(5, 7));
+    if (from === to) return firstYear + '年' + firstMonth + '月 · ' + firstDay + '–' + lastDay + '日';
+    if (firstYear === lastYear) return firstYear + '年 · ' + firstMonth + '/' + firstDay + '–' + lastMonth + '/' + lastDay;
+    return firstYear + '/' + firstMonth + '/' + firstDay + '–' + lastYear + '/' + lastMonth + '/' + lastDay;
   }
 
   UI.syncDailyWeek = function (date, reset) {
@@ -328,11 +347,11 @@
       else totals[row.log.category] += amount.grams;
     });
     box.innerHTML = '<div class="daily-heading"><h3 class="daily-card-title">' + (isToday ? '今日合计' : '当日合计') +
-      '</h3>' + (isToday ? '<span class="daily-support">对比每日喂食量</span>' : '') + '</div><div class="daily-total-grid">' +
+      '</h3><span class="daily-support daily-total-meta">' + (isToday ? '对比每日喂食量' : Utils.formatFeedingDate(MP.state.selectedLogDate)) + '</span></div><div class="daily-total-grid">' +
       shownCategories.map(function (key) {
         var target = isToday ? Number(settings[key]) : 0;
         var eaten = totals[key];
-        var value = '<strong data-consumed-grams>' + (target > 0 ? Utils.formatNumber(eaten, 0) : quantity(eaten, '克')) + '</strong>';
+        var value = '<strong data-consumed-grams>' + Utils.formatNumber(eaten, 0) + '</strong><span class="daily-total-unit">克</span>';
         var label = '<span class="daily-support">' + MP.CATEGORIES[key].label + '</span>';
         if (!isToday) return '<div class="daily-total-cell">' + label + '<div class="daily-total-values">' +
           value + '</div></div>';

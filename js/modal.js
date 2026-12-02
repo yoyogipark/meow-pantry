@@ -7,6 +7,7 @@
   var modalAccessibilityReady = false;
   var pendingConfirmFn = null;
   var pendingAlternativeFn = null;
+  var pendingCancelFn = null;
 
   function getVisibleModals() {
     return Array.prototype.filter.call(document.querySelectorAll('.modal-backdrop[role="dialog"]'), function (modal) {
@@ -158,14 +159,18 @@
     UI.syncRedemptionPortion();
     pendingConfirmFn = onConfirm;
     pendingAlternativeFn = extraOpt && extraOpt.onAlternative;
+    pendingCancelFn = extraOpt && extraOpt.onCancel;
     document.getElementById('confirmCancelBtn').textContent = (extraOpt && extraOpt.alternativeLabel) || '取消';
     UI.showModal('confirmModalBackdrop', (discard || (extraOpt && extraOpt.restoreMode)) ? 'confirmCancelBtn' : 'confirmOkBtn');
   };
 
   UI.closeConfirm = function () {
+    var onCancel = pendingCancelFn;
     pendingConfirmFn = null;
     pendingAlternativeFn = null;
+    pendingCancelFn = null;
     UI.hideModal('confirmModalBackdrop');
+    if (onCancel) onCancel();
   };
 
   UI.chooseConfirmAlternative = function () {
@@ -174,6 +179,7 @@
       return;
     }
     var alternative = pendingAlternativeFn;
+    pendingCancelFn = null;
     UI.closeConfirm();
     if (alternative) alternative();
   };
@@ -224,6 +230,7 @@
       mealInput.focus();
       return;
     }
+    pendingCancelFn = null;
     UI.closeConfirm();
     if (openDate) fn(checked, quantity, mealQuantity, openDate);
     else if (!modeWrap.classList.contains('hidden-view')) fn(checked, quantity, mealQuantity, mode.value);

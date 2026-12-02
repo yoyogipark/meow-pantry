@@ -62,6 +62,13 @@ for (const [parts, expected] of [
 assert.equal(Utils.normalizeFeedingDateTime('2026-02-31T02:00'), '');
 assert.equal(Utils.normalizeFeedingDateTime('2026-12-01T24:00'), '');
 assert.equal(Utils.normalizeFeedingDateTime('2026-12-01T02:60'), '');
+assert.equal(Utils.getFeedingDateFromTime('2026-12-02T02:59'), '2026-12-01');
+assert.equal(Utils.getFeedingDateFromTime('2026-12-02T03:00'), '2026-12-02');
+assert.equal(Utils.getFeedingDateFromTime('2027-01-01T01:03'), '2026-12-31');
+assert.equal(Utils.formatFeedingDateTime('2026-12-02T01:03'), '12月2日 01:03');
+assert.equal(Utils.formatFeedingDate('2026-12-31', '2027-01-01'), '2026年12月31日');
+assert.equal(Utils.getMealSlotFromDateTime('2026-12-02T01:22'), 'late_night');
+assert.equal(Utils.getMealSlotFromDateTime('2026-12-02T09:58'), 'breakfast');
 const feedingBackup = Storage.validateAndParseBackup(JSON.stringify({
   version: 4, items: [], logs: [
     { id: 'legacy-time', date: '2026-11-30', category: 'dry', amount: '10g', historicalField: 'keep' },

@@ -132,8 +132,12 @@
     }, options);
   }
 
-  function showFeedDeductionToast(logId, opened) {
-    UI.showToast(opened ? '已记录开封，库存已扣减' : '已记录，库存已扣减', '', '', {
+  function showFeedSavedToast(logId, undoOpeningOnly) {
+    var saved = MP.state.logs.find(function (entry) { return entry.id === logId; });
+    if (!saved) return;
+    var product = Domain.resolveLogProduct(saved);
+    var name = product.name || saved.name || '喂食';
+    UI.showToast('已记录 ' + name + ' ' + (saved.amount || ''), '', 'bottom', {
       label: '撤销',
       onClick: function () {
         if (!Storage.canMutate()) return;
@@ -143,13 +147,18 @@
           UI.showToast('喂食记录已不存在，无法撤销');
           return;
         }
-        if (!Domain.revertConsumedFromLog(log)) {
-          UI.showToast('库存已发生其他变化，无法安全撤销；喂食记录已保留');
+        var hasDeduction = Boolean(log.flavorChange || log.portionChange || Number(log.deductedUnit) > 0 || Number(log.deductedFrac) > 0);
+        if (hasDeduction && !Domain.revertConsumedFromLog(log)) {
+          UI.showToast('库存已发生其他变化，无法安全撤销；喂食记录已保留', '', 'bottom');
+          return;
+        }
+        if (!hasDeduction && undoOpeningOnly && !undoOpeningOnly()) {
+          UI.showToast('库存已发生其他变化，无法安全撤销；喂食记录已保留', '', 'bottom');
           return;
         }
         st.logs = st.logs.filter(function (entry) { return entry.id !== logId; });
         Storage.saveToStorage(false, function (ok) {
-          if (ok) UI.showToast('已撤销喂食记录并恢复库存');
+          if (ok) UI.showToast('已撤销', '', 'bottom');
         });
         UI.renderAll();
       }
@@ -827,6 +836,64 @@
       return st.items.find(function (item) { return item.id === id; });
     }
 
+    function feedLogTime(log) {
+      var value = Utils.normalizeFeedingDateTime(log && log.fedAt || '');
+      return value ? new Date(value).getTime() : NaN;
+    }
+
+    function sameFeedProduct(log, itemId, category, brand, name) {
+      if (!log || MP.getCategoryGroup(log.category) !== 'food' || Domain.getCareType(log)) return false;
+      if (itemId && log.itemId) return itemId === log.itemId;
+      return log.category === category && String(log.brand || '').trim() === brand && String(log.name || '').trim() === name;
+    }
+
+    function feedRiskReasons(data) {
+      var reasons = [];
+      var newTime = feedLogTime({ fedAt: data.fedAt });
+      if (data.fedAt && data.fedAt > Utils.getNowDateTimeStr().replace(' ', 'T')) {
+        reasons.push('喂食时间晚于当前时间');
+      }
+      if (data.editLogId || data.isMedication) return reasons;
+      var previous = st.logs.find(function (log) { return MP.getCategoryGroup(log.category) === 'food' && !Domain.getCareType(log); });
+      if (previous && sameFeedProduct(previous, data.itemId, data.category, data.brand, data.name) &&
+          previous.amount === data.amount && Number.isFinite(newTime)) {
+        var previousTime = feedLogTime(previous);
+        var minutes = Math.abs(newTime - previousTime) / 60000;
+        if (Number.isFinite(previousTime) && minutes <= MP.FEED_DUPLICATE_WINDOW_MINUTES) {
+          reasons.push('与上一条记录的食品、份量相同，且间隔不超过' + MP.FEED_DUPLICATE_WINDOW_MINUTES + '分钟，可能重复记录');
+        }
+      }
+      var item = selectedFeedItem();
+      var probe = {
+        category: data.category, itemId: data.itemId, brand: data.brand, name: data.name, amount: data.amount,
+        productUnit: item?.unit, productUnitWeightGrams: item?.unit_net_weight_g,
+        productFeedUsageUnit: item && UI.feedUsageUnit(item), productFeedUsagePerItem: item?.feedUsagePerItem
+      };
+      var grams = UI.getFeedingAmount(probe).grams;
+      var recent = st.logs.filter(function (log) {
+        return sameFeedProduct(log, data.itemId, data.category, data.brand, data.name) && UI.getFeedingAmount(log).grams !== null;
+      }).slice(0, MP.FEED_RECENT_PORTION_SAMPLE_SIZE);
+      if (grams !== null && recent.length) {
+        var average = recent.reduce(function (sum, log) { return sum + UI.getFeedingAmount(log).grams; }, 0) / recent.length;
+        var limit = average * MP.FEED_RECENT_PORTION_LIMIT_MULTIPLIER;
+        if (grams > limit) reasons.push('单次份量' + Utils.formatQuantity(grams, '克') + '超过最近' + recent.length +
+          '次平均值的' + MP.FEED_RECENT_PORTION_LIMIT_MULTIPLIER + '倍（约' + Utils.formatQuantity(limit, '克') + '）');
+      }
+      var target = Number(st.settings.dailyFeedGrams && st.settings.dailyFeedGrams[data.category]);
+      if (grams !== null && target > 0 && data.date === Utils.getFeedingDate()) {
+        var current = st.logs.reduce(function (sum, log) {
+          if (log.date !== data.date || log.category !== data.category || Domain.getCareType(log)) return sum;
+          var value = UI.getFeedingAmount(log).grams;
+          return sum + (value === null ? 0 : value);
+        }, 0);
+        if (current + grams > target) {
+          reasons.push('保存后当天' + MP.CATEGORIES[data.category].label + '总量将达到' +
+            Utils.formatQuantity(current + grams, '克') + '，超过每日目标' + Utils.formatQuantity(target, '克'));
+        }
+      }
+      return reasons;
+    }
+
     var feedPalatabilityField = document.getElementById('feedFlavorPal');
     feedPalatabilityField.addEventListener('change', function () {
       feedPalatabilityField.dataset.manual = '1';
@@ -1019,9 +1086,34 @@
       refreshFeedPortion();
     });
     document.getElementById('feedActualTime').addEventListener('change', function () {
-      document.getElementById('feedForm').dataset.actualTimeManual = 'true';
+      var form = document.getElementById('feedForm');
+      form.dataset.actualTimeManual = 'true';
+      var editing = Boolean(document.getElementById('feedLogEditId').value);
+      var slot = Utils.getMealSlotFromDateTime(this.value);
+      if (!editing && form.dataset.mealSlotManual !== 'true' && slot &&
+          document.getElementById('feedMealSlot').value !== 'care') {
+        document.getElementById('feedMealSlot').value = slot;
+        UI.syncMedReminderVisibility();
+      } else {
+        UI.syncFeedDate();
+      }
+      UI.syncFeedReminderInterval();
+      refreshFeedPortion();
+    });
+    document.getElementById('feedAttributionChange').addEventListener('click', function () {
+      document.getElementById('feedAttribution').classList.add('is-choosing');
+      document.getElementById('feedAttributionChoices').classList.remove('hidden-view');
+    });
+    document.getElementById('feedAttributionChoices').addEventListener('click', function (ev) {
+      var choice = ev.target.closest('[data-feed-attribution]');
+      if (!choice) return;
+      document.getElementById('feedDateInput').value = choice.dataset.feedAttribution;
+      document.getElementById('feedForm').dataset.dateManual = 'true';
+      this.classList.add('hidden-view');
+      document.getElementById('feedAttribution').classList.remove('is-choosing');
       UI.syncFeedDate();
       UI.syncFeedReminderInterval();
+      UI.syncFeedAutoOpen(selectedFeedItem());
       refreshFeedPortion();
     });
 
@@ -1047,6 +1139,12 @@
     document.getElementById('feedForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
       if (document.getElementById('feedModalBackdrop').classList.contains('hidden-view')) return;
+      if (this.dataset.submitting === 'true' || this.dataset.confirming === 'true') return;
+      var submittingForm = this;
+      function releaseFeedSubmit() {
+        delete submittingForm.dataset.submitting;
+        document.getElementById('saveFeedBtn').disabled = false;
+      }
       var editLogId = document.getElementById('feedLogEditId').value;
       var fDate = document.getElementById('feedDateInput').value || Utils.getTodayStr();
       var fSlot = Utils.normalizeMealSlot(document.getElementById('feedMealSlot').value);
@@ -1110,6 +1208,9 @@
           return;
         }
         if (previous?.deductedUnit || previous?.deductedFrac || previous?.portionChange || previous?.flavorChange) return;
+        if (this.dataset.submitting === 'true') return;
+        this.dataset.submitting = 'true';
+        document.getElementById('saveFeedBtn').disabled = true;
         var nursingLog = { date: fDate, mealSlot: 'care', careType: 'nursing', category: 'med',
           careProjects: projects, careOther: document.querySelector('[data-nursing-project][value="其他"]').checked ? other : '',
           itemId: '', brand: '', name: '', amount: '', note: fNote, reminderDays: remDays, nextDueDate: nextDue };
@@ -1147,6 +1248,31 @@
         document.getElementById('feedMedicationUsageMode').focus();
         return;
       }
+
+      var riskData = { editLogId: editLogId, fedAt: fedAt, date: fDate, itemId: fItemId, category: fCat,
+        brand: fBrand, name: fName, amount: fAmount, isMedication: isMedication };
+      var riskFingerprint = JSON.stringify(riskData);
+      var risks = feedRiskReasons(riskData);
+      if (risks.length && this.dataset.riskConfirmed !== riskFingerprint) {
+        var form = this;
+        form.dataset.confirming = 'true';
+        document.getElementById('saveFeedBtn').disabled = true;
+        function releaseRiskConfirmation() {
+          delete form.dataset.confirming;
+          document.getElementById('saveFeedBtn').disabled = false;
+        }
+        UI.openConfirm('保存前请确认', risks.map(function (reason) { return '• ' + reason; }).join('\n'), '仍然保存', function () {
+          releaseRiskConfirmation();
+          form.dataset.riskConfirmed = riskFingerprint;
+          form.requestSubmit();
+        }, { alternativeLabel: '返回修改', onAlternative: releaseRiskConfirmation,
+          onCancel: releaseRiskConfirmation, confirmTone: 'accent' });
+        return;
+      }
+      delete this.dataset.riskConfirmed;
+      if (this.dataset.submitting === 'true') return;
+      this.dataset.submitting = 'true';
+      document.getElementById('saveFeedBtn').disabled = true;
 
       if (editLogId) {
         var preservesDeduction = false;
@@ -1213,6 +1339,7 @@
       var beforeAutoOpen = null;
       var beforeFlavorOpen = null;
       var didAutoOpen = false;
+      var openingOnlyUndo = null;
 
       var form = document.getElementById('feedForm');
       var manualFlavor = !fItemId && form.dataset.manualProduct === 'true'
@@ -1237,18 +1364,21 @@
         stItem = st.items.find(function (x) { return x.id === fItemId; });
         if (!stItem) {
           UI.showToast('库存批次已不存在，请重新选择');
+          releaseFeedSubmit();
           return;
         }
         if (stItem.flavors) {
           flavor = UI.getFeedFlavor(stItem);
           if (!flavor) {
             UI.showToast('请选择实际喂食的口味');
+            releaseFeedSubmit();
             return;
           }
         }
         var portion = UI.parseFeedPortion(fAmount, stItem, flavor);
         if (isMedication && flavor && !portion.valid && !(deduct && portion.finish)) {
           UI.showToast('请输入有效份量，例如「1' + stItem.unit + '」或「半' + stItem.unit + '」。');
+          releaseFeedSubmit();
           return;
         }
         if (deduct) {
@@ -1256,6 +1386,7 @@
             ? { error: '所选批次是食品。' }
             : Domain.planFeedingPortion(stItem, flavor, portion, { sealedOnly: sealedOnly });
           if (plan.error) {
+            releaseFeedSubmit();
             if (isMedication) {
               UI.openConfirm('本次无法扣减库存', plan.error + ' 可以继续保存' + (isSupplement ? '营养品' : '用药') + '记录。', '仅记录' + (isSupplement ? '营养品' : '用药'), function () {
                 deductionSwitch.checked = false;
@@ -1268,6 +1399,7 @@
           }
           if (plan.rollover && canOpen && !autoOpenRequested) {
             UI.showToast('请先打开开封开关，再扣减库存');
+            releaseFeedSubmit();
             return;
           }
           if (plan.rollover) {
@@ -1283,12 +1415,13 @@
             didAutoOpen = Domain.openFlavor(stItem, flavor, fDate);
             if (!didAutoOpen) {
               UI.showToast('无法记录开封，请先检查库存状态');
+              releaseFeedSubmit();
               return;
             }
           }
           if (flavor) {
             flavorChange = Domain.feedFlavor(stItem, flavor, portion.fraction, portion.finish, fDate, false, sealedOnly, plan);
-            if (!flavorChange) return;
+            if (!flavorChange) { releaseFeedSubmit(); return; }
             if (beforeFlavorOpen) flavorChange.before = beforeFlavorOpen;
           } else if (!plan.after && !plan.rollover) {
             pendingFinishPlan = { item: stItem, plan: plan, amount: fAmount, date: fDate };
@@ -1305,13 +1438,39 @@
         } else if (autoOpenRequested) {
           if (isRollover) {
             UI.showToast('请先开启库存扣减，用完旧余量后才能开新件');
+            releaseFeedSubmit();
             return;
           }
+          var historyIdsBeforeOpen = new Set(st.stockHistory.map(function (entry) { return entry.id; }));
+          var itemOpenBefore = { isOpened: stItem.isOpened, openedDate: stItem.openedDate,
+            openRemainFraction: stItem.openRemainFraction, portionRevision: stItem.portionRevision };
+          var flavorOpenBefore = flavor ? { openedDate: flavor.openedDate, openRemainFraction: flavor.openRemainFraction,
+            revision: flavor.revision } : null;
           didAutoOpen = flavor ? Domain.openFlavor(stItem, flavor, fDate) : recordItemOpened(stItem, fDate);
           if (!didAutoOpen) {
             UI.showToast('无法记录开封，请先检查库存状态');
+            releaseFeedSubmit();
             return;
           }
+          openingOnlyUndo = function () {
+            var current = st.items.find(function (item) { return item.id === stItem.id; });
+            if (!current) return false;
+            current.isOpened = itemOpenBefore.isOpened;
+            current.openedDate = itemOpenBefore.openedDate;
+            current.openRemainFraction = itemOpenBefore.openRemainFraction;
+            current.portionRevision = itemOpenBefore.portionRevision;
+            if (flavorOpenBefore) {
+              var currentFlavor = current.flavors && current.flavors.find(function (entry) { return entry.id === flavor.id; });
+              if (!currentFlavor) return false;
+              currentFlavor.openedDate = flavorOpenBefore.openedDate;
+              currentFlavor.openRemainFraction = flavorOpenBefore.openRemainFraction;
+              currentFlavor.revision = flavorOpenBefore.revision;
+            }
+            st.stockHistory = st.stockHistory.filter(function (entry) {
+              return historyIdsBeforeOpen.has(entry.id) || entry.itemId !== current.id;
+            });
+            return true;
+          };
         }
       }
 
@@ -1346,8 +1505,7 @@
       Storage.saveToStorage(false, function (ok) {
         if (!ok) return;
         if (pendingFinishPlan && savedFeedLog.portionChange) return;
-        if (actualDeductedUnit > 0 || actualDeductedFrac > 0) showFeedDeductionToast(savedFeedLog.id, didAutoOpen);
-        else UI.showToast(nextDue ? ('已记录用药，将于 ' + nextDue + ' 提醒下次护理') : ('已记入 ' + fDate + ' 每日记录' + splitToastSuffix));
+        showFeedSavedToast(savedFeedLog.id, openingOnlyUndo);
       });
       closeSavedFeed();
       UI.renderAll();
@@ -1366,7 +1524,7 @@
           savedFeedLog.deductedFrac = finishChange.fraction;
           savedFeedLog.portionChange = finishChange;
           savedFeedLog.consumeHistoryId = finishChange.units > 0 ? st.stockHistory[0].id : undefined;
-          Storage.saveToStorage(false, function (ok) { if (ok) showFeedDeductionToast(savedFeedLog.id, didAutoOpen); });
+          Storage.saveToStorage(false, function (ok) { if (ok) showFeedSavedToast(savedFeedLog.id, openingOnlyUndo); });
           UI.renderAll();
         }, { alternativeLabel: '暂不' });
       }

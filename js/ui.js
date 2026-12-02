@@ -15,6 +15,10 @@
     el.innerHTML = Utils.iconLabel(icon, msg);
     el.classList.toggle('toast-box--action', Boolean(action));
     if (action) {
+      var copy = document.createElement('span');
+      copy.className = 'toast-box__copy';
+      while (el.firstChild) copy.appendChild(el.firstChild);
+      el.appendChild(copy);
       var button = document.createElement('button');
       button.type = 'button';
       button.textContent = action.label;
@@ -421,20 +425,40 @@
     var editing = Boolean(document.getElementById('feedLogEditId').value);
     input.disabled = care;
     document.getElementById('feedActualTimeField').classList.toggle('hidden-view', care);
+    document.getElementById('feedCareDateField').classList.toggle('hidden-view', !care);
     document.getElementById('feedDateLabel').textContent = care ? '日期' : '归属日期';
+    var actual = Utils.normalizeFeedingDateTime(input.value);
+    var naturalDate = actual ? actual.slice(0, 10) : '';
+    var previousNaturalDate = form.dataset.lastActualDate || '';
+    if (!care && actual && previousNaturalDate && naturalDate !== previousNaturalDate) {
+      form.dataset.dateManual = 'false';
+      dateInput.value = Utils.getFeedingDateFromTime(input.value);
+    }
     if (!editing && form.dataset.dateManual !== 'true') {
       dateInput.value = care ? form.dataset.careDate :
         Utils.getFeedingDateFromTime(input.value) || form.dataset.defaultFeedingDate;
     }
-    var actual = Utils.normalizeFeedingDateTime(input.value);
-    var hint = !actual ? '补记可留空；不会用录入时间推测实际喂食时间。' :
-      '实际喂食时间用于排序，归属日期用于每日统计。';
-    if (actual && dateInput.value === Utils.shiftDaysFromDate(actual.slice(0, 10), -1)) {
-      var attributionMonth = Number(dateInput.value.slice(5, 7));
-      var attributionDay = Number(dateInput.value.slice(8, 10));
-      hint = '计入' + attributionMonth + '月' + attributionDay + '日（次日 ' + actual.slice(11, 16) + '）';
+    if (actual) form.dataset.lastActualDate = naturalDate;
+    document.getElementById('feedActualTimeDisplay').textContent = actual ? Utils.formatFeedingDateTime(actual) : '未填写';
+    var previousDate = actual ? Utils.shiftDaysFromDate(naturalDate, -1) : '';
+    var inconsistent = Boolean(actual && dateInput.value !== naturalDate && dateInput.value !== previousDate);
+    var early = Boolean(actual && Number(actual.slice(11, 13)) < MP.FEEDING_DAY_START_HOUR);
+    var missingLegacy = editing && !actual;
+    var showAttribution = !care && (missingLegacy || inconsistent || early || (actual && dateInput.value !== naturalDate));
+    var attribution = document.getElementById('feedAttribution');
+    attribution.classList.remove('is-choosing');
+    document.getElementById('feedAttributionChoices').classList.add('hidden-view');
+    attribution.classList.toggle('hidden-view', !showAttribution);
+    document.getElementById('feedDateHint').textContent = inconsistent || missingLegacy
+      ? (missingLegacy ? '计入' + Utils.formatFeedingDate(dateInput.value) + ' · 未填写喂食时间' : '日期不一致，请核对')
+      : '计入' + Utils.formatFeedingDate(dateInput.value);
+    document.getElementById('feedAttributionChange').classList.toggle('hidden-view', missingLegacy || inconsistent || !actual);
+    if (actual) {
+      document.getElementById('feedAttributionChoices').innerHTML = [previousDate, naturalDate].map(function (date) {
+        return '<button type="button" data-feed-attribution="' + date + '" aria-pressed="' + String(dateInput.value === date) + '"><span>' +
+          Utils.formatFeedingDate(date, naturalDate) + '</span></button>';
+      }).join('');
     }
-    document.getElementById('feedDateHint').textContent = hint;
     UI.syncAllDateDisplays();
   };
 
@@ -862,12 +886,16 @@
         usedText = dose + '（约' + Utils.formatNumber(plan.used, 3) + unit + '）';
       }
       var before = (flavor || target).quantity - 1 + (Number((flavor || target).openRemainFraction) || 1);
+      var gramUsed = weight > 0 ? Utils.formatNumber(Math.round(plan.used * weight)) + 'g' : '';
+      var gramBefore = weight > 0 ? Utils.formatNumber(Math.round(before * weight)) + 'g' : '';
+      var gramAfter = weight > 0 ? Utils.formatNumber(Math.round(Math.max(0, before - plan.used) * weight)) + 'g' : '';
       message = stickPortions && plan.sealedUnits > 1 ? '将从' + prefix + '在库扣 ' + usedText +
         '（余 ' + Utils.formatNumber(before, 3) + ' ' + unit + ' → ' + Utils.formatNumber(before - plan.used, 3) + ' ' + unit + '）'
-        : opening ? '将从新开封的这份扣 ' + usedText
+        : opening ? (gramUsed ? '将从新开封的这份扣减' + gramUsed : '将从新开封的这份扣 ' + usedText)
+        : opened && gramUsed ? '将从' + prefix + '开封余量扣减' + gramUsed + '（余约' + gramBefore + ' → ' + gramAfter + '）'
         : opened ? '将从' + prefix + '开封余量扣 ' + usedText + '（余 ' + Utils.formatNumber(before, 3) + ' ' + unit +
           ' → ' + Utils.formatNumber(before - plan.used, 3) + ' ' + unit + '）'
-        : '将从' + prefix + '在库扣 ' + usedText;
+        : gramUsed ? '将从' + prefix + '在库扣减' + gramUsed : '将从' + prefix + '在库扣 ' + usedText;
     }
     info.textContent = message;
     careHelp.textContent = message;
@@ -1234,7 +1262,7 @@
     if (needsNext && box.dataset.rollover !== 'true') toggle.checked = true;
     box.dataset.rollover = String(needsNext);
     var plan = needsNext ? Domain.planFeedingPortion(item, flavor, portion) : null;
-    link.textContent = item?.unit ? '换新' + item.unit + '了？记录开封' : '换新的了？记录开封';
+    link.textContent = (item?.unit ? '换新' + item.unit + '了？记录开封' : '换新的了？记录开封') + ' ›';
     link.classList.toggle('hidden-view', !opened || needsNext);
     box.classList.toggle('hidden-view', !eligible || (opened && !needsNext));
     toggle.disabled = Boolean(plan?.error);
@@ -1277,11 +1305,26 @@
     manualFeedDrafts = Object.create(null);
     careAmountErrors = Object.create(null);
     var feedForm = document.getElementById('feedForm');
-    feedForm.dataset.dateManual = String(Boolean(customDate));
+    delete feedForm.dataset.submitting;
+    delete feedForm.dataset.confirming;
+    delete feedForm.dataset.riskConfirmed;
+    document.getElementById('saveFeedBtn').disabled = false;
+    var today = Utils.getLocalTodayStr();
+    var defaultFeedingDate = Utils.getFeedingDate();
+    var historical = Boolean(customDate && customDate !== today && customDate !== defaultFeedingDate);
+    feedForm.dataset.dateManual = String(historical);
     feedForm.dataset.actualTimeManual = 'false';
     feedForm.dataset.careDate = customDate || Utils.getTodayStr();
-    feedForm.dataset.defaultFeedingDate = Utils.getFeedingDate();
-    document.getElementById('feedActualTime').value = customDate ? '' : Utils.getNowDateTimeStr().replace(' ', 'T');
+    feedForm.dataset.defaultFeedingDate = defaultFeedingDate;
+    var nowTime = Utils.getNowDateTimeStr().replace(' ', 'T');
+    if (historical) {
+      var clock = nowTime.slice(11);
+      var actualDate = Number(clock.slice(0, 2)) < MP.FEEDING_DAY_START_HOUR
+        ? Utils.shiftDaysFromDate(customDate, 1) : customDate;
+      nowTime = actualDate + 'T' + clock;
+    }
+    document.getElementById('feedActualTime').value = nowTime;
+    feedForm.dataset.lastActualDate = nowTime.slice(0, 10);
     delete feedForm.dataset.nursingReminderManual;
     delete feedForm.dataset.feedNoteOpen;
     feedForm.dataset.productEntry = String(Boolean(productEntry));
@@ -1308,7 +1351,7 @@
     delete document.getElementById('feedFlavorPal').dataset.manual;
     UI.syncFeedFlavor(null);
     syncPortionChips(null);
-    var dateToUse = customDate || Utils.getFeedingDate();
+    var dateToUse = historical ? customDate : Utils.getFeedingDateFromTime(nowTime);
     document.getElementById('feedDateInput').value = dateToUse;
     selectMealSlot(Utils.getCurrentMealSlot());
     document.getElementById('feedDeductStock').checked = false;
@@ -1388,9 +1431,14 @@
     manualFeedDrafts = Object.create(null);
     careAmountErrors = Object.create(null);
     var feedForm = document.getElementById('feedForm');
+    delete feedForm.dataset.submitting;
+    delete feedForm.dataset.confirming;
+    delete feedForm.dataset.riskConfirmed;
+    document.getElementById('saveFeedBtn').disabled = false;
     feedForm.dataset.dateManual = 'true';
     feedForm.dataset.actualTimeManual = 'true';
     document.getElementById('feedActualTime').value = Utils.normalizeFeedingDateTime(lg.fedAt);
+    feedForm.dataset.lastActualDate = Utils.normalizeFeedingDateTime(lg.fedAt).slice(0, 10);
     feedForm.dataset.nursingReminderManual = 'true';
     delete feedForm.dataset.feedNoteOpen;
     delete feedForm.dataset.productEntry;
@@ -1398,7 +1446,7 @@
     feedForm.dataset.manualProduct = String(!lg.itemId);
     feedForm.dataset.unstocked = String(lg.unstocked === true && !lg.itemId);
     document.getElementById('feedManualFlavor').value = !lg.flavorId ? lg.flavorName || '' : '';
-    document.getElementById('feedModalTitle').innerHTML = Utils.iconLabel('pencil', '编辑每日记录', 20);
+    document.getElementById('feedModalTitle').innerHTML = Utils.iconLabel('pencil', '编辑喂食记录', 20);
     document.getElementById('feedLogEditId').value = lg.id;
     document.getElementById('feedForm').dataset.careType = Domain.getCareType(lg) === 'nursing' ? 'nursing' :
       lg.category === 'supp' ? 'supplement' : 'medication';

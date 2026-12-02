@@ -130,6 +130,20 @@
       ? Utils.shiftDaysFromDate(time.slice(0, 10), -1) : time.slice(0, 10);
   };
 
+  Utils.formatFeedingDate = function (value, referenceDate) {
+    var date = Utils.normalizeDateStr(value);
+    if (!date) return '';
+    var reference = Utils.normalizeDateStr(referenceDate) || Utils.getLocalTodayStr();
+    var prefix = date.slice(0, 4) === reference.slice(0, 4) ? '' : Number(date.slice(0, 4)) + '年';
+    return prefix + Number(date.slice(5, 7)) + '月' + Number(date.slice(8, 10)) + '日';
+  };
+
+  Utils.formatFeedingDateTime = function (value) {
+    var time = Utils.normalizeFeedingDateTime(value);
+    if (!time) return '未填写';
+    return Utils.formatFeedingDate(time.slice(0, 10)) + ' ' + time.slice(11, 16);
+  };
+
   // Strict local date parser anchored at 12:00:00 noon to avoid DST 23h/25h rounding drift
   // Also rejects impossible calendar dates like "2026-02-31" instead of rolling into March!
   Utils.parseLocalDate = function (str) {
@@ -299,13 +313,21 @@
     });
   };
 
-  Utils.getCurrentMealSlot = function () {
-    var hr = new Date().getHours();
+  function mealSlotFromHour(hr) {
     if (hr < 5 || hr >= 21) return 'late_night';
     if (hr < 10) return 'breakfast';
     if (hr < 15) return 'lunch';
     if (hr < 21) return 'dinner';
     return 'late_night';
+  }
+
+  Utils.getCurrentMealSlot = function () {
+    return mealSlotFromHour(new Date().getHours());
+  };
+
+  Utils.getMealSlotFromDateTime = function (value) {
+    var time = Utils.normalizeFeedingDateTime(value);
+    return time ? mealSlotFromHour(Number(time.slice(11, 13))) : '';
   };
 
   Utils.formatNumber = function (value, digits) {

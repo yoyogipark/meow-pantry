@@ -13,8 +13,8 @@
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
-  <link rel="stylesheet" href="./css/tokens.css?v=402">
-  <link rel="stylesheet" href="./css/styles.css?v=402">
+  <link rel="stylesheet" href="./css/tokens.css?v=407">
+  <link rel="stylesheet" href="./css/styles.css?v=407">
 </head>
 <body>
   <svg class="icon-definitions" width="0" height="0" aria-hidden="true">
@@ -1049,10 +1049,18 @@
         <input type="hidden" id="feedItemId">
 
         <div class="feed-form-fields">
-        <div class="grid-safe feed-date-meal-row" style="display:grid;grid-template-columns:1.15fr 1fr;gap:8px;">
-          <div>
+        <div class="grid-safe feed-date-meal-row">
+          <div id="feedCareDateField">
             <label id="feedDateLabel" for="feedDateInput">归属日期</label>
             <div class="ios-date-wrap"><span id="feedDateInputText" class="ios-date-display">选择日期</span><svg class="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#stock-calendar-icon"></use></svg><input id="feedDateInput" type="date" required></div>
+          </div>
+          <div id="feedActualTimeField">
+            <label for="feedActualTime">喂食时间</label>
+            <div class="feed-datetime-wrap ios-input">
+              <span id="feedActualTimeDisplay">未填写</span>
+              <svg class="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#stock-calendar-icon"></use></svg>
+              <input id="feedActualTime" type="datetime-local" step="60" aria-describedby="feedDateHint">
+            </div>
           </div>
           <div>
             <span id="feedMealSlotLabel" class="feed-meal-label">餐次时段</span>
@@ -1067,10 +1075,12 @@
           </div>
         </div>
 
-        <div id="feedActualTimeField">
-          <label for="feedActualTime">实际喂食时间</label>
-          <input id="feedActualTime" class="ios-input" type="datetime-local" step="60" aria-describedby="feedDateHint">
-          <p id="feedDateHint" class="daily-support" aria-live="polite"></p>
+        <div id="feedAttribution" class="feed-attribution hidden-view">
+          <div id="feedAttributionSummary">
+            <span id="feedDateHint" aria-live="polite"></span>
+            <button id="feedAttributionChange" type="button">更改 <span aria-hidden="true">›</span></button>
+          </div>
+          <div id="feedAttributionChoices" class="hidden-view" role="group" aria-label="归属日期"></div>
         </div>
 
         <div id="feedCareTypeGroup" class="feed-care-segments hidden-view" role="group" aria-label="用药、营养品或护理">
@@ -1384,18 +1394,18 @@
   </div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=402"></script>
-  <script src="./js/constants.js?v=402"></script>
-  <script src="./js/utils.js?v=402"></script>
-  <script src="./js/forecast.js?v=402"></script>
-  <script src="./js/domain.js?v=402"></script>
-  <script src="./js/storage.js?v=402"></script>
-  <script src="./js/stats.js?v=402"></script>
-  <script src="./js/modal.js?v=402"></script>
-  <script src="./js/ui.js?v=402"></script>
-  <script src="./js/ui-pantry.js?v=402"></script>
-  <script src="./js/ui-daily.js?v=402"></script>
-  <script src="./js/ui-settings.js?v=402"></script>
-  <script src="./js/app.js?v=402"></script>
+  <script src="./js/covers.js?v=407"></script>
+  <script src="./js/constants.js?v=407"></script>
+  <script src="./js/utils.js?v=407"></script>
+  <script src="./js/forecast.js?v=407"></script>
+  <script src="./js/domain.js?v=407"></script>
+  <script src="./js/storage.js?v=407"></script>
+  <script src="./js/stats.js?v=407"></script>
+  <script src="./js/modal.js?v=407"></script>
+  <script src="./js/ui.js?v=407"></script>
+  <script src="./js/ui-pantry.js?v=407"></script>
+  <script src="./js/ui-daily.js?v=407"></script>
+  <script src="./js/ui-settings.js?v=407"></script>
+  <script src="./js/app.js?v=407"></script>
 </body>
 </html>

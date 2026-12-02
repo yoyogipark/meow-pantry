@@ -98,6 +98,9 @@ async function run() {
     if (el('feedDeductStock').checked !== (options.deduct !== false)) el('feedDeductStock').click();
     let preview = el('feedSplitAutoInfo').textContent;
     el('feedForm').requestSubmit();
+    if (!el('confirmModalBackdrop').classList.contains('hidden-view') && el('confirmTitle').textContent === '保存前请确认') {
+      el('confirmOkBtn').click();
+    }
     return preview;
   }
   function undo(log) {
@@ -194,7 +197,7 @@ async function run() {
   await settle();
   await persisted(s => assert.ok(Math.abs(s.items[0].openRemainFraction * 50 - 4) < 1e-10));
   pass(10);
-  assert.match(feed(item, '4g'), /开封余量扣 0\.08 杯.*→ 0 杯/);
+  assert.match(feed(item, '4g'), /开封余量扣减4g.*→ 0g/);
   assert.equal(item.quantity, 1);
   assert.match(el('confirmTitle').textContent, /这杯已用完，是否核销/);
   el('confirmOkBtn').click();
@@ -269,7 +272,7 @@ async function run() {
   ui.openFeedModal(automaticBatch.id, today);
   assert.equal(el('feedDeductStock').checked, true);
   set('feedAmountInput', '25g');
-  assert.equal(el('feedSplitAutoInfo').textContent, '将从新开封的这份扣 0.25 杯');
+  assert.equal(el('feedSplitAutoInfo').textContent, '将从新开封的这份扣减25g');
   el('feedDeductStock').click();
   assert.equal(el('feedSplitAutoInfo').textContent, '仅记录喂食，库存和开封余量保持原样');
   el('feedAmountInput').dispatchEvent(new w.Event('change', { bubbles: true }));
@@ -300,7 +303,7 @@ async function run() {
   el('feedForm').requestSubmit();
   await settle();
   assert.equal(automaticBatch.openRemainFraction, 0.75);
-  assert.match(el('toastEl').textContent, /已记录开封，库存已扣减.*撤销/);
+  assert.match(el('toastEl').textContent, /已记录 auto-deduction 25g.*撤销/);
   el('toastEl').querySelector('button').click();
   await settle();
   assert.equal(state.logs.length, 0);
@@ -325,12 +328,12 @@ async function run() {
   assert.equal(el('feedAutoOpen').checked, true);
   set('feedAmountInput', '半杯');
   el('feedDeductStock').click();
-  assert.equal(el('feedSplitAutoInfo').textContent, '将从新开封的这份扣 0.5 杯');
+  assert.equal(el('feedSplitAutoInfo').textContent, '将从新开封的这份扣减25g');
   el('feedForm').requestSubmit();
   await settle();
   assert.equal(openingMix.flavors[0].openedDate, yesterday);
   assert.equal(openingMix.flavors[0].openRemainFraction, 0.5);
-  assert.match(el('toastEl').textContent, /已记录开封，库存已扣减.*撤销/);
+  assert.match(el('toastEl').textContent, /已记录.*撤销/);
   el('toastEl').querySelector('button').click();
   await settle();
   assert.equal(openingMix.flavors[0].openedDate, '');
@@ -355,7 +358,7 @@ async function run() {
   ui.openFeedModal(alreadyOpen.id, today);
   assert.ok(!el('feedReopenLink').classList.contains('hidden-view'));
   assert.ok(el('feedAutoOpenBox').classList.contains('hidden-view'));
-  assert.equal(el('feedReopenLink').textContent, '换新杯了？记录开封');
+  assert.equal(el('feedReopenLink').textContent, '换新杯了？记录开封 ›');
   el('feedReopenLink').click();
   assert.match(el('toastEl').textContent, /请填写超过当前开封余量/);
   set('feedAmountInput', '半杯');
@@ -447,7 +450,7 @@ async function run() {
     const opened = make('unit-' + unit, 2, unit, { isOpened: true, openedDate: yesterday, openRemainFraction: 0.5 });
     reset(opened);
     ui.openFeedModal(opened.id, today);
-    assert.equal(el('feedReopenLink').textContent, '换新' + unit + '了？记录开封');
+    assert.equal(el('feedReopenLink').textContent, '换新' + unit + '了？记录开封 ›');
     assert.ok(!el('feedReopenLink').classList.contains('hidden-view'));
     assert.ok(el('feedAutoOpenBox').classList.contains('hidden-view'));
   }
@@ -1213,6 +1216,8 @@ async function run() {
   ui.openFeedModal(freezePowder.id, today);
   set('feedAmountInput', '5勺');
   el('feedForm').requestSubmit();
+  assert.match(el('confirmMessage').textContent, /超过每日目标/);
+  el('confirmOkBtn').click();
   await settle();
   assert.equal(byId(freezePowder.id).openRemainFraction, 0.75);
   el('toastEl').querySelector('button').click();
@@ -1333,7 +1338,7 @@ async function run() {
   ui.openFeedModal(undoMix.id, today);
   set('feedFlavorSelect', 'chicken');
   set('feedAmountInput', '半杯');
-  assert.equal(el('feedSplitAutoInfo').textContent, '将从【鸡】开封余量扣 0.5 杯（余 0.75 杯 → 0.25 杯）');
+  assert.equal(el('feedSplitAutoInfo').textContent, '将从【鸡】开封余量扣减25g（余约38g → 13g）');
   el('feedForm').requestSubmit();
   await settle();
   assert.equal(undoMix.flavors[0].openRemainFraction, 0.25);
@@ -1350,7 +1355,7 @@ async function run() {
   el('confirmOkBtn').click();
   await settle();
   assert.equal(finishedBatch.quantity, 0);
-  assert.match(el('toastEl').textContent, /已记录，库存已扣减.*撤销/);
+  assert.match(el('toastEl').textContent, /已记录.*撤销/);
   el('toastEl').querySelector('button').click();
   await settle();
   assert.equal(finishedBatch.quantity, 1);
@@ -2105,6 +2110,7 @@ async function run() {
     el('feedForm').requestSubmit();
     assert.ok(!el('confirmModalBackdrop').classList.contains('hidden-view'));
     el('confirmOkBtn').click();
+    if (!el('confirmModalBackdrop').classList.contains('hidden-view')) el('confirmOkBtn').click();
     assert.ok(el('pantryDetailBackdrop').classList.contains('hidden-view'));
     const updatedRow = el('pantryList').querySelector('.compact-stock-card');
     feedOutcomes.push({ quantity: item.quantity, used: item.eatenCount, amount: state.logs[0].amount,
@@ -2812,6 +2818,7 @@ async function run() {
   set('feedAmountInput', '50g');
   if (el('feedDeductStock').checked) el('feedDeductStock').click();
   el('feedForm').requestSubmit();
+  await settle();
   assert.equal(state.logs.length, 1);
   assert.equal(state.logs[0].itemId, grassland.id);
 
@@ -3775,14 +3782,14 @@ async function run() {
   el('dailyWeekDays').querySelector('[data-daily-date="' + today + '"]').click();
   assert.equal(el('recentSevenDaysList'), null);
   assert.equal(el('dailyModeSwitch'), null);
-  assert.deepEqual(Array.from(el('dailyTotals').querySelectorAll('[data-consumed-grams]'), node => node.textContent), ['41', '21', '0克', '100克']);
-  assert.equal(el('dailyTotals').querySelector('.daily-total-values').textContent, '41/30克· 超11克');
+  assert.deepEqual(Array.from(el('dailyTotals').querySelectorAll('[data-consumed-grams]'), node => node.textContent), ['41', '21', '0', '100']);
+  assert.equal(el('dailyTotals').querySelector('.daily-total-values').textContent, '41克/30克· 超11克');
   assert.equal(el('dailyTotals').querySelector('.daily-total-track .is-over').style.width, '100%');
   state.selectedLogDate = '2025-01-02';
   state.dailyDateSelected = true;
   ui.renderDailyView();
-  assert.equal(el('dailyTotals').querySelector('.daily-heading .daily-support'), null,
-    'a historical date without a saved target omits the unsupported target note');
+  assert.equal(el('dailyTotals').querySelector('.daily-heading .daily-support').textContent, '2025年1月2日',
+    'a historical total shows its date without target evaluation');
   assert.equal(el('dailyTotals').querySelector('.daily-total-track'), null,
     'a historical date without a saved target omits progress bars');
   assert.match(el('dailyTotals').textContent, /15克/, 'historical totals remain visible');
@@ -3826,7 +3833,7 @@ async function run() {
   w.scrollTo = (...args) => scrolled.push(args);
   el('dailyHistoryList').querySelector('[data-daily-history-date="2025-01-02"]').click();
   assert.equal(state.selectedLogDate, '2025-01-02');
-  assert.match(el('dailyWeekTitle').textContent, /2024年12月–2025年1月/);
+  assert.match(el('dailyWeekTitle').textContent, /2024\/12\/27–2025\/1\/2/);
   el('jumpToAllDatesBtn').click();
   assert.equal(el('dailyHistoryList').querySelectorAll('[data-daily-history-date]').length, 26);
   assert.deepEqual(scrolled.at(-1), [0, 240]);
@@ -3848,7 +3855,7 @@ async function run() {
   state.selectedLogDate = today;
   ui.renderDailyView();
   assert.match(el('dailyTotals').textContent, /设置每日喂食量，查看每日对比/);
-  assert.equal(el('dailyTotals').querySelector('[data-consumed-grams]').textContent, '41克',
+  assert.equal(el('dailyTotals').querySelector('[data-consumed-grams]').textContent, '41',
     'totals remain available without a configured target');
   console.log('Daily week, portions, care and history navigation pass');
 
@@ -3960,7 +3967,7 @@ async function run() {
       ui.renderAll();
       el('dailyQuickFeedBox').querySelector('[data-quick-feed-item="midnight-food"]').click();
       assert.equal(el('feedDateInput').value, '2026-11-30', 'quick feed uses the same attribution as manual entry');
-      assert.equal(el('feedDateHint').textContent, '计入11月30日（次日 00:17）');
+      assert.equal(el('feedDateHint').textContent, '计入11月30日');
       set('feedAmountInput', '10g');
       assert.equal(el('feedDeductStock').checked, true, 'immediate after-midnight entry still deducts once');
       el('feedForm').requestSubmit();
@@ -3976,25 +3983,25 @@ async function run() {
       ui.openEditFeedModal(midnightLog.id);
       set('feedDateInput', '2026-11-29');
       set('feedActualTime', '2026-11-30T23:40');
-      assert.equal(el('feedDateInput').value, '2026-11-29', 'explicit attribution wins over actual time');
+      assert.equal(el('feedDateInput').value, '2026-11-30', 'changing the feeding date recalculates attribution');
       el('feedForm').requestSubmit();
       await settle();
       ui.openEditFeedModal(midnightLog.id);
-      set('feedActualTime', '2026-12-01T01:20');
-      assert.equal(el('feedDateInput').value, '2026-11-29', 'editing actual time never changes existing attribution');
+      set('feedActualTime', '2026-12-01T00:10');
+      assert.equal(el('feedDateInput').value, '2026-11-30', 'changing the feeding date applies the 03:00 boundary');
       el('feedForm').requestSubmit();
       await settle();
-      assert.equal(midnightLog.date, '2026-11-29');
+      assert.equal(midnightLog.date, '2026-11-30');
       assert.equal(JSON.stringify([state.items, state.stockHistory]), stockAfterFeed, 'date/time edits do not repeat or undo deductions');
       await persisted(s => {
-        assert.equal(s.logs[0].date, '2026-11-29');
-        assert.equal(s.logs[0].fedAt, '2026-12-01T01:20');
+        assert.equal(s.logs[0].date, '2026-11-30');
+        assert.equal(s.logs[0].fedAt, '2026-12-01T00:10');
         assert.equal(JSON.stringify([s.items, s.stockHistory]), stockAfterFeed);
       });
       const actualTimeBackup = backup();
       assert.ok((await restore(actualTimeBackup, false)).ok);
-      assert.equal(state.logs[0].fedAt, '2026-12-01T01:20');
-      assert.equal(state.logs[0].date, '2026-11-29');
+      assert.equal(state.logs[0].fedAt, '2026-12-01T00:10');
+      assert.equal(state.logs[0].date, '2026-11-30');
       assert.ok((await restore(actualTimeBackup, true)).ok);
       assert.equal(state.logs.length, 1, 'merging actual-time backup does not duplicate feeding or deduction');
       assert.equal(JSON.stringify([state.items, state.stockHistory]), stockAfterFeed);
@@ -4003,16 +4010,16 @@ async function run() {
       storage.triggerFileDownload = (_name, text) => { feedingCsv = text; return true; };
       try { assert.equal(storage.exportLogsCsv(), true); } finally { storage.triggerFileDownload = originalDownload; }
       assert.match(feedingCsv, /归属日期.*实际喂食时间/);
-      assert.match(feedingCsv, /2026-11-29/);
-      assert.match(feedingCsv, /2026-12-01 01:20/);
+      assert.match(feedingCsv, /2026-11-30/);
+      assert.match(feedingCsv, /2026-12-01 00:10/);
 
       ui.openFeedModal(midnightFood.id, '2026-11-28');
-      assert.equal(el('feedActualTime').value, '', 'historical entry does not fabricate actual time');
+      assert.equal(el('feedActualTime').value, '2026-11-29T00:17', 'historical early-morning entry uses the following natural date');
       set('feedActualTime', '2026-12-01T00:17');
-      assert.equal(el('feedDateInput').value, '2026-11-28', 'explicit historical attribution is retained');
+      assert.equal(el('feedDateInput').value, '2026-11-30', 'changing a historical entry feeding date recalculates attribution');
       ui.closeFeedModal();
       ui.openFeedModal(midnightFood.id, utils.getLocalTodayStr());
-      assert.equal(el('feedActualTime').value, '', 'same-day backfills also require an explicit actual time');
+      assert.equal(el('feedActualTime').value, '2026-12-01T00:17', 'automatically selected today uses ordinary-entry defaults');
       ui.closeFeedModal();
       ui.openFeedModal(midnightFood.id);
       set('feedDateInput', '2026-11-28');
@@ -4021,7 +4028,7 @@ async function run() {
       el('dailyWeekDays').querySelector('[data-daily-date="2026-11-30"]').click();
       el('openQuickFeedBtn').click();
       assert.equal(el('feedDateInput').value, '2026-11-30', 'calendar-selected attribution wins');
-      assert.equal(el('feedActualTime').value, '');
+      assert.equal(el('feedActualTime').value, '2026-12-01T00:17', 'the automatically selected default attribution uses ordinary-entry time');
       el('feedMealChoices').querySelector('[data-meal-slot="care"]').click();
       assert.equal(el('feedActualTime').disabled, true, 'care does not acquire feeding-time semantics');
       assert.equal(el('feedDateInput').value, '2026-11-30');
@@ -4061,7 +4068,7 @@ async function run() {
       assert.deepEqual(detailNames(w), actualOrder, 'actual order survives backup restore');
       assert.deepEqual(json(state.logs).slice().reverse(), JSON.parse(rawLogs), 'rendering does not modify actual-time data');
       const totals = Array.from(el('dailyTotals').querySelectorAll('[data-consumed-grams]'), node => node.textContent);
-      assert.deepEqual(totals, ['68克', '12克', '2克']);
+      assert.deepEqual(totals, ['68', '12', '2']);
       assert.equal(el('dailyTotals').querySelector('.daily-total-over'), null, 'historical detail never compares against the current target');
       const analysis = w.MeowPantry.Stats.computeOverviewMetrics(state.items, [
         ...state.logs,
@@ -4180,8 +4187,8 @@ async function run() {
   ui.renderAll();
   assert.equal(el('dailyMedReminders').querySelectorAll('.med-reminder-card').length, 1);
   assert.ok(!el('dailyMedReminders').querySelector('details').open);
-  assert.equal(el('dailyMedReminders').querySelector('summary .med-reminder-copy p').textContent, '外驱 7天后');
-  assert.match(el('dailyMedReminders').textContent, /大宠爱 外驱还有 7 天/);
+  assert.equal(el('dailyMedReminders').querySelector('summary .med-reminder-copy p').textContent, '另1项');
+  assert.match(el('dailyMedReminders').textContent, /大宠爱 外驱7天后/);
   assert.ok(el('dailyMedReminders').querySelector('[data-reminder-tone="warning"]'));
   assert.ok(el('pantryOverdueMedReminder').classList.contains('hidden-view'));
   assert.ok(!el('dailyMedReminderDot').classList.contains('hidden-view'));
@@ -4232,7 +4239,7 @@ async function run() {
   ];
   ui.renderMedReminderBanner();
   assert.equal(el('dailyMedReminders').querySelector('summary .med-reminder-copy strong').textContent, '2 项护理提醒');
-  assert.equal(el('dailyMedReminders').querySelector('summary .med-reminder-copy p').textContent, '梳毛 3天后 · 刷牙 4天后');
+  assert.equal(el('dailyMedReminders').querySelector('summary .med-reminder-copy p').textContent, '另2项');
   assert.deepEqual(Array.from(el('dailyMedReminders').querySelectorAll('.med-reminder-list .med-reminder-icon use'),
     use => use.getAttribute('href')), ['#nursing-comb', '#nursing-toothbrush']);
   assert.ok(!el('dailyMedReminders').querySelector('details').open);
@@ -4258,7 +4265,7 @@ async function run() {
   ui.renderAll();
   assert.equal(el('dailyFeedTimeline').querySelectorAll('.daily-reminder[data-reminder-tone="danger"]').length, 2);
   assert.equal((el('dailyFeedTimeline').textContent.match(/已逾期 1 天/g) || []).length, 2);
-  assert.equal((el('dailyMedReminders').querySelector('.med-reminder-list').textContent.match(/已逾期 1 天/g) || []).length, 2);
+  assert.equal((el('dailyMedReminders').querySelector('.med-reminder-list').textContent.match(/逾期1天/g) || []).length, 2);
   const careBatch = make('care-tablet', 1, '片', { category: 'med' });
   const medicineBadge = w.MeowPantry.getPalatabilityBadgeInfo({ category: 'med', palatability: 'love' });
   assert.equal(medicineBadge.label, '顺利');
@@ -4714,6 +4721,7 @@ async function run() {
   set('feedFlavorPal', 'meh');
   set('feedAmountInput', '1' + ratedMix.unit);
   el('feedForm').requestSubmit();
+  if (!el('confirmModalBackdrop').classList.contains('hidden-view')) el('confirmOkBtn').click();
   const mixLog = state.logs.find(log => log.itemId === ratedMix.id);
   assert.equal(mixLog.flavorPalatability, 'meh');
   assert.equal(mixLog.deductedUnit, 1);
@@ -6296,7 +6304,7 @@ async function run() {
   assert.equal(el('feedAmountDefaultUnit').textContent, '默认：克');
   set('feedAmountInput', '12');
   assert.equal(el('feedDeductStock').checked, true);
-  assert.match(el('feedSplitAutoInfo').textContent, /0\.012 袋/);
+  assert.match(el('feedSplitAutoInfo').textContent, /扣减12g/);
   el('feedForm').requestSubmit();
   assert.equal(state.logs[0].amount, '12g');
   assert.ok(Math.abs(unitDry.openRemainFraction - 0.988) < 1e-10);
@@ -6416,6 +6424,86 @@ async function run() {
   ui.closeFeedModal();
   await settle();
   console.log('Feeding amount units, validation, stock and historical records pass');
+  await settle();
+  await settle();
+
+  const protectedFeed = make('protected-feed', 2, '袋', { name: '防误触猫粮', unit_net_weight_g: 1000 });
+  reset(protectedFeed);
+  state.settings.dailyFeedGrams.can = 200;
+  ui.openFeedModal(protectedFeed.id, today);
+  set('feedActualTime', today + 'T01:22');
+  assert.equal(el('feedMealSlot').value, 'late_night', '01:22 automatically selects late night');
+  assert.ok(!el('feedAttribution').classList.contains('hidden-view'));
+  el('feedAttributionChange').click();
+  assert.ok(el('feedAttribution').classList.contains('is-choosing'));
+  assert.ok(!el('feedAttributionChoices').classList.contains('hidden-view'));
+  assert.ok(!el('feedAttributionSummary').classList.contains('hidden-view'));
+  el('feedAttributionChoices').querySelector('[aria-pressed="true"]').click();
+  assert.ok(!el('feedAttribution').classList.contains('is-choosing'));
+  assert.ok(el('feedAttributionChoices').classList.contains('hidden-view'));
+  el('feedMealChoices').querySelector('[data-meal-slot="snack"]').click();
+  set('feedActualTime', today + 'T09:58');
+  assert.equal(el('feedMealSlot').value, 'snack', 'manual meal selection survives later time changes');
+  ui.closeFeedModal();
+  ui.openFeedModal(protectedFeed.id, today);
+  el('feedLogEditId').value = '';
+  assert.equal(el('feedLogEditId').value, '');
+  set('feedAmountInput', '10g');
+  assert.equal(el('feedLogEditId').value, '');
+  if (el('feedDeductStock').checked) el('feedDeductStock').click();
+  el('feedForm').requestSubmit();
+  assert.equal(state.logs.length, 1);
+
+  ui.openFeedModal(protectedFeed.id, today);
+  set('feedAmountInput', '10g');
+  if (el('feedDeductStock').checked) el('feedDeductStock').click();
+  el('feedForm').requestSubmit();
+  el('feedForm').requestSubmit();
+  assert.equal(state.logs.length, 1, 'double submit while confirming creates no duplicate');
+  assert.ok(el('saveFeedBtn').disabled);
+  assert.match(el('confirmMessage').textContent, /间隔不超过5分钟/);
+  el('confirmCancelBtn').click();
+  assert.ok(!el('saveFeedBtn').disabled);
+
+  set('feedAmountInput', '30g');
+  el('feedForm').requestSubmit();
+  assert.match(el('confirmMessage').textContent, /平均值的2倍/);
+  el('confirmCancelBtn').click();
+  state.settings.dailyFeedGrams.can = 15;
+  set('feedAmountInput', '10g');
+  el('feedForm').requestSubmit();
+  assert.match(el('confirmMessage').textContent, /超过每日目标/);
+  el('confirmCancelBtn').click();
+  set('feedActualTime', utils.shiftDaysFromDate(today, 1) + 'T12:00');
+  el('feedForm').requestSubmit();
+  assert.match(el('confirmMessage').textContent, /晚于当前时间/);
+  el('confirmCancelBtn').click();
+  ui.closeFeedModal();
+  console.log('Feeding risk confirmation and submit lock pass');
+
+  const openingUndo = make('opening-only-undo', 2, '袋', {
+    name: '草原盛宴超长食品名称用于提示省略检查', unit_net_weight_g: 1000, openDaysLimit: 4
+  });
+  reset(openingUndo);
+  state.settings.dailyFeedGrams.can = 200;
+  ui.openFeedModal(openingUndo.id, today);
+  set('feedAmountInput', '12g');
+  if (el('feedDeductStock').checked) el('feedDeductStock').click();
+  assert.ok(el('feedAutoOpen').checked);
+  el('feedForm').requestSubmit();
+  await settle();
+  assert.ok(openingUndo.isOpened);
+  assert.equal(el('toastEl').querySelector('.toast-box__copy').textContent,
+    '已记录 草原盛宴超长食品名称用于提示省略检查 12g');
+  assert.equal(el('toastEl').querySelector('button').textContent, '撤销');
+  el('toastEl').querySelector('button').click();
+  await settle();
+  assert.equal(state.logs.length, 0);
+  assert.equal(openingUndo.isOpened, false);
+  assert.equal(openingUndo.openRemainFraction, 0);
+  assert.equal(state.stockHistory.length, 0);
+  assert.equal(el('toastEl').textContent, '已撤销');
+  console.log('Opening-only feed undo and compact toast pass');
   console.log('Stock consistency suite complete');
   w.close();
 }
