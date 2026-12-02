@@ -137,7 +137,7 @@
         '<span class="med-reminder-icon">' + (nursing ? Utils.nursingProjectIcon(projects.length === 1 ? projects[0] : '其他') : stethoscope) + '</span><div class="med-reminder-copy">' +
         '<div class="med-reminder-title"><span class="med-reminder-name"><span>' + esc(knownBrand(product)) +
         '</span> <strong>' + name + '</strong></span><span class="med-reminder-status">' +
-        esc(compactReminderStatus(entry.days)) + '</span></div><p>上次 ' +
+        esc(reminderStatus(entry.days)) + '</span></div><p>上次 ' +
         esc(compactReminderDate(log.date, today)) + ' · 计划 ' +
         esc(compactReminderDate(log.nextDueDate, today)) + '</p></div>' +
         '<button class="med-reminder-action" type="button" data-record-reminder="' + esc(log.id) +
@@ -156,7 +156,7 @@
     box.innerHTML = '<details class="med-reminder-group" data-reminder-tone="' + reminderTone(first.days) +
       '"' + (wasExpanded ? ' open' : '') + '><summary class="daily-care-reminder-summary"><span class="med-reminder-icon">' +
       bell + '</span><div class="med-reminder-copy"><div class="daily-care-reminder-heading"><strong>' + due.length + ' 项' + (dueNursing.length === due.length ? '护理' : dueNursing.length ? '待办' : '用药') + '提醒</strong>' + overdueLabel + '</div><p title="' +
-      esc(summary) + '">' + esc(summary) + '</p></div><span class="daily-care-reminder-arrow" aria-hidden="true"></span></summary>' +
+      esc(summary) + '">' + esc(summary) + '</p></div><span class="daily-care-reminder-arrow" aria-hidden="true"><span></span></span></summary>' +
       '<div class="med-reminder-list">' + due.map(renderEntry).join('') + '</div></details>';
   };
 
@@ -342,7 +342,7 @@
     var unknown = 0;
     rows.forEach(function (row) {
       if (!isFood(row.log) || !shownCategories.includes(row.log.category)) return;
-      var amount = displayAmount(row.log, true);
+      var amount = UI.getFeedingAmount(row.log);
       if (amount.grams === null) unknown++;
       else totals[row.log.category] += amount.grams;
     });
@@ -577,7 +577,7 @@
     var totals = categories.concat('treat').map(function (category) {
       var matches = foods.filter(function (log) { return log.category === category; });
       if (!matches.length) return '';
-      var amounts = matches.map(function (log) { return displayAmount(log, true); });
+      var amounts = matches.map(UI.getFeedingAmount);
       var known = amounts.filter(function (amount) { return amount.grams !== null; });
       var grams = known.reduce(function (sum, amount) { return sum + amount.grams; }, 0);
       var text = MP.CATEGORIES[category].label;

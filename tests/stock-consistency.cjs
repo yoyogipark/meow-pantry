@@ -3152,7 +3152,7 @@ async function run() {
   assert.equal(dryGroup.querySelector('.feeding-rank-meter'), null);
   assert.ok(dryGroup.querySelector('h3 .record-category-icon--dry'));
   assert.equal(dryGroup.querySelector('h3 > span').textContent, '猫粮常喂');
-  assert.equal(dryGroup.querySelector('.feeding-amount').textContent, '投喂量不完整');
+  assert.equal(dryGroup.querySelector('.feeding-amount').textContent, '0克 · 吃1天');
   assert.ok(foodBox.querySelector('.feeding-ratio-freeze h3 .record-category-icon--freeze'));
   assert.equal(dryGroup.querySelector('.feeding-rank-count strong').textContent, '1');
   assert.equal(dryGroup.querySelector('.feeding-rank-count span').textContent, '次');
@@ -4188,7 +4188,7 @@ async function run() {
   assert.equal(el('dailyMedReminders').querySelectorAll('.med-reminder-card').length, 1);
   assert.ok(!el('dailyMedReminders').querySelector('details').open);
   assert.equal(el('dailyMedReminders').querySelector('summary .med-reminder-copy p').textContent, '另1项');
-  assert.match(el('dailyMedReminders').textContent, /大宠爱 外驱7天后/);
+  assert.match(el('dailyMedReminders').textContent, /大宠爱 外驱还有 7 天/);
   assert.ok(el('dailyMedReminders').querySelector('[data-reminder-tone="warning"]'));
   assert.ok(el('pantryOverdueMedReminder').classList.contains('hidden-view'));
   assert.ok(!el('dailyMedReminderDot').classList.contains('hidden-view'));
@@ -4265,7 +4265,7 @@ async function run() {
   ui.renderAll();
   assert.equal(el('dailyFeedTimeline').querySelectorAll('.daily-reminder[data-reminder-tone="danger"]').length, 2);
   assert.equal((el('dailyFeedTimeline').textContent.match(/已逾期 1 天/g) || []).length, 2);
-  assert.equal((el('dailyMedReminders').querySelector('.med-reminder-list').textContent.match(/逾期1天/g) || []).length, 2);
+  assert.equal((el('dailyMedReminders').querySelector('.med-reminder-list').textContent.match(/已逾期 1 天/g) || []).length, 2);
   const careBatch = make('care-tablet', 1, '片', { category: 'med' });
   const medicineBadge = w.MeowPantry.getPalatabilityBadgeInfo({ category: 'med', palatability: 'love' });
   assert.equal(medicineBadge.label, '顺利');
@@ -5778,24 +5778,55 @@ async function run() {
     assert.ok(hint.hidden);
   }
 
-  reset(make('weight-feed', 1, '罐', { unit_net_weight_g: 100 }));
+  const weightFeed = make('weight-feed', 1, '罐', { unit_net_weight_g: 100 });
+  const weightBox = make('weight-box', 1, '杯', { unit_net_weight_g: 50 });
+  const weightFreeze = make('weight-freeze', 1, '袋', {
+    category: 'freeze', unit_net_weight_g: 100, feedUsageUnit: '块', feedUsagePerItem: 10
+  });
+  reset(weightFeed, weightBox, weightFreeze);
+  const twoDaysAgo = utils.shiftDaysFromToday(-2);
+  const threeDaysAgo = utils.shiftDaysFromToday(-3);
+  const fourDaysAgo = utils.shiftDaysFromToday(-4);
   state.logs = [
-    { id: 'grams', date: today, category: 'dry', name: '干粮', amount: '45克' },
-    { id: 'portion', date: today, category: 'can', name: '湿粮', itemId: 'weight-feed', amount: '半罐', productUnit: '罐', productUnitWeightGrams: 100 },
-    { id: 'unknown-grams', date: today, category: 'dry', name: '干粮', amount: '一把' },
-    { id: 'approx-grams', date: today, category: 'dry', name: '干粮', amount: '约20克' },
-    { id: 'snack-grams', date: today, category: 'treat', name: '零食', amount: '3克' },
+    { id: 'dry-today', date: today, category: 'dry', name: '干粮', amount: '45克' },
+    { id: 'quarter-today', date: today, category: 'can', name: '湿粮', itemId: 'weight-feed', amount: '1/4罐', productUnit: '罐', productUnitWeightGrams: 100 },
+    { id: 'half-today', date: today, category: 'can', name: '湿粮', itemId: 'weight-feed', amount: '半罐', productUnit: '罐', productUnitWeightGrams: 100 },
+    { id: 'dry-yesterday', date: yesterday, category: 'dry', name: '干粮', amount: '30克' },
+    { id: 'finish-yesterday', date: yesterday, category: 'can', name: '湿粮', itemId: 'weight-feed', amount: '吃完', deductedUnit: 1 },
+    { id: 'dry-two-days', date: twoDaysAgo, category: 'dry', name: '干粮', amount: '20克' },
+    { id: 'hint-two-days', date: twoDaysAgo, category: 'can', name: '湿粮', itemId: 'weight-box', amount: '1盒 (约50g)' },
+    { id: 'freeze-today', date: today, category: 'freeze', name: '冻干', itemId: 'weight-freeze', amount: '1块', productUnit: '袋', productUnitWeightGrams: 100, productFeedUsageUnit: '块', productFeedUsagePerItem: 10 },
+    { id: 'freeze-two-days', date: twoDaysAgo, category: 'freeze', name: '冻干', itemId: 'weight-freeze', amount: '2块', productUnit: '袋', productUnitWeightGrams: 100, productFeedUsageUnit: '块', productFeedUsagePerItem: 10 },
+    { id: 'snack-only-day', date: threeDaysAgo, category: 'treat', name: '零食', amount: '3克' },
+    { id: 'freeze-unknown', date: threeDaysAgo, category: 'freeze', name: '散装冻干', amount: '2块' },
+    { id: 'dry-valid-invalid-day', date: fourDaysAgo, category: 'dry', name: '干粮', amount: '40克' },
+    { id: 'unknown-grams', date: fourDaysAgo, category: 'dry', name: '干粮', amount: '一把' },
     { id: 'outside-window', date: utils.shiftDaysFromToday(-30), category: 'dry', name: '干粮', amount: '100克' },
     { id: 'not-food', date: today, category: 'supp', name: '营养品', amount: '100克' }
   ].map(domain.sanitizeLog);
+  assert.deepEqual(ui.getFeedingAmount(state.logs.find(log => log.id === 'finish-yesterday')).grams, 100);
+  assert.deepEqual(json(ui.getFeedingAmount(state.logs.find(log => log.id === 'hint-two-days'))),
+    { primary: '1盒', secondary: '约50克', grams: 50, estimated: true });
   ui.renderAll();
-  assert.equal(el('recent30CountBadge').textContent, '5次');
-  assert.equal(el('recent30PrefBox').querySelector('.feeding-rank-group.feeding-ratio-dry .feeding-amount').textContent, '45克 · 日均1.5克 · 部分记录无法准确换算');
-  assert.equal(el('recent30PrefBox').querySelector('.feeding-rank-group.feeding-ratio-can .feeding-amount').textContent, '50克 · 日均1.7克');
-  assert.equal(el('recent30PrefBox').querySelector('.feeding-rank-group.feeding-ratio-treat .feeding-amount').textContent, '3克 · 日均0.1克');
-  state.logs = state.logs.filter(log => log.id !== 'grams');
+  assert.equal(el('recent30CountBadge').textContent, '13次');
+  assert.equal(el('recent30PrefBox').querySelector('.feeding-rank-group.feeding-ratio-dry .feeding-amount').textContent,
+    '135克 · 吃4天 · 日均31.7克 · 部分记录无法准确换算');
+  assert.equal(el('recent30PrefBox').querySelector('.feeding-rank-group.feeding-ratio-can .feeding-amount').textContent,
+    '225克 · 吃3天 · 日均75克');
+  assert.equal(el('recent30PrefBox').querySelector('.feeding-rank-group.feeding-ratio-freeze .feeding-amount').textContent,
+    '30克 · 吃3天 · 日均15克 · 部分记录无法准确换算');
+  assert.match(el('recent30PrefBox').querySelector('.feeding-ratio-legend').textContent, /冻干 3次/);
+  assert.match(el('recent30PrefBox').querySelector('.feeding-rank-group.feeding-ratio-freeze').textContent, /冻干常喂.*weight-freeze/s);
+  assert.equal(el('recent30PrefBox').querySelector('.feeding-rank-group.feeding-ratio-treat .feeding-amount').textContent,
+    '3克 · 日均0.8克 · 按4天计');
+  state.logs = state.logs.filter(log => log.category !== 'freeze');
   ui.renderAll();
-  assert.equal(el('recent30PrefBox').querySelector('.feeding-rank-group.feeding-ratio-dry .feeding-amount').textContent, '投喂量不完整');
+  assert.equal(el('recent30PrefBox').querySelector('.feeding-rank-group.feeding-ratio-freeze'), null);
+  assert.doesNotMatch(el('recent30PrefBox').querySelector('.feeding-ratio-legend').textContent, /冻干/);
+  state.logs = state.logs.filter(log => log.category !== 'dry' || log.id === 'unknown-grams');
+  ui.renderAll();
+  assert.equal(el('recent30PrefBox').querySelector('.feeding-rank-group.feeding-ratio-dry .feeding-amount').textContent,
+    '0克 · 吃1天');
   console.log('Effect reserve and feeding weight summaries pass');
 
   state.statsScopeFilter = 'all';
@@ -6302,16 +6333,17 @@ async function run() {
   ui.switchTab('daily');
   el('dailyQuickFeedBox').querySelector('[data-quick-feed-item="unit-dry"]').click();
   assert.equal(el('feedAmountDefaultUnit').textContent, '默认：克');
-  set('feedAmountInput', '12');
+  set('feedAmountInput', '15');
   assert.equal(el('feedDeductStock').checked, true);
-  assert.match(el('feedSplitAutoInfo').textContent, /扣减12g/);
+  assert.match(el('feedSplitAutoInfo').textContent, /扣减15g/);
   el('feedForm').requestSubmit();
-  assert.equal(state.logs[0].amount, '12g');
-  assert.ok(Math.abs(unitDry.openRemainFraction - 0.988) < 1e-10);
-  assert.equal(ui.getFeedingAmount(state.logs[0]).grams, 12);
-  assert.match(el('dailyFeedTimeline').textContent, /12克/);
-  assert.match(el('dailyTotals').textContent, /12/);
-  assert.match(el('recent30PrefBox').querySelector('.feeding-ratio-dry .feeding-amount').textContent, /12克 · 日均0\.4克/);
+  assert.equal(state.logs[0].amount, '15g');
+  assert.ok(Math.abs(unitDry.openRemainFraction - 0.985) < 1e-10);
+  assert.equal(ui.getFeedingAmount(state.logs[0]).grams, 15);
+  assert.match(el('dailyFeedTimeline').textContent, /15克/);
+  assert.match(el('dailyTotals').textContent, /15/);
+  assert.equal(el('recent30PrefBox').querySelector('.feeding-ratio-dry .feeding-amount').textContent,
+    '15克 · 吃1天 · 日均15克');
   assert.ok(state.stockHistory.length > 0);
   await settle();
   el('toastEl').querySelector('button').click();

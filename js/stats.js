@@ -998,14 +998,25 @@
         var foods = new Map();
         var counts = { dry: 0, can: 0, freeze: 0, treat: 0, other: 0 };
         var feedingAmounts = {};
+        var averageDates = new Set(r30.food.filter(function (log) {
+          return log.date && log.date < expiryToday;
+        }).map(function (log) { return log.date; }));
         var labels = { dry: '猫粮', can: '湿粮', freeze: '冻干', treat: '零食', other: '其他' };
         r30.food.forEach(function (log) {
           var category = Object.hasOwn(counts, log.category) ? log.category : 'other';
           counts[category] += 1;
           var amount = MP.UI.getFeedingAmount(log);
-          var totalAmount = feedingAmounts[category] || (feedingAmounts[category] = { grams: 0, missing: 0 });
-          if (amount.grams === null || amount.estimated) totalAmount.missing++;
+          var totalAmount = feedingAmounts[category] || (feedingAmounts[category] = {
+            grams: 0, missing: 0, gramsByDate: new Map(), invalidDates: new Set(), recordDates: new Set()
+          });
+          if (amount.grams === null) totalAmount.missing++;
           else totalAmount.grams += amount.grams;
+          if (log.date) {
+            totalAmount.recordDates.add(log.date);
+            if (amount.grams === null) totalAmount.invalidDates.add(log.date);
+            else totalAmount.gramsByDate.set(log.date,
+              (totalAmount.gramsByDate.get(log.date) || 0) + amount.grams);
+          }
           var product = Domain.resolveLogProduct(log, true);
           var key = category + ':' + Domain.getProductGroupKey(product);
           if (product === log && log.itemId) key = JSON.stringify([key, log.itemId]);
@@ -1043,8 +1054,29 @@
               '<div class="feeding-rank-full">' + Utils.escapeHtml(full) + '</div></details></li>';
           }
           var amount = feedingAmounts[key];
-          var amountText = amount.missing === counts[key] ? '投喂量不完整' :
-            Utils.formatNumber(amount.grams, 1) + '克 · 日均' + Utils.formatNumber(amount.grams / 30, 1) + '克';
+          var categoryAverage = ['dry', 'can', 'freeze'].includes(key);
+          var averageSourceDates = categoryAverage ? amount.recordDates : averageDates;
+          var averageDayList = Array.from(averageSourceDates).filter(function (date) {
+            return !amount.invalidDates.has(date);
+          });
+          var averageDays = averageDayList.length;
+          var averageGrams = averageDayList.reduce(function (sum, date) {
+            return sum + (amount.gramsByDate.get(date) || 0);
+          }, 0);
+          var amountText;
+          if (categoryAverage) {
+            amountText = Utils.formatNumber(amount.grams, 1) + '克 · 吃' +
+              Utils.formatNumber(amount.recordDates.size) + '天' + (averageDays
+                ? ' · 日均' + Utils.formatNumber(averageGrams / averageDays, 1) + '克'
+                : '');
+          } else {
+            var averageText = averageDays
+              ? Utils.formatNumber(averageGrams / averageDays, 1) + '克'
+              : '—';
+            amountText = (amount.missing === counts[key] ? '投喂量不完整' :
+              Utils.formatNumber(amount.grams, 1) + '克') + ' · 日均' + averageText +
+              ' · 按' + Utils.formatNumber(averageDays) + '天计';
+          }
           var amountNote = amount.missing && amount.missing !== counts[key]
             ? ' <span>· 部分记录无法准确换算</span>' : '';
           return '<section class="feeding-rank-group feeding-ratio-' + key + '"><h3><span>' +
