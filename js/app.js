@@ -2919,8 +2919,12 @@
       }
     });
     App.registerServiceWorker();
+    Storage.watchExternalUpdates();
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden && !refreshToday()) UI.renderAll();
+      if (!document.hidden) {
+        Storage.checkExternalUpdate();
+        if (!refreshToday()) UI.renderAll();
+      }
     });
     window.setInterval(function () {
       if (!document.hidden) refreshToday();

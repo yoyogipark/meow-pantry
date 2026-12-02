@@ -9,6 +9,12 @@ const saved = (storage, options) => new Promise(resolve =>
 const retry = storage => new Promise(resolve =>
   storage.retryFullSave((ok, outcome) => resolve({ ok, outcome })));
 const settle = () => new Promise(resolve => setTimeout(resolve, 30));
+const readCommit = db => new Promise((resolve, reject) => {
+  const tx = db.transaction('kv', 'readonly');
+  const request = tx.objectStore('kv').get(keys.commit);
+  tx.oncomplete = () => resolve(request.result);
+  tx.onabort = () => reject(tx.error);
+});
 
 async function fixture() {
   const env = await setup();
@@ -94,17 +100,16 @@ async function matrix() {
         f.edit('矩阵测试');
         const blocked = ['read-abort', 'open-fail'].includes(idb);
         const idbFull = idb === 'ok';
-        const localFull = !blocked && local === 'ok';
-        const slim = !blocked && local === 'quota-full';
-        const outcome = blocked ? 'blocked' : idbFull ? (localFull ? 'dual-full' : 'idb-full') :
-          localFull ? 'local-full' : slim ? 'slim-only' : 'failed';
-        assert.deepEqual(await saved(f.storage), { ok: idbFull || localFull, outcome }, idb + '/' + local);
+        const localFull = idbFull && local === 'ok';
+        const slim = idbFull && local === 'quota-full';
+        const outcome = blocked ? 'blocked' : idbFull ? (localFull ? 'dual-full' : 'idb-full') : 'failed';
+        assert.deepEqual(await saved(f.storage), { ok: idbFull, outcome }, idb + '/' + local);
         const status = f.storage.getSaveState();
         assert.equal(status.outcome, outcome);
-        assert.equal(status.protected, !(idbFull || localFull));
-        assert.equal(status.fullRevision === status.memoryRevision, idbFull || localFull);
+        assert.equal(status.protected, !idbFull);
+        assert.equal(status.fullRevision === status.memoryRevision, idbFull);
         assert.equal(status.slimRevision === status.memoryRevision, slim);
-        assert.deepEqual(f.localCalls.map(call => call.slim), blocked ? [] :
+        assert.deepEqual(f.localCalls.map(call => call.slim), !idbFull ? [] :
           local.startsWith('quota') ? [false, true] : [false]);
         const db = await readDb(f.env.db);
         if (!idbFull) assert.deepEqual(db, f.baseline.db);
@@ -118,14 +123,16 @@ async function matrix() {
           const disk = parse(f.env.local.get(keys.local));
           assert.equal(disk.settings.lsSlimMode, slim);
           assert.equal(disk.settings.lastSavedAt, status.memoryRevision);
+          assert.equal(typeof disk.commitId, 'string');
           assert.equal(disk.items[0].name, '矩阵测试');
           assert.equal(disk.items[0].images?.[0], slim ? undefined : originalPhoto);
           assert.deepEqual(disk.logs.map(row => row.id), ['food', 'care']);
           assert.equal(disk.stockHistory[0].note, '矩阵测试');
         } else assert.deepEqual([...f.env.local], f.baseline.local);
         assert.equal(f.state.items[0].images[0], originalPhoto);
-        assert.equal(f.el('sessionSaveProtection').classList.contains('hidden-view'), idbFull || localFull);
-        if (outcome === 'slim-only') assert.match(f.el('sessionSaveProtectionText').textContent, /数据尚未完整保存/);
+        assert.equal(f.el('sessionSaveProtection').classList.contains('hidden-view'), idbFull);
+        assert.ok(!['local-full', 'slim-only'].includes(outcome),
+          'localStorage-only outcomes are never reported as a successful main-data commit');
         if (outcome === 'failed') assert.match(f.el('sessionSaveProtectionText').textContent, /本次保存失败/);
         if (blocked) assert.match(f.el('sessionSaveProtectionText').textContent, /安全检查未通过/);
         cases++;
@@ -150,7 +157,7 @@ async function safetyActions() {
     f.ui.openConfirm('测试操作', '', '确认', () => { confirmed++; }, { onAlternative: () => { confirmed++; } });
     f.idb('abort');
     f.local('quota-full');
-    assert.equal((await saved(f.storage)).outcome, 'slim-only');
+    assert.equal((await saved(f.storage)).outcome, 'failed');
     const status = f.storage.getSaveState();
     const before = json([f.state.items, f.state.logs, f.state.stockHistory, f.state.settings]);
     const local = [...f.env.local];
@@ -207,10 +214,10 @@ async function safetyActions() {
 
     for (let restart = 0; restart < 2; restart++) {
       const reloaded = await boot(f.env, true);
-      assert.equal(reloaded.MeowPantry.Storage.isPhotoReadOnly(), true);
-      assert.equal(reloaded.MeowPantry.state.items[0].images.length, 0);
+      assert.equal(reloaded.MeowPantry.Storage.isSessionProtected(), false);
+      assert.equal(reloaded.MeowPantry.state.items[0].images[0], parse(db[0])[0].images[0]);
       const diskState = reloaded.MeowPantry.Storage.getSaveState();
-      assert.equal(diskState.slimRevision, status.slimRevision);
+      assert.equal(diskState.slimRevision, 0);
       assert.equal(diskState.fullRevision, parse(db[1]).lastSavedAt);
       assert.equal(reloaded.MeowPantry.Storage.exportPreservedMemory(), false);
       reloaded.close();
@@ -221,21 +228,17 @@ async function safetyActions() {
     assert.equal(f.storage.isSessionProtected(), true, 'an unreadable reread keeps the full memory');
     assert.equal(f.state.items[0].images[0], originalPhoto);
     f.idb('abort');
+    assert.equal((await retry(f.storage)).outcome, 'blocked',
+      'a failed reread cannot restore write permission from stale in-memory data');
+    assert.deepEqual([...f.env.local], local);
+    assert.deepEqual(await readDb(f.env.db), db);
+    f.idb('ok');
     f.el('rereadStorageBtn').click();
     await settle();
-    assert.equal(f.storage.isSessionProtected(), true, 'a slim-only reread keeps the full memory');
-    assert.equal(f.state.items[0].images[0], originalPhoto);
-    assert.equal((await retry(f.storage)).outcome, 'failed');
-    assert.deepEqual([...f.env.local], local);
-    assert.equal(f.localCalls.at(-1).slim, false);
-    f.idb('ok');
-    const first = retry(f.storage);
-    assert.equal((await retry(f.storage)).outcome, 'blocked');
-    assert.equal((await first).outcome, 'idb-full');
-    assert.equal(f.storage.getSaveState().fullRevision, status.memoryRevision);
     assert.equal(f.storage.isSessionProtected(), false);
+    assert.deepEqual(await readDb(f.env.db), db, 'a successful reread does not write memory back automatically');
     const reloaded = await boot(f.env, true);
-    assert.equal(reloaded.MeowPantry.state.items[0].images[0], originalPhoto);
+    assert.equal(reloaded.MeowPantry.state.items[0].images[0], parse(db[0])[0].images[0]);
     reloaded.close();
 
     f.edit('后续修改');
@@ -248,7 +251,7 @@ async function safetyActions() {
     f.el('rereadStorageBtn').click();
     await settle();
     assert.equal(f.storage.isSessionProtected(), false);
-    assert.equal(f.state.items[0].name, '待保全');
+    assert.equal(f.state.items[0].name, parse(db[0])[0].name);
   } finally { f.close(); }
   console.log('Protected editing, zero-write export, consecutive restarts, retry and confirmed reread passed');
 }
@@ -256,10 +259,16 @@ async function safetyActions() {
 async function reorderedAndTransactionalSaves() {
   const f = await fixture();
   try {
+    Object.defineProperty(f.w.navigator, 'locks', {
+      configurable: true,
+      value: { request: async (_name, _options, run) => run({ mode: 'exclusive' }) }
+    });
     let heldOpen;
     f.storage.openIDB = callback => { heldOpen = callback; };
     f.edit('较早');
     const first = saved(f.storage);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(typeof heldOpen, 'function');
     f.storage.openIDB = f.open;
     f.idb('abort');
     f.local('quota-both');
@@ -314,22 +323,211 @@ async function reorderedAndTransactionalSaves() {
   console.log('Reordered saves and complete-only unit correction rollback passed');
 }
 
-async function preserveLastCompleteCopy() {
+async function forbidLocalOnlyCommit() {
   const f = await fixture();
   try {
+    const beforeLocal = [...f.env.local];
+    const beforeDb = await readDb(f.env.db);
     f.idb('abort');
-    f.edit('仅本地完整');
-    assert.equal((await saved(f.storage)).outcome, 'local-full');
+    f.edit('不得仅写本地');
+    assert.deepEqual(await saved(f.storage), { ok: false, outcome: 'failed' });
+    assert.deepEqual([...f.env.local], beforeLocal);
+    assert.deepEqual(await readDb(f.env.db), beforeDb);
+    assert.deepEqual(f.localCalls, []);
+    f.idb('ok');
+    assert.equal((await retry(f.storage)).outcome, 'dual-full');
     const lastComplete = f.env.local.get(keys.local);
-    f.edit('尚未完整保存');
+    const dbAfterCommit = await readDb(f.env.db);
+    f.edit('后续写入失败');
+    f.idb('abort');
     f.local('quota-full');
     assert.equal((await saved(f.storage)).outcome, 'failed');
     assert.equal(f.env.local.get(keys.local), lastComplete);
-    assert.equal(f.localCalls.at(-1).slim, false);
-    assert.equal(f.state.items[0].name, '尚未完整保存');
+    assert.deepEqual(await readDb(f.env.db), dbAfterCommit);
+    assert.equal(f.state.items[0].name, '后续写入失败');
     assert.equal(f.state.items[0].images[0], originalPhoto);
   } finally { f.close(); }
-  console.log('Quota fallback preserves the latest complete local copy');
+  console.log('Local storage cannot independently commit main data');
+}
+
+async function crossRestartForkProtection() {
+  const f = await fixture();
+  try {
+    const beforeDb = await readDb(f.env.db);
+    const beforeMarker = await readCommit(f.env.db);
+    const localFork = {
+      items: parse(beforeDb[0]).map(item => ({ ...item, name: '来源未知的本地分叉' })),
+      settings: { ...parse(beforeDb[1]), lastSavedAt: 2000, schemaVersion: 4, lsSlimMode: false },
+      logs: parse(beforeDb[2]),
+      stockHistory: parse(beforeDb[3])
+    };
+    f.env.local.set(keys.local, json(localFork));
+    const beforeLocal = [...f.env.local];
+    for (let restart = 0; restart < 2; restart++) {
+      const window = await boot(f.env, true);
+      try {
+        assert.equal(window.MeowPantry.Storage.isPhotoReadOnly(), true);
+        assert.equal(window.MeowPantry.Storage.isSessionProtected(), false);
+        assert.equal((await saved(window.MeowPantry.Storage)).ok, false);
+        assert.deepEqual(await readDb(f.env.db), beforeDb, 'the IndexedDB authority remains unchanged');
+        assert.equal(await readCommit(f.env.db), beforeMarker, 'the existing marker is not advanced to bless an unknown fork');
+        assert.deepEqual([...f.env.local], beforeLocal, 'the unrecognized local copy is retained byte-for-byte');
+      } finally { window.close(); }
+    }
+  } finally { f.close(); }
+  console.log('Unknown full-copy forks remain protected across restarts without rewriting either source');
+}
+
+async function committedMirrorLag() {
+  const f = await fixture();
+  try {
+    f.edit('首个权威提交');
+    assert.equal((await saved(f.storage)).outcome, 'dual-full');
+    const firstMarker = parse(await readCommit(f.env.db));
+    const firstLocal = parse(f.env.local.get(keys.local));
+    assert.equal(firstLocal.commitId, firstMarker.commitId);
+    assert.equal(firstMarker.mirrorCommitId, firstMarker.commitId);
+
+    f.local('denied');
+    f.edit('仅推进 IndexedDB');
+    assert.equal((await saved(f.storage)).outcome, 'idb-full');
+    const nextMarker = parse(await readCommit(f.env.db));
+    assert.equal(nextMarker.parentCommitId, firstMarker.commitId);
+    assert.equal(nextMarker.mirrorCommitId, firstMarker.commitId);
+    assert.equal(parse(f.env.local.get(keys.local)).commitId, firstMarker.commitId);
+
+    const restarted = await boot(f.env, true);
+    try {
+      assert.equal(restarted.MeowPantry.Storage.isPhotoReadOnly(), false,
+        'a mirror matching the explicitly recorded prior commit is safely stale');
+      assert.equal(restarted.MeowPantry.state.items[0].name, '仅推进 IndexedDB');
+    } finally { restarted.close(); }
+
+    const localFork = parse(f.env.local.get(keys.local));
+    localFork.commitId = 'unrecognized-commit';
+    localFork.items[0].name = '未知副本';
+    f.env.local.set(keys.local, json(localFork));
+    const localBytes = [...f.env.local];
+    const dbBytes = await readDb(f.env.db);
+    const protectedRestart = await boot(f.env, true);
+    try {
+      assert.equal(protectedRestart.MeowPantry.Storage.isPhotoReadOnly(), true);
+      assert.deepEqual([...f.env.local], localBytes);
+      assert.deepEqual(await readDb(f.env.db), dbBytes);
+    } finally { protectedRestart.close(); }
+  } finally { f.close(); }
+  console.log('IndexedDB commit ancestry accepts a recorded stale mirror and rejects an unknown commit');
+}
+
+async function sameSessionSlimMirrorWrites() {
+  const f = await fixture();
+  try {
+    f.local('quota-full');
+    f.edit('第一次精简镜像');
+    assert.deepEqual(await saved(f.storage), { ok: true, outcome: 'idb-full' });
+    const firstMarker = parse(await readCommit(f.env.db));
+    const firstMirror = parse(f.env.local.get(keys.local));
+    assert.equal(firstMirror.settings.lsSlimMode, true);
+    assert.equal(firstMirror.items[0].images, undefined);
+    assert.equal(parse((await readDb(f.env.db))[0])[0].images[0], originalPhoto);
+    assert.equal(firstMirror.commitId, firstMarker.commitId);
+    assert.equal(firstMarker.mirrorCommitId, firstMarker.commitId);
+    assert.equal(f.state.items[0].images[0], originalPhoto, 'local compaction never mutates current memory');
+
+    f.edit('第二次精简镜像');
+    assert.deepEqual(await saved(f.storage), { ok: true, outcome: 'idb-full' },
+      'a recognized slim mirror does not block the next save in the same page');
+    const secondMarker = parse(await readCommit(f.env.db));
+    const secondMirror = parse(f.env.local.get(keys.local));
+    assert.equal(secondMarker.parentCommitId, firstMarker.commitId);
+    assert.equal(secondMarker.mirrorCommitId, secondMarker.commitId);
+    assert.equal(secondMirror.commitId, secondMarker.commitId);
+    assert.equal(secondMirror.items[0].name, '第二次精简镜像');
+    assert.equal(f.state.items[0].images[0], originalPhoto);
+    assert.equal(parse((await readDb(f.env.db))[0])[0].images[0], originalPhoto);
+
+    const restarted = await boot(f.env, true);
+    try {
+      assert.equal(restarted.MeowPantry.Storage.isPhotoReadOnly(), false);
+      assert.equal(restarted.MeowPantry.state.items[0].name, '第二次精简镜像');
+      assert.equal(restarted.MeowPantry.state.items[0].images.length, 1);
+      assert.equal(restarted.MeowPantry.state.items[0].images[0], originalPhoto);
+    } finally { restarted.close(); }
+  } finally { f.close(); }
+  console.log('Repeated same-session slim mirrors preserve full IndexedDB data and photos');
+}
+
+async function slimMirrorAnchorFailureProtects() {
+  const f = await fixture();
+  try {
+    f.local('quota-full');
+    f.edit('镜像标识未锚定');
+    const baseOpen = f.open;
+    let writeTransactions = 0;
+    f.storage.openIDB = callback => baseOpen(db => callback(db && {
+      transaction(name, mode) {
+        if (mode === 'readwrite' && ++writeTransactions === 2) {
+          throw new Error('injected mirror-anchor transaction failure');
+        }
+        return db.transaction(name, mode);
+      }
+    }));
+    assert.deepEqual(await saved(f.storage), { ok: true, outcome: 'idb-full' });
+    assert.equal(writeTransactions, 2);
+    const committedDb = await readDb(f.env.db);
+    const committedMarker = await readCommit(f.env.db);
+    const localAfterSlim = [...f.env.local];
+    assert.equal(parse(f.env.local.get(keys.local)).settings.lsSlimMode, true);
+    assert.notEqual(parse(f.env.local.get(keys.local)).commitId,
+      parse(committedMarker).mirrorCommitId, 'the slim mirror has no durable anchor');
+
+    f.state.items[0].name = '不可覆盖权威数据';
+    const localCalls = f.localCalls.length;
+    assert.deepEqual(await saved(f.storage), { ok: false, outcome: 'blocked' });
+    assert.equal(f.storage.isSessionProtected(), true);
+    assert.equal(f.localCalls.length, localCalls, 'no second local write is attempted');
+    assert.deepEqual([...f.env.local], localAfterSlim);
+    assert.deepEqual(await readDb(f.env.db), committedDb);
+    assert.equal(await readCommit(f.env.db), committedMarker);
+
+    const restarted = await boot(f.env, true);
+    try {
+      assert.equal(restarted.MeowPantry.Storage.isPhotoReadOnly(), true,
+        'restart cannot promote the unanchored slim mirror');
+      assert.deepEqual([...f.env.local], localAfterSlim);
+      assert.deepEqual(await readDb(f.env.db), committedDb);
+      assert.equal(await readCommit(f.env.db), committedMarker);
+    } finally { restarted.close(); }
+  } finally { f.close(); }
+  console.log('An unanchored same-session slim mirror is protected after transaction failure');
+}
+
+async function stalePageWithoutLocks() {
+  const f = await fixture();
+  const secondWindow = await boot(f.env, true);
+  try {
+    for (const window of [f.w, secondWindow]) {
+      Object.defineProperty(window.navigator, 'locks', { configurable: true, value: undefined });
+    }
+    const second = secondWindow.MeowPantry.Storage;
+    f.edit('无锁页面的新提交');
+    assert.deepEqual(await saved(f.storage), { ok: true, outcome: 'idb-full' });
+    const committed = await readDb(f.env.db);
+    const marker = await readCommit(f.env.db);
+    const local = [...f.env.local];
+    secondWindow.MeowPantry.state.items[0].name = '无锁陈旧页面';
+    const result = await saved(second);
+    assert.equal(result.ok, false);
+    assert.equal(result.outcome, 'blocked');
+    assert.equal(second.isSessionProtected(), true);
+    assert.deepEqual(await readDb(f.env.db), committed);
+    assert.equal(await readCommit(f.env.db), marker);
+    assert.deepEqual([...f.env.local], local);
+  } finally {
+    secondWindow.close();
+    f.close();
+  }
+  console.log('Stale pages cannot overwrite a newer IndexedDB commit when Web Locks are unavailable');
 }
 
 async function failedBusinessActions() {
@@ -421,13 +619,151 @@ async function pendingOperations() {
   console.log('Delayed unit snapshot and in-flight restore isolate subsequent user actions');
 }
 
+async function crossPageWrites() {
+  for (const mode of ['locked-fallback', 'unavailable', 'rejected', 'same-revision']) {
+    const env = await setup();
+    env.local.delete(keys.local);
+    const windows = [];
+    try {
+      const a = await boot(env, true);
+      windows.push(a);
+      const b = await boot(env, true);
+      windows.push(b);
+      const first = a.MeowPantry.Storage;
+      const second = b.MeowPantry.Storage;
+      let queue = Promise.resolve();
+      const sharedLocks = {
+        request(name, options, run) {
+          assert.equal(name, 'meow-pantry-storage');
+          assert.equal(options.mode, 'exclusive');
+          const operation = queue.then(() => run({ mode: 'exclusive' }));
+          queue = operation.catch(() => {});
+          return operation;
+        }
+      };
+      for (const w of windows) {
+        Object.defineProperty(w.navigator, 'locks', {
+          value: mode === 'unavailable' ? undefined : mode === 'rejected' && w === b
+            ? { request: async () => { throw new Error('Lock unavailable'); } }
+            : sharedLocks
+        });
+      }
+      const before = await readDb(env.db);
+      const beforeLocal = [...env.local];
+      a.MeowPantry.state.items[0].name = '页面 A';
+      b.MeowPantry.state.items[0].name = '页面 B';
+
+      if (mode === 'same-revision') {
+        await new Promise(resolve => {
+          const tx = env.db.transaction('kv', 'readwrite');
+          const items = parse(before[0]);
+          items[0].name = '外部提交';
+          tx.objectStore('kv').put(json(items), keys.items);
+          tx.oncomplete = resolve;
+        });
+        assert.equal((await saved(second)).outcome, 'blocked');
+        assert.equal(parse((await readDb(env.db))[0])[0].name, '外部提交');
+      } else {
+        let rejectedOpens = 0;
+        if (mode === 'rejected') second.openIDB = callback => { rejectedOpens++; callback(env.db); };
+        for (const storage of mode === 'rejected' ? [first] : [first, second]) {
+          storage.openIDB = callback => callback({
+            transaction(store, access) {
+              if (access === 'readwrite') throw new Error('Cannot start write transaction');
+              return env.db.transaction(store, access);
+            }
+          });
+        }
+        const results = await Promise.all([saved(first), saved(second)]);
+        assert.deepEqual(await readDb(env.db), before);
+        if (mode === 'rejected') {
+          assert.equal(rejectedOpens, 0);
+          assert.deepEqual(results.map(r => r.outcome), ['failed', 'blocked']);
+          assert.deepEqual([...env.local], beforeLocal);
+        } else {
+          assert.deepEqual(results.map(r => r.outcome), ['failed', 'failed']);
+          assert.deepEqual([...env.local], beforeLocal);
+          assert.equal(first.isSessionProtected(), true);
+          assert.equal((await retry(first)).outcome, 'failed');
+          assert.deepEqual([...env.local], beforeLocal);
+          first.openIDB = callback => callback(env.db);
+          assert.ok(['dual-full', 'idb-full'].includes((await retry(first)).outcome));
+          assert.equal(first.isSessionProtected(), false);
+          assert.equal(parse((await readDb(env.db))[0])[0].name, '页面 A');
+        }
+      }
+      assert.equal(b.MeowPantry.state.items[0].name, '页面 B');
+      assert.equal(second.isSessionProtected(), true);
+      if (['same-revision', 'rejected'].includes(mode)) {
+        assert.equal((await retry(second)).outcome, 'blocked');
+      }
+      if (mode === 'rejected') {
+        assert.equal(await new Promise(resolve => second.savePreRestoreSnapshot(resolve)), false);
+        assert.equal(await new Promise(resolve => second.restorePreRestoreSnapshot(resolve)), false);
+        assert.deepEqual(await readDb(env.db), before);
+      }
+      let exported;
+      second.triggerFileDownload = (_name, raw) => { exported = parse(raw); return true; };
+      assert.equal(second.exportPreservedMemory(), true);
+      assert.equal(exported.items[0].name, '页面 B');
+      assert.ok(exported.items[0].images.length);
+      assert.equal(second.isSessionProtected(), true);
+    } finally {
+      windows.forEach(w => w.close());
+      env.db.close();
+    }
+  }
+  console.log('Cross-page lock, unavailable lock, same-revision conflict and memory preservation passed');
+}
+
+async function externalNotificationAndSnapshot() {
+  const env = await setup();
+  env.local.delete(keys.local);
+  const windows = [];
+  try {
+    const a = await boot(env, true);
+    windows.push(a);
+    const b = await boot(env, true);
+    windows.push(b);
+    const first = a.MeowPantry.Storage;
+    const second = b.MeowPantry.Storage;
+    const snapshot = storage => new Promise(resolve => storage.savePreRestoreSnapshot(resolve));
+    b.MeowPantry.state.items[0].name = '旧页未保存';
+    a.MeowPantry.state.items[0].name = '新页已保存';
+    assert.equal((await saved(first)).outcome, 'dual-full');
+    assert.equal(await snapshot(first), true);
+    const disk = await readDb(env.db);
+    const local = [...env.local];
+    b.dispatchEvent(new b.Event('pageshow'));
+    await settle();
+    assert.equal(second.isSessionProtected(), true);
+    assert.equal(second.canMutate(), false);
+    assert.equal(b.MeowPantry.state.items[0].name, '旧页未保存');
+    assert.equal(await snapshot(second), false);
+    assert.equal(await new Promise(resolve => second.restorePreRestoreSnapshot(resolve)), false);
+    assert.deepEqual(await readDb(env.db), disk);
+    assert.deepEqual([...env.local], local);
+  } finally {
+    windows.forEach(w => w.close());
+    env.db.close();
+  }
+  console.log('Page activation preserves stale drafts and blocks snapshot changes');
+}
+
 async function run() {
   await matrix();
   await safetyActions();
   await reorderedAndTransactionalSaves();
-  await preserveLastCompleteCopy();
+  await forbidLocalOnlyCommit();
+  await crossRestartForkProtection();
+  await committedMirrorLag();
+  await sameSessionSlimMirrorWrites();
+  await slimMirrorAnchorFailureProtects();
+  await stalePageWithoutLocks();
   await failedBusinessActions();
   await pendingOperations();
+  await crossPageWrites();
+  await externalNotificationAndSnapshot();
 }
 
 run().catch(error => { console.error(error); process.exitCode = 1; });

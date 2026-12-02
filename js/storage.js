@@ -14,6 +14,10 @@
   var memoryRevision = 0;
   var fullRevision = 0;
   var indexedFullRevision = 0;
+  var committedCommitId = null;
+  var committedFingerprint = null;
+  var legacyLocalFingerprint = null;
+  var legacySplitFingerprint = null;
   var slimRevision = 0;
   var saveOutcome = '';
   var sessionProtected = false;
@@ -22,6 +26,36 @@
   var fullCommitPending = false;
   var pendingRestore = false;
   var lastFullContent = null;
+  var diskBaseline = {};
+  var storageChannel = null;
+
+  function rememberSource(name, report) {
+    diskBaseline[name] = report.status === 'complete' ? {
+      revision: report.records[1].value.lastSavedAt,
+      content: stableJson(report.records.map(function (record) { return record.value; }))
+    } : null;
+  }
+
+  function announceCommit() {
+    if (storageChannel) {
+      try { storageChannel.postMessage('committed'); } catch (error) { /* Advisory only. */ }
+    }
+  }
+
+
+  // Every cooperating page uses this lock for both main and snapshot writes.
+  function withWriteLock(run, rejected) {
+    var locks = global.navigator && global.navigator.locks;
+    if (!locks || typeof locks.request !== 'function') { run(false, function () {}); return; }
+    var started = false;
+    try {
+      locks.request('meow-pantry-storage', { mode: 'exclusive' }, function (lock) {
+        started = true;
+        if (!lock) { rejected(); return; }
+        return new Promise(function (release) { run(true, release); });
+      }).catch(function () { if (!started) rejected(); });
+    } catch (error) { if (!started) rejected(); }
+  }
 
   function memoryContent() {
     var st = MP.state;
@@ -29,6 +63,109 @@
     delete settings.lastSavedAt;
     delete settings.lsSlimMode;
     return JSON.stringify([st.items, st.logs, st.stockHistory, settings]);
+  }
+
+  function sourceFingerprint(source) {
+    if (!source || !Array.isArray(source.items) || !source.settings ||
+        !Array.isArray(source.logs) || !Array.isArray(source.stockHistory)) return null;
+    var raw = stableJson([source.items, source.settings, source.logs, source.stockHistory]);
+    var hashes = [2166136261, 0x9E3779B9, 0x85EBCA6B, 0xC2B2AE35];
+    var multipliers = [16777619, 2246822519, 3266489917, 668265263];
+    for (var index = 0; index < raw.length; index++) {
+      var code = raw.charCodeAt(index);
+      for (var hashIndex = 0; hashIndex < hashes.length; hashIndex++) {
+        hashes[hashIndex] = Math.imul(hashes[hashIndex] ^ code, multipliers[hashIndex]) >>> 0;
+      }
+    }
+    return hashes.map(function (hash) { return ('00000000' + hash.toString(16)).slice(-8); }).join('');
+  }
+
+  function sourceFromRecords(records) {
+    return { items: records[0].value, settings: records[1].value,
+      logs: records[2].value, stockHistory: records[3].value };
+  }
+
+  function newCommitId() {
+    if (global.crypto && typeof global.crypto.randomUUID === 'function') return global.crypto.randomUUID();
+    return 'mp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) +
+      '-' + (++newCommitId.sequence).toString(36);
+  }
+  newCommitId.sequence = 0;
+
+  function readCommitMarker(raw) {
+    if (raw === undefined) return { status: 'absent', value: null };
+    var record = readStoredValue(raw, 'object');
+    if (record.status !== 'valid') return { status: 'invalid', value: null };
+    var marker = record.value;
+    var digest = /^[0-9a-f]{32}$/;
+    if (marker.protocolVersion !== 1 || typeof marker.commitId !== 'string' || !marker.commitId ||
+        !(marker.parentCommitId === null || typeof marker.parentCommitId === 'string') ||
+        !digest.test(marker.fingerprint) ||
+        !(marker.mirrorCommitId === null || typeof marker.mirrorCommitId === 'string') ||
+        !(marker.mirrorFingerprint === null || digest.test(marker.mirrorFingerprint)) ||
+        (marker.mirrorCommitId === null) !== (marker.mirrorFingerprint === null) ||
+        !(marker.legacyLocalFingerprint === null || digest.test(marker.legacyLocalFingerprint)) ||
+        !(marker.legacySplitFingerprint === null || digest.test(marker.legacySplitFingerprint))) {
+      return { status: 'invalid', value: null };
+    }
+    return { status: 'valid', value: marker };
+  }
+
+  function buildCommitMarker(commitId, parentCommitId, fingerprint, previous, legacyLocal, legacySplit) {
+    return {
+      protocolVersion: 1,
+      commitId: commitId,
+      parentCommitId: parentCommitId,
+      fingerprint: fingerprint,
+      mirrorCommitId: previous ? previous.mirrorCommitId : null,
+      mirrorFingerprint: previous ? previous.mirrorFingerprint : null,
+      legacyLocalFingerprint: previous ? previous.legacyLocalFingerprint : legacyLocal,
+      legacySplitFingerprint: previous ? previous.legacySplitFingerprint : legacySplit
+    };
+  }
+
+  function localMirrorsMatch(marker, localStateReport, localSplitReport) {
+    if (localSplitReport.status === 'complete' &&
+        marker.legacySplitFingerprint !== sourceFingerprint(sourceFromRecords(localSplitReport.records))) return false;
+    if (localStateReport.status !== 'complete') return true;
+    var local = localStateReport.input.value;
+    var localFingerprint = sourceFingerprint(local);
+    if (typeof local.commitId !== 'string' || !local.commitId) {
+      return Boolean(marker.legacyLocalFingerprint &&
+        localFingerprint === marker.legacyLocalFingerprint);
+    }
+    return (local.commitId === marker.commitId && localFingerprint === marker.fingerprint) ||
+      (marker.mirrorCommitId !== null && local.commitId === marker.mirrorCommitId &&
+        localFingerprint === marker.mirrorFingerprint);
+  }
+
+  function updateMirrorAnchor(db, commitId, fingerprint, callback) {
+    var completed = false;
+    function done(success) {
+      if (completed) return;
+      completed = true;
+      callback(success);
+    }
+    try {
+      var tx = db.transaction(MP.IDB_CONFIG.STORE, 'readwrite');
+      var store = tx.objectStore(MP.IDB_CONFIG.STORE);
+      var request = store.get(MP.STORAGE_KEYS.IDB_COMMIT);
+      request.onsuccess = function () {
+        var parsed = readCommitMarker(request.result);
+        if (parsed.status !== 'valid' || parsed.value.commitId !== commitId) {
+          tx.abort();
+          return;
+        }
+        parsed.value.mirrorCommitId = commitId;
+        parsed.value.mirrorFingerprint = fingerprint;
+        store.put(JSON.stringify(parsed.value), MP.STORAGE_KEYS.IDB_COMMIT);
+      };
+      tx.oncomplete = function () { done(true); };
+      tx.onabort = function () { done(false); };
+      tx.onerror = function () { done(false); };
+    } catch (error) {
+      done(false);
+    }
   }
 
   Storage.getSaveState = function () {
@@ -43,12 +180,11 @@
     var actions = document.getElementById('sessionSaveProtection');
     if (!actions) return;
     actions.classList.toggle('hidden-view', !sessionProtected);
-    document.getElementById('retryFullSaveBtn').disabled = loading || retrying || savesInFlight > 0;
+    document.getElementById('retryFullSaveBtn').disabled = loading || retrying || savesInFlight > 0 || MP.state.storageHealth.writeConflict;
     document.getElementById('exportPreservedMemoryBtn').disabled = loading;
     document.getElementById('rereadStorageBtn').disabled = loading || retrying || savesInFlight > 0;
     document.getElementById('sessionSaveProtectionText').textContent = !sessionProtected ? '' :
-      (saveOutcome === 'slim-only' ? '数据尚未完整保存。' :
-        saveOutcome === 'blocked' ? '安全检查未通过，本次修改未写入。' : '本次保存失败。') +
+      (saveOutcome === 'blocked' ? '安全检查未通过，本次修改未写入。' : '本次保存失败。') +
       ' 当前数据仍保留在页面内，请先保全数据，暂勿关闭或刷新页面。';
   }
 
@@ -226,15 +362,23 @@
 
   var committedRevision = 0;
 
-  function localWriteStatus(revision) {
+  function inspectLocalMainSources() {
     var records = [MP.STORAGE_KEYS.ITEMS, MP.STORAGE_KEYS.SETTINGS,
       MP.STORAGE_KEYS.LOGS, MP.STORAGE_KEYS.STOCK_HISTORY].map(function (key, index) {
       return readLocalValue(key, index === 1 ? 'object' : 'array');
     });
+    return {
+      split: Storage.inspectDataSource('split', records),
+      state: Storage.inspectDataSource('state', readLocalValue(MP.STORAGE_KEYS.LOCAL_STATE, 'object'))
+    };
+  }
+
+  function localWriteStatus(revision) {
+    var sources = inspectLocalMainSources();
     return sourceWriteStatus([
-      Storage.inspectDataSource('split', records),
-      Storage.inspectDataSource('state', readLocalValue(MP.STORAGE_KEYS.LOCAL_STATE, 'object'))
-    ], revision);
+      sources.split,
+      sources.state
+    ], revision, ['split', 'local']);
   }
 
   Storage.saveToStorage = function (isSilentInit, onComplete, options) {
@@ -255,7 +399,7 @@
   };
 
   Storage.retryFullSave = function (onComplete) {
-    if (!sessionProtected || retrying || savesInFlight || loading || !trustedMemory) {
+    if (MP.state.storageHealth.writeConflict || !sessionProtected || retrying || savesInFlight || loading || !trustedMemory) {
       if (typeof onComplete === 'function') onComplete(false, 'blocked');
       return;
     }
@@ -268,7 +412,7 @@
     }, true, true);
   };
 
-  function saveMain(silent, onComplete, retry, requireComplete) {
+  function saveMain(silent, onComplete, retry, requireComplete, heldLock) {
     var st = MP.state;
     var validMemory = Storage.inspectDataSource('state', valueRecord(st, true)).status === 'complete' &&
       st.settings.lsSlimMode !== true;
@@ -277,7 +421,10 @@
     var content = validMemory ? memoryContent() : null;
     memoryRevision = nowTs;
     savesInFlight++;
+    var releaseLock = function () {};
+    var canWriteLocal = false;
     if (!validMemory || localWriteStatus(committedRevision) === 'unreadable') {
+      if (heldLock) releaseLock = heldLock.release;
       permitMainWrite('unreadable');
       finish('blocked');
       return;
@@ -289,19 +436,30 @@
     var logsPayload = JSON.stringify(st.logs);
     var histPayload = JSON.stringify(st.stockHistory);
     var saveSettings = Object.assign({}, st.settings, { lsSlimMode: false });
+    var settingsPayload = JSON.stringify(saveSettings);
     var savedContent = memoryContent();
+    var nextCommitId = newCommitId();
+    var nextSource = {
+      items: safeJsonParse(itemsPayload), settings: safeJsonParse(settingsPayload),
+      logs: safeJsonParse(logsPayload), stockHistory: safeJsonParse(histPayload)
+    };
+    var nextFingerprint = sourceFingerprint(nextSource);
+    var committedMarker = null;
 
     function saveLocal() {
       var items = safeJsonParse(itemsPayload);
       function writeLocalState(slimMode) {
-        global.localStorage.setItem(MP.STORAGE_KEYS.LOCAL_STATE, JSON.stringify({
+        var value = {
           items: items, logs: safeJsonParse(logsPayload), stockHistory: safeJsonParse(histPayload),
-          settings: Object.assign({}, saveSettings, { lsSlimMode: slimMode })
-        }));
+          settings: Object.assign({}, safeJsonParse(settingsPayload), { lsSlimMode: slimMode }),
+          commitId: nextCommitId
+        };
+        global.localStorage.setItem(MP.STORAGE_KEYS.LOCAL_STATE, JSON.stringify(value));
+        rememberSource('local', Storage.inspectDataSource('state', valueRecord(value, true)));
+        return sourceFingerprint(value);
       }
       try {
-        writeLocalState(false);
-        return 'full';
+        return { status: 'full', fingerprint: writeLocalState(false) };
       } catch (error) {
         if (requireComplete || !error || error.name !== 'QuotaExceededError') return '';
       }
@@ -313,18 +471,19 @@
         delete item.imageData;
         delete item.image;
       });
-      try { writeLocalState(true); return 'slim'; }
+      try { return { status: 'slim', fingerprint: writeLocalState(true) }; }
       catch (error) { return ''; }
     }
 
     function finish(outcome) {
-      var ok = ['dual-full', 'idb-full', 'local-full'].includes(outcome);
+      releaseLock();
+      var ok = ['dual-full', 'idb-full'].includes(outcome);
       savesInFlight--;
       if (ok && nowTs >= fullRevision) {
         fullRevision = nowTs;
         lastFullContent = savedContent;
       }
-      if (ok || outcome === 'slim-only') committedRevision = Math.max(committedRevision, nowTs);
+      if (ok) committedRevision = Math.max(committedRevision, nowTs);
       if (nowTs === memoryRevision) {
         saveOutcome = outcome;
         var needsProtection = !ok && trustedMemory && validMemory &&
@@ -338,77 +497,143 @@
         if (ok && retry) photoReadOnly = false;
         if (ok && !photoReadOnly) {
           showStorageWriteWarning(outcome === 'idb-full' ? '已完整保存至 IndexedDB，本地备用副本未完整更新。' :
-            outcome === 'local-full' ? '已完整保存至 LocalStorage，IndexedDB 未更新。' :
             snapshotUnsafe ? '快照不可读取或已损坏，恢复及覆盖快照的操作已暂停。' : '');
         }
       }
+      if (ok) announceCommit();
       renderSaveProtection();
       if (typeof onComplete === 'function') onComplete(ok, outcome, nowTs);
     }
 
-    function finishWrite(idbComplete, status) {
+    function finishWrite(idbComplete, status, db) {
       if (status !== 'ok') {
         if (status !== 'stale' && nowTs === memoryRevision) permitMainWrite(status);
         finish('blocked');
         return;
       }
-      if (idbComplete) indexedFullRevision = Math.max(indexedFullRevision, nowTs);
+      if (idbComplete) {
+        indexedFullRevision = Math.max(indexedFullRevision, nowTs);
+        committedCommitId = nextCommitId;
+        committedFingerprint = nextFingerprint;
+        rememberIndexedCommit(safeJsonParse(itemsPayload), safeJsonParse(settingsPayload),
+          safeJsonParse(logsPayload), safeJsonParse(histPayload));
+      }
       var local = '';
-      if (nowTs >= committedRevision && (!photoReadOnly || retry) && !loading &&
+      if (idbComplete && canWriteLocal && nowTs >= committedRevision && (!photoReadOnly || retry) && !loading &&
           localWriteStatus(committedRevision) === 'ok') {
         local = saveLocal();
         st.storageHealth.lsAvailable = Boolean(local);
       }
-      if (local === 'slim') {
-        slimRevision = Math.max(slimRevision, nowTs);
-        committedRevision = Math.max(committedRevision, nowTs);
+      if (local && idbComplete) {
+        updateMirrorAnchor(db, nextCommitId, local.fingerprint, function (anchored) {
+          st.storageHealth.lsAvailable = Boolean(anchored);
+          if (anchored) slimRevision = local.status === 'slim' ? nowTs : 0;
+          finish(anchored && local.status === 'full' ? 'dual-full' : 'idb-full');
+        });
+        return;
       }
-      finish(idbComplete ? (local === 'full' ? 'dual-full' : 'idb-full') :
-        local === 'full' ? 'local-full' : local === 'slim' ? 'slim-only' : 'failed');
+      finish(idbComplete ? 'idb-full' : 'failed');
     }
 
-    var preflight = localWriteStatus(committedRevision);
-    if (preflight !== 'ok' || st.storageHealth.writeConflict) {
-      finishWrite(false, preflight === 'ok' ? 'conflict' : preflight);
-      return;
-    }
+    function write(locked, release) {
+      canWriteLocal = locked;
+      releaseLock = release;
+      var preflight = localWriteStatus(committedRevision);
+      if (preflight !== 'ok' || st.storageHealth.writeConflict) {
+        finishWrite(false, preflight === 'ok' ? 'conflict' : preflight);
+        return;
+      }
 
-    Storage.openIDB(function (db) {
-      if (!db) { finishWrite(false, 'unreadable'); return; }
-      var tx;
-      var status = 'unreadable';
-      try {
-        tx = db.transaction(MP.IDB_CONFIG.STORE, 'readwrite');
-        var store = tx.objectStore(MP.IDB_CONFIG.STORE);
-        var requests = [MP.STORAGE_KEYS.ITEMS, MP.STORAGE_KEYS.SETTINGS, MP.STORAGE_KEYS.LOGS,
-          MP.STORAGE_KEYS.STOCK_HISTORY].map(function (key) { return store.get(key); });
-        tx.oncomplete = function () { finishWrite(true, status); };
-        tx.onabort = function () { finishWrite(false, status); };
-        requests[requests.length - 1].onsuccess = function () {
-          var idbStatus = checkIdbRequests(requests, committedRevision);
-          var localStatus = localWriteStatus(committedRevision);
-          status = idbStatus === 'unreadable' || localStatus === 'unreadable' ? 'unreadable' :
-            idbStatus !== 'ok' || localStatus !== 'ok' || st.storageHealth.writeConflict ? 'conflict' : 'ok';
-          if (status !== 'ok' || loading || (photoReadOnly && !retry) || nowTs < committedRevision) {
-            if (status === 'ok') status = 'stale';
+      Storage.openIDB(function (db) {
+        if (!db) { finishWrite(false, 'unreadable'); return; }
+        var tx;
+        var status = 'unreadable';
+        try {
+          tx = db.transaction(MP.IDB_CONFIG.STORE, 'readwrite');
+          var store = tx.objectStore(MP.IDB_CONFIG.STORE);
+          var requests = [MP.STORAGE_KEYS.ITEMS, MP.STORAGE_KEYS.SETTINGS, MP.STORAGE_KEYS.LOGS,
+            MP.STORAGE_KEYS.STOCK_HISTORY].map(function (key) { return store.get(key); });
+          var markerRequest = store.get(MP.STORAGE_KEYS.IDB_COMMIT);
+          tx.oncomplete = function () { finishWrite(true, status, db); };
+          tx.onabort = function () { finishWrite(false, status, db); };
+          markerRequest.onsuccess = function () {
+            var idbStatus = checkIdbRequests(requests, committedRevision);
+            var localStatus = localWriteStatus(committedRevision);
+            var markerReport = readCommitMarker(markerRequest.result);
+            var previousMarker = markerReport.value;
+            var currentRecords = requests.map(function (request, index) {
+              return readStoredValue(request.result, index === 1 ? 'object' : 'array');
+            });
+            var currentSource = sourceFromRecords(currentRecords);
+            var currentFingerprint = idbStatus === 'ok' ? sourceFingerprint(currentSource) : null;
+            var localSources = inspectLocalMainSources();
+            if (markerReport.status === 'invalid') {
+              status = 'unreadable';
+            } else if (markerReport.status === 'valid') {
+              var mirrorsMatch = localMirrorsMatch(previousMarker, localSources.state, localSources.split);
+              status = idbStatus === 'unreadable' || localStatus === 'unreadable' ? 'unreadable' :
+                idbStatus !== 'ok' || localStatus !== 'ok' ||
+                currentFingerprint !== previousMarker.fingerprint ||
+                previousMarker.commitId !== committedCommitId ||
+                !mirrorsMatch
+                ? 'conflict' : 'ok';
+            } else {
+              var localStateFingerprint = localSources.state.status === 'complete'
+                ? sourceFingerprint(localSources.state.input.value) : null;
+              var localSplitFingerprint = localSources.split.status === 'complete'
+                ? sourceFingerprint(sourceFromRecords(localSources.split.records)) : null;
+              var legacyMismatch = (currentFingerprint && committedFingerprint &&
+                currentFingerprint !== committedFingerprint) ||
+                (localStateFingerprint && localStateFingerprint !== currentFingerprint &&
+                  localStateFingerprint !== legacyLocalFingerprint) ||
+                (localSplitFingerprint && localSplitFingerprint !== currentFingerprint &&
+                  localSplitFingerprint !== legacySplitFingerprint) ||
+                (localSources.state.status === 'complete' &&
+                  typeof localSources.state.input.value.commitId === 'string') ||
+                (localSources.split.status === 'complete' && !legacySplitFingerprint &&
+                  localSplitFingerprint !== currentFingerprint);
+              status = idbStatus === 'unreadable' || localStatus === 'unreadable' ? 'unreadable' :
+                idbStatus !== 'ok' || localStatus !== 'ok' || st.storageHealth.writeConflict || legacyMismatch
+                ? 'conflict' : 'ok';
+              if (status === 'ok') {
+                if (!legacyLocalFingerprint && localStateFingerprint) {
+                  legacyLocalFingerprint = localStateFingerprint;
+                }
+                if (!legacySplitFingerprint && localSplitFingerprint) {
+                  legacySplitFingerprint = localSplitFingerprint;
+                }
+              }
+            }
+            if (status !== 'ok' || loading || (photoReadOnly && !retry) || nowTs < committedRevision) {
+              if (status === 'ok') status = 'stale';
+              tx.abort();
+              return;
+            }
+            try {
+              committedMarker = buildCommitMarker(nextCommitId,
+                previousMarker ? previousMarker.commitId : null, nextFingerprint,
+                previousMarker, legacyLocalFingerprint, legacySplitFingerprint);
+              store.put(itemsPayload, MP.STORAGE_KEYS.ITEMS);
+              store.put(settingsPayload, MP.STORAGE_KEYS.SETTINGS);
+              store.put(logsPayload, MP.STORAGE_KEYS.LOGS);
+              store.put(histPayload, MP.STORAGE_KEYS.STOCK_HISTORY);
+              store.put(JSON.stringify(committedMarker), MP.STORAGE_KEYS.IDB_COMMIT);
+            } catch (error) { tx.abort(); }
+          };
+        } catch (error) {
+          if (tx) {
+            tx.onabort = function () { finishWrite(false, 'unreadable'); };
             tx.abort();
-            return;
+          } else {
+            verifyIdbMain(db, function (verifiedStatus) { finishWrite(false, verifiedStatus); });
           }
-          try {
-            store.put(itemsPayload, MP.STORAGE_KEYS.ITEMS);
-            store.put(JSON.stringify(saveSettings), MP.STORAGE_KEYS.SETTINGS);
-            store.put(logsPayload, MP.STORAGE_KEYS.LOGS);
-            store.put(histPayload, MP.STORAGE_KEYS.STOCK_HISTORY);
-          } catch (error) { tx.abort(); }
-        };
-      } catch (error) {
-        if (tx) {
-          tx.onabort = function () { finishWrite(false, 'unreadable'); };
-          tx.abort();
-        } else {
-          verifyIdbMain(db, function (verifiedStatus) { finishWrite(false, verifiedStatus); });
         }
-      }
+      });
+    }
+    if (heldLock) write(heldLock.locked, heldLock.release);
+    else withWriteLock(write, function () {
+      showStorageWriteWarning('无法取得跨页面写入锁，本次保存已暂停。请重试。');
+      finish('blocked');
     });
   }
 
@@ -421,10 +646,24 @@
     }
   }
 
+  function snapshotTime(snapshot) {
+    return snapshot ? Number(snapshot.savedAtMs) ||
+      Date.parse(String(snapshot.savedAt || '').replace(' ', 'T')) || 0 : 0;
+  }
+
+  function localSnapshotStillMatches(expected) {
+    var local = checkSnapshotRecord(readLocalValue(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT, 'object'));
+    return (local.status === 'valid' || local.status === 'absent') &&
+      stableJson(local.value) === stableJson(expected);
+  }
+
+  function snapshotStillMatches(request, indexed, local) {
+    var current = checkSnapshotRecord(readStoredValue(request.result, 'object'));
+    return (current.status === 'valid' || current.status === 'absent') &&
+      stableJson(current.value) === stableJson(indexed) && localSnapshotStillMatches(local);
+  }
+
   function newestRestoreSnapshot(indexed, local) {
-    function snapshotTime(snapshot) {
-      return Number(snapshot.savedAtMs) || Date.parse(String(snapshot.savedAt || '').replace(' ', 'T')) || 0;
-    }
     if (!indexed || !Array.isArray(indexed.items)) indexed = null;
     if (!local || !Array.isArray(local.items)) local = null;
     if (!indexed || !local) return indexed || local;
@@ -540,10 +779,21 @@
     };
   };
 
-  function sourceWriteStatus(reports, revision) {
+  function rememberIndexedCommit(items, settings, logs, stockHistory) {
+    rememberSource('idb', Storage.inspectDataSource('state', valueRecord({
+      items: items, settings: settings, logs: logs, stockHistory: stockHistory
+    }, true)));
+  }
+
+  function sourceWriteStatus(reports, revision, names) {
     if (reports.some(function (report) { return report.status === 'unsafe'; })) return 'unreadable';
-    return reports.some(function (report) {
-      return report.status === 'complete' && report.records[1].value.lastSavedAt > revision;
+    return reports.some(function (report, index) {
+      if (report.status !== 'complete') return false;
+      var timestamp = report.records[1].value.lastSavedAt;
+      if (timestamp > revision) return true;
+      var baseline = diskBaseline[names[index]];
+      return baseline && timestamp === baseline.revision &&
+        stableJson(report.records.map(function (record) { return record.value; })) !== baseline.content;
     }) ? 'conflict' : 'ok';
   }
 
@@ -572,7 +822,7 @@
     } catch (error) {
       return 'unreadable';
     }
-    return sourceWriteStatus([Storage.inspectDataSource('split', records)], revision);
+    return sourceWriteStatus([Storage.inspectDataSource('split', records)], revision, ['idb']);
   }
 
   function verifyIdbMain(db, callback) {
@@ -581,7 +831,43 @@
       var store = tx.objectStore(MP.IDB_CONFIG.STORE);
       var requests = [MP.STORAGE_KEYS.ITEMS, MP.STORAGE_KEYS.SETTINGS, MP.STORAGE_KEYS.LOGS,
         MP.STORAGE_KEYS.STOCK_HISTORY].map(function (key) { return store.get(key); });
-      tx.oncomplete = function () { callback(checkIdbRequests(requests, committedRevision)); };
+      var markerRequest = store.get(MP.STORAGE_KEYS.IDB_COMMIT);
+      tx.oncomplete = function () {
+        var status = checkIdbRequests(requests, committedRevision);
+        var marker = readCommitMarker(markerRequest.result);
+        var records = requests.map(function (request, index) {
+          return readStoredValue(request.result, index === 1 ? 'object' : 'array');
+        });
+        if (marker.status === 'invalid') status = 'unreadable';
+        else if (marker.status === 'valid') {
+          var fingerprint = status === 'ok' ? sourceFingerprint(sourceFromRecords(records)) : null;
+          var local = inspectLocalMainSources();
+          var localStatus = localWriteStatus(committedRevision);
+          if (status === 'unreadable' || localStatus === 'unreadable') status = 'unreadable';
+          else if (status !== 'ok' || fingerprint !== marker.value.fingerprint ||
+              marker.value.commitId !== committedCommitId ||
+              !localMirrorsMatch(marker.value, local.state, local.split)) status = 'conflict';
+          else if (localStatus !== 'ok') status = 'conflict';
+        } else {
+          var local = inspectLocalMainSources();
+          var localStatus = localWriteStatus(committedRevision);
+          var fingerprint = status === 'ok' ? sourceFingerprint(sourceFromRecords(records)) : null;
+          var localStateFingerprint = local.state.status === 'complete' &&
+            local.state.input.value.settings.lsSlimMode !== true
+            ? sourceFingerprint(local.state.input.value) : null;
+          var localSplitFingerprint = local.split.status === 'complete'
+            ? sourceFingerprint(sourceFromRecords(local.split.records)) : null;
+          var conflict = Boolean(committedCommitId) ||
+            (fingerprint && committedFingerprint && fingerprint !== committedFingerprint) ||
+            (localStateFingerprint && localStateFingerprint !== (fingerprint || legacyLocalFingerprint)) ||
+            (localSplitFingerprint && localSplitFingerprint !== (fingerprint || legacySplitFingerprint)) ||
+            (local.state.status === 'complete' && local.state.input.value.settings.lsSlimMode !== true &&
+              typeof local.state.input.value.commitId === 'string');
+          if (status === 'unreadable' || localStatus === 'unreadable') status = 'unreadable';
+          else if (status !== 'ok' || localStatus !== 'ok' || conflict) status = 'conflict';
+        }
+        callback(status);
+      };
       tx.onabort = function () { callback('unreadable'); };
     } catch (error) {
       callback('unreadable');
@@ -623,6 +909,37 @@
       });
     });
   }
+
+  Storage.checkExternalUpdate = function () {
+    if (loading || savesInFlight || pendingRestore || photoReadOnly || MP.state.storageHealth.writeConflict) return;
+    var base = committedRevision;
+    function check(status) {
+      if (loading || savesInFlight || pendingRestore || base !== committedRevision) return;
+      var localStatus = localWriteStatus(base);
+      if (status !== 'conflict' && localStatus !== 'conflict') return;
+      permitMainWrite('conflict');
+      sessionProtected = trustedMemory;
+      saveOutcome = 'blocked';
+      renderSaveProtection();
+    }
+    if (localWriteStatus(base) === 'conflict') { check('conflict'); return; }
+    Storage.openIDB(function (db) {
+      if (db) verifyIdbMain(db, check);
+    });
+  };
+
+  Storage.watchExternalUpdates = function () {
+    if (typeof global.BroadcastChannel === 'function') {
+      try {
+        storageChannel = new global.BroadcastChannel('meow-pantry-storage');
+        storageChannel.onmessage = Storage.checkExternalUpdate;
+      } catch (error) { /* Commit checks also run without notifications. */ }
+    }
+    global.addEventListener('storage', function (event) {
+      if (event.key === null || event.key === MP.STORAGE_KEYS.LOCAL_STATE) Storage.checkExternalUpdate();
+    });
+    global.addEventListener('pageshow', Storage.checkExternalUpdate);
+  };
 
   function sourceTimestamp(source) {
     var time = source.settings && source.settings.lastSavedAt;
@@ -701,6 +1018,10 @@
     loading = true;
     if (!confirmedReread) indexedFullRevision = 0;
     if (!confirmedReread) trustedMemory = false;
+    committedCommitId = null;
+    committedFingerprint = null;
+    legacyLocalFingerprint = null;
+    legacySplitFingerprint = null;
     photoReadOnly = false;
     previewSources = null;
     renderSaveProtection();
@@ -724,6 +1045,8 @@
     var localReadComplete = localRecords.every(function (record) { return record.status !== 'error'; });
     var localSplitReport = Storage.inspectDataSource('split', localRecords.slice(0, 4));
     var localStateReport = Storage.inspectDataSource('state', localRecords[4]);
+    rememberSource('split', localSplitReport);
+    rememberSource('local', localStateReport);
     var localProblem = [localSplitReport, localStateReport].some(function (report) {
       return report.status === 'unsafe';
     });
@@ -921,6 +1244,7 @@
         var reqSet = store.get(MP.STORAGE_KEYS.SETTINGS);
         var reqLogs = store.get(MP.STORAGE_KEYS.LOGS);
         var reqHist = store.get(MP.STORAGE_KEYS.STOCK_HISTORY);
+        var reqCommit = store.get(MP.STORAGE_KEYS.IDB_COMMIT);
 
         tx.oncomplete = function () {
           var requests = [reqItems, reqSet, reqLogs, reqHist];
@@ -933,6 +1257,10 @@
           });
           var parsed = records.map(function (record) { return record.value; });
           var idbReport = Storage.inspectDataSource('split', records);
+          rememberSource('idb', idbReport);
+          var markerReport;
+          try { markerReport = readCommitMarker(reqCommit.result); }
+          catch (error) { markerReport = { status: 'invalid', value: null }; }
           if (idbReport.status === 'unsafe') {
             var reasons = {
               read: '主存储读取失败，无法确认原数据。',
@@ -940,6 +1268,12 @@
               structure: '主存储数据结构无效，无法确认原数据。'
             };
             loadUncertain(reasons[idbReport.reason] || '主存储数据不完整，无法确认原数据。',
+              parsed[0], parsed[2], parsed[3], parsed[1], idbSnap);
+            return;
+          }
+          if (markerReport.status === 'invalid' ||
+              (markerReport.status === 'valid' && idbReport.status !== 'complete')) {
+            loadUncertain('主数据提交标识无法核对，无法确认原数据。',
               parsed[0], parsed[2], parsed[3], parsed[1], idbSnap);
             return;
           }
@@ -960,12 +1294,49 @@
           }
           var idbSource = { items: idbItems, logs: idbLogs, stockHistory: idbHist, settings: idbSet };
           indexedFullRevision = idbSet && idbSet.lsSlimMode !== true ? sourceTimestamp(idbSource) : 0;
-          var sameTime = sourceTimestamp(idbSource) > 0 && sourceTimestamp(idbSource) === sourceTimestamp(localState || {});
+          var idbFingerprint = idbReport.status === 'complete' ? sourceFingerprint(idbSource) : null;
+          var sameTime = sourceTimestamp(idbSource) > 0 &&
+            sourceTimestamp(idbSource) === sourceTimestamp(localState || {});
           var comparison = validLocalState && Array.isArray(idbItems)
             ? clearContentConflict(localState, idbSource, Boolean(slimState)) : 'unknown';
           if (sameTime && comparison === 'conflict') {
-            loadUncertain('相同时间的主数据存在冲突，无法确认原数据。', idbItems, idbLogs, idbHist, idbSet, idbSnap);
+            loadUncertain('相同时间的主数据存在冲突，无法确认原数据。',
+              idbItems, idbLogs, idbHist, idbSet, idbSnap);
             return;
+          }
+          if (markerReport.status === 'valid') {
+            if (markerReport.value.fingerprint !== idbFingerprint ||
+                !localMirrorsMatch(markerReport.value, localStateReport, localSplitReport)) {
+              loadUncertain('IndexedDB 与本地副本无法证明属于同一提交链，已保护两侧数据。',
+                idbItems, idbLogs, idbHist, idbSet, idbSnap);
+              return;
+            }
+            committedCommitId = markerReport.value.commitId;
+            committedFingerprint = markerReport.value.fingerprint;
+            legacyLocalFingerprint = markerReport.value.legacyLocalFingerprint;
+            legacySplitFingerprint = markerReport.value.legacySplitFingerprint;
+          } else {
+            var localStateFingerprint = validLocalState &&
+              localStateReport.input.value.settings.lsSlimMode !== true
+              ? sourceFingerprint(localStateReport.input.value) : null;
+            var localSplitFingerprint = localSplitReport.status === 'complete'
+              ? sourceFingerprint(sourceFromRecords(localSplitReport.records)) : null;
+            var hasCommittedLocalId = validLocalState &&
+              localStateReport.input.value.settings.lsSlimMode !== true &&
+              typeof localStateReport.input.value.commitId === 'string';
+            var legacyConflict = hasCommittedLocalId ||
+              (idbFingerprint && localStateFingerprint && idbFingerprint !== localStateFingerprint) ||
+              (idbFingerprint && localSplitFingerprint && idbFingerprint !== localSplitFingerprint) ||
+              (localStateFingerprint && localSplitFingerprint &&
+                localStateFingerprint !== localSplitFingerprint);
+            if (legacyConflict) {
+              loadUncertain('缺少提交标识且本地主数据内容不一致，无法确认提交来源。',
+                idbItems, idbLogs, idbHist, idbSet, idbSnap);
+              return;
+            }
+            committedFingerprint = idbFingerprint;
+            legacyLocalFingerprint = localStateFingerprint;
+            legacySplitFingerprint = localSplitFingerprint;
           }
           if (validLocalState && localState.settings.lsSlimMode !== true && localState.settings.lsSlimMode !== false &&
               !(sameTime && comparison === 'equal')) {
@@ -1058,7 +1429,21 @@
       if (typeof callback === 'function') callback(false);
       return;
     }
-    verifySnapshotSafety(function (safe) {
+    withWriteLock(function (locked, release) {
+      function done() {
+        release();
+        if (typeof callback === 'function') callback.apply(null, arguments);
+      }
+      savePreRestoreSnapshot(done, locked);
+    }, function () { if (typeof callback === 'function') callback(false); });
+  };
+
+  function savePreRestoreSnapshot(callback, locked) {
+    if (writeBlockMessage(false)) {
+      if (typeof callback === 'function') callback(false);
+      return;
+    }
+    verifySnapshotSafety(function (safe, indexedSnapshot, localSnapshot) {
       if (!safe || writeBlockMessage(false)) {
         if (!safe) showStorageWriteWarning('快照不可读取或已损坏，已阻止覆盖快照。');
         if (typeof callback === 'function') callback(false);
@@ -1072,14 +1457,13 @@
     var st = MP.state;
     var snapObj = {
       savedAt: Utils.getNowDateTimeStr(),
-      savedAtMs: Date.now(),
+      savedAtMs: Math.max(Date.now(), snapshotTime(indexedSnapshot) + 1, snapshotTime(localSnapshot) + 1),
       settings: Object.assign({}, st.settings),
       items: st.items.slice(),
       logs: st.logs.slice(),
       stockHistory: st.stockHistory.slice()
     };
     var rawSnap = JSON.stringify(snapObj);
-    var localSaved = false;
     function finish(ok) {
       if (ok) {
         st.storageHealth.hasPreRestoreSnapshot = true;
@@ -1090,36 +1474,63 @@
       if (typeof callback === 'function') callback(ok);
     }
 
-    try {
-      global.localStorage.setItem(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT, rawSnap);
-      localSaved = true;
-    } catch (e) {
-      // Ignore if localStorage 5MB is full; IndexedDB below will store full snapshot
-    }
-
     Storage.openIDB(function (db) {
       if (!db || writeBlockMessage(true)) {
-        finish(localSaved);
+        finish(false);
         return;
       }
       try {
         var tx = db.transaction(MP.IDB_CONFIG.STORE, 'readwrite');
-        tx.objectStore(MP.IDB_CONFIG.STORE).put(rawSnap, MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT);
+        var store = tx.objectStore(MP.IDB_CONFIG.STORE);
+        var requests = [MP.STORAGE_KEYS.ITEMS, MP.STORAGE_KEYS.SETTINGS, MP.STORAGE_KEYS.LOGS,
+          MP.STORAGE_KEYS.STOCK_HISTORY].map(function (key) { return store.get(key); });
+        var snapshotRequest = store.get(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT);
+        snapshotRequest.onsuccess = function () {
+          if (!permitMainWrite(checkIdbRequests(requests, committedRevision)) ||
+              !snapshotStillMatches(snapshotRequest, indexedSnapshot, localSnapshot)) {
+            tx.abort();
+            return;
+          }
+          try { store.put(rawSnap, MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT); }
+          catch (error) { tx.abort(); }
+        };
         tx.oncomplete = function () {
+          if (locked) {
+            try {
+              if (localSnapshotStillMatches(localSnapshot)) {
+                global.localStorage.setItem(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT, rawSnap);
+              }
+            }
+            catch (error) { /* IndexedDB already holds the complete snapshot. */ }
+          }
           finish(true);
         };
         tx.onabort = function () {
-          finish(localSaved);
+          finish(false);
         };
       } catch (err) {
-        finish(localSaved);
+        finish(false);
       }
       });
     });
     });
-  };
+  }
 
   Storage.restorePreRestoreSnapshot = function (callback) {
+    if (writeBlockMessage(false)) {
+      if (typeof callback === 'function') callback(false, true);
+      return;
+    }
+    withWriteLock(function (locked, release) {
+      function done() {
+        release();
+        if (typeof callback === 'function') callback.apply(null, arguments);
+      }
+      restorePreRestoreSnapshot(done);
+    }, function () { if (typeof callback === 'function') callback(false, true); });
+  };
+
+  function restorePreRestoreSnapshot(callback) {
     if (writeBlockMessage(false)) {
       if (typeof callback === 'function') callback(false, true);
       return;
@@ -1143,7 +1554,8 @@
         logs: Array.isArray(snap.logs) ? snap.logs.map(Domain.sanitizeLog).filter(Boolean) : [],
         stockHistory: Array.isArray(snap.stockHistory)
           ? snap.stockHistory.map(Domain.sanitizeStockHistoryEntry).filter(Boolean) : [],
-        settings: settings.settings
+        settings: settings.settings,
+        expectedSnapshot: { indexed: indexedSnapshot, local: localSnapshot }
       }, function (ok) {
         if (typeof callback === 'function') callback(ok, !ok);
       });
@@ -1157,7 +1569,7 @@
       applySnap(newestRestoreSnapshot(indexedSnapshot, localSnapshot));
     });
     });
-  };
+  }
 
   // ==================== BACKUP VALIDATION, IMPORT & EXPORT ====================
   var backupReceipts = new WeakMap();
@@ -1438,6 +1850,16 @@
         lastSavedAt: Math.max(Date.now(), memoryRevision + 1, committedRevision + 1, (st.settings.lastSavedAt || 0) + 1),
         schemaVersion: MP.SCHEMA_VERSION, lsSlimMode: false
       });
+      var itemsPayload = JSON.stringify(plan.items);
+      var logsPayload = JSON.stringify(plan.logs);
+      var histPayload = JSON.stringify(plan.stockHistory);
+      var settingsPayload = JSON.stringify(settings);
+      var nextCommitId = newCommitId();
+      var nextFingerprint = sourceFingerprint({
+        items: safeJsonParse(itemsPayload), logs: safeJsonParse(logsPayload),
+        stockHistory: safeJsonParse(histPayload), settings: safeJsonParse(settingsPayload)
+      });
+      var committedMarker = null;
       var tx;
       try {
         tx = db.transaction(MP.IDB_CONFIG.STORE, 'readwrite');
@@ -1452,6 +1874,10 @@
           fullRevision = committedRevision;
           indexedFullRevision = committedRevision;
           saveOutcome = 'idb-full';
+          committedCommitId = nextCommitId;
+          committedFingerprint = nextFingerprint;
+          rememberIndexedCommit(plan.items, JSON.parse(JSON.stringify(settings)), plan.logs, plan.stockHistory);
+          announceCommit();
           st.storageHealth.writeConflict = false;
           Storage.applyLoadedSettings(settings);
           lastFullContent = memoryContent();
@@ -1461,14 +1887,51 @@
         var store = tx.objectStore(MP.IDB_CONFIG.STORE);
         var requests = [MP.STORAGE_KEYS.ITEMS, MP.STORAGE_KEYS.SETTINGS, MP.STORAGE_KEYS.LOGS,
           MP.STORAGE_KEYS.STOCK_HISTORY].map(function (key) { return store.get(key); });
-        requests[requests.length - 1].onsuccess = function () {
-          if (!permitMainWrite(checkIdbRequests(requests, committedRevision), true) ||
-              !permitMainWrite(localWriteStatus(committedRevision), true)) { tx.abort(); return; }
+        var markerRequest = store.get(MP.STORAGE_KEYS.IDB_COMMIT);
+        var snapshotRequest = plan.expectedSnapshot && store.get(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT);
+        (snapshotRequest || markerRequest).onsuccess = function () {
+          if (snapshotRequest && !snapshotStillMatches(snapshotRequest,
+              plan.expectedSnapshot.indexed, plan.expectedSnapshot.local)) { tx.abort(); return; }
+          var idbStatus = checkIdbRequests(requests, committedRevision);
+          var localStatus = localWriteStatus(committedRevision);
+          var marker = readCommitMarker(markerRequest.result);
+          var currentRecords = requests.map(function (request, index) {
+            return readStoredValue(request.result, index === 1 ? 'object' : 'array');
+          });
+          var currentFingerprint = idbStatus === 'ok'
+            ? sourceFingerprint(sourceFromRecords(currentRecords)) : null;
+          var localSources = inspectLocalMainSources();
+          var chainStatus = idbStatus === 'unreadable' || localStatus === 'unreadable' ||
+            marker.status === 'invalid' ? 'unreadable' : 'ok';
+          if (chainStatus === 'ok' && marker.status === 'valid') {
+            if (currentFingerprint !== marker.value.fingerprint ||
+                committedCommitId !== marker.value.commitId ||
+                !localMirrorsMatch(marker.value, localSources.state, localSources.split)) chainStatus = 'conflict';
+          } else if (chainStatus === 'ok' && committedCommitId) {
+            chainStatus = 'conflict';
+          } else if (chainStatus === 'ok' && marker.status === 'absent') {
+            var localStateFingerprint = localSources.state.status === 'complete'
+              ? sourceFingerprint(localSources.state.input.value) : null;
+            var localSplitFingerprint = localSources.split.status === 'complete'
+              ? sourceFingerprint(sourceFromRecords(localSources.split.records)) : null;
+            if ((currentFingerprint && committedFingerprint && currentFingerprint !== committedFingerprint) ||
+                (localStateFingerprint && localStateFingerprint !== (currentFingerprint || legacyLocalFingerprint)) ||
+                (localSplitFingerprint && localSplitFingerprint !== (currentFingerprint || legacySplitFingerprint))) {
+              chainStatus = 'conflict';
+            }
+          }
+          if (!permitMainWrite(chainStatus, true) ||
+              !permitMainWrite(idbStatus, true) || !permitMainWrite(localStatus, true)) { tx.abort(); return; }
           try {
-            store.put(JSON.stringify(plan.items), MP.STORAGE_KEYS.ITEMS);
-            store.put(JSON.stringify(plan.logs), MP.STORAGE_KEYS.LOGS);
-            store.put(JSON.stringify(plan.stockHistory), MP.STORAGE_KEYS.STOCK_HISTORY);
-            store.put(JSON.stringify(settings), MP.STORAGE_KEYS.SETTINGS);
+            committedMarker = buildCommitMarker(nextCommitId,
+              marker.status === 'valid' ? marker.value.commitId : null, nextFingerprint,
+              marker.status === 'valid' ? marker.value : null,
+              legacyLocalFingerprint, legacySplitFingerprint);
+            store.put(itemsPayload, MP.STORAGE_KEYS.ITEMS);
+            store.put(logsPayload, MP.STORAGE_KEYS.LOGS);
+            store.put(histPayload, MP.STORAGE_KEYS.STOCK_HISTORY);
+            store.put(settingsPayload, MP.STORAGE_KEYS.SETTINGS);
+            store.put(JSON.stringify(committedMarker), MP.STORAGE_KEYS.IDB_COMMIT);
           } catch (error) { tx.abort(); }
         };
       } catch (error) {
@@ -1479,6 +1942,20 @@
   }
 
   Storage.applyBackupData = function (validated, useSmartMerge, onDone) {
+    if (writeBlockMessage(false)) {
+      if (typeof onDone === 'function') onDone(false, '当前数据正在加载或受保护，未应用备份。');
+      return;
+    }
+    withWriteLock(function (locked, release) {
+      function done() {
+        release();
+        if (typeof onDone === 'function') onDone.apply(null, arguments);
+      }
+      applyBackupData(validated, useSmartMerge, done, locked);
+    }, function () { if (typeof onDone === 'function') onDone(false, '无法取得跨页面写入锁，请重试。'); });
+  };
+
+  function applyBackupData(validated, useSmartMerge, onDone, locked) {
     var blocked = writeBlockMessage(false);
     if (blocked) {
       if (typeof onDone === 'function') onDone(false, blocked);
@@ -1513,7 +1990,7 @@
     } else {
       var beforeSnapshotRevision = memoryRevision;
       // Save automatic pre-restore snapshot before full overwrite so user never loses local data accidentally!
-      Storage.savePreRestoreSnapshot(function (ok) {
+      savePreRestoreSnapshot(function (ok) {
         if (!ok) {
           if (typeof onDone === 'function') onDone(false);
           return;
@@ -1532,10 +2009,10 @@
           stockHistory: incomingHist.slice(0, MP.MAX_STOCK_HISTORY),
           settings: settings.settings
         }, onDone || function () {});
-      });
+      }, locked);
     }
     });
-  };
+  }
 
   function buildBackupObject(date, preserveMemory) {
     if (loading || (preserveMemory ? !trustedMemory : photoReadOnly)) throw new Error('只读预览不能生成完整备份。');
@@ -1594,9 +2071,14 @@
       if (typeof onAfter === 'function') onAfter(false);
       return;
     }
+    withWriteLock(function (locked, release) {
+    function fail() {
+      release();
+      if (typeof onAfter === 'function') onAfter(false);
+    }
     verifyMainForWrite(function (safe) {
     if (!safe) {
-      if (typeof onAfter === 'function') onAfter(false);
+      fail();
       return;
     }
     var st = MP.state;
@@ -1613,11 +2095,11 @@
       backupObj.settings.lastBackupDate = localTime.slice(0, 10);
       backupObj.settings.unsavedChangesCount = 0;
       if (!Storage.triggerFileDownload(name + '.json', JSON.stringify(backupObj, null, 2), 'application/json;charset=utf-8')) {
-        if (typeof onAfter === 'function') onAfter(false);
+        fail();
         return;
       }
     } catch (error) {
-      if (typeof onAfter === 'function') onAfter(false);
+      fail();
       return;
     }
 
@@ -1625,9 +2107,10 @@
     st.settings.lastJsonExportAt = now.toISOString();
     st.settings.lastBackupDate = localTime.slice(0, 10);
     st.settings.unsavedChangesCount = 0;
-    Storage.saveToStorage(true);
+    saveMain(true, null, false, false, { locked: locked, release: release });
     if (typeof onAfter === 'function') onAfter(true);
     });
+    }, function () { if (typeof onAfter === 'function') onAfter(false); });
   };
 
   function rowsToCsv(rows) {

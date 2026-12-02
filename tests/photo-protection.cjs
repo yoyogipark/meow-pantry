@@ -11,7 +11,8 @@ const keys = {
   logs: 'meow_pantry_v1_logs',
   history: 'meow_pantry_v1_stock_history',
   local: 'meow_pantry_local_state',
-  snapshot: 'meow_pantry_v1_pre_restore_snapshot'
+  snapshot: 'meow_pantry_v1_pre_restore_snapshot',
+  commit: 'meow_pantry_internal_commit'
 };
 const photo = 'data:image/jpeg;base64,QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB';
 const item = {
@@ -25,10 +26,10 @@ const slim = {
   settings: { lastSavedAt: 2000, lsSlimMode: true }
 };
 
-async function setup(idbItems = [item]) {
+async function setup(idbItems = [item], version = 2) {
   const factory = new IDBFactory();
   const db = await new Promise((resolve, reject) => {
-    const request = factory.open('MeowPantryLocalDB', 1);
+    const request = factory.open('MeowPantryLocalDB', version);
     request.onupgradeneeded = () => request.result.createObjectStore('kv');
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -88,6 +89,18 @@ async function boot(env, available, observeSaves = false, beforeLoad) {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', error => console.error(error));
   const { window } = new JSDOM(html, { url: 'https://test.example', runScripts: 'outside-only', virtualConsole });
+  // Existing storage fault fixtures exercise the branch with a granted Web Lock.
+  env.writeLock = env.writeLock || Promise.resolve();
+  Object.defineProperty(window.navigator, 'locks', {
+    configurable: true,
+    value: {
+      request(_name, _options, run) {
+        const result = env.writeLock.then(() => run({ mode: 'exclusive' }));
+        env.writeLock = result.catch(() => {});
+        return result;
+      }
+    }
+  });
   Object.defineProperty(window, 'indexedDB', { value: available ? env.factory : undefined });
   Object.defineProperty(window, 'localStorage', {
     value: {
@@ -143,7 +156,7 @@ async function run() {
     const env = await setup();
     env.local.delete(keys.local);
     env.local.set(keys.items, JSON.stringify([item]));
-    env.local.set(keys.settings, JSON.stringify({ lastSavedAt: 1000, pantryHistoryHintSeen: false }));
+    env.local.set(keys.settings, JSON.stringify({ lastSavedAt: 1000, lsSlimMode: false }));
     env.local.set(keys.logs, '[]');
     env.local.set(keys.history, '[]');
     env.localWrites = [];
@@ -189,13 +202,15 @@ async function run() {
     const env = await setup([photographed]);
     env.local.set(keys.local, JSON.stringify({
       items: [photographed], logs: [], stockHistory: [],
-      settings: { lastSavedAt: 1000, pantryHistoryHintSeen: true, lsSlimMode: false }
+      settings: { lastSavedAt: 1000, lsSlimMode: false }
     }));
     try {
       const window = await boot(env, true);
       try {
         const storage = window.MeowPantry.Storage;
         const connection = await new Promise(resolve => storage.openIDB(resolve));
+        const beforeLocal = env.local.get(keys.local);
+        const beforeDb = await readDb(env.db);
         const transaction = connection.transaction.bind(connection);
         connection.transaction = (...args) => {
           if (args[1] === 'readwrite') throw new Error('injected IndexedDB write failure');
@@ -215,19 +230,16 @@ async function run() {
         assert.ok(removePhoto);
         removePhoto.click();
         window.document.getElementById('itemForm').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-        assert.equal(await Promise.race([saved, new Promise(resolve => setTimeout(() => resolve('timeout'), 500))]), true,
-          'a successful full local write is reported as a successful save');
-        assert.equal(JSON.parse(env.local.get(keys.local)).settings.lsSlimMode, false);
-        assert.deepEqual(JSON.parse(env.local.get(keys.local)).items[0].images, []);
-        assert.deepEqual(JSON.parse((await readDb(env.db))[0])[0].images, [photo]);
-        assert.deepEqual(JSON.parse(env.local.get(keys.local)).logs, []);
-        assert.deepEqual(JSON.parse(env.local.get(keys.local)).stockHistory, []);
+        assert.equal(await Promise.race([saved, new Promise(resolve => setTimeout(() => resolve('timeout'), 500))]), false,
+          'a failed IndexedDB commit cannot be replaced by a localStorage-only commit');
+        assert.equal(env.local.get(keys.local), beforeLocal);
+        assert.deepEqual(await readDb(env.db), beforeDb);
         connection.transaction = transaction;
       } finally { window.close(); }
       const reopened = await boot(env, true);
       try {
         assert.equal(reopened.MeowPantry.Storage.isPhotoReadOnly(), false);
-        assert.deepEqual(Array.from(reopened.MeowPantry.state.items[0].images), []);
+        assert.deepEqual(Array.from(reopened.MeowPantry.state.items[0].images), [photo]);
       } finally { reopened.close(); }
     } finally { env.db.close(); }
   }
@@ -790,7 +802,7 @@ async function run() {
         assert.equal(window.MeowPantry.Storage.isPhotoReadOnly(), true);
         assert.deepEqual(Array.from(env.local), beforeLocal);
         const db = await new Promise((resolve, reject) => {
-          const request = env.factory.open('MeowPantryLocalDB', 1);
+          const request = env.factory.open('MeowPantryLocalDB', 2);
           request.onsuccess = () => resolve(request.result);
           request.onerror = () => reject(request.error);
         });
@@ -880,9 +892,9 @@ async function run() {
     { name: 'failed IndexedDB read', available: true, idbTime: 1000, protected: true, readFailure: true },
     { name: 'empty IndexedDB', available: true, idbTime: 1000, protected: true, empty: true },
     { name: 'equal IndexedDB with newer legacy', available: true, idbTime: 2000, protected: true },
-    { name: 'newer IndexedDB with newer legacy', available: true, idbTime: 2500, protected: false },
+    { name: 'newer IndexedDB with newer legacy', available: true, idbTime: 2500, protected: true },
     { name: 'equal IndexedDB selected', available: true, idbTime: 2000, legacyTime: 1500, protected: true },
-    { name: 'newer IndexedDB selected', available: true, idbTime: 2500, legacyTime: 1500, protected: false }
+    { name: 'newer IndexedDB selected', available: true, idbTime: 2500, legacyTime: 1500, protected: true }
   ]) {
     const env = await setup(scenario.empty ? null : [item]);
     await new Promise((resolve, reject) => {
@@ -918,13 +930,16 @@ async function run() {
             const photoCount = raw => raw ? JSON.parse(raw).reduce((count, row) => count + (row.images || []).length, 0) : 0;
             assert.equal(photoCount(afterIdb[0]), photoCount(beforeIdb[0]), scenario.name + ': IndexedDB photos');
             assert.equal(photoCount(JSON.stringify(JSON.parse(env.local.get(keys.local)).items)), 0);
-            assert.equal(window.MeowPantry.state.items[0].quantity, 1,
-              'the selected state must come from the newer slim local-state candidate');
+            assert.equal(window.MeowPantry.state.items[0].quantity,
+              scenario.idbTime > 2000 ? 2 : 1,
+              'readonly preview selects the newer complete source without permitting writes');
             assert.match(window.document.getElementById('storageWriteWarning').textContent,
               scenario.idbTime === 2000
                 ? /相同时间的主数据存在冲突/
-                : /另有时间戳较新的旧版数据，当前预览可能不完整/);
-            if (!scenario.legacyTime) {
+                : scenario.idbTime > 2000
+                  ? /缺少提交标识且本地主数据内容不一致/
+                  : /另有时间戳较新的旧版数据，当前预览可能不完整/);
+            if (!scenario.legacyTime && scenario.idbTime <= 2000) {
               assert.match(window.document.getElementById('storageWriteWarning').textContent,
                 /另有时间戳较新的旧版数据，当前预览可能不完整/);
             }
@@ -950,6 +965,7 @@ async function run() {
     });
     const window = await boot(env, true);
     const beforeIdb = await readDb(env.db);
+    const beforeLocal = Array.from(env.local);
     try {
       window.MeowPantry.state.items[0].quantity = 1;
       window.MeowPantry.state.items[0].images = [photo, 'data:image/jpeg;base64,QkJCQkJCQkJCQkJC'];
@@ -977,20 +993,16 @@ async function run() {
       });
       assert.equal(await new Promise(resolve => window.MeowPantry.Storage.saveToStorage(false, resolve)), false);
       assert.equal(abortAfterRead, true, 'the write transaction aborts after the settings read');
-      const saved = JSON.parse(env.local.get(keys.local));
-      assert.equal(saved.settings.lsSlimMode, true);
-      assert.equal(saved.items[0].quantity, 1);
-      assert.equal(Object.hasOwn(saved.items[0], 'images'), false);
+      assert.deepEqual(Array.from(env.local), beforeLocal, 'an aborted IndexedDB write cannot update the local mirror');
       assert.deepEqual(await readDb(env.db), beforeIdb, 'aborted transaction preserves old photos');
     } finally { window.close(); }
     env.failFullLocal = false;
-    const beforeLocal = Array.from(env.local);
     for (let restart = 0; restart < 2; restart++) {
       const reloaded = await boot(env, availableOnRestart);
       try {
-        assert.equal(reloaded.MeowPantry.Storage.isPhotoReadOnly(), true);
-        assert.equal(reloaded.MeowPantry.state.items[0].quantity, 1);
-        assert.equal(reloaded.MeowPantry.state.items[0].images.length, 0);
+        assert.equal(reloaded.MeowPantry.Storage.isPhotoReadOnly(), !availableOnRestart);
+        assert.equal(reloaded.MeowPantry.state.items[0].quantity, 2);
+        assert.deepEqual(Array.from(reloaded.MeowPantry.state.items[0].images), [photo]);
         assert.deepEqual(Array.from(env.local), beforeLocal);
         assert.deepEqual(await readDb(env.db), beforeIdb);
       } finally { reloaded.close(); }
@@ -1231,6 +1243,41 @@ async function run() {
       assert.deepEqual(Array.from(window.MeowPantry.state.items[0].images), [photo]);
       assert.deepEqual(Array.from(env.local), before);
     } finally { window.close(); env.db.close(); }
+  }
+  {
+    const env = await setup([item], 1);
+    env.local.clear();
+    const before = await readDb(env.db);
+    const blockedWindow = await boot(env, true);
+    try {
+      assert.equal(blockedWindow.MeowPantry.Storage.isPhotoReadOnly(), true,
+        'a blocked v1-to-v2 upgrade must stay protected');
+      assert.equal(await new Promise(resolve =>
+        blockedWindow.MeowPantry.Storage.saveToStorage(false, resolve)), false);
+      assert.deepEqual(await readDb(env.db), before, 'a blocked upgrade cannot alter v1 main data');
+      assert.deepEqual(Array.from(env.local), []);
+    } finally {
+      blockedWindow.close();
+      env.db.close();
+    }
+
+    const upgradedDb = await new Promise((resolve, reject) => {
+      const request = env.factory.open('MeowPantryLocalDB', 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      assert.equal(upgradedDb.version, 2);
+      assert.deepEqual((await readDb(upgradedDb)).slice(0, 4), before.slice(0, 4),
+        'the version gate preserves every legacy record');
+    } finally { upgradedDb.close(); }
+
+    const recovered = await boot(env, true);
+    try {
+      assert.equal(recovered.MeowPantry.Storage.isPhotoReadOnly(), false,
+        'a fresh full read after closing the old connection restores normal access');
+      assert.equal(recovered.MeowPantry.state.items[0].id, item.id);
+    } finally { recovered.close(); }
   }
   if (failures.length) throw new Error(failures.join('\n'));
   console.log('Photo protection restart tests passed');

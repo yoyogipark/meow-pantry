@@ -15,6 +15,7 @@ const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const scripts = Array.from(html.matchAll(/<script src="\.\/(js\/[^?]+)/g), ([, file]) => file);
 const db = new IDBFactory();
+let writeLock = Promise.resolve();
 const boot = (localEntries = []) => {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', error => { throw error; });
@@ -25,6 +26,17 @@ const boot = (localEntries = []) => {
     static now() { return fixtureNow(); }
   };
   window.addEventListener('unhandledrejection', event => { throw event.reason; });
+  // Existing storage fault fixtures exercise the branch with a granted Web Lock.
+  Object.defineProperty(window.navigator, 'locks', {
+    configurable: true,
+    value: {
+      request(_name, _options, run) {
+        const result = writeLock.then(() => run({ mode: 'exclusive' }));
+        writeLock = result.catch(() => {});
+        return result;
+      }
+    }
+  });
   Object.defineProperty(window, 'indexedDB', { value: db });
   window.scrollTo = () => {};
   for (const [key, value] of localEntries) window.localStorage.setItem(key, value);

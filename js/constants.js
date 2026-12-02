@@ -18,12 +18,13 @@
     LOGS: 'meow_pantry_v1_logs',
     STOCK_HISTORY: 'meow_pantry_v1_stock_history',
     LOCAL_STATE: 'meow_pantry_local_state',
-    PRE_RESTORE_SNAPSHOT: 'meow_pantry_v1_pre_restore_snapshot'
+    PRE_RESTORE_SNAPSHOT: 'meow_pantry_v1_pre_restore_snapshot',
+    IDB_COMMIT: 'meow_pantry_internal_commit'
   };
 
   MP.IDB_CONFIG = {
     NAME: 'MeowPantryLocalDB',
-    VERSION: 1,
+    VERSION: 2,
     STORE: 'kv'
   };
 
