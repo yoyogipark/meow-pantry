@@ -16,6 +16,9 @@ for (const file of files) {
   source = source.replace(/((?:css|js)\/[^?'"\s]+\?v=)\d+/g, `$1${version}`);
   if (file === 'sw.js') {
     source = source.replace(/(CACHE_NAME\s*=\s*CACHE_PREFIX\s*\+\s*'v)\d+(';)/, `$1${version}$2`);
+  } else {
+    source = source.replace(/(<meta name="application-version" content=")\d+(">)/, `$1${version}$2`);
+    source = source.replace(/(<title>[^<]* \u00b7 v)\d+(<\/title>)/, `$1${version}$2`);
   }
   fs.writeFileSync(filePath, source);
 }

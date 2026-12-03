@@ -3661,7 +3661,7 @@ async function run() {
   assert.equal(localSettings.pantryHistoryHintSeen, true);
   assert.equal(localSettings.pantryStatusHintSeen, true);
   const reopenedPantry = boot();
-  await settle();
+  await reopenedPantry.__appReady;
   assert.equal(reopenedPantry.MeowPantry.state.statusFilter, 'in_stock');
   assert.equal(reopenedPantry.MeowPantry.state.pantryDisplayMode, 'compact');
   assert.equal(reopenedPantry.MeowPantry.state.pantryPageSize, 10);
@@ -5329,33 +5329,46 @@ async function run() {
     timestamp: '2026-01-01 12:00:00' });
   domain.appendStockHistory({ action: 'consume', itemId: batchB.id, category: 'supplies', date: today,
     timestamp: '2026-01-02 12:00:00', beforeQty: 2, afterQty: 1 });
-  for (let i = 0; i < w.MeowPantry.MAX_STOCK_HISTORY - 2; i++) {
+  while (state.stockHistory.length < 499) {
     domain.appendStockHistory({ action: 'adjust', itemId: 'other', category: 'dry' });
   }
-  assert.equal(state.stockHistory.length, 500);
+  assert.equal(state.stockHistory.length, 499);
+  const historyIds = entries => Array.from(entries, entry => entry.id);
+  const idsAt499 = historyIds(state.stockHistory);
+  const oldestAt499 = idsAt499.at(-1);
   assert.equal(domain.getSupplyUsageEstimates(state.items, state.stockHistory)[0].averageCycleDays, 3);
   ui.renderAll();
   assert.doesNotMatch(el('pantryList').querySelector('.supply-detail-card').textContent, /历史可能不完整/);
   assert.doesNotMatch(el('categoryStatsGrid').querySelector('.forecast-tile--supplies').textContent, /历史可能不完整/);
   ui.openStockHistoryModal(batchB.id);
-  assert.match(el('historyRetentionNotice').textContent, /全部库存流水最多保留 500 条，历史可能不完整，日用品估算仅供参考/);
+  assert.match(el('historyRetentionNotice').textContent, /不设条数上限/);
   ui.closeStockHistoryModal();
   domain.appendStockHistory({ action: 'adjust', itemId: 'other', category: 'dry' });
   assert.equal(state.stockHistory.length, 500);
-  assert.equal(domain.getSupplyUsageEstimates(state.items, state.stockHistory)[0].averageCycleDays, null);
+  domain.appendStockHistory({ action: 'adjust', itemId: 'other', category: 'dry' });
+  assert.equal(state.stockHistory.length, 501);
+  assert.deepEqual(historyIds(state.stockHistory.slice(2)), idsAt499);
+  assert.ok(state.stockHistory.some(entry => entry.id === oldestAt499));
+  assert.equal(domain.getSupplyUsageEstimates(state.items, state.stockHistory)[0].averageCycleDays, 3);
   ui.renderAll();
   assert.doesNotMatch(el('pantryList').querySelector('.supply-detail-card').textContent, /数据不足，暂不估算/);
-  const truncatedBackup = (await backup());
-  assert.ok((await restore(truncatedBackup, false)).ok);
-  assert.equal(domain.getSupplyUsageEstimates(state.items, state.stockHistory)[0].averageCycleDays, null);
+  const expectedHistoryIds = historyIds(state.stockHistory);
+  const unlimitedBackup = await backup();
+  assert.equal(unlimitedBackup.stockHistory.length, 501);
+  assert.deepEqual(historyIds(unlimitedBackup.stockHistory), expectedHistoryIds);
+  assert.ok((await restore(unlimitedBackup, false)).ok);
+  assert.equal(state.stockHistory.length, 501);
+  assert.deepEqual(historyIds(state.stockHistory), expectedHistoryIds);
+  assert.equal(domain.getSupplyUsageEstimates(state.items, state.stockHistory)[0].averageCycleDays, 3);
+
   ui.renderAll();
   assert.doesNotMatch(el('categoryStatsGrid').querySelector('.forecast-tile--supplies').textContent, /数据不足/);
   ui.openStockHistoryModal(batchB.id);
-  assert.match(el('historyRetentionNotice').textContent, /历史可能不完整/);
+  assert.match(el('historyRetentionNotice').textContent, /不设条数上限/);
   state.historySearchQuery = '不存在的记录';
   ui.renderStockHistoryModal();
   assert.match(el('stockHistoryList').textContent, /暂无匹配/);
-  assert.match(el('historyRetentionNotice').textContent, /最多保留 500 条/);
+  assert.match(el('historyRetentionNotice').textContent, /旧版本已裁剪的历史无法自动恢复/);
   ui.closeStockHistoryModal();
   console.log('Supply batch filters, operations, CSV and usage estimates pass');
 

@@ -16,13 +16,16 @@
       : Domain.evaluateItem(item).status === status;
   }
 
-  function summarizeArchivedPieces(items) {
+  function summarizeArchivedPieces(items, allUnits) {
     var batches = new Map();
     var total = 0;
     for (var item of items) {
-      if (!item.unit || Domain.hasSharedSeal(item)) return null;
+      if (!Domain.archiveConsumedQuantity(item)) continue;
+      if (!allUnits && (!item.unit || Domain.hasSharedSeal(item))) return null;
       var pieces = 0;
-      if (item.purchasePackaging || Domain.isPackageUnit(item.unit)) {
+      if (allUnits) {
+        pieces = archivedItemCount(item);
+      } else if (item.purchasePackaging || Domain.isPackageUnit(item.unit)) {
         // History lists can fall back to one when the quantity is missing. Totals need a recorded value.
         var consumed = Number(item.consumedCount) || 0;
         var last = Number(item.lastQuantity) || 0;
@@ -31,7 +34,9 @@
           return null;
         }
       }
-      var batchId = item.sourceBatchId || item.id;
+      // Old linked rows without the generated archive identity can be copies
+      // of one batch. Keep the conservative summary when their figures disagree.
+      var batchId = Domain.archiveQuantityGroupId(item);
       var previous = batches.get(batchId);
       if (previous) {
         if (previous.unit !== item.unit || previous.pieces !== pieces) return null;
@@ -40,7 +45,7 @@
         total += pieces;
       }
     }
-    return Number.isSafeInteger(total) ? total : null;
+    return allUnits ? Utils.round2(total) : Number.isSafeInteger(total) ? total : null;
   }
 
   function archivedItemCount(item) {
@@ -48,7 +53,7 @@
   }
 
   function archivePieceCount(batches) {
-    return Utils.round2(batches.reduce(function (sum, item) { return sum + archivedItemCount(item); }, 0));
+    return summarizeArchivedPieces(batches, true);
   }
 
   function latestArchiveDate(group) {
@@ -140,7 +145,7 @@
     var foodProducts = new Set();
     var brands = new Set();
 
-    st.items.forEach(function (it) {
+    Domain.archiveViewItems(st.items).forEach(function (it) {
       if (Number(it.quantity) > 0) {
         if (MP.isFoodCategory(it.category)) {
           foodProducts.add(Domain.getProductGroupKey(it));
@@ -239,7 +244,7 @@
   UI.renderCategoryPills = function (resetMissingCategory) {
     var st = MP.state;
     var counts = { all: 0, dry: 0, can: 0, freeze: 0, treat: 0, supp: 0, med: 0, supplies: 0 };
-    var matched = st.items.filter(function (item) { return itemMatchesStatus(item, Domain.evaluateItem(item)); });
+    var matched = Domain.archiveViewItems(st.items).filter(function (item) { return itemMatchesStatus(item, Domain.evaluateItem(item)); });
     var archiveMode = st.statusFilter === 'empty';
     if (archiveMode) matched = matched.filter(function (item) { return !item.manualFeedArchive; });
     pantryEntries(matched).forEach(function (entry) {
@@ -273,8 +278,7 @@
     var st = MP.state;
     var sel = document.getElementById('brandFilterSelect');
     var brandMap = Object.create(null);
-    st.items.forEach(function (it) {
-      if (it.sourceBatchId && (Number(it.quantity) || 0) <= 0) return;
+    Domain.archiveViewItems(st.items).forEach(function (it) {
       if (it.brand && it.brand.trim()) {
         var b = it.brand.trim();
         brandMap[b] = (brandMap[b] || 0) + 1;
@@ -555,7 +559,7 @@
     });
     sort.value = archiveMode ? st.archiveSortBy || 'finished_desc' : supplyMode ? st.supplySortBy || 'supply_days_asc' : st.sortBy;
     var q = st.searchQuery.trim().toLowerCase();
-    var filtered = st.items.filter(function (it) {
+    var filtered = Domain.archiveViewItems(st.items).filter(function (it) {
       var ev = Domain.evaluateItem(it);
       if (!itemMatchesStatus(it, ev)) return false;
       if (st.catFilter === 'food' ? ev.group !== 'food' :
@@ -633,8 +637,10 @@
       var displayCount = entries.length;
       var unitWord = st.statusFilter === 'empty' ? '款产品' : st.statusFilter === 'all' ? '条商品记录' : '批商品';
       var redeemed = filtered.filter(function (item) { return !item.manualFeedArchive; });
+      var redeemedPieces = archiveMode ? archivePieceCount(redeemed) : 0;
       summaryTxt.textContent = archiveMode
-        ? Utils.formatQuantity(pantryEntries(redeemed).length, '款') + '，共 ' + Utils.formatQuantity(archivePieceCount(redeemed), '件已核销')
+        ? Utils.formatQuantity(pantryEntries(redeemed).length, '款') + '，' +
+          (redeemedPieces === null ? '核销件数未明' : '共 ' + Utils.formatQuantity(redeemedPieces, '件已核销'))
         : '当前筛选结果：共 ' + Utils.formatQuantity(displayCount, unitWord);
     }
 
@@ -683,7 +689,8 @@
         return '<button type="button" data-action="' + action + '" data-id="' + esc(item.id) + '"' + (extra || '') + '>' + label + '</button>';
       }
       function batchDuration(item) {
-        return item.discardedCount ? null : Utils.calcConsumeDays(item.archivedOpenedDate || item.openedDate, item.finishedDate);
+        return item.discardedCount || Domain.isFullyRevertedStockArchive(item) ? null :
+          Utils.calcConsumeDays(item.archivedOpenedDate || item.openedDate, item.finishedDate);
       }
       function recordedEvents(item, includeDiscarded) {
         var events = item.category === 'med' && Array.isArray(item.medicationUsageEvents)
@@ -716,6 +723,7 @@
         });
         var rows = batches.map(function (item, index) {
           var count = archivedItemCount(item);
+          var reverted = Domain.isFullyRevertedStockArchive(item);
           var duration = batchDuration(item);
           if (duration !== null && count > 0 && (item.category !== 'supplies' || count === 1) &&
               !recordedEvents(item, showSummaryPrice).some(function (event) { return event.mode === 'single'; })) {
@@ -739,7 +747,8 @@
           });
           if (!events.length || knownCount < count) {
             details.push('<div class="redeemed-batch-main"><span class="redeemed-dates">' +
-              dateLine(item.archivedOpenedDate || item.openedDate, item.finishedDate, item.category, item.discardedCount, unit, referenceYear) + '</span>' +
+              (reverted ? '已撤销核销' : dateLine(item.archivedOpenedDate || item.openedDate,
+                item.finishedDate, item.category, item.discardedCount, unit, referenceYear)) + '</span>' +
               (events.length ? '<span>其他核销 ' + esc(Utils.formatQuantity(count - knownCount, unit)) + '</span>' :
                 batches.length > 1 && count > 0 ? '<span>' + esc(Utils.formatQuantity(count, unit)) + '</span>' : '') +
               (duration !== null ? '<span class="redeemed-duration">用时 ' + esc(Utils.formatQuantity(duration, '天')) + '</span>' : '') + '</div>');
@@ -764,7 +773,8 @@
         costs.forEach(function (cost, currency) {
           metrics.push((batches.length > 1 ? '平均' : '') + Utils.formatMoney(cost.price / cost.units, currency, unit));
         });
-        var countLabel = redemption(total, unit);
+        var countLabel = total === null ? '核销件数未明' :
+          batches.every(Domain.isFullyRevertedStockArchive) ? '已撤销核销' : redemption(total, unit);
         var summary = '<div class="redeemed-summary"><strong>' + esc(batches.length > 1 && total ? '共' + countLabel : countLabel) + '</strong>' +
           esc((batches.length > 1 ? ' · ' + batches.length + '批' : '') + (metrics.length ? ' · ' + metrics.join(' · ') : '')) + '</div>';
         var folded = rows.length > 3 ? '<details class="redeemed-older"><summary>查看更早 ' + (rows.length - 3) + ' 批</summary>' +
@@ -794,11 +804,13 @@
         if (compact) {
           var duration = batchDuration(batches[0]);
           var single = allSingleUse(batches);
-          var countLabel = single ? '使用 ' + Utils.formatQuantity(total, unit) : redemption(total, unit);
+          var fullyReverted = batches.every(Domain.isFullyRevertedStockArchive);
+          var countLabel = total === null ? '核销件数未明' : fullyReverted ? '已撤销核销' :
+            single ? '使用 ' + Utils.formatQuantity(total, unit) : redemption(total, unit);
           var summaryYear = /^\d{4}-\d{2}$/.test(month) ||
             [batches[0].archivedOpenedDate || batches[0].openedDate, batches[0].finishedDate].filter(Boolean)
               .every(function (date) { return date.slice(0, 4) === referenceYear; }) ? referenceYear : '';
-          var summaryDate = dateText(batches[0].finishedDate, summaryYear);
+          var summaryDate = fullyReverted ? '' : dateText(batches[0].finishedDate, summaryYear);
           var meta = [countLabel, !single && duration !== null && '用时 ' + Utils.formatQuantity(duration, '天'), summaryDate].filter(Boolean);
           return '<article class="ios-card archive-card redeemed-compact"><details><summary>' + thumbnail +
             '<span class="redeemed-compact-copy"><span class="redeemed-compact-name"><strong>' + esc(item.name) + '</strong> ' + esc(item.brand) +
@@ -890,12 +902,12 @@
       var totalUnitsWithDays = 0;
 
       var batchRowsHtml = grp.batches.map(function (bItem, bIdx) {
-        var bUsed = Number(bItem.consumedCount) || Number(bItem.lastQuantity) || 1;
+        var bUsed = Domain.archiveConsumedQuantity(bItem);
         var packTxt = purchasePackagingText(bItem);
         var priceTxt = bItem.price ? (' · ' + Utils.formatMoney(bItem.price, bItem.currency)) : '';
         var bOpen = bItem.archivedOpenedDate || bItem.openedDate || '';
         var bFin = bItem.finishedDate || '';
-        var cDays = bItem.discardedCount ? null : Utils.calcConsumeDays(bOpen, bFin);
+        var cDays = bItem.discardedCount || !bUsed ? null : Utils.calcConsumeDays(bOpen, bFin);
         if (cDays !== null && (bItem.category !== 'supplies' || bUsed === 1)) {
           totalDaysSum += cDays;
           totalUnitsWithDays += bUsed;

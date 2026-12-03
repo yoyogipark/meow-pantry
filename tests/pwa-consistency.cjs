@@ -25,10 +25,22 @@ const sandbox = {
   Response
 };
 vm.createContext(sandbox);
-vm.runInContext(swSource + '\nthis.__coreAssets = CORE_ASSETS;', sandbox);
+vm.runInContext(swSource + '\nthis.__coreAssets = CORE_ASSETS; this.__cacheName = CACHE_NAME;', sandbox);
 
 const coreAssets = Array.from(sandbox.__coreAssets);
 const htmlAssets = Array.from(html.matchAll(/(?:src|href)="(\.\/(?:css|js)\/[^"#]+)"/g), match => match[1]);
+const pageVersion = html.match(/<meta name="application-version" content="(\d+)">/);
+const titleVersion = html.match(/<title>[^<]* \u00b7 v(\d+)<\/title>/);
+assert.ok(pageVersion, 'HTML must identify its application version');
+assert.ok(titleVersion, 'Page title must identify the loaded HTML version');
+assert.equal(titleVersion[1], pageVersion[1], 'Page title and metadata versions must match');
+assert.equal(sandbox.__cacheName, `meow-pantry-pwa-v${pageVersion[1]}`,
+  'Service Worker cache and page versions must match');
+
+for (const asset of coreAssets.filter(asset => /^\.\/(?:css|js)\//.test(asset))) {
+  assert.equal(asset.split('?')[1], `v=${pageVersion[1]}`,
+    `Cached code must match the page version: ${asset}`);
+}
 
 for (const asset of coreAssets) {
   if (!asset.startsWith('./') || asset === './') continue;

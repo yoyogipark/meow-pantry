@@ -7,15 +7,92 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: meow-pantry-ci-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
       - run: npm ci
       - run: npm test
+
+  deploy:
+    needs: test
+    if: ${{ success() && needs.test.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require Actions Pages source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source_type=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '.build_type')
+          if [[ "$source_type" != "workflow" ]]; then
+            echo "::error::Switch Pages Source to GitHub Actions before releasing."
+            exit 1
+          fi
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: false
+      - name: Stage release assets
+        run: |
+          for directory in css js; do
+            if [[ ! -d "$directory" || -L "$directory" ]]; then
+              echo "::error::Expected regular release directory: $directory"
+              exit 1
+            fi
+          done
+          assets=(
+            index.html sw.js manifest.json icon-192.png icon-512.png
+            css/tokens.css css/styles.css
+            js/covers.js js/constants.js js/utils.js js/forecast.js
+            js/domain.js js/storage.js js/stats.js js/modal.js
+            js/ui.js js/ui-pantry.js js/ui-daily.js js/ui-settings.js js/app.js
+          )
+          for asset in "${assets[@]}"; do
+            if [[ ! -f "$asset" || -L "$asset" ]]; then
+              echo "::error::Expected regular release file: $asset"
+              exit 1
+            fi
+            install -D -m 644 "$asset" "$RUNNER_TEMP/pages-site/$asset"
+          done
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          name: github-pages-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pages-site
+      - name: Reject stale release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          checkout_sha=$(git rev-parse HEAD)
+          if [[ "$checkout_sha" != "$GITHUB_SHA" || "$current_sha" != "$GITHUB_SHA" ]]; then
+            echo "::error::Release commit is no longer the tested main HEAD."
+            exit 1
+          fi
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.sha }}-${{ github.run_attempt }}

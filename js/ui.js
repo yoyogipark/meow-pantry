@@ -1591,8 +1591,8 @@
     var listEl = document.getElementById('stockHistoryList');
     var pagerEl = document.getElementById('historyPaginationBar');
     document.getElementById('historyCountBadge').textContent = '共 ' + Utils.formatQuantity(matched.length, '条记录');
-    document.getElementById('historyRetentionNotice').textContent = '全部库存流水最多保留 ' +
-      Utils.formatNumber(MP.MAX_STOCK_HISTORY) + ' 条，历史可能不完整，日用品估算仅供参考。';
+    document.getElementById('historyRetentionNotice').textContent =
+      '库存流水现已不设条数上限；旧版本已裁剪的历史无法自动恢复。';
 
     if (matched.length === 0) {
       if (pagerEl) pagerEl.classList.add('hidden-view');
@@ -2634,10 +2634,11 @@
     document.getElementById('stockPackSizeUnit').textContent = unitField.value;
     document.getElementById('stockPackSizeLabel').textContent = '每' + document.getElementById('fieldPackOuterUnit').value + '件数';
     document.getElementById('fieldQtyLabel').textContent = editing ? '剩余数量' : '入库数量';
-    qty.readOnly = enabled && (!editing || Boolean(document.getElementById('fieldMixedFlavors').checked));
+    var item = editing && MP.state.items.find(function (entry) { return entry.id === document.getElementById('fieldId').value; });
+    qty.readOnly = Boolean(item && item.quantity <= 0) ||
+      (enabled && (!editing || Boolean(document.getElementById('fieldMixedFlavors').checked)));
     document.getElementById('stockQuantityRequired').classList.toggle('hidden-view', qty.readOnly);
     qty.step = enabled ? '1' : '0.01';
-    var item = editing && MP.state.items.find(function (entry) { return entry.id === document.getElementById('fieldId').value; });
     unitField.disabled = locked || Boolean(item && item.sourceBatchId);
     UI.syncItemUsageConfig();
     UI.syncUnitChangeHints();

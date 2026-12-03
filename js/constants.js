@@ -35,8 +35,6 @@
     PHOTOS: 'photos'
   };
 
-  MP.MAX_STOCK_HISTORY = 500;
-
   // Explicit `group` property cleanly separates ordinary food, supplements, and medicine!
   MP.CATEGORIES = {
     dry:    { label: '猫粮',   group: 'food', defaultUnit: '袋', defaultOpenDays: 45, defaultShelfMonths: 18 },

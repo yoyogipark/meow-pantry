@@ -36,7 +36,9 @@ const apply = (storage, data, merge = false) => new Promise(resolve =>
 
 async function run() {
   const active = row('active', { images: [red, blue], imageData: blue });
-  const archive = row('empty_active', { sourceBatchId: 'active', quantity: 0, imageData: blue, image: red });
+  // This suite exercises successful migration. The former conflicting
+  // imageData/image pair is covered by the legacy content protection suite.
+  const archive = row('empty_active', { sourceBatchId: 'active', quantity: 0, imageData: blue, image: blue });
   const cleared = row('cleared', { images: [], image: red });
   const env = await setup([active, archive, cleared], 2, settings);
   env.local.set(keys.local, JSON.stringify({ ...snapshot([active, archive, cleared]), settings }));

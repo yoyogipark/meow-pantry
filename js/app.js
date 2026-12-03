@@ -193,7 +193,7 @@
         return;
       }
       if (target.matches('a[download]') ||
-          target.matches('#retryFullSaveBtn, #exportPreservedMemoryBtn, #rereadStorageBtn, #retryStorageReadBtn, #confirmCancelBtn, #closeItemModalBtn, #cancelModalBtn, #closeFeedModalBtn, #cancelFeedModalBtn, #closeFlavorOpenModalBtn, #navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnSettings, ' +
+          target.matches('#retryFullSaveBtn, #exportPreservedMemoryBtn, #rereadStorageBtn, #inspectStorageSourcesBtn, #retryStorageReadBtn, #confirmCancelBtn, #closeItemModalBtn, #cancelModalBtn, #closeFeedModalBtn, #cancelFeedModalBtn, #closeFlavorOpenModalBtn, #navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnSettings, ' +
             '[data-action="preview-img"], [data-action="item-history"], [data-action="archive-history"], ' +
             '[data-action="card-menu"], [data-compact-detail], [data-compact-tip], [data-shelf-progress], [data-open-progress], ' +
             '#closeLightboxBtn, #lightboxDots [data-photo-index], #closePantryDetailBtn, #closeHistoryModalBtn, #dailyHistoryBack, ' +
@@ -238,9 +238,13 @@
         UI.showToast(ok ? '已发起 JSON 导出，请确认文件已保存' : '未能导出当前完整数据');
       });
     });
+    document.getElementById('inspectStorageSourcesBtn').addEventListener('click', function () {
+      var sources = document.getElementById('storageConflictSources');
+      sources.hidden = !sources.hidden;
+      this.setAttribute('aria-expanded', String(!sources.hidden));
+    });
     document.getElementById('rereadStorageBtn').addEventListener('click', function () {
-      if (!Storage.isSessionProtected()) return;
-      if (!global.confirm('重新读取存储数据可能丢弃尚未完整保存的最新修改。请先使用「导出当前完整数据」并确认文件已保存。仍要重新读取吗？')) return;
+      if (Storage.shouldConfirmReread() && !global.confirm('重新读取存储数据可能丢弃尚未完整保存的最新修改。请先使用「导出当前完整数据」并确认文件已保存。仍要重新读取吗？')) return;
       UI.closeConfirm();
       UI.closeItemModal();
       UI.closeFeedModal();
@@ -707,7 +711,10 @@
           return log.itemId === id && (log.portionChange || log.flavorChange || Number(log.deductedUnit) > 0 || Number(log.deductedFrac) > 0);
         });
         UI.openConfirm('删除这条批次记录？', '将移除「' + target.brand + ' ' + target.name + '」，删除后不可撤销。' +
-          (linkedDeductions ? ' 关联的喂食记录会保留，但原扣减将无法自动退回。' : ''), '确认删除', function () {
+          (linkedDeductions ? ' 关联的喂食记录会保留，但原扣减将无法自动退回。' : '') +
+          (target.sourceBatchId && st.items.some(function (item) { return item.id === target.sourceBatchId; })
+            ? ' 只删除选中的历史归档，原批次仍保留。' : ''), '确认删除', function () {
+          if (!st.items.includes(target)) return;
           var oldQty = Number(target.quantity) || 0;
           // Detach any linked finished archive so historical eaten records aren't orphaned
           st.items.forEach(function (x) {
@@ -2295,6 +2302,10 @@
         return;
       }
       var original = id && st.items.find(function (item) { return item.id === id; });
+      if (original && original.quantity <= 0 && newQty > 0) {
+        UI.showToast('请使用复购新建批次，历史归档的库存数量保持为 0。');
+        return;
+      }
       var selectedUnit = document.getElementById('fieldUnit').value;
       if (usagePerItem !== null && usageUnit === selectedUnit && usagePerItem !== 1) {
         showFieldError('fieldUsagePerItem', '投喂单位与库存单位相同时，每件数量应为 1'); return;
@@ -2389,6 +2400,39 @@
           document.getElementById('fieldUnit').value === selectedUnit &&
           !document.getElementById('itemModalBackdrop').classList.contains('hidden-view');
       }
+      var originalPhotos = original ? MP.getItemImages(original) : [];
+      var editedPhotos = st.formImages.slice();
+      var photoChanged = JSON.stringify(originalPhotos) !== JSON.stringify(editedPhotos);
+      var protectedBatchPhotos = Domain.isArchiveUndoBatch(original, st.items, st.logs, st.stockHistory);
+      if (protectedBatchPhotos && photoChanged) {
+        UI.showToast('这组照片用于撤销核销，请从对应的历史归档编辑照片。');
+        return;
+      }
+      if (original && original.quantity > 0 && newQty <= 0 && photoChanged) {
+        UI.showToast('请先保存当前批次的照片，再归零库存。');
+        return;
+      }
+      if (original && original.quantity <= 0 && photoChanged) {
+        var archiveLabel = [original.name, original.finishedDate, original.batchCode].filter(Boolean).join(' · ');
+        UI.openConfirm('确认修改历史归档照片？', '本次只保存「' + archiveLabel + '」的照片。其他资料可单独保存。',
+          '确认修改照片', function () {
+            if (!unitFormStillCurrent() || JSON.stringify(st.formImages) !== JSON.stringify(editedPhotos)) return;
+            var index = st.items.indexOf(original);
+            if (index < 0) return;
+            var updated = Object.assign({}, original, { images: editedPhotos });
+            delete updated.photoIds;
+            delete updated.imageData;
+            delete updated.image;
+            Domain.preserveArchiveIdentityOnEdit(original, updated);
+            st.items[index] = updated;
+            Storage.saveToStorage(false, function (saved) {
+              if (saved) UI.showToast('历史归档照片已保存');
+            });
+            UI.closeItemModal();
+            UI.renderAll();
+          });
+        return;
+      }
       if (unitChanged && !unitConfirmed) {
         UI.openConfirm('确认更正内包装单位？',
           '仅更正单位，数量 ' + Utils.formatNumber(Number(original.quantity) || 0) + ' 不变，历史记录里的单位也会一起更新。',
@@ -2398,11 +2442,11 @@
         return;
       }
       if (unitChanged && !unitSnapshotReady) {
-        Storage.savePreRestoreSnapshot(function (ok) {
+        Storage.savePreRestoreSnapshot(function (ok, snapshot) {
           if (!unitFormStillCurrent()) return;
-          if (ok) saveItemForm(confirmedLocation, true, true);
+          if (ok) saveItemForm(confirmedLocation, true, snapshot || true);
           else UI.showToast('无法保存操作前快照，单位更正已取消。');
-        });
+        }, { defer: true });
         return;
       }
       if (original?.flavors) flavors = UI.readEditedFlavorRatings(flavors);
@@ -2457,6 +2501,18 @@
       if (id) {
         var prevIt = st.items.find(function (x) { return x.id === id; });
         if (prevIt) {
+          var editableOptionalFields = new Set(['photoIds', 'imageData', 'image', 'flavors', 'purchasePackaging',
+            'subtype', 'unit_spec_value', 'unit_spec_unit', 'palatability', 'medicationUsageEvents', 'portionRevision']);
+          Object.keys(prevIt).forEach(function (key) {
+            if (!Object.hasOwn(record, key) && !editableOptionalFields.has(key)) {
+              Object.defineProperty(record, key, { value: prevIt[key], enumerable: true, writable: true, configurable: true });
+            }
+          });
+          if (prevIt.purchasePackaging && record.purchasePackaging) {
+            Object.keys(prevIt.purchasePackaging).forEach(function (key) {
+              if (!['count', 'outerUnit', 'size', 'seal'].includes(key)) record.purchasePackaging[key] = prevIt.purchasePackaging[key];
+            });
+          }
           var prevQty = Utils.round2(Number(prevIt.quantity) || 0);
           if (prevIt.eatenCount) record.eatenCount = prevIt.eatenCount;
           if (prevIt.discardedCount) record.discardedCount = prevIt.discardedCount;
@@ -2473,26 +2529,29 @@
             record.archivedOpenedDate = prevIt.archivedOpenedDate;
           }
 
-          // If user manually edited an active batch with linked shadow archive to quantity 0, merge shadow archive cleanly!
+          // A manual close keeps both the batch and its first archive.
           if (prevQty > 0 && newQty <= 0) {
             var totalBatchUsed = Utils.round2((Number(prevIt.eatenCount) || 0) + prevQty);
             record.eatenCount = totalBatchUsed;
             record.consumedCount = totalBatchUsed;
             record.lastQuantity = totalBatchUsed;
-            st.items = st.items.filter(function (x) {
-              return !(x.id !== id && x.sourceBatchId === id && (Number(x.quantity) || 0) <= 0);
-            });
+            var archiveSource = Object.assign({}, record, { images: MP.getItemImages(prevIt) });
+            Domain.createStockArchive(archiveSource, Domain.isFirstStockArchive(prevIt),
+              record.finishedDate, record.archivedOpenedDate);
+            record.images = archiveSource.images.slice();
+            Domain.syncLinkedArchiveForActiveItem(record, prevIt);
           }
 
           for (var uIdx = 0; uIdx < st.items.length; uIdx++) {
             if (st.items[uIdx].id === id) {
+              Domain.preserveArchiveIdentityOnEdit(prevIt, record);
               st.items[uIdx] = record;
               break;
             }
           }
           // Sync linked empty_<id> shadow archive metadata whenever active batch is edited!
           if (newQty > 0) {
-            Domain.syncLinkedArchiveForActiveItem(record);
+            Domain.syncLinkedArchiveForActiveItem(record, prevIt);
           }
 
           if (prevQty !== newQty) {
@@ -2592,7 +2651,7 @@
           UI.showToast(id ? '修改已保存' : (isRestockMode ? '同款新批次已复购入库' : '新批次已入库'));
           if (unitChanged) UI.closeItemModal();
         }
-      }, { requireComplete: unitChanged });
+      }, { requireComplete: unitChanged, snapshot: unitSnapshotReady === true ? null : unitSnapshotReady });
       if (!unitChanged) UI.closeItemModal();
       UI.renderAll();
     }
@@ -2750,11 +2809,13 @@
           ev.target.value = '';
           return;
         }
+        var confirmation = Storage.captureConfirmation();
         UI.openConfirm(
           '导入 JSON 备份恢复',
           '校验通过：包含 ' + Utils.formatQuantity(check.items.length, '条') + '批次记录、' + Utils.formatQuantity(check.logs.length, '条') + '每日记录与 ' + Utils.formatQuantity(check.stockHistory.length, '条') + '库存流水。' +
           (check.missingDeductionTargets ? ' 有 ' + Utils.formatQuantity(check.missingDeductionTargets, '条') + '扣减记录在备份中缺少原批次，历史会保留，缺少原批次时无法自动退库。' : '') +
           (check.detachedArchives ? ' 有 ' + Utils.formatQuantity(check.detachedArchives, '条') + '归档在备份中缺少原批次。' : '') +
+          (check.missingIdCount ? ' 全量导入确认后将为 ' + check.missingIdCount + ' 条旧商品补充唯一 ID。' : '') +
           '请选择导入方式（全量覆盖前会保存保护快照）：',
           '确认导入',
           function (useSmartMerge) {
@@ -2766,7 +2827,7 @@
               UI.renderAll();
               UI.switchTab('pantry');
               UI.showToast(useSmartMerge ? '已智能合并备份数据' : ('已恢复 ' + Utils.formatQuantity(check.items.length, '条') + '记录（需要可点设置页撤回）'));
-            });
+            }, confirmation);
           },
           { restoreMode: true }
         );
@@ -2780,6 +2841,7 @@
     });
 
     document.getElementById('undoOverwriteBtn').addEventListener('click', function () {
+      var confirmation = Storage.captureConfirmation();
       UI.openConfirm(
         '撤回上次全量覆盖恢复？',
         '将恢复到上次全量导入前的本地数据快照（快照时间：' + (st.storageHealth.preRestoreSnapshotTime || '最近一次') + '）。',
@@ -2792,22 +2854,27 @@
             } else if (!writeFailed) {
               UI.showToast('未找到可用的本地快照');
             }
-          });
+          }, confirmation);
         }
       );
     });
 
     document.getElementById('clearAllDataBtn').addEventListener('click', function () {
+      var confirmation = Storage.captureConfirmation();
       UI.openConfirm('清空全部本地数据？', '此操作仅在你确认后清空库存、每日记录与流水（清空前会自动保留一份本地恢复快照，也建议先导出 JSON 备份）。', '确认清空', function () {
+        if (!Storage.confirmationStillCurrent(confirmation)) {
+          UI.showToast('数据已变化，请重新确认清空。');
+          return;
+        }
         var revision = Storage.getSaveState().memoryRevision;
-        Storage.savePreRestoreSnapshot(function (ok) {
+        Storage.savePreRestoreSnapshot(function (ok, snapshot) {
           if (!ok || !Storage.canMutate() || Storage.getSaveState().memoryRevision !== revision) return;
           st.items = [];
           st.logs = [];
           st.stockHistory = [];
           Storage.saveToStorage(false, function (saved) {
             if (saved) UI.showToast('本地数据已清空（如需找回可在设置页点撤回快照）');
-          }, { requireComplete: true });
+          }, { requireComplete: true, recoveryPoint: snapshot });
           UI.renderAll();
         });
       });

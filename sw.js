@@ -1,26 +1,26 @@
 const CACHE_PREFIX = 'meow-pantry-pwa-';
-const CACHE_NAME = CACHE_PREFIX + 'v419';
+const CACHE_NAME = CACHE_PREFIX + 'v420';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './css/tokens.css?v=419',
-  './css/styles.css?v=419',
-  './js/covers.js?v=419',
-  './js/constants.js?v=419',
-  './js/utils.js?v=419',
-  './js/forecast.js?v=419',
-  './js/domain.js?v=419',
-  './js/storage.js?v=419',
-  './js/stats.js?v=419',
-  './js/modal.js?v=419',
-  './js/ui.js?v=419',
-  './js/ui-pantry.js?v=419',
-  './js/ui-daily.js?v=419',
-  './js/ui-settings.js?v=419',
-  './js/app.js?v=419'
+  './css/tokens.css?v=420',
+  './css/styles.css?v=420',
+  './js/covers.js?v=420',
+  './js/constants.js?v=420',
+  './js/utils.js?v=420',
+  './js/forecast.js?v=420',
+  './js/domain.js?v=420',
+  './js/storage.js?v=420',
+  './js/stats.js?v=420',
+  './js/modal.js?v=420',
+  './js/ui.js?v=420',
+  './js/ui-pantry.js?v=420',
+  './js/ui-daily.js?v=420',
+  './js/ui-settings.js?v=420',
+  './js/app.js?v=420'
 ];
 
 self.addEventListener('install', (event) => {

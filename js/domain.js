@@ -147,7 +147,7 @@
     var size = Number(raw.size);
     if (!Number.isSafeInteger(count) || count < 1 || !Number.isSafeInteger(size) ||
         size < 1 || !Number.isSafeInteger(count * size)) return null;
-    var result = { count: count, outerUnit: raw.outerUnit, size: size };
+    var result = Object.assign({}, raw, { count: count, outerUnit: raw.outerUnit, size: size });
     if (raw.seal && raw.seal !== 'independent' && raw.seal !== 'shared') return null;
     if (raw.seal === 'shared') {
       if (count !== 1) return null;
@@ -210,14 +210,14 @@
       names.add(nameKey);
       allocated += perPack;
       remaining += qty;
-      flavors.push({
+      flavors.push(Object.assign({}, row, {
         id: id, name: name, perPack: perPack, quantity: qty,
         spec: String(row.spec || '').trim(),
         palatability: Object.prototype.hasOwnProperty.call(MP.PALATABILITY, row.palatability) ? row.palatability : '',
         openedDate: qty > 0 ? Utils.normalizeDateStr(row.openedDate) : '',
         openRemainFraction: qty > 0 ? fraction : 0,
         revision: typeof row.revision === 'string' ? row.revision : ''
-      });
+      }));
     }
     return allocated === pack.size && remaining === quantity ? flavors : null;
   };
@@ -384,8 +384,8 @@
           ['single', 'continuous'].includes(event.mode) && Utils.normalizeDateStr(event.date) &&
           Number.isFinite(event.quantity) && event.quantity > 0;
       }).map(function (event) {
-        return { id: event.id, mode: event.mode, date: Utils.normalizeDateStr(event.date),
-          openedDate: Utils.normalizeDateStr(event.openedDate), quantity: event.quantity, pending: Boolean(event.pending) };
+        return Object.assign({}, event, { date: Utils.normalizeDateStr(event.date),
+          openedDate: Utils.normalizeDateStr(event.openedDate), pending: Boolean(event.pending) });
       });
     } else delete clean.medicationUsageEvents;
     return clean;
@@ -424,7 +424,7 @@
     clean.id = (typeof raw.id === 'string' && raw.id.trim())
       ? raw.id.trim()
       : ('log_migrated_' + Date.now() + '_' + (fallbackIdx || 0));
-    clean.date = Utils.normalizeDateStr(raw.date) || Utils.getTodayStr();
+    clean.date = Utils.normalizeDateStr(raw.date);
     clean.mealSlot = Utils.normalizeMealSlot(raw.mealSlot);
     var careType = Domain.getCareType(raw);
     if (clean.mealSlot === 'care') clean.careType = careType;
@@ -443,7 +443,7 @@
     else delete clean.unstocked;
     clean.brand = String(raw.brand || '').trim() || (clean.unstocked ? '' : '未命名');
     clean.name = String(raw.name || '').trim() || '未命名';
-    clean.amount = String(raw.amount || (careType === 'nursing' ? '' : '1份')).trim();
+    clean.amount = String(raw.amount == null ? (careType === 'nursing' ? '' : '1份') : raw.amount).trim();
     clean.note = String(raw.note || '').trim();
     clean.medicationOutcome = Domain.normalizeMedicationOutcome(raw.medicationOutcome);
     if (cat === 'med' && ['single', 'continuous'].includes(raw.medicationUsageMode)) clean.medicationUsageMode = raw.medicationUsageMode;
@@ -461,12 +461,12 @@
     if (!raw || typeof raw !== 'object') return null;
     var action = (raw.action && MP.STOCK_ACTION_META[raw.action]) ? raw.action : 'adjust';
     var cat = (raw.category && MP.CATEGORIES[raw.category]) ? raw.category : 'dry';
-    return {
+    return Object.assign({}, raw, {
       id: (typeof raw.id === 'string' && raw.id.trim())
         ? raw.id.trim()
         : ('hist_' + Date.now() + '_' + (fallbackIdx || 0)),
-      timestamp: typeof raw.timestamp === 'string' && raw.timestamp ? raw.timestamp : Utils.getNowDateTimeStr(),
-      date: Utils.normalizeDateStr(raw.date) || String(raw.timestamp || '').slice(0, 10) || Utils.getTodayStr(),
+      timestamp: typeof raw.timestamp === 'string' ? raw.timestamp : '',
+      date: Utils.normalizeDateStr(raw.date) || Utils.normalizeDateStr(String(raw.timestamp || '').slice(0, 10)),
       action: action,
       itemId: typeof raw.itemId === 'string' ? raw.itemId : '',
       category: cat,
@@ -484,13 +484,14 @@
       ...(action === 'revert' && typeof raw.revertsHistoryId === 'string' && raw.revertsHistoryId
         ? { revertsHistoryId: raw.revertsHistoryId } : {}),
       isSample: Boolean(raw.isSample)
-    };
+    });
   };
 
   // Ensure unique IDs and consistent metadata between active batches and their linked empty_<id> shadow records
-  Domain.reconcileBatches = function (itemsArr) {
+  Domain.reconcileBatches = function (itemsArr, preserveArchives) {
     if (!Array.isArray(itemsArr)) return [];
-    var seenIds = {};
+    var seenIds = Object.create(null);
+    var duplicateShadows = new Set();
     var cleaned = [];
     for (var i = 0; i < itemsArr.length; i++) {
       var s = Domain.sanitizeItem(itemsArr[i], i);
@@ -502,27 +503,147 @@
       cleaned.push(s);
     }
 
+    if (preserveArchives) return cleaned;
+
     // Sync linked empty_<id> shadow records with their parent active batch metadata
     for (var j = 0; j < cleaned.length; j++) {
       var rec = cleaned[j];
       if (rec.sourceBatchId && rec.quantity <= 0) {
         var parent = seenIds[rec.sourceBatchId];
         if (parent && parent.quantity > 0) {
-          Domain.copySharedMetadataToArchive(parent, rec);
+            syncArchiveMetadata(parent, rec);
           if (parent.eatenCount > 0) {
             rec.consumedCount = parent.eatenCount;
             rec.lastQuantity = parent.eatenCount;
           }
         } else if (parent && parent.quantity <= 0) {
           // Parent already reached 0; avoid duplicate shadow record
-          rec._dropDuplicateShadow = true;
+          duplicateShadows.add(rec);
         }
       }
     }
-    return cleaned.filter(function (x) { return !x._dropDuplicateShadow; });
+    return cleaned.filter(function (x) { return !duplicateShadows.has(x); });
   };
 
-  Domain.copySharedMetadataToArchive = function (activeItem, archiveItem) {
+  // Stock-derived fields can differ between a batch and its generated shadow.
+  // Keep distinct archival metadata, leaving photo ownership to the existing rules.
+  Domain.canFoldStockArchive = function (archive, active) {
+    if (!archive || !active || archive.id !== 'empty_' + active.id || archive.sourceBatchId !== active.id) return false;
+    var derived = new Set(['id', 'sourceBatchId', 'quantity', 'eatenCount', 'consumedCount', 'discardedCount',
+      'lastQuantity', 'lastEatenDate', 'openedDate', 'archivedOpenedDate', 'finishedDate', 'isOpened',
+      'openRemainFraction', 'portionRevision', 'medicationUsageEvents', 'photoIds', 'images', 'image', 'imageData']);
+    function content(row, ignored) {
+      return Object.keys(row).sort().filter(function (key) {
+        return !ignored.has(key) && row[key] !== undefined;
+      }).map(function (key) {
+        if (key !== 'flavors' || !Array.isArray(row[key])) return [key, row[key]];
+        var flavorStock = new Set(['quantity', 'openedDate', 'openRemainFraction', 'revision']);
+        return [key, row[key].map(function (flavor) { return content(flavor, flavorStock); })];
+      });
+    }
+    var activeEvents = new Map((active.medicationUsageEvents || []).map(function (event) { return [event.id, event]; }));
+    return JSON.stringify(content(archive, derived)) === JSON.stringify(content(active, derived)) &&
+      (archive.medicationUsageEvents || []).every(function (event) {
+        var matching = activeEvents.get(event.id);
+        var pending = new Set(['pending']);
+        return matching && JSON.stringify(content(event, pending)) === JSON.stringify(content(matching, pending));
+      });
+  };
+
+  function stockArchivePair(archive, active) {
+    return archive.quantity <= 0 && Domain.canFoldStockArchive(archive, active);
+  }
+
+  var projectedArchiveBatches = new WeakSet();
+  Domain.representsStockBatch = function (item) {
+    return !item.sourceBatchId || projectedArchiveBatches.has(item);
+  };
+
+  Domain.isFullyRevertedStockArchive = function (item) {
+    return item.quantity <= 0 && typeof item.id === 'string' && item.id.startsWith('empty_') &&
+      item.eatenCount > 0 && item.consumedCount === 0 && item.lastQuantity === 0;
+  };
+
+  Domain.archiveConsumedQuantity = function (item) {
+    if (item.manualFeedArchive === true || Domain.isFullyRevertedStockArchive(item)) return 0;
+    return Number(item.consumedCount) || Number(item.lastQuantity) || 1;
+  };
+
+  Domain.archiveQuantityGroupId = function (item) {
+    if (item.sourceBatchId &&
+        (item.id !== 'empty_' + item.sourceBatchId || projectedArchiveBatches.has(item))) return item.sourceBatchId;
+    return item.id;
+  };
+
+  function uniqueArchiveQuantityRows(items) {
+    var representatives = new Map();
+    var excluded = new Set();
+    items.forEach(function (item) {
+      var count = Number(item.consumedCount) || Number(item.lastQuantity);
+      if (item.quantity > 0 || !count) return;
+      var key = Domain.archiveQuantityGroupId(item);
+      var previous = representatives.get(key);
+      if (!previous) {
+        representatives.set(key, { item: item, count: count, conflict: false });
+      } else if (previous.conflict || previous.item.unit !== item.unit || previous.count !== count) {
+        excluded.add(item);
+        excluded.add(previous.item);
+        previous.conflict = true;
+      } else if (!Domain.representsStockBatch(item)) {
+        excluded.add(item);
+      } else {
+        excluded.add(previous.item);
+        previous.item = item;
+      }
+    });
+    return items.filter(function (item) { return !excluded.has(item); });
+  }
+
+  Domain.archiveStatisticsItems = function (items) {
+    return uniqueArchiveQuantityRows(Domain.archiveViewItems(items));
+  };
+
+  Domain.isArchiveUndoBatch = function (item, items, logs, stockHistory) {
+    if (!item || item.quantity > 0 || item.sourceBatchId) return false;
+    return items.some(function (archive) { return archive.sourceBatchId === item.id; }) ||
+      logs.some(function (log) {
+        return log.itemId === item.id && (log.portionChange || log.flavorChange ||
+          Number(log.deductedUnit) > 0 || Number(log.deductedFrac) > 0);
+      }) || stockHistory.some(function (entry) {
+        return entry.itemId === 'empty_' + item.id && entry.action === 'delete';
+      });
+  };
+
+  Domain.archiveViewItems = function (items) {
+    var byId = new Map(items.map(function (item) { return [item.id, item]; }));
+    var completed = new Set();
+    var projections = new Map();
+    items.forEach(function (archive) {
+      var active = byId.get(archive.sourceBatchId);
+      if (!active || !stockArchivePair(archive, active)) return;
+      if (active.quantity > 0) {
+        if (active.eatenCount === 0 && archive.consumedCount === 0 && archive.lastQuantity === 0) {
+          projections.set(archive, null);
+        }
+        return;
+      }
+      completed.add(active);
+      var projection = Object.assign({}, active, {
+        id: archive.id, sourceBatchId: active.id,
+        photoIds: archive.photoIds, images: archive.images, imageData: archive.imageData, image: archive.image
+      });
+      projectedArchiveBatches.add(projection);
+      projections.set(archive, projection);
+    });
+    return items.flatMap(function (item) {
+      if (completed.has(item)) return [];
+      if (!projections.has(item)) return [item];
+      var projection = projections.get(item);
+      return projection ? [projection] : [];
+    });
+  };
+
+  function syncArchiveMetadata(activeItem, archiveItem) {
     if (!activeItem || !archiveItem) return;
     archiveItem.discardedCount = activeItem.discardedCount || 0;
     archiveItem.category = activeItem.category;
@@ -554,7 +675,12 @@
     else archiveItem.palatability = activeItem.palatability;
     archiveItem.location = activeItem.location;
     archiveItem.batchCode = activeItem.batchCode;
-    // Existing archives own their photo order independently of later edits.
+  }
+
+  // Compatibility for callers constructing an archive draft from legacy data.
+  Domain.copySharedMetadataToArchive = function (activeItem, archiveItem) {
+    if (!activeItem || !archiveItem) return;
+    syncArchiveMetadata(activeItem, archiveItem);
     if (!Array.isArray(archiveItem.photoIds) && !Array.isArray(archiveItem.images)) {
       if (Array.isArray(activeItem.photoIds)) archiveItem.photoIds = activeItem.photoIds.slice();
       else archiveItem.images = MP.getItemImages(activeItem);
@@ -563,22 +689,53 @@
     delete archiveItem.image;
   };
 
-  Domain.syncLinkedArchiveForActiveItem = function (activeItem) {
+  Domain.syncLinkedArchiveForActiveItem = function (activeItem, previousItem) {
     if (!activeItem) return;
     for (var i = 0; i < state.items.length; i++) {
       var it = state.items[i];
       if (it.id !== activeItem.id && it.sourceBatchId === activeItem.id && (Number(it.quantity) || 0) <= 0) {
-        Domain.copySharedMetadataToArchive(activeItem, it);
+        if (Domain.canFoldStockArchive(it, previousItem || activeItem)) {
+          syncArchiveMetadata(activeItem, it);
+          if (previousItem && previousItem.quantity > 0 && activeItem.quantity <= 0) {
+            if (Number(it.consumedCount) !== Number(previousItem.eatenCount) ||
+                Number(it.lastQuantity) !== Number(previousItem.eatenCount)) {
+              archiveIdentity(it).accountingRevision++;
+            }
+            it.consumedCount = activeItem.consumedCount;
+            it.lastQuantity = activeItem.lastQuantity;
+            it.eatenCount = Math.max(Number(it.eatenCount) || 0, Number(activeItem.eatenCount) || 0);
+            it.finishedDate = activeItem.finishedDate;
+          }
+        }
       }
     }
   };
 
   // ==================== STOCK OPERATION HISTORY LEDGER ====================
+  var stockHistorySequence = 0;
+  var stockHistorySessionId = Math.random().toString(36).slice(2);
+  var archiveCreatedByRedemption = new WeakMap();
+  var redemptionArchiveEffects = new WeakMap();
+  var archiveIdentities = new WeakMap();
+  var revertedLogs = new WeakSet();
+
+  function archiveIdentity(archive) {
+    if (!archiveIdentities.has(archive)) archiveIdentities.set(archive, { accountingRevision: 0 });
+    return archiveIdentities.get(archive);
+  }
+
+  Domain.preserveArchiveIdentityOnEdit = function (previous, edited) {
+    if (archiveIdentities.has(previous) && previous.id === edited.id &&
+        previous.sourceBatchId === edited.sourceBatchId) {
+      archiveIdentities.set(edited, archiveIdentities.get(previous));
+    }
+  };
+
   Domain.appendStockHistory = function (entry) {
     if (!entry) return;
     var item = state.items.find(function (batch) { return batch.id === entry.itemId; });
     var record = Domain.sanitizeStockHistoryEntry({
-      id: 'hist_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
+      id: 'hist_' + Date.now() + '_' + stockHistorySessionId + '_' + (++stockHistorySequence),
       timestamp: entry.timestamp || Utils.getNowDateTimeStr(),
       date: entry.date || Utils.getTodayStr(),
       action: entry.action || 'adjust',
@@ -602,9 +759,6 @@
       var batch = state.items.find(function (item) { return item.id === record.itemId; });
       if (batch && !batch.flavors) batch.portionRevision = record.id;
     }
-    if (state.stockHistory.length > MP.MAX_STOCK_HISTORY) {
-      state.stockHistory.length = MP.MAX_STOCK_HISTORY;
-    }
     return record;
   };
 
@@ -616,6 +770,44 @@
     if (c === 'dry' || c === 'freeze' || c === 'supp') return false;
     if (u === '袋' || u === '包' || u === '盒' || u === '瓶') return false;
     return true;
+  };
+
+  function linkedStockArchives(item) {
+    return state.items.filter(function (row) {
+      return row.id !== item.id && row.sourceBatchId === item.id && (Number(row.quantity) || 0) <= 0;
+    });
+  }
+
+  Domain.createStockArchive = function (item, photosKnown, date, openedDate) {
+    var id = 'empty_' + item.id;
+    if (linkedStockArchives(item).length || state.items.some(function (row) { return row.id === id; })) return null;
+    var source = Object.assign({}, item);
+    if (!photosKnown) {
+      delete source.photoIds;
+      delete source.imageData;
+      delete source.image;
+      source.images = [];
+    }
+    var count = Number(item.eatenCount) || 0;
+    var archive = Domain.sanitizeItem(Object.assign(source, {
+      id: id, sourceBatchId: item.id, quantity: 0, consumedCount: count, lastQuantity: count,
+      archivedOpenedDate: openedDate, finishedDate: date, isOpened: false,
+      openedDate: openedDate, openRemainFraction: 0
+    }));
+    state.items.push(archive);
+    return archive;
+  };
+
+  Domain.isFirstStockArchive = function (item) {
+    if (Number(item.eatenCount) > 0 || Number(item.consumedCount) > 0 || Number(item.discardedCount) > 0) return false;
+    var reverted = new Set(state.stockHistory.filter(function (entry) {
+      return entry.itemId === item.id && entry.action === 'revert' && entry.revertsHistoryId;
+    }).map(function (entry) { return entry.revertsHistoryId; }));
+    return !state.stockHistory.some(function (entry) {
+      return entry.itemId === item.id && ['consume', 'discard'].includes(entry.action) && !reverted.has(entry.id);
+    }) && !state.logs.some(function (log) {
+      return log.itemId === item.id && Number(log.deductedUnit) > 0 && !reverted.has(log.consumeHistoryId);
+    });
   };
 
   Domain.recordConsumedUnits = function (target, amountConsumed, customDateStr, historyNote, adjustment, medicationUsageMode) {
@@ -630,18 +822,19 @@
     var actualRemaining = Number(target.openRemainFraction) || 0;
     var unitOpenedDate = target.openedDate || target.archivedOpenedDate || (adjustment === 'discard' ? '' : opDate);
 
+    var linked = linkedStockArchives(target);
+    var writableArchive = linked.find(function (archive) { return Domain.canFoldStockArchive(archive, target); });
+
+    var firstRedemption = !linked.length && Domain.isFirstStockArchive(target);
+    if (writableArchive && (Number(writableArchive.consumedCount) !== (Number(target.eatenCount) || 0) ||
+        Number(writableArchive.lastQuantity) !== (Number(target.eatenCount) || 0))) {
+      archiveIdentity(writableArchive).accountingRevision++;
+    }
     target.eatenCount = Utils.round2((Number(target.eatenCount) || 0) + used);
+    if (adjustment === 'discard') target.discardedCount = Utils.round2((Number(target.discardedCount) || 0) + used);
     if (!adjustment) target.lastEatenDate = opDate;
     if (unitOpenedDate && !target.archivedOpenedDate) {
       target.archivedOpenedDate = unitOpenedDate;
-    }
-
-    var linkedArchive = null;
-    for (var i = 0; i < state.items.length; i++) {
-      if (state.items[i].id !== target.id && state.items[i].sourceBatchId === target.id && (Number(state.items[i].quantity) || 0) <= 0) {
-        linkedArchive = state.items[i];
-        break;
-      }
     }
 
     if (nextRem > 0) {
@@ -651,34 +844,22 @@
         target.openedDate = '';
         target.openRemainFraction = 0;
       }
-      if (linkedArchive) {
-        Domain.copySharedMetadataToArchive(target, linkedArchive);
-        linkedArchive.consumedCount = target.eatenCount;
-        linkedArchive.lastQuantity = target.eatenCount;
-        linkedArchive.finishedDate = opDate;
-        if (unitOpenedDate && !linkedArchive.archivedOpenedDate) {
-          linkedArchive.archivedOpenedDate = unitOpenedDate;
+      if (writableArchive) {
+        syncArchiveMetadata(target, writableArchive);
+        writableArchive.consumedCount = target.eatenCount;
+        writableArchive.lastQuantity = target.eatenCount;
+        writableArchive.finishedDate = opDate;
+        if (unitOpenedDate && !writableArchive.archivedOpenedDate) {
+          writableArchive.archivedOpenedDate = unitOpenedDate;
         }
-      } else {
-        var archiveCopy = Domain.sanitizeItem(Object.assign({}, target, {
-          id: 'empty_' + target.id,
-          sourceBatchId: target.id,
-          quantity: 0,
-          consumedCount: target.eatenCount,
-          lastQuantity: target.eatenCount,
-          archivedOpenedDate: unitOpenedDate,
-          finishedDate: opDate,
-          isOpened: false,
-          openedDate: unitOpenedDate,
-          openRemainFraction: 0
-        }));
-        state.items.push(archiveCopy);
+      } else if (!linked.length) {
+        writableArchive = Domain.createStockArchive(target, firstRedemption, opDate, unitOpenedDate);
       }
     } else {
-      var finalOpenDate = unitOpenedDate || (linkedArchive && (linkedArchive.archivedOpenedDate || linkedArchive.openedDate)) ||
+      var finalOpenDate = unitOpenedDate || (writableArchive && (writableArchive.archivedOpenedDate || writableArchive.openedDate)) ||
         (adjustment === 'discard' ? '' : opDate);
-      if (linkedArchive) {
-        state.items = state.items.filter(function (x) { return x.id !== linkedArchive.id; });
+      if (!writableArchive && !linked.length) {
+        writableArchive = Domain.createStockArchive(target, firstRedemption, opDate, finalOpenDate);
       }
       target.lastQuantity = target.eatenCount;
       target.consumedCount = target.eatenCount;
@@ -688,6 +869,15 @@
       target.quantity = 0;
       target.isOpened = false;
       target.openRemainFraction = 0;
+      if (writableArchive) {
+        writableArchive.consumedCount = target.eatenCount;
+        writableArchive.lastQuantity = target.eatenCount;
+        writableArchive.discardedCount = target.discardedCount || 0;
+        writableArchive.finishedDate = opDate;
+        if (finalOpenDate && !writableArchive.archivedOpenedDate) {
+          writableArchive.archivedOpenedDate = finalOpenDate;
+        }
+      }
     }
 
     var history = Domain.appendStockHistory({
@@ -704,6 +894,19 @@
       note: historyNote || (nextRem > 0 ? ('核销 ' + used + (target.unit || '件') + '，余 ' + nextRem + (target.unit || '件')) : '本批次已全部核销归档'),
       isSample: Boolean(target.isSample)
     });
+    if (history && writableArchive && firstRedemption && !adjustment) {
+      archiveCreatedByRedemption.set(history, writableArchive);
+    }
+    if (history && !adjustment) {
+      var related = writableArchive || (linked.length === 1 ? linked[0] : null);
+      if (related) {
+        var identity = archiveIdentity(related);
+        redemptionArchiveEffects.set(history, {
+          archive: identity, accountingRevision: identity.accountingRevision, counted: Boolean(writableArchive)
+        });
+      }
+    }
+    if (writableArchive) writableArchive.eatenCount = Math.max(Number(writableArchive.eatenCount) || 0, target.eatenCount);
     if (target.category === 'med' && !adjustment && ['single', 'continuous'].includes(medicationUsageMode)) {
       var previousEvents = (target.medicationUsageEvents || []).map(function (event) {
         return actualRemaining > 0 && event.pending ? Object.assign({}, event, { pending: false }) : event;
@@ -711,18 +914,19 @@
       var event = { id: history.id, mode: medicationUsageMode, date: opDate, openedDate: actualOpenedDate,
         quantity: actualRemaining > 0 ? used - Math.min(1, used) * (1 - actualRemaining) : used, pending: false };
       target.medicationUsageEvents = previousEvents.concat(event);
-      if (linkedArchive && nextRem > 0) Domain.copySharedMetadataToArchive(target, linkedArchive);
-      else if (nextRem > 0) {
-        var archive = state.items.find(function (item) { return item.sourceBatchId === target.id && item.quantity <= 0; });
-        if (archive) Domain.copySharedMetadataToArchive(target, archive);
-      }
+      if (writableArchive) syncArchiveMetadata(target, writableArchive);
     }
     return used;
   };
 
   Domain.updateMedicationUsageMode = function (itemId, historyId, mode) {
     if (!historyId) return;
-    state.items.filter(function (item) { return item.id === itemId || item.sourceBatchId === itemId; }).forEach(function (item) {
+    var target = state.items.find(function (item) { return item.id === itemId; });
+    if (!target) return;
+    var writable = linkedStockArchives(target).filter(function (archive) {
+      return Domain.canFoldStockArchive(archive, target);
+    });
+    [target].concat(writable).forEach(function (item) {
       if (!item.medicationUsageEvents) return;
       item.medicationUsageEvents = item.medicationUsageEvents.filter(function (event) {
         if (event.id !== historyId && !event.id.startsWith(historyId + ':')) return true;
@@ -733,9 +937,9 @@
     });
   };
 
-  // Fixed bug: properly clears finishedDate & recreates empty_<id> shadow archive if restoring final unit of a multi-unit batch!
+  // Keep historical photos even when reopening the original batch.
   Domain.revertConsumedFromLog = function (lg, adjustmentNote) {
-    if (!lg || !lg.itemId) return false;
+    if (!lg || !lg.itemId || revertedLogs.has(lg)) return false;
     if (lg.flavorId) return revertFlavorFeeding(lg);
     if (lg.portionChange) return revertBatchPortion(lg);
     var target = state.items.find(function (x) { return x.id === lg.itemId; });
@@ -749,6 +953,44 @@
       var wasFinishedBatch = (beforeQ <= 0);
       var restorePartial = dFrac > 0 && dFrac < 0.98;
       if (restorePartial && beforeQ > 0 && target.isOpened) return false;
+      var linked = linkedStockArchives(target);
+      var receipts = lg.consumeHistoryId ? state.stockHistory.filter(function (entry) {
+        return entry.id === lg.consumeHistoryId;
+      }) : [];
+      var originalReceipt = receipts[0];
+      if (receipts.length > 1 || (originalReceipt && (originalReceipt.itemId !== target.id ||
+          originalReceipt.action !== 'consume' ||
+          Utils.round2(originalReceipt.beforeQty - originalReceipt.afterQty) < dUnit))) return false;
+      if (lg.consumeHistoryId && state.stockHistory.some(function (entry) {
+        return entry.action === 'revert' && entry.revertsHistoryId === lg.consumeHistoryId;
+      })) return false;
+      if (lg.consumeHistoryId && state.logs.some(function (log) {
+        return log !== lg && log.id !== lg.id && log.consumeHistoryId === lg.consumeHistoryId;
+      })) return false;
+      var writableArchive = linked.find(function (archive) { return Domain.canFoldStockArchive(archive, target); });
+      var effect = redemptionArchiveEffects.get(originalReceipt);
+      var independentArchive;
+      var independentCount;
+      if (linked.length > 1) return false;
+      if (effect && Number(target.eatenCount) < dUnit) return false;
+      if (writableArchive && !effect &&
+          (Number(writableArchive.consumedCount) !== Number(target.eatenCount) ||
+           Number(writableArchive.lastQuantity) !== Number(target.eatenCount) ||
+           Number(target.eatenCount) < dUnit)) return false;
+      if (linked.length && (!writableArchive || effect)) {
+        if (!effect || archiveIdentities.get(linked[0]) !== effect.archive ||
+            effect.accountingRevision !== effect.archive.accountingRevision) return false;
+        if (!effect.counted) {
+          writableArchive = null;
+        } else {
+          independentArchive = linked[0];
+          var currentCount = Number(independentArchive.consumedCount);
+          if (currentCount !== Number(independentArchive.lastQuantity) || currentCount < dUnit ||
+              currentCount > Number(target.eatenCount)) return false;
+          independentCount = Utils.round2(currentCount - dUnit);
+          if (currentCount !== Number(target.eatenCount)) writableArchive = null;
+        }
+      }
       var restoredQ = Utils.round2(beforeQ + dUnit);
       target.quantity = restoredQ;
       target.eatenCount = Math.max(0, Utils.round2((Number(target.eatenCount) || 0) - dUnit));
@@ -769,31 +1011,35 @@
         target.openedDate = '';
       }
 
-      var linkedArc = state.items.find(function (x) { return x.sourceBatchId === target.id && (Number(x.quantity) || 0) <= 0; });
-      if (target.eatenCount <= 0) {
-        if (linkedArc) {
-          state.items = state.items.filter(function (x) { return x.id !== linkedArc.id; });
+      if (writableArchive) {
+        var canRemove = target.eatenCount === 0 && originalReceipt &&
+          archiveCreatedByRedemption.get(originalReceipt) === writableArchive &&
+          originalReceipt.beforeQty === restoredQ && originalReceipt.afterQty === beforeQ &&
+          !state.stockHistory.some(function (entry) {
+            return entry.itemId === target.id && entry.id !== originalReceipt.id &&
+              ['consume', 'discard'].includes(entry.action);
+          }) && !state.logs.some(function (log) {
+            if (log.itemId !== target.id || log === lg || (lg.id && log.id === lg.id)) return false;
+            return log.portionChange || log.flavorChange || Number(log.deductedUnit) > 0 || Number(log.deductedFrac) > 0;
+          }) &&
+          Number(writableArchive.consumedCount) === dUnit && writableArchive.finishedDate === originalReceipt.date &&
+          JSON.stringify(MP.getItemImages(writableArchive)) === JSON.stringify(MP.getItemImages(target));
+        if (canRemove) {
+          state.items = state.items.filter(function (row) { return row !== writableArchive; });
+          writableArchive = null;
+        } else {
+          // Preserve evidence that this snapshot once represented an actual redemption.
+          writableArchive.eatenCount = Math.max(Number(writableArchive.eatenCount) || 0,
+            Number(writableArchive.consumedCount) || 0, Number(writableArchive.lastQuantity) || 0, dUnit);
+          writableArchive.consumedCount = target.eatenCount;
+          writableArchive.lastQuantity = target.eatenCount;
         }
-      } else {
-        if (linkedArc) {
-          linkedArc.consumedCount = target.eatenCount;
-          linkedArc.lastQuantity = target.eatenCount;
-        } else if (wasFinishedBatch) {
-          // Recreate shadow archive for the earlier eaten units so they aren't lost from "已吃完"!
-          var recreatedArc = Domain.sanitizeItem(Object.assign({}, target, {
-            id: 'empty_' + target.id,
-            sourceBatchId: target.id,
-            quantity: 0,
-            consumedCount: target.eatenCount,
-            lastQuantity: target.eatenCount,
-            archivedOpenedDate: target.archivedOpenedDate || Utils.getTodayStr(),
-            finishedDate: target.lastEatenDate || Utils.getTodayStr(),
-            isOpened: false,
-            openedDate: target.archivedOpenedDate || '',
-            openRemainFraction: 0
-          }));
-          state.items.push(recreatedArc);
-        }
+      } else if (independentArchive) {
+        independentArchive.consumedCount = independentCount;
+        independentArchive.lastQuantity = independentCount;
+      } else if (wasFinishedBatch && target.eatenCount > 0 && !linked.length) {
+        writableArchive = Domain.createStockArchive(target, false, target.lastEatenDate || Utils.getTodayStr(),
+          target.archivedOpenedDate || '');
       }
       if (target.medicationUsageEvents && lg.consumeHistoryId) {
         var restoredUsage = dUnit - (restorePartial ? 1 - dFrac : 0);
@@ -806,8 +1052,7 @@
             return restorePartial && Array.isArray(lg.medicationPendingIdsBefore) && lg.medicationPendingIdsBefore.includes(event.id)
               ? Object.assign({}, event, { pending: true }) : event;
           });
-        var remainingArchive = state.items.find(function (item) { return item.sourceBatchId === target.id && item.quantity <= 0; });
-        if (remainingArchive) Domain.copySharedMetadataToArchive(target, remainingArchive);
+        if (writableArchive) syncArchiveMetadata(target, writableArchive);
       }
 
       Domain.appendStockHistory({
@@ -824,6 +1069,7 @@
         afterQty: restoredQ,
         note: adjustmentNote || ('删除每日记录并退回库存（原记录 ' + (lg.date || '') + ' ' + (lg.amount || '') + '）')
       });
+      revertedLogs.add(lg);
       return true;
     }
 
@@ -1072,12 +1318,13 @@
     item.openRemainFraction = before.fraction;
     item.portionRevision = before.revision;
     if (before.medicationPendingIds) {
+      var previousItem = Object.assign({}, item);
       item.medicationUsageEvents = (item.medicationUsageEvents || []).filter(function (event) {
         return event.id !== change.revision && !event.id.startsWith(change.revision + ':');
       }).map(function (event) {
         return before.medicationPendingIds.includes(event.id) ? Object.assign({}, event, { pending: true }) : event;
       });
-      Domain.syncLinkedArchiveForActiveItem(item);
+      Domain.syncLinkedArchiveForActiveItem(item, previousItem);
     }
     return true;
   }
@@ -1295,7 +1542,6 @@
     }
     var note = '过期丢弃' + (shared ? ' · 共用密封整盒' : flavor ? ' · 口味：' + flavor.name : '') +
       (opened ? ' · 已开封' : ' · 未开封');
-    item.discardedCount = Utils.round2((Number(item.discardedCount) || 0) + quantity);
     Domain.recordConsumedUnits(item, quantity, refTodayStr || Utils.getTodayStr(), note, 'discard');
     if (!shared && !opened && item.quantity > 0 && previousOpen.isOpened) {
       item.isOpened = previousOpen.isOpened;
@@ -1510,9 +1756,10 @@
   Domain.groupEmptyItemsByProduct = function (emptyItems) {
     var map = {};
     var groups = [];
+    var statistics = new Set(uniqueArchiveQuantityRows(emptyItems));
     emptyItems.forEach(function (it) {
       var key = Domain.getProductGroupKey(it);
-      var batchUsed = it.manualFeedArchive === true ? 0 : Number(it.consumedCount) || Number(it.lastQuantity) || 1;
+      var batchUsed = Domain.archiveConsumedQuantity(it);
       if (!map[key]) {
         map[key] = {
           groupKey: key,
@@ -1522,7 +1769,7 @@
         };
         groups.push(map[key]);
       }
-      map[key].totalConsumed = Utils.round2(map[key].totalConsumed + batchUsed);
+      if (statistics.has(it)) map[key].totalConsumed = Utils.round2(map[key].totalConsumed + batchUsed);
       map[key].batches.push(it);
       var curRep = map[key].latestItem;
       if ((!MP.getItemImages(curRep).length && MP.getItemImages(it).length) || String(it.finishedDate || it.prodDate || '') > String(curRep.finishedDate || curRep.prodDate || '')) {

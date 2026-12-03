@@ -7,14 +7,15 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="喵喵粮仓">
   <meta name="color-scheme" content="light dark">
+  <meta name="application-version" content="420">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EE">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1E1B18">
-  <title>喵喵粮仓 · 猫咪囤货与喂养管家</title>
+  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v420</title>
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
-  <link rel="stylesheet" href="./css/tokens.css?v=419">
-  <link rel="stylesheet" href="./css/styles.css?v=419">
+  <link rel="stylesheet" href="./css/tokens.css?v=420">
+  <link rel="stylesheet" href="./css/styles.css?v=420">
 </head>
 <body>
   <svg class="icon-definitions" width="0" height="0" aria-hidden="true">
@@ -132,6 +133,8 @@
     <button id="retryFullSaveBtn" type="button" class="ios-btn-text">重试完整保存</button>
     <button id="exportPreservedMemoryBtn" type="button" class="ios-btn-text">导出当前完整数据</button>
     <button id="rereadStorageBtn" type="button" class="ios-btn-text">重新读取存储数据</button>
+    <button id="inspectStorageSourcesBtn" type="button" class="ios-btn-text" aria-expanded="false" aria-controls="storageConflictSources" hidden>查看数据来源</button>
+    <div id="storageConflictSources" role="status" hidden>本页保留已读取的内存数据。IndexedDB 主库与 LocalStorage 备用副本的提交关系尚未确认。</div>
   </div>
   <div id="storagePreviewSources" class="hidden-view" role="status" style="padding:8px 12px;text-align:center;font-size:12px;">
     <span id="storagePreviewSourcesText"></span>
@@ -1397,18 +1400,18 @@
   </div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=419"></script>
-  <script src="./js/constants.js?v=419"></script>
-  <script src="./js/utils.js?v=419"></script>
-  <script src="./js/forecast.js?v=419"></script>
-  <script src="./js/domain.js?v=419"></script>
-  <script src="./js/storage.js?v=419"></script>
-  <script src="./js/stats.js?v=419"></script>
-  <script src="./js/modal.js?v=419"></script>
-  <script src="./js/ui.js?v=419"></script>
-  <script src="./js/ui-pantry.js?v=419"></script>
-  <script src="./js/ui-daily.js?v=419"></script>
-  <script src="./js/ui-settings.js?v=419"></script>
-  <script src="./js/app.js?v=419"></script>
+  <script src="./js/covers.js?v=420"></script>
+  <script src="./js/constants.js?v=420"></script>
+  <script src="./js/utils.js?v=420"></script>
+  <script src="./js/forecast.js?v=420"></script>
+  <script src="./js/domain.js?v=420"></script>
+  <script src="./js/storage.js?v=420"></script>
+  <script src="./js/stats.js?v=420"></script>
+  <script src="./js/modal.js?v=420"></script>
+  <script src="./js/ui.js?v=420"></script>
+  <script src="./js/ui-pantry.js?v=420"></script>
+  <script src="./js/ui-daily.js?v=420"></script>
+  <script src="./js/ui-settings.js?v=420"></script>
+  <script src="./js/app.js?v=420"></script>
 </body>
 </html>

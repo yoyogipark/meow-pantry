@@ -275,7 +275,7 @@
   Stats.aggregateUniqueProducts = function (items) {
     var map = {};
     var list = [];
-    (items || MP.state.items).forEach(function (it) {
+    Domain.archiveStatisticsItems(items || MP.state.items).forEach(function (it) {
       var key = Domain.getProductGroupKey(it);
       var palatability = MP.getItemPalatability(it);
       if (palatability === 'mixed') palatability = '';
@@ -302,12 +302,12 @@
         list.push(map[key]);
       }
       var entry = map[key];
-      if (!it.sourceBatchId) {
+      if (Domain.representsStockBatch(it)) {
         entry.batchCount += 1;
       }
       entry.inStockQty = Utils.round2(entry.inStockQty + q);
       entry.eatenQty = Utils.round2(entry.eatenQty + eaten);
-      if (!it.sourceBatchId) entry.discardedCount += Number(it.discardedCount) || 0;
+      if (Domain.representsStockBatch(it)) entry.discardedCount += Number(it.discardedCount) || 0;
       if (palatability) entry.palatability = palatability;
       if (MP.getItemImages(it).length && !MP.getItemImages(entry.rep).length) entry.rep = it;
       if (q <= 0) {
@@ -321,12 +321,14 @@
     return list;
   };
 
-  Stats.ratingRecords = function (items) {
+  Stats.ratingRecords = function (items, includeIndependentArchives) {
     var batches = new Map();
-    var activeIds = new Set(items.filter(function (item) { return !item.sourceBatchId; }).map(function (item) { return item.id; }));
+    var originals = new Map(items.filter(function (item) { return !item.sourceBatchId; })
+      .map(function (item) { return [item.id, item]; }));
     items.forEach(function (item) {
       if (MP.getCategoryGroup(item.category) === 'supplies') return;
-      if (item.sourceBatchId && activeIds.has(item.sourceBatchId)) return;
+      var original = originals.get(item.sourceBatchId);
+      if (original && (!includeIndependentArchives || Domain.canFoldStockArchive(item, original))) return;
       var key = Domain.getProductGroupKey(item);
       var group = batches.get(key) || [];
       group.push(item);
@@ -374,7 +376,7 @@
       };
     });
 
-    items.forEach(function (it) {
+    Domain.archiveStatisticsItems(items).forEach(function (it) {
       var q = Number(it.quantity) || 0;
       var ck = catStats[it.category] ? it.category : 'dry';
       var grp = MP.getCategoryGroup(ck);
@@ -388,8 +390,9 @@
         }
         category.skus += 1;
         addUnitQuantity(category.stockByUnit, unit, q);
-      } else if (it.manualFeedArchive !== true) {
-        var used = Number(it.consumedCount) || Number(it.lastQuantity) || 1;
+      } else {
+        var used = Domain.archiveConsumedQuantity(it);
+        if (!used) return;
         groupTotals[grp].eatenBatches += 1;
         addUnitQuantity(category.eatenByUnit, unit, used);
         var cd = it.discardedCount ? null : Utils.calcConsumeDays(it.archivedOpenedDate || it.openedDate, it.finishedDate);
@@ -867,7 +870,7 @@
       : '<div class="priority-empty">暂无标注到期日期的未过期批次</div>';
 
     // ==================== SUB-VIEW 2: PALATABILITY & TOLERANCE ARCHIVE (Food vs Supp vs Med Separated!) ====================
-    var ratingRecords = Stats.ratingRecords(st.items);
+    var ratingRecords = Stats.ratingRecords(Domain.archiveViewItems(st.items), true);
     var palGroups = ['food', 'supp', 'med'];
     var palGroup = palGroups.includes(st.statsPalGroup) ? st.statsPalGroup : 'food';
     var foodTiers = ['love', 'ok', 'coax', 'meh'];
@@ -1162,7 +1165,7 @@
     // ==================== SUB-VIEW 3B: BRAND DEEP ARCHIVE (Filterable by Food / Supp / Med) ====================
     var bScope = st.brandScopeFilter || 'all';
     var primaryCurrency = st.brandCurrency || (st.settings.defaultCurrency === 'JPY' ? 'JPY' : 'CNY');
-    var currencyItems = st.items.filter(function (item) {
+    var currencyItems = Domain.archiveViewItems(st.items).filter(function (item) {
       return item.manualFeedArchive !== true && (item.currency === 'JPY' ? 'JPY' : 'CNY') === primaryCurrency;
     });
     var currencyProducts = Stats.aggregateUniqueProducts(currencyItems);
@@ -1199,7 +1202,7 @@
 
     var allSpend = { CNY: 0, JPY: 0 };
     currencyItems.forEach(function (it) {
-      if (it.sourceBatchId) return;
+      if (!Domain.representsStockBatch(it)) return;
       var b = (it.brand || '未命名品牌').trim();
       var price = Number(it.price) || 0;
       if (price <= 0) return;

@@ -1,0 +1,216 @@
+const assert = require('node:assert/strict');
+const { IDBObjectStore } = require('fake-indexeddb');
+const { setup, boot, readDb, keys, itemPhotos } = require('./photo-protection.cjs');
+
+const save = (storage, silent = false) => new Promise(resolve =>
+  storage.saveToStorage(silent, (ok, outcome) => resolve({ ok, outcome })));
+const snapshot = storage => new Promise(resolve => storage.savePreRestoreSnapshot(resolve));
+const reread = storage => new Promise(resolve => storage.rereadAfterConfirmation(resolve));
+const turn = () => new Promise(resolve => setTimeout(resolve, 35));
+const parse = JSON.parse;
+
+async function mixedMode() {
+  const env = await setup();
+  env.local.delete(keys.local);
+  const a = await boot(env, true);
+  const first = a.MeowPantry.Storage;
+  const db = await new Promise(first.openIDB);
+  const initialLocal = env.local.get(keys.local);
+  let mainCommitted, deliverCompletion;
+  const committed = new Promise(resolve => { mainCommitted = resolve; });
+  const delivery = new Promise(resolve => { deliverCompletion = resolve; });
+  const transaction = db.transaction.bind(db);
+  db.transaction = (names, mode) => {
+    const tx = transaction(names, mode);
+    if (mode === 'readwrite') {
+      Object.defineProperty(tx, 'oncomplete', { set(fn) {
+        tx.addEventListener('complete', () => { mainCommitted(); delivery.then(fn); });
+      } });
+    }
+    return tx;
+  };
+  a.MeowPantry.state.items[0].name = '等待同步的页面';
+  const firstSave = save(first);
+  await committed;
+  assert.equal(env.local.get(keys.local), initialLocal, 'interruption after commit leaves the prior authenticated mirror');
+  const b = await boot(env, true, false, window => {
+    Object.defineProperty(window.navigator, 'locks', { configurable: true, value: undefined });
+  });
+  assert.equal(b.MeowPantry.state.items[0].name, '等待同步的页面');
+  b.MeowPantry.state.items[0].name = '无锁页面的新提交';
+  b.MeowPantry.state.logs = [{ id: 'mixed-log', date: '2026-12-03', category: 'can' }];
+  b.MeowPantry.state.stockHistory = [{ id: 'mixed-stock', action: 'adjust' }];
+  assert.deepEqual(await save(b.MeowPantry.Storage, true), { ok: true, outcome: 'idb-full' });
+  a.MeowPantry.state.items[0].name = '提交后出现的本页草稿';
+  a.dispatchEvent(new a.Event('pageshow'));
+  deliverCompletion();
+  assert.deepEqual(await firstSave, { ok: true, outcome: 'idb-full' });
+  const durable = await readDb(env.db);
+  await turn();
+  assert.equal(first.isSessionProtected(), true, 'handing off a commit does not make a later draft durable');
+  assert.equal(a.MeowPantry.state.items[0].name, '提交后出现的本页草稿');
+  let preserved;
+  first.triggerFileDownload = (_name, body) => { preserved = parse(body); return true; };
+  assert.equal(await first.exportPreservedMemory(), true);
+  assert.equal(preserved.items[0].name, '提交后出现的本页草稿');
+  assert.deepEqual(await readDb(env.db), durable);
+  assert.equal(env.local.get(keys.local), initialLocal, 'late locked mirror never crosses the no-lock commit');
+  assert.equal(parse(durable[0])[0].name, '无锁页面的新提交');
+  assert.equal(parse(durable[2])[0].id, 'mixed-log');
+  assert.equal(parse(durable[3])[0].id, 'mixed-stock');
+  for (let i = 0; i < 2; i++) {
+    const restarted = await boot(env, true);
+    assert.equal(restarted.MeowPantry.Storage.canMutate(), true);
+    assert.equal(restarted.MeowPantry.state.items[0].name, '无锁页面的新提交');
+    assert.equal((await itemPhotos(restarted, restarted.MeowPantry.state.items[0])).length, 1);
+    assert.deepEqual(await readDb(env.db), durable);
+    restarted.close();
+  }
+  b.close();
+  a.close();
+  env.db.close();
+}
+
+async function atomicRestoreAndSnapshots() {
+  const env = await setup();
+  env.local.delete(keys.local);
+  const a = await boot(env, true);
+  const b = await boot(env, true);
+  const first = a.MeowPantry.Storage;
+  const second = b.MeowPantry.Storage;
+  const shown = second.captureConfirmation();
+  assert.equal(await snapshot(first), true);
+  const next = await readDb(env.db);
+  assert.equal(await snapshot(second), false, 'a stale page cannot independently advance the recovery point');
+  assert.equal(await new Promise(resolve => second.restorePreRestoreSnapshot(resolve, shown)), false);
+  assert.deepEqual(await readDb(env.db), next);
+
+  const exported = await first.buildBackupObject();
+  exported.items[0].name = '不应落盘的导入';
+  const receipt = first.validateAndParseBackup(JSON.stringify(exported));
+  const mirrors = [...env.local];
+  const put = IDBObjectStore.prototype.put;
+  let snapshotQueued = false;
+  try {
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (key === keys.snapshot) snapshotQueued = true;
+      if (key === keys.logs) throw new Error('injected main write error');
+      return put.call(this, value, key);
+    };
+    assert.equal(await new Promise(resolve => first.applyBackupData(receipt, false, resolve)), false);
+  } finally { IDBObjectStore.prototype.put = put; }
+  assert.equal(snapshotQueued, true, 'fault happens after the replacement recovery point is queued');
+  assert.deepEqual(await readDb(env.db), next);
+  assert.deepEqual([...env.local], mirrors);
+  assert.notEqual(a.MeowPantry.state.items[0].name, '不应落盘的导入');
+
+  a.MeowPantry.state.items[0].name = '新提交';
+  assert.equal((await save(first)).ok, true);
+  b.dispatchEvent(new b.Event('pageshow'));
+  await turn();
+  assert.match(b.document.getElementById('storageWriteWarning').textContent, /其他页面已更新数据/);
+  assert.equal(second.isSessionProtected(), false);
+  assert.equal(second.canMutate(), false);
+  assert.equal(await reread(second), true);
+  assert.equal(b.MeowPantry.state.items[0].name, '新提交');
+  assert.equal(second.canMutate(), true);
+  a.close();
+  b.close();
+  env.db.close();
+}
+
+async function lockDeadline() {
+  const env = await setup();
+  env.local.delete(keys.local);
+  const window = await boot(env, true);
+  const { Storage: storage, state } = window.MeowPantry;
+  const durable = await readDb(env.db);
+  const mirrors = [...env.local];
+  let late, signal;
+  Object.defineProperty(window.navigator, 'locks', { configurable: true, value: {
+    request(_name, options, callback) {
+      late = callback;
+      signal = options.signal;
+      return new Promise(() => {});
+    }
+  }});
+  const setTimeout = window.setTimeout;
+  window.setTimeout = (fn, delay) => setTimeout(fn, delay === 10000 ? 1 : delay);
+  state.items[0].name = '等待锁的草稿';
+  assert.deepEqual(await save(storage), { ok: false, outcome: 'blocked' });
+  assert.equal(signal.aborted, true);
+  await late({ mode: 'exclusive' });
+  assert.deepEqual(await readDb(env.db), durable);
+  assert.deepEqual([...env.local], mirrors);
+  assert.equal(state.items[0].name, '等待锁的草稿');
+  assert.equal(storage.isSessionProtected(), true);
+  window.close();
+  env.db.close();
+}
+
+async function recoveryRetryAndDownloadHandoff() {
+  const env = await setup();
+  env.local.delete(keys.local);
+  const window = await boot(env, true);
+  const { Storage: storage, state } = window.MeowPantry;
+  const durable = await readDb(env.db);
+  const mirrors = [...env.local];
+  const locks = window.navigator.locks;
+  let holding = false;
+  Object.defineProperty(window.navigator, 'locks', { configurable: true, value: {
+    request(name, options, run) {
+      return locks.request(name, options, async lock => {
+        holding = true;
+        try { return await run(lock); }
+        finally { holding = false; }
+      });
+    }
+  }});
+  storage.triggerFileDownload = (_name, body) => {
+    assert.equal(holding, false, 'download handoff is outside the writer lock');
+    assert.equal(parse(body).items[0].id, state.items[0].id);
+    state.settings.profileName = '导出期间修改的设置';
+    return true;
+  };
+  assert.equal(await new Promise(resolve => storage.exportJsonBackup(resolve)), true);
+  await turn();
+  assert.deepEqual(await readDb(env.db), durable, 'a stale handoff cannot update backup metadata');
+  assert.deepEqual([...env.local], mirrors);
+  assert.equal(state.settings.profileName, '导出期间修改的设置');
+
+  const el = id => window.document.getElementById(id);
+  el('clearAllDataBtn').click();
+  const originalSave = storage.saveToStorage;
+  let resolveSave;
+  const finished = new Promise(resolve => { resolveSave = resolve; });
+  storage.saveToStorage = (silent, done, options) => originalSave(silent, (...args) => {
+    done(...args);
+    resolveSave(args);
+  }, options);
+  const put = IDBObjectStore.prototype.put;
+  try {
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (key === keys.logs) throw new Error('injected clear main write failure');
+      return put.call(this, value, key);
+    };
+    el('confirmOkBtn').click();
+    assert.equal((await finished)[0], false);
+  } finally { IDBObjectStore.prototype.put = put; }
+  const afterClear = await readDb(env.db);
+  assert.deepEqual(afterClear.slice(0, 4), durable.slice(0, 4));
+  assert.equal(parse(afterClear[4]).items[0].id, parse(durable[0])[0].id,
+    'the independent clear recovery point contains the pre-clear data');
+  assert.equal(await new Promise(resolve => storage.retryFullSave(resolve)), false);
+  assert.deepEqual(await readDb(env.db), afterClear, 'ordinary retry cannot bypass the recovery point');
+  assert.equal(el('retryFullSaveBtn').hidden, true);
+  window.close();
+  env.db.close();
+}
+
+(async () => {
+  await mixedMode();
+  await atomicRestoreAndSnapshots();
+  await lockDeadline();
+  await recoveryRetryAndDownloadHandoff();
+  console.log('Cross-page mirror fence, atomic restore, snapshot baseline, activation and lock deadline pass');
+})().catch(error => { console.error(error); process.exitCode = 1; });
