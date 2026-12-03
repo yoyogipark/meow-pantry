@@ -195,7 +195,7 @@
       var care = form.classList.contains('feed-care-mode');
       var label = care ? (form.dataset.careType === 'supplement' ? '营养品' : '药品') : '喂食商品';
       card.innerHTML = '<span class="feed-meal-label">' + label + '</span><div class="feed-locked-product">' +
-        (cover ? '<img src="' + esc(cover) + '" alt="">' : Utils.getCategoryIcon(item.category)) +
+        (cover ? '<img ' + Utils.photoAttributes(cover, item) + ' alt="">' : Utils.getCategoryIcon(item.category)) +
         '<div class="feed-locked-copy"><strong title="' + esc(name) + '">' + esc(name) + '</strong><small>' +
         esc(category + ' · 余' + Utils.formatQuantity(item.quantity, item.unit)) + '</small></div>' +
         (care ? '<span class="feed-product-selected">已选定</span>' : Utils.uiIcon('lock', 16)) + '</div>';
@@ -221,7 +221,7 @@
     function thumbnail(item) {
       var cover = MP.getItemCoverSrc(item);
       return '<span class="feed-batch-thumb" aria-hidden="true">' +
-        (cover ? '<img src="' + safe(cover) + '" alt="">' : '') +
+        (cover ? '<img ' + Utils.photoAttributes(cover, item) + ' alt="">' : '') +
         '<span' + (cover ? ' hidden' : '') + '>' + Utils.getCategoryIcon(item.category, 20) + '</span></span>';
     }
     function displayName(item) { return [item.brand, item.name].filter(Boolean).join(' '); }
@@ -1734,13 +1734,14 @@
     var st = MP.state;
     var images = st.formImages;
     var disabled = st.photoUploadPending ? ' disabled' : '';
-    document.getElementById('formPhotoPreview').src = MP.getItemCoverSrc({ category: st.formCat, images: images });
+    var photoItem = { category: st.formCat, images: images };
+    Utils.setPhotoSource(document.getElementById('formPhotoPreview'), MP.getItemCoverSrc(photoItem), photoItem);
     document.getElementById('formPhotoCount').textContent = images.length + '/' + MP.MAX_ITEM_IMAGES;
     document.getElementById('formPhotoThumbs').innerHTML = images.map(function (src, index) {
       return '<div class="stock-photo-thumb' + (index === 0 ? ' is-cover' : '') + '">' +
         '<button type="button" data-photo-cover="' + index + '" aria-label="' +
         (index === 0 ? '当前封面，第 1 张照片' : '将第 ' + (index + 1) + ' 张照片设为封面') +
-        '" aria-pressed="' + (index === 0) + '"' + disabled + '><img src="' + Utils.escapeHtml(src) + '" alt="商品照片 ' + (index + 1) + '">' +
+        '" aria-pressed="' + (index === 0) + '"' + disabled + '><img ' + Utils.photoAttributes(src, photoItem) + ' alt="商品照片 ' + (index + 1) + '">' +
         (index === 0 ? '<span class="stock-photo-cover-label">封面</span>' : '') + '</button>' +
         '<button type="button" class="stock-photo-remove" data-photo-remove="' + index +
         '" aria-label="删除第 ' + (index + 1) + ' 张照片"' + disabled + '>✕</button></div>';
@@ -3172,6 +3173,10 @@
   };
 
   UI.closeItemModal = function () {
+    var preview = document.getElementById('formPhotoPreview');
+    if (preview) delete preview.dataset.photoId;
+    var thumbs = document.getElementById('formPhotoThumbs');
+    if (thumbs) thumbs.replaceChildren();
     UI.resetFormPhotos([]);
     UI.hideModal('itemModalBackdrop');
   };
@@ -3194,7 +3199,7 @@
     document.getElementById('lightboxTitle').textContent = (item.brand || '') + ' · ' + (item.name || '');
     gallery.innerHTML = images.map(function (src, index) {
       return '<div class="lightbox-slide" role="group" aria-label="第 ' + (index + 1) + ' 张，共 ' + images.length +
-        ' 张"><img src="' + Utils.escapeHtml(src) + '" alt="' + Utils.escapeHtml(item.name || '商品') +
+        ' 张"><img ' + Utils.photoAttributes(src, item) + ' alt="' + Utils.escapeHtml(item.name || '商品') +
         '，照片 ' + (index + 1) + '"></div>';
     }).join('');
     gallery.scrollLeft = 0;

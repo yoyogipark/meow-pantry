@@ -969,7 +969,8 @@
           : '<span>' + (prod.rep.discardedCount ? '已核销/断货' : '暂无库存') + '</span>';
         var title = prod.name + (prod.flavor ? ' · ' + prod.flavor.name : '');
         return '<div class="pal-record-row">' +
-            '<span class="pal-record-thumb"><img class="pal-record-cover" src="' + MP.getItemCoverSrc(prod.rep) + '" alt="">' +
+            '<span class="pal-record-thumb"><img class="pal-record-cover" ' +
+              Utils.photoAttributes(MP.getItemCoverSrc(prod.rep), prod.rep) + ' alt="">' +
               '<span class="palatability-label" role="img" aria-label="' + Utils.escapeHtml(palBadge.label) + '" title="' + Utils.escapeHtml(palBadge.label) + '">' +
               Utils.escapeHtml(palBadge.emoji || MP.getPalatabilityEmoji(palBadge.key)) + '</span></span>' +
             '<div class="pal-record-main">' +

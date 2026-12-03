@@ -21,17 +21,13 @@
     if (preview) {
       document.getElementById('backupPhotoSize').textContent = '数据无法完整核对，无法估算完整备份。';
     } else {
-      var photos = st.items.flatMap(MP.getItemImages);
-      var photoBytes = photos.reduce(function (total, src) { return total + src.length; }, 0);
-      var metadataJson = JSON.stringify(MP.Storage.buildBackupObject(), function (key, value) {
-        return key === 'images' && Array.isArray(value) ? [] : value;
-      }, 2);
+      var estimate = MP.Storage.estimateBackup();
       function sizeLabel(bytes) {
         return bytes >= 1024 * 1024 ? (bytes / (1024 * 1024)).toFixed(1) + ' MB' : Math.ceil(bytes / 1024) + ' KB';
       }
-      document.getElementById('backupPhotoSize').textContent = '照片（含归档）：' + photos.length + ' 张，约 ' +
-        sizeLabel(photoBytes) + '\n预计 JSON 备份：约 ' +
-        sizeLabel(new Blob([metadataJson]).size + photoBytes);
+      document.getElementById('backupPhotoSize').textContent = '照片（含归档）：' + estimate.count + ' 张，约 ' +
+        sizeLabel(estimate.photoBytes) + '\n预计 JSON 备份：约 ' +
+        sizeLabel(estimate.backupBytes);
     }
     var btns = document.querySelectorAll('#warnDaysGroup [data-warn-days]');
     for (var i = 0; i < btns.length; i++) {
@@ -103,7 +99,7 @@
     var dualEngineHealthy = health.idbAvailable && health.lsAvailable;
     storageStatus.classList.toggle('is-healthy', dualEngineHealthy && !preview);
     storageStatus.textContent = preview ? '本地存储 · 只读保护' : dualEngineHealthy
-      ? '本地存储 · 双引擎正常'
+      ? '本地存储 · 主库及精简副本正常'
       : health.lsAvailable ? '本地存储 · LocalStorage'
         : health.idbAvailable ? '本地存储 · IndexedDB' : '本地存储 · 仅当前会话';
   };

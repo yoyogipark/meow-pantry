@@ -1,0 +1,276 @@
+const assert = require('node:assert/strict');
+const { IDBObjectStore } = require('fake-indexeddb');
+const { setup, boot, keys, readDb } = require('./photo-protection.cjs');
+
+const red = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jH1kAAAAASUVORK5CYII=';
+const blue = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const saved = storage => new Promise(resolve => storage.saveToStorage(false, (ok, outcome) => resolve({ ok, outcome })));
+const reopen = (env, version) => new Promise((resolve, reject) => {
+  const request = env.factory.open('MeowPantryLocalDB', version);
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error);
+});
+function update(db, name, action) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(name, 'readwrite');
+    action(tx.objectStore(name));
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error);
+  });
+}
+function get(db, name, key) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(name, 'readonly');
+    const request = key === undefined ? tx.objectStore(name).getAllKeys() : tx.objectStore(name).get(key);
+    tx.oncomplete = () => resolve(request.result);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+const row = (id, data) => ({ id, category: 'can', name: id, unit: '杯', quantity: 2, ...data });
+const settings = { schemaVersion: 4, lastSavedAt: 1000, lsSlimMode: false, pantryHistoryHintSeen: true };
+const snapshot = items => ({ items, settings, logs: [], stockHistory: [], savedAt: '2026-01-01', savedAtMs: 1000 });
+const snapshotSave = storage => new Promise(resolve => storage.savePreRestoreSnapshot(resolve));
+const undo = storage => new Promise(resolve => storage.restorePreRestoreSnapshot(resolve));
+const apply = (storage, data, merge = false) => new Promise(resolve =>
+  storage.applyBackupData(storage.validateAndParseBackup(JSON.stringify(data)), merge, (ok, error) => resolve({ ok, error })));
+
+async function run() {
+  const active = row('active', { images: [red, blue], imageData: blue });
+  const archive = row('empty_active', { sourceBatchId: 'active', quantity: 0, imageData: blue, image: red });
+  const cleared = row('cleared', { images: [], image: red });
+  const env = await setup([active, archive, cleared], 2, settings);
+  env.local.set(keys.local, JSON.stringify({ ...snapshot([active, archive, cleared]), settings }));
+  env.local.delete(keys.snapshot);
+  await update(env.db, 'kv', store => store.put(JSON.stringify(snapshot([row('snapshot', { image: red })])), keys.snapshot));
+  const beforeMigration = await readDb(env.db);
+
+  const blocked = await boot(env, true);
+  assert.equal(blocked.MeowPantry.Storage.isPhotoReadOnly(), true);
+  assert.match(blocked.document.getElementById('storageWriteWarning').textContent, /关闭其他旧页面/);
+  assert.deepEqual(await readDb(env.db), beforeMigration);
+  env.db.close();
+  env.db = await reopen(env, 3);
+  assert.deepEqual(await readDb(env.db), beforeMigration, 'a late open cannot initialize a blocked page');
+  assert.deepEqual(await get(env.db, 'photos'), []);
+  blocked.close();
+
+  const add = IDBObjectStore.prototype.add;
+  IDBObjectStore.prototype.add = function (...args) {
+    const request = add.apply(this, args);
+    if (this.name === 'photos') request.addEventListener('success', () => this.transaction.abort(), { once: true });
+    return request;
+  };
+  try {
+    const aborted = await boot(env, true);
+    assert.equal(aborted.MeowPantry.Storage.isPhotoReadOnly(), true);
+    assert.deepEqual(await readDb(env.db), beforeMigration);
+    assert.deepEqual(await get(env.db, 'photos'), []);
+    aborted.close();
+  } finally { IDBObjectStore.prototype.add = add; }
+
+  env.failReferenceLocal = true;
+  const page = await boot(env, true);
+  const { Storage: storage, state } = page.MeowPantry;
+  assert.equal(storage.isPhotoReadOnly(), false);
+  assert.equal(storage.getSaveState().outcome, 'idb-full');
+  const migrationRows = JSON.parse((await readDb(env.db))[0]);
+  const [first, second] = migrationRows[0].photoIds;
+  assert.deepEqual(migrationRows[1].photoIds, [second]);
+  assert.deepEqual(migrationRows[2].photoIds, []);
+  assert.deepEqual(JSON.parse(await get(env.db, 'kv', keys.snapshot)).items[0].photoIds, [first]);
+  assert.equal((await get(env.db, 'photos')).length, 2);
+  for (const [id, src] of [[first, red], [second, blue]]) {
+    const blob = await storage.readPhoto(id);
+    assert.deepEqual(Buffer.from(await blob.arrayBuffer()), Buffer.from(src.split(',')[1], 'base64'));
+  }
+
+  const stale = await boot(env, true);
+  assert.equal(stale.MeowPantry.Storage.isPhotoReadOnly(), false, 'legacy mirror after quota failure is recognized');
+  assert.deepEqual(await get(env.db, 'photos'), [first, second].sort());
+  env.failReferenceLocal = false;
+  const photoCalls = [];
+  const originals = new Map();
+  for (const method of ['get', 'getKey', 'add', 'put']) {
+    originals.set(method, IDBObjectStore.prototype[method]);
+    IDBObjectStore.prototype[method] = function (...args) {
+      if (this.name === 'photos') photoCalls.push(method);
+      return originals.get(method).apply(this, args);
+    };
+  }
+  const priorAtob = page.atob;
+  page.atob = () => { throw new Error('ordinary saves must not convert existing photos'); };
+  try {
+    state.items[0].quantity--;
+    state.logs.push({ id: 'feeding', category: 'can', date: '2026-12-03' });
+    assert.deepEqual(await saved(storage), { ok: true, outcome: 'idb-with-reference' });
+    state.settings.profileName = '猫';
+    assert.equal((await saved(storage)).ok, true);
+    assert.deepEqual(photoCalls, []);
+  } finally {
+    page.atob = priorAtob;
+    for (const [method, fn] of originals) IDBObjectStore.prototype[method] = fn;
+  }
+  assert.equal((await saved(stale.MeowPantry.Storage)).ok, false, 'stale page cannot overwrite the newer commit');
+  stale.close();
+
+  let live = state.items.find(item => item.id === 'active');
+  live.photoIds = [second, first];
+  assert.equal((await saved(storage)).ok, true);
+  assert.equal(await snapshotSave(storage), true);
+  const compactSnapshot = JSON.parse(env.local.get(keys.snapshot));
+  assert.equal(compactSnapshot.referenceOnly, true);
+  assert.equal(compactSnapshot.items.every(item => !Object.hasOwn(item, 'photoIds')), true);
+  live.photoIds = [first];
+  assert.equal((await saved(storage)).ok, true);
+  assert.deepEqual(Array.from(state.items.find(item => item.id === archive.id).photoIds), [second]);
+  live.images = [red];
+  delete live.photoIds;
+  assert.equal((await saved(storage)).ok, true);
+  assert.notEqual(live.photoIds[0], first, 'a replacement receives a new ID even for identical bytes');
+  assert.deepEqual(Array.from(state.items.find(item => item.id === archive.id).photoIds), [second]);
+  assert.equal(await undo(storage), true);
+  live = state.items.find(item => item.id === 'active');
+  assert.deepEqual(Array.from(live.photoIds), [second, first]);
+  assert.deepEqual(Array.from(state.items.find(item => item.id === archive.id).photoIds), [second]);
+
+  const complete = await storage.buildBackupObject();
+  assert.equal(complete.version, 4);
+  assert.equal(complete.schemaVersion, 4);
+  assert.equal(complete.settings.schemaVersion, 4);
+  assert.deepEqual(Array.from(complete.items.find(item => item.id === 'active').images), [blue, red]);
+  assert.doesNotMatch(JSON.stringify(complete), /photoIds|savedAtMs/);
+
+  const blank = await setup(null, 3);
+  blank.local.clear();
+  await update(blank.db, 'kv', store => store.clear());
+  const blankPage = await boot(blank, true);
+  const blankStorage = blankPage.MeowPantry.Storage;
+  assert.equal((await apply(blankStorage, complete)).ok, true);
+  const restored = await blankStorage.buildBackupObject();
+  assert.equal(JSON.stringify(restored.items.map(item => item.images)), JSON.stringify(complete.items.map(item => item.images)));
+  const legacy = [{ ...row('legacy'), imageData: red }];
+  assert.equal((await apply(blankStorage, legacy, true)).ok, true);
+  assert.deepEqual(Array.from((await blankStorage.buildBackupObject()).items.find(item => item.id === 'legacy').images), [red]);
+  blankPage.HTMLImageElement.prototype.decode = async function () { throw new Error('invalid pixels'); };
+  const untouched = await readDb(blank.db);
+  assert.equal((await apply(blankStorage, [row('bad', { image: blue })])).ok, false);
+  assert.deepEqual(await readDb(blank.db), untouched);
+  await assert.rejects(blankStorage.buildBackupObject(), /invalid pixels/);
+  blankPage.close();
+  blank.db.close();
+
+  const img = page.document.createElement('img');
+  const fallback = page.MeowPantry.getDefaultCoverSrc(active);
+  const originalRead = storage.readPhoto;
+  const revoked = [];
+  const viewTurn = () => new Promise(resolve => setImmediate(resolve));
+  let finishOldImage;
+  storage.readPhoto = id => id === first
+    ? new Promise(resolve => { finishOldImage = resolve; })
+    : Promise.resolve({ url: 'blob:new-photo' });
+  page.URL.createObjectURL = value => value.url;
+  page.URL.revokeObjectURL = url => revoked.push(url);
+  const show = id => page.MeowPantry.Utils.setPhotoSource(img, page.MeowPantry.PHOTO_REF_PREFIX + id, active);
+  show(first);
+  page.document.body.append(img);
+  await viewTurn();
+  show(second);
+  await viewTurn();
+  assert.equal(img.getAttribute('src'), 'blob:new-photo');
+  finishOldImage({ url: 'blob:old-photo' });
+  await viewTurn();
+  assert.equal(img.getAttribute('src'), 'blob:new-photo', 'a late read cannot change a view that switched photos');
+  img.remove();
+  await viewTurn();
+  assert.deepEqual(revoked, ['blob:new-photo']);
+  assert.equal(img.getAttribute('src'), fallback);
+  storage.readPhoto = originalRead;
+  delete page.URL.createObjectURL;
+  delete page.URL.revokeObjectURL;
+
+  const beforeWrite = await readDb(env.db);
+  const beforeKeys = await get(env.db, 'photos');
+  live.images = ['data:image/png;base64,QUJDREVGR0g='];
+  delete live.photoIds;
+  IDBObjectStore.prototype.add = function (...args) {
+    if (this.name === 'photos') throw new Error('injected Blob write failure');
+    return add.apply(this, args);
+  };
+  try {
+    assert.equal((await saved(storage)).ok, false);
+    assert.deepEqual(await readDb(env.db), beforeWrite);
+    assert.deepEqual(await get(env.db, 'photos'), beforeKeys);
+  } finally { IDBObjectStore.prototype.add = add; }
+
+  const preservedBlob = await get(env.db, 'photos', first);
+  await update(env.db, 'photos', store => store.delete(first));
+  assert.deepEqual(await new Promise(resolve => storage.rereadAfterConfirmation(resolve)), false);
+  const missing = await boot(env, true);
+  assert.equal(missing.MeowPantry.Storage.isPhotoReadOnly(), true);
+  assert.match(missing.document.getElementById('storageWriteWarning').textContent, /照片缺失/);
+  await update(env.db, 'photos', store => store.add(preservedBlob, first));
+  assert.equal(await new Promise(resolve => storage.rereadAfterConfirmation(resolve)), true);
+  missing.close();
+  page.close();
+  env.db.close();
+  await assert.rejects(reopen(env, 2), { name: 'VersionError' });
+
+  const localOnly = await setup([cleared], 3, settings);
+  localOnly.local.delete(keys.local);
+  localOnly.local.set(keys.snapshot, JSON.stringify(snapshot([row('local-photo', { imageData: red })])));
+  await update(localOnly.db, 'kv', store => store.delete(keys.snapshot));
+  const localPage = await boot(localOnly, true);
+  const localStorage = localPage.MeowPantry.Storage;
+  assert.equal(JSON.parse(localOnly.local.get(keys.snapshot)).referenceOnly, true);
+  assert.equal(await undo(localStorage), true);
+  assert.deepEqual(Array.from((await localStorage.buildBackupObject()).items[0].images), [red]);
+  localPage.close();
+  localOnly.db.close();
+  const damagedSnapshot = await setup([cleared], 3, settings);
+  damagedSnapshot.local.clear();
+  const rawDamagedSnapshot = JSON.stringify(snapshot([row('damaged-snapshot', { image: blue })]));
+  damagedSnapshot.local.set(keys.snapshot, rawDamagedSnapshot);
+  await update(damagedSnapshot.db, 'kv', store => store.delete(keys.snapshot));
+  const isolated = await boot(damagedSnapshot, true, false, window => {
+    window.HTMLImageElement.prototype.decode = async function () { throw new Error('invalid legacy pixels'); };
+  });
+  const isolatedStorage = isolated.MeowPantry.Storage;
+  assert.equal(isolatedStorage.isPhotoReadOnly(), false);
+  assert.match(isolated.document.getElementById('storageWriteWarning').textContent, /快照不可读取或已损坏/);
+  assert.equal(await undo(isolatedStorage), false);
+  assert.equal(damagedSnapshot.local.get(keys.snapshot), rawDamagedSnapshot);
+  assert.equal((await saved(isolatedStorage)).ok, true);
+  isolated.close();
+  damagedSnapshot.db.close();
+
+  const racing = await setup([active], 3, settings);
+  racing.local.clear();
+  const raced = await boot(racing, true, false, window => {
+    let firstLock = true;
+    Object.defineProperty(window.navigator, 'locks', { configurable: true, value: {
+      async request(_name, _options, run) {
+        if (firstLock) {
+          firstLock = false;
+          await update(racing.db, 'kv', store => {
+            store.put(JSON.stringify([{ ...active, quantity: 9 }]), keys.items);
+            store.put(JSON.stringify({ ...settings, lastSavedAt: 1001 }), keys.settings);
+          });
+        }
+        return run({ mode: 'exclusive' });
+      }
+    }});
+  });
+  assert.equal(raced.MeowPantry.Storage.isPhotoReadOnly(), true);
+  assert.deepEqual(await get(racing.db, 'photos'), [], 'migration cannot commit data prepared against a stale source');
+  assert.equal(JSON.parse((await readDb(racing.db))[0])[0].quantity, 9);
+  raced.close();
+  const retried = await boot(racing, true);
+  assert.equal(retried.MeowPantry.state.items[0].quantity, 9);
+  assert.equal(retried.MeowPantry.Storage.isPhotoReadOnly(), false);
+  retried.close();
+  racing.db.close();
+
+  console.log('Photo Blob migration, atomic writes, snapshots, mirrors, portable backups and key checks pass');
+}
+
+run().catch(error => { console.error(error); process.exit(1); });

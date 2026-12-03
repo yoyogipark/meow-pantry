@@ -602,4 +602,112 @@
     img.onerror = function () { URL.revokeObjectURL(imageUrl); callback(null); };
     try { img.src = imageUrl; } catch (error) { URL.revokeObjectURL(imageUrl); callback(null); }
   };
+  function photoSource(src, item) {
+    var id = src && src.startsWith(MP.PHOTO_REF_PREFIX) ? src.slice(MP.PHOTO_REF_PREFIX.length) : '';
+    return { id: MP.isPhotoId(id) ? id : '', src: id ? MP.getDefaultCoverSrc(item) : src };
+  }
+
+  Utils.photoAttributes = function (src, item) {
+    var photo = photoSource(src, item);
+    return 'src="' + Utils.escapeHtml(photo.src || '') + '"' +
+      (photo.id ? ' data-photo-id="' + Utils.escapeHtml(photo.id) + '"' : '');
+  };
+
+  Utils.setPhotoSource = function (image, src, item) {
+    var photo = photoSource(src, item);
+    image.src = photo.src || '';
+    if (photo.id) image.dataset.photoId = photo.id;
+    else delete image.dataset.photoId;
+  };
+
+  Utils.watchPhotoViews = function () {
+    var selector = 'img[data-photo-id]';
+    var active = new Map();
+    var visibility = typeof global.IntersectionObserver === 'function'
+      ? new global.IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          var image = entry.target;
+          var photo = active.get(image);
+          if (!photo) return;
+          if (entry.isIntersecting) {
+            if (!photo.failed) load(image);
+          } else if (photo.loading) {
+            clearUrl(image, photo);
+            active.set(image, { id: photo.id, fallback: photo.fallback, failed: photo.failed });
+          }
+        });
+      }) : null;
+
+    function current(image, entry) {
+      return active.get(image) === entry && image.isConnected && image.dataset.photoId === entry.id;
+    }
+
+    function clearUrl(image, entry) {
+      if (!entry.url) return;
+      if (image.getAttribute('src') === entry.url) image.src = entry.fallback;
+      global.URL.revokeObjectURL(entry.url);
+      entry.url = null;
+    }
+
+    function release(image) {
+      var entry = active.get(image);
+      if (!entry) return;
+      if (visibility) visibility.unobserve(image);
+      clearUrl(image, entry);
+      active.delete(image);
+    }
+
+    function load(image) {
+      var entry = active.get(image);
+      if (!entry || entry.loading || !current(image, entry)) return;
+      entry.loading = true;
+      if (typeof global.URL.createObjectURL !== 'function') return;
+      var preview = MP.Storage.getPreviewSources();
+      if (preview && preview.items === '本地精简副本') return;
+      MP.Storage.readPhoto(entry.id).then(async function (blob) {
+        if (!current(image, entry)) return;
+        entry.url = global.URL.createObjectURL(blob);
+        var probe = new global.Image();
+        probe.src = entry.url;
+        await probe.decode();
+        if (current(image, entry)) image.src = entry.url;
+      }).catch(function () {
+        if (!current(image, entry)) return;
+        clearUrl(image, entry);
+        entry.failed = true;
+        MP.Storage.reportPhotoError();
+      });
+    }
+
+    function observe(image) {
+      var entry = active.get(image);
+      if (entry && current(image, entry)) return;
+      release(image);
+      if (!image.isConnected || !image.matches(selector)) return;
+      active.set(image, { id: image.dataset.photoId, fallback: image.getAttribute('src') });
+      if (visibility) visibility.observe(image);
+      else load(image);
+    }
+
+    function walk(node, visit) {
+      if (node.nodeType !== 1) return;
+      if (node.matches(selector)) visit(node);
+      node.querySelectorAll(selector).forEach(visit);
+    }
+
+    var observer = new global.MutationObserver(function (changes) {
+      changes.forEach(function (change) {
+        if (change.type === 'attributes') observe(change.target);
+        else {
+          change.removedNodes.forEach(function (node) { walk(node, release); });
+          change.addedNodes.forEach(function (node) { walk(node, observe); });
+        }
+      });
+    });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-photo-id'] });
+    walk(document.body, observe);
+    global.addEventListener('pagehide', function () { active.forEach(function (_, image) { release(image); }); });
+    global.addEventListener('pageshow', function () { walk(document.body, observe); });
+  };
+
 })(typeof window !== 'undefined' ? window : globalThis);

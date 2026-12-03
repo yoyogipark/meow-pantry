@@ -68,6 +68,11 @@
       '下次' + esc(care.verb) + ' ' + esc(due) + (suffix ? ' · ' + esc(suffix) : '') + '</p>';
   }
 
+  function dailyPhotoAttributes(log) {
+    var item = displayLogProduct(log, true);
+    return Utils.photoAttributes(MP.getItemCoverSrc(item), item);
+  }
+
   function displayLogProduct(log, forRanking) {
     var preview = MP.Storage.getPreviewSources();
     if (!preview || !preview.mixed) return Domain.resolveLogProduct(log, forRanking);
@@ -492,7 +497,7 @@
     var nursing = recordType(log) === 'nursing';
     var brand = knownBrand(product);
     var thumb = nursing ? '<span class="daily-nursing-icon">' + Utils.nursingProjectIcon(nursingProject) + '</span>' :
-      '<img class="daily-record-thumb" src="' + esc(MP.getItemCoverSrc(displayLogProduct(log, true))) + '" alt="" loading="lazy">';
+      '<img class="daily-record-thumb" ' + dailyPhotoAttributes(log) + ' alt="" loading="lazy">';
     var nameText = nursing ? nursingProject : product.name;
     var name = '<p class="daily-card-title daily-record-name" title="' + esc([nameText, log.note].filter(Boolean).join(' · ')) + '">' +
       (nursing ? thumb : '') + esc(nameText) + '</p>';

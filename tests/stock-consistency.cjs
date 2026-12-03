@@ -1,6 +1,8 @@
 // Run from the repository root with: npm test
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { itemPhotos } = require('./photo-protection.cjs');
+const installPhotoRuntime = require('./photo-runtime.cjs');
 const path = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const { IDBFactory } = require('fake-indexeddb');
@@ -20,6 +22,7 @@ const boot = (localEntries = []) => {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', error => { throw error; });
   const { window } = new JSDOM(html, { url: 'https://test.example', runScripts: 'outside-only', virtualConsole });
+  installPhotoRuntime(window);
   const WindowDate = window.Date;
   window.Date = class extends WindowDate {
     constructor(...args) { super(...(args.length ? args : [fixtureNow()])); }
@@ -55,7 +58,11 @@ const boot = (localEntries = []) => {
   return window;
 };
 const settle = () => new Promise(resolve => setTimeout(resolve, 30));
-const json = value => JSON.parse(JSON.stringify(value));
+const json = value => JSON.parse(JSON.stringify(value, (_key, row) => {
+  if (!row || !Array.isArray(row.photoIds) || row.photoIds.length) return row;
+  const { photoIds, ...metadata } = row;
+  return { ...metadata, images: [] };
+}));
 const pass = number => console.log('T' + String(number).padStart(2, '0') + ' pass');
 
 async function run() {
@@ -105,7 +112,7 @@ async function run() {
     ui.renderAll();
   }
   const save = () => new Promise(resolve => storage.saveToStorage(false, resolve));
-  const backup = () => json(storage.buildBackupObject());
+  const backup = async () => json(await storage.buildBackupObject());
   const restore = (data, merge = true) => new Promise(resolve => {
     const validated = storage.validateAndParseBackup(JSON.stringify(data));
     assert.ok(validated.ok, validated.error);
@@ -115,7 +122,7 @@ async function run() {
   async function persisted(check) {
     const reopened = boot(Object.keys(w.localStorage).map(key => [key, w.localStorage.getItem(key)]));
     await reopened.__appReady;
-    check(reopened.MeowPantry.state);
+    await check(reopened.MeowPantry.state, reopened);
     reopened.close();
   }
   function feed(item, amount, options = {}) {
@@ -145,7 +152,7 @@ async function run() {
   let item = mixed();
   reset(item);
   assert.ok(await save());
-  const older = backup();
+  const older = (await backup());
   feed(item, '1杯', { flavor: 'chicken' });
   await settle();
   await persisted(s => { assert.equal(s.items.find(row => row.id === 'mix').quantity, 1); assert.equal(s.logs.length, 1); });
@@ -156,7 +163,7 @@ async function run() {
   await persisted(s => assert.equal(s.items.find(row => row.id === 'mix').quantity, 1));
   pass(2);
 
-  const after = backup();
+  const after = (await backup());
   assert.ok((await restore(older)).ok);
   assert.equal(byId('mix').quantity, 1);
   assert.ok((await restore(after)).ok);
@@ -165,7 +172,7 @@ async function run() {
   pass(4);
   pass(5);
 
-  const beforeConflict = backup();
+  const beforeConflict = (await backup());
   const conflict = json(after);
   conflict.items.push(make('unrelated', 1));
   conflict.logs[0].flavorChange.revision = 'different';
@@ -401,7 +408,7 @@ async function run() {
   assert.equal(alreadyOpen.openedDate, today);
   assert.ok(Math.abs(alreadyOpen.openRemainFraction - 0.9) < 1e-12);
   assert.ok(domain.validatePortionReceipt(state.logs[0]));
-  assert.ok(storage.validateAndParseBackup(JSON.stringify(backup())).ok);
+  assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
   el('toastEl').querySelector('button').click();
   await settle();
   assert.equal(alreadyOpen.quantity, 2);
@@ -429,7 +436,7 @@ async function run() {
   assert.equal(whole.isOpened, false);
   assert.equal(state.logs[0].deductedUnit, 2);
   assert.ok(domain.validatePortionReceipt(state.logs[0]));
-  assert.ok(storage.validateAndParseBackup(JSON.stringify(backup())).ok);
+  assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
   el('toastEl').querySelector('button').click();
   await settle();
   assert.equal(whole.quantity, 3);
@@ -454,7 +461,7 @@ async function run() {
   assert.equal(wholeMix.flavors[0].quantity, 1);
   assert.equal(wholeMix.flavors[0].openedDate, '');
   assert.ok(domain.validateFlavorLog(state.logs[0]));
-  assert.ok(storage.validateAndParseBackup(JSON.stringify(backup())).ok);
+  assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
   el('toastEl').querySelector('button').click();
   await settle();
   assert.equal(wholeMix.quantity, 4);
@@ -552,8 +559,8 @@ async function run() {
   assert.equal(rolloverMix.openedDate, yesterday);
   assert.equal(state.logs[0].deductedFrac, 1.5);
   assert.ok(domain.validateFlavorLog(state.logs[0]));
-  assert.ok(storage.validateAndParseBackup(JSON.stringify(backup())).ok);
-  const invalidRolloverBackup = backup();
+  assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
+  const invalidRolloverBackup = (await backup());
   invalidRolloverBackup.logs[0].flavorChange.fraction = 1.2;
   assert.equal(storage.validateAndParseBackup(JSON.stringify(invalidRolloverBackup)).ok, false);
   el('toastEl').querySelector('button').click();
@@ -623,7 +630,7 @@ async function run() {
   assert.ok(Math.abs(strip.openRemainFraction - 11 / 12) < 1e-12);
   assert.equal(state.logs[0].productFeedUsageUnit, '支');
   assert.equal(state.logs[0].productFeedUsagePerItem, 6);
-  assert.ok(storage.validateAndParseBackup(JSON.stringify(backup())).ok);
+  assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
   el('toastEl').querySelector('button').click();
   await settle();
   assert.equal(strip.quantity, 1);
@@ -711,7 +718,7 @@ async function run() {
   assert.equal(mixedSticks.flavors[0].quantity, 0);
   assert.equal(mixedSticks.flavors[0].openedDate, '');
   assert.equal(state.logs[0].deductedUnit, 2);
-  assert.ok(storage.validateAndParseBackup(JSON.stringify(backup())).ok);
+  assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
   el('toastEl').querySelector('button').click();
   await settle();
   assert.equal(mixedSticks.quantity, 8);
@@ -751,7 +758,7 @@ async function run() {
   assert.equal(wholeSticks.quantity, 1);
   assert.equal(wholeSticks.isOpened, false);
   assert.equal(state.logs[0].deductedUnit, 2);
-  assert.ok(storage.validateAndParseBackup(JSON.stringify(backup())).ok);
+  assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
   el('toastEl').querySelector('button').click();
   await settle();
   assert.equal(wholeSticks.quantity, 3);
@@ -838,7 +845,7 @@ async function run() {
   assert.equal(state.logs[0].medicationUsageMode, 'single');
   assert.equal(byId('empty_' + twoDoseTube.id).medicationUsageEvents[0].quantity, 2);
   assert.equal(byId('empty_' + twoDoseTube.id).medicationUsageEvents[0].mode, 'single');
-  assert.ok(storage.validateAndParseBackup(JSON.stringify(backup())).ok);
+  assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
   el('toastEl').querySelector('button').click();
   await settle();
   assert.equal(twoDoseTube.quantity, 3);
@@ -865,7 +872,7 @@ async function run() {
   assert.equal(byId(customType.id).subtype, '肉粒');
   assert.equal(byId(customType.id).feedUsageUnit, '粒');
   assert.equal(byId(customType.id).feedUsagePerItem, 20);
-  assert.ok(storage.validateAndParseBackup(JSON.stringify(backup())).ok);
+  assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
   ui.openEditModal(customType.id);
   assert.equal(el('fieldSubtype').value, '__custom__');
   assert.equal(el('fieldSubtypeCustom').value, '肉粒');
@@ -874,7 +881,7 @@ async function run() {
   assert.equal(el('fieldSubtypeCustom').value, '肉粒');
   assert.equal(el('fieldUsagePerItem').value, '20');
   ui.closeItemModal();
-  const invalidUnits = backup();
+  const invalidUnits = (await backup());
   invalidUnits.items[0].feedUsagePerItem = -1;
   assert.equal(storage.validateAndParseBackup(JSON.stringify(invalidUnits)).ok, false);
   console.log('Food forms, usage conversion and legacy stock pass');
@@ -1026,7 +1033,7 @@ async function run() {
   assert.equal(state.logs[0].brand, '');
   assert.equal(state.logs[0].name, '自制鸡肉鲜食');
   assert.equal(state.logs[0].deductedFrac, 0);
-  assert.ok(storage.validateAndParseBackup(JSON.stringify(backup())).ok);
+  assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
   await persisted(s => {
     assert.equal(s.logs[0].unstocked, true);
     assert.equal(s.logs[0].brand, '');
@@ -1092,7 +1099,7 @@ async function run() {
   assert.equal(byId(medicineDrops.id).feedUsageUnit, '滴');
   assert.equal(byId(medicineDrops.id).feedUsagePerItem, 20);
   assert.equal(ui.parseFeedPortion('5滴', byId(medicineDrops.id)).fraction, 0.25);
-  assert.ok(storage.validateAndParseBackup(JSON.stringify(backup())).ok);
+  assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
   ui.openFeedModal(medicineDrops.id, today);
   set('feedAmountInput', '5滴');
   set('feedMedicationUsageMode', 'continuous');
@@ -1281,8 +1288,8 @@ async function run() {
   assert.deepEqual(json(byId(legacySpec.id).effectTags), ['拌粮', '<自定义>']);
   assert.equal(byId(legacySpec.id).notes, '用户修改后的备注');
   assert.equal(byId(legacySpec.id).spec, '100g');
-  assert.deepEqual(storage.validateAndParseBackup(JSON.stringify(backup())).ok, true);
-  const invalidTags = backup();
+  assert.deepEqual(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok, true);
+  const invalidTags = (await backup());
   invalidTags.items[0].effectTags = '拌粮';
   assert.match(storage.validateAndParseBackup(JSON.stringify(invalidTags)).error, /功效标签/);
   await persisted(s => assert.deepEqual(json(s.items.find(row => row.id === legacySpec.id).effectTags), ['拌粮', '<自定义>']));
@@ -1332,7 +1339,7 @@ async function run() {
   assert.equal(tablet.unit, '片');
   assert.equal(tablet.quantity, 6);
   assert.equal(tablet.purchasePackaging.size, 6);
-  assert.ok(storage.validateAndParseBackup(JSON.stringify(backup())).ok);
+  assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
   ui.openFeedModal(tablet.id, today);
   set('feedAmountInput', '1片');
   set('feedMedicationUsageMode', 'single');
@@ -1538,7 +1545,7 @@ async function run() {
   reset(item);
   feed(item, '46g');
   await settle();
-  const partial = backup();
+  const partial = (await backup());
   assert.ok((await restore(partial, false)).ok);
   await persisted(s => {
     assert.equal(s.items[0].openRemainFraction, partial.items[0].openRemainFraction);
@@ -2472,10 +2479,10 @@ async function run() {
   assert.match(medicationCard.querySelector('.redeemed-batches').textContent, /2025-12-10 使用/);
   assert.match(medicationCard.querySelector('.redeemed-batches').textContent, /2025-11-10 使用/);
   assert.doesNotMatch(medicationCard.querySelector('.redeemed-batches').textContent, /用完|用时/);
-  const savedMed = storage.validateAndParseBackup(JSON.stringify(backup()));
+  const savedMed = storage.validateAndParseBackup(JSON.stringify((await backup())));
   assert.ok(savedMed.ok);
   assert.deepEqual(json(savedMed.items[0].medicationUsageEvents), json(medicationArchive.medicationUsageEvents));
-  const invalidMed = backup();
+  const invalidMed = (await backup());
   invalidMed.items[0].medicationUsageEvents[0].mode = 'invented';
   assert.match(storage.validateAndParseBackup(JSON.stringify(invalidMed)).error, /用药核销记录/);
   const lastEvent = medicationArchive.medicationUsageEvents[1];
@@ -2496,7 +2503,7 @@ async function run() {
   compactMedication = w.document.querySelector('.redeemed-compact');
   assert.match(compactMedication.querySelector('.redeemed-collapsed-meta').textContent, /使用 1片 · 11-10/);
   assert.match(compactMedication.querySelector('.redeemed-batches').textContent, /11-10 使用.*0\.5片.*11-09 使用.*0\.5片/);
-  assert.ok(storage.validateAndParseBackup(JSON.stringify(backup())).ok);
+  assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
   assert.ok(await save());
   await persisted(s => assert.equal(s.items.find(item => item.id === splitMedicine.id).medicationUsageEvents.length, 2));
   domain.updateMedicationUsageMode(splitMedicine.id, firstUse.revision, 'continuous');
@@ -2604,8 +2611,8 @@ async function run() {
 
   const keys = w.MeowPantry.STORAGE_KEYS;
   const originalSetItem = w.Storage.prototype.setItem;
-  const photo = 'data:image/jpeg;base64,AAAA';
-  const quotaPhotos = Array.from({ length: 6 }, (_, index) => photo + index);
+  const testPhoto = content => 'data:image/jpeg;base64,' + Buffer.from(content).toString('base64');
+  const quotaPhotos = Array.from({ length: 6 }, (_, index) => testPhoto('quota-test-' + index));
   reset(make('quota-test', 2, '杯', { images: quotaPhotos }));
   w.Storage.prototype.setItem = function (key, value) {
     if (key === keys.LOCAL_STATE && JSON.parse(value).items.some(row => row.images && row.images.length)) {
@@ -2618,7 +2625,7 @@ async function run() {
     const localState = JSON.parse(w.localStorage.getItem(keys.LOCAL_STATE));
     assert.equal(localState.settings.lsSlimMode, true);
     assert.equal(localState.items[0].images, undefined);
-    await persisted(s => assert.deepEqual(json(s.items.find(row => row.id === 'quota-test').images), quotaPhotos));
+    await persisted(async (s, reopened) => assert.deepEqual(await itemPhotos(reopened, s.items.find(row => row.id === 'quota-test')), quotaPhotos));
 
     storage.openIDB = callback => callback(null);
     assert.equal(await save(), false, 'Photo-stripped fallback is not a complete save');
@@ -2760,7 +2767,7 @@ async function run() {
   assert.equal(state.stockHistory[0].unitWeightGrams, 85);
   await settle();
   assert.ok(await save());
-  const predictionBackup = backup();
+  const predictionBackup = (await backup());
   state.settings.dailyFeedGrams.can = null;
   assert.ok((await restore(predictionBackup, false)).ok);
   assert.equal(state.settings.dailyFeedGrams.can, 85);
@@ -3496,7 +3503,7 @@ async function run() {
   assert.equal(adjustments.length, 2);
   assert.ok(adjustments.every(row => row.note.includes('盘点少了')));
   assert.deepEqual(Array.from(byId(oldBundle.id).flavors, row => row.perPack), [2, 2]);
-  const flavorBackup = backup();
+  const flavorBackup = (await backup());
   assert.equal((await restore(flavorBackup, false)).ok, true);
   assert.deepEqual(Array.from(byId(oldBundle.id).flavors, row => row.quantity), [0, 1]);
   assert.equal(state.stockHistory.filter(row => row.itemId === oldBundle.id && row.action === 'adjust').length, 2);
@@ -3899,7 +3906,7 @@ async function run() {
   assert.deepEqual(Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-card-title'), node => node.textContent),
     ['夜宵湿粮', '加餐零食']);
   assert.match(el('dailyTotalCountBadge').textContent, /喂食 2次/);
-  assert.equal(storage.validateAndParseBackup(JSON.stringify(backup())).logs[0].mealSlot, 'late_night');
+  assert.equal(storage.validateAndParseBackup(JSON.stringify((await backup()))).logs[0].mealSlot, 'late_night');
 
   reset(dailyWet);
   state.selectedLogDate = today;
@@ -3926,7 +3933,7 @@ async function run() {
   ui.renderDailyView();
   assert.deepEqual(detailNames(w), expectedDetails, 'equal-time order does not depend on array order');
   assert.ok(await save());
-  const recordBackup = backup();
+  const recordBackup = (await backup());
   const reopenedRecords = boot(Object.keys(w.localStorage).map(key => [key, w.localStorage.getItem(key)]));
   await reopenedRecords.__appReady;
   reopenedRecords.MeowPantry.state.selectedLogDate = today;
@@ -4026,7 +4033,7 @@ async function run() {
         assert.equal(s.logs[0].fedAt, '2026-12-01T00:10');
         assert.equal(JSON.stringify([s.items, s.stockHistory]), stockAfterFeed);
       });
-      const actualTimeBackup = backup();
+      const actualTimeBackup = (await backup());
       assert.ok((await restore(actualTimeBackup, false)).ok);
       assert.equal(state.logs[0].fedAt, '2026-12-01T00:10');
       assert.equal(state.logs[0].date, '2026-11-30');
@@ -4083,7 +4090,7 @@ async function run() {
       ui.renderDailyView();
       assert.deepEqual(detailNames(w), actualOrder, 'same actual time is stable independent of array order');
       assert.ok(await save());
-      const actualOrderingBackup = backup();
+      const actualOrderingBackup = (await backup());
       const restarted = boot(Object.keys(w.localStorage).map(key => [key, w.localStorage.getItem(key)]));
       await restarted.__appReady;
       restarted.MeowPantry.state.selectedLogDate = '2026-11-30';
@@ -4701,7 +4708,7 @@ async function run() {
   assert.match(downloads[0], /超爱吃/);
   assert.doesNotMatch(downloads[0], /😍/);
   assert.match(downloads[0], /备注🐱/);
-  assert.equal(backup().items.find(item => item.id === rated.id).notes, '备注🐱');
+  assert.equal((await backup()).items.find(item => item.id === rated.id).notes, '备注🐱');
   const historyBeforeDateLabelTest = state.stockHistory;
   const historyFiltersBeforeDateLabelTest = [state.historyItemFilter, state.historyProductFilter, state.historyTypeFilter, state.historySearchQuery];
   const originalHistoryNote = '新录入库存批次 · 到期 2027-01-02';
@@ -4714,7 +4721,7 @@ async function run() {
   storage.exportStockHistoryCsv();
   storage.triggerFileDownload = downloadBeforeIconTest;
   assert.match(historyCsv, /到期日期 2027-01-02/);
-  assert.equal(backup().stockHistory[0].note, originalHistoryNote);
+  assert.equal((await backup()).stockHistory[0].note, originalHistoryNote);
   state.stockHistory = historyBeforeDateLabelTest;
   [state.historyItemFilter, state.historyProductFilter, state.historyTypeFilter, state.historySearchQuery] = historyFiltersBeforeDateLabelTest;
   ui.openFeedModal(rated.id, today);
@@ -5282,7 +5289,7 @@ async function run() {
     assert.equal(s.stockHistory.find(entry => entry.deltaText === '开封状态变更').supplyEvent, 'opening_changed');
     assert.equal(domain.getSupplyUsageEstimates(s.items, s.stockHistory)[0].averageCycleDays, 3);
   });
-  const parsedOpeningBackup = storage.validateAndParseBackup(JSON.stringify(backup()));
+  const parsedOpeningBackup = storage.validateAndParseBackup(JSON.stringify((await backup())));
   assert.ok(parsedOpeningBackup.ok);
   assert.equal(parsedOpeningBackup.stockHistory.find(entry => entry.deltaText === '开封状态变更').openingDate, open3);
   assert.equal(parsedOpeningBackup.stockHistory.find(entry => entry.deltaText === '开封状态变更').supplyEvent, 'opening_changed');
@@ -5292,7 +5299,7 @@ async function run() {
   assert.equal(state.stockHistory[0].deltaText, '历史批次日期变更');
   assert.equal(state.stockHistory[0].supplyEvent, 'history_dates_changed');
   assert.equal(domain.getSupplyUsageEstimates(state.items, state.stockHistory)[0].averageCycleDays, null);
-  const editedHistoryBackup = backup();
+  const editedHistoryBackup = (await backup());
   editedHistoryBackup.stockHistory[0].deltaText = '历史日期已编辑';
   assert.ok((await restore(editedHistoryBackup, false)).ok);
   assert.equal(state.stockHistory[0].supplyEvent, 'history_dates_changed');
@@ -5322,7 +5329,7 @@ async function run() {
   assert.equal(domain.getSupplyUsageEstimates(state.items, state.stockHistory)[0].averageCycleDays, null);
   ui.renderAll();
   assert.doesNotMatch(el('pantryList').querySelector('.supply-detail-card').textContent, /数据不足，暂不估算/);
-  const truncatedBackup = backup();
+  const truncatedBackup = (await backup());
   assert.ok((await restore(truncatedBackup, false)).ok);
   assert.equal(domain.getSupplyUsageEstimates(state.items, state.stockHistory)[0].averageCycleDays, null);
   ui.renderAll();
@@ -5380,7 +5387,7 @@ async function run() {
   ui.openStockHistoryModal(groupedLiters.id, true);
   assert.match(el('historyCountBadge').textContent, /2条记录/);
   ui.closeStockHistoryModal();
-  const groupingBackup = backup();
+  const groupingBackup = (await backup());
   assert.ok((await restore(groupingBackup, false)).ok);
   assert.equal(byId(groupedLiters.id).unit_spec_unit, '升');
   assert.equal(byId(groupedMilliliters.id).unit_spec_value, 6000);
@@ -5466,7 +5473,7 @@ async function run() {
 
   reset(sampleSupply, sampleSupplyArchive, realSupply);
   state.stockHistory = [...legacySampleHistory, ...realSupplyHistory, orphanHistory];
-  const legacySupplyBackup = backup();
+  const legacySupplyBackup = (await backup());
   legacySupplyBackup.version = 2;
   for (const entry of legacySupplyBackup.stockHistory) {
     if (entry.itemId === sampleSupply.id || entry.itemId === sampleSupplyArchive.id) delete entry.isSample;
@@ -5514,13 +5521,13 @@ async function run() {
   state.settings.lastBackupDate = '2020-01-01';
   assert.ok(await save());
   const countBeforeMerge = state.settings.unsavedChangesCount;
-  const mergeData = backup();
+  const mergeData = (await backup());
   mergeData.items.push(make('new-import', 1));
   assert.ok((await restore(mergeData)).ok);
   assert.equal(state.settings.unsavedChangesCount, countBeforeMerge + 1);
   assert.equal(state.settings.lastBackupDate, '2020-01-01');
   await persisted(s => assert.equal(s.settings.unsavedChangesCount, countBeforeMerge + 1));
-  assert.ok((await restore(backup())).ok);
+  assert.ok((await restore((await backup()))).ok);
   assert.equal(state.settings.unsavedChangesCount, countBeforeMerge + 1);
 
   const firstProduct = make('same-product-1', 1, '袋', { category: 'dry', name: '同款' });
@@ -5582,10 +5589,10 @@ async function run() {
   const snapshotKey = w.MeowPantry.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT;
   const newer = JSON.parse(w.localStorage.getItem(snapshotKey));
   newer.savedAtMs += 1000;
-  newer.items = [make('newer-snapshot', 2)];
+  newer.items = [{ ...make('newer-snapshot', 2), images: undefined }];
   w.localStorage.setItem(snapshotKey, JSON.stringify(newer));
   assert.ok(await new Promise(resolve => storage.restorePreRestoreSnapshot(resolve)));
-  assert.equal(state.items[0].id, 'newer-snapshot');
+  assert.equal(state.items[0].id, 'older-snapshot', 'a compact local copy is never a complete recovery point');
 
   const analysisBatch = make('analysis-batch-a', 3, '杯', {
     name: '混合餐', unit_net_weight_g: 50, expDate: utils.shiftDaysFromToday(40),
@@ -5894,7 +5901,7 @@ async function run() {
     assert.equal(s.stockHistory[0].action, 'discard');
     assert.equal(s.logs.length, 0);
   });
-  const discardedBackup = backup();
+  const discardedBackup = (await backup());
   assert.equal(discardedBackup.items.find(row => row.id === 'discard-mixed').discardedCount, 1);
   assert.equal(discardedBackup.stockHistory[0].action, 'discard');
   assert.ok((await restore(discardedBackup)).ok);
@@ -5984,7 +5991,7 @@ async function run() {
   assert.equal(liquidItem.unit_spec_unit, '毫升');
   assert.match(utils.formatItemSpec(liquidItem), /15毫升/);
   assert.notEqual(domain.getProductGroupKey(liquidItem), domain.getProductGroupKey({ ...liquidItem, unit_spec_value: 30 }));
-  assert.ok(storage.validateAndParseBackup(JSON.stringify(backup())).ok);
+  assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
   await persisted(s => assert.equal(s.items.find(row => row.id === liquidItem.id).unit_spec_unit, '毫升'));
   ui.openEditModal(liquidItem.id);
   assert.equal(el('fieldNetWeightUnit').value, '毫升');
@@ -6040,7 +6047,7 @@ async function run() {
   assert.equal(utils.formatInventoryItemSpec({ ...milligramItem, spec: '0.125g' }), '125mg');
   assert.equal(utils.formatInventoryItemSpec({ ...milligramItem, unit_spec_value: 0.125, unit_net_weight_g: 0.000125 }), '0.125mg');
   assert.equal(domain.getProductGroupKey(milligramItem), domain.getProductGroupKey({ ...milligramItem, unit_spec_unit: '', unit_spec_value: null }));
-  assert.ok(storage.validateAndParseBackup(JSON.stringify(backup())).ok);
+  assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
   await persisted(s => assert.equal(s.items.find(row => row.id === milligramItem.id).unit_spec_unit, '毫克'));
   ui.openEditModal(milligramItem.id);
   assert.equal(el('fieldNetWeightUnit').value, '毫克');
@@ -6059,7 +6066,7 @@ async function run() {
   set('dailyFeedFreeze', '0');
   set('dailyFeedCan', '85');
   await settle();
-  const importContent = JSON.stringify(backup());
+  const importContent = JSON.stringify((await backup()));
   const existing = make('restore-existing', 1);
   reset(existing);
   state.settings.dailyFeedGrams = { dry: 20, freeze: 10, can: 30 };
@@ -6089,7 +6096,7 @@ async function run() {
   assert.equal(el('dailyFeedFreeze').value, '0');
   assert.equal(el('dailyFeedCan').value, '85');
   await persisted(s => assert.deepEqual(json(s.settings.dailyFeedGrams), { dry: 57, freeze: 0, can: 85 }));
-  const legacySettingsBackup = backup();
+  const legacySettingsBackup = (await backup());
   delete legacySettingsBackup.settings.dailyFeedGrams;
   assert.ok((await restore(legacySettingsBackup)).ok);
   assert.deepEqual(json(state.settings.dailyFeedGrams), { dry: 57, freeze: 0, can: 85 });
@@ -6131,8 +6138,8 @@ async function run() {
   console.log('Expired discard and explicit backup restore pass');
 
   const originalCompress = utils.compressImageFile;
-  const firstPhoto = 'data:image/jpeg;base64,first-photo';
-  const secondPhoto = 'data:image/jpeg;base64,second-photo';
+  const firstPhoto = testPhoto('first-photo');
+  const secondPhoto = testPhoto('second-photo');
   const galleryItem = make('photo-gallery', 3, '杯', { images: [firstPhoto, secondPhoto], unit_net_weight_g: 85 });
   state.catFilter = 'all';
   state.pantryDisplayMode = 'card';
@@ -6151,35 +6158,35 @@ async function run() {
     Object.defineProperty(input, 'files', { configurable: true, value: names.map(name => new w.File(['photo'], name, { type: 'image/jpeg' })) });
     input.dispatchEvent(new w.Event('change', { bubbles: true }));
   }
-  utils.compressImageFile = (file, callback) => callback({ dataUrl: 'data:image/jpeg;base64,' + file.name, kb: 10 });
+  utils.compressImageFile = (file, callback) => callback({ dataUrl: testPhoto(file.name), kb: 10 });
   choosePhotos(['third', 'fourth', 'fifth', 'sixth']);
   assert.equal(el('formPhotoCount').textContent, '6/6');
   assert.equal(el('pickPhotoBtn').disabled, true);
-  assert.deepEqual(json(state.formImages).slice(2), ['third', 'fourth', 'fifth', 'sixth'].map(name => 'data:image/jpeg;base64,' + name));
+  assert.deepEqual(json(state.formImages).slice(2), ['third', 'fourth', 'fifth', 'sixth'].map(testPhoto));
   choosePhotos(['seventh']);
   assert.match(el('toastEl').textContent, /最多 6 张.*本次未添加/);
   assert.equal(state.formImages.length, 6);
   el('itemForm').requestSubmit();
   await settle();
-  assert.equal(byId(galleryItem.id).images.length, 6);
-  assert.equal(byId(galleryItem.id).images[0], secondPhoto);
+  assert.equal(byId(galleryItem.id).photoIds.length, 6);
+  assert.equal((await itemPhotos(w, byId(galleryItem.id)))[0], secondPhoto);
   assert.equal(w.document.querySelector('.detail-card-photo .item-photo-count').textContent, '6');
-  const galleryBackup = backup();
-  assert.deepEqual(galleryBackup.items.find(row => row.id === galleryItem.id).images, json(byId(galleryItem.id).images));
+  const galleryBackup = (await backup());
+  assert.deepEqual(galleryBackup.items.find(row => row.id === galleryItem.id).images, (await itemPhotos(w, byId(galleryItem.id))));
   assert.ok((await restore(galleryBackup, false)).ok);
-  assert.equal(byId(galleryItem.id).images.length, 6);
-  await persisted(s => assert.deepEqual(json(s.items.find(row => row.id === galleryItem.id).images),
+  assert.equal(byId(galleryItem.id).photoIds.length, 6);
+  await persisted(async (s, reopened) => assert.deepEqual(await itemPhotos(reopened, s.items.find(row => row.id === galleryItem.id)),
     galleryBackup.items.find(row => row.id === galleryItem.id).images));
   assert.match(el('backupPhotoSize').textContent, /照片（含归档）：6 张，约 .*\n预计 JSON 备份：约 /);
   ui.openRestockModal(byId(galleryItem.id));
-  assert.deepEqual(json(state.formImages), galleryBackup.items.find(row => row.id === galleryItem.id).images);
+  assert.deepEqual(json(state.formImages), json(w.MeowPantry.getItemImages(byId(galleryItem.id))));
   el('formPhotoThumbs').querySelector('[data-photo-remove="0"]').click();
-  assert.equal(byId(galleryItem.id).images.length, 6, 'Restock photo edits must not change the original batch');
+  assert.equal(byId(galleryItem.id).photoIds.length, 6, 'Restock photo edits must not change the original batch');
   ui.closeItemModal();
 
   ui.openLightbox(byId(galleryItem.id));
   assert.equal(el('lightboxGallery').querySelectorAll('img').length, 6);
-  assert.equal(el('lightboxGallery').querySelector('img').src, secondPhoto);
+  assert.equal(el('lightboxGallery').querySelector('img').dataset.photoId, byId(galleryItem.id).photoIds[0]);
   assert.equal(el('lightboxDots').children.length, 6);
   ui.syncLightboxPosition(3);
   assert.equal(el('lightboxDots').children[3].getAttribute('aria-current'), 'true');
@@ -6189,14 +6196,14 @@ async function run() {
 
   ui.openEditModal(galleryItem.id);
   el('formPhotoThumbs').querySelector('[data-photo-remove="0"]').click();
-  assert.equal(el('formPhotoPreview').src, firstPhoto);
+  assert.equal(el('formPhotoPreview').dataset.photoId, byId(galleryItem.id).photoIds[1]);
   while (state.formImages.length) el('formPhotoThumbs').querySelector('[data-photo-remove="0"]').click();
   assert.equal(el('formPhotoPreview').src, w.MeowPantry.COVERS.can);
   assert.equal(el('formPhotoCount').textContent, '0/6');
   el('itemForm').requestSubmit();
   await settle();
-  assert.deepEqual(json(byId(galleryItem.id).images), []);
-  await persisted(s => assert.deepEqual(json(s.items.find(row => row.id === galleryItem.id).images), []));
+  assert.deepEqual((await itemPhotos(w, byId(galleryItem.id))), []);
+  await persisted(async (s, reopened) => assert.deepEqual(await itemPhotos(reopened, s.items.find(row => row.id === galleryItem.id)), []));
   assert.equal(w.document.querySelector('.detail-card-photo .item-photo-count'), null);
   ui.openLightbox(byId(galleryItem.id));
   assert.equal(el('lightboxGallery').children.length, 1);
@@ -6221,6 +6228,7 @@ async function run() {
   ui.closeItemModal();
   utils.compressImageFile = originalCompress;
 
+  delete byId(galleryItem.id).photoIds;
   byId(galleryItem.id).images = [firstPhoto, secondPhoto];
   await save();
   ui.renderAll();
@@ -6228,7 +6236,7 @@ async function run() {
   el('confirmOkBtn').click();
   await settle();
   assert.equal(byId(galleryItem.id), undefined);
-  assert.ok(!JSON.stringify(backup().items).includes(firstPhoto));
+  assert.ok(!JSON.stringify((await backup()).items).includes(firstPhoto));
   await persisted(s => assert.ok(!s.items.some(row => row.id === galleryItem.id)));
 
   const clearedGallery = make('cleared-gallery', 1, '杯', { images: [firstPhoto] });
@@ -6236,6 +6244,7 @@ async function run() {
   reset(clearedGallery, retainedGallery);
   assert.ok(await save());
   const beforeUnavailableSave = w.localStorage.getItem(keys.LOCAL_STATE);
+  delete clearedGallery.photoIds;
   clearedGallery.images = [];
   storage.openIDB = callback => callback(null);
   w.Storage.prototype.setItem = function (key, value) {
@@ -6256,12 +6265,13 @@ async function run() {
   await new Promise(resolve => storage.rereadAfterConfirmation(resolve));
   assert.equal(storage.isPhotoReadOnly(), false);
   assert.equal(w.localStorage.getItem(keys.LOCAL_STATE), beforeUnavailableSave, 'rereading does not save pending edits');
-  assert.deepEqual(json(byId(clearedGallery.id).images), [firstPhoto]);
+  assert.deepEqual(await itemPhotos(w, byId(clearedGallery.id)), [firstPhoto]);
+  delete byId(clearedGallery.id).photoIds;
   byId(clearedGallery.id).images = [];
   assert.equal(await save(), true, 'the photo deletion can be saved after IndexedDB is readable');
-  await persisted(s => {
-    assert.deepEqual(json(s.items.find(row => row.id === clearedGallery.id).images), [], 'Cleared photos must not return from older IDB data');
-    assert.deepEqual(json(s.items.find(row => row.id === retainedGallery.id).images), [secondPhoto]);
+  await persisted(async (s, reopened) => {
+    assert.deepEqual(await itemPhotos(reopened, s.items.find(row => row.id === clearedGallery.id)), [], 'Cleared photos must not return from older IDB data');
+    assert.deepEqual(await itemPhotos(reopened, s.items.find(row => row.id === retainedGallery.id)), [secondPhoto]);
   });
   console.log('Multi-photo forms, galleries, backups, cancellation and deletion pass');
 
@@ -6302,7 +6312,7 @@ async function run() {
   assert.equal(byId(manualExpiry.id).expDate, '2027-01-01');
   assert.ok(await save());
   await persisted(s => assert.equal(s.items.find(row => row.id === manualExpiry.id).expDate, '2027-01-01'));
-  assert.equal(storage.validateAndParseBackup(JSON.stringify(backup())).items.find(row => row.id === manualExpiry.id).expDate, '2027-01-01');
+  assert.equal(storage.validateAndParseBackup(JSON.stringify((await backup()))).items.find(row => row.id === manualExpiry.id).expDate, '2027-01-01');
 
   ui.openAddModal();
   set('fieldBrand', '效期测试');
@@ -6472,7 +6482,7 @@ async function run() {
   el('feedForm').requestSubmit();
   assert.equal(historicalUnitless.amount, '2克');
   assert.equal(unitDry.openRemainFraction, remainingAfterDeduction);
-  assert.ok(storage.validateAndParseBackup(JSON.stringify(backup())).ok);
+  assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
   await settle();
 
   reset(unitWet);

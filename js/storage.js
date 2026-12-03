@@ -87,6 +87,159 @@
     return item;
   }
 
+  function photoTransaction(db, mode) {
+    return db.transaction([MP.IDB_CONFIG.STORE, MP.IDB_CONFIG.PHOTOS], mode);
+  }
+
+  function photoBlob(src) {
+    var match = /^data:(image\/[a-z0-9.+-]+);base64,([a-z0-9+/=\s]+)$/i.exec(src);
+    if (!match) throw new Error('照片格式无效，无法保存原图。');
+    var binary = global.atob(match[2]);
+    if (!binary.length) throw new Error('照片内容为空。');
+    var bytes = Uint8Array.from(binary, function (character) { return character.charCodeAt(0); });
+    return new global.Blob([bytes], { type: match[1] });
+  }
+
+  var stagedPhotoRows = new WeakMap();
+
+  function preparePhotos(items, blobs, seen, allowReferenceTokens, allowStagedReuse) {
+    return items.map(function (item) {
+      if (Array.isArray(item.photoIds)) return item;
+      var photos = MP.getItemImages(item);
+      var staged = allowStagedReuse && stagedPhotoRows.get(item);
+      if (staged && staged.photos.length === photos.length &&
+          staged.photos.every(function (src, index) { return src === photos[index]; })) {
+        staged.blobs.forEach(function (blob, id) { blobs.set(id, blob); });
+        return stripItemPhotos(Object.assign({}, item, { photoIds: staged.photoIds }));
+      }
+      var rowBlobs = new Map();
+      var photoIds = photos.map(function (src) {
+        if (src.startsWith(MP.PHOTO_REF_PREFIX)) {
+          var id = src.slice(MP.PHOTO_REF_PREFIX.length);
+          if (!allowReferenceTokens || !MP.isPhotoId(id)) throw new Error('照片引用无效。');
+          return id;
+        }
+        if (seen.has(src)) {
+          var sharedId = seen.get(src);
+          if (blobs.has(sharedId)) rowBlobs.set(sharedId, blobs.get(sharedId));
+          return sharedId;
+        }
+        var blob = photoBlob(src);
+        var newId = newCommitId() + ':' + blob.size;
+        blobs.set(newId, blob);
+        rowBlobs.set(newId, blob);
+        seen.set(src, newId);
+        return newId;
+      });
+      var row = stripItemPhotos(Object.assign({}, item, { photoIds: photoIds }));
+      delete row.images;
+      if (allowStagedReuse && photos.length) stagedPhotoRows.set(item, { photos: photos, blobs: rowBlobs, photoIds: photoIds });
+      return row;
+    });
+  }
+
+  function photoIds(items) {
+    return new Set(items.flatMap(function (item) { return item.photoIds || []; }));
+  }
+
+  // Key lookups deliberately avoid cloning the image values into memory.
+  function checkPhotoKeys(store, ids, callback) {
+    if (!ids.size) { callback(true); return; }
+    var remaining = ids.size;
+    var complete = true;
+    ids.forEach(function (id) {
+      var request = store.getKey(id);
+      request.onsuccess = function () {
+        if (request.result === undefined) complete = false;
+        if (--remaining === 0) callback(complete);
+      };
+    });
+  }
+
+  function writePhotos(tx, blobs, items, previousItems, write) {
+    var store = tx.objectStore(MP.IDB_CONFIG.PHOTOS);
+    var previous = new Map(previousItems.map(function (item) { return [item.id, item.photoIds || []]; }));
+    var changed = new Set();
+    items.forEach(function (item) {
+      var before = previous.get(item.id) || [];
+      var after = item.photoIds || [];
+      if (before.length !== after.length || before.some(function (id, index) { return id !== after[index]; })) {
+        after.forEach(function (id) { changed.add(id); });
+      }
+    });
+    var existingIds = photoIds(previousItems);
+    blobs.forEach(function (blob, id) {
+      if (!existingIds.has(id)) store.add(blob, id);
+    });
+    changed.forEach(function (id) {
+      if (blobs.has(id) && !existingIds.has(id)) changed.delete(id);
+    });
+    checkPhotoKeys(store, changed, function (complete) {
+      if (!complete) { tx.abort(); return; }
+      try { write(); } catch (error) { tx.abort(); }
+    });
+  }
+
+  Storage.readPhoto = function (id) {
+    return new Promise(function (resolve, reject) {
+      Storage.openIDB(function (db) {
+        try {
+          if (!db || !MP.isPhotoId(id)) throw new Error('照片仓库无法读取。');
+          var tx = db.transaction(MP.IDB_CONFIG.PHOTOS, 'readonly');
+          var request = tx.objectStore(MP.IDB_CONFIG.PHOTOS).get(id);
+          tx.oncomplete = function () {
+            var blob = request.result;
+            if (!blob || blob.size !== Number(id.split(':')[1]) ||
+                !/^image\//i.test(blob.type) || typeof blob.slice !== 'function') {
+              reject(new Error('照片缺失或内容已损坏。'));
+            } else resolve(blob);
+          };
+          tx.onabort = function () { reject(new Error('照片读取失败。')); };
+        } catch (error) { reject(error); }
+      });
+    });
+  };
+
+  async function photoDataUrl(blob) {
+    var bytes = new Uint8Array(await blob.arrayBuffer());
+    var binary = '';
+    for (var offset = 0; offset < bytes.length; offset += 8192) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(offset, offset + 8192));
+    }
+    return 'data:' + blob.type + ';base64,' + global.btoa(binary);
+  }
+
+  async function validatedPhotoData(src) {
+    var blob = src.startsWith(MP.PHOTO_REF_PREFIX)
+      ? await Storage.readPhoto(src.slice(MP.PHOTO_REF_PREFIX.length)) : photoBlob(src);
+    var data = src.startsWith(MP.PHOTO_REF_PREFIX) ? await photoDataUrl(blob) : src;
+    await decodePhoto(data);
+    return data;
+  }
+
+  function decodePhoto(src) {
+    var image = new global.Image();
+    if (typeof image.decode === 'function') {
+      image.src = src;
+      return image.decode();
+    }
+    return new Promise(function (resolve, reject) {
+      image.onload = resolve;
+      image.onerror = reject;
+      image.src = src;
+    });
+  }
+
+  async function validatePhotos(items) {
+    var sources = new Set(items.flatMap(MP.getItemImages));
+    for (var src of sources) await validatedPhotoData(src);
+  }
+
+  function reportPhotoError(message) {
+    showStorageWriteWarning(message || '照片读取或解码失败，原有照片引用已保留。');
+  }
+  Storage.reportPhotoError = reportPhotoError;
+
   function legacyMirrorMatches(indexed, local, indexedFingerprint, localFingerprint) {
     if (!indexedFingerprint || !localFingerprint) return false;
     if (local.settings.lsSlimMode !== true) return indexedFingerprint === localFingerprint;
@@ -162,38 +315,39 @@
       return Boolean(marker.legacyLocalFingerprint &&
         localFingerprint === marker.legacyLocalFingerprint);
     }
-    return (local.commitId === marker.commitId && localFingerprint === marker.fingerprint) ||
+    var projected = local.settings.schemaVersion === MP.SCHEMA_VERSION && local.settings.lsSlimMode === true
+      ? sourceFingerprint(Object.assign({}, local, { settings: Object.assign({}, local.settings, { lsSlimMode: false }) }))
+      : localFingerprint;
+    // The full marker authenticates a deterministic projection of the current commit.
+    // The previous observed mirror is recorded atomically for interrupted mirror writes.
+    return (local.commitId === marker.commitId && projected === marker.fingerprint) ||
       (marker.mirrorCommitId !== null && local.commitId === marker.mirrorCommitId &&
         localFingerprint === marker.mirrorFingerprint);
   }
 
-  function updateMirrorAnchor(db, commitId, fingerprint, callback) {
-    var completed = false;
-    function done(success) {
-      if (completed) return;
-      completed = true;
-      callback(success);
+  function rememberPriorMirror(marker, report) {
+    if (report.status !== 'complete') return;
+    var local = report.input.value;
+    if (typeof local.commitId === 'string' && local.commitId) {
+      marker.mirrorCommitId = local.commitId;
+      marker.mirrorFingerprint = sourceFingerprint(local);
     }
+  }
+
+  function writeReferenceMirror(source, marker, locked) {
+    if (!locked) return false;
+    var local = inspectLocalMainSources();
+    if (local.state.status === 'unsafe' || local.split.status === 'unsafe' ||
+        !localMirrorsMatch(marker, local.state, local.split)) return false;
     try {
-      var tx = db.transaction(MP.IDB_CONFIG.STORE, 'readwrite');
-      var store = tx.objectStore(MP.IDB_CONFIG.STORE);
-      var request = store.get(MP.STORAGE_KEYS.IDB_COMMIT);
-      request.onsuccess = function () {
-        var parsed = readCommitMarker(request.result);
-        if (parsed.status !== 'valid' || parsed.value.commitId !== commitId) {
-          tx.abort();
-          return;
-        }
-        parsed.value.mirrorCommitId = commitId;
-        parsed.value.mirrorFingerprint = fingerprint;
-        store.put(JSON.stringify(parsed.value), MP.STORAGE_KEYS.IDB_COMMIT);
-      };
-      tx.oncomplete = function () { done(true); };
-      tx.onabort = function () { done(false); };
-      tx.onerror = function () { done(false); };
-    } catch (error) {
-      done(false);
-    }
+      var value = Object.assign({}, source, {
+        settings: Object.assign({}, source.settings, { lsSlimMode: true }),
+        commitId: marker.commitId
+      });
+      global.localStorage.setItem(MP.STORAGE_KEYS.LOCAL_STATE, JSON.stringify(value));
+      rememberSource('local', Storage.inspectDataSource('state', valueRecord(value, true)));
+      return true;
+    } catch (error) { return false; }
   }
 
   Storage.getSaveState = function () {
@@ -274,6 +428,8 @@
     showStorageWriteWarning(photoWarning + ' ' + reason);
   }
 
+  var databaseOpenMessage = '';
+
   Storage.openIDB = function (callback) {
     if (dbInstance) {
       callback(dbInstance);
@@ -291,18 +447,24 @@
       }
       dbOpeningCallbacks = [callback];
       var req = global.indexedDB.open(MP.IDB_CONFIG.NAME, MP.IDB_CONFIG.VERSION);
+      var abandoned = false;
+      databaseOpenMessage = '';
       req.onupgradeneeded = function (ev) {
         var db = ev.target.result;
         if (!db.objectStoreNames.contains(MP.IDB_CONFIG.STORE)) {
           db.createObjectStore(MP.IDB_CONFIG.STORE);
         }
+        if (!db.objectStoreNames.contains(MP.IDB_CONFIG.PHOTOS)) db.createObjectStore(MP.IDB_CONFIG.PHOTOS);
       };
       req.onsuccess = function (ev) {
+        if (abandoned) { ev.target.result.close(); return; }
         dbInstance = ev.target.result;
         MP.state.storageHealth.idbAvailable = true;
         dbInstance.onversionchange = function () {
-          try { dbInstance.close(); } catch (e) {}
+          dbInstance.close();
           dbInstance = null;
+          protectData('存储版本已变更，请关闭本页并重新打开应用。');
+          renderSaveProtection();
         };
         dbInstance.onclose = function () {
           dbInstance = null;
@@ -312,12 +474,19 @@
         for (var i = 0; i < cbs.length; i++) cbs[i](dbInstance);
       };
       req.onerror = function () {
+        if (abandoned) return;
+        if (req.error && req.error.name === 'VersionError') {
+          databaseOpenMessage = '本机存储版本较新，请更新应用并重新打开。';
+        }
         MP.state.storageHealth.idbAvailable = false;
         var cbs = dbOpeningCallbacks || [];
         dbOpeningCallbacks = null;
         for (var i = 0; i < cbs.length; i++) cbs[i](null);
       };
       req.onblocked = function () {
+        abandoned = true;
+        MP.state.storageHealth.idbAvailable = false;
+        databaseOpenMessage = '照片仓库升级受阻，请关闭其他旧页面和主屏幕应用，再重新打开。';
         var cbs = dbOpeningCallbacks || [];
         dbOpeningCallbacks = null;
         for (var i = 0; i < cbs.length; i++) cbs[i](null);
@@ -419,7 +588,7 @@
     saveMain(isSilentInit, function (ok, outcome, revision) {
       if (requireComplete) fullCommitPending = false;
       if (typeof onComplete === 'function') onComplete(ok, outcome, revision);
-    }, false, requireComplete);
+    }, false);
   };
 
   Storage.recordSaveRollback = function (revision) {
@@ -437,11 +606,12 @@
       retrying = false;
       renderSaveProtection();
       if (typeof onComplete === 'function') onComplete(ok, outcome, revision);
-    }, true, true);
+    }, true);
   };
 
-  function saveMain(silent, onComplete, retry, requireComplete, heldLock) {
+  function saveMain(silent, onComplete, retry, heldLock) {
     var st = MP.state;
+    var savedContent = null;
     var validMemory = Storage.inspectDataSource('state', valueRecord(st, true)).status === 'complete' &&
       st.settings.lsSlimMode !== true;
     var nowTs = retry ? memoryRevision : Math.max(Date.now(), memoryRevision + 1,
@@ -460,49 +630,48 @@
     if (!silent) st.settings.unsavedChangesCount = (Number(st.settings.unsavedChangesCount) || 0) + 1;
     st.settings.lastSavedAt = nowTs;
     st.settings.schemaVersion = MP.SCHEMA_VERSION;
-    var itemsPayload = JSON.stringify(st.items);
+    var inputItems = st.items.slice();
+    var blobs = new Map();
+    var preparedItems;
+    try { preparedItems = preparePhotos(inputItems, blobs, new Map(), true, true); }
+    catch (error) {
+      reportPhotoError(error.message);
+      if (heldLock) releaseLock = heldLock.release;
+      finish('failed');
+      return;
+    }
+    var itemsPayload = JSON.stringify(preparedItems);
     var logsPayload = JSON.stringify(st.logs);
     var histPayload = JSON.stringify(st.stockHistory);
     var saveSettings = Object.assign({}, st.settings, { lsSlimMode: false });
     var settingsPayload = JSON.stringify(saveSettings);
-    var savedContent = memoryContent();
+    savedContent = memoryContent();
     var nextCommitId = newCommitId();
     var nextSource = {
       items: safeJsonParse(itemsPayload), settings: safeJsonParse(settingsPayload),
       logs: safeJsonParse(logsPayload), stockHistory: safeJsonParse(histPayload)
     };
     var nextFingerprint = sourceFingerprint(nextSource);
-    var committedMarker = null;
-
-    function saveLocal() {
-      var items = safeJsonParse(itemsPayload);
-      function writeLocalState(slimMode) {
-        var value = {
-          items: items, logs: safeJsonParse(logsPayload), stockHistory: safeJsonParse(histPayload),
-          settings: Object.assign({}, safeJsonParse(settingsPayload), { lsSlimMode: slimMode }),
-          commitId: nextCommitId
-        };
-        global.localStorage.setItem(MP.STORAGE_KEYS.LOCAL_STATE, JSON.stringify(value));
-        rememberSource('local', Storage.inspectDataSource('state', valueRecord(value, true)));
-        return sourceFingerprint(value);
-      }
-      try {
-        return { status: 'full', fingerprint: writeLocalState(false) };
-      } catch (error) {
-        if (requireComplete || !error || error.name !== 'QuotaExceededError') return '';
-      }
-      var previous = readLocalValue(MP.STORAGE_KEYS.LOCAL_STATE, 'object');
-      if (previous.status === 'valid' && previous.value.settings && previous.value.settings.lsSlimMode === false &&
-          sourceTimestamp(previous.value) > indexedFullRevision) return '';
-      items.forEach(stripItemPhotos);
-      try { return { status: 'slim', fingerprint: writeLocalState(true) }; }
-      catch (error) { return ''; }
-    }
+    var committedMarker;
 
     function finish(outcome) {
       releaseLock();
-      var ok = ['dual-full', 'idb-full'].includes(outcome);
+      var ok = ['idb-with-reference', 'idb-full'].includes(outcome);
       savesInFlight--;
+      if (ok && nowTs === memoryRevision) {
+        var currentItems = new Set(st.items);
+        inputItems.forEach(function (row, index) {
+          var prepared = preparedItems[index];
+          if (prepared === row || !currentItems.has(row)) return;
+          stagedPhotoRows.delete(row);
+          row.photoIds = prepared.photoIds;
+          delete row.images;
+          delete row.imageData;
+          delete row.image;
+        });
+        savedContent = memoryContent();
+        if (blobs.size && MP.UI && MP.UI.refreshPhotoViews) MP.UI.refreshPhotoViews();
+      }
       if (ok && nowTs >= fullRevision) {
         fullRevision = nowTs;
         lastFullContent = savedContent;
@@ -520,7 +689,7 @@
         sessionProtected = needsProtection;
         if (ok && retry) photoReadOnly = false;
         if (ok && !photoReadOnly) {
-          showStorageWriteWarning(outcome === 'idb-full' ? '已完整保存至 IndexedDB，本地备用副本未完整更新。' :
+          showStorageWriteWarning(outcome === 'idb-full' ? '已完整保存至 IndexedDB，本地精简备用副本更新失败。' :
             snapshotUnsafe ? '快照不可读取或已损坏，恢复及覆盖快照的操作已暂停。' : '');
         }
       }
@@ -529,7 +698,7 @@
       if (typeof onComplete === 'function') onComplete(ok, outcome, nowTs);
     }
 
-    function finishWrite(idbComplete, status, db) {
+    function finishWrite(idbComplete, status) {
       if (status !== 'ok') {
         if (status !== 'stale' && nowTs === memoryRevision) permitMainWrite(status);
         finish('blocked');
@@ -542,21 +711,14 @@
         rememberIndexedCommit(safeJsonParse(itemsPayload), safeJsonParse(settingsPayload),
           safeJsonParse(logsPayload), safeJsonParse(histPayload));
       }
-      var local = '';
-      if (idbComplete && canWriteLocal && nowTs >= committedRevision && (!photoReadOnly || retry) && !loading &&
-          localWriteStatus(committedRevision) === 'ok') {
-        local = saveLocal();
-        st.storageHealth.lsAvailable = Boolean(local);
+      var mirrored = idbComplete && canWriteLocal && nowTs >= committedRevision &&
+        (!photoReadOnly || retry) && !loading && localWriteStatus(committedRevision) === 'ok' &&
+        writeReferenceMirror(nextSource, committedMarker, canWriteLocal);
+      if (idbComplete) {
+        st.storageHealth.lsAvailable = Boolean(mirrored);
+        if (mirrored) slimRevision = nowTs;
       }
-      if (local && idbComplete) {
-        updateMirrorAnchor(db, nextCommitId, local.fingerprint, function (anchored) {
-          st.storageHealth.lsAvailable = Boolean(anchored);
-          if (anchored) slimRevision = local.status === 'slim' ? nowTs : 0;
-          finish(anchored && local.status === 'full' ? 'dual-full' : 'idb-full');
-        });
-        return;
-      }
-      finish(idbComplete ? 'idb-full' : 'failed');
+      finish(idbComplete ? (mirrored ? 'idb-with-reference' : 'idb-full') : 'failed');
     }
 
     function write(locked, release) {
@@ -573,13 +735,13 @@
         var tx;
         var status = 'unreadable';
         try {
-          tx = db.transaction(MP.IDB_CONFIG.STORE, 'readwrite');
+          tx = photoTransaction(db, 'readwrite');
           var store = tx.objectStore(MP.IDB_CONFIG.STORE);
           var requests = [MP.STORAGE_KEYS.ITEMS, MP.STORAGE_KEYS.SETTINGS, MP.STORAGE_KEYS.LOGS,
             MP.STORAGE_KEYS.STOCK_HISTORY].map(function (key) { return store.get(key); });
           var markerRequest = store.get(MP.STORAGE_KEYS.IDB_COMMIT);
-          tx.oncomplete = function () { finishWrite(true, status, db); };
-          tx.onabort = function () { finishWrite(false, status, db); };
+          tx.oncomplete = function () { finishWrite(true, status); };
+          tx.onabort = function () { finishWrite(false, status); };
           markerRequest.onsuccess = function () {
             var idbStatus = checkIdbRequests(requests, committedRevision);
             var localStatus = localWriteStatus(committedRevision);
@@ -615,11 +777,14 @@
               committedMarker = buildCommitMarker(nextCommitId,
                 previousMarker ? previousMarker.commitId : null, nextFingerprint,
                 previousMarker, legacyLocalFingerprint, legacySplitFingerprint);
-              store.put(itemsPayload, MP.STORAGE_KEYS.ITEMS);
-              store.put(settingsPayload, MP.STORAGE_KEYS.SETTINGS);
-              store.put(logsPayload, MP.STORAGE_KEYS.LOGS);
-              store.put(histPayload, MP.STORAGE_KEYS.STOCK_HISTORY);
-              store.put(JSON.stringify(committedMarker), MP.STORAGE_KEYS.IDB_COMMIT);
+              rememberPriorMirror(committedMarker, localSources.state);
+              writePhotos(tx, blobs, preparedItems, currentSource.items || [], function () {
+                store.put(itemsPayload, MP.STORAGE_KEYS.ITEMS);
+                store.put(settingsPayload, MP.STORAGE_KEYS.SETTINGS);
+                store.put(logsPayload, MP.STORAGE_KEYS.LOGS);
+                store.put(histPayload, MP.STORAGE_KEYS.STOCK_HISTORY);
+                store.put(JSON.stringify(committedMarker), MP.STORAGE_KEYS.IDB_COMMIT);
+              });
             } catch (error) { tx.abort(); }
           };
         } catch (error) {
@@ -654,7 +819,7 @@
   }
 
   function localSnapshotStillMatches(expected) {
-    var local = checkSnapshotRecord(readLocalValue(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT, 'object'));
+    var local = checkSnapshotRecord(readLocalValue(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT, 'object'), true);
     return (local.status === 'valid' || local.status === 'absent') &&
       stableJson(local.value) === stableJson(expected);
   }
@@ -666,8 +831,8 @@
   }
 
   function newestRestoreSnapshot(indexed, local) {
-    if (!indexed || !Array.isArray(indexed.items)) indexed = null;
-    if (!local || !Array.isArray(local.items)) local = null;
+    if (!indexed || indexed.referenceOnly || !Array.isArray(indexed.items)) indexed = null;
+    if (!local || local.referenceOnly || !Array.isArray(local.items)) local = null;
     if (!indexed || !local) return indexed || local;
     return snapshotTime(local) > snapshotTime(indexed) ? local : indexed;
   }
@@ -697,10 +862,15 @@
     }
   }
 
-  function checkSnapshotRecord(record) {
+  function checkSnapshotRecord(record, local) {
     if (record.status !== 'valid') return record;
-    var report = Storage.inspectDataSource('snapshot', record);
-    if (report.status !== 'complete') {
+    var referenceOnly = record.value.referenceOnly === true &&
+      record.value.settings && record.value.settings.schemaVersion === MP.SCHEMA_VERSION &&
+      record.value.settings.lsSlimMode === true;
+    var report = Storage.inspectDataSource(referenceOnly ? 'state' : 'snapshot', record);
+    var wrongCarrier = referenceOnly ? !local : local && record.value.settings &&
+      record.value.settings.schemaVersion === MP.SCHEMA_VERSION;
+    if (wrongCarrier || report.status !== 'complete') {
       return { status: 'invalid', problem: report.reason, value: record.value, raw: record.raw };
     }
     return record;
@@ -710,8 +880,8 @@
     if (!Object.prototype.hasOwnProperty.call(settings, 'schemaVersion')) return 'unversioned';
     var version = settings.schemaVersion;
     if (typeof version !== 'number' || !Number.isSafeInteger(version) || version <= 0) return 'invalid';
-    if (version === 3) return 'historical';
-    if (version === 4) return 'current';
+    if (version === 3 || version === 4) return 'historical';
+    if (version === MP.SCHEMA_VERSION) return 'current';
     return version > MP.SCHEMA_VERSION ? 'future' : 'unsupported';
   }
 
@@ -759,13 +929,24 @@
     else if (!supportedSchema(state)) reason = 'version';
     else if ([0, 2, 3].some(function (index) { return hasInvalidRows(records[index].value); })) reason = 'rows';
     else if (hasDamagedPhotos(records[0].value)) reason = 'photos';
+    else if (state === 'current' && kind === 'split' && records[1].value.lsSlimMode === true) reason = 'slim';
+    else if (state === 'current' && (kind === 'split' || kind === 'snapshot' ||
+        (kind === 'state' && value.commitId)) &&
+        records[0].value.some(function (row) { return !Array.isArray(row.photoIds); })) reason = 'photos';
     else if ((kind === 'snapshot' || kind === 'backup') && records[1].value.lsSlimMode === true) reason = 'slim';
+    if (reason === '' && (kind === 'backup' || state !== 'current') &&
+        records[0].value.some(function (row) {
+          return row.photoIds !== undefined || MP.getItemImages(row).some(function (src) {
+            return src.startsWith(MP.PHOTO_REF_PREFIX);
+          });
+        })) reason = 'photos';
     if (kind === 'backup' && !legacyArray) {
+      if (state === 'current') reason = 'version';
       if (Object.prototype.hasOwnProperty.call(value, 'version') &&
           ![1, 2, 3, 4].includes(value.version)) reason = 'container-version';
       if (Object.prototype.hasOwnProperty.call(value, 'schemaVersion')) {
         var outer = schemaState(value);
-        if (!supportedSchema(outer)) reason = 'version';
+        if (!supportedSchema(outer) || outer === 'current') reason = 'version';
         else if (state !== 'unversioned' && state !== 'unavailable' &&
             value.schemaVersion !== records[1].value.schemaVersion) reason = 'version-conflict';
       }
@@ -805,9 +986,14 @@
     }
     return items.some(function (item) {
       if (!item || typeof item !== 'object') return false;
-      if (Object.prototype.hasOwnProperty.call(item, 'images') && !Array.isArray(item.images)) return true;
-      return ['imageData', 'image'].some(function (key) { return invalidReference(item[key]); }) ||
-        (Array.isArray(item.images) && item.images.some(invalidReference));
+      if (item.photoIds !== undefined) return !Array.isArray(item.photoIds) ||
+        item.photoIds.length > MP.MAX_ITEM_IMAGES || item.photoIds.some(function (id) { return !MP.isPhotoId(id); }) ||
+        ['images', 'imageData', 'image'].some(function (key) { return item[key] !== undefined; });
+      if (Object.prototype.hasOwnProperty.call(item, 'images') &&
+          (!Array.isArray(item.images) || item.images.length > MP.MAX_ITEM_IMAGES)) return true;
+      return Array.isArray(item.images) ? item.images.some(function (src) {
+        return typeof src !== 'string' || src.length <= 20;
+      }) : invalidReference(item.imageData || item.image);
     });
   }
 
@@ -991,6 +1177,135 @@
     return conflict ? 'conflict' : uncertain ? 'unknown' : 'equal';
   }
 
+  function checkStoredPhotoKeys(db, items, snapshot, callback) {
+    try {
+      var tx = db.transaction(MP.IDB_CONFIG.PHOTOS, 'readonly');
+      var store = tx.objectStore(MP.IDB_CONFIG.PHOTOS);
+      var mainComplete = false;
+      var snapshotComplete = false;
+      checkPhotoKeys(store, photoIds(items), function (complete) { mainComplete = complete; });
+      checkPhotoKeys(store, photoIds(snapshot ? snapshot.items : []), function (complete) { snapshotComplete = complete; });
+      tx.oncomplete = function () { callback(mainComplete, snapshotComplete); };
+      tx.onabort = function () { callback(false, false); };
+    } catch (error) { callback(false, false); }
+  }
+
+  function snapshotReferenceMirror(snapshot) {
+    return Object.assign({}, snapshot, {
+      referenceOnly: true,
+      items: snapshot.items.map(function (item) {
+        var metadata = Object.assign({}, item);
+        delete metadata.photoIds;
+        return metadata;
+      }),
+      settings: Object.assign({}, snapshot.settings, { lsSlimMode: true })
+    });
+  }
+
+  async function migratePhotoStorage(db, source, indexedSnapshot, localSnapshot, rawMain, markerReport,
+      localRecords, localStateReport, callback) {
+    var migrateMain = source.settings.schemaVersion !== MP.SCHEMA_VERSION;
+    var selectedSnapshot = newestRestoreSnapshot(
+      indexedSnapshot.status === 'valid' ? indexedSnapshot.value : null,
+      localSnapshot.status === 'valid' ? localSnapshot.value : null);
+    var migrateSnapshot = selectedSnapshot && !snapshotUnsafe &&
+      (selectedSnapshot !== indexedSnapshot.value || selectedSnapshot.settings.schemaVersion !== MP.SCHEMA_VERSION);
+    if (!migrateMain && !migrateSnapshot) { callback(true, source, selectedSnapshot, ''); return; }
+
+    var blobs = new Map();
+    var seen = new Map();
+    var next = source;
+    var nextSnapshot = selectedSnapshot;
+    try {
+      if (migrateMain) next = Object.assign({}, source, {
+        items: preparePhotos(source.items, blobs, seen),
+        settings: Object.assign({}, source.settings, { schemaVersion: MP.SCHEMA_VERSION, lsSlimMode: false })
+      });
+    } catch (error) { callback(false, source, selectedSnapshot, error.message); return; }
+    if (migrateSnapshot) {
+      var snapshotBlobs = new Map();
+      try {
+        nextSnapshot = Object.assign({}, selectedSnapshot, {
+          items: preparePhotos(selectedSnapshot.items, snapshotBlobs, new Map(seen)),
+          settings: Object.assign({}, selectedSnapshot.settings, { schemaVersion: MP.SCHEMA_VERSION, lsSlimMode: false })
+        });
+        for (var src of new Set(selectedSnapshot.items.flatMap(MP.getItemImages))) {
+          await decodePhoto(src);
+        }
+        snapshotBlobs.forEach(function (blob, id) { blobs.set(id, blob); });
+      } catch (error) {
+        snapshotUnsafe = true;
+        migrateSnapshot = false;
+        nextSnapshot = null;
+      }
+    }
+    if (!migrateMain && !migrateSnapshot) { callback(true, source, nextSnapshot, ''); return; }
+
+    var keys = [MP.STORAGE_KEYS.ITEMS, MP.STORAGE_KEYS.SETTINGS, MP.STORAGE_KEYS.LOGS, MP.STORAGE_KEYS.STOCK_HISTORY,
+      MP.STORAGE_KEYS.IDB_COMMIT, MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT];
+    var previousMarker = markerReport.value;
+    var marker = migrateMain && buildCommitMarker(newCommitId(), previousMarker ? previousMarker.commitId : null,
+      sourceFingerprint(next), previousMarker, legacyLocalFingerprint, legacySplitFingerprint);
+    if (marker) rememberPriorMirror(marker, localStateReport);
+
+    withWriteLock(function (locked, release) {
+      function fail() {
+        release();
+        callback(false, source, selectedSnapshot, '照片迁移未完成，原数据已保留。请重新打开应用重试。');
+      }
+      var tx;
+      try {
+        tx = photoTransaction(db, 'readwrite');
+        var store = tx.objectStore(MP.IDB_CONFIG.STORE);
+        var requests = keys.map(function (key) { return store.get(key); });
+        tx.onabort = fail;
+        requests[requests.length - 1].onsuccess = function () {
+          var localKeys = keys.slice(0, 4).concat(MP.STORAGE_KEYS.LOCAL_STATE, MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT);
+          var unchangedLocal = localKeys.every(function (key, index) {
+            var current = readLocalValue(key, index === 1 || index >= 4 ? 'object' : 'array');
+            if (index === 5 && !migrateSnapshot) return true;
+            var previous = index === 5 ? localSnapshot : localRecords[index];
+            return current.status !== 'error' && previous.status !== 'error' && current.raw === previous.raw;
+          });
+          if (!unchangedLocal || requests.some(function (request, index) {
+            if (index === 5 && !migrateSnapshot) return false;
+            return request.result !== (index === 5 ? indexedSnapshot.raw : rawMain[index]);
+          })) { tx.abort(); return; }
+          try {
+            writePhotos(tx, blobs, next.items.concat(migrateSnapshot ? nextSnapshot.items : []), [], function () {
+              if (migrateMain) {
+                [next.items, next.settings, next.logs, next.stockHistory, marker].forEach(function (value, index) {
+                  store.put(JSON.stringify(value), keys[index]);
+                });
+              }
+              if (migrateSnapshot) store.put(JSON.stringify(nextSnapshot), MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT);
+            });
+          } catch (error) { tx.abort(); }
+        };
+        tx.oncomplete = function () {
+          var warning = '';
+          if (migrateMain) {
+            committedCommitId = marker.commitId;
+            committedFingerprint = marker.fingerprint;
+            indexedFullRevision = sourceTimestamp(next);
+            rememberIndexedCommit(next.items, next.settings, next.logs, next.stockHistory);
+            var mirrored = writeReferenceMirror(next, marker, locked);
+            MP.state.storageHealth.lsAvailable = mirrored;
+            if (!mirrored) warning = '已迁移 IndexedDB 照片，本地精简备用副本更新失败。';
+          }
+          if (migrateSnapshot && locked && localSnapshotStillMatches(localSnapshot.value)) {
+            try {
+              global.localStorage.setItem(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT, JSON.stringify(snapshotReferenceMirror(nextSnapshot)));
+            } catch (error) { /* The complete snapshot is already in IndexedDB. */ }
+          }
+          if (migrateMain) announceCommit();
+          release();
+          callback(true, next, nextSnapshot, warning);
+        };
+      } catch (error) { if (tx) tx.abort(); else fail(); }
+    }, function () { callback(false, source, selectedSnapshot, '无法取得迁移写入锁，请重新打开应用。'); });
+  }
+
   Storage.getPreviewSources = function () {
     if (previewSources || !photoReadOnly) return previewSources;
     var source = '本页内存数据（未重新核对）';
@@ -1026,6 +1341,8 @@
     var slimState = null;
     var newerLegacyData = false;
     var hasLocalData = false;
+    var referenceMirrorPresent = false;
+    var referenceMirrorMissing = false;
     var localRecords = [
       readLocalValue(MP.STORAGE_KEYS.ITEMS, 'array'),
       readLocalValue(MP.STORAGE_KEYS.SETTINGS, 'object'),
@@ -1033,7 +1350,7 @@
       readLocalValue(MP.STORAGE_KEYS.STOCK_HISTORY, 'array'),
       readLocalValue(MP.STORAGE_KEYS.LOCAL_STATE, 'object')
     ];
-    var localSnapshot = checkSnapshotRecord(readLocalValue(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT, 'object'));
+    var localSnapshot = checkSnapshotRecord(readLocalValue(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT, 'object'), true);
     var localReadComplete = localRecords.every(function (record) { return record.status !== 'error'; });
     var localSplitReport = Storage.inspectDataSource('split', localRecords.slice(0, 4));
     var localStateReport = Storage.inspectDataSource('state', localRecords[4]);
@@ -1099,15 +1416,18 @@
           : '';
       }
       if (!photoReadOnly) {
-        showStorageWriteWarning(snapshotUnsafe ? '快照不可读取或已损坏，恢复及覆盖快照的操作已暂停。' : '');
+        showStorageWriteWarning(snapshotUnsafe ? '快照不可读取或已损坏，恢复及覆盖快照的操作已暂停。' :
+          referenceMirrorMissing ? 'IndexedDB 主库完整，本地精简备用副本尚未更新。' : '');
       }
       st.storageHealth.writeConflict = false;
       committedRevision = (chosenSettings && Number(chosenSettings.lastSavedAt)) || 0;
       trustedMemory = !photoReadOnly;
       memoryRevision = committedRevision;
       fullRevision = trustedMemory ? committedRevision : indexedFullRevision;
-      slimRevision = validLocalState && slimState ? sourceTimestamp(slimState) : 0;
-      saveOutcome = '';
+      slimRevision = referenceMirrorPresent ? committedRevision :
+        validLocalState && slimState ? sourceTimestamp(slimState) : 0;
+      saveOutcome = trustedMemory && Array.isArray(chosenItems)
+        ? (referenceMirrorPresent ? 'idb-with-reference' : 'idb-full') : '';
       if (snapObj && Array.isArray(snapObj.items)) {
         st.storageHealth.hasPreRestoreSnapshot = true;
         st.storageHealth.preRestoreSnapshotTime = snapObj.savedAt || '';
@@ -1136,10 +1456,7 @@
         var migratedSpec = chosenItems.some(function (item) {
           return item && item.category !== 'supplies' && String(item.spec || '').trim() && !item.legacySpecInNotes;
         });
-        var migratedImages = chosenItems.some(function (item) {
-          return item && !Array.isArray(item.images) && (item.imageData || item.image);
-        });
-        if (!photoReadOnly && !(options && options.retry) && (migratedWeight || migratedSpec || migratedImages)) Storage.saveToStorage(true);
+        if (!photoReadOnly && !(options && options.retry) && (migratedWeight || migratedSpec)) Storage.saveToStorage(true);
       } else if (!photoReadOnly) {
         // Brand-new user first visit: initialize sample items & logs without touching any existing records
         st.items = Domain.buildSampleItems();
@@ -1204,7 +1521,7 @@
     Storage.openIDB(function (db) {
       if (!db) {
         snapshotUnsafe = true;
-        loadUncertain('无法打开主存储，无法确认是否有原数据。', null, null, null, null, lsSnap);
+        loadUncertain(databaseOpenMessage || '无法打开主存储，无法确认是否有原数据。', null, null, null, null, lsSnap);
         return;
       }
       function readSnapshot(callback) {
@@ -1227,7 +1544,9 @@
       }
       readSnapshot(function (idbSnapshot) {
         snapshotUnsafe = ['invalid', 'error'].includes(localSnapshot.status) ||
-          ['invalid', 'error'].includes(idbSnapshot.status);
+          ['invalid', 'error'].includes(idbSnapshot.status) ||
+          Boolean(idbSnapshot.value && idbSnapshot.value.referenceOnly) ||
+          Boolean(idbSnapshot.status === 'absent' && lsSnap && lsSnap.referenceOnly);
         var idbSnap = newestRestoreSnapshot(idbSnapshot.value, lsSnap);
       try {
         var tx = db.transaction(MP.IDB_CONFIG.STORE, 'readonly');
@@ -1287,11 +1606,42 @@
           var idbSource = { items: idbItems, logs: idbLogs, stockHistory: idbHist, settings: idbSet };
           indexedFullRevision = idbSet && idbSet.lsSlimMode !== true ? sourceTimestamp(idbSource) : 0;
           var idbFingerprint = idbReport.status === 'complete' ? sourceFingerprint(idbSource) : null;
+          if (idbSet && idbSet.schemaVersion === MP.SCHEMA_VERSION && markerReport.status !== 'valid') {
+            loadUncertain('新版主数据缺少有效提交标识，无法确认原数据。', idbItems, idbLogs, idbHist, idbSet, idbSnap);
+            return;
+          }
+          function accept(items, logs, history, settings) {
+            if (photoReadOnly || !Array.isArray(items)) {
+              finalizeLoad(items, logs, history, settings, idbSnap);
+              return;
+            }
+            var source = { items: items, logs: logs, stockHistory: history, settings: settings };
+            var rawMain = requests.concat(reqCommit).map(function (request) { return request.result; });
+            migratePhotoStorage(db, source, idbSnapshot, localSnapshot, rawMain, markerReport,
+              localRecords, localStateReport, function (ok, next, snapshot, message) {
+                if (!ok) {
+                  loadUncertain(message, idbItems, idbLogs, idbHist, idbSet, idbSnap);
+                  return;
+                }
+                checkStoredPhotoKeys(db, next.items, snapshot, function (mainComplete, snapshotComplete) {
+                  var mirror = readLocalValue(MP.STORAGE_KEYS.LOCAL_STATE, 'object').value;
+                  referenceMirrorPresent = Boolean(mirror && mirror.commitId === committedCommitId &&
+                    mirror.settings && mirror.settings.schemaVersion === MP.SCHEMA_VERSION &&
+                    mirror.settings.lsSlimMode === true);
+                  referenceMirrorMissing = !referenceMirrorPresent;
+                  st.storageHealth.lsAvailable = referenceMirrorPresent;
+                  if (!mainComplete) protectData('主数据引用的照片缺失，已暂停写入。请保留原数据。');
+                  if (!snapshotComplete) snapshotUnsafe = true;
+                  finalizeLoad(next.items, next.logs, next.stockHistory, next.settings, snapshotUnsafe ? null : snapshot);
+                  if (message && !photoReadOnly && !snapshotUnsafe) showStorageWriteWarning(message);
+                });
+              });
+          }
           var sameTime = sourceTimestamp(idbSource) > 0 &&
             sourceTimestamp(idbSource) === sourceTimestamp(localState || {});
           var comparison = validLocalState && Array.isArray(idbItems)
             ? clearContentConflict(localState, idbSource, Boolean(slimState)) : 'unknown';
-          if (sameTime && comparison === 'conflict') {
+          if (sameTime && (!idbSet || idbSet.schemaVersion !== MP.SCHEMA_VERSION) && comparison === 'conflict') {
             loadUncertain('相同时间的主数据存在冲突，无法确认原数据。',
               idbItems, idbLogs, idbHist, idbSet, idbSnap);
             return;
@@ -1337,6 +1687,14 @@
             loadUncertain('本地副本完整性无法核对，无法确认原数据。', idbItems, idbLogs, idbHist, idbSet, idbSnap);
             return;
           }
+          if (markerReport.status === 'valid' && idbSet.schemaVersion === MP.SCHEMA_VERSION) {
+            accept(idbItems, idbLogs, idbHist, idbSet);
+            return;
+          }
+          if (validLocalState && localState.settings.schemaVersion === MP.SCHEMA_VERSION) {
+            loadUncertain('本地精简备用副本只能用于只读预览。', idbItems, idbLogs, idbHist, idbSet, idbSnap);
+            return;
+          }
           if (loadProtectedSlim(idbItems, idbSet, idbSnap)) return;
           var idbTs = (idbSet && typeof idbSet.lastSavedAt === 'number') ? idbSet.lastSavedAt : 0;
           var lsTs = (lsSettings && typeof lsSettings.lastSavedAt === 'number') ? lsSettings.lastSavedAt : 0;
@@ -1346,32 +1704,28 @@
           if (Array.isArray(lsItems) && Array.isArray(idbItems)) {
             if (lsTs > idbTs) {
               if (lsSettings && lsSettings.lsSlimMode === true) protectPhotos(true);
-              finalizeLoad(
+              accept(
                 lsItems,
                 Array.isArray(lsLogs) ? lsLogs : idbLogs,
                 Array.isArray(lsHist) ? lsHist : idbHist,
-                lsSettings,
-                idbSnap
+                lsSettings
               );
-              // Heal IndexedDB asynchronously with the newer state
-              if (!photoReadOnly && !(options && options.retry)) Storage.saveToStorage(true);
               return;
             }
-            finalizeLoad(
+            accept(
               idbItems,
               Array.isArray(idbLogs) ? idbLogs : lsLogs,
               Array.isArray(idbHist) ? idbHist : lsHist,
-              idbSet || lsSettings,
-              idbSnap
+              idbSet || lsSettings
             );
             return;
           }
 
           if (Array.isArray(idbItems)) {
-            finalizeLoad(idbItems, idbLogs || lsLogs, idbHist || lsHist, idbSet || lsSettings, idbSnap);
+            accept(idbItems, idbLogs || lsLogs, idbHist || lsHist, idbSet || lsSettings);
           } else {
             if (Array.isArray(lsItems) && lsSettings && lsSettings.lsSlimMode === true) protectPhotos(false);
-            finalizeLoad(lsItems, lsLogs, lsHist, lsSettings, idbSnap);
+            accept(lsItems, lsLogs, lsHist, lsSettings);
           }
         };
 
@@ -1386,13 +1740,13 @@
   }
 
   Storage.rereadAfterConfirmation = function (done) {
-    if (loading || retrying || savesInFlight || !sessionProtected) return;
+    if (loading || retrying || savesInFlight || (!sessionProtected && !photoReadOnly)) return;
     loadMain(done, { retry: true }, true);
   };
 
   // ==================== SAFETY SNAPSHOT BEFORE FULL OVERWRITE RESTORE ====================
   function verifySnapshotSafety(callback) {
-    var local = checkSnapshotRecord(readLocalValue(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT, 'object'));
+    var local = checkSnapshotRecord(readLocalValue(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT, 'object'), true);
     if (local.status === 'error' || local.status === 'invalid') {
       snapshotUnsafe = true;
       callback(false);
@@ -1407,8 +1761,17 @@
           var result;
           try { result = checkSnapshotRecord(readStoredValue(request.result, 'object')); }
           catch (error) { result = { status: 'error', value: null }; }
-          snapshotUnsafe = result.status === 'error' || result.status === 'invalid';
-          callback(!snapshotUnsafe, result.value, local.value);
+          snapshotUnsafe = result.status === 'error' || result.status === 'invalid' ||
+            Boolean(result.value && result.value.referenceOnly) ||
+            Boolean(result.status === 'absent' && local.value && local.value.referenceOnly);
+          var snapshot = newestRestoreSnapshot(result.value, local.value);
+          if (snapshotUnsafe || !snapshot) { callback(!snapshotUnsafe, result.value, local.value); return; }
+          validatePhotos(snapshot.items).then(function () {
+            callback(true, result.value, local.value);
+          }, function () {
+            snapshotUnsafe = true;
+            callback(false);
+          });
         };
         tx.onabort = function () { snapshotUnsafe = true; callback(false); };
       } catch (error) {
@@ -1443,7 +1806,7 @@
         if (typeof callback === 'function') callback(false);
         return;
       }
-    verifyMainForWrite(function (safe) {
+    verifyMainForWrite(async function (safe) {
       if (!safe) {
         if (typeof callback === 'function') callback(false);
         return;
@@ -1452,11 +1815,26 @@
     var snapObj = {
       savedAt: Utils.getNowDateTimeStr(),
       savedAtMs: Math.max(Date.now(), snapshotTime(indexedSnapshot) + 1, snapshotTime(localSnapshot) + 1),
-      settings: Object.assign({}, st.settings),
+      settings: Object.assign({}, st.settings, { schemaVersion: MP.SCHEMA_VERSION, lsSlimMode: false }),
       items: st.items.slice(),
       logs: st.logs.slice(),
       stockHistory: st.stockHistory.slice()
     };
+    var snapshotRevision = memoryRevision;
+    var blobs = new Map();
+    try {
+      await validatePhotos(snapObj.items);
+      snapObj.items = preparePhotos(snapObj.items, blobs, new Map(), true);
+    }
+    catch (error) {
+      reportPhotoError('当前照片缺失或无法解码，已取消保存保护快照。');
+      if (typeof callback === 'function') callback(false);
+      return;
+    }
+    if (snapshotRevision !== memoryRevision || savesInFlight) {
+      if (typeof callback === 'function') callback(false);
+      return;
+    }
     var rawSnap = JSON.stringify(snapObj);
     function finish(ok) {
       if (ok) {
@@ -1474,25 +1852,38 @@
         return;
       }
       try {
-        var tx = db.transaction(MP.IDB_CONFIG.STORE, 'readwrite');
+        var tx = photoTransaction(db, 'readwrite');
         var store = tx.objectStore(MP.IDB_CONFIG.STORE);
         var requests = [MP.STORAGE_KEYS.ITEMS, MP.STORAGE_KEYS.SETTINGS, MP.STORAGE_KEYS.LOGS,
           MP.STORAGE_KEYS.STOCK_HISTORY].map(function (key) { return store.get(key); });
+        var markerRequest = store.get(MP.STORAGE_KEYS.IDB_COMMIT);
         var snapshotRequest = store.get(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT);
         snapshotRequest.onsuccess = function () {
-          if (!permitMainWrite(checkIdbRequests(requests, committedRevision)) ||
+          var marker = readCommitMarker(markerRequest.result);
+          var local = inspectLocalMainSources();
+          if (snapshotRevision !== memoryRevision ||
+              (marker.status === 'valid' ? marker.value.commitId !== committedCommitId ||
+                marker.value.fingerprint !== sourceFingerprint(sourceFromRecords(requests.map(function (request, index) {
+                  return readStoredValue(request.result, index === 1 ? 'object' : 'array');
+                }))) || !localMirrorsMatch(marker.value, local.state, local.split)
+                : marker.status !== 'absent' || committedCommitId !== null) ||
+              !permitMainWrite(checkIdbRequests(requests, committedRevision)) ||
               !snapshotStillMatches(snapshotRequest, indexedSnapshot, localSnapshot)) {
             tx.abort();
             return;
           }
-          try { store.put(rawSnap, MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT); }
+          try {
+            writePhotos(tx, blobs, snapObj.items, [], function () {
+              store.put(rawSnap, MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT);
+            });
+          }
           catch (error) { tx.abort(); }
         };
         tx.oncomplete = function () {
           if (locked) {
             try {
               if (localSnapshotStillMatches(localSnapshot)) {
-                global.localStorage.setItem(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT, rawSnap);
+                global.localStorage.setItem(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT, JSON.stringify(snapshotReferenceMirror(snapObj)));
               }
             }
             catch (error) { /* IndexedDB already holds the complete snapshot. */ }
@@ -1520,11 +1911,11 @@
         release();
         if (typeof callback === 'function') callback.apply(null, arguments);
       }
-      restorePreRestoreSnapshot(done);
+      restorePreRestoreSnapshot(done, locked);
     }, function () { if (typeof callback === 'function') callback(false, true); });
   };
 
-  function restorePreRestoreSnapshot(callback) {
+  function restorePreRestoreSnapshot(callback, locked) {
     if (writeBlockMessage(false)) {
       if (typeof callback === 'function') callback(false, true);
       return;
@@ -1552,7 +1943,7 @@
         expectedSnapshot: { indexed: indexedSnapshot, local: localSnapshot }
       }, function (ok) {
         if (typeof callback === 'function') callback(ok, !ok);
-      });
+      }, locked);
     }
 
     verifyMainForWrite(function (safe) {
@@ -1583,7 +1974,9 @@
     }
     var report = Storage.inspectDataSource('backup', { status: 'valid', value: parsed });
     var canRestore = report.status === 'complete';
-    var restoreError = canRestore ? '' : '备份数据不完整、版本不受支持或版本标记冲突，不能恢复。原始文件未更改。';
+    var restoreError = canRestore ? '' : report.reason === 'photos'
+      ? '备份照片无效或只含本机照片引用，不能恢复。'
+      : '备份数据不完整、版本不受支持或版本标记冲突，不能恢复。原始文件未更改。';
 
     var rawItems = null;
     var rawLogs = [];
@@ -1801,7 +2194,7 @@
     };
   }
 
-  function commitBackupState(plan, done) {
+  function commitBackupState(plan, done, locked) {
     var blocked = writeBlockMessage(false);
     if (blocked) {
       done(false, blocked);
@@ -1818,111 +2211,136 @@
     if (savesInFlight) { done(false, '正在保存当前数据，请稍后再恢复。'); return; }
     var st = MP.state;
     pendingRestore = true;
+    var blobs = new Map();
+    var preparedItems;
+    try { preparedItems = preparePhotos(plan.items, blobs, new Map()); }
+    catch (error) {
+      pendingRestore = false;
+      done(false, error.message);
+      return;
+    }
     function finish(ok) {
       pendingRestore = false;
       done(ok, ok ? '' : '无法完整保存恢复结果，本地数据未更改。');
     }
-    verifyMainForWrite(function (safe, db) {
-      if (!safe) { finish(false); return; }
-      var changed = JSON.stringify([plan.items, plan.logs, plan.stockHistory]) !==
-        JSON.stringify([st.items, st.logs, st.stockHistory]);
-      var dailyFeedGrams = plan.dailyFeedGrams;
-      var mergedFeedGrams = st.settings.dailyFeedGrams;
-      if (dailyFeedGrams && typeof dailyFeedGrams === 'object' && !Array.isArray(dailyFeedGrams)) {
-        var mergedSettings = { settings: Object.assign({}, st.settings) };
-        Storage.applyLoadedSettings({
-          dailyFeedGrams: Object.assign({}, st.settings.dailyFeedGrams, dailyFeedGrams)
-        }, mergedSettings);
-        mergedFeedGrams = mergedSettings.settings.dailyFeedGrams;
-        changed = changed || JSON.stringify(mergedFeedGrams) !== JSON.stringify(st.settings.dailyFeedGrams);
-      }
-      var mergeSettings = Object.assign({}, st.settings, {
-        dailyFeedGrams: mergedFeedGrams,
-        unsavedChangesCount: (Number(st.settings.unsavedChangesCount) || 0) + (changed ? 1 : 0)
+    if (plan.validateExistingPhotos) {
+      validatePhotos(plan.items.filter(function (item) { return Array.isArray(item.photoIds); })).then(write, function () {
+        pendingRestore = false;
+        done(false, '本地照片缺失或无法解码，已取消合并。');
       });
-      var settings = Object.assign({}, plan.settings || mergeSettings, {
-        lastSavedAt: Math.max(Date.now(), memoryRevision + 1, committedRevision + 1, (st.settings.lastSavedAt || 0) + 1),
-        schemaVersion: MP.SCHEMA_VERSION, lsSlimMode: false
-      });
-      var itemsPayload = JSON.stringify(plan.items);
-      var logsPayload = JSON.stringify(plan.logs);
-      var histPayload = JSON.stringify(plan.stockHistory);
-      var settingsPayload = JSON.stringify(settings);
-      var nextCommitId = newCommitId();
-      var nextFingerprint = sourceFingerprint({
-        items: safeJsonParse(itemsPayload), logs: safeJsonParse(logsPayload),
-        stockHistory: safeJsonParse(histPayload), settings: safeJsonParse(settingsPayload)
-      });
-      var committedMarker = null;
-      var tx;
-      try {
-        tx = db.transaction(MP.IDB_CONFIG.STORE, 'readwrite');
-        tx.onabort = function () { finish(false); };
-        tx.oncomplete = function () {
-          st.items = plan.items;
-          st.logs = plan.logs;
-          st.stockHistory = plan.stockHistory;
-          st.settings = settings;
-          committedRevision = settings.lastSavedAt;
-          memoryRevision = committedRevision;
-          fullRevision = committedRevision;
-          indexedFullRevision = committedRevision;
-          saveOutcome = 'idb-full';
-          committedCommitId = nextCommitId;
-          committedFingerprint = nextFingerprint;
-          rememberIndexedCommit(plan.items, JSON.parse(JSON.stringify(settings)), plan.logs, plan.stockHistory);
-          announceCommit();
-          st.storageHealth.writeConflict = false;
-          Storage.applyLoadedSettings(settings);
-          lastFullContent = memoryContent();
-          showStorageWriteWarning('');
-          finish(true);
+    } else write();
+
+    function write() {
+      verifyMainForWrite(function (safe, db) {
+        if (!safe) { finish(false); return; }
+        var changed = JSON.stringify([plan.items, plan.logs, plan.stockHistory]) !==
+          JSON.stringify([st.items, st.logs, st.stockHistory]);
+        var dailyFeedGrams = plan.dailyFeedGrams;
+        var mergedFeedGrams = st.settings.dailyFeedGrams;
+        if (dailyFeedGrams && typeof dailyFeedGrams === 'object' && !Array.isArray(dailyFeedGrams)) {
+          var mergedSettings = { settings: Object.assign({}, st.settings) };
+          Storage.applyLoadedSettings({
+            dailyFeedGrams: Object.assign({}, st.settings.dailyFeedGrams, dailyFeedGrams)
+          }, mergedSettings);
+          mergedFeedGrams = mergedSettings.settings.dailyFeedGrams;
+          changed = changed || JSON.stringify(mergedFeedGrams) !== JSON.stringify(st.settings.dailyFeedGrams);
+        }
+        var mergeSettings = Object.assign({}, st.settings, {
+          dailyFeedGrams: mergedFeedGrams,
+          unsavedChangesCount: (Number(st.settings.unsavedChangesCount) || 0) + (changed ? 1 : 0)
+        });
+        var settings = Object.assign({}, plan.settings || mergeSettings, {
+          lastSavedAt: Math.max(Date.now(), memoryRevision + 1, committedRevision + 1, (st.settings.lastSavedAt || 0) + 1),
+          schemaVersion: MP.SCHEMA_VERSION, lsSlimMode: false
+        });
+        var itemsPayload = JSON.stringify(preparedItems);
+        var logsPayload = JSON.stringify(plan.logs);
+        var histPayload = JSON.stringify(plan.stockHistory);
+        var settingsPayload = JSON.stringify(settings);
+        var nextCommitId = newCommitId();
+        var nextSource = {
+          items: safeJsonParse(itemsPayload), logs: safeJsonParse(logsPayload),
+          stockHistory: safeJsonParse(histPayload), settings: safeJsonParse(settingsPayload)
         };
-        var store = tx.objectStore(MP.IDB_CONFIG.STORE);
-        var requests = [MP.STORAGE_KEYS.ITEMS, MP.STORAGE_KEYS.SETTINGS, MP.STORAGE_KEYS.LOGS,
-          MP.STORAGE_KEYS.STOCK_HISTORY].map(function (key) { return store.get(key); });
-        var markerRequest = store.get(MP.STORAGE_KEYS.IDB_COMMIT);
-        var snapshotRequest = plan.expectedSnapshot && store.get(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT);
-        (snapshotRequest || markerRequest).onsuccess = function () {
-          if (snapshotRequest && !snapshotStillMatches(snapshotRequest,
-              plan.expectedSnapshot.indexed, plan.expectedSnapshot.local)) { tx.abort(); return; }
-          var idbStatus = checkIdbRequests(requests, committedRevision);
-          var localStatus = localWriteStatus(committedRevision);
-          var marker = readCommitMarker(markerRequest.result);
-          var currentRecords = requests.map(function (request, index) {
-            return readStoredValue(request.result, index === 1 ? 'object' : 'array');
-          });
-          var currentFingerprint = idbStatus === 'ok'
-            ? sourceFingerprint(sourceFromRecords(currentRecords)) : null;
-          var localSources = inspectLocalMainSources();
-          var chainStatus = idbStatus === 'unreadable' || localStatus === 'unreadable' ||
-            marker.status === 'invalid' ? 'unreadable' : 'ok';
-          if (chainStatus === 'ok' && marker.status === 'valid') {
-            if (currentFingerprint !== marker.value.fingerprint ||
-                committedCommitId !== marker.value.commitId ||
-                !localMirrorsMatch(marker.value, localSources.state, localSources.split)) chainStatus = 'conflict';
-          } else if (chainStatus === 'ok' && legacySourcesChanged(currentFingerprint, localSources)) {
-            chainStatus = 'conflict';
-          }
-          if (!permitMainWrite(chainStatus, true) ||
-              !permitMainWrite(idbStatus, true) || !permitMainWrite(localStatus, true)) { tx.abort(); return; }
-          try {
-            committedMarker = buildCommitMarker(nextCommitId,
-              marker.status === 'valid' ? marker.value.commitId : null, nextFingerprint,
-              marker.status === 'valid' ? marker.value : null,
-              legacyLocalFingerprint, legacySplitFingerprint);
-            store.put(itemsPayload, MP.STORAGE_KEYS.ITEMS);
-            store.put(logsPayload, MP.STORAGE_KEYS.LOGS);
-            store.put(histPayload, MP.STORAGE_KEYS.STOCK_HISTORY);
-            store.put(settingsPayload, MP.STORAGE_KEYS.SETTINGS);
-            store.put(JSON.stringify(committedMarker), MP.STORAGE_KEYS.IDB_COMMIT);
-          } catch (error) { tx.abort(); }
-        };
-      } catch (error) {
-        if (tx) tx.abort();
-        else finish(false);
-      }
-    }, true);
+        var nextFingerprint = sourceFingerprint(nextSource);
+        var committedMarker;
+        var tx;
+        try {
+          tx = photoTransaction(db, 'readwrite');
+          tx.onabort = function () { finish(false); };
+          tx.oncomplete = function () {
+            st.items = preparedItems;
+            st.logs = plan.logs;
+            st.stockHistory = plan.stockHistory;
+            st.settings = settings;
+            committedRevision = settings.lastSavedAt;
+            memoryRevision = committedRevision;
+            fullRevision = committedRevision;
+            indexedFullRevision = committedRevision;
+
+            committedCommitId = nextCommitId;
+            committedFingerprint = nextFingerprint;
+            rememberIndexedCommit(preparedItems, JSON.parse(JSON.stringify(settings)), plan.logs, plan.stockHistory);
+            announceCommit();
+            st.storageHealth.writeConflict = false;
+            Storage.applyLoadedSettings(settings);
+            lastFullContent = memoryContent();
+            var mirrored = writeReferenceMirror(nextSource, committedMarker, locked);
+            st.storageHealth.lsAvailable = Boolean(mirrored);
+            saveOutcome = mirrored ? 'idb-with-reference' : 'idb-full';
+            if (mirrored) slimRevision = committedRevision;
+            showStorageWriteWarning(mirrored ? '' : '已完整保存至 IndexedDB，本地精简备用副本更新失败。');
+            finish(true);
+          };
+          var store = tx.objectStore(MP.IDB_CONFIG.STORE);
+          var requests = [MP.STORAGE_KEYS.ITEMS, MP.STORAGE_KEYS.SETTINGS, MP.STORAGE_KEYS.LOGS,
+            MP.STORAGE_KEYS.STOCK_HISTORY].map(function (key) { return store.get(key); });
+          var markerRequest = store.get(MP.STORAGE_KEYS.IDB_COMMIT);
+          var snapshotRequest = plan.expectedSnapshot && store.get(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT);
+          (snapshotRequest || markerRequest).onsuccess = function () {
+            if (snapshotRequest && !snapshotStillMatches(snapshotRequest,
+                plan.expectedSnapshot.indexed, plan.expectedSnapshot.local)) { tx.abort(); return; }
+            var idbStatus = checkIdbRequests(requests, committedRevision);
+            var localStatus = localWriteStatus(committedRevision);
+            var marker = readCommitMarker(markerRequest.result);
+            var currentRecords = requests.map(function (request, index) {
+              return readStoredValue(request.result, index === 1 ? 'object' : 'array');
+            });
+            var currentFingerprint = idbStatus === 'ok'
+              ? sourceFingerprint(sourceFromRecords(currentRecords)) : null;
+            var localSources = inspectLocalMainSources();
+            var chainStatus = idbStatus === 'unreadable' || localStatus === 'unreadable' ||
+              marker.status === 'invalid' ? 'unreadable' : 'ok';
+            if (chainStatus === 'ok' && marker.status === 'valid') {
+              if (currentFingerprint !== marker.value.fingerprint ||
+                  committedCommitId !== marker.value.commitId ||
+                  !localMirrorsMatch(marker.value, localSources.state, localSources.split)) chainStatus = 'conflict';
+            } else if (chainStatus === 'ok' && legacySourcesChanged(currentFingerprint, localSources)) {
+              chainStatus = 'conflict';
+            }
+            if (!permitMainWrite(chainStatus, true) ||
+                !permitMainWrite(idbStatus, true) || !permitMainWrite(localStatus, true)) { tx.abort(); return; }
+            try {
+              committedMarker = buildCommitMarker(nextCommitId,
+                marker.status === 'valid' ? marker.value.commitId : null, nextFingerprint,
+                marker.status === 'valid' ? marker.value : null,
+                legacyLocalFingerprint, legacySplitFingerprint);
+              rememberPriorMirror(committedMarker, localSources.state);
+              writePhotos(tx, blobs, preparedItems, currentRecords[0].value || [], function () {
+                store.put(itemsPayload, MP.STORAGE_KEYS.ITEMS);
+                store.put(logsPayload, MP.STORAGE_KEYS.LOGS);
+                store.put(histPayload, MP.STORAGE_KEYS.STOCK_HISTORY);
+                store.put(settingsPayload, MP.STORAGE_KEYS.SETTINGS);
+                store.put(JSON.stringify(committedMarker), MP.STORAGE_KEYS.IDB_COMMIT);
+              });
+            } catch (error) { tx.abort(); }
+          };
+        } catch (error) {
+          if (tx) tx.abort();
+          else finish(false);
+        }
+      }, true);
+    }
   }
 
   Storage.applyBackupData = function (validated, useSmartMerge, onDone) {
@@ -1939,7 +2357,7 @@
     }, function () { if (typeof onDone === 'function') onDone(false, '无法取得跨页面写入锁，请重试。'); });
   };
 
-  function applyBackupData(validated, useSmartMerge, onDone, locked) {
+  async function applyBackupData(validated, useSmartMerge, onDone, locked) {
     var blocked = writeBlockMessage(false);
     if (blocked) {
       if (typeof onDone === 'function') onDone(false, blocked);
@@ -1959,6 +2377,14 @@
       else if (MP.UI && MP.UI.showToast) MP.UI.showToast(errorMessage);
       return;
     }
+    try {
+      var rawBackup = JSON.parse(receipt.raw);
+      await validatePhotos(Array.isArray(rawBackup) ? rawBackup : rawBackup.items);
+      if (receipt.fingerprint !== stableJson(validated)) throw new Error('备份校验结果已改变。');
+    } catch (error) {
+      onDone(false, '备份照片缺失、照片无法解码或校验结果已改变，已取消导入。');
+      return;
+    }
     var st = MP.state;
     var incomingItems = validated.items;
     var incomingLogs = validated.logs;
@@ -1970,7 +2396,9 @@
       return;
     }
     if (useSmartMerge) {
-      commitBackupState(planSmartMerge(validated), onDone || function () {});
+      var plan = planSmartMerge(validated);
+      plan.validateExistingPhotos = true;
+      commitBackupState(plan, onDone, locked);
     } else {
       var beforeSnapshotRevision = memoryRevision;
       // Save automatic pre-restore snapshot before full overwrite so user never loses local data accidentally!
@@ -1992,44 +2420,84 @@
           logs: incomingLogs,
           stockHistory: incomingHist.slice(0, MP.MAX_STOCK_HISTORY),
           settings: settings.settings
-        }, onDone || function () {});
+        }, onDone, locked);
       }, locked);
     }
     });
   }
 
-  function buildBackupObject(date, preserveMemory) {
+  function buildBackupMetadata(date, preserveMemory) {
     if (loading || (preserveMemory ? !trustedMemory : photoReadOnly)) throw new Error('只读预览不能生成完整备份。');
     if (Storage.inspectDataSource('state', valueRecord(MP.state, true)).status !== 'complete') {
       if (!preserveMemory) permitMainWrite('unreadable');
       throw new Error('数据不完整或版本不受支持，不能生成完整备份。');
     }
     var st = MP.state;
-    var settings = Object.assign({}, st.settings);
-    // The last export attempt belongs to this device, not to the portable backup.
+    var settings = Object.assign({}, st.settings, { schemaVersion: MP.BACKUP_SCHEMA_VERSION });
     delete settings.lastJsonExportAt;
+    delete settings.lsSlimMode;
     return {
       app: '喵喵粮仓',
-      version: 4,
-      schemaVersion: MP.SCHEMA_VERSION,
+      version: MP.BACKUP_VERSION,
+      schemaVersion: MP.BACKUP_SCHEMA_VERSION,
       exportedAt: (date || new Date()).toISOString(),
       settings: settings,
-      items: st.items,
-      logs: st.logs,
-      stockHistory: st.stockHistory
+      items: st.items.slice(),
+      logs: st.logs.slice(),
+      stockHistory: st.stockHistory.slice()
     };
   }
 
-  Storage.buildBackupObject = function (date) { return buildBackupObject(date, false); };
+  function backupPhotoRows(backup, getImages) {
+    backup.items = backup.items.map(function (item) {
+      var row = Object.assign({}, item, { images: getImages(item) });
+      delete row.photoIds;
+      delete row.imageData;
+      delete row.image;
+      return row;
+    });
+    return backup;
+  }
 
-  Storage.exportPreservedMemory = function () {
+  async function completeBackup(backup) {
+    // Capture the rows before yielding so an export cannot mix two edits.
+    backup = JSON.parse(JSON.stringify(backup));
+    var photos = new Map();
+    for (var src of new Set(backup.items.flatMap(MP.getItemImages))) {
+      photos.set(src, await validatedPhotoData(src));
+    }
+    return backupPhotoRows(backup, function (item) {
+      return MP.getItemImages(item).map(function (src) { return photos.get(src); });
+    });
+  }
+
+  Storage.buildBackupObject = function (date) {
+    return completeBackup(buildBackupMetadata(date, false));
+  };
+
+  Storage.estimateBackup = function () {
+    var backup = buildBackupMetadata(null, false);
+    var photos = backup.items.flatMap(MP.getItemImages);
+    var imageBytes = photos.reduce(function (total, src) {
+      if (!src.startsWith(MP.PHOTO_REF_PREFIX)) return total + src.length;
+      return total + 4 * Math.ceil(Number(src.split(':')[2]) / 3) + 32;
+    }, 0);
+    var metadata = backupPhotoRows(backup, function () { return []; });
+    return { count: photos.length, photoBytes: imageBytes,
+      backupBytes: new global.Blob([JSON.stringify(metadata, null, 2)]).size + imageBytes };
+  };
+
+  Storage.exportPreservedMemory = async function () {
     if (!sessionProtected || !trustedMemory || loading) return false;
     try {
-      var backup = buildBackupObject(new Date(), true);
+      var backup = await completeBackup(buildBackupMetadata(new Date(), true));
       if (Storage.inspectDataSource('backup', valueRecord(backup, true)).status !== 'complete') return false;
       return Storage.triggerFileDownload('meow-pantry-preserved-' +
         backup.exportedAt.replace(/[:.]/g, '-') + '.json', JSON.stringify(backup, null, 2), 'application/json;charset=utf-8');
-    } catch (error) { return false; }
+    } catch (error) {
+      reportPhotoError('照片缺失或无法解码，已取消导出完整备份。');
+      return false;
+    }
   };
 
   Storage.triggerFileDownload = function (filename, content, mimeType) {
@@ -2060,7 +2528,7 @@
       release();
       if (typeof onAfter === 'function') onAfter(false);
     }
-    verifyMainForWrite(function (safe) {
+    verifyMainForWrite(async function (safe) {
     if (!safe) {
       fail();
       return;
@@ -2070,12 +2538,13 @@
     var localTime = Utils.getNowDateTimeStr(now);
     var name = 'meow-pantry-backup-' + localTime.replace(/[-:]/g, '').replace(' ', '-') +
       String(now.getSeconds()).padStart(2, '0');
+    var exportRevision = memoryRevision;
     try {
       if (st.settings.lastJsonExportAt &&
           Math.floor(Date.parse(st.settings.lastJsonExportAt) / 1000) === Math.floor(now.getTime() / 1000)) {
         name += '-' + global.crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, '0');
       }
-      var backupObj = Storage.buildBackupObject(now);
+      var backupObj = await Storage.buildBackupObject(now);
       backupObj.settings.lastBackupDate = localTime.slice(0, 10);
       backupObj.settings.unsavedChangesCount = 0;
       if (!Storage.triggerFileDownload(name + '.json', JSON.stringify(backupObj, null, 2), 'application/json;charset=utf-8')) {
@@ -2083,15 +2552,21 @@
         return;
       }
     } catch (error) {
+      reportPhotoError('照片缺失或无法解码，已取消导出完整备份。');
       fail();
       return;
     }
 
     // A download request is observable. Saving the file in Safari's system UI is not.
+    if (exportRevision !== memoryRevision) {
+      release();
+      if (typeof onAfter === 'function') onAfter(true);
+      return;
+    }
     st.settings.lastJsonExportAt = now.toISOString();
     st.settings.lastBackupDate = localTime.slice(0, 10);
     st.settings.unsavedChangesCount = 0;
-    saveMain(true, null, false, false, { locked: locked, release: release });
+    saveMain(true, null, false, { locked: locked, release: release });
     if (typeof onAfter === 'function') onAfter(true);
     });
     }, function () { if (typeof onAfter === 'function') onAfter(false); });

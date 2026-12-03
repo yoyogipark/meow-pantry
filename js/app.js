@@ -234,7 +234,9 @@
       });
     });
     document.getElementById('exportPreservedMemoryBtn').addEventListener('click', function () {
-      UI.showToast(Storage.exportPreservedMemory() ? '已发起 JSON 导出，请确认文件已保存' : '未能导出当前完整数据');
+      Storage.exportPreservedMemory().then(function (ok) {
+        UI.showToast(ok ? '已发起 JSON 导出，请确认文件已保存' : '未能导出当前完整数据');
+      });
     });
     document.getElementById('rereadStorageBtn').addEventListener('click', function () {
       if (!Storage.isSessionProtected()) return;
@@ -2910,6 +2912,8 @@
     });
     UI.initModalAccessibility();
     App.bindEvents();
+    Utils.watchPhotoViews();
+    UI.refreshPhotoViews = function () { UI.renderAll(); };
     Storage.loadFromStorage(function () {
       UI.renderAll();
       if (Storage.canMutate() && !st.settings.pantryHistoryHintSeen && st.activeTab === 'pantry') {

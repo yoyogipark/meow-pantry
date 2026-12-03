@@ -484,7 +484,7 @@
     var actionContent = UI.feedButtonContent('记用完');
     var cover = MP.getItemCoverSrc(item);
     var photo = '<button type="button" data-action="preview-img" data-id="' + id + '" aria-label="查看日用品图片" class="detail-card-photo">' +
-      '<img src="' + Utils.escapeHtml(cover) + '" alt="' + Utils.escapeHtml(item.name) + '">' + UI.itemPhotoCountBadge(item) + '</button>';
+      '<img ' + Utils.photoAttributes(cover, item) + ' alt="' + Utils.escapeHtml(item.name) + '">' + UI.itemPhotoCountBadge(item) + '</button>';
     var spec = Utils.formatInventoryItemSpec(item);
     var unitPrice = Utils.formatMoney(item.price, item.currency, group.unit);
     var specPrice = [spec ? spec + '/' + group.unit : '', unitPrice].filter(Boolean).join(' · ');
@@ -676,7 +676,7 @@
       function archiveThumb(item, compact) {
         var photo = MP.getItemCoverSrc(item);
         return '<span class="redeemed-thumb">' +
-          (photo ? '<img src="' + esc(photo) + '" alt="">' : Utils.getCategoryIcon(item.category)) +
+          (photo ? '<img ' + Utils.photoAttributes(photo, item) + ' alt="">' : Utils.getCategoryIcon(item.category)) +
           (compact ? '' : UI.itemPhotoCountBadge(item)) + '</span>';
       }
       function archiveAction(action, item, label, extra) {
@@ -882,7 +882,7 @@
         : '';
       var thumbHtml =
         '<button type="button" data-action="preview-img" data-id="' + Utils.escapeHtml(rep.id) + '" aria-label="查看口粮图片" style="position:relative;width:64px;height:64px;padding:0;border:1px solid var(--border-warm);border-radius:14px;overflow:hidden;background:var(--control-bg);flex-shrink:0;cursor:pointer;">' +
-          '<img src="' + Utils.escapeHtml(coverSrc) + '" alt="' + Utils.escapeHtml(rep.name) + '" style="width:100%;height:100%;object-fit:cover;display:block;">' +
+          '<img ' + Utils.photoAttributes(coverSrc, rep) + ' alt="' + Utils.escapeHtml(rep.name) + '" style="width:100%;height:100%;object-fit:cover;display:block;">' +
           realTag + UI.itemPhotoCountBadge(rep) +
         '</button>';
 
@@ -1002,7 +1002,7 @@
         var daysTone = Utils.formatDays(statusDays).tone;
         var tone = daysTone === 'unknown' ? 'unknown' : ['expired', 'urgent'].includes(daysTone) ? 'danger'
           : daysTone === 'warning' ? 'warning' : 'ok';
-        var thumb = '<img src="' + Utils.escapeHtml(MP.getItemCoverSrc(it)) + '" alt="">';
+        var thumb = '<img ' + Utils.photoAttributes(MP.getItemCoverSrc(it), it) + ' alt="">';
         var remainingPercent = showOpening ? openedRemainingPercentage(it, openDays) : shelfRemainingPercentage(it, expiryDays);
         var percent = remainingPercent === null ? null : 100 - remainingPercent;
         var action = catInfo.group === 'supplies' ? 'consume-one' : 'log-feed';
@@ -1083,7 +1083,7 @@
       var coverSrc = MP.getItemCoverSrc(it);
       var thumbHtml =
         '<button type="button" data-action="preview-img" data-id="' + Utils.escapeHtml(it.id) + '" aria-label="查看口粮图片" class="detail-card-photo">' +
-          '<img src="' + Utils.escapeHtml(coverSrc) + '" alt="' + Utils.escapeHtml(it.name) + '" style="width:100%;height:100%;object-fit:cover;display:block;">' +
+          '<img ' + Utils.photoAttributes(coverSrc, it) + ' alt="' + Utils.escapeHtml(it.name) + '" style="width:100%;height:100%;object-fit:cover;display:block;">' +
           lastFedHtml + UI.itemPhotoCountBadge(it) +
         '</button>';
 

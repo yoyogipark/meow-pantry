@@ -232,7 +232,7 @@ Domain.copySharedMetadataToArchive(fullGallery.items[0], archivePhoto);
 assert.deepEqual(Array.from(archivePhoto.images), sixPhotos);
 assert.notEqual(archivePhoto.images, fullGallery.items[0].images);
 Domain.copySharedMetadataToArchive({ images: [] }, archivePhoto);
-assert.deepEqual(Array.from(archivePhoto.images), []);
+assert.deepEqual(Array.from(archivePhoto.images), sixPhotos);
 assert.equal(archivePhoto.imageData, undefined);
 
 let originalWidth = 2560;

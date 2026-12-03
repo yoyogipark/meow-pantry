@@ -363,7 +363,12 @@
       if (!clean.notes.includes(legacyNote)) clean.notes += (clean.notes ? '；' : '') + legacyNote;
       clean.legacySpecInNotes = true;
     }
-    clean.images = MP.getItemImages(raw);
+    if (Array.isArray(raw.photoIds)) {
+      clean.photoIds = raw.photoIds.slice();
+      delete clean.images;
+    } else {
+      clean.images = MP.getItemImages(raw);
+    }
     delete clean.imageData;
     delete clean.image;
     clean.isSample = Boolean(raw.isSample);
@@ -549,7 +554,11 @@
     else archiveItem.palatability = activeItem.palatability;
     archiveItem.location = activeItem.location;
     archiveItem.batchCode = activeItem.batchCode;
-    archiveItem.images = MP.getItemImages(activeItem);
+    // Existing archives own their photo order independently of later edits.
+    if (!Array.isArray(archiveItem.photoIds) && !Array.isArray(archiveItem.images)) {
+      if (Array.isArray(activeItem.photoIds)) archiveItem.photoIds = activeItem.photoIds.slice();
+      else archiveItem.images = MP.getItemImages(activeItem);
+    }
     delete archiveItem.imageData;
     delete archiveItem.image;
   };

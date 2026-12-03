@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { setup, readDb, boot, keys, newerItem, observeWrites } = require('./photo-protection.cjs');
+const { setup, readDb, boot, keys, newerItem, observeWrites, itemPhotos } = require('./photo-protection.cjs');
 
 const missing = Symbol('missing schema');
 const versions = [missing, 3, 4, 1, 2, 'invalid', null, '', 0, -1, 3.5,
@@ -84,7 +84,7 @@ async function run() {
           const input = kind === 'split' ? records : record(partial);
           const report = inspect(kind, input);
           const expected = mask === 0 && kind === 'split' ? 'absent'
-            : mask === 15 && supported(version) ? 'complete' : 'unsafe';
+            : mask === 15 && (supported(version) || (version === 5 && kind === 'state')) ? 'complete' : 'unsafe';
           assert.equal(report.status, expected, `${kind}, ${String(version)}, ${mask}`);
           assert.equal(json(source), json(full(version)), 'inspection does not rewrite the raw source');
         }
@@ -197,6 +197,8 @@ async function run() {
         const env = await healthy();
         let observer;
         try {
+          const initialized = await boot(env, true);
+          initialized.close();
           const snapshot = json({ ...full(version), savedAt: '2026-12-01 10:00:00' });
           if (source === 'idb') await writeDb(env, [[keys.snapshot, snapshot]]);
           else env.local.set(keys.snapshot, snapshot);
@@ -283,6 +285,8 @@ async function run() {
             let downloads = 0;
             storage.triggerFileDownload = () => { downloads++; return true; };
             const parsed = storage.validateAndParseBackup(json({ version: 4, ...full() }));
+            const [, originalSettings] = await readDb(env.db);
+            const originalLocal = env.local.get(keys.local);
             const broken = full('invalid');
             if (source === 'idb') await writeDb(env, [[keys.settings, json(broken.settings)]]);
             else if (source === 'state') env.local.set(keys.local, json(broken));
@@ -304,9 +308,9 @@ async function run() {
             assert.doesNotThrow(() => window.MeowPantry.UI.renderAll());
             await same(); observer.check();
             observer.close(); observer = null;
-            if (source === 'idb') await writeDb(env, [[keys.settings, json(full().settings)]]);
-            else if (source === 'state') env.local.set(keys.local, json(full()));
-            else env.local.set(keys.settings, json(full().settings));
+            if (source === 'idb') await writeDb(env, [[keys.settings, originalSettings]]);
+            else if (source === 'state') env.local.set(keys.local, originalLocal);
+            else for (const key of storedKeys) env.local.delete(key);
             assert.equal(await new Promise(resolve => storage.saveToStorage(false, resolve)), false);
             const repaired = await unchanged(env);
             observer = observeWrites(env);
@@ -380,7 +384,7 @@ async function run() {
         const env = await healthy();
         try {
           const data = full(version);
-          const photo = 'legacy-photo-reference-preserved-without-guessing-its-format';
+          const photo = 'data:image/jpeg;base64,QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB';
           delete data.items[0].images;
           data.items[0].imageData = photo;
           data.logs = [{ id: 'legacy-record', date: '2026-11-30', category: 'can', amount: '7g', mealSlot: 'dinner' }];
@@ -399,16 +403,16 @@ async function run() {
             try {
               const storage = window.MeowPantry.Storage;
               assert.equal(storage.isPhotoReadOnly(), false);
-              assert.deepEqual(Array.from(window.MeowPantry.state.items[0].images), [photo]);
+              assert.deepEqual(await itemPhotos(window, window.MeowPantry.state.items[0]), [photo]);
               assert.equal(window.MeowPantry.state.logs[0].id, 'legacy-record');
               assert.equal(window.MeowPantry.state.stockHistory[0].id, 'legacy-stock');
               if (restart === 0) {
                 assert.equal(await new Promise(resolve => storage.saveToStorage(false, resolve)), true);
                 saved = await readDb(env.db);
-                assert.equal(JSON.parse(saved[1]).schemaVersion, 4);
-                assert.deepEqual(JSON.parse(saved[0])[0].images, [photo]);
+                assert.equal(JSON.parse(saved[1]).schemaVersion, 5);
+                assert.equal(JSON.parse(saved[0])[0].photoIds.length, 1);
                 const local = JSON.parse(env.local.get(keys.local));
-                assert.deepEqual([local.items, local.settings, local.logs, local.stockHistory], saved.slice(0, 4).map(JSON.parse));
+                assert.deepEqual([local.items, { ...local.settings, lsSlimMode: false }, local.logs, local.stockHistory], saved.slice(0, 4).map(JSON.parse));
               } else assert.deepEqual(await readDb(env.db), saved);
               for (const [key, value] of originalSplit) {
                 if (source === 'split') assert.equal(env.local.get(key), value, 'migration leaves legacy split keys untouched');

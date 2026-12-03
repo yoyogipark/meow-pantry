@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { setup, boot, readDb, keys } = require('./photo-protection.cjs');
+const { setup, boot, readDb, keys, itemPhotos } = require('./photo-protection.cjs');
 
 const originalPhoto = 'data:image/jpeg;base64,QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJC';
 const json = JSON.stringify;
@@ -75,6 +75,7 @@ async function fixture() {
 
   function edit(name) {
     state.items[0].name = name;
+    delete state.items[0].photoIds;
     state.items[0].images = [originalPhoto];
     state.items[0].unit_net_weight_g = 40;
     state.logs = [
@@ -100,9 +101,8 @@ async function matrix() {
         f.edit('矩阵测试');
         const blocked = ['read-abort', 'open-fail'].includes(idb);
         const idbFull = idb === 'ok';
-        const localFull = idbFull && local === 'ok';
-        const slim = idbFull && local === 'quota-full';
-        const outcome = blocked ? 'blocked' : idbFull ? (localFull ? 'dual-full' : 'idb-full') : 'failed';
+        const slim = idbFull && !['quota-both', 'denied'].includes(local);
+        const outcome = blocked ? 'blocked' : idbFull ? (slim ? 'idb-with-reference' : 'idb-full') : 'failed';
         assert.deepEqual(await saved(f.storage), { ok: idbFull, outcome }, idb + '/' + local);
         const status = f.storage.getSaveState();
         assert.equal(status.outcome, outcome);
@@ -110,26 +110,26 @@ async function matrix() {
         assert.equal(status.fullRevision === status.memoryRevision, idbFull);
         assert.equal(status.slimRevision === status.memoryRevision, slim);
         assert.deepEqual(f.localCalls.map(call => call.slim), !idbFull ? [] :
-          local.startsWith('quota') ? [false, true] : [false]);
+          [true]);
         const db = await readDb(f.env.db);
         if (!idbFull) assert.deepEqual(db, f.baseline.db);
         else {
-          assert.equal(parse(db[0])[0].images[0], originalPhoto);
+          assert.equal(parse(db[0])[0].photoIds.length, 1);
           assert.equal(parse(db[1]).lastSavedAt, status.memoryRevision);
           assert.deepEqual(parse(db[2]).map(row => row.id), ['food', 'care']);
           assert.equal(parse(db[3])[0].note, '矩阵测试');
         }
-        if (localFull || slim) {
+        if (slim) {
           const disk = parse(f.env.local.get(keys.local));
           assert.equal(disk.settings.lsSlimMode, slim);
           assert.equal(disk.settings.lastSavedAt, status.memoryRevision);
           assert.equal(typeof disk.commitId, 'string');
           assert.equal(disk.items[0].name, '矩阵测试');
-          assert.equal(disk.items[0].images?.[0], slim ? undefined : originalPhoto);
+          assert.deepEqual(disk.items[0].photoIds, parse(db[0])[0].photoIds);
           assert.deepEqual(disk.logs.map(row => row.id), ['food', 'care']);
           assert.equal(disk.stockHistory[0].note, '矩阵测试');
         } else assert.deepEqual([...f.env.local], f.baseline.local);
-        assert.equal(f.state.items[0].images[0], originalPhoto);
+        assert.equal((await itemPhotos(f.w, f.state.items[0]))[0], originalPhoto);
         assert.equal(f.el('sessionSaveProtection').classList.contains('hidden-view'), idbFull);
         assert.ok(!['local-full', 'slim-only'].includes(outcome),
           'localStorage-only outcomes are never reported as a successful main-data commit');
@@ -182,7 +182,7 @@ async function safetyActions() {
     assert.equal(await new Promise(resolve => f.storage.saveToStorage(true, resolve)), false);
     assert.equal(await new Promise(resolve => f.storage.savePreRestoreSnapshot(resolve)), false);
     assert.equal(await new Promise(resolve => f.storage.restorePreRestoreSnapshot(resolve)), false);
-    const validated = f.storage.validateAndParseBackup(json(f.storage.buildBackupObject()));
+    const validated = f.storage.validateAndParseBackup(json(await f.storage.buildBackupObject()));
     for (const merge of [true, false]) {
       assert.equal(await new Promise(resolve => f.storage.applyBackupData(validated, merge, resolve)), false);
     }
@@ -199,12 +199,12 @@ async function safetyActions() {
     assert.equal(f.storage.isPhotoReadOnly(), true);
     let downloaded;
     f.storage.triggerFileDownload = (_name, contents) => { downloaded = parse(contents); return true; };
-    f.el('exportPreservedMemoryBtn').click();
+    assert.equal(await f.storage.exportPreservedMemory(), true);
     assert.equal(downloaded.items[0].images[0], originalPhoto);
     assert.equal(downloaded.logs.length, 2);
     assert.equal(downloaded.stockHistory[0].id, 'history');
-    const { lastJsonExportAt, ...exportSettings } = f.state.settings;
-    assert.equal(json(downloaded.settings), json(exportSettings));
+    const { lastJsonExportAt, lsSlimMode, ...exportSettings } = f.state.settings;
+    assert.equal(json(downloaded.settings), json({ ...exportSettings, schemaVersion: 4 }));
     assert.equal(json([f.state.items, f.state.logs, f.state.stockHistory, f.state.settings]), before);
     assert.equal(f.storage.isSessionProtected(), true);
     assert.equal(f.storage.getSaveState().memoryRevision, status.memoryRevision);
@@ -215,18 +215,18 @@ async function safetyActions() {
     for (let restart = 0; restart < 2; restart++) {
       const reloaded = await boot(f.env, true);
       assert.equal(reloaded.MeowPantry.Storage.isSessionProtected(), false);
-      assert.equal(reloaded.MeowPantry.state.items[0].images[0], parse(db[0])[0].images[0]);
+      assert.equal(json(reloaded.MeowPantry.state.items[0].photoIds), json(parse(db[0])[0].photoIds));
       const diskState = reloaded.MeowPantry.Storage.getSaveState();
-      assert.equal(diskState.slimRevision, 0);
+      assert.equal(diskState.slimRevision, parse(db[1]).lastSavedAt);
       assert.equal(diskState.fullRevision, parse(db[1]).lastSavedAt);
-      assert.equal(reloaded.MeowPantry.Storage.exportPreservedMemory(), false);
+      assert.equal(await reloaded.MeowPantry.Storage.exportPreservedMemory(), false);
       reloaded.close();
     }
     f.w.confirm = () => true;
     f.el('rereadStorageBtn').click();
     await settle();
     assert.equal(f.storage.isSessionProtected(), true, 'an unreadable reread keeps the full memory');
-    assert.equal(f.state.items[0].images[0], originalPhoto);
+    assert.equal((await itemPhotos(f.w, f.state.items[0]))[0], originalPhoto);
     f.idb('abort');
     assert.equal((await retry(f.storage)).outcome, 'blocked',
       'a failed reread cannot restore write permission from stale in-memory data');
@@ -238,7 +238,7 @@ async function safetyActions() {
     assert.equal(f.storage.isSessionProtected(), false);
     assert.deepEqual(await readDb(f.env.db), db, 'a successful reread does not write memory back automatically');
     const reloaded = await boot(f.env, true);
-    assert.equal(reloaded.MeowPantry.state.items[0].images[0], parse(db[0])[0].images[0]);
+    assert.equal(json(reloaded.MeowPantry.state.items[0].photoIds), json(parse(db[0])[0].photoIds));
     reloaded.close();
 
     f.edit('后续修改');
@@ -282,7 +282,7 @@ async function reorderedAndTransactionalSaves() {
     assert.equal(f.storage.getSaveState().memoryRevision, newer);
     assert.equal(f.storage.isSessionProtected(), true);
     assert.equal(f.state.items[0].name, '最新');
-    assert.equal((await retry(f.storage)).outcome, 'dual-full');
+    assert.equal((await retry(f.storage)).outcome, 'idb-with-reference');
     assert.equal(parse((await readDb(f.env.db))[0])[0].name, '最新');
 
     const current = f.state.items[0];
@@ -317,7 +317,7 @@ async function reorderedAndTransactionalSaves() {
     assert.equal(f.state.items[0].unit, current.unit);
     assert.equal(f.env.local.get(keys.local), previousLocal);
     assert.deepEqual((await readDb(f.env.db)).slice(0, 4), previousDb.slice(0, 4));
-    assert.equal(f.localCalls.filter(call => call.key === keys.local).at(-1).slim, false);
+    assert.equal(f.localCalls.filter(call => call.key === keys.local).at(-1).slim, true);
     assert.match(f.el('toastEl').textContent, /恢复原状/);
   } finally { f.close(); }
   console.log('Reordered saves and complete-only unit correction rollback passed');
@@ -335,7 +335,7 @@ async function forbidLocalOnlyCommit() {
     assert.deepEqual(await readDb(f.env.db), beforeDb);
     assert.deepEqual(f.localCalls, []);
     f.idb('ok');
-    assert.equal((await retry(f.storage)).outcome, 'dual-full');
+    assert.equal((await retry(f.storage)).outcome, 'idb-with-reference');
     const lastComplete = f.env.local.get(keys.local);
     const dbAfterCommit = await readDb(f.env.db);
     f.edit('后续写入失败');
@@ -345,7 +345,7 @@ async function forbidLocalOnlyCommit() {
     assert.equal(f.env.local.get(keys.local), lastComplete);
     assert.deepEqual(await readDb(f.env.db), dbAfterCommit);
     assert.equal(f.state.items[0].name, '后续写入失败');
-    assert.equal(f.state.items[0].images[0], originalPhoto);
+    assert.equal((await itemPhotos(f.w, f.state.items[0]))[0], originalPhoto);
   } finally { f.close(); }
   console.log('Local storage cannot independently commit main data');
 }
@@ -356,7 +356,7 @@ async function crossRestartForkProtection() {
     const beforeDb = await readDb(f.env.db);
     const beforeMarker = await readCommit(f.env.db);
     const localFork = {
-      items: parse(beforeDb[0]).map(item => ({ ...item, name: '来源未知的本地分叉' })),
+      items: parse(beforeDb[0]).map(({ photoIds, ...item }) => ({ ...item, images: [originalPhoto], name: '来源未知的本地分叉' })),
       settings: { ...parse(beforeDb[1]), lastSavedAt: 2000, schemaVersion: 4, lsSlimMode: false },
       logs: parse(beforeDb[2]),
       stockHistory: parse(beforeDb[3])
@@ -382,11 +382,11 @@ async function committedMirrorLag() {
   const f = await fixture();
   try {
     f.edit('首个权威提交');
-    assert.equal((await saved(f.storage)).outcome, 'dual-full');
+    assert.equal((await saved(f.storage)).outcome, 'idb-with-reference');
     const firstMarker = parse(await readCommit(f.env.db));
     const firstLocal = parse(f.env.local.get(keys.local));
     assert.equal(firstLocal.commitId, firstMarker.commitId);
-    assert.equal(firstMarker.mirrorCommitId, firstMarker.commitId);
+    assert.equal(firstMarker.mirrorCommitId, firstMarker.parentCommitId);
 
     f.local('denied');
     f.edit('仅推进 IndexedDB');
@@ -424,82 +424,61 @@ async function sameSessionSlimMirrorWrites() {
   try {
     f.local('quota-full');
     f.edit('第一次精简镜像');
-    assert.deepEqual(await saved(f.storage), { ok: true, outcome: 'idb-full' });
+    assert.deepEqual(await saved(f.storage), { ok: true, outcome: 'idb-with-reference' });
     const firstMarker = parse(await readCommit(f.env.db));
     const firstMirror = parse(f.env.local.get(keys.local));
     assert.equal(firstMirror.settings.lsSlimMode, true);
     assert.equal(firstMirror.items[0].images, undefined);
-    assert.equal(parse((await readDb(f.env.db))[0])[0].images[0], originalPhoto);
+    assert.equal(parse((await readDb(f.env.db))[0])[0].photoIds.length, 1);
     assert.equal(firstMirror.commitId, firstMarker.commitId);
-    assert.equal(firstMarker.mirrorCommitId, firstMarker.commitId);
-    assert.equal(f.state.items[0].images[0], originalPhoto, 'local compaction never mutates current memory');
+    assert.equal(firstMarker.mirrorCommitId, firstMarker.parentCommitId);
+    assert.equal((await itemPhotos(f.w, f.state.items[0]))[0], originalPhoto, 'local compaction never mutates current memory');
 
     f.edit('第二次精简镜像');
-    assert.deepEqual(await saved(f.storage), { ok: true, outcome: 'idb-full' },
+    assert.deepEqual(await saved(f.storage), { ok: true, outcome: 'idb-with-reference' },
       'a recognized slim mirror does not block the next save in the same page');
     const secondMarker = parse(await readCommit(f.env.db));
     const secondMirror = parse(f.env.local.get(keys.local));
     assert.equal(secondMarker.parentCommitId, firstMarker.commitId);
-    assert.equal(secondMarker.mirrorCommitId, secondMarker.commitId);
+    assert.equal(secondMarker.mirrorCommitId, firstMarker.commitId);
     assert.equal(secondMirror.commitId, secondMarker.commitId);
     assert.equal(secondMirror.items[0].name, '第二次精简镜像');
-    assert.equal(f.state.items[0].images[0], originalPhoto);
-    assert.equal(parse((await readDb(f.env.db))[0])[0].images[0], originalPhoto);
+    assert.equal((await itemPhotos(f.w, f.state.items[0]))[0], originalPhoto);
+    assert.equal(parse((await readDb(f.env.db))[0])[0].photoIds.length, 1);
 
     const restarted = await boot(f.env, true);
     try {
       assert.equal(restarted.MeowPantry.Storage.isPhotoReadOnly(), false);
       assert.equal(restarted.MeowPantry.state.items[0].name, '第二次精简镜像');
-      assert.equal(restarted.MeowPantry.state.items[0].images.length, 1);
-      assert.equal(restarted.MeowPantry.state.items[0].images[0], originalPhoto);
+      assert.deepEqual(await itemPhotos(restarted, restarted.MeowPantry.state.items[0]), [originalPhoto]);
     } finally { restarted.close(); }
   } finally { f.close(); }
   console.log('Repeated same-session slim mirrors preserve full IndexedDB data and photos');
 }
 
-async function slimMirrorAnchorFailureProtects() {
+async function referenceMirrorDoesNotNeedSecondTransaction() {
   const f = await fixture();
   try {
-    f.local('quota-full');
-    f.edit('镜像标识未锚定');
+    f.edit('写入引用副本');
     const baseOpen = f.open;
     let writeTransactions = 0;
     f.storage.openIDB = callback => baseOpen(db => callback(db && {
       transaction(name, mode) {
         if (mode === 'readwrite' && ++writeTransactions === 2) {
-          throw new Error('injected mirror-anchor transaction failure');
+          throw new Error('duplicate mirror anchor write');
         }
         return db.transaction(name, mode);
       }
     }));
-    assert.deepEqual(await saved(f.storage), { ok: true, outcome: 'idb-full' });
-    assert.equal(writeTransactions, 2);
-    const committedDb = await readDb(f.env.db);
-    const committedMarker = await readCommit(f.env.db);
-    const localAfterSlim = [...f.env.local];
-    assert.equal(parse(f.env.local.get(keys.local)).settings.lsSlimMode, true);
-    assert.notEqual(parse(f.env.local.get(keys.local)).commitId,
-      parse(committedMarker).mirrorCommitId, 'the slim mirror has no durable anchor');
-
-    f.state.items[0].name = '不可覆盖权威数据';
-    const localCalls = f.localCalls.length;
-    assert.deepEqual(await saved(f.storage), { ok: false, outcome: 'blocked' });
-    assert.equal(f.storage.isSessionProtected(), true);
-    assert.equal(f.localCalls.length, localCalls, 'no second local write is attempted');
-    assert.deepEqual([...f.env.local], localAfterSlim);
-    assert.deepEqual(await readDb(f.env.db), committedDb);
-    assert.equal(await readCommit(f.env.db), committedMarker);
-
+    assert.deepEqual(await saved(f.storage), { ok: true, outcome: 'idb-with-reference' });
+    assert.equal(writeTransactions, 1);
     const restarted = await boot(f.env, true);
     try {
-      assert.equal(restarted.MeowPantry.Storage.isPhotoReadOnly(), true,
-        'restart cannot promote the unanchored slim mirror');
-      assert.deepEqual([...f.env.local], localAfterSlim);
-      assert.deepEqual(await readDb(f.env.db), committedDb);
-      assert.equal(await readCommit(f.env.db), committedMarker);
+      assert.equal(restarted.MeowPantry.Storage.isPhotoReadOnly(), false);
+      assert.deepEqual(await itemPhotos(restarted, restarted.MeowPantry.state.items[0]), [originalPhoto]);
     } finally { restarted.close(); }
   } finally { f.close(); }
-  console.log('An unanchored same-session slim mirror is protected after transaction failure');
+  console.log('The reference mirror is authenticated by the main commit without a second transaction');
 }
 
 async function stalePageWithoutLocks() {
@@ -592,8 +571,8 @@ async function pendingOperations() {
     assert.equal(parse((await readDb(f.env.db))[0])[0].unit, item.unit);
     f.ui.closeItemModal();
 
-    const backup = f.storage.buildBackupObject();
-    backup.items = [{ ...item, id: 'restored', name: '恢复批次' }];
+    const backup = await f.storage.buildBackupObject();
+    backup.items = [{ ...backup.items[0], id: 'restored', name: '恢复批次' }];
     const validated = f.storage.validateAndParseBackup(json(backup));
     assert.equal(validated.canRestore, true);
     let openCalls = 0;
@@ -613,7 +592,7 @@ async function pendingOperations() {
     f.open(restoreOpen);
     assert.equal(await restored, true);
     assert.equal(f.state.items.some(row => row.id === 'restored'), true);
-    assert.equal((await saved(f.storage)).outcome, 'dual-full');
+    assert.equal((await saved(f.storage)).outcome, 'idb-with-reference');
     assert.equal(f.state.storageHealth.writeConflict, false);
   } finally { f.close(); }
   console.log('Delayed unit snapshot and in-flight restore isolate subsequent user actions');
@@ -687,7 +666,7 @@ async function crossPageWrites() {
           assert.equal((await retry(first)).outcome, 'failed');
           assert.deepEqual([...env.local], beforeLocal);
           first.openIDB = callback => callback(env.db);
-          assert.ok(['dual-full', 'idb-full'].includes((await retry(first)).outcome));
+          assert.ok(['idb-with-reference', 'idb-full'].includes((await retry(first)).outcome));
           assert.equal(first.isSessionProtected(), false);
           assert.equal(parse((await readDb(env.db))[0])[0].name, '页面 A');
         }
@@ -704,7 +683,7 @@ async function crossPageWrites() {
       }
       let exported;
       second.triggerFileDownload = (_name, raw) => { exported = parse(raw); return true; };
-      assert.equal(second.exportPreservedMemory(), true);
+      assert.equal(await second.exportPreservedMemory(), true);
       assert.equal(exported.items[0].name, '页面 B');
       assert.ok(exported.items[0].images.length);
       assert.equal(second.isSessionProtected(), true);
@@ -730,7 +709,7 @@ async function externalNotificationAndSnapshot() {
     const snapshot = storage => new Promise(resolve => storage.savePreRestoreSnapshot(resolve));
     b.MeowPantry.state.items[0].name = '旧页未保存';
     a.MeowPantry.state.items[0].name = '新页已保存';
-    assert.equal((await saved(first)).outcome, 'dual-full');
+    assert.equal((await saved(first)).outcome, 'idb-with-reference');
     assert.equal(await snapshot(first), true);
     const disk = await readDb(env.db);
     const local = [...env.local];
@@ -758,7 +737,7 @@ async function run() {
   await crossRestartForkProtection();
   await committedMirrorLag();
   await sameSessionSlimMirrorWrites();
-  await slimMirrorAnchorFailureProtects();
+  await referenceMirrorDoesNotNeedSecondTransaction();
   await stalePageWithoutLocks();
   await failedBusinessActions();
   await pendingOperations();

@@ -206,7 +206,7 @@ async function run() {
         try {
           const storage = window.MeowPantry.Storage;
           assert.equal(storage.isPhotoReadOnly(), false);
-          const backup = storage.validateAndParseBackup(JSON.stringify(storage.buildBackupObject()));
+          const backup = storage.validateAndParseBackup(JSON.stringify(await storage.buildBackupObject()));
           assert.equal(backup.ok, true);
           await writeDb(env, [[key, '{invalid']]);
           const beforeDb = await readDb(env.db);
@@ -335,9 +335,9 @@ async function run() {
       env.local.set(keys.local, JSON.stringify({ items: JSON.parse(rawItems), logs: [], stockHistory: [], settings }));
       await writeDb(env, [[keys.settings, JSON.stringify(settings)],
         [keys.snapshot, JSON.stringify({ items: [], logs: 'corrupt', stockHistory: [] })]]);
+      const window = await boot(env, true);
       const beforeDb = await readDb(env.db);
       const beforeLocal = Array.from(env.local);
-      const window = await boot(env, true);
       try {
         const storage = window.MeowPantry.Storage;
         assert.equal(storage.isPhotoReadOnly(), false);
@@ -463,9 +463,9 @@ async function run() {
       env.local.set(keys.local, JSON.stringify({ items: JSON.parse(rawItems), logs: [], stockHistory: [], settings }));
       await writeDb(env, [[keys.settings, JSON.stringify(settings)],
         [keys.snapshot, JSON.stringify({ items: [], savedAtMs: 2000 })]]);
+      const window = await boot(env, true);
       const beforeDb = await readDb(env.db);
       const beforeLocal = Array.from(env.local);
-      const window = await boot(env, true);
       try {
         const storage = window.MeowPantry.Storage;
         assert.equal(storage.isPhotoReadOnly(), false);
@@ -548,9 +548,9 @@ async function run() {
       const settings = { lastSavedAt: 1000, lsSlimMode: false, pantryHistoryHintSeen: true };
       env.local.set(keys.local, JSON.stringify({ items: JSON.parse(rawItems), logs: [], stockHistory: [], settings }));
       await writeDb(env, [[keys.settings, JSON.stringify(settings)], [keys.snapshot, null]]);
+      const window = await boot(env, true);
       const beforeDb = await readDb(env.db);
       const beforeLocal = Array.from(env.local);
-      const window = await boot(env, true);
       try {
         const storage = window.MeowPantry.Storage;
         assert.equal(storage.isPhotoReadOnly(), false);
@@ -748,9 +748,9 @@ async function run() {
           const snapshot = JSON.stringify({ items: [{ ...newerItem, [alias]: 'broken' }], logs: [], stockHistory: [], settings });
           if (source === 'indexedDB') await writeDb(env, [[keys.snapshot, snapshot]]);
           else env.local.set(keys.snapshot, snapshot);
+          const window = await boot(env, true);
           const beforeDb = await readDb(env.db);
           const beforeLocal = Array.from(env.local);
-          const window = await boot(env, true);
           try {
             const storage = window.MeowPantry.Storage;
             assert.equal(storage.isPhotoReadOnly(), false);
@@ -780,7 +780,7 @@ async function run() {
         try {
           const storage = window.MeowPantry.Storage;
           assert.equal(storage.isPhotoReadOnly(), false);
-          const backup = storage.validateAndParseBackup(JSON.stringify(storage.buildBackupObject()));
+          const backup = storage.validateAndParseBackup(JSON.stringify(await storage.buildBackupObject()));
           assert.equal(backup.ok, true);
           env.local.set(keys.items, rawItems);
           env.local.set(keys.settings, JSON.stringify({ ...settings, schemaVersion: 4 }));
@@ -831,7 +831,7 @@ async function run() {
         ]);
         assert.equal(storage.isPhotoReadOnly(), true);
         db = await new Promise(resolve => storage.openIDB(resolve));
-        assert.deepEqual(Array.from(db.objectStoreNames), ['kv']);
+        assert.deepEqual(Array.from(db.objectStoreNames), ['kv', 'photos']);
         const storedKeys = await new Promise((resolve, reject) => {
           const tx = db.transaction('kv', 'readonly');
           const request = tx.objectStore('kv').getAllKeys();

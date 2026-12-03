@@ -4,7 +4,13 @@
   var MP = global.MeowPantry = global.MeowPantry || {};
 
   MP.APP_VERSION = '3.0.0';
-  MP.SCHEMA_VERSION = 4;
+  MP.SCHEMA_VERSION = 5;
+  MP.BACKUP_VERSION = 4;
+  MP.BACKUP_SCHEMA_VERSION = 4;
+  MP.PHOTO_REF_PREFIX = 'mp-photo:';
+  MP.isPhotoId = function (id) {
+    return typeof id === 'string' && /^[0-9a-z-]+:[1-9][0-9]*$/.test(id);
+  };
   MP.MAX_ITEM_IMAGES = 6;
   MP.FEEDING_DAY_START_HOUR = 3;
   MP.FEED_DUPLICATE_WINDOW_MINUTES = 5;
@@ -24,8 +30,9 @@
 
   MP.IDB_CONFIG = {
     NAME: 'MeowPantryLocalDB',
-    VERSION: 2,
-    STORE: 'kv'
+    VERSION: 3,
+    STORE: 'kv',
+    PHOTOS: 'photos'
   };
 
   MP.MAX_STOCK_HISTORY = 500;
@@ -257,6 +264,7 @@
 
   MP.getItemImages = function (item) {
     if (!item) return [];
+    if (Array.isArray(item.photoIds)) return item.photoIds.map(function (id) { return MP.PHOTO_REF_PREFIX + id; });
     var images = Array.isArray(item.images) ? item.images : [item.imageData || item.image];
     return images.filter(function (src) { return typeof src === 'string' && src.length > 20; });
   };
@@ -264,6 +272,10 @@
   MP.getItemCoverSrc = function (item) {
     var images = MP.getItemImages(item);
     if (images.length) return images[0];
+    return MP.getDefaultCoverSrc(item);
+  };
+
+  MP.getDefaultCoverSrc = function (item) {
     var cat = (item && item.category && MP.CATEGORIES[item.category]) ? item.category : 'dry';
     var covers = MP.COVERS || {};
     return covers[cat] || covers.dry || '';
