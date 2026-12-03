@@ -5482,6 +5482,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .feeding-warning-action { display: flex; justify-content: flex-end; }
 .feeding-warning-action .btn-feed { flex: none; margin: 0; }
 .feeding-expired { margin-top: 12px; border-radius: 10px; background: var(--danger-soft); }
+.feeding-expired[open] { padding-bottom: 12px; }
 .feeding-risk-list:empty + .feeding-expired, #feedingTasks.hidden-view + .feeding-expired { margin-top: 0; }
 .feeding-expired > summary { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 12px; list-style: none; cursor: pointer; }
 .feeding-expired > summary::-webkit-details-marker { display: none; }
@@ -5492,9 +5493,12 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   flex: none; padding: 6px 12px; border-radius: var(--radius-pill); background: var(--accent-soft);
   color: var(--accent-strong); font-size: 13px; font-weight: 700;
 }
+.feeding-expired-action-label--open { display: none; }
+.feeding-expired[open] .feeding-expired-action-label--closed { display: none; }
+.feeding-expired[open] .feeding-expired-action-label--open { display: inline; }
 .feeding-expired-action::after { content: " ›"; }
 .feeding-expired[open] .feeding-expired-action::after { content: " ⌃"; }
-.feeding-expired .feeding-task-list { margin: 0 8px 8px; }
+.feeding-expired .feeding-task-list { margin: 0 12px; }
 
 .feeding-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
 .feeding-section-heading h2, .feeding-section-title { margin: 0; color: var(--text-main); font-size: 16px; font-weight: 700; }
