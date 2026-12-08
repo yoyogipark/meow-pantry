@@ -14,6 +14,14 @@ const CORE_ASSETS = [
   './js/forecast.js?v=420',
   './js/domain.js?v=420',
   './js/storage.js?v=420',
+  './js/authority-budget.js?v=420',
+  './js/authority-budget.js',
+  './js/protocol2-authority.mjs',
+  './js/backup-archive.mjs',
+  './js/protocol2-reader.mjs',
+  './js/protocol2-writer.mjs',
+  './js/business-root.mjs',
+  './js/root-canonical.mjs',
   './js/stats.js?v=420',
   './js/modal.js?v=420',
   './js/ui.js?v=420',
@@ -68,7 +76,7 @@ self.addEventListener('fetch', (event) => {
   const isSameOrigin = reqUrl.origin === self.location.origin;
   const isAppCodeOrDoc =
     event.request.mode === 'navigate' ||
-    (isSameOrigin && /\.(html|js|css|json)$/i.test(reqUrl.pathname)) ||
+    (isSameOrigin && /\.(html|m?js|css|json)$/i.test(reqUrl.pathname)) ||
     (isSameOrigin && reqUrl.pathname.endsWith('/'));
 
   // Network-First for all local HTML/JS/CSS/JSON so GitHub Pages updates take effect immediately without version skew;

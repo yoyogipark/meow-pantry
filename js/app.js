@@ -74,6 +74,405 @@
   var lastActiveDayStr = Utils.getLocalTodayStr();
   var lastExpiryDayStr = Utils.getLocalTodayStr();
   var followToday = true;
+  var releaseAppInitialized = false;
+  var releaseManagedRegistration = false;
+  var releaseWaitingWorker = null;
+  var releaseRegistration = null;
+  var releaseStartupId = null;
+  var releaseScopeUrl = null;
+
+  function releaseIdFromPath() {
+    var match = location.pathname.match(/\/releases\/((?:workspace-|git-[0-9a-f]{40}-)[0-9a-f]{64})(?:\/|\/index\.html)$/);
+    return match ? match[1] : null;
+  }
+
+  function releaseScopeForPath() {
+    var match = location.pathname.match(/^(.*\/)releases\/(?:workspace-|git-[0-9a-f]{40}-)[0-9a-f]{64}(?:\/|\/index\.html)$/);
+    return match ? new URL(match[1], location.origin).href : new URL('./', location.href).href;
+  }
+
+  function setLaunchScreen(visible, title, message, retry) {
+    var panel = document.getElementById('releaseStartupPanel');
+    var appShell = document.querySelector('.app-shell');
+    if (appShell) appShell.style.display = visible ? 'none' : '';
+    panel.hidden = !visible;
+    document.getElementById('releaseStartupTitle').textContent = title;
+    document.getElementById('releaseStartupMessage').textContent = message;
+    document.getElementById('releaseStartupRetry').hidden = !retry;
+  }
+
+  async function boundedText(response) {
+    if (!response.body) throw new Error('发布指针响应没有正文');
+    var reader = response.body.getReader();
+    var chunks = [];
+    var length = 0;
+    try {
+      while (true) {
+        var result = await reader.read();
+        if (result.done) break;
+        length += result.value.byteLength;
+        if (length > 4096) {
+          await reader.cancel();
+          throw new Error('发布指针超过大小限制');
+        }
+        chunks.push(result.value);
+      }
+    } finally { reader.releaseLock(); }
+    var bytes = new Uint8Array(length);
+    var offset = 0;
+    chunks.forEach(function (chunk) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    });
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  }
+
+  async function fetchReleasePointer(scopeUrl, allowMissing) {
+    var pointerUrl = new URL('release-current.json', scopeUrl);
+    var response = await fetch(pointerUrl.href, {
+      cache: 'no-store', redirect: 'error', credentials: 'same-origin'
+    });
+    if (response.status === 404 && allowMissing) return null;
+    if (response.status !== 200 || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '')) {
+      throw new Error('发布指针响应未通过状态或 MIME 检查');
+    }
+    var pointer;
+    try { pointer = JSON.parse(await boundedText(response)); }
+    catch (error) { throw new Error('发布指针格式无效：' + error.message); }
+    var keys = pointer && Object.keys(pointer).sort().join(',');
+    if (!pointer || pointer.formatVersion !== 1 ||
+        !/^(?:workspace-|git-[0-9a-f]{40}-)[0-9a-f]{64}$/.test(pointer.releaseId || '') ||
+        !/^[0-9a-f]{64}$/.test(pointer.manifestSha256 || '') ||
+        pointer.worker !== './install-' + pointer.releaseId + '.js' ||
+        keys !== 'formatVersion,manifestSha256,releaseId,worker') {
+      throw new Error('发布指针身份无效');
+    }
+    return pointer;
+  }
+
+  function messageWorker(worker, type) {
+    return new Promise(function (resolve, reject) {
+      var channel = new MessageChannel();
+      var timeout = window.setTimeout(function () {
+        channel.port1.close();
+        reject(new Error('候选 Worker 未及时响应'));
+      }, 60000);
+      channel.port1.onmessage = function (event) {
+        window.clearTimeout(timeout);
+        channel.port1.close();
+        resolve(event.data);
+      };
+      try { worker.postMessage({ type: type }, [channel.port2]); }
+      catch (error) {
+        window.clearTimeout(timeout);
+        channel.port1.close();
+        reject(error);
+      }
+    });
+  }
+
+  function waitForCandidate(registration, workerUrl) {
+    function current() {
+      if (registration.waiting && registration.waiting.scriptURL === workerUrl) return registration.waiting;
+      if (registration.active && registration.active.scriptURL === workerUrl) return registration.active;
+      return null;
+    }
+    var found = current();
+    if (found) return Promise.resolve(found);
+    var installing = registration.installing;
+    if (!installing || installing.scriptURL !== workerUrl) return Promise.reject(new Error('候选 Worker 未进入安装状态'));
+    return new Promise(function (resolve, reject) {
+      var interval;
+      var timeout = window.setTimeout(function () {
+        window.clearInterval(interval);
+        installing.removeEventListener('statechange', changed);
+        reject(new Error('候选发布包安装超时'));
+      }, 120000);
+      function changed() {
+        var candidate = current();
+        if (candidate) {
+          window.clearTimeout(timeout);
+          window.clearInterval(interval);
+          installing.removeEventListener('statechange', changed);
+          resolve(candidate);
+        } else if (installing.state === 'redundant') {
+          window.clearTimeout(timeout);
+          window.clearInterval(interval);
+          installing.removeEventListener('statechange', changed);
+          reject(new Error('候选发布包安装失败'));
+        }
+      }
+      installing.addEventListener('statechange', changed);
+      interval = window.setInterval(changed, 100);
+      changed();
+    });
+  }
+
+  async function registerReleaseCandidate(pointer, scopeUrl, label) {
+    if (!('serviceWorker' in navigator)) throw new Error('浏览器不支持 Service Worker');
+    releaseManagedRegistration = true;
+    var workerUrl = new URL(pointer.worker, scopeUrl).href;
+    var registration = await navigator.serviceWorker.register(workerUrl, {
+      scope: scopeUrl, updateViaCache: 'none'
+    });
+    releaseRegistration = registration;
+    var candidate = await waitForCandidate(registration, workerUrl);
+    if (candidate === registration.active) return { active: true, worker: candidate };
+    var inspected = await messageWorker(candidate, 'CHECK_RELEASE_PACKAGE');
+    if (inspected.state !== 'complete' || inspected.releaseId !== pointer.releaseId ||
+        inspected.manifestSha256 !== pointer.manifestSha256 || inspected.scope !== scopeUrl) {
+      throw new Error('候选 Worker 未能证明目标完整发布包');
+    }
+    releaseWaitingWorker = candidate;
+    var panel = document.getElementById('releaseUpdatePanel');
+    document.getElementById('releaseUpdateMessage').textContent =
+      (label || '新版本') + ' ' + pointer.releaseId +
+      ' 已完整准备。切换前会再次保存本机数据；未关闭的编辑窗口会阻止切换。';
+    document.getElementById('releaseUpdateApply').disabled = false;
+    document.getElementById('releaseUpdateApply').textContent = '保存并更新';
+    document.getElementById('releaseUpdateLater').textContent =
+      releaseAppInitialized ? '稍后' : '继续使用当前版本';
+    panel.hidden = false;
+    return { active: false, worker: candidate };
+  }
+
+  async function verifyVersionedStartup(retry) {
+    var controller = navigator.serviceWorker && navigator.serviceWorker.controller;
+    var expectedUrl = new URL('install-' + releaseStartupId + '.js', releaseScopeUrl).href;
+    if (!controller || controller.scriptURL !== expectedUrl) {
+      throw new Error('当前页面没有由其发布包绑定的 Worker 控制');
+    }
+    var checked = await messageWorker(controller, 'CHECK_RELEASE_PACKAGE');
+    if (checked.state !== 'complete' || checked.releaseId !== releaseStartupId || checked.scope !== releaseScopeUrl) {
+      if (!retry) checked = await messageWorker(controller, 'RECOVER_RELEASE_PACKAGE');
+    }
+    if (checked.state !== 'complete' || checked.releaseId !== releaseStartupId || checked.scope !== releaseScopeUrl) {
+      throw new Error(checked.reason || '完整发布包核验或恢复失败');
+    }
+    releaseManagedRegistration = true;
+    setLaunchScreen(false, '', '', false);
+    App.init();
+    return true;
+  }
+
+  function showStartupFailure(error) {
+    setLaunchScreen(true, '无法安全启动', '完整发布包未能通过核验。请联网后重新检查；本机业务数据尚未读取或修改。' +
+      (error && error.message ? ' (' + error.message + ')' : ''), true);
+  }
+
+  async function startStableEntry() {
+    releaseScopeUrl = new URL('./', location.href).href;
+    if (typeof fetch !== 'function') {
+      setLaunchScreen(false, '', '', false);
+      App.init();
+      return;
+    }
+    setLaunchScreen(true, '正在检查版本', '正在核验当前发布指针并准备完整包；完成前不会读取本机业务数据。', false);
+    try {
+      var pointer = await fetchReleasePointer(releaseScopeUrl, true);
+      if (!pointer) {
+        setLaunchScreen(false, '', '', false);
+        App.init();
+        return;
+      }
+      releaseManagedRegistration = true;
+      var candidate = await registerReleaseCandidate(pointer, releaseScopeUrl);
+      var selectedWorker = new URL(pointer.worker, releaseScopeUrl).href;
+      var activeWorker = releaseRegistration && releaseRegistration.active;
+      if (candidate.active || activeWorker && activeWorker.scriptURL === selectedWorker) {
+        location.replace(releaseScopeUrl);
+        return;
+      }
+      document.getElementById('releaseStartupPanel').hidden = true;
+      var appShell = document.querySelector('.app-shell');
+      if (appShell) appShell.style.display = 'none';
+      document.getElementById('releaseUpdateMessage').textContent =
+        '候选发布包已完成安装；选择“保存并更新”切换，或稍后继续使用当前版本。';
+    } catch (error) {
+      console.warn('Release bootstrap blocked', error);
+      showStartupFailure(error);
+    }
+  }
+
+  async function checkReleaseUpdates() {
+    if (!releaseStartupId || !releaseScopeUrl || !('serviceWorker' in navigator)) return;
+    await checkReleaseHistory();
+    try {
+      var pointer = await fetchReleasePointer(releaseScopeUrl, true);
+      if (!pointer || pointer.releaseId === releaseStartupId) return;
+      var candidate = await registerReleaseCandidate(pointer, releaseScopeUrl);
+      if (candidate.active) return;
+    } catch (error) {
+      console.warn('Release update check failed', error);
+    }
+  }
+  App.checkReleaseUpdates = checkReleaseUpdates;
+
+  async function checkReleaseHistory() {
+    var panel = document.getElementById('releaseHistoryPanel');
+    var list = document.getElementById('releaseHistoryList');
+    var status = document.getElementById('releaseHistoryStatus');
+    var controller = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (!controller) return;
+    try {
+      var history = await messageWorker(controller, 'LIST_COMPLETE_RELEASES');
+      if (history.state !== 'complete' || history.scope !== releaseScopeUrl ||
+          history.releaseId !== releaseStartupId || !Array.isArray(history.packages) ||
+          !Number.isSafeInteger(history.rejected) || history.rejected < 0) {
+        throw new Error(history.reason || '本机历史包目录无法核验');
+      }
+      list.replaceChildren();
+      var packages = history.packages.filter(function (candidate) {
+        return candidate && candidate.releaseId !== releaseStartupId &&
+          /^(?:workspace-|git-[0-9a-f]{40}-)[0-9a-f]{64}$/.test(candidate.releaseId || '') &&
+          /^[0-9a-f]{64}$/.test(candidate.manifestSha256 || '') &&
+          candidate.indexedDbVersion === MP.IDB_CONFIG.VERSION &&
+          candidate.schemaVersion === MP.SCHEMA_VERSION &&
+          candidate.commitProtocolVersion === 1;
+      });
+      packages.forEach(function (candidate) {
+        var item = document.createElement('li');
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'ios-btn-text';
+        button.textContent = '恢复完整版本 ' + candidate.releaseId.slice(0, 24) + '…';
+        button.addEventListener('click', async function () {
+          button.disabled = true;
+          status.textContent = '正在复验历史完整包；当前页面和数据保持不变。';
+          try {
+            var pointer = {
+              releaseId: candidate.releaseId,
+              manifestSha256: candidate.manifestSha256,
+              worker: './install-' + candidate.releaseId + '.js'
+            };
+            await registerReleaseCandidate(pointer, releaseScopeUrl, '历史版本');
+            status.textContent = '历史版本已完整准备。确认更新前会保存本机数据。';
+          } catch (error) {
+            button.disabled = false;
+            status.textContent = '无法准备此历史版本；当前页面和数据保持不变。' +
+              (error && error.message ? ' (' + error.message + ')' : '');
+          }
+        });
+        item.appendChild(button);
+        list.appendChild(item);
+      });
+      panel.hidden = packages.length === 0 && history.rejected === 0;
+      status.textContent = history.rejected
+        ? history.rejected + ' 个损坏或不兼容的缓存包未列入可恢复版本。'
+        : packages.length ? '' : '没有其他兼容的完整版本。';
+    } catch (error) {
+      panel.hidden = false;
+      panel.open = true;
+      list.replaceChildren();
+      status.textContent = '无法安全核验本机历史版本；不会自动删除任何缓存。' +
+        (error && error.message ? ' (' + error.message + ')' : '');
+      console.warn('Release history check failed', error);
+    }
+  }
+
+  async function applyReleaseUpdate() {
+    var button = document.getElementById('releaseUpdateApply');
+    var message = document.getElementById('releaseUpdateMessage');
+    if (!releaseWaitingWorker) {
+      message.textContent = '没有可验证的候选更新，请稍后重新检查。';
+      return;
+    }
+    if (releaseAppInitialized) {
+      if (document.querySelector('.modal-backdrop:not(.hidden-view)')) {
+        message.textContent = '请先保存或关闭当前编辑窗口，再进行版本切换。编辑内容仍保留在当前页面。';
+        return;
+      }
+      if (!Storage.canMutate() || Storage.isSessionProtected()) {
+        message.textContent = '当前数据处于写入保护状态，暂不切换版本。请先处理页面中的数据保护提示。';
+        return;
+      }
+      button.disabled = true;
+      message.textContent = '正在提交当前本机数据，请勿关闭页面。';
+      var saveResult;
+      try {
+        saveResult = await new Promise(function (resolve) {
+          Storage.saveToStorage(true, function (ok, outcome) { resolve({ ok: ok, outcome: outcome }); },
+            { requireComplete: true });
+        });
+      } catch (error) {
+        saveResult = { ok: false, outcome: error.message };
+      }
+      if (!saveResult.ok) {
+        button.disabled = false;
+        message.textContent = '本机数据保存未能确认完成 (' + saveResult.outcome + ')；页面保持不变，请先处理保存提示。';
+        return;
+      }
+    } else {
+      button.disabled = true;
+    }
+    message.textContent = '正在请求候选 Worker 自然切换。';
+    try {
+      var result = await messageWorker(releaseWaitingWorker, 'ACTIVATE_RELEASE');
+      if (result.state !== 'activating') throw new Error(result.reason || '候选 Worker 拒绝切换');
+      var controller = navigator.serviceWorker.controller;
+      var targetScript = releaseWaitingWorker.scriptURL;
+      await new Promise(function (resolve, reject) {
+        var timeout = window.setTimeout(function () {
+          navigator.serviceWorker.removeEventListener('controllerchange', changed);
+          reject(new Error('切换后页面控制权未确认'));
+        }, 30000);
+        function changed() {
+          var next = navigator.serviceWorker.controller;
+          if (next && next.scriptURL === targetScript) {
+            window.clearTimeout(timeout);
+            navigator.serviceWorker.removeEventListener('controllerchange', changed);
+            resolve();
+          }
+        }
+        navigator.serviceWorker.addEventListener('controllerchange', changed);
+        if (controller && controller.scriptURL === targetScript) changed();
+      });
+      location.replace(releaseScopeUrl);
+    } catch (error) {
+      button.disabled = false;
+      message.textContent = '版本切换未完成；当前页面和数据保持不变。' +
+        (error && error.message ? ' (' + error.message + ')' : '');
+    }
+  }
+
+  function bindReleaseControls() {
+    document.getElementById('releaseStartupRetry').addEventListener('click', function () {
+      if (releaseStartupId) {
+        verifyVersionedStartup(false).catch(showStartupFailure);
+      } else {
+        startStableEntry();
+      }
+    });
+    document.getElementById('releaseUpdateApply').addEventListener('click', applyReleaseUpdate);
+    document.getElementById('releaseUpdateLater').addEventListener('click', function () {
+      var panel = document.getElementById('releaseUpdatePanel');
+      if (!releaseAppInitialized) {
+        panel.hidden = false;
+        document.getElementById('releaseUpdateLater').textContent = '稍后';
+        setLaunchScreen(false, '', '', false);
+        App.init();
+      } else {
+        panel.hidden = true;
+      }
+    });
+  }
+
+  App.start = function () {
+    bindReleaseControls();
+    var match = location.pathname.match(/\/releases\//);
+    releaseStartupId = releaseIdFromPath();
+    if (match && !releaseStartupId) {
+      showStartupFailure(new Error('版本目录路径无效'));
+      return;
+    }
+    releaseScopeUrl = releaseScopeForPath();
+    if (releaseStartupId) {
+      setLaunchScreen(true, '正在核验完整发布包', '核验完成前不会读取本机业务数据。', false);
+      verifyVersionedStartup(false).catch(showStartupFailure);
+      return;
+    }
+    startStableEntry();
+  };
 
   function selectLogDate(date) {
     MP.state.selectedLogDate = date;
@@ -2745,6 +3144,7 @@
     document.getElementById('warnDaysGroup').addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-warn-days]');
       if (!btn) return;
+      if (!Storage.canMutate()) { Storage.notifyWriteBlocked(); return; }
       var days = parseInt(btn.getAttribute('data-warn-days'), 10) || 60;
       st.settings.warnDays = days;
       Storage.saveToStorage(false, function (ok) {
@@ -2756,6 +3156,7 @@
     document.getElementById('defaultCurrencyGroup').addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-def-currency]');
       if (!btn) return;
+      if (!Storage.canMutate()) { Storage.notifyWriteBlocked(); return; }
       var currency = btn.getAttribute('data-def-currency') === 'JPY' ? 'JPY' : 'CNY';
       st.settings.defaultCurrency = currency;
       Storage.saveToStorage(false, function (ok) {
@@ -2763,6 +3164,28 @@
       });
       UI.renderAll();
     });
+
+    function confirmBackupExport(handedOff, token, name) {
+      if (!handedOff) {
+        UI.showToast(typeof token === 'string' && token
+          ? token : '未能发起' + name + '导出，请重试');
+        return;
+      }
+      UI.openConfirm(
+        '请确认备份文件已保存',
+        '应用只能确认文件生成并发起下载，无法获知浏览器是否完成保存。请先在浏览器下载列表中确认；未保存时可选择稍后处理。',
+        '我已确认保存',
+        function () {
+          Storage.confirmBackupExport(token, function (saved, error) {
+            if (saved) {
+              UI.renderSettingsView();
+              UI.showToast('已记录你确认保存' + name);
+            } else UI.showToast(error || '未能记录备份确认，完整备份提醒仍保留');
+          });
+        },
+        {alternativeLabel: '稍后确认'}
+      );
+    }
 
     function exportJsonBackup() {
       var activeFeedInput = document.activeElement.closest('[data-daily-feed]');
@@ -2772,18 +3195,46 @@
           activeFeedInput.blur();
         }
       }
-      Storage.exportJsonBackup(function (handedOff) {
-        if (handedOff) UI.renderSettingsView();
-        UI.showToast(handedOff ? '已发起 JSON 导出，请在浏览器中确认文件已保存' : '未能发起 JSON 导出，请重试');
+      Storage.exportJsonBackup(function (handedOff, token) {
+        confirmBackupExport(handedOff, token, '兼容 JSON 备份');
       });
     }
 
     document.getElementById('exportJsonBtn').addEventListener('click', exportJsonBackup);
     document.getElementById('quickBackupNowBtn').addEventListener('click', exportJsonBackup);
     document.getElementById('settingsBackupNowBtn').addEventListener('click', exportJsonBackup);
+    document.getElementById('settingsZipBackupBtn').addEventListener('click', function () {
+      Storage.exportZipBackup(function (handedOff, token) {
+        confirmBackupExport(handedOff, token, 'ZIP 完整备份');
+      });
+    });
+    document.getElementById('settingsLightBackupBtn').addEventListener('click', function () {
+      Storage.exportLightweightJsonBackup(function (handedOff, token) {
+        confirmBackupExport(handedOff, token, '轻量 JSON 备份');
+      });
+    });
     document.getElementById('dismissBackupBannerBtn').addEventListener('click', function () {
       st.backupBannerDismissedCount = Number(st.settings.unsavedChangesCount) || 0;
       document.getElementById('unbackedBanner').classList.add('hidden-view');
+    });
+    document.getElementById('discardRestoreJobsBtn').addEventListener('click', function () {
+      Storage.getPreparedRestoreJobs().then(function (jobs) {
+        if (!jobs.length) return;
+        UI.openConfirm('清除未确认的恢复暂存？',
+          '将删除 ' + jobs.length + ' 个尚未发布的恢复任务及其暂存文件；当前权威业务数据不会改变。',
+          '清除暂存',
+          function () {
+            Promise.all(jobs.map(function (job) { return Storage.discardRestoreJob(job.jobId); }))
+              .then(function () {
+                UI.renderSettingsView();
+                UI.showToast('已清除未发布的恢复暂存');
+              }).catch(function (error) {
+                UI.showToast('暂存清理失败：' + (error && error.message || '未知错误'));
+              });
+          });
+      }).catch(function (error) {
+        UI.showToast('无法读取恢复任务：' + (error && error.message || '未知错误'));
+      });
     });
 
     document.getElementById('exportCsvBtn').addEventListener('click', function () {
@@ -2797,40 +3248,96 @@
     document.getElementById('openBackupRestoreBtn').addEventListener('click', function () {
       document.getElementById('importJsonInput').click();
     });
+    function showBackupRestoreConfirmation(check, filename) {
+      if (!check.ok || (!check.canRestore && !check.canMerge)) {
+        UI.showToast(check.error || '备份文件校验未通过');
+        return;
+      }
+      var isLightweight = Boolean(check.isLightweight);
+      var confirmation = Storage.captureConfirmation();
+      var message = '校验通过：包含 ' + Utils.formatQuantity(check.items.length, '条') + '批次记录、' +
+        Utils.formatQuantity(check.logs.length, '条') + '每日记录与 ' +
+        Utils.formatQuantity(check.stockHistory.length, '条') + '库存流水。';
+      if (isLightweight) {
+        var omissions = check.omittedContent || {};
+        message += ' 这是轻量备份，照片 ' + (omissions.photos || []).reduce(function (sum, entry) {
+          return sum + entry.count;
+        }, 0) + ' 张、附件 ' + (omissions.attachments || []).length +
+          ' 个未包含；只能智能合并，现有本地照片及附件不会因缺件而删除。';
+      } else if (check.archiveType === 'complete-zip') {
+        message += ' 完整 ZIP 的全部资源哈希已验证，将暂存 ' +
+          Utils.formatQuantity(check.archivePhotoRefs.length, '张照片') +
+          ' 及 ' + Utils.formatQuantity(check.archiveAttachments || 0, '个附件') + '；权威数据尚未改变。';
+      }
+      if (check.missingDeductionTargets) {
+        message += ' 有 ' + Utils.formatQuantity(check.missingDeductionTargets, '条') +
+          '扣减记录在备份中缺少原批次，历史会保留，缺少原批次时无法自动退库。';
+      }
+      if (check.detachedArchives) {
+        message += ' 有 ' + Utils.formatQuantity(check.detachedArchives, '条') + '归档在备份中缺少原批次。';
+      }
+      if (check.missingIdCount) {
+        message += ' 全量导入确认后将为 ' + check.missingIdCount + ' 条旧商品补充唯一 ID。';
+      }
+      message += isLightweight ? ' 继续前请确认本机缺少的附件内容均可从本地复用。' :
+        '请选择导入方式（覆盖或合并前都会保存单一恢复前快照）：';
+      function discardStaging() {
+        if (check.restoreJobId) Storage.discardRestoreJob(check.restoreJobId).catch(function (error) {
+          UI.showToast('未能清除恢复暂存：' + error.message);
+        });
+      }
+      UI.openConfirm(
+        isLightweight ? '导入轻量 JSON 智能合并' : '导入备份恢复：' + filename,
+        message,
+        '确认' + (isLightweight ? '智能合并' : '导入'),
+        function (useSmartMerge) {
+          Storage.applyBackupData(check, isLightweight ? true : useSmartMerge, function (ok, error) {
+            if (!ok) {
+              if (error) UI.openConfirm('无法恢复备份', error, '知道了', function () {});
+              return;
+            }
+            UI.renderAll();
+            UI.switchTab('pantry');
+            UI.showToast(useSmartMerge || isLightweight ? '已智能合并备份数据' :
+              ('已恢复 ' + Utils.formatQuantity(check.items.length, '条') + '记录（需要可点设置页撤回）'));
+          }, confirmation);
+        },
+        isLightweight ? {
+          onCancel: discardStaging,
+          onAlternative: discardStaging,
+          alternativeLabel: '取消'
+        } : {
+          restoreMode: true,
+          onCancel: discardStaging,
+          onAlternative: discardStaging
+        }
+      );
+    }
+
     document.getElementById('importJsonInput').addEventListener('change', function (ev) {
       var file = ev.target.files && ev.target.files[0];
       if (!file) return;
+      if (/\.zip$/i.test(file.name) || file.type === 'application/zip') {
+        Storage.validateAndParseArchive(file).then(function (check) {
+          if (!Storage.canMutate()) { ev.target.value = ''; return; }
+          showBackupRestoreConfirmation(check, file.name);
+          ev.target.value = '';
+        }).catch(function (error) {
+          UI.showToast('ZIP 备份读取失败：' + (error && error.message || '未知错误'));
+          ev.target.value = '';
+        });
+        return;
+      }
+      if (file.size > 64 * 1024 * 1024) {
+        UI.showToast('JSON 文件超过 64 MiB 读取预算；请使用完整 ZIP 备份。');
+        ev.target.value = '';
+        return;
+      }
       var reader = new FileReader();
       reader.onload = function (loadEv) {
         if (!Storage.canMutate()) { ev.target.value = ''; return; }
         var check = Storage.validateAndParseBackup(String(loadEv.target.result || ''));
-        if (!check.ok || !check.canRestore) {
-          UI.showToast(check.error || '备份文件校验未通过');
-          ev.target.value = '';
-          return;
-        }
-        var confirmation = Storage.captureConfirmation();
-        UI.openConfirm(
-          '导入 JSON 备份恢复',
-          '校验通过：包含 ' + Utils.formatQuantity(check.items.length, '条') + '批次记录、' + Utils.formatQuantity(check.logs.length, '条') + '每日记录与 ' + Utils.formatQuantity(check.stockHistory.length, '条') + '库存流水。' +
-          (check.missingDeductionTargets ? ' 有 ' + Utils.formatQuantity(check.missingDeductionTargets, '条') + '扣减记录在备份中缺少原批次，历史会保留，缺少原批次时无法自动退库。' : '') +
-          (check.detachedArchives ? ' 有 ' + Utils.formatQuantity(check.detachedArchives, '条') + '归档在备份中缺少原批次。' : '') +
-          (check.missingIdCount ? ' 全量导入确认后将为 ' + check.missingIdCount + ' 条旧商品补充唯一 ID。' : '') +
-          '请选择导入方式（全量覆盖前会保存保护快照）：',
-          '确认导入',
-          function (useSmartMerge) {
-            Storage.applyBackupData(check, useSmartMerge, function (ok, error) {
-              if (!ok) {
-                if (error) UI.openConfirm('无法恢复备份', error, '知道了', function () {});
-                return;
-              }
-              UI.renderAll();
-              UI.switchTab('pantry');
-              UI.showToast(useSmartMerge ? '已智能合并备份数据' : ('已恢复 ' + Utils.formatQuantity(check.items.length, '条') + '记录（需要可点设置页撤回）'));
-            }, confirmation);
-          },
-          { restoreMode: true }
-        );
+        showBackupRestoreConfirmation(check, file.name);
         ev.target.value = '';
       };
       reader.onerror = function () {
@@ -2924,8 +3431,10 @@
   };
 
   App.registerServiceWorker = function () {
+    if (releaseManagedRegistration) return;
     if (!('serviceWorker' in navigator)) return;
     if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+    if (/\/releases\/(?:workspace-[0-9a-f]{64}|git-[0-9a-f]{40}-[0-9a-f]{64})(?:\/|\/index\.html)$/.test(location.pathname)) return;
 
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
@@ -2971,6 +3480,8 @@
   }
 
   App.init = function () {
+    if (releaseAppInitialized) return;
+    releaseAppInitialized = true;
     var st = MP.state;
     UI.syncStaticBrandIcons();
     UI.renderNursingProjectChoices();
@@ -2988,6 +3499,7 @@
         st.settings.pantryHistoryHintSeen = true;
         Storage.saveToStorage(true);
       }
+      if (releaseStartupId) checkReleaseUpdates();
     });
     App.registerServiceWorker();
     Storage.watchExternalUpdates();
@@ -3004,9 +3516,9 @@
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', App.init);
+      document.addEventListener('DOMContentLoaded', App.start);
     } else {
-      App.init();
+      App.start();
     }
   }
 })(typeof window !== 'undefined' ? window : globalThis);

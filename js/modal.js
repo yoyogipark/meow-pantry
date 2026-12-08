@@ -34,7 +34,6 @@
     var target = preferred && !preferred.disabled ? preferred : focusable[0];
     if (target) global.setTimeout(function () { target.focus(); }, 0);
   };
-
   UI.hideModal = function (modalId) {
     var modal = document.getElementById(modalId);
     if (!modal) return;

@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const installPhotoRuntime = require('./photo-runtime.cjs');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const { IDBFactory, IDBObjectStore } = require('fake-indexeddb');
+const {webcrypto} = require('node:crypto');
 
 const html = fs.readFileSync('index.html', 'utf8');
 const scripts = Array.from(html.matchAll(/<script src="\.\/(js\/[^?]+)/g), ([, file]) => file);
@@ -27,13 +28,19 @@ const slim = {
   settings: { lastSavedAt: 2000, lsSlimMode: true }
 };
 
-async function setup(idbItems = [item], version = 3, settings = {}) {
+async function setup(idbItems = [item], version = 6, settings = {}) {
   const factory = new IDBFactory();
   const db = await new Promise((resolve, reject) => {
     const request = factory.open('MeowPantryLocalDB', version);
     request.onupgradeneeded = () => {
       request.result.createObjectStore('kv');
       if (version >= 3) request.result.createObjectStore('photos');
+      if (version >= 4) {
+        request.result.createObjectStore('attachments', { keyPath: 'id' })
+          .createIndex('byDigest', ['sha256', 'byteSize']);
+        request.result.createObjectStore('restoreJobs', { keyPath: 'jobId' }).createIndex('byState', 'state');
+        request.result.createObjectStore('restoreParts', { keyPath: ['jobId', 'partNo'] });
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -103,6 +110,24 @@ async function boot(env, available, observeSaves = false, beforeLoad) {
   virtualConsole.on('jsdomError', error => console.error(error));
   const { window } = new JSDOM(html, { url: 'https://test.example', runScripts: 'outside-only', virtualConsole });
   installPhotoRuntime(window);
+  window.structuredClone = structuredClone;
+  Object.defineProperty(window.crypto, 'subtle', {value: webcrypto.subtle, configurable: true});
+  window.loadAuthorityModule = () => import('../js/protocol2-authority.mjs');
+  window.loadProtocol2Writer = async () => {
+    const writer = await import('../js/protocol2-writer.mjs');
+    const adapt = publication => ({
+      ...publication,
+      rootEntries: publication.rootEntries.map(([key, bytes]) => [key, new window.Uint8Array(bytes)])
+    });
+    return {
+      ...writer,
+      createProtocol2Publication: (source, marker, raw) =>
+        writer.createProtocol2Publication(structuredClone(source), marker, structuredClone(raw)).then(adapt),
+      createProtocol2Commit: (source, previous, evidence, options) =>
+        writer.createProtocol2Commit(structuredClone(source), structuredClone(previous),
+          structuredClone(evidence), structuredClone(options)).then(adapt)
+    };
+  };
   // Existing storage fault fixtures exercise the branch with a granted Web Lock.
   env.writeLock = env.writeLock || Promise.resolve();
   Object.defineProperty(window.navigator, 'locks', {
@@ -145,12 +170,26 @@ async function boot(env, available, observeSaves = false, beforeLoad) {
   window.scrollTo = () => {};
   let ready;
   const loaded = new Promise(resolve => { ready = resolve; });
+  const storageSource = fs.readFileSync('js/storage.js', 'utf8')
+    .replace("import('./protocol2-authority.mjs')", 'global.loadAuthorityModule()');
   for (const file of scripts) {
+    if (file === 'js/ui-settings.js' && env.scriptOverrides?.['js/storage.js']) {
+      const storage = window.MeowPantry.Storage;
+      if (typeof storage.getStorageUsage !== 'function') {
+        storage.getStorageUsage = async () => ({
+          businessBytesEstimate: 0, photoBytes: 0, attachmentBytes: 0,
+          pendingCleanupBytes: 0, browserUsageEstimate: null, browserQuotaEstimate: null
+        });
+      }
+      if (typeof storage.getPreparedRestoreJobs !== 'function') {
+        storage.getPreparedRestoreJobs = async () => [];
+      }
+    }
     if (file === 'js/app.js') {
       const load = window.MeowPantry.Storage.loadFromStorage;
       window.MeowPantry.Storage.loadFromStorage = (done, options) => {
         if (beforeLoad) beforeLoad(window);
-        load(() => { done(); ready(); }, options);
+        load(() => { if (typeof done === 'function') done(); ready(); }, options);
       };
       if (observeSaves) {
         const save = window.MeowPantry.Storage.saveToStorage;
@@ -161,7 +200,8 @@ async function boot(env, available, observeSaves = false, beforeLoad) {
         };
       }
     }
-    window.eval(fs.readFileSync(file, 'utf8'));
+    window.eval(env.scriptOverrides?.[file] ?? (file === 'js/storage.js'
+      ? storageSource : fs.readFileSync(file, 'utf8')));
   }
   await loaded;
   await new Promise(resolve => setTimeout(resolve, 50));
@@ -820,7 +860,7 @@ async function run() {
         assert.equal(window.MeowPantry.Storage.isPhotoReadOnly(), true);
         assert.deepEqual(Array.from(env.local), beforeLocal);
         const db = await new Promise((resolve, reject) => {
-          const request = env.factory.open('MeowPantryLocalDB', 3);
+          const request = env.factory.open('MeowPantryLocalDB', 6);
           request.onsuccess = () => resolve(request.result);
           request.onerror = () => reject(request.error);
         });
@@ -906,7 +946,7 @@ async function run() {
   }
   {
     const settings = { pantryHistoryHintSeen: true };
-    const env = await setup([item], 3, settings);
+    const env = await setup([item], 6, settings);
     const mirroredItem = { ...item };
     delete mirroredItem.images;
     env.local.set(keys.local, JSON.stringify({
@@ -1313,12 +1353,12 @@ async function run() {
     }
 
     const upgradedDb = await new Promise((resolve, reject) => {
-      const request = env.factory.open('MeowPantryLocalDB', 3);
+      const request = env.factory.open('MeowPantryLocalDB', 6);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
     try {
-      assert.equal(upgradedDb.version, 3);
+      assert.equal(upgradedDb.version, 6);
       assert.deepEqual((await readDb(upgradedDb)).slice(0, 4), before.slice(0, 4),
         'the version gate preserves every legacy record');
     } finally { upgradedDb.close(); }

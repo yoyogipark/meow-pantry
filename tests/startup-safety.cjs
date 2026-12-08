@@ -831,7 +831,7 @@ async function run() {
         ]);
         assert.equal(storage.isPhotoReadOnly(), true);
         db = await new Promise(resolve => storage.openIDB(resolve));
-        assert.deepEqual(Array.from(db.objectStoreNames), ['kv', 'photos']);
+        assert.deepEqual(Array.from(db.objectStoreNames), ['attachments', 'kv', 'photos', 'restoreJobs', 'restoreParts']);
         const storedKeys = await new Promise((resolve, reject) => {
           const tx = db.transaction('kv', 'readonly');
           const request = tx.objectStore('kv').getAllKeys();

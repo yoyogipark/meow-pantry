@@ -30,6 +30,14 @@ async function writeDb(env, entries) {
   });
 }
 
+async function readKey(db, key) {
+  return new Promise((resolve, reject) => {
+    const request = db.transaction('kv', 'readonly').objectStore('kv').get(key);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
 async function healthy() {
   const env = await setup();
   const data = full();
@@ -45,6 +53,21 @@ async function unchanged(env) {
     assert.deepEqual(await readDb(env.db), db);
     assert.deepEqual(Array.from(env.local), local);
   };
+}
+
+async function waitForWritableStorage(storage, label) {
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    const save = storage.getSaveState();
+    if (storage.getDatabaseOpenStatus() === 'ready' && storage.canMutate() &&
+        !storage.isSessionProtected() && !storage.isPhotoReadOnly() &&
+        !save.retrying && !save.protected && save.memoryRevision === save.fullRevision) return;
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  assert.fail('Timed out waiting for writable storage (' + label + '): ' +
+    JSON.stringify({database: storage.getDatabaseOpenStatus(), save: storage.getSaveState(),
+      mutable: storage.canMutate(), protected: storage.isSessionProtected(),
+      photoReadOnly: storage.isPhotoReadOnly()}));
 }
 
 async function blockedEntries(storage) {
@@ -198,24 +221,27 @@ async function run() {
         let observer;
         try {
           const initialized = await boot(env, true);
+          await waitForWritableStorage(initialized.MeowPantry.Storage, 'snapshot fixture initialization');
           initialized.close();
           const snapshot = json({ ...full(version), savedAt: '2026-12-01 10:00:00' });
           if (source === 'idb') await writeDb(env, [[keys.snapshot, snapshot]]);
           else env.local.set(keys.snapshot, snapshot);
           const same = await unchanged(env);
           const storedSnapshot = (await readDb(env.db))[4];
-          observer = observeWrites(env);
           for (let restart = 0; restart < 2; restart++) {
             const window = await boot(env, true);
             try {
               const storage = window.MeowPantry.Storage;
+              await waitForWritableStorage(storage, 'snapshot version ' + version);
+              observer = observeWrites(env);
               assert.equal(storage.isPhotoReadOnly(), false);
               assert.equal(await new Promise(resolve => storage.restorePreRestoreSnapshot(resolve)), false);
               assert.equal(await new Promise(resolve => storage.savePreRestoreSnapshot(resolve)), false);
               await same();
               observer.check();
+              observer.close();
+              observer = null;
               if (restart === 1) {
-                observer.close(); observer = null;
                 assert.equal(await new Promise(resolve => storage.saveToStorage(false, resolve)), true);
                 assert.equal((await readDb(env.db))[4], storedSnapshot);
                 if (source === 'local') assert.equal(env.local.get(keys.snapshot), snapshot);
@@ -231,7 +257,7 @@ async function run() {
     const env = await healthy();
     let observer;
     try {
-      const window = await boot(env, true);
+      let window = await boot(env, true);
       try {
         const storage = window.MeowPantry.Storage;
         const same = await unchanged(env);
@@ -273,24 +299,28 @@ async function run() {
     } finally { if (observer) observer.close(); env.db.close(); }
   });
 
-  await check('post-load schema damage blocks every direct write and requires a complete reread', async () => {
-    for (const source of ['idb', 'state', 'split']) {
+  await check('protocol 2 authority damage blocks every direct write until a complete reread', async () => {
+    const damagedAuthorities = [
+      ['marker', keys.commit, '{'],
+      ['floor', 'mp2/authority-floor', 1],
+      ['migration evidence', 'mp2/migration/p1-evidence', '{}']
+    ];
+    for (const [authorityPart, key, damagedValue] of damagedAuthorities) {
       for (const entry of ['save', 'hint', 'snapshot', 'restore', 'merge', 'replace', 'export']) {
         const env = await healthy();
         let observer;
         try {
-          const window = await boot(env, true);
+          let window = await boot(env, true);
           try {
             const storage = window.MeowPantry.Storage;
+            await waitForWritableStorage(storage, 'schema-damage fixture initialization');
             let downloads = 0;
             storage.triggerFileDownload = () => { downloads++; return true; };
             const parsed = storage.validateAndParseBackup(json({ version: 4, ...full() }));
-            const [, originalSettings] = await readDb(env.db);
-            const originalLocal = env.local.get(keys.local);
-            const broken = full('invalid');
-            if (source === 'idb') await writeDb(env, [[keys.settings, json(broken.settings)]]);
-            else if (source === 'state') env.local.set(keys.local, json(broken));
-            else for (let index = 0; index < 4; index++) env.local.set(storedKeys[index], json(broken[names[index]]));
+            const originalAuthority = await readKey(env.db, key);
+            await writeDb(env, [[key, damagedValue]]);
+            await new Promise(resolve => storage.loadFromStorage(resolve, {retry: true}));
+            assert.equal(storage.isPhotoReadOnly(), true, authorityPart);
             const same = await unchanged(env);
             observer = observeWrites(env);
             const ok = await new Promise(resolve => {
@@ -301,22 +331,28 @@ async function run() {
               if (entry === 'export') storage.exportJsonBackup(resolve);
               if (entry === 'merge' || entry === 'replace') storage.applyBackupData(parsed, entry === 'merge', resolve);
             });
-            assert.equal(ok, false, `${source}, ${entry}`);
+            assert.equal(ok, false, `${authorityPart}, ${entry}`);
             assert.equal(storage.isPhotoReadOnly(), true);
             assert.equal(downloads, 0);
             assert.ok(storage.getPreviewSources(), 'write-time protection also marks the in-memory preview');
             assert.doesNotThrow(() => window.MeowPantry.UI.renderAll());
             await same(); observer.check();
             observer.close(); observer = null;
-            if (source === 'idb') await writeDb(env, [[keys.settings, originalSettings]]);
-            else if (source === 'state') env.local.set(keys.local, originalLocal);
-            else for (const key of storedKeys) env.local.delete(key);
-            assert.equal(await new Promise(resolve => storage.saveToStorage(false, resolve)), false);
+            await writeDb(env, [[key, originalAuthority]]);
             const repaired = await unchanged(env);
             observer = observeWrites(env);
-            await new Promise(resolve => storage.loadFromStorage(resolve, { retry: true }));
-            assert.equal(storage.isPhotoReadOnly(), false);
+            assert.equal(await new Promise(resolve => storage.saveToStorage(false, resolve)), false);
             await repaired(); observer.check();
+            observer.close(); observer = null;
+            window.close();
+            window = await boot(env, true);
+            const recoveredStorage = window.MeowPantry.Storage;
+            await waitForWritableStorage(recoveredStorage, authorityPart + ' recovery');
+            assert.equal(recoveredStorage.isPhotoReadOnly(), false);
+            const restored = await recoveredStorage.buildBackupObject();
+            assert.deepEqual(Array.from(restored.items, item => item.id), [newerItem.id]);
+            assert.deepEqual(JSON.parse(JSON.stringify(restored.logs)), []);
+            assert.deepEqual(JSON.parse(JSON.stringify(restored.stockHistory)), []);
           } finally { window.close(); }
         } finally { if (observer) observer.close(); env.db.close(); }
       }

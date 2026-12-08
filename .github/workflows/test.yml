@@ -55,28 +55,14 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: false
-      - name: Stage release assets
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build and verify Pages artifact
         run: |
-          for directory in css js; do
-            if [[ ! -d "$directory" || -L "$directory" ]]; then
-              echo "::error::Expected regular release directory: $directory"
-              exit 1
-            fi
-          done
-          assets=(
-            index.html sw.js manifest.json icon-192.png icon-512.png
-            css/tokens.css css/styles.css
-            js/covers.js js/constants.js js/utils.js js/forecast.js
-            js/domain.js js/storage.js js/stats.js js/modal.js
-            js/ui.js js/ui-pantry.js js/ui-daily.js js/ui-settings.js js/app.js
-          )
-          for asset in "${assets[@]}"; do
-            if [[ ! -f "$asset" || -L "$asset" ]]; then
-              echo "::error::Expected regular release file: $asset"
-              exit 1
-            fi
-            install -D -m 644 "$asset" "$RUNNER_TEMP/pages-site/$asset"
-          done
+          npm ci --ignore-scripts
+          node scripts/pages-artifact.cjs build "$RUNNER_TEMP/pages-site" --commit "$GITHUB_SHA"
+          node scripts/pages-artifact.cjs verify "$RUNNER_TEMP/pages-site" --commit "$GITHUB_SHA"
       - uses: actions/upload-pages-artifact@v4
         with:
           name: github-pages-${{ github.sha }}-${{ github.run_attempt }}

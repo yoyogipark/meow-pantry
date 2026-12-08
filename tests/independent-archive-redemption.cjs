@@ -15,7 +15,7 @@ const archive = {
 };
 
 async function independent() {
-  const env = await setup([active, archive], 3, settings);
+  const env = await setup([active, archive], 6, settings);
   env.local.clear();
   let w = await boot(env, true);
   try {
@@ -89,7 +89,7 @@ async function independent() {
 
 async function generatedAndMedication() {
   const medication = { ...active, category: 'med', unit: '片' };
-  const env = await setup([medication], 3, settings);
+  const env = await setup([medication], 6, settings);
   env.local.clear();
   const w = await boot(env, true);
   try {

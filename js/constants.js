@@ -30,9 +30,12 @@
 
   MP.IDB_CONFIG = {
     NAME: 'MeowPantryLocalDB',
-    VERSION: 3,
+    VERSION: 6,
     STORE: 'kv',
-    PHOTOS: 'photos'
+    PHOTOS: 'photos',
+    ATTACHMENTS: 'attachments',
+    RESTORE_JOBS: 'restoreJobs',
+    RESTORE_PARTS: 'restoreParts'
   };
 
   // Explicit `group` property cleanly separates ordinary food, supplements, and medicine!

@@ -18,6 +18,8 @@
       pantryHistoryHintSeen: false,
       lastBackupDate: '',
       lastJsonExportAt: '',
+      lastCompleteBackupAt: '',
+      lastLightweightBackupAt: '',
       unsavedChangesCount: 0,
       lastSavedAt: 0
     };

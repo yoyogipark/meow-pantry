@@ -50,7 +50,7 @@ async function edit(w, id, photos, confirm, quantity, fields = {}) {
 }
 
 async function snapshotLifecycle() {
-  const env = await setup([batch('partial', 3), batch('single', 1), batch('empty', 2, { images: [] })], 3, settings);
+  const env = await setup([batch('partial', 3), batch('single', 1), batch('empty', 2, { images: [] })], 6, settings);
   env.local.clear();
   let w = await boot(env, true);
   try {
@@ -114,7 +114,7 @@ async function snapshotLifecycle() {
     assert.match(merge.error, /empty_partial/);
     assert.deepEqual(await readDb(env.db), baseline);
 
-    const dest = await setup([], 3, settings);
+    const dest = await setup([], 6, settings);
     dest.local.clear();
     const imported = await boot(dest, true);
     try {
@@ -143,7 +143,7 @@ async function snapshotLifecycle() {
 }
 
 async function firstArchiveUndo() {
-  const env = await setup([batch('proved', 1), batch('unknown', 1), batch('reopened', 1)], 3, settings);
+  const env = await setup([batch('proved', 1), batch('unknown', 1), batch('reopened', 1)], 6, settings);
   env.local.clear();
   let w = await boot(env, true);
   try {
@@ -198,7 +198,7 @@ async function manualMixedAndDiscard() {
     ] }),
     batch('expired', 1, { expDate: '2024-01-01', brand: '定价归档', name: '过期盒', price: 27 }),
     batch('aborted', 1)
-  ], 3, settings);
+  ], 6, settings);
   env.local.clear();
   const w = await boot(env, true);
   try {
@@ -244,7 +244,7 @@ async function manualMixedAndDiscard() {
 }
 
 async function deleteSelectedArchive() {
-  const env = await setup([batch('delete-target', 1)], 3, settings);
+  const env = await setup([batch('delete-target', 1)], 6, settings);
   env.local.clear();
   const w = await boot(env, true);
   try {
@@ -295,7 +295,7 @@ async function deleteSelectedArchive() {
 async function independentUndo() {
   const env = await setup([batch('single-undo', 1, { audit: { keep: ['原字段'] } }),
     batch('multi-undo', 2), batch('unknown-undo', 1), batch('conflict-undo', 1),
-    batch('medical-undo', 1, { category: 'med', unit: '片', name: '撤销测试药品' })], 3, settings);
+    batch('medical-undo', 1, { category: 'med', unit: '片', name: '撤销测试药品' })], 6, settings);
   env.local.clear();
   let w = await boot(env, true);
   let mp = w.MeowPantry;
@@ -395,7 +395,7 @@ async function independentUndo() {
     assert.deepEqual(plain([mp.state.items, mp.state.stockHistory, mp.state.logs]), beforeBlocked);
     assert.deepEqual(await readDb(env.db), persisted);
     const exported = JSON.stringify(await mp.Storage.buildBackupObject());
-    const dest = await setup([], 3, settings);
+    const dest = await setup([], 6, settings);
     dest.local.clear();
     const imported = await boot(dest, true);
     try {
@@ -409,7 +409,7 @@ async function independentUndo() {
 async function legacyArchiveTotals() {
   const env = await setup([batch('source', 2), batch('older', 0, { consumedCount: 4, lastQuantity: 4 }),
     batch('other', 0, { lastQuantity: 3 }), batch('old-link', 0, { consumedCount: 2, sourceBatchId: 'source' }),
-    batch('old-link-copy', 0, { consumedCount: 2, sourceBatchId: 'source' })], 3, settings);
+    batch('old-link-copy', 0, { consumedCount: 2, sourceBatchId: 'source' })], 6, settings);
   env.local.clear();
   const w = await boot(env, true);
   try {

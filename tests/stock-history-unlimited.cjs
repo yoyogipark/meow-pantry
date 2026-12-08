@@ -4,6 +4,7 @@ const path = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const { IDBFactory } = require('fake-indexeddb');
 const { performance } = require('node:perf_hooks');
+const { webcrypto } = require('node:crypto');
 const installPhotoRuntime = require('./photo-runtime.cjs');
 
 process.env.TZ = 'Asia/Tokyo';
@@ -22,6 +23,24 @@ function boot(indexedDB, localEntries = []) {
     virtualConsole
   });
   installPhotoRuntime(window);
+  window.structuredClone = structuredClone;
+  Object.defineProperty(window.crypto, 'subtle', { value: webcrypto.subtle, configurable: true });
+  window.loadAuthorityModule = () => import('../js/protocol2-authority.mjs');
+  window.loadProtocol2Writer = async () => {
+    const writer = await import('../js/protocol2-writer.mjs');
+    const adapt = publication => ({
+      ...publication,
+      rootEntries: publication.rootEntries.map(([key, bytes]) => [key, new window.Uint8Array(bytes)])
+    });
+    return {
+      ...writer,
+      createProtocol2Publication: (source, marker, raw) =>
+        writer.createProtocol2Publication(structuredClone(source), marker, structuredClone(raw)).then(adapt),
+      createProtocol2Commit: (source, previous, evidence, options) =>
+        writer.createProtocol2Commit(structuredClone(source), structuredClone(previous),
+          structuredClone(evidence), structuredClone(options)).then(adapt)
+    };
+  };
   const WindowDate = window.Date;
   window.Date = class extends WindowDate {
     constructor(...args) { super(...(args.length ? args : [fixtureTime])); }
@@ -43,15 +62,17 @@ function boot(indexedDB, localEntries = []) {
 
   let markReady;
   window.__appReady = new Promise(resolve => { markReady = resolve; });
+  const storageSource = fs.readFileSync(path.join(root, 'js/storage.js'), 'utf8')
+    .replace("import('./protocol2-authority.mjs')", 'global.loadAuthorityModule()');
   for (const file of scripts) {
     if (file === 'js/app.js') {
       const load = window.MeowPantry.Storage.loadFromStorage;
-      window.MeowPantry.Storage.loadFromStorage = (done, options) => load(() => {
-        done();
+      window.MeowPantry.Storage.loadFromStorage = (done, options) => load((...args) => {
+        if (typeof done === 'function') done(...args);
         markReady();
       }, options);
     }
-    window.eval(fs.readFileSync(path.join(root, file), 'utf8'));
+    window.eval(file === 'js/storage.js' ? storageSource : fs.readFileSync(path.join(root, file), 'utf8'));
   }
   return window;
 }
@@ -60,12 +81,58 @@ function save(storage) {
   return new Promise(resolve => storage.saveToStorage(false, (ok, outcome) => resolve({ ok, outcome })));
 }
 
+async function waitForWritableStorage(window, label) {
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    const storage = window.MeowPantry.Storage;
+    if (storage.getDatabaseOpenStatus() === 'ready' && storage.canMutate() &&
+        !storage.isSessionProtected() && !storage.isPhotoReadOnly()) return;
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  assert.fail(`Timed out waiting for writable storage (${label}): ` +
+    JSON.stringify({health: window.MeowPantry.state.storageHealth,
+      save: window.MeowPantry.Storage.getSaveState(),
+      database: window.MeowPantry.Storage.getDatabaseOpenStatus(),
+      mutable: window.MeowPantry.Storage.canMutate()}));
+}
+
+async function waitForCommittedStorage(window, label) {
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    const save = window.MeowPantry.Storage.getSaveState();
+    if (!save.retrying && !save.protected && save.memoryRevision === save.fullRevision) return;
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  assert.fail(`Timed out waiting for committed storage (${label}): ` +
+    JSON.stringify(window.MeowPantry.Storage.getSaveState()));
+}
+
 function readStored(db, key) {
   return new Promise((resolve, reject) => {
     const request = db.transaction('kv', 'readonly').objectStore('kv').get(key);
     request.onsuccess = () => resolve(JSON.parse(request.result));
     request.onerror = () => reject(request.error);
   });
+}
+
+async function readProtocol2History(db, mp, budget) {
+  const authority = await import('../js/protocol2-authority.mjs');
+  const priorBudget = globalThis.MeowAuthorityBudget;
+  globalThis.MeowAuthorityBudget = budget;
+  let result;
+  try {
+    result = await authority.createAuthorityReader(db, {
+      store: mp.IDB_CONFIG.STORE,
+      markerKey: mp.STORAGE_KEYS.IDB_COMMIT,
+      subtle: webcrypto.subtle
+    }).read();
+  } finally {
+    if (priorBudget === undefined) delete globalThis.MeowAuthorityBudget;
+    else globalThis.MeowAuthorityBudget = priorBudget;
+  }
+  assert.equal(result.status, 'complete', 'IndexedDB protocol 2 authority is readable: ' +
+    JSON.stringify({stats: result.stats, error: result.error, message: result.message}));
+  return result.state.stockHistory;
 }
 
 function seededHistory(count) {
@@ -94,7 +161,7 @@ function idsOf(history) {
 async function assertAllCopies(window, expectedIds) {
   const { MeowPantry: mp } = window;
   const db = await new Promise(resolve => mp.Storage.openIDB(resolve));
-  const idbHistory = await readStored(db, mp.STORAGE_KEYS.STOCK_HISTORY);
+  const idbHistory = await readProtocol2History(db, mp, window.MeowAuthorityBudget);
   const mirror = JSON.parse(window.localStorage.getItem(mp.STORAGE_KEYS.LOCAL_STATE));
   const backup = await mp.Storage.buildBackupObject();
   const backupIds = idsOf(backup.stockHistory);
@@ -118,14 +185,19 @@ async function run() {
   let window = boot(indexedDB);
   try {
     await window.__appReady;
-    await new Promise(resolve => setTimeout(resolve, 30));
+    await waitForWritableStorage(window, 'initial opening');
+    await waitForCommittedStorage(window, 'initial opening');
     const mp = window.MeowPantry;
     const { state, Domain, Storage } = mp;
 
     for (const count of [499, 500, 501, 800, 1051]) {
       state.stockHistory = seededHistory(count);
       const beforeIds = idsOf(state.stockHistory);
-      assert.equal((await save(Storage)).ok, true, 'save at ' + count);
+      const saved = await save(Storage);
+      assert.equal(saved.ok, true, 'save at ' + count + ': ' + JSON.stringify({
+        result: saved, health: state.storageHealth, save: Storage.getSaveState(),
+        authority: Storage.getVerifiedAuthority()?.status, mutable: Storage.canMutate()
+      }));
 
       const added = Domain.appendStockHistory({
         action: 'adjust', category: 'dry', note: 'append beyond ' + count
@@ -147,7 +219,8 @@ async function run() {
     window.close();
     window = boot(indexedDB, localEntries);
     await window.__appReady;
-    await new Promise(resolve => setTimeout(resolve, 30));
+    await waitForWritableStorage(window, 'restart');
+    await waitForCommittedStorage(window, 'restart');
     const reloaded = window.MeowPantry;
     assert.equal(reloaded.state.stockHistory.length, 1052);
     assert.deepEqual(idsOf(reloaded.state.stockHistory), lastIds);
@@ -182,7 +255,11 @@ async function run() {
     assert.equal((exported.content.match(/\n/g) || []).length, lastIds.length);
 
     const unlimitedBackup = await reloaded.Storage.buildBackupObject();
-    assert.ok((await applyBackup(reloaded.Storage, unlimitedBackup, false)).ok);
+    const unlimitedRestore = await applyBackup(reloaded.Storage, unlimitedBackup, false);
+    assert.ok(unlimitedRestore.ok, unlimitedRestore.error || 'unlimited backup restore failed: ' +
+      JSON.stringify({save: reloaded.Storage.getSaveState(), health: reloaded.state.storageHealth,
+        authority: reloaded.Storage.getVerifiedAuthority()?.status,
+        mutable: reloaded.Storage.canMutate(), protected: reloaded.Storage.isSessionProtected()}));
     await assertAllCopies(window, lastIds);
     const snapshotKey = reloaded.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT;
     const db = await new Promise(resolve => reloaded.Storage.openIDB(resolve));
@@ -250,9 +327,8 @@ async function run() {
       const saveMs = performance.now() - saveStart;
       assert.ok(result.ok, 'persist benchmark size ' + count + ': ' + result.outcome);
       const idbReadStart = performance.now();
-      const idbRows = await readStored(
-        await new Promise(resolve => reloaded.Storage.openIDB(resolve)),
-        reloaded.STORAGE_KEYS.STOCK_HISTORY);
+      const idbRows = await readProtocol2History(
+        await new Promise(resolve => reloaded.Storage.openIDB(resolve)), reloaded, window.MeowAuthorityBudget);
       const idbReadMs = performance.now() - idbReadStart;
       assert.deepEqual(idsOf(idbRows), expectedIds);
       const readStart = performance.now();
@@ -297,8 +373,8 @@ async function run() {
     const largeSave = await save(reloaded.Storage);
     const largeSaveMs = performance.now() - largeSaveStart;
     assert.ok(largeSave.ok, 'large IndexedDB save: ' + largeSave.outcome);
-    assert.deepEqual(idsOf(await readStored(
-      await new Promise(resolve => reloaded.Storage.openIDB(resolve)), reloaded.STORAGE_KEYS.STOCK_HISTORY)), largeIds);
+    assert.deepEqual(idsOf(await readProtocol2History(
+      await new Promise(resolve => reloaded.Storage.openIDB(resolve)), reloaded, window.MeowAuthorityBudget)), largeIds);
     assert.deepEqual(idsOf(reloaded.state.stockHistory), largeIds, 'large save preserves in-memory history');
     const largeMirror = JSON.parse(window.localStorage.getItem(reloaded.STORAGE_KEYS.LOCAL_STATE));
     assert.ok(largeMirror && Array.isArray(largeMirror.stockHistory), 'quota failure retains a complete reference copy');

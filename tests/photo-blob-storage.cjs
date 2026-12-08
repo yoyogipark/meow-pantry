@@ -33,6 +33,14 @@ const snapshotSave = storage => new Promise(resolve => storage.savePreRestoreSna
 const undo = storage => new Promise(resolve => storage.restorePreRestoreSnapshot(resolve));
 const apply = (storage, data, merge = false) => new Promise(resolve =>
   storage.applyBackupData(storage.validateAndParseBackup(JSON.stringify(data)), merge, (ok, error) => resolve({ ok, error })));
+async function waitFor(check, label) {
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    if (check()) return;
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  assert.ok(check(), `Timed out waiting for ${label}`);
+}
 
 async function run() {
   const active = row('active', { images: [red, blue], imageData: blue });
@@ -51,7 +59,7 @@ async function run() {
   assert.match(blocked.document.getElementById('storageWriteWarning').textContent, /关闭其他旧页面/);
   assert.deepEqual(await readDb(env.db), beforeMigration);
   env.db.close();
-  env.db = await reopen(env, 3);
+  env.db = await reopen(env, 6);
   assert.deepEqual(await readDb(env.db), beforeMigration, 'a late open cannot initialize a blocked page');
   assert.deepEqual(await get(env.db, 'photos'), []);
   blocked.close();
@@ -73,6 +81,9 @@ async function run() {
   env.failReferenceLocal = true;
   const page = await boot(env, true);
   const { Storage: storage, state } = page.MeowPantry;
+  await new Promise(resolve => storage.loadFromStorage(resolve, { retry: true }));
+  await waitFor(() => storage.getVerifiedAuthority()?.status === 'protocol2-ready',
+    'photo migration page protocol 2 authority');
   assert.equal(storage.isPhotoReadOnly(), false);
   assert.equal(storage.getSaveState().outcome, 'idb-full');
   const migrationRows = JSON.parse((await readDb(env.db))[0]);
@@ -104,7 +115,8 @@ async function run() {
   try {
     state.items[0].quantity--;
     state.logs.push({ id: 'feeding', category: 'can', date: '2026-12-03' });
-    assert.deepEqual(await saved(storage), { ok: true, outcome: 'idb-with-reference' });
+    const ordinarySave = await saved(storage);
+    assert.deepEqual(ordinarySave, { ok: true, outcome: 'idb-with-reference' });
     state.settings.profileName = '猫';
     assert.equal((await saved(storage)).ok, true);
     assert.deepEqual(photoCalls, []);
@@ -142,7 +154,7 @@ async function run() {
   assert.deepEqual(Array.from(complete.items.find(item => item.id === 'active').images), [blue, red]);
   assert.doesNotMatch(JSON.stringify(complete), /photoIds|savedAtMs/);
 
-  const blank = await setup(null, 3);
+  const blank = await setup(null, 6);
   blank.local.clear();
   await update(blank.db, 'kv', store => store.clear());
   const blankPage = await boot(blank, true);
@@ -209,7 +221,8 @@ async function run() {
   assert.deepEqual(await new Promise(resolve => storage.rereadAfterConfirmation(resolve)), false);
   const missing = await boot(env, true);
   assert.equal(missing.MeowPantry.Storage.isPhotoReadOnly(), true);
-  assert.match(missing.document.getElementById('storageWriteWarning').textContent, /照片缺失/);
+  assert.equal(missing.MeowPantry.state.storageHealth.authorityReadStatus, 'integrity-error');
+  assert.match(missing.document.getElementById('storageWriteWarning').textContent, /无法确认协议 2 权威数据/);
   await update(env.db, 'photos', store => store.add(preservedBlob, first));
   assert.equal(await new Promise(resolve => storage.rereadAfterConfirmation(resolve)), true);
   missing.close();
@@ -217,7 +230,7 @@ async function run() {
   env.db.close();
   await assert.rejects(reopen(env, 2), { name: 'VersionError' });
 
-  const localOnly = await setup([cleared], 3, settings);
+  const localOnly = await setup([cleared], 6, settings);
   localOnly.local.delete(keys.local);
   localOnly.local.set(keys.snapshot, JSON.stringify(snapshot([row('local-photo', { imageData: red })])));
   await update(localOnly.db, 'kv', store => store.delete(keys.snapshot));
@@ -228,7 +241,7 @@ async function run() {
   assert.deepEqual(Array.from((await localStorage.buildBackupObject()).items[0].images), [red]);
   localPage.close();
   localOnly.db.close();
-  const damagedSnapshot = await setup([cleared], 3, settings);
+  const damagedSnapshot = await setup([cleared], 6, settings);
   damagedSnapshot.local.clear();
   const rawDamagedSnapshot = JSON.stringify(snapshot([row('damaged-snapshot', { image: blue })]));
   damagedSnapshot.local.set(keys.snapshot, rawDamagedSnapshot);
@@ -245,7 +258,7 @@ async function run() {
   isolated.close();
   damagedSnapshot.db.close();
 
-  const racing = await setup([active], 3, settings);
+  const racing = await setup([active], 6, settings);
   racing.local.clear();
   const raced = await boot(racing, true, false, window => {
     let firstLock = true;

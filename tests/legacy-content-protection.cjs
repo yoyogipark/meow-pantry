@@ -12,6 +12,15 @@ const save = s => new Promise(resolve => s.saveToStorage(true, resolve));
 const apply = (s, parsed, merge = false) => new Promise(resolve => s.applyBackupData(parsed, merge, (ok, error) => resolve({ ok, error })));
 const backup = (items, logs = [], stockHistory = []) => ({ version: 4, schemaVersion: 4, settings, items, logs, stockHistory });
 
+async function waitForAuthority(storage, label) {
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    if (storage.getVerifiedAuthority()?.status === 'protocol2-ready') return;
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  throw new Error(`Timed out waiting for protocol 2 authority: ${label}`);
+}
+
 function legacyComparator() {
   const context = vm.createContext({});
   for (const file of ['constants', 'utils', 'domain', 'storage']) {
@@ -30,7 +39,7 @@ function legacyComparator() {
 }
 
 async function oldSplitFork() {
-  const env = await setup(undefined, 3, settings);
+  const env = await setup(undefined, 6, settings);
   env.local.clear(); // Avoid the earlier combined-mirror same-revision guard.
   env.local.set(keys.items, raw([{ ...newerItem, quantity: 7 }]));
   env.local.set(keys.settings, raw({ ...settings, lastSavedAt: 3000 }));
@@ -58,7 +67,7 @@ async function aliases() {
   for (const [images, alias, conflict, expected] of [
     [[a], b, true, [a]], [[a], a.replace('base64,', 'base64,\n'), false, [a]], [[], b, false, []]
   ]) {
-    const env = await setup([row('i', { images, imageData: alias })], 3, settings);
+    const env = await setup([row('i', { images, imageData: alias })], 6, settings);
     env.local.clear();
     const before = await readDb(env.db);
     for (let restart = 0; restart < 2; restart++) {
@@ -83,7 +92,7 @@ async function historicalArchiveConflict() {
     row('empty_active', { sourceBatchId: 'active', quantity: 0, imageData: blue, image: red }),
     row('cleared', { images: [], image: red })
   ];
-  const env = await setup(items, 3, settings);
+  const env = await setup(items, 6, settings);
   env.local.clear();
   env.local.set(keys.local, raw(backup(items)));
   const before = await readDb(env.db);
@@ -105,10 +114,7 @@ async function historicalArchiveConflict() {
   } finally { observation.close(); env.db.close(); }
 }
 
-async function imports() {
-  const env = await setup([row('old')], 3, settings);
-  env.local.clear();
-  const w = await boot(env, true);
+async function importsBody(env, w) {
   const { Storage: s, state, Domain: domain } = w.MeowPantry;
   const before = await readDb(env.db);
   const texts = [
@@ -156,9 +162,12 @@ async function imports() {
     }));
     const incoming = s.validateAndParseBackup(raw(backup([row('stable')], [], overflow)));
     const beforeOverflow = await readDb(env.db);
-    assert.equal((await apply(s, incoming, true)).ok, false);
+    const mergeAttempt = await apply(s, incoming, true);
+    assert.equal(mergeAttempt.ok, false, `merge unexpectedly accepted history count ${count}`);
     assert.deepEqual(await readDb(env.db), beforeOverflow);
-    assert.equal((await apply(s, incoming)).ok, true);
+    const restored = await apply(s, incoming);
+    assert.equal(restored.ok, true,
+      `history count ${count}; merge rejected: ${mergeAttempt.error}; restore: ${restored.error}`);
     assert.deepEqual(Array.from(state.stockHistory, entry => entry.id), overflow.map(entry => entry.id));
     const currentItem = state.items[0];
     assert.equal(domain.recordConsumedUnits(currentItem, 1, '2024-01-01'), 1);
@@ -169,17 +178,34 @@ async function imports() {
     assert.equal(await save(s), true);
     const identical = s.validateAndParseBackup(raw(await s.buildBackupObject()));
     assert.equal((await apply(s, identical, true)).ok, true);
-    const stored = JSON.parse((await readDb(env.db))[3]);
-    assert.deepEqual(stored.map(({ id, itemId, audit }) => ({ id, itemId, audit })),
-      Array.from(state.stockHistory, ({ id, itemId, audit }) => ({ id, itemId, audit })));
+    const expectedHistory = JSON.parse(JSON.stringify(state.stockHistory));
     for (let i = 0; i < 2; i++) {
       const reopened = await boot(env, true);
-      assert.equal(raw(reopened.MeowPantry.state.stockHistory), raw(stored));
-      reopened.close();
+      try {
+        await waitForAuthority(reopened.MeowPantry.Storage, `reopened history count ${count}`);
+        const authority = reopened.MeowPantry.Storage.getVerifiedAuthority();
+        assert.deepEqual(reopened.MeowPantry.state.stockHistory, expectedHistory);
+        assert.deepEqual(authority.data.stockHistory, expectedHistory);
+      } finally {
+        reopened.close();
+      }
     }
+    await new Promise(resolve => s.loadFromStorage(resolve, { retry: true }));
+    await waitForAuthority(s, `current page history count ${count}`);
+    assert.deepEqual(s.getVerifiedAuthority().data.stockHistory, expectedHistory);
   }
-  w.close();
-  env.db.close();
+}
+
+async function imports() {
+  const env = await setup([row('old')], 6, settings);
+  env.local.clear();
+  const w = await boot(env, true);
+  try {
+    await importsBody(env, w);
+  } finally {
+    w.close();
+    env.db.close();
+  }
 }
 
 async function preserveEditedExtensions() {
@@ -188,7 +214,7 @@ async function preserveEditedExtensions() {
     expDate: '2099-01-01', purchasePackaging: { ...packaging, extra: 'keep active' } });
   const archive = row('empty_active', { brand: '原归档', quantity: 0, unit: '罐', sourceBatchId: 'active',
     purchasePackaging: { ...packaging, extra: 'keep archive' } });
-  const env = await setup([active, archive], 3, { ...settings, futureSetting: { keep: true } });
+  const env = await setup([active, archive], 6, { ...settings, futureSetting: { keep: true } });
   env.local.clear();
   const w = await boot(env, true);
   try {

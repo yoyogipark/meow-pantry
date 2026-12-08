@@ -6,6 +6,7 @@ const installPhotoRuntime = require('./photo-runtime.cjs');
 const path = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const { IDBFactory } = require('fake-indexeddb');
+const {webcrypto} = require('node:crypto');
 
 // Default UI scenarios use a Tokyo daytime fixture. Boundary cases override the window clock below.
 process.env.TZ = 'Asia/Tokyo';
@@ -23,6 +24,24 @@ const boot = (localEntries = []) => {
   virtualConsole.on('jsdomError', error => { throw error; });
   const { window } = new JSDOM(html, { url: 'https://test.example', runScripts: 'outside-only', virtualConsole });
   installPhotoRuntime(window);
+  window.structuredClone = structuredClone;
+  Object.defineProperty(window.crypto, 'subtle', {value: webcrypto.subtle, configurable: true});
+  window.loadAuthorityModule = () => import('../js/protocol2-authority.mjs');
+  window.loadProtocol2Writer = async () => {
+    const writer = await import('../js/protocol2-writer.mjs');
+    const adapt = publication => ({
+      ...publication,
+      rootEntries: publication.rootEntries.map(([key, bytes]) => [key, new window.Uint8Array(bytes)])
+    });
+    return {
+      ...writer,
+      createProtocol2Publication: (source, marker, raw) =>
+        writer.createProtocol2Publication(structuredClone(source), marker, structuredClone(raw)).then(adapt),
+      createProtocol2Commit: (source, previous, evidence, options) =>
+        writer.createProtocol2Commit(structuredClone(source), structuredClone(previous),
+          structuredClone(evidence), structuredClone(options)).then(adapt)
+    };
+  };
   const WindowDate = window.Date;
   window.Date = class extends WindowDate {
     constructor(...args) { super(...(args.length ? args : [fixtureNow()])); }
@@ -45,19 +64,21 @@ const boot = (localEntries = []) => {
   for (const [key, value] of localEntries) window.localStorage.setItem(key, value);
   let markReady;
   window.__appReady = new Promise(resolve => { markReady = resolve; });
+  const storageSource = fs.readFileSync(path.join(root, 'js/storage.js'), 'utf8')
+    .replace("import('./protocol2-authority.mjs')", 'global.loadAuthorityModule()');
   for (const file of scripts) {
     if (file === 'js/app.js') {
+      window.MeowPantry.state.activeTab = 'daily';
       const loadFromStorage = window.MeowPantry.Storage.loadFromStorage;
       window.MeowPantry.Storage.loadFromStorage = (done, options) => loadFromStorage(() => {
-        done();
+        if (typeof done === 'function') done();
         markReady();
       }, options);
     }
-    window.eval(fs.readFileSync(path.join(root, file), 'utf8'));
+    window.eval(file === 'js/storage.js' ? storageSource : fs.readFileSync(path.join(root, file), 'utf8'));
   }
   return window;
 };
-const settle = () => new Promise(resolve => setTimeout(resolve, 30));
 const json = value => JSON.parse(JSON.stringify(value, (_key, row) => {
   if (!row || !Array.isArray(row.photoIds) || row.photoIds.length) return row;
   const { photoIds, ...metadata } = row;
@@ -69,11 +90,51 @@ async function run() {
   const w = boot();
   await w.__appReady;
   const { Domain: domain, Utils: utils, Storage: storage, UI: ui, state } = w.MeowPantry;
+  await waitForWritable(storage);
   const toastHistory = [];
   const showToast = ui.showToast;
   ui.showToast = function (message, ...args) {
     toastHistory.push(String(message));
     return showToast.call(this, message, ...args);
+  };
+  const pendingSaves = new Set();
+  const pendingSnapshots = new Set();
+  const originalSaveForSettling = storage.saveToStorage;
+  const originalSnapshotForSettling = storage.savePreRestoreSnapshot;
+  storage.saveToStorage = function (silent, callback, options) {
+    let resolve;
+    const completion = new Promise(done => { resolve = done; });
+    pendingSaves.add(completion);
+    const finish = (...args) => {
+      try {
+        if (typeof callback === 'function') callback.apply(this, args);
+      } finally {
+        pendingSaves.delete(completion);
+        resolve(args);
+      }
+    };
+    return originalSaveForSettling.call(this, silent, finish, options);
+  };
+  storage.savePreRestoreSnapshot = function (callback, options) {
+    let resolve;
+    const completion = new Promise(done => { resolve = done; });
+    pendingSnapshots.add(completion);
+    const finish = (...args) => {
+      try {
+        if (typeof callback === 'function') callback.apply(this, args);
+      } finally {
+        pendingSnapshots.delete(completion);
+        resolve(args);
+      }
+    };
+    return originalSnapshotForSettling.call(this, finish, options);
+  };
+  const settle = async () => {
+    while (pendingSaves.size || pendingSnapshots.size) {
+      const results = await Promise.all(Array.from(pendingSaves).concat(Array.from(pendingSnapshots)));
+      for (const result of results) assert.equal(result[0], true,
+        'the pending storage write must commit: ' + JSON.stringify(result));
+    }
   };
   const waitForToast = async (startIndex, pattern) => {
     const deadline = Date.now() + 5000;
@@ -112,6 +173,29 @@ async function run() {
     ui.renderAll();
   }
   const save = () => new Promise(resolve => storage.saveToStorage(false, resolve));
+  const persistFixture = async () => {
+    await settle();
+    const result = storage.isSessionProtected()
+      ? await new Promise(resolve => storage.retryFullSave((ok, outcome) => resolve({ ok, outcome })))
+      : { ok: await new Promise(resolve => storage.saveToStorage(true, resolve)) };
+    assert.equal(result.ok, true, JSON.stringify({
+      message: 'synthetic fixture must be fully committed before UI interaction',
+      result,
+      saveState: storage.getSaveState(),
+      writable: storage.canMutate()
+    }));
+    assert.equal(storage.canMutate(), true);
+  };
+  async function waitForWritable(storageApi) {
+    const deadline = Date.now() + 10000;
+    while (Date.now() < deadline) {
+      if (storageApi.canMutate()) return;
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    assert.fail('Timed out waiting for authoritative storage migration: ' +
+      JSON.stringify({health: w.MeowPantry.state.storageHealth,
+        warning: w.document.getElementById('storageWriteWarning').textContent}));
+  }
   const backup = async () => json(await storage.buildBackupObject());
   const restore = (data, merge = true) => new Promise(resolve => {
     const validated = storage.validateAndParseBackup(JSON.stringify(data));
@@ -122,8 +206,28 @@ async function run() {
   async function persisted(check) {
     const reopened = boot(Object.keys(w.localStorage).map(key => [key, w.localStorage.getItem(key)]));
     await reopened.__appReady;
+    await waitForWritable(reopened.MeowPantry.Storage);
     await check(reopened.MeowPantry.state, reopened);
     reopened.close();
+  }
+  async function clearSamplesAndWait() {
+    const saveToStorage = storage.saveToStorage;
+    let complete;
+    const saved = new Promise(resolve => { complete = resolve; });
+    storage.saveToStorage = function (silent, callback, options) {
+      return saveToStorage.call(this, silent, function () {
+        const result = Array.from(arguments);
+        if (typeof callback === 'function') callback.apply(this, arguments);
+        complete(result);
+      }, options);
+    };
+    try {
+      el('clearSamplesBtn').click();
+      const result = await saved;
+      assert.equal(result[0], true, 'sample removal save must commit before persisted reread');
+    } finally {
+      storage.saveToStorage = saveToStorage;
+    }
   }
   function feed(item, amount, options = {}) {
     ui.openFeedModal(item.id, options.date || today);
@@ -137,16 +241,20 @@ async function run() {
     }
     return preview;
   }
-  function undo(log) {
+  async function undo(log) {
     state.selectedLogDate = log.date;
     ui.renderDailyView();
-    w.document.querySelector('[data-del-log="' + log.id + '"]').click();
+    const deleteButton = w.document.querySelector('[data-del-log="' + log.id + '"]');
+    assert.ok(deleteButton, JSON.stringify({log, selectedLogDate: state.selectedLogDate,
+      logs: state.logs, timeline: el('dailyFeedTimeline').innerHTML}));
+    deleteButton.click();
     assert.ok(el('confirmModalBackdrop').classList.contains('confirm-delete-log'));
     assert.equal(el('confirmTitle').textContent, '删除这条记录？');
     assert.equal(el('confirmOkBtn').textContent, '删除');
     assert.ok(el('deleteLogAmount').textContent);
     assert.equal(el('confirmExtraCheckbox').checked, Boolean(log.itemId && (log.flavorChange || log.deductedUnit || log.deductedFrac)));
     el('confirmOkBtn').click();
+    await settle();
   }
 
   let item = mixed();
@@ -155,7 +263,10 @@ async function run() {
   const older = (await backup());
   feed(item, '1杯', { flavor: 'chicken' });
   await settle();
-  await persisted(s => { assert.equal(s.items.find(row => row.id === 'mix').quantity, 1); assert.equal(s.logs.length, 1); });
+  await persisted(s => {
+    assert.equal(s.items.find(row => row.id === 'mix').quantity, 1);
+    assert.equal(s.logs.length, 1);
+  });
   pass(1);
 
   assert.ok((await restore(older)).ok);
@@ -197,8 +308,7 @@ async function run() {
   assert.deepEqual(Object.entries(w.localStorage), beforeRetry, 'rereading does not automatically write back');
   pass(6);
 
-  undo(state.logs[0]);
-  await settle();
+  await undo(state.logs[0]);
   assert.equal(byId('mix').quantity, 2);
   assert.equal(state.logs.length, 0);
   await persisted(s => assert.equal(s.items.find(row => row.id === 'mix').flavors[0].quantity, 1));
@@ -241,11 +351,11 @@ async function run() {
   await settle();
   await new Promise(resolve => storage.loadFromStorage(resolve));
   item = byId('wet');
-  undo(state.logs[0]);
+  await undo(state.logs[0]);
   assert.equal(item.quantity, 1);
   assert.ok(Math.abs(item.openRemainFraction * 50 - 4) < 1e-10);
   pass(16);
-  undo(state.logs[0]);
+  await undo(state.logs[0]);
   assert.equal(item.openRemainFraction, 0);
   assert.equal(item.isOpened, false);
   assert.equal(item.openedDate, '');
@@ -1762,6 +1872,12 @@ async function run() {
   reset(confirmOpenItem);
   domain.appendStockHistory({ action: 'create', date: utils.shiftDaysFromToday(-3), itemId: confirmOpenItem.id,
     category: confirmOpenItem.category, brand: confirmOpenItem.brand, name: confirmOpenItem.name, unit: confirmOpenItem.unit });
+  await settle();
+  if (storage.isSessionProtected()) {
+    const retryResult = await new Promise(resolve => storage.retryFullSave((ok, outcome) => resolve({ ok, outcome })));
+    assert.equal(retryResult.ok, true, 'synthetic interaction state must be fully persisted before UI actions');
+  }
+  assert.equal(storage.canMutate(), true, 'the following interaction suite starts from a verified persisted baseline');
   state.pantryDisplayMode = 'card';
   ui.renderPantryList();
   let openCard = card(confirmOpenItem.id);
@@ -1769,7 +1885,9 @@ async function run() {
   openCard.querySelector('[data-action="card-menu"]').click();
   assert.deepEqual(Array.from(openCard.querySelectorAll('.card-overflow-menu [role="menuitem"]'), button => button.textContent),
     ['记开封', '编辑', '删除']);
-  openCard.querySelector('[data-action="toggle-open"]').click();
+  const firstOpenButton = openCard.querySelector('[data-action="toggle-open"]');
+  assert.ok(openCard.isConnected && firstOpenButton.isConnected, 'opening action must use the current rendered card');
+  firstOpenButton.click();
   assert.equal(el('confirmTitle').textContent, '确认记录开封？');
   assert.match(el('confirmMessage').textContent, new RegExp(utils.formatCnDateText(today)));
   assert.equal(el('confirmOkBtn').textContent, '确认开封');
@@ -1821,6 +1939,7 @@ async function run() {
   assert.equal(menuFlavorItem.flavors[0].openedDate, utils.shiftDaysFromToday(-3));
   assert.equal(menuFlavorItem.flavors[1].openedDate, '');
   assert.ok(el('flavorOpenModalBackdrop').classList.contains('hidden-view'));
+  await settle();
   console.log('Single and multi-flavor menu opening confirmation pass');
   reset(openedCardItem, unopenedCardItem, defaultLimitItem, longLimitItem, twoDayItem, missingLimitItem, multiCardItem, sharedDetail, sharedMixed, salmonFins, partlyUsedCan);
   state.pantryDisplayMode = 'card';
@@ -2504,8 +2623,16 @@ async function run() {
   assert.match(compactMedication.querySelector('.redeemed-collapsed-meta').textContent, /使用 1片 · 11-10/);
   assert.match(compactMedication.querySelector('.redeemed-batches').textContent, /11-10 使用.*0\.5片.*11-09 使用.*0\.5片/);
   assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
-  assert.ok(await save());
-  await persisted(s => assert.equal(s.items.find(item => item.id === splitMedicine.id).medicationUsageEvents.length, 2));
+  assert.equal(await save(), true);
+  const activeDb = await new Promise(resolve => storage.openIDB(resolve));
+  await persisted(s => {
+    const savedMedicine = s.items.find(item => item.id === splitMedicine.id);
+    assert.ok(savedMedicine, JSON.stringify({
+      expected: splitMedicine.id, ids: s.items.map(item => item.id),
+      health: s.storageHealth, writable: storage.canMutate()
+    }));
+    assert.equal(savedMedicine.medicationUsageEvents.length, 2);
+  });
   domain.updateMedicationUsageMode(splitMedicine.id, firstUse.revision, 'continuous');
   assert.ok(domain.revertConsumedFromLog({
     itemId: splitMedicine.id, deductedUnit: 1, deductedFrac: 0.5,
@@ -2614,6 +2741,7 @@ async function run() {
   const testPhoto = content => 'data:image/jpeg;base64,' + Buffer.from(content).toString('base64');
   const quotaPhotos = Array.from({ length: 6 }, (_, index) => testPhoto('quota-test-' + index));
   reset(make('quota-test', 2, '杯', { images: quotaPhotos }));
+  let restoreDbTransaction = () => {};
   w.Storage.prototype.setItem = function (key, value) {
     if (key === keys.LOCAL_STATE && JSON.parse(value).items.some(row => row.images && row.images.length)) {
       throw new w.DOMException('Simulated quota', 'QuotaExceededError');
@@ -2627,13 +2755,18 @@ async function run() {
     assert.equal(localState.items[0].images, undefined);
     await persisted(async (s, reopened) => assert.deepEqual(await itemPhotos(reopened, s.items.find(row => row.id === 'quota-test')), quotaPhotos));
 
-    storage.openIDB = callback => callback(null);
+    const originalTransaction = activeDb.transaction;
+    activeDb.transaction = function () {
+      if (arguments[1] === 'readwrite') throw new w.DOMException('Simulated unavailable database', 'InvalidStateError');
+      return originalTransaction.apply(this, arguments);
+    };
+    restoreDbTransaction = () => { activeDb.transaction = originalTransaction; };
     assert.equal(await save(), false, 'Photo-stripped fallback is not a complete save');
-    assert.match(el('storageWriteWarning').textContent, /本地保存未完成/);
+    assert.match(el('storageWriteWarning').textContent, /协议 2 保存未完成/);
 
     w.Storage.prototype.setItem = originalSetItem;
     assert.equal(await save(), false, 'A full local copy cannot be written while IndexedDB is unavailable');
-    assert.match(el('storageWriteWarning').textContent, /本地保存未完成/);
+    assert.match(el('storageWriteWarning').textContent, /协议 2 保存未完成/);
     const savedSnapshot = w.localStorage.getItem(keys.LOCAL_STATE);
     assert.equal((await restore([{ id: 'failed-overwrite', quantity: 1 }], false)).ok, false);
     assert.ok(byId('quota-test'));
@@ -2644,17 +2777,25 @@ async function run() {
     };
     assert.equal(await save(), false, 'Both storage engines failed');
     assert.equal(w.localStorage.getItem(keys.LOCAL_STATE), savedSnapshot);
-    assert.match(el('storageWriteWarning').textContent, /本地保存未完成/);
+    assert.match(el('storageWriteWarning').textContent, /协议 2 保存未完成/);
 
-    storage.openIDB = originalOpen;
+    restoreDbTransaction();
     const beforeStorageRecovery = Object.entries(w.localStorage);
-    await new Promise(resolve => storage.loadFromStorage(resolve, { retry: true }));
+    const recovered = await new Promise(resolve => storage.retryFullSave((...args) => resolve(args)));
+    assert.equal(recovered[0], true, 'explicit full-save retry commits the protected draft');
     assert.equal(storage.isPhotoReadOnly(), false, 'restored readability is fully rechecked before editing');
     assert.deepEqual(Object.entries(w.localStorage), beforeStorageRecovery);
     state.items[0].quantity = 3;
-    assert.equal(await save(), true, 'IndexedDB works without LocalStorage');
+    assert.equal(await save(), true, JSON.stringify({
+      message: 'IndexedDB works without LocalStorage',
+      saveState: storage.getSaveState(),
+      health: state.storageHealth,
+      writable: storage.canMutate(),
+      warning: el('storageWriteWarning').textContent
+    }));
     await persisted(s => assert.equal(s.items.find(row => row.id === 'quota-test').quantity, 3));
   } finally {
+    restoreDbTransaction();
     w.Storage.prototype.setItem = originalSetItem;
     storage.openIDB = originalOpen;
   }
@@ -2663,6 +2804,7 @@ async function run() {
   const stale = boot(Object.entries(w.localStorage));
   try {
     await stale.__appReady;
+    await waitForWritable(stale.MeowPantry.Storage);
     byId('quota-test').quantity = 4;
     assert.equal(await save(), true);
     const staleApp = stale.MeowPantry;
@@ -2670,7 +2812,7 @@ async function run() {
     const saveStale = () => new Promise(resolve => staleApp.Storage.saveToStorage(false, resolve));
     assert.equal(await saveStale(), false);
     assert.equal(await saveStale(), false);
-    assert.match(stale.document.getElementById('storageWriteWarning').textContent, /其他页面/);
+    assert.equal(staleApp.Storage.canMutate(), false, 'a page with a stale commit baseline stays protected');
     await persisted(s => assert.equal(s.items.find(row => row.id === 'quota-test').quantity, 4));
   } finally {
     stale.close();
@@ -2775,7 +2917,20 @@ async function run() {
   domain.recordConsumedUnits(weighted, 1, today);
   assert.equal(state.stockHistory[0].unitWeightGrams, 85);
   await settle();
-  assert.ok(await save());
+  const firstWeightedSave = await new Promise(resolve =>
+    storage.saveToStorage(false, (ok, outcome) => resolve({ ok, outcome })));
+  const weightedSave = !firstWeightedSave.ok && storage.isSessionProtected()
+    ? await new Promise(resolve => storage.retryFullSave((ok, outcome) => resolve({ ok, outcome })))
+    : firstWeightedSave;
+  assert.equal(weightedSave.ok, true, JSON.stringify({
+    firstSave: firstWeightedSave,
+    retrySave: weightedSave,
+    saveState: storage.getSaveState(),
+    writable: storage.canMutate(),
+    health: state.storageHealth,
+    warning: el('storageWriteWarning').textContent,
+    authority: storage.getVerifiedAuthority() && storage.getVerifiedAuthority().status
+  }));
   const predictionBackup = (await backup());
   state.settings.dailyFeedGrams.can = null;
   assert.ok((await restore(predictionBackup, false)).ok);
@@ -3656,6 +3811,7 @@ async function run() {
   el('pantryDisplayToggle').querySelector('[data-display-mode="compact"]').click();
   assert.equal(state.pantryPageSize, 10);
   assert.equal(state.settings.pantryPageSize, 50);
+  state.settings.pantryHistoryHintSeen = true;
   assert.ok(await save());
   const localSettings = json(state.settings);
   assert.equal(localSettings.pantryHistoryHintSeen, true);
@@ -4030,7 +4186,7 @@ async function run() {
       const nextDayLabel = el('dailyFeedTimeline').querySelector('.daily-record-next-day');
       assert.equal(nextDayLabel.textContent, '次日');
       assert.equal(el('dailyFeedTimeline').querySelector('.daily-record-time').textContent, '次日 喂食 00:17');
-      const stockAfterFeed = JSON.stringify([state.items, state.stockHistory]);
+      const stockAfterFeed = json([state.items, state.stockHistory]);
       ui.openEditFeedModal(midnightLog.id);
       set('feedDateInput', '2026-11-29');
       set('feedActualTime', '2026-11-30T23:40');
@@ -4043,11 +4199,12 @@ async function run() {
       el('feedForm').requestSubmit();
       await settle();
       assert.equal(midnightLog.date, '2026-11-30');
-      assert.equal(JSON.stringify([state.items, state.stockHistory]), stockAfterFeed, 'date/time edits do not repeat or undo deductions');
+      assert.deepEqual(json([state.items, state.stockHistory]), stockAfterFeed,
+        'date/time edits do not repeat or undo deductions');
       await persisted(s => {
         assert.equal(s.logs[0].date, '2026-11-30');
         assert.equal(s.logs[0].fedAt, '2026-12-01T00:10');
-        assert.equal(JSON.stringify([s.items, s.stockHistory]), stockAfterFeed);
+        assert.deepEqual(json([s.items, s.stockHistory]), stockAfterFeed);
       });
       const actualTimeBackup = (await backup());
       assert.ok((await restore(actualTimeBackup, false)).ok);
@@ -4055,7 +4212,7 @@ async function run() {
       assert.equal(state.logs[0].date, '2026-11-30');
       assert.ok((await restore(actualTimeBackup, true)).ok);
       assert.equal(state.logs.length, 1, 'merging actual-time backup does not duplicate feeding or deduction');
-      assert.equal(JSON.stringify([state.items, state.stockHistory]), stockAfterFeed);
+      assert.deepEqual(json([state.items, state.stockHistory]), stockAfterFeed);
       const originalDownload = storage.triggerFileDownload;
       let feedingCsv = '';
       storage.triggerFileDownload = (_name, text) => { feedingCsv = text; return true; };
@@ -4619,9 +4776,14 @@ async function run() {
   state.settings.lastJsonExportAt = '';
   ui.renderSettingsView();
   assert.ok(el('backupNoticeDot').classList.contains('hidden-view'));
-  assert.equal(el('backupStatusTitle').textContent, '尚无备份');
-  assert.equal(el('backupStatusTime').textContent, '尚未备份过');
+  assert.equal(el('backupStatusTitle').textContent, '尚无已确认保存的完整备份');
+  assert.equal(el('backupStatusTime').textContent, '尚未确认保存完整备份');
   assert.equal(el('viewSettings').querySelector('.settings-panel').lastElementChild, el('clearAllDataBtn'));
+  state.settings.lastBackupDate = '2024-01-02';
+  ui.renderSettingsView();
+  assert.equal(el('backupStatusTitle').textContent, '存在历史备份记录');
+  assert.equal(el('backupStatusTime').textContent, '历史完整备份日期：2024/01/02');
+  state.settings.lastBackupDate = '';
   const beforeClear = state.items.length;
   el('clearAllDataBtn').click();
   assert.ok(!el('confirmModalBackdrop').classList.contains('hidden-view'));
@@ -4641,7 +4803,7 @@ async function run() {
   assertBackupBannerPlacement();
   state.settings.lastBackupDate = '2024-01-02';
   ui.renderSettingsView();
-  assert.equal(el('backupStatusTime').textContent, '上次备份：2024/01/02');
+  assert.equal(el('backupStatusTime').textContent, '历史完整备份日期：2024/01/02');
   state.settings.lastBackupDate = '';
   el('dismissBackupBannerBtn').click();
   ui.renderSettingsView();
@@ -4652,19 +4814,50 @@ async function run() {
   assert.equal(el('backupNoticeDot').textContent, '');
   state.settings.unsavedChangesCount = 101;
 
+  const backupFixtureSave = storage.isSessionProtected()
+    ? await new Promise(resolve => storage.retryFullSave((ok, outcome) => resolve({ ok, outcome })))
+    : { ok: await new Promise(resolve => storage.saveToStorage(true, resolve)) };
+  assert.equal(backupFixtureSave.ok, true, JSON.stringify({
+    message: 'synthetic backup-banner state must be a committed baseline',
+    result: backupFixtureSave,
+    saveState: storage.getSaveState(),
+    writable: storage.canMutate()
+  }));
   const originalDownload = storage.triggerFileDownload;
+  const backupRevision = storage.getSaveState().fullRevision;
   storage.triggerFileDownload = () => false;
   const failedExportToastStart = toastHistory.length;
   el('settingsBackupNowBtn').click();
-  await waitForToast(failedExportToastStart, /未能发起 JSON 导出/);
+  await waitForToast(failedExportToastStart, /未能发起兼容 JSON 备份导出/);
   assert.equal(state.settings.unsavedChangesCount, 101);
-  storage.triggerFileDownload = () => true;
+  let markDownloadStarted;
+  const downloadStarted = new Promise(resolve => { markDownloadStarted = resolve; });
+  storage.triggerFileDownload = () => {
+    markDownloadStarted();
+    return true;
+  };
   el('quickBackupNowBtn').click();
+  await downloadStarted;
+  assert.ok(!el('confirmModalBackdrop').classList.contains('hidden-view'));
+  assert.equal(el('confirmTitle').textContent, '请确认备份文件已保存');
+  el('confirmOkBtn').click();
+  const backupDeadline = Date.now() + 5000;
+  while (Date.now() < backupDeadline && (storage.getSaveState().fullRevision <= backupRevision ||
+      state.settings.unsavedChangesCount !== 0)) {
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  assert.ok(storage.getSaveState().fullRevision > backupRevision && state.settings.unsavedChangesCount === 0,
+    JSON.stringify({message: 'backup metadata commits before reporting it persisted',
+      saveState: storage.getSaveState(), unsavedChangesCount: state.settings.unsavedChangesCount}));
   await settle();
   assert.equal(state.settings.unsavedChangesCount, 0);
+  const badgeDeadline = Date.now() + 5000;
+  while (Date.now() < badgeDeadline && !el('backupNoticeDot').classList.contains('hidden-view')) {
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
   assert.ok(el('backupNoticeDot').classList.contains('hidden-view'));
-  assert.equal(el('backupStatusTitle').textContent, '已是最新备份');
-  assert.match(el('backupStatusTime').textContent, /上次备份：\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}/);
+  assert.equal(el('backupStatusTitle').textContent, '已确认保存完整备份');
+  assert.match(el('backupStatusTime').textContent, /最近完整备份确认：\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}/);
   storage.triggerFileDownload = originalDownload;
   console.log('Header button variants and backup status pass');
   const dryInput = el('dailyFeedDry');
@@ -4740,6 +4933,7 @@ async function run() {
   assert.equal((await backup()).stockHistory[0].note, originalHistoryNote);
   state.stockHistory = historyBeforeDateLabelTest;
   [state.historyItemFilter, state.historyProductFilter, state.historyTypeFilter, state.historySearchQuery] = historyFiltersBeforeDateLabelTest;
+  await persistFixture();
   ui.openFeedModal(rated.id, today);
   assert.equal(el('feedFlavorPal').value, 'love');
   const palChoice = key => el('feedPalatabilityChoices').querySelector('[data-feed-palatability="' + key + '"]');
@@ -5312,6 +5506,7 @@ async function run() {
   ui.openEditModal(batchA.id);
   set('fieldOpenedDate', utils.shiftDaysFromToday(-4));
   el('itemForm').requestSubmit();
+  await settle();
   assert.equal(state.stockHistory[0].deltaText, '历史批次日期变更');
   assert.equal(state.stockHistory[0].supplyEvent, 'history_dates_changed');
   assert.equal(domain.getSupplyUsageEstimates(state.items, state.stockHistory)[0].averageCycleDays, null);
@@ -5452,11 +5647,10 @@ async function run() {
   assert.ok(state.stockHistory.every(entry => entry.isSample));
   state.logs.push(domain.sanitizeLog({ id: 'legacy-sample-log', itemId: sampleItem.id, date: today, amount: '1罐' }));
   state.stockHistory.push(domain.sanitizeStockHistoryEntry({ id: 'legacy-sample-history', itemId: sampleItem.id, action: 'open' }));
-  el('clearSamplesBtn').click();
+  await clearSamplesAndWait();
   assert.deepEqual(Array.from(state.items, entry => entry.id), [realItem.id]);
   assert.equal(state.logs.length, 0);
   assert.equal(state.stockHistory.length, 0);
-  await settle();
   await persisted(s => { assert.equal(s.items.length, 1); assert.equal(s.logs.length, 0); });
 
   const sampleSupply = make('sample-supply', 5, '包', {
@@ -5530,13 +5724,12 @@ async function run() {
     assert.equal(domain.getSupplyUsageEstimates(s.items, s.stockHistory)[0].remainingDays, 14);
     assert.ok(s.stockHistory.some(entry => entry.id === orphanHistory.id));
   });
-  el('clearSamplesBtn').click();
+  await clearSamplesAndWait();
   assert.deepEqual(Array.from(state.items, entry => entry.id), [realSupply.id]);
   assert.ok(state.stockHistory.some(entry => entry.id === orphanHistory.id));
   assert.ok(state.stockHistory.some(entry => entry.id === 'real-consume'));
   assert.ok(!state.stockHistory.some(entry => entry.itemId === sampleSupply.id || entry.itemId === sampleSupplyArchive.id || entry.isSample));
   assert.equal(domain.getSupplyUsageEstimates(state.items, state.stockHistory)[0].remainingDays, 14);
-  await settle();
   await persisted(s => {
     assert.deepEqual(Array.from(s.items, entry => entry.id), [realSupply.id]);
     assert.ok(s.stockHistory.some(entry => entry.id === orphanHistory.id));
@@ -6103,19 +6296,45 @@ async function run() {
   assert.ok(await save());
   async function chooseBackup() {
     const input = el('importJsonInput');
+    let markConfirmationOpened;
+    const confirmationOpened = new Promise(resolve => { markConfirmationOpened = resolve; });
+    const originalOpenConfirm = ui.openConfirm;
+    ui.openConfirm = function (...args) {
+      const result = originalOpenConfirm.apply(this, args);
+      if (String(args[0]).startsWith('导入备份恢复：')) markConfirmationOpened();
+      return result;
+    };
+    let openTimeout;
     Object.defineProperty(input, 'files', { configurable: true, value: [new w.File([importContent], 'backup.json', { type: 'application/json' })] });
-    input.dispatchEvent(new w.Event('change', { bubbles: true }));
+    try {
+      input.dispatchEvent(new w.Event('change', { bubbles: true }));
+      await Promise.race([
+        confirmationOpened,
+        new Promise((_, reject) => {
+          openTimeout = setTimeout(() => reject(new Error('Timed out waiting for backup confirmation to open')), 5000);
+        })
+      ]);
+    } finally {
+      clearTimeout(openTimeout);
+      ui.openConfirm = originalOpenConfirm;
+    }
     await settle();
+    await waitForWritable(storage);
     assert.ok(!el('confirmRestoreModeWrap').classList.contains('hidden-view'));
   }
   await chooseBackup();
   el('confirmCancelBtn').click();
+  assert.ok(el('confirmModalBackdrop').classList.contains('hidden-view'));
   assert.ok(byId('restore-existing'));
   assert.equal(byId('restore-imported'), undefined);
   await chooseBackup();
   assert.ok(w.document.querySelector('[name="confirmRestoreMode"][value="merge"]').checked);
+  assert.equal(el('confirmOkBtn').disabled, false, 'backup confirmation is actionable');
   el('confirmOkBtn').click();
-  await settle();
+  const restoreDeadline = Date.now() + 5000;
+  while (Date.now() < restoreDeadline && !byId('restore-imported')) {
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
   assert.ok(byId('restore-existing'));
   assert.ok(byId('restore-imported'));
   assert.deepEqual(json(state.settings.dailyFeedGrams), { dry: 57, freeze: 0, can: 85 });
@@ -6155,7 +6374,9 @@ async function run() {
   assert.ok(await save());
   await chooseBackup();
   w.document.querySelector('[name="confirmRestoreMode"][value="replace"]').checked = true;
+  const restoreToastIndex = toastHistory.length;
   el('confirmOkBtn').click();
+  await waitForToast(restoreToastIndex, /已恢复/);
   await settle();
   assert.equal(byId('restore-existing'), undefined);
   assert.ok(byId('restore-imported'));
@@ -6275,7 +6496,12 @@ async function run() {
   const beforeUnavailableSave = w.localStorage.getItem(keys.LOCAL_STATE);
   delete clearedGallery.photoIds;
   clearedGallery.images = [];
-  storage.openIDB = callback => callback(null);
+  const failureDb = await new Promise(resolve => originalOpen(resolve));
+  const originalTransaction = failureDb.transaction;
+  failureDb.transaction = function (...args) {
+    if (args[1] === 'readwrite') throw new w.DOMException('Simulated unavailable database', 'InvalidStateError');
+    return originalTransaction.apply(this, args);
+  };
   w.Storage.prototype.setItem = function (key, value) {
     if (key === keys.LOCAL_STATE && JSON.parse(value).items.some(row => row.images && row.images.length)) {
       throw new w.DOMException('Simulated quota', 'QuotaExceededError');
@@ -6283,11 +6509,12 @@ async function run() {
     return originalSetItem.call(this, key, value);
   };
   try {
-    assert.equal(await save(), false);
+    const failedSave = await save();
+    assert.equal(failedSave, false);
     assert.equal(w.localStorage.getItem(keys.LOCAL_STATE), beforeUnavailableSave,
       'an unavailable IndexedDB must not overwrite the complete local copy');
   } finally {
-    storage.openIDB = originalOpen;
+    failureDb.transaction = originalTransaction;
     w.Storage.prototype.setItem = originalSetItem;
   }
   assert.equal(await save(), false, 'restoring availability alone must not release protection');

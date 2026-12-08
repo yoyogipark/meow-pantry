@@ -18,6 +18,29 @@
   <link rel="stylesheet" href="./css/styles.css?v=420">
 </head>
 <body>
+  <section id="releaseStartupPanel" class="ios-card" hidden role="status" aria-live="polite"
+    style="max-width:520px;margin:18px auto;padding:18px;">
+    <h1 id="releaseStartupTitle" style="margin:0 0 8px;font-size:18px;">正在检查版本</h1>
+    <p id="releaseStartupMessage" style="margin:0 0 14px;line-height:1.55;">正在核验完整发布包；完成前不会读取本机业务数据。</p>
+    <button id="releaseStartupRetry" type="button" class="ios-btn ios-btn-primary" hidden>重新检查</button>
+  </section>
+  <section id="releaseUpdatePanel" class="ios-card" hidden role="status" aria-live="polite"
+    style="max-width:520px;margin:18px auto;padding:14px 16px;">
+    <p id="releaseUpdateMessage" style="margin:0 0 12px;line-height:1.55;"></p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button id="releaseUpdateApply" type="button" class="ios-btn ios-btn-primary">保存并更新</button>
+      <button id="releaseUpdateLater" type="button" class="ios-btn ios-btn-secondary">稍后</button>
+    </div>
+  </section>
+  <details id="releaseHistoryPanel" class="ios-card" hidden style="max-width:520px;margin:18px auto;padding:14px 16px;">
+    <summary>本机已验证的其他完整版本</summary>
+    <p style="margin:10px 0;line-height:1.5;">
+      仅显示当前 IndexedDB 物理版本、业务 schema 和提交协议兼容，且完整性复验通过的本机缓存包。
+      SHA-256 用于内容完整性核验，不是发布者数字签名。
+    </p>
+    <ul id="releaseHistoryList" style="padding-left:22px;"></ul>
+    <p id="releaseHistoryStatus" role="status" aria-live="polite"></p>
+  </details>
   <svg class="icon-definitions" width="0" height="0" aria-hidden="true">
     <symbol id="header-cat-face" viewBox="0 0 100 70">
       <path d="M19 36L17 7Q17 1 24 6L43 20H61L80 5Q85 1 85 9L84 36" fill="#DBA16D"/>
@@ -566,13 +589,21 @@
               <svg class="settings-icon settings-backup-warning" data-lucide="circle-alert" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0zM12 8v4m0 4h.01"/></svg><svg class="settings-icon settings-backup-ready" data-lucide="check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
               <p id="backupStatusTitle"></p>
               <p id="backupStatusTime"></p>
+              <p id="backupLightStatusTime"></p>
             </div>
           </section>
           <p id="backupPhotoSize" class="backup-status-help"></p>
+          <p id="backupUsageDetails" class="backup-status-help"></p>
           <div class="settings-backup-actions">
-            <button id="settingsBackupNowBtn" type="button" class="ios-btn ios-btn-primary"><svg class="settings-icon " data-lucide="download" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg><span>立即备份</span></button>
+            <button id="settingsBackupNowBtn" type="button" class="ios-btn ios-btn-primary"><svg class="settings-icon " data-lucide="download" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg><span>兼容 JSON 备份</span></button>
+            <button id="settingsZipBackupBtn" type="button" class="ios-btn ios-btn-secondary"><span>完整 ZIP 备份</span></button>
+            <button id="settingsLightBackupBtn" type="button" class="ios-btn ios-btn-secondary"><span>轻量 JSON 备份</span></button>
             <button id="openBackupRestoreBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon" data-lucide="history" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 5v7h7m2-5v5l3 2"/></svg><span>恢复</span></button>
-            <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden-view">
+            <input id="importJsonInput" type="file" accept=".json,application/json,.zip,application/zip" class="hidden-view">
+          </div>
+          <div id="restoreJobsNotice" class="settings-snapshot hidden-view">
+            <div><strong>未完成的恢复暂存</strong><p id="restoreJobsText" class="settings-card-description"></p></div>
+            <button id="discardRestoreJobsBtn" type="button" class="ios-btn-text">清除暂存</button>
           </div>
           <div id="undoOverwriteWrap" class="settings-snapshot hidden-view">
             <div>
@@ -591,7 +622,7 @@
             <button id="exportLogsCsvBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon" data-lucide="file-utensils" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M8 11v3a2 2 0 0 0 4 0v-3m-2 0v8m6-8c-1 1-2 3-2 5h2m0-5v8"/></svg><span>每日记录 .csv</span></button>
             <button id="copySummaryBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon " data-lucide="clipboard-copy" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v3M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4m2-7h8m-3-3 3 3-3 3"/></svg><span>复制在库清单</span></button>
             <button id="settingsOpenHistoryBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon " data-lucide="history" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 5v7h7m2-5v5l3 2"/></svg><span>查看库存操作历史流水</span><svg class="settings-icon settings-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
-            <p class="daily-support">CSV 用于查看和盘点，恢复全部数据请使用 JSON 完整备份。</p>
+            <p class="daily-support">CSV 用于查看和盘点；兼容 JSON 备份保留照片但不含附件，含附件的完整备份请使用 ZIP。</p>
           </div>
         </section>
 
@@ -1405,6 +1436,7 @@
   <script src="./js/utils.js?v=420"></script>
   <script src="./js/forecast.js?v=420"></script>
   <script src="./js/domain.js?v=420"></script>
+  <script src="./js/authority-budget.js?v=420"></script>
   <script src="./js/storage.js?v=420"></script>
   <script src="./js/stats.js?v=420"></script>
   <script src="./js/modal.js?v=420"></script>
