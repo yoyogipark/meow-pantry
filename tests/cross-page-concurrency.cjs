@@ -74,11 +74,23 @@ async function mixedMode() {
   b.MeowPantry.state.items[0].name = '无锁页面的新提交';
   b.MeowPantry.state.logs = [{ id: 'mixed-log', date: '2026-12-03', category: 'can' }];
   b.MeowPantry.state.stockHistory = [{ id: 'mixed-stock', action: 'adjust' }];
-  assert.deepEqual(await save(b.MeowPantry.Storage, true), { ok: true, outcome: 'idb-full' });
+  const secondSave = await save(b.MeowPantry.Storage, true);
+  assert.equal(secondSave.ok, true);
+  assert.ok(['idb-full', 'idb-with-reference'].includes(secondSave.outcome));
+  const secondAuthority = b.MeowPantry.Storage.getVerifiedAuthority();
+  const secondMirror = env.local.get(keys.local);
+  if (secondSave.outcome === 'idb-with-reference') {
+    assert.equal(JSON.parse(secondMirror).commitId, secondAuthority.commitId,
+      'a published reference mirror authenticates its own committed authority');
+  } else {
+    assert.equal(secondMirror, initialLocal, 'the no-lock commit does not publish an unauthenticated mirror');
+  }
   a.MeowPantry.state.items[0].name = '提交后出现的本页草稿';
   a.dispatchEvent(new a.Event('pageshow'));
   deliverCompletion();
-  assert.deepEqual(await firstSave, { ok: true, outcome: 'idb-full' });
+  const firstResult = await firstSave;
+  assert.equal(firstResult.ok, true);
+  assert.ok(['idb-full', 'idb-with-reference'].includes(firstResult.outcome));
   const durable = await readDb(env.db);
   assert.equal(first.isSessionProtected(), true, 'handing off a commit does not make a later draft durable');
   assert.equal(a.MeowPantry.state.items[0].name, '提交后出现的本页草稿');
@@ -87,10 +99,12 @@ async function mixedMode() {
   assert.equal(await first.exportPreservedMemory(), true);
   assert.equal(preserved.items[0].name, '提交后出现的本页草稿');
   assert.deepEqual(await readDb(env.db), durable);
-  assert.equal(env.local.get(keys.local), initialLocal, 'late locked mirror never crosses the no-lock commit');
   for (let i = 0; i < 2; i++) {
     const restarted = await boot(env, true);
     assert.equal(restarted.MeowPantry.Storage.canMutate(), true);
+    assert.equal(restarted.MeowPantry.Storage.getVerifiedAuthority().status, 'protocol2-ready');
+    assert.equal(restarted.MeowPantry.Storage.getVerifiedAuthority().commitId, secondAuthority.commitId,
+      'a stale mirror cannot replace the later no-lock authority');
     assert.equal(restarted.MeowPantry.state.items[0].name, '无锁页面的新提交');
     assert.equal(restarted.MeowPantry.state.logs[0].id, 'mixed-log');
     assert.equal(restarted.MeowPantry.state.stockHistory[0].id, 'mixed-stock');
@@ -249,15 +263,26 @@ async function recoveryRetryAndDownloadHandoff() {
     done(...args);
     resolveSave(args);
   }, options);
+  const add = IDBObjectStore.prototype.add;
   const put = IDBObjectStore.prototype.put;
+  let recoveryPointWritten = false;
   try {
+    IDBObjectStore.prototype.add = function (value, key) {
+      if (recoveryPointWritten && typeof key === 'string' && key.startsWith('mp2/')) {
+        throw new Error('injected clear main write failure');
+      }
+      return add.call(this, value, key);
+    };
     IDBObjectStore.prototype.put = function (value, key) {
-      if (key === keys.logs) throw new Error('injected clear main write failure');
+      if (key === keys.snapshot) recoveryPointWritten = true;
       return put.call(this, value, key);
     };
     el('confirmOkBtn').click();
     assert.equal((await finished)[0], false);
-  } finally { IDBObjectStore.prototype.put = put; }
+  } finally {
+    IDBObjectStore.prototype.add = add;
+    IDBObjectStore.prototype.put = put;
+  }
   const afterClear = await readDb(env.db);
   assert.deepEqual(afterClear.slice(0, 4), durable.slice(0, 4));
   assert.equal(parse(afterClear[4]).items[0].id, parse(durable[0])[0].id,

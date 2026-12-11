@@ -40,7 +40,7 @@ assert.equal(sandbox.__cacheName, `meow-pantry-pwa-v${pageVersion[1]}`,
 // ESM relative imports resolve without the importing script's query string.
 const modules = ['./js/protocol2-authority.mjs', './js/backup-archive.mjs',
   './js/protocol2-reader.mjs', './js/protocol2-writer.mjs',
-  './js/business-root.mjs', './js/root-canonical.mjs'];
+  './js/business-root.mjs', './js/root-canonical.mjs', './js/sha256.mjs', './js/sha256-vendor.mjs'];
 assert.deepEqual(coreAssets.filter(asset => asset.endsWith('.mjs')), modules);
 assert.ok(coreAssets.includes('./js/authority-budget.js'), 'ESM and classic authority budget must both be available offline');
 for (const asset of coreAssets.filter(asset => /^\.\/(?:css|js)\//.test(asset) && !modules.includes(asset) && asset !== './js/authority-budget.js')) {

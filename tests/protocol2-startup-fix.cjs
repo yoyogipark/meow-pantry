@@ -730,11 +730,41 @@ async function startupHandoff(authority) {
     try {
       assert.ok(initialReadFailure ? injected : mode === 'photo-preview' ? !intercepted : intercepted, mode);
       const api = window.MeowPantry.Storage;
+      async function assertUpgradedAuthority() {
+        const authority = api.getVerifiedAuthority();
+        assert.ok(authority);
+        assert.notEqual(authority.commitId, firstCommitId,
+          'schema 5 authority is upgraded with a new schema 6 commit');
+        assert.equal(authority.operationalSettings.schemaVersion, 6);
+        assert.equal(authority.data.settings.label, 'new authority');
+        const [, names, records] = (await capture(env))[0].find(([name]) => name === 'kv');
+        const marker = JSON.parse(records[names.indexOf(keys.commit)]);
+        assert.equal(marker.parentCommitId, firstCommitId);
+        assert.equal(marker.schemaVersion, 6);
+      }
+      function assertOnlySchemaUpgrade(previous, current) {
+        const beforeStores = new Map(previous[0].map(([name, storeKeys, rows]) =>
+          [name, new Map(storeKeys.map((key, index) => [key, rows[index]]))]));
+        const afterStores = new Map(current[0].map(([name, storeKeys, rows]) =>
+          [name, new Map(storeKeys.map((key, index) => [key, rows[index]]))]));
+        assert.deepEqual(Array.from(afterStores.keys()).sort(), Array.from(beforeStores.keys()).sort());
+        for (const [name, before] of beforeStores) {
+          const after = afterStores.get(name);
+          for (const [key, value] of before) {
+            assert.ok(after.has(key), `${name}/${key} is retained during schema upgrade`);
+            if (name !== 'kv' || key !== keys.commit) assert.deepEqual(after.get(key), value, `${name}/${key}`);
+          }
+          const added = Array.from(after.keys()).filter(key => !before.has(key));
+          assert.ok(name === 'kv'
+            ? added.every(key => typeof key === 'string' && /^mp2\/(root|segment)\//.test(key))
+            : added.length === 0, `${name} only receives new immutable root resources`);
+        }
+      }
       if (mode === 'cooperating-lock') {
         assert.deepEqual(handoffs, [{ok: true, items: 4, canMutate: false, writerStarted: false}]);
         await writer;
         assert.ok(writerStarted);
-        assert.equal(api.getVerifiedAuthority()?.commitId, firstCommitId);
+        await assertUpgradedAuthority();
       } else if (mode === 'photo-preview') {
         assert.deepEqual(handoffs, [{ok: true, items: 4, canMutate: true, writerStarted: false}], mode);
         assert.ok(api.getVerifiedAuthority());
@@ -748,8 +778,7 @@ async function startupHandoff(authority) {
         assert.equal(window.MeowPantry.state.items[0].name, 'new protocol 1 authority');
       } else if (mode === 'broadcast' || mode === 'storage') {
         assert.deepEqual(handoffs, [{ok: true, items: 0, canMutate: true, writerStarted: true}], mode);
-        assert.equal(api.getVerifiedAuthority().commitId, firstCommitId);
-        assert.equal(api.getVerifiedAuthority().data.settings.label, 'new authority');
+        await assertUpgradedAuthority();
       } else {
         assert.deepEqual(handoffs, [{ok: false, items: 0, canMutate: false, writerStarted: true}], mode);
         if (['storage-repeat', 'photo-repeat'].includes(mode)) {
@@ -773,7 +802,12 @@ async function startupHandoff(authority) {
       if (!['photo-recheck-protocol1', 'broadcast', 'storage', 'cooperating-lock', 'photo-preview'].includes(mode)) {
         assert.equal(await new Promise(resolve => api.saveToStorage(false, resolve)), false);
       }
-      assert.deepEqual(await capture(env), publishedDisk || originalDisk, mode);
+      const currentDisk = await capture(env);
+      if (['broadcast', 'storage', 'cooperating-lock'].includes(mode)) {
+        assertOnlySchemaUpgrade(publishedDisk, currentDisk);
+      } else {
+        assert.deepEqual(currentDisk, publishedDisk || originalDisk, mode);
+      }
       if (mode === 'photo-recheck-photos') {
         assert.equal(await new Promise(resolve => window.loadStartupDirectly(resolve)), true);
         assert.equal(window.MeowPantry.state.items[0].name, 'new protocol 1 authority');

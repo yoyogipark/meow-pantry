@@ -1,3 +1,5 @@
+import {hashCanonical as sha256HashCanonical} from './sha256.mjs';
+
 export const canonicalVersion = 1;
 const maxDepth = 256;
 const encoder = new TextEncoder();
@@ -118,14 +120,4 @@ export function decodeCanonical(bytes) {
   return value;
 }
 
-export async function hashCanonical(kind, bytes, subtle = globalThis.crypto?.subtle) {
-  if (!subtle || typeof subtle.digest !== 'function') throw new Error('Web Crypto SHA-256 unavailable');
-  if (!/^[a-z-]+$/.test(kind)) throw new TypeError('Invalid hash domain');
-  // UTF-8/ASCII prefix ends with one byte 0x00, not two visible escape characters.
-  const prefix = utf8('meow-pantry/mp2/' + kind + '/v1\0');
-  const input = new Uint8Array(prefix.length + bytes.length);
-  input.set(prefix);
-  input.set(bytes, prefix.length);
-  const digest = await subtle.digest('SHA-256', input);
-  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-}
+export const hashCanonical = sha256HashCanonical;

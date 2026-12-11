@@ -17,6 +17,21 @@
   var indexedFullRevision = 0;
   var referenceMirrorPresent = false;
   var referenceMirrorMissing = false;
+  var storageWarningTimer = null;
+  var mirrorDiagnostic = {
+    status: 'not-attempted',
+    reason: 'not-attempted',
+    detail: '',
+    scope: '',
+    stage: '',
+    webLocksAvailable: null,
+    exceptionName: '',
+    exceptionCode: null,
+    stateMirrorWritten: false,
+    mirrorBytes: null,
+    snapshotBytes: null,
+    capturedAt: 0
+  };
   var committedCommitId = null;
   var committedFingerprint = null;
   var legacyLocalFingerprint = null;
@@ -77,12 +92,109 @@
     } catch (error) { cancel(); }
   }
 
+  function hasWebLocks() {
+    return Boolean(global.navigator && global.navigator.locks &&
+      typeof global.navigator.locks.request === 'function');
+  }
+
+  function utf8ByteLength(value) {
+    var text = String(value);
+    var bytes = 0;
+    for (var index = 0; index < text.length; index++) {
+      var code = text.charCodeAt(index);
+      if (code < 0x80) bytes++;
+      else if (code < 0x800) bytes += 2;
+      else if (code >= 0xD800 && code <= 0xDBFF &&
+          index + 1 < text.length && text.charCodeAt(index + 1) >= 0xDC00 &&
+          text.charCodeAt(index + 1) <= 0xDFFF) {
+        bytes += 4;
+        index++;
+      } else bytes += 3;
+    }
+    return bytes;
+  }
+
+  function safeExceptionName(error) {
+    var name;
+    try { name = error && typeof error.name === 'string' ? error.name : 'Error'; }
+    catch (ignored) { return 'Error'; }
+    return /^[A-Za-z][A-Za-z0-9._-]{0,63}$/.test(name) ? name : 'Error';
+  }
+
+  function safeExceptionCode(error) {
+    var code;
+    try { code = error && Number(error.code); }
+    catch (ignored) { return null; }
+    return Number.isSafeInteger(code) && code >= 0 ? code : null;
+  }
+
+  function mirrorErrorReason(error, stage) {
+    var name = safeExceptionName(error);
+    var code = safeExceptionCode(error);
+    if (stage.indexOf('serialize') !== -1) return 'serialization-error';
+    if (name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+        code === 22 || code === 1014) return 'quota-exceeded';
+    if (name === 'SecurityError' || code === 18) return 'security-error';
+    return 'other-write-error';
+  }
+
+  function recordMirrorDiagnostic(status, reason, options) {
+    var details = options || {};
+    mirrorDiagnostic = {
+      status: status,
+      reason: reason,
+      detail: details.detail || '',
+      scope: details.scope || 'state-mirror',
+      stage: details.stage || '',
+      webLocksAvailable: hasWebLocks(),
+      exceptionName: details.error ? safeExceptionName(details.error) : '',
+      exceptionCode: details.error ? safeExceptionCode(details.error) : null,
+      stateMirrorWritten: details.stateMirrorWritten === true,
+      mirrorBytes: Number.isSafeInteger(details.mirrorBytes) && details.mirrorBytes >= 0
+        ? details.mirrorBytes : null,
+      snapshotBytes: Number.isSafeInteger(details.snapshotBytes) && details.snapshotBytes >= 0
+        ? details.snapshotBytes : null,
+      capturedAt: Date.now()
+    };
+    renderSaveProtection();
+  }
+
+  function recordMirrorError(error, scope, stage, options) {
+    var details = Object.assign({}, options || {}, {
+      scope: scope,
+      stage: stage,
+      error: error
+    });
+    recordMirrorDiagnostic('failed', mirrorErrorReason(error, stage), details);
+  }
+
+  var webLocksLogged = false;
+  // A missing Web Locks API only skips the optional backup copy; the primary IndexedDB write is unaffected.
+  // It is a browser capability, not something a user can act on, so it is logged instead of shown.
+  function isSilentMirrorReason() {
+    return mirrorDiagnostic.reason === 'web-locks-unavailable';
+  }
+
+  function recordMirrorLockSkip(scope) {
+    var available = hasWebLocks();
+    if (!available && !webLocksLogged && global.console && typeof global.console.info === 'function') {
+      webLocksLogged = true;
+      global.console.info('Web Locks API unavailable: optional backup copy is skipped; primary IndexedDB storage is unaffected.');
+    }
+    recordMirrorDiagnostic('skipped', available ? 'write-lock-not-held' : 'web-locks-unavailable', {
+      scope: scope,
+      stage: 'write-lock',
+      detail: available ? 'lock-not-held' : 'web-lock-api-unavailable'
+    });
+  }
+
   function memoryContent(source) {
     var st = source || MP.state;
     var settings = Object.assign({}, st.settings);
     delete settings.lastSavedAt;
     delete settings.lsSlimMode;
-    return JSON.stringify([st.items, st.logs, st.stockHistory, settings]);
+    return JSON.stringify([st.items, st.logs, st.stockHistory, st.cats || [], st.weightRecords || [],
+      st.medicalRecords || [], settings]);
   }
 
   function sourceFingerprint(source) {
@@ -142,7 +254,35 @@
     return { ids: ids, missing: missing, duplicate: duplicate };
   }
 
-  function contentProblem(items, logs, history, settings, allowIdless) {
+  function isLosslessMedicalJSON(value, active) {
+    if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
+    if (typeof value === 'number') return Number.isFinite(value);
+    if (!value || typeof value !== 'object') return false;
+    active = active || new Set();
+    if (active.has(value)) return false;
+    active.add(value);
+    var valid;
+    if (Array.isArray(value)) {
+      valid = Object.keys(value).length === value.length && Array.from(value).every(function (entry) {
+        return isLosslessMedicalJSON(entry, active);
+      });
+    } else {
+      valid = Object.prototype.toString.call(value) === '[object Object]' &&
+        Reflect.ownKeys(value).length === Object.keys(value).length &&
+        Object.keys(value).every(function (key) {
+          var descriptor = Object.getOwnPropertyDescriptor(value, key);
+          return key !== '__proto__' && descriptor && Object.hasOwn(descriptor, 'value') &&
+            isLosslessMedicalJSON(descriptor.value, active);
+        });
+    }
+    active.delete(value);
+    return valid;
+  }
+
+  function contentProblem(items, logs, history, settings, allowIdless, cats, weightRecords, medicalRecords) {
+    cats = cats || [];
+    weightRecords = weightRecords || [];
+    medicalRecords = medicalRecords || [];
     var groups = [items, logs, history];
     for (var rows of groups) {
       var identities = inspectIdentities(rows);
@@ -199,6 +339,80 @@
         invalidDate(row.date) || invalidNumber(row.beforeQty) || invalidNumber(row.afterQty) ||
         (row.itemId != null && typeof row.itemId !== 'string');
     })) return '存在无法无损转换的库存流水。';
+    var catIdentities = inspectIdentities(cats);
+    var weightIdentities = inspectIdentities(weightRecords);
+    if (catIdentities.duplicate || catIdentities.missing.length ||
+        weightIdentities.duplicate || weightIdentities.missing.length) return '存在缺失或重复的档案或体重记录 ID。';
+    var catsById = new Set(cats.map(function (cat) { return cat.id; }));
+    var today = Utils.getLocalTodayStr();
+    if (cats.some(function (cat) {
+      if (!cat || typeof cat !== 'object' || Array.isArray(cat) || typeof cat.name !== 'string' || !cat.name.trim() ||
+          (cat.sex != null && cat.sex !== '' && !['female', 'male', 'unknown'].includes(cat.sex)) ||
+          (cat.coatColor != null && typeof cat.coatColor !== 'string') ||
+          (cat.breed != null && typeof cat.breed !== 'string') ||
+          (cat.chipNumber != null && typeof cat.chipNumber !== 'string') ||
+          (cat.allergies != null && typeof cat.allergies !== 'string') ||
+          (cat.insuranceCompany != null && typeof cat.insuranceCompany !== 'string') ||
+          (cat.insuranceContractNumber != null && typeof cat.insuranceContractNumber !== 'string') ||
+          (cat.notes != null && typeof cat.notes !== 'string') ||
+          (cat.sterilized != null && typeof cat.sterilized !== 'boolean') ||
+          (cat.insurancePercent != null && (typeof cat.insurancePercent !== 'number' ||
+            !Number.isFinite(cat.insurancePercent) || cat.insurancePercent < 0 || cat.insurancePercent > 100)) ||
+          (cat.photoAttachmentId != null && typeof cat.photoAttachmentId !== 'string') ||
+          (cat.photoAttachmentId && (!validAttachmentId(cat.photoAttachmentId) ||
+            !Array.isArray(cat.attachmentIds) || !cat.attachmentIds.includes(cat.photoAttachmentId))) ||
+          (cat.attachmentIds != null && (!Array.isArray(cat.attachmentIds) ||
+            cat.attachmentIds.some(function (id) { return !validAttachmentId(id); }))) ||
+          ['birthDate', 'arrivalDate', 'sterilizationDate'].some(function (key) {
+            return cat[key] != null && cat[key] !== '' && Utils.normalizeDateStr(cat[key]) !== cat[key];
+          })) return true;
+      return (cat.birthDate && cat.birthDate > today) ||
+        (cat.arrivalDate && cat.arrivalDate > today) ||
+        (cat.sterilizationDate && (cat.sterilizationDate > today ||
+          (cat.birthDate && cat.sterilizationDate < cat.birthDate))) ||
+        (cat.birthDate && cat.arrivalDate && cat.arrivalDate < cat.birthDate);
+    })) return '存在无效的猫咪档案或日期关系。';
+    if (weightRecords.some(function (record) {
+      var weight = record && record.weightKg;
+      return !record || typeof record !== 'object' || Array.isArray(record) ||
+        typeof record.catId !== 'string' || !catsById.has(record.catId) ||
+        typeof record.date !== 'string' || Utils.normalizeDateStr(record.date) !== record.date ||
+        record.date > today || typeof weight !== 'number' || !Number.isFinite(weight) ||
+        weight < 0.1 || weight > 30 || Math.abs(weight * 100 - Math.round(weight * 100)) > 1e-8 ||
+        (record.note != null && typeof record.note !== 'string');
+    })) return '存在无效的体重记录或孤立的猫咪引用。';
+    var medicalIdentities = inspectIdentities(medicalRecords);
+    if (medicalIdentities.duplicate || medicalIdentities.missing.length) return '存在缺失或重复的就医记录 ID。';
+    var weightsById = new Map(weightRecords.map(function (row) { return [row.id, row]; }));
+    if (medicalRecords.some(function (record) {
+      if (!record || typeof record !== 'object' || Array.isArray(record) ||
+          typeof record.id !== 'string' || record.id !== record.id.trim() ||
+          typeof record.catId !== 'string' || !catsById.has(record.catId) ||
+          !isLosslessMedicalJSON(record)) return true;
+      var linkedWeight = record.weightRecordId && weightsById.get(record.weightRecordId);
+      try { medicalOmissionEntries(record); }
+      catch (error) { return true; }
+      return (record.weightRecordId != null && typeof record.weightRecordId !== 'string') ||
+        (record.weightRecordId && (!linkedWeight || linkedWeight.catId !== record.catId)) ||
+        (record.attachmentIds != null && (!Array.isArray(record.attachmentIds) ||
+          record.attachmentIds.some(function (id) { return !validAttachmentId(id); }) ||
+          new Set(record.attachmentIds).size !== record.attachmentIds.length)) ||
+        !validMedicalAttachmentGroups(record.attachmentGroups, record.attachmentIds || []) ||
+        (Object.hasOwn(record, 'visitType') && !['疾病就诊', '健康体检', '疫苗接种', '绝育手术', '其他手术', '复诊', '牙科护理', '其他'].includes(record.visitType)) ||
+        (Object.hasOwn(record, 'recoveryStatus') && !['治疗中', '观察中', '已康复', '不适用'].includes(record.recoveryStatus)) ||
+        (Object.hasOwn(record, 'insuranceStatus') && !['未申请', '审核中', '已赔付', '部分赔付', '未获赔付', '不适用'].includes(record.insuranceStatus)) ||
+        (Object.hasOwn(record, 'currency') && !['JPY', 'CNY'].includes(record.currency)) ||
+        (record.reminderDays != null && ![0, 1, 3, 7].includes(record.reminderDays)) ||
+        (Object.hasOwn(record, 'reminderCompleted') && typeof record.reminderCompleted !== 'boolean') ||
+        ['totalCost', 'paidAmount', 'weightKg', 'insurancePercentSnapshot'].some(function (key) {
+          var value = record[key];
+          return value != null && (typeof value !== 'number' || !Number.isFinite(value) || value < 0 ||
+            (key === 'insurancePercentSnapshot' && value > 100));
+        }) ||
+        ['visitDate', 'claimDate', 'followUpDate'].some(function (key) {
+          return record[key] != null && record[key] !== '' && Utils.normalizeDateStr(record[key]) !== record[key];
+        });
+    })) return '存在无效的就医记录或孤立的猫咪、体重引用。';
     if (settings && settings.dailyFeedGrams != null && (typeof settings.dailyFeedGrams !== 'object' ||
         Array.isArray(settings.dailyFeedGrams) || ['dry', 'freeze', 'can'].some(function (key) {
           return invalidNumber(settings.dailyFeedGrams[key]);
@@ -214,6 +428,9 @@
       return '存在无法无损转换的显示或提醒设置。';
     }
     if (settings && settings.defaultCurrency && !['CNY', 'JPY'].includes(settings.defaultCurrency)) return '存在未知的币种设置。';
+    if (settings && settings.profileTheme != null && !['fridge', 'passport'].includes(settings.profileTheme)) {
+      return '存在未知的档案主题设置。';
+    }
     return '';
   }
 
@@ -345,6 +562,27 @@
     return typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id);
   }
 
+  function validMedicalAttachmentGroups(groups, attachmentIds) {
+    if (groups === undefined) return true;
+    if (!Array.isArray(groups) || !Array.isArray(attachmentIds)) return false;
+    var counts = {photo: 0, report: 0, receipt: 0};
+    var ids = new Set();
+    var bytes = 0;
+    for (var entry of groups) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry) ||
+          Object.keys(entry).length !== 3 || !Object.hasOwn(counts, entry.kind) ||
+          !Array.isArray(entry.attachmentIds) || entry.attachmentIds.length !== 1 ||
+          !validAttachmentId(entry.attachmentIds[0]) ||
+          !attachmentIds.includes(entry.attachmentIds[0]) || ids.has(entry.attachmentIds[0]) ||
+          !Number.isSafeInteger(entry.byteSize) || entry.byteSize <= 0) return false;
+      counts[entry.kind]++;
+      ids.add(entry.attachmentIds[0]);
+      bytes += entry.byteSize;
+    }
+    return counts.photo <= 20 && counts.report <= 10 && counts.receipt <= 10 && bytes <= 100 * 1024 * 1024;
+  }
+  Storage.validMedicalAttachmentGroups = validMedicalAttachmentGroups;
+
   function validAttachmentDigest(sha256) {
     return typeof sha256 === 'string' && /^[0-9a-f]{64}$/.test(sha256);
   }
@@ -360,6 +598,15 @@
 
   var nativeBlob = global.Blob && global.Blob.prototype;
   var stagedAttachmentRecords = new Map();
+  var sha256ModulePromise;
+
+  function loadSha256Module() {
+    if (!sha256ModulePromise) {
+      sha256ModulePromise = typeof global.loadSha256Module === 'function'
+        ? global.loadSha256Module() : import('./sha256.mjs');
+    }
+    return sha256ModulePromise;
+  }
 
   function normalizeAttachmentBlob(input) {
     var blob;
@@ -377,12 +624,9 @@
   }
 
   async function digestAttachmentBlob(blob) {
-    if (!global.crypto || !global.crypto.subtle) {
-      throw attachmentError('crypto-unavailable', '当前环境无法计算附件 SHA-256。');
-    }
     try {
-      var digest = await global.crypto.subtle.digest('SHA-256', await nativeBlob.arrayBuffer.call(blob));
-      return Array.from(new Uint8Array(digest), function (byte) { return byte.toString(16).padStart(2, '0'); }).join('');
+      var module = await loadSha256Module();
+      return await module.digestBlobHex(blob, { subtle: global.crypto && global.crypto.subtle || null });
     } catch (error) {
       throw attachmentError('hash-failed', '无法读取附件并计算 SHA-256。', error);
     }
@@ -451,8 +695,75 @@
     return ids;
   }
 
-  async function resolveProtocol2Attachments(source, supplemental) {
-    var ids = collectAttachmentIds(source, supplemental);
+  var medicalOmissionField = '_mpUnrestoredAttachments';
+  var medicalOmissionPrefix = 'mp2/medical-omission/';
+
+  // Only a validated lightweight import issues these; the committed root binds their digests.
+  function medicalOmissionEvidenceText(recordId, attachmentId) {
+    return JSON.stringify({kind: 'medical-omission-v1', recordId: recordId, attachmentId: attachmentId});
+  }
+
+  function medicalOmissionEntries(record) {
+    var entries = record && record[medicalOmissionField];
+    if (entries === undefined) return [];
+    if (!Array.isArray(entries) || !Array.isArray(record.attachmentIds) ||
+        entries.some(function (entry) {
+          return !entry || typeof entry !== 'object' || Array.isArray(entry) ||
+            Object.keys(entry).length !== 2 || !Object.hasOwn(entry, 'id') ||
+            !Object.hasOwn(entry, 'evidence') || !validAttachmentId(entry.id) ||
+            !validAttachmentDigest(entry.evidence) || !record.attachmentIds.includes(entry.id);
+        }) || new Set(entries.map(function (entry) { return entry.id; })).size !== entries.length) {
+      throw attachmentError('invalid-reference', '就医附件未恢复凭据无效。');
+    }
+    return entries;
+  }
+
+  async function readMedicalOmissionEvidence(digest, pending, expectedText) {
+    var bytes = pending && pending.get(digest);
+    if (!bytes) {
+      bytes = await new Promise(function (resolve, reject) {
+        Storage.openIDB(function (db) {
+          if (!db) { reject(new Error('无法读取就医附件来源凭据。')); return; }
+          try {
+            var tx = db.transaction(MP.IDB_CONFIG.STORE, 'readonly');
+            var request = tx.objectStore(MP.IDB_CONFIG.STORE).get(medicalOmissionPrefix + digest);
+            tx.oncomplete = function () { resolve(request.result); };
+            tx.onabort = function () { reject(tx.error || new Error('就医附件来源读取失败。')); };
+          } catch (error) { reject(error); }
+        });
+      });
+    }
+    if (Object.prototype.toString.call(bytes) !== '[object Uint8Array]' ||
+        Object.prototype.toString.call(bytes.buffer) !== '[object ArrayBuffer]' ||
+        bytes.byteOffset !== 0 || bytes.buffer.byteLength !== bytes.byteLength ||
+        !bytes.byteLength || bytes.byteLength !== new global.Blob([expectedText]).size) {
+      throw attachmentError('invalid-reference', '就医附件来源凭据缺失或无效。');
+    }
+    var blob = new global.Blob([bytes], {type: 'application/json'});
+    if (await digestAttachmentBlob(blob) !== digest) {
+      throw attachmentError('digest-mismatch', '就医附件来源凭据校验失败。');
+    }
+    return {text: await blob.text(), bytes: bytes};
+  }
+
+  async function verifyMedicalAttachmentRecord(record, pending, evidenceCache) {
+    var entries = medicalOmissionEntries(record);
+    for (var entry of entries) {
+      var expected = medicalOmissionEvidenceText(record.id, entry.id);
+      if (!evidenceCache.has(entry.evidence)) {
+        evidenceCache.set(entry.evidence, readMedicalOmissionEvidence(entry.evidence, pending, expected));
+      }
+      var source = await evidenceCache.get(entry.evidence);
+      if (source.text !== expected) {
+        throw attachmentError('invalid-reference', '就医附件与轻量备份来源不一致。');
+      }
+    }
+    return new Map(entries.map(function (entry) { return [entry.id, entry.evidence]; }));
+  }
+
+  async function resolveProtocol2Attachments(source, supplemental, pendingEvidence) {
+    var ids = collectAttachmentIds(Object.assign({}, source, {medicalRecords: []}),
+      supplemental && Object.assign({}, supplemental, {medicalRecords: []}));
     var rows = [];
     await Promise.all(Array.from(ids, async function (id) {
       var staged = stagedAttachmentRecords.get(id);
@@ -462,8 +773,81 @@
       }
       await Storage.attachments.read(id);
     }));
+    var evidenceCache = new Map();
+    var missingIds = new Set();
+    for (var state of [source, supplemental].filter(Boolean)) {
+      for (var record of state.medicalRecords || []) {
+        var omissions = await verifyMedicalAttachmentRecord(record, pendingEvidence, evidenceCache);
+        var sizes = new Map((record.attachmentGroups || []).map(function (entry) {
+          return [entry.attachmentIds[0], entry.byteSize];
+        }));
+        for (var id of record.attachmentIds || []) {
+          var staged = stagedAttachmentRecords.get(id);
+          if (staged) {
+            if (sizes.has(id) && sizes.get(id) !== staged.byteSize) {
+              throw attachmentError('invalid-reference', '就医附件大小与记录不一致。');
+            }
+            if (!rows.includes(staged)) rows.push(staged);
+            continue;
+          }
+          try {
+            var attachment = await Storage.attachments.read(id);
+            if (sizes.has(id) && sizes.get(id) !== attachment.byteSize) {
+              throw attachmentError('invalid-reference', '就医附件大小与记录不一致。');
+            }
+          }
+          catch (error) {
+            if (!error || error.code !== 'not-found' || !omissions.has(id)) throw error;
+            missingIds.add(id);
+          }
+        }
+      }
+    }
+    rows.missingIds = Array.from(missingIds);
+    rows.evidenceBytes = new Map();
+    for (var entry of evidenceCache) {
+      rows.evidenceBytes.set(entry[0], (await entry[1]).bytes);
+    }
     return rows;
   }
+
+  async function verifyMedicalAttachments(records) {
+    var evidenceCache = new Map();
+    for (var record of records || []) {
+      var omissions = await verifyMedicalAttachmentRecord(record, null, evidenceCache);
+      var sizes = new Map((record.attachmentGroups || []).map(function (entry) {
+        return [entry.attachmentIds[0], entry.byteSize];
+      }));
+      for (var id of record.attachmentIds || []) {
+        try {
+          var attachment = await Storage.attachments.read(id);
+          if (sizes.has(id) && sizes.get(id) !== attachment.byteSize) {
+            throw attachmentError('invalid-reference', '就医附件大小与记录不一致。');
+          }
+        }
+        catch (error) {
+          if (!error || error.code !== 'not-found' || !omissions.has(id)) throw error;
+        }
+      }
+    }
+  }
+
+  Storage.getUnrestoredMedicalAttachments = async function () {
+    var records = global.structuredClone(MP.state.medicalRecords || []);
+    var evidenceCache = new Map();
+    var missing = [];
+    for (var record of records) {
+      var omissions = await verifyMedicalAttachmentRecord(record, null, evidenceCache);
+      for (var id of omissions.keys()) {
+        try { await Storage.attachments.read(id); }
+        catch (error) {
+          if (!error || error.code !== 'not-found') throw error;
+          missing.push({recordId: record.id, title: record.title || '', attachmentId: id});
+        }
+      }
+    }
+    return missing;
+  };
 
   async function pendingProtocol2Attachments(rows) {
     var pending = [];
@@ -740,7 +1124,12 @@
       typeof result.authority.markerText === 'string' && typeof result.authority.evidenceText === 'string' &&
       marker.operationalSettings && state && Array.isArray(state.items) && Array.isArray(state.logs) &&
       Array.isArray(state.stockHistory) && state.settings && typeof state.settings === 'object' &&
-      !Array.isArray(state.settings) && typeof result.isCurrent === 'function';
+      !Array.isArray(state.settings) &&
+      ((state.cats === undefined && state.weightRecords === undefined) ||
+        (Array.isArray(state.cats) && Array.isArray(state.weightRecords))) &&
+      (state.medicalRecords === undefined ||
+        (Array.isArray(state.medicalRecords) && Array.isArray(state.cats) && Array.isArray(state.weightRecords))) &&
+      typeof result.isCurrent === 'function';
   }
 
   async function loadProtocol2(db, signal) {
@@ -891,6 +1280,9 @@
           }),
           logs: source.logs,
           stockHistory: source.stockHistory,
+          cats: source.cats || [],
+          weightRecords: source.weightRecords || [],
+          medicalRecords: source.medicalRecords || [],
           settings: Object.assign({}, source.settings, {lsSlimMode: true}),
           commitId: commitId
         };
@@ -901,7 +1293,9 @@
         ['lastSavedAt', 'lastBackupDate', 'lastJsonExportAt', 'lastCompleteBackupAt',
           'lastLightweightBackupAt', 'unsavedChangesCount', 'schemaVersion', 'lsSlimMode']
           .forEach(function (key) { delete settings[key]; });
-        return {items: source.items, settings: settings, logs: source.logs, stockHistory: source.stockHistory};
+        return {items: source.items, settings: settings, logs: source.logs, stockHistory: source.stockHistory,
+          cats: source.cats || [], weightRecords: source.weightRecords || [],
+          medicalRecords: source.medicalRecords || []};
       }
 
       function loadProtocol2Writer() {
@@ -953,7 +1347,9 @@
               }
               try {
                 var storeNames = [MP.IDB_CONFIG.STORE, MP.IDB_CONFIG.PHOTOS];
-                if (attachmentRowsToWrite.length) storeNames.push(MP.IDB_CONFIG.ATTACHMENTS);
+                if (attachmentRowsToWrite.length || (attachmentRows.missingIds || []).length) {
+                  storeNames.push(MP.IDB_CONFIG.ATTACHMENTS);
+                }
                 if (options && options.restoreJobId) {
                   storeNames.push(MP.IDB_CONFIG.RESTORE_JOBS, MP.IDB_CONFIG.RESTORE_PARTS);
                 }
@@ -964,7 +1360,16 @@
                 var currentEvidence = store.get(migrationEvidenceKey);
                 var currentRestoreJob = options && options.restoreJobId
                   ? tx.objectStore(MP.IDB_CONFIG.RESTORE_JOBS).get(options.restoreJobId) : null;
-                var remaining = currentRestoreJob ? 4 : 3;
+                var currentSnapshot = options && options.expectedSnapshot
+                  ? requestSnapshot(tx, store) : null;
+                var missingRequests = (attachmentRows.missingIds || []).map(function (id) {
+                  return tx.objectStore(MP.IDB_CONFIG.ATTACHMENTS).getKey(id);
+                });
+                var evidenceRequests = Array.from(attachmentRows.evidenceBytes || [], function (entry) {
+                  return {digest: entry[0], bytes: entry[1], request: store.get(medicalOmissionPrefix + entry[0])};
+                });
+                var remaining = 3 + (currentRestoreJob ? 1 : 0) + (currentSnapshot ? 1 : 0) +
+                  missingRequests.length + evidenceRequests.length;
                 var checked = false;
                 function check() {
                   if (settled || checked || --remaining) return;
@@ -980,7 +1385,31 @@
                     abort(new Error('Restore plan changed before atomic publication'), true);
                     return;
                   }
-                  writeProtocol2Entries(store, publication.rootEntries, function () {
+                  if (currentSnapshot && (options.expectedSnapshot.commit !== baseMarker.commitId ||
+                      !snapshotStillMatches(currentSnapshot, options.expectedSnapshot.indexed,
+                        options.expectedSnapshot.local))) {
+                    abort(new Error('Recovery snapshot changed before atomic publication'), true);
+                    return;
+                  }
+                  if (missingRequests.some(function (request) { return request.result !== undefined; }) ||
+                      evidenceRequests.some(function (entry) {
+                        var actual = entry.request.result;
+                        if (actual === undefined) {
+                          return !(options && options.medicalOmissionEvidence &&
+                            options.medicalOmissionEvidence.has(entry.digest));
+                        }
+                        return Object.prototype.toString.call(actual) !== '[object Uint8Array]' ||
+                          actual.byteLength !== entry.bytes.byteLength ||
+                          actual.some(function (byte, index) { return byte !== entry.bytes[index]; });
+                      })) {
+                    abort(new Error('Medical attachment or omission evidence changed before publication'), true);
+                    return;
+                  }
+                  var evidenceEntries = options && options.medicalOmissionEvidence
+                    ? Array.from(options.medicalOmissionEvidence, function (entry) {
+                      return ['medical-omission/' + entry[0], entry[1]];
+                    }) : [];
+                  writeProtocol2Entries(store, publication.rootEntries.concat(evidenceEntries), function () {
                     writeProtocol2Attachments(tx, attachmentRowsToWrite, function () {
                       try {
                         var allPhotos = source.items.concat(options && options.snapshot ? options.snapshot.items : []);
@@ -1001,7 +1430,9 @@
                     }, abort);
                   }, abort);
                 }
-                [currentMarker, currentFloor, currentEvidence, currentRestoreJob].filter(Boolean).forEach(function (request) {
+                [currentMarker, currentFloor, currentEvidence, currentRestoreJob, currentSnapshot]
+                  .filter(Boolean).concat(missingRequests, evidenceRequests.map(function (entry) { return entry.request; }))
+                  .forEach(function (request) {
                   request.onsuccess = check;
                   request.onerror = function () { abort(request.error || new Error('Could not verify protocol 2 write baseline')); };
                 });
@@ -1015,16 +1446,42 @@
                     if (stagedAttachmentRecords.get(row.id) === row) stagedAttachmentRecords.delete(row.id);
                   });
                   var mirrored = false;
+                  var stateMirrorWritten = false;
+                  var mirrorBytes = null;
+                  var snapshotBytes = null;
                   if (locked) {
+                    var mirrorStage = 'serialize';
                     try {
-                      global.localStorage.setItem(MP.STORAGE_KEYS.LOCAL_STATE,
-                        JSON.stringify(publication.mirror || makeProtocol2Mirror(source, publication.marker.commitId)));
+                      var mirrorRaw = JSON.stringify(
+                        publication.mirror || makeProtocol2Mirror(source, publication.marker.commitId));
+                      mirrorBytes = utf8ByteLength(mirrorRaw);
+                      mirrorStage = 'set-item';
+                      global.localStorage.setItem(MP.STORAGE_KEYS.LOCAL_STATE, mirrorRaw);
+                      stateMirrorWritten = true;
                       if (options && options.snapshot) {
-                        global.localStorage.setItem(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT,
-                          JSON.stringify(snapshotReferenceMirror(options.snapshot)));
+                        mirrorStage = 'snapshot-serialize';
+                        var snapshotRaw = JSON.stringify(snapshotReferenceMirror(options.snapshot));
+                        snapshotBytes = utf8ByteLength(snapshotRaw);
+                        mirrorStage = 'snapshot-set-item';
+                        global.localStorage.setItem(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT, snapshotRaw);
                       }
                       mirrored = true;
-                    } catch (error) { /* IndexedDB is authoritative. */ }
+                      recordMirrorDiagnostic('written', 'written', {
+                        stage: 'set-item',
+                        stateMirrorWritten: true,
+                        mirrorBytes: mirrorBytes,
+                        snapshotBytes: snapshotBytes
+                      });
+                    } catch (error) {
+                      recordMirrorError(error, mirrorStage.indexOf('snapshot-') === 0
+                        ? 'snapshot-mirror' : 'state-mirror', mirrorStage, {
+                        stateMirrorWritten: stateMirrorWritten,
+                        mirrorBytes: mirrorBytes,
+                        snapshotBytes: snapshotBytes
+                      });
+                    }
+                  } else {
+                    recordMirrorLockSkip('state-mirror');
                   }
                   authorityReadResult = {
                     status: 'protocol2-ready',
@@ -1063,7 +1520,14 @@
       }
 
       function writeProtocol2Source(source, blobs, previousItems, options, callback) {
-        resolveProtocol2Attachments(source, options && options.snapshot).then(function (rows) {
+        if (!Array.isArray(source.medicalRecords) ||
+            contentProblem(source.items, source.logs, source.stockHistory, source.settings, false,
+              source.cats, source.weightRecords, source.medicalRecords)) {
+          callback(false, 'blocked', new Error('Invalid medical data or references'));
+          return;
+        }
+        resolveProtocol2Attachments(source, options && options.snapshot,
+          options && options.medicalOmissionEvidence).then(function (rows) {
           writeProtocol2SourceWithAttachments(source, blobs, previousItems, options, rows, callback);
         }, function (error) {
           callback(false, 'failed', error);
@@ -1102,7 +1566,14 @@
                 });
                 source = mainFromPayload(raw);
                 sourceMarkerText = marker.result;
-                var report = Storage.inspectDataSource('state', valueRecord(source, true));
+                var legacySchema6WithoutProfiles = source.settings.schemaVersion === MP.SCHEMA_VERSION &&
+                  source.cats === undefined && source.weightRecords === undefined;
+                var validationSource = legacySchema6WithoutProfiles
+                  ? Object.assign({}, source, {settings: Object.assign({}, source.settings, {
+                    schemaVersion: MP.SCHEMA_VERSION - 1
+                  })})
+                  : source;
+                var report = Storage.inspectDataSource('state', valueRecord(validationSource, true));
                 var markerReport = readCommitMarker(sourceMarkerText);
                 local = inspectLocalMainSources();
                 if (report.status !== 'complete' || markerReport.status !== 'valid' ||
@@ -1159,8 +1630,11 @@
                 function check() {
                   if (failed || checked || --remaining) return;
                   checked = true;
-                  if (currentFloor.result !== undefined || currentEvidence.result !== undefined ||
-                      currentMarker.result !== sourceMarkerText ||
+                  if (currentFloor.result !== undefined || currentEvidence.result !== undefined) {
+                    abort(new Error('Protocol 1 source is no longer the active authority'));
+                    return;
+                  }
+                  if (currentMarker.result !== sourceMarkerText ||
                       current.some(function (request, index) { return request.result !== raw[mainFields[index]]; })) {
                     abort(new Error('Protocol 1 source changed during migration'));
                     return;
@@ -1360,7 +1834,9 @@
       return Boolean(marker.legacyLocalFingerprint &&
         localFingerprint === marker.legacyLocalFingerprint);
     }
-    var projected = local.settings.schemaVersion === MP.SCHEMA_VERSION && local.settings.lsSlimMode === true
+    var projectedSchema = local.settings.schemaVersion === MP.SCHEMA_VERSION ||
+      local.settings.schemaVersion === MP.SCHEMA_VERSION - 1;
+    var projected = projectedSchema && local.settings.lsSlimMode === true
       ? sourceFingerprint(Object.assign({}, local, { settings: Object.assign({}, local.settings, { lsSlimMode: false }) }))
       : localFingerprint;
     // The full marker authenticates a deterministic projection of the current commit.
@@ -1386,23 +1862,49 @@
   function writeReferenceMirror(source, marker, locked) {
     if (!locked) return false;
     var local = inspectLocalMainSources();
-    if (local.state.status === 'unsafe' || local.split.status === 'unsafe' ||
-        !localMirrorsMatch(marker, local.state, local.split)) return false;
+    if (local.state.status === 'unsafe' || local.split.status === 'unsafe') {
+      recordMirrorDiagnostic('skipped', 'protection-skip', {
+        stage: 'preflight',
+        detail: local.state.status === 'unsafe' ? 'combined-copy-unreadable' : 'split-copy-unreadable'
+      });
+      return false;
+    }
+    if (!localMirrorsMatch(marker, local.state, local.split)) {
+      recordMirrorDiagnostic('skipped', 'protection-skip', {
+        stage: 'preflight',
+        detail: 'mirror-identity-mismatch'
+      });
+      return false;
+    }
     try {
       var value = Object.assign({}, source, {
         settings: Object.assign({}, source.settings, { lsSlimMode: true }),
         commitId: marker.commitId
       });
-      global.localStorage.setItem(MP.STORAGE_KEYS.LOCAL_STATE, JSON.stringify(value));
+      var raw = JSON.stringify(value);
+      var mirrorBytes = utf8ByteLength(raw);
+      global.localStorage.setItem(MP.STORAGE_KEYS.LOCAL_STATE, raw);
       rememberSource('local', Storage.inspectDataSource('state', valueRecord(value, true)));
+      recordMirrorDiagnostic('written', 'written', {
+        stage: 'set-item',
+        stateMirrorWritten: true,
+        mirrorBytes: mirrorBytes
+      });
       return true;
-    } catch (error) { return false; }
+    } catch (error) {
+      recordMirrorError(error, 'state-mirror', 'set-item');
+      return false;
+    }
   }
 
   // A readonly transaction fences the synchronous mirror write against every overlapping
   // IndexedDB writer, including pages that cannot acquire Web Locks.
   function syncMirrors(db, locked, source, marker, snapshot, callback) {
-    if (!locked) { callback(false); return; }
+    if (!locked) {
+      if (source) recordMirrorLockSkip('state-mirror');
+      callback(false);
+      return;
+    }
     try {
       var tx = db.transaction(MP.IDB_CONFIG.STORE, 'readonly');
       var authorityStore = tx.objectStore(MP.IDB_CONFIG.STORE);
@@ -1414,7 +1916,16 @@
         var current = inspectProtocolMarker(floor, commit);
         var effectiveMarker = marker || current.value;
         if (current.status !== 'valid' || effectiveMarker.commitId !== current.value.commitId ||
-            effectiveMarker.fingerprint !== current.value.fingerprint) { finish(false); return; }
+            effectiveMarker.fingerprint !== current.value.fingerprint) {
+          if (source) {
+            recordMirrorDiagnostic('skipped', 'protection-skip', {
+              stage: 'idb-fence',
+              detail: 'authority-identity-changed'
+            });
+          }
+          finish(false);
+          return;
+        }
         if (source) mirrored = writeReferenceMirror(source, effectiveMarker, true);
         if (snap && snap.result === JSON.stringify(snapshot.value) && localSnapshotStillMatches(snapshot.previous)) {
           try {
@@ -1423,14 +1934,20 @@
         }
         finish(mirrored);
       };
-      tx.onabort = function () { finish(false); };
+      tx.onabort = function () {
+        if (source) recordMirrorError(tx.error, 'idb-fence', 'idb-fence');
+        finish(false);
+      };
       function finish(ok) {
         if (!callback) return;
         var done = callback;
         callback = null;
         done(ok);
       }
-    } catch (error) { callback(false); }
+    } catch (error) {
+      if (source) recordMirrorError(error, 'idb-fence', 'idb-fence');
+      callback(false);
+    }
   }
 
   Storage.getSaveState = function () {
@@ -1456,14 +1973,21 @@
     if (!document) return;
     var actions = document.getElementById('sessionSaveProtection');
     if (!actions) return;
-    actions.classList.toggle('hidden-view', !sessionProtected && !externalState && !newerSnapshot);
+    var hasMirrorDiagnostic = (mirrorDiagnostic.status === 'failed' || mirrorDiagnostic.status === 'skipped') &&
+      !isSilentMirrorReason();
+    actions.classList.toggle('hidden-view',
+      !sessionProtected && !externalState && !newerSnapshot && !hasMirrorDiagnostic);
+    // A stale backup copy alone is a low-severity notice; real protection states keep the full layout.
+    actions.classList.toggle('save-protection--compact', !sessionProtected && !externalState && !newerSnapshot);
     document.getElementById('retryFullSaveBtn').hidden = !sessionProtected || Boolean(externalState) ||
       recoveryRequiresConfirmation || !trustedMemory;
     document.getElementById('exportPreservedMemoryBtn').hidden = !sessionProtected;
     document.getElementById('rereadStorageBtn').textContent = sessionProtected ? '重新读取存储数据' : '读取最新数据';
+    document.getElementById('rereadStorageBtn').hidden =
+      !sessionProtected && !externalState && !newerSnapshot;
     var viewSources = document.getElementById('inspectStorageSourcesBtn');
     if (viewSources) {
-      viewSources.hidden = externalState !== 'conflict';
+      viewSources.hidden = externalState !== 'conflict' && !hasMirrorDiagnostic;
       if (viewSources.hidden) {
         viewSources.setAttribute('aria-expanded', 'false');
         document.getElementById('storageConflictSources').hidden = true;
@@ -1472,9 +1996,31 @@
     document.getElementById('retryFullSaveBtn').disabled = !canRetryFullSave();
     document.getElementById('exportPreservedMemoryBtn').disabled = !canExportPreservedMemory();
     document.getElementById('rereadStorageBtn').disabled = loading || retrying || savesInFlight > 0;
-    document.getElementById('sessionSaveProtectionText').textContent = !sessionProtected ? '' :
-      (saveOutcome === 'blocked' ? '安全检查未通过，本次修改未写入。' : '本次保存失败。') +
-      ' 当前数据仍保留在页面内，请先保全数据，暂勿关闭或刷新页面。';
+    var mirrorNotice = '';
+    if (hasMirrorDiagnostic) {
+      if (mirrorDiagnostic.reason === 'write-lock-not-held') {
+        mirrorNotice = '另一页面正在保存，备用副本稍后更新，主数据不受影响。';
+      } else if (mirrorDiagnostic.reason === 'protection-skip') {
+        mirrorNotice = '备用副本暂未更新，主数据不受影响。';
+      } else if (mirrorDiagnostic.reason === 'quota-exceeded') {
+        mirrorNotice = '存储空间不足，备用副本未更新，建议导出备份。';
+      } else if (mirrorDiagnostic.reason === 'security-error') {
+        mirrorNotice = '浏览器限制写入备用副本，建议导出备份。';
+      } else if (mirrorDiagnostic.reason === 'serialization-error') {
+        mirrorNotice = '备用副本生成失败，建议导出备份。';
+      } else {
+        mirrorNotice = '备用副本更新失败，建议导出备份。';
+      }
+      if (mirrorDiagnostic.scope === 'snapshot-mirror') {
+        mirrorNotice = mirrorDiagnostic.stateMirrorWritten
+          ? '恢复快照更新失败，建议导出备份。'
+          : '恢复快照更新失败，建议导出备份。';
+      }
+    }
+    document.getElementById('sessionSaveProtectionText').textContent = sessionProtected
+      ? (saveOutcome === 'blocked' ? '安全检查未通过，本次修改未写入。' : '本次保存失败。') +
+        ' 当前数据仍保留在页面内，请先保全数据，暂勿关闭或刷新页面。'
+      : mirrorNotice;
   }
 
   Storage.canMutate = function () { return !writeBlockMessage(true); };
@@ -1731,6 +2277,9 @@
         /^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(pSet.profileAvatar))) {
       st.settings.profileAvatar = pSet.profileAvatar;
     }
+    if (pSet.profileTheme === 'fridge' || pSet.profileTheme === 'passport') {
+      st.settings.profileTheme = pSet.profileTheme;
+    }
     if (typeof pSet.warnDays === 'number' && pSet.warnDays > 0) st.settings.warnDays = pSet.warnDays;
     if (pSet.defaultCurrency === 'JPY' || pSet.defaultCurrency === 'CNY') {
       st.settings.defaultCurrency = pSet.defaultCurrency;
@@ -1782,8 +2331,46 @@
     var warning = global.document && global.document.getElementById('storageWriteWarning');
     if (!warning) return;
     if (photoReadOnly && (!message || message.indexOf(photoWarning) !== 0)) return;
-    warning.textContent = message || '';
-    warning.classList.toggle('hidden-view', !message);
+    if (storageWarningTimer) {
+      global.clearTimeout(storageWarningTimer);
+      storageWarningTimer = null;
+    }
+    var text = message || '';
+    var mirrorWarning = /^(?:已完整保存至 IndexedDB|已迁移 IndexedDB 照片|IndexedDB 主库完整)，本地精简备用副本(?:更新失败|尚未更新)。$/.test(text);
+    if (mirrorWarning && isSilentMirrorReason()) return;
+    if (mirrorWarning && !warning.classList.contains('hidden-view') &&
+        !warning.classList.contains('storage-write-warning--transient')) {
+      if (MP.state && MP.state.activeTab === 'settings' && MP.UI && MP.UI.renderSettingsView) {
+        MP.UI.renderSettingsView();
+      }
+      return;
+    }
+    warning.textContent = text;
+    warning.classList.toggle('hidden-view', !text);
+    warning.classList.toggle('storage-write-warning--transient', mirrorWarning);
+    warning.setAttribute('role', mirrorWarning ? 'status' : 'alert');
+    if (!mirrorWarning && MP.state && MP.state.activeTab === 'settings' &&
+        MP.UI && MP.UI.renderSettingsView) {
+      MP.UI.renderSettingsView();
+    }
+    if (mirrorWarning) {
+      warning.setAttribute('aria-live', 'polite');
+      storageWarningTimer = global.setTimeout(function () {
+        if (warning.classList.contains('storage-write-warning--transient') && warning.textContent === text) {
+          warning.textContent = '';
+          warning.classList.add('hidden-view');
+          warning.classList.remove('storage-write-warning--transient');
+          warning.setAttribute('role', 'alert');
+          warning.removeAttribute('aria-live');
+        }
+        storageWarningTimer = null;
+      }, 4000);
+      if (MP.state && MP.state.activeTab === 'settings' && MP.UI && MP.UI.renderSettingsView) {
+        MP.UI.renderSettingsView();
+      }
+    } else {
+      warning.removeAttribute('aria-live');
+    }
   }
 
   var committedRevision = 0;
@@ -1841,9 +2428,25 @@
     }, true);
   };
 
+  // After a confirmed commit, adopt stored photo IDs for rows whose photos did not change during the save.
+  function adoptCommittedPhotoIds(currentRows, inputItems, preparedItems, inputPhotos) {
+    var currentItems = new Set(currentRows);
+    inputItems.forEach(function (row, index) {
+      var prepared = preparedItems[index];
+      if (prepared === row || !currentItems.has(row) ||
+          stableJson(MP.getItemImages(row)) !== stableJson(inputPhotos.get(row))) return;
+      stagedPhotoRows.delete(row);
+      row.photoIds = prepared.photoIds;
+      delete row.images;
+      delete row.imageData;
+      delete row.image;
+    });
+  }
+
   function saveMain(silent, onComplete, retry, heldLock, snapshotPlan, expectedRecoveryPoint, backupMetadata) {
     if (protocol2Writable) {
-      saveProtocol2Main(silent, onComplete, retry, heldLock, snapshotPlan, backupMetadata);
+      saveProtocol2Main(silent, onComplete, retry, heldLock, snapshotPlan, backupMetadata,
+        expectedRecoveryPoint);
       return;
     }
     var st = MP.state;
@@ -1892,17 +2495,7 @@
       var ok = ['idb-with-reference', 'idb-full'].includes(outcome);
       savesInFlight--;
       if (ok && nowTs === memoryRevision) {
-        var currentItems = new Set(st.items);
-        inputItems.forEach(function (row, index) {
-          var prepared = preparedItems[index];
-          if (prepared === row || !currentItems.has(row) ||
-              stableJson(MP.getItemImages(row)) !== stableJson(inputPhotos.get(row))) return;
-          stagedPhotoRows.delete(row);
-          row.photoIds = prepared.photoIds;
-          delete row.images;
-          delete row.imageData;
-          delete row.image;
-        });
+        adoptCommittedPhotoIds(st.items, inputItems, preparedItems, inputPhotos);
         if (backupMetadata) {
           var withoutBackupMetadata = Object.assign({}, nextSource, { settings: Object.assign({}, nextSource.settings) });
           Object.keys(backupMetadata).forEach(function (key) {
@@ -2037,10 +2630,24 @@
     });
   }
 
-  function saveProtocol2Main(silent, onComplete, retry, heldLock, snapshotPlan, backupMetadata) {
+  function saveProtocol2Main(silent, onComplete, retry, heldLock, snapshotPlan, backupMetadata,
+      expectedRecoveryPoint) {
     var st = MP.state;
-    var validMemory = Storage.inspectDataSource('state', valueRecord(st, true)).status === 'complete';
+    var validMemory = Array.isArray(st.medicalRecords) &&
+      Storage.inspectDataSource('state', valueRecord(st, true)).status === 'complete';
+    if (validMemory) {
+      var existingMedicalIds = new Set((protocol2Data && protocol2Data.medicalRecords || []).map(function (row) {
+        return row.id;
+      }));
+      validMemory = st.medicalRecords.every(function (row) {
+        return existingMedicalIds.has(row.id) || (Array.isArray(row.attachmentIds) &&
+          !Object.hasOwn(row, medicalOmissionField) && row.attachmentIds.every(function (id) {
+            return stagedAttachmentRecords.has(id);
+          }));
+      });
+    }
     if (!protocol2Writable || !validMemory || loading) {
+      recoveryRequiresConfirmation = Boolean(snapshotPlan || expectedRecoveryPoint);
       if (typeof onComplete === 'function') onComplete(false, 'blocked');
       return;
     }
@@ -2061,43 +2668,40 @@
     try { preparedItems = preparePhotos(inputItems, blobs, new Map(), true, true); }
     catch (error) {
       savesInFlight--;
+      recoveryRequiresConfirmation = Boolean(snapshotPlan || expectedRecoveryPoint);
       if (typeof onComplete === 'function') onComplete(false, 'failed');
       reportPhotoError(error.message);
       renderSaveProtection();
       return;
     }
-    var source = {
+    var source = global.structuredClone({
       items: preparedItems,
       logs: st.logs,
       stockHistory: st.stockHistory,
+      cats: st.cats,
+      weightRecords: st.weightRecords,
+      medicalRecords: st.medicalRecords,
       settings: Object.assign({}, st.settings, {lsSlimMode: false})
-    };
+    });
     var snapshotValue = snapshotPlan && snapshotPlan.value;
     var options = {
       snapshot: snapshotValue,
       snapshotBlobs: snapshotPlan && snapshotPlan.blobs,
+      expectedSnapshot: snapshotPlan || expectedRecoveryPoint,
       heldLock: heldLock
     };
     writeProtocol2Source(source, blobs, protocol2Data && protocol2Data.items, options,
       function (ok, outcome, error) {
         savesInFlight--;
         if (ok && nowTs === memoryRevision) {
-          var currentItems = new Set(st.items);
-          inputItems.forEach(function (row, index) {
-            var prepared = preparedItems[index];
-            if (prepared === row || !currentItems.has(row) ||
-                stableJson(MP.getItemImages(row)) !== stableJson(inputPhotos.get(row))) return;
-            stagedPhotoRows.delete(row);
-            row.photoIds = prepared.photoIds;
-            delete row.images;
-            delete row.imageData;
-            delete row.image;
-          });
+          adoptCommittedPhotoIds(st.items, inputItems, preparedItems, inputPhotos);
         }
         if (ok) {
+          recoveryRequiresConfirmation = false;
           committedRevision = nowTs;
           fullRevision = nowTs;
           indexedFullRevision = nowTs;
+          if (outcome === 'idb-with-reference') slimRevision = nowTs;
           lastFullContent = memoryContent(source);
           sessionProtected = trustedMemory && memoryContent() !== lastFullContent;
           saveOutcome = outcome;
@@ -2108,6 +2712,7 @@
           showStorageWriteWarning(outcome === 'idb-full'
             ? '已完整保存至 IndexedDB，本地精简备用副本更新失败。' : '');
         } else if (nowTs === memoryRevision) {
+          recoveryRequiresConfirmation = Boolean(snapshotPlan || expectedRecoveryPoint);
           saveOutcome = outcome;
           sessionProtected = trustedMemory && (sessionProtected || previousContent !== lastFullContent);
           if (outcome === 'conflict') {
@@ -2184,14 +2789,15 @@
 
   function checkSnapshotRecord(record, local) {
     if (record.status !== 'valid') return record;
-    var referenceOnly = record.value.referenceOnly === true &&
-      record.value.settings && record.value.settings.schemaVersion === MP.SCHEMA_VERSION &&
-      record.value.settings.lsSlimMode === true;
+    var referenceSettings = record.value.settings;
+    var referenceSchema = referenceSettings && ['current', 'historical'].includes(schemaState(referenceSettings));
+    var referenceOnly = record.value.referenceOnly === true && referenceSchema && referenceSettings.lsSlimMode === true;
     var report = Storage.inspectDataSource(referenceOnly ? 'state' : 'snapshot', record);
     var wrongCarrier = referenceOnly ? !local : local && record.value.settings &&
       record.value.settings.schemaVersion === MP.SCHEMA_VERSION;
     var problem = report.status === 'complete' && !referenceOnly &&
-      contentProblem(record.value.items, record.value.logs, record.value.stockHistory, record.value.settings);
+      contentProblem(record.value.items, record.value.logs, record.value.stockHistory, record.value.settings,
+        false, record.value.cats, record.value.weightRecords, record.value.medicalRecords);
     if (wrongCarrier || problem || report.status !== 'complete') {
       return { status: 'invalid', problem: report.reason, value: record.value, raw: record.raw };
     }
@@ -2202,7 +2808,7 @@
     if (!Object.prototype.hasOwnProperty.call(settings, 'schemaVersion')) return 'unversioned';
     var version = settings.schemaVersion;
     if (typeof version !== 'number' || !Number.isSafeInteger(version) || version <= 0) return 'invalid';
-    if (version === 3 || version === 4) return 'historical';
+    if (version === 3 || version === 4 || version === 5) return 'historical';
     if (version === MP.SCHEMA_VERSION) return 'current';
     return version > MP.SCHEMA_VERSION ? 'future' : 'unsupported';
   }
@@ -2240,6 +2846,17 @@
           return Object.prototype.hasOwnProperty.call(value, name) ? valueRecord(value[name], index === 1)
             : { status: 'absent', value: null };
         });
+        var hasCats = Object.prototype.hasOwnProperty.call(value, 'cats');
+        var hasWeights = Object.prototype.hasOwnProperty.call(value, 'weightRecords');
+        var hasMedical = Object.prototype.hasOwnProperty.call(value, 'medicalRecords');
+        if (hasCats !== hasWeights || (kind === 'state' && value.settings &&
+            value.settings.schemaVersion === MP.SCHEMA_VERSION && !hasCats) || (hasMedical && !hasCats)) {
+          return { status: 'unsafe', reason: 'partial', versionState: 'current', input: input };
+        }
+        if (hasCats) {
+          records.push(valueRecord(value.cats), valueRecord(value.weightRecords));
+        }
+        if (hasMedical) records.push(valueRecord(value.medicalRecords));
       }
     }
     var state = records[1].status === 'valid' ? schemaState(records[1].value) : 'unavailable';
@@ -2249,14 +2866,18 @@
       reason = records.some(function (record) { return record.problem === 'parse'; }) ? 'parse' : 'structure';
     } else if (records.some(function (record) { return record.status !== 'valid'; })) reason = 'partial';
     else if (!supportedSchema(state)) reason = 'version';
-    else if ([0, 2, 3].some(function (index) { return hasInvalidRows(records[index].value); })) reason = 'rows';
+    else if ([0, 2, 3, 4, 5, 6].some(function (index) {
+      return records[index] && records[index].status === 'valid' && hasInvalidRows(records[index].value);
+    })) reason = 'rows';
     else if (hasDamagedPhotos(records[0].value)) reason = 'photos';
     else if (state === 'current' && kind === 'split' && records[1].value.lsSlimMode === true) reason = 'slim';
     else if (state === 'current' && (kind === 'split' || kind === 'snapshot' ||
         (kind === 'state' && value.commitId)) &&
         records[0].value.some(function (row) { return !Array.isArray(row.photoIds); })) reason = 'photos';
     else if ((kind === 'snapshot' || kind === 'backup') && records[1].value.lsSlimMode === true) reason = 'slim';
-    if (reason === '' && (kind === 'backup' || state !== 'current') &&
+    var compatibleProtocol1PhotoState = ['split', 'state', 'snapshot'].includes(kind) && state === 'historical' &&
+      records[1].value.schemaVersion === MP.SCHEMA_VERSION - 1;
+    if (reason === '' && (kind === 'backup' || (state !== 'current' && !compatibleProtocol1PhotoState)) &&
         records[0].value.some(function (row) {
           return row.photoIds !== undefined || MP.getItemImages(row).some(function (src) {
             return src.startsWith(MP.PHOTO_REF_PREFIX);
@@ -2272,7 +2893,13 @@
         else if (state !== 'unversioned' && state !== 'unavailable' &&
             value.schemaVersion !== records[1].value.schemaVersion) reason = 'version-conflict';
       }
+      if (!reason && records.length > 4 &&
+          contentProblem([], [], [], records[1].value, false, records[4].value, records[5].value,
+            records[6] && records[6].value)) reason = 'profile';
     }
+    if (!reason && records[6] &&
+        contentProblem(records[0].value, records[2].value, records[3].value, records[1].value,
+          false, records[4].value, records[5].value, records[6].value)) reason = 'medical';
     return {
       status: kind === 'split' && records.every(function (record) { return record.status === 'absent'; })
         ? 'absent' : reason ? 'unsafe' : 'complete',
@@ -2701,6 +3328,8 @@
   function snapshotReferenceMirror(snapshot) {
     return Object.assign({}, snapshot, {
       referenceOnly: true,
+      cats: Array.isArray(snapshot.cats) ? snapshot.cats : [],
+      weightRecords: Array.isArray(snapshot.weightRecords) ? snapshot.weightRecords : [],
       items: snapshot.items.map(function (item) {
         var metadata = Object.assign({}, item);
         delete metadata.photoIds;
@@ -2712,7 +3341,14 @@
 
   async function migratePhotoStorage(db, source, indexedSnapshot, localSnapshot, rawMain, markerReport,
       localRecords, localStateReport, callback) {
-    var migrateMain = source.settings.schemaVersion !== MP.SCHEMA_VERSION;
+    var normalizedProtocol1Photos = source.settings.schemaVersion === MP.SCHEMA_VERSION - 1 &&
+      source.items.every(function (item) {
+        return Array.isArray(item.photoIds) &&
+          !['images', 'imageData', 'image'].some(function (key) {
+            return Object.prototype.hasOwnProperty.call(item, key);
+          });
+      });
+    var migrateMain = source.settings.schemaVersion !== MP.SCHEMA_VERSION && !normalizedProtocol1Photos;
     var selectedSnapshot = newestRestoreSnapshot(
       indexedSnapshot.status === 'valid' ? indexedSnapshot.value : null,
       localSnapshot.status === 'valid' ? localSnapshot.value : null);
@@ -2727,7 +3363,9 @@
     try {
       if (migrateMain) next = Object.assign({}, source, {
         items: preparePhotos(source.items, blobs, seen),
-        settings: Object.assign({}, source.settings, { schemaVersion: MP.SCHEMA_VERSION, lsSlimMode: false })
+        settings: Object.assign({}, source.settings, {
+          schemaVersion: Math.max(1, MP.SCHEMA_VERSION - 1), lsSlimMode: false
+        })
       });
     } catch (error) { callback(false, source, selectedSnapshot, error.message); return; }
     if (migrateSnapshot) {
@@ -2735,6 +3373,8 @@
       try {
         nextSnapshot = Object.assign({}, selectedSnapshot, {
           items: preparePhotos(selectedSnapshot.items, snapshotBlobs, new Map(seen)),
+          cats: Array.isArray(selectedSnapshot.cats) ? selectedSnapshot.cats : [],
+          weightRecords: Array.isArray(selectedSnapshot.weightRecords) ? selectedSnapshot.weightRecords : [],
           settings: Object.assign({}, selectedSnapshot.settings, { schemaVersion: MP.SCHEMA_VERSION, lsSlimMode: false })
         });
         for (var src of new Set(selectedSnapshot.items.flatMap(MP.getItemImages))) {
@@ -2934,7 +3574,8 @@
       return true;
     }
 
-    function finalizeLoad(chosenItems, chosenLogs, chosenHist, chosenSettings, snapObj, initialized, preserveExact) {
+    function finalizeLoad(chosenItems, chosenLogs, chosenHist, chosenSettings, snapObj, initialized, preserveExact,
+      chosenCats, chosenWeightRecords, chosenMedicalRecords) {
       if (!canDeliverStartup(true)) return;
       if (recheckingInvalidatedCandidate && photoReadOnly) {
         finishFencedRead({ status: 'recheck-failed' });
@@ -2998,6 +3639,9 @@
         st.storageHealth.preRestoreSnapshotTime = '';
       }
       st.settings = Domain.createDefaultSettings();
+      st.cats = Array.isArray(chosenCats) ? global.structuredClone(chosenCats) : [];
+      st.weightRecords = Array.isArray(chosenWeightRecords) ? global.structuredClone(chosenWeightRecords) : [];
+      st.medicalRecords = Array.isArray(chosenMedicalRecords) ? global.structuredClone(chosenMedicalRecords) : [];
       var protocol2SpecMigration = false;
       if (Array.isArray(chosenItems)) {
         if (preserveExact) {
@@ -3010,6 +3654,15 @@
             if (!item.notes.includes(legacyNote)) item.notes += (item.notes ? '；' : '') + legacyNote;
             item.legacySpecInNotes = true;
             protocol2SpecMigration = true;
+          });
+          st.items.forEach(function (item) {
+            if (!item || (item.category !== 'dry' && item.category !== 'freeze') ||
+                Number(item.unit_net_weight_g) > 0) return;
+            var legacyWeight = Utils.legacyUnitWeight(item.spec, item.unit || MP.CATEGORIES[item.category].defaultUnit);
+            if (legacyWeight > 0) {
+              item.unit_net_weight_g = legacyWeight;
+              protocol2SpecMigration = true;
+            }
           });
           st.logs = global.structuredClone(chosenLogs);
           st.stockHistory = global.structuredClone(chosenHist);
@@ -3107,21 +3760,33 @@
       }
       protocol2MigrationPending = false;
       var op = result.authority.marker.operationalSettings;
+      var hasProfileModules = Array.isArray(result.state.cats) && Array.isArray(result.state.weightRecords);
+      var isLegacySchema = op.schemaVersion === 5 && result.state.cats === undefined &&
+        result.state.weightRecords === undefined;
+      var isCurrentSchema = op.schemaVersion === MP.SCHEMA_VERSION && hasProfileModules;
+      if (!isLegacySchema && !isCurrentSchema) {
+        finishFencedRead({status: 'integrity-error'});
+        return;
+      }
       var data = {
         items: result.state.items,
         logs: result.state.logs,
         stockHistory: result.state.stockHistory,
+        cats: hasProfileModules ? result.state.cats : [],
+        weightRecords: hasProfileModules ? result.state.weightRecords : [],
+        medicalRecords: result.state.medicalRecords === undefined ? [] : result.state.medicalRecords,
         settings: Object.fromEntries(Object.entries(result.state.settings).concat(Object.entries(op)))
       };
       var protocol2DataReport = Storage.inspectDataSource('state', valueRecord(data, true));
-      var protocol2Problem = contentProblem(data.items, data.logs, data.stockHistory, data.settings);
+      var protocol2Problem = contentProblem(data.items, data.logs, data.stockHistory, data.settings,
+        false, data.cats, data.weightRecords, data.medicalRecords);
       if (protocol2DataReport.status !== 'complete' || protocol2Problem) {
         finishFencedRead({status: 'integrity-error'});
         return;
       }
       data.settings.schemaVersion = MP.SCHEMA_VERSION;
       data.settings.lsSlimMode = false;
-      validatePhotos(data.items).then(function () {
+      Promise.all([validatePhotos(data.items), verifyMedicalAttachments(data.medicalRecords)]).then(function () {
         if (!canDeliverStartup(true) || !result.isCurrent()) return;
         protocol1Fenced = true;
         protocol2Writable = true;
@@ -3143,46 +3808,69 @@
         committedFingerprint = result.rootDigest;
         committedRevision = op.lastSavedAt;
         indexedFullRevision = op.lastSavedAt;
-        var existingMirror = readLocalValue(MP.STORAGE_KEYS.LOCAL_STATE, 'object');
-        referenceMirrorPresent = Boolean(existingMirror.status === 'complete' &&
-          existingMirror.value.commitId === result.commitId && existingMirror.value.settings &&
-          existingMirror.value.settings.lsSlimMode === true);
-        referenceMirrorMissing = !referenceMirrorPresent;
-        st.storageHealth.lsAvailable = referenceMirrorPresent;
-        snapshotUnsafe = false;
-        var snapshotTx;
-        try {
-          snapshotTx = dbInstance.transaction(MP.IDB_CONFIG.STORE, 'readonly');
-          var snapshotRequest = requestSnapshot(snapshotTx);
-          snapshotTx.oncomplete = function () {
-            var snapshot = inspectSnapshotRequest(snapshotRequest);
-            snapshotUnsafe = snapshot.status === 'invalid' || snapshot.status === 'error';
-            var saved = snapshot.status === 'valid' ? snapshot.value : null;
-            if (saved) {
-              validatePhotos(saved.items).then(function () {
-                if (!canDeliverStartup(true)) return;
-                finalizeLoad(data.items, data.logs, data.stockHistory, data.settings, saved, true, true);
-                st.storageHealth.authorityReadStatus = 'protocol2-ready';
+        function finishAuthorityLoad(status) {
+          var existingMirror = readLocalValue(MP.STORAGE_KEYS.LOCAL_STATE, 'object');
+          referenceMirrorPresent = Boolean(existingMirror.status === 'valid' &&
+            existingMirror.value.commitId === protocol2Marker.commitId && existingMirror.value.settings &&
+            existingMirror.value.settings.lsSlimMode === true);
+          referenceMirrorMissing = !referenceMirrorPresent;
+          st.storageHealth.lsAvailable = referenceMirrorPresent;
+          snapshotUnsafe = false;
+          var snapshotTx;
+          function finalize(snapshot) {
+            finalizeLoad(data.items, data.logs, data.stockHistory, data.settings, snapshot, true, true,
+              data.cats, data.weightRecords, data.medicalRecords);
+            st.storageHealth.authorityReadStatus = status;
+          }
+          try {
+            snapshotTx = dbInstance.transaction(MP.IDB_CONFIG.STORE, 'readonly');
+            var snapshotRequest = requestSnapshot(snapshotTx);
+            snapshotTx.oncomplete = function () {
+              var snapshot = inspectSnapshotRequest(snapshotRequest);
+              snapshotUnsafe = ['invalid', 'error'].includes(snapshot.status) ||
+                ['invalid', 'error'].includes(localSnapshot.status);
+              var indexedSnapshot = snapshot.status === 'valid' ? snapshot.value : null;
+              var saved = newestRestoreSnapshot(indexedSnapshot,
+                localSnapshot.status === 'valid' ? localSnapshot.value : null);
+              if (!saved) { finalize(null); return; }
+              Promise.all([validatePhotos(saved.items), verifyMedicalAttachments(saved.medicalRecords)]).then(function () {
+                if (canDeliverStartup(true)) finalize(saved);
               }, function () {
                 snapshotUnsafe = true;
-                finalizeLoad(data.items, data.logs, data.stockHistory, data.settings, null, true, true);
-                st.storageHealth.authorityReadStatus = 'protocol2-ready';
+                finalize(null);
               });
+            };
+            snapshotTx.onabort = function () {
+              snapshotUnsafe = true;
+              finalize(null);
+            };
+          } catch (error) {
+            snapshotUnsafe = true;
+            finalize(null);
+          }
+        }
+        if (isLegacySchema) {
+          protocol2MigrationPending = true;
+          writeProtocol2Source(data, new Map(), data.items, {}, function (ok, outcome, error) {
+            protocol2MigrationPending = false;
+            if (ok) {
+              protocol2Authority = null;
+              finishAuthorityLoad('protocol2-ready');
               return;
             }
-            finalizeLoad(data.items, data.logs, data.stockHistory, data.settings, null, true, true);
-            st.storageHealth.authorityReadStatus = 'protocol2-ready';
-          };
-          snapshotTx.onabort = function () {
-            snapshotUnsafe = true;
-            finalizeLoad(data.items, data.logs, data.stockHistory, data.settings, null, true, true);
-            st.storageHealth.authorityReadStatus = 'protocol2-ready';
-          };
-        } catch (error) {
-          snapshotUnsafe = true;
-          finalizeLoad(data.items, data.logs, data.stockHistory, data.settings, null, true, true);
-          st.storageHealth.authorityReadStatus = 'protocol2-ready';
+            protocol2Writable = false;
+            photoReadOnly = true;
+            authorityReadResult = {
+              status: 'protocol2-readonly', commitId: result.commitId, rootId: result.rootId,
+              rootDigest: result.rootDigest, data: result.state, operationalSettings: op
+            };
+            showStorageWriteWarning('业务数据升级未完成，原权威提交保持有效并以只读方式打开。' +
+              (error && error.message ? ' ' + error.message : ''));
+            finishAuthorityLoad('protocol2-readonly');
+          });
+          return;
         }
+        finishAuthorityLoad('protocol2-ready');
       }, function () { finishFencedRead({status: 'integrity-error'}); });
     }
 
@@ -3285,7 +3973,8 @@
               items: preparePhotos(Domain.buildSampleItems(), blobs, new Map()),
               logs: Domain.buildSampleLogs(), stockHistory: [],
               settings: Object.assign(Domain.createDefaultSettings(), {
-                schemaVersion: MP.SCHEMA_VERSION, lastSavedAt: Date.now(), lsSlimMode: false
+                schemaVersion: Math.max(1, MP.SCHEMA_VERSION - 1),
+                lastSavedAt: Date.now(), lsSlimMode: false
               })
             };
             payload = serializeMain(source);
@@ -3507,14 +4196,20 @@
                     loadUncertain('启动期间主存储的提交身份已变化，请重新核对数据。', idbItems, idbLogs, idbHist, idbSet, idbSnap);
                     return;
                   }
-                  if (markerReport.status === 'valid') {
+                  if (markerReport.status === 'valid' ||
+                      next.settings.schemaVersion === MP.SCHEMA_VERSION - 1) {
                     protocol2MigrationPending = true;
                     migrateProtocol1To2(db, function (migrated, error) {
                       if (!canDeliverStartup(false)) return;
                       if (!migrated) {
-                        if (error && /no longer the active authority|changed during migration/.test(error.message || '')) {
+                        if (error && /no longer the active authority/.test(error.message || '')) {
                           protocol2MigrationPending = false;
                           openFencedAuthority(db);
+                          return;
+                        }
+                        if (error && /changed during migration/.test(error.message || '')) {
+                          protocol2MigrationPending = false;
+                          loadMain(done, { retry: true }, false, true);
                           return;
                         }
                         protectData('协议 1 到协议 2 迁移未完成，旧数据保持原样且当前操作已暂停。' +
@@ -3542,7 +4237,8 @@
                 });
               });
           }
-          if (idbSet && idbSet.schemaVersion === MP.SCHEMA_VERSION && markerReport.status === 'valid') {
+          if (idbSet && idbSet.schemaVersion === MP.SCHEMA_VERSION &&
+              markerReport.status === 'valid' && markerReport.value.protocolVersion === 2) {
             var liveLocal = inspectLocalMainSources();
             if (liveLocal.state.status === 'unsafe' || liveLocal.split.status === 'unsafe' ||
                 !mainMatchesMarker(markerReport.value, idbFingerprint, liveLocal)) {
@@ -3660,7 +4356,7 @@
             Boolean(result.status === 'absent' && local.value && local.value.referenceOnly);
           var snapshot = newestRestoreSnapshot(result.value, local.value);
           if (snapshotUnsafe || !snapshot) { callback(!snapshotUnsafe, result.value, local.value); return; }
-          validatePhotos(snapshot.items).then(function () {
+          Promise.all([validatePhotos(snapshot.items), verifyMedicalAttachments(snapshot.medicalRecords)]).then(function () {
             callback(true, result.value, local.value);
           }, function () {
             snapshotUnsafe = true;
@@ -3736,28 +4432,36 @@
         return;
       }
     var st = MP.state;
+    if (!Array.isArray(st.medicalRecords) ||
+        Storage.inspectDataSource('state', valueRecord(st, true)).status !== 'complete') {
+      if (typeof callback === 'function') callback(false, null, '当前业务数据不完整，已取消保存保护快照。');
+      return;
+    }
     var snapObj = {
       savedAt: Utils.getNowDateTimeStr(),
       savedAtMs: Math.max(Date.now(), snapshotTime(indexedSnapshot) + 1, snapshotTime(localSnapshot) + 1),
       settings: Object.assign({}, st.settings, { schemaVersion: MP.SCHEMA_VERSION, lsSlimMode: false }),
       items: st.items.slice(),
       logs: st.logs.slice(),
-      stockHistory: st.stockHistory.slice()
+      stockHistory: st.stockHistory.slice(),
+      cats: (st.cats || []).slice(),
+      weightRecords: (st.weightRecords || []).slice(),
+      medicalRecords: (st.medicalRecords || []).slice()
     };
     var snapshotRevision = memoryRevision;
     var snapshotContent = memoryContent();
     var blobs = new Map();
     try {
-      await validatePhotos(snapObj.items);
+      await Promise.all([validatePhotos(snapObj.items), verifyMedicalAttachments(snapObj.medicalRecords)]);
       snapObj.items = preparePhotos(snapObj.items, blobs, new Map(), true);
     }
     catch (error) {
-      reportPhotoError('当前照片缺失或无法解码，已取消保存保护快照。');
-      if (typeof callback === 'function') callback(false, null, '当前照片缺失或无法解码，已取消保存保护快照。');
+      reportPhotoError('当前照片或就医附件缺失或无法校验，已取消保存保护快照。');
+      if (typeof callback === 'function') callback(false, null, '当前照片或就医附件缺失或无法校验，已取消保存保护快照。');
       return;
     }
     var snapshotContentChanged = snapshotContent !== memoryContent();
-    if ((snapshotRevision !== memoryRevision && snapshotContentChanged) || savesInFlight) {
+    if (snapshotRevision !== memoryRevision || snapshotContentChanged || savesInFlight) {
       if (typeof callback === 'function') callback(false, null,
         savesInFlight ? '仍有数据写入进行，已取消保存保护快照。' :
           '保存保护快照期间数据发生变更，已取消快照保存。');
@@ -3877,8 +4581,11 @@
         logs: Array.isArray(snap.logs) ? snap.logs.map(Domain.sanitizeLog).filter(Boolean) : [],
         stockHistory: Array.isArray(snap.stockHistory)
           ? snap.stockHistory.map(Domain.sanitizeStockHistoryEntry).filter(Boolean) : [],
+        cats: Array.isArray(snap.cats) ? snap.cats : MP.state.cats,
+        weightRecords: Array.isArray(snap.weightRecords) ? snap.weightRecords : MP.state.weightRecords,
+        medicalRecords: Array.isArray(snap.medicalRecords) ? snap.medicalRecords : MP.state.medicalRecords,
         settings: settings.settings,
-        expectedSnapshot: { indexed: indexedSnapshot, local: localSnapshot }
+        expectedSnapshot: { indexed: indexedSnapshot, local: localSnapshot, commit: committedCommitId }
       }, function (ok) {
         if (typeof callback === 'function') callback(ok, !ok);
       }, locked);
@@ -3896,6 +4603,79 @@
 
   // ==================== BACKUP VALIDATION, IMPORT & EXPORT ====================
   var backupReceipts = new WeakMap();
+  var medicalMergePlans = new WeakMap();
+
+  function medicalBusinessContent(row) {
+    var copy = {...row};
+    delete copy[medicalOmissionField];
+    return stableJson(copy);
+  }
+
+  function medicalConflicts(validated) {
+    if (!validated.medicalRecordsPresent) return [];
+    var local = new Map((MP.state.medicalRecords || []).map(function (row) { return [row.id, row]; }));
+    return validated.medicalRecords.filter(function (row) {
+      var previous = local.get(row.id);
+      return previous && (medicalBusinessContent(previous) !== medicalBusinessContent(row) ||
+        (validated.archiveType === 'complete-zip' && row.attachmentIds && row.attachmentIds.length));
+    }).map(function (row) {
+      return {id: row.id, local: local.get(row.id), incoming: row};
+    });
+  }
+
+  Storage.inspectMedicalMerge = function (validated, confirmation) {
+    try {
+      var receipt = backupReceipts.get(validated);
+      if (!Storage.canMutate() || !confirmation || !Storage.confirmationStillCurrent(confirmation) ||
+          !receipt || !validated.canMerge || receipt.fingerprint !== stableJson(validated)) {
+        return {error: '备份或本地数据已变化，请重新选择并确认备份。'};
+      }
+      var conflicts = medicalConflicts(validated);
+      var token = {};
+      medicalMergePlans.set(token, {
+        backup: validated, fingerprint: receipt.fingerprint, confirmation: stableJson(confirmation),
+        conflicts: stableJson(conflicts)
+      });
+      var previews = global.structuredClone(conflicts);
+      if (validated.archiveType === 'complete-zip' && receipt.archiveFiles instanceof Map) {
+        var attachmentMetadata = new Map();
+        receipt.archiveFiles.forEach(function (file) {
+          if (file.metadata && file.metadata.role === 'attachment') {
+            attachmentMetadata.set(file.metadata.id, {
+              id: file.metadata.id, fileName: file.metadata.fileName, mimeType: file.mimeType,
+              byteSize: file.size, sha256: file.sha256
+            });
+          }
+        });
+        previews.forEach(function (conflict) {
+          conflict.incomingAttachments = (conflict.incoming.attachmentIds || []).map(function (id) {
+            return attachmentMetadata.get(id) || {id: id, error: '清单缺失'};
+          });
+        });
+      }
+      return {token: token, conflicts: previews};
+    } catch (error) {
+      return {error: '无法核对就医冲突，请重新选择备份。'};
+    }
+  };
+
+  function checkedMedicalChoices(validated, confirmation, decision) {
+    var conflicts = medicalConflicts(validated);
+    if (!decision && !conflicts.length) return new Map();
+    var plan = decision && medicalMergePlans.get(decision.token);
+    if (!plan || plan.backup !== validated || !confirmation ||
+        plan.confirmation !== stableJson(confirmation) || !Storage.confirmationStillCurrent(confirmation) ||
+        plan.fingerprint !== stableJson(validated) || plan.conflicts !== stableJson(conflicts) ||
+        !Array.isArray(decision.choices) || decision.choices.length !== conflicts.length) return null;
+    var choices = new Map();
+    for (var entry of decision.choices) {
+      if (!entry || typeof entry.id !== 'string' || !['local', 'incoming'].includes(entry.choice) ||
+          choices.has(entry.id)) return null;
+      choices.set(entry.id, entry.choice);
+    }
+    if (conflicts.some(function (conflict) { return !choices.has(conflict.id); })) return null;
+    return choices;
+  }
 
   function restoreTransaction(mode, run) {
     return new Promise(function (resolve, reject) {
@@ -3989,12 +4769,9 @@
   }
 
   async function digestBackupPlan(manifest) {
-    if (!global.crypto || !global.crypto.subtle) throw new Error('无法安全标记恢复计划。');
     var bytes = new global.TextEncoder().encode(stableJson(manifest));
-    var digest = await global.crypto.subtle.digest('SHA-256', bytes);
-    return Array.from(new Uint8Array(digest), function (byte) {
-      return byte.toString(16).padStart(2, '0');
-    }).join('');
+    var module = await loadSha256Module();
+    return module.digestHex(bytes, { subtle: global.crypto && global.crypto.subtle || null });
   }
 
   function loadBackupArchiveModule() {
@@ -4099,8 +4876,32 @@
     if (!parsed || typeof parsed !== 'object') {
       return { ok: false, error: 'JSON 格式解析失败，请确认选择的是 .json 备份文件' };
     }
+    if (!Array.isArray(parsed) && Array.isArray(parsed.medicalRecords)) {
+      parsed.medicalRecords = parsed.medicalRecords.map(function (row) {
+        if (!row || typeof row !== 'object' || Array.isArray(row)) return row;
+        var clean = {...row};
+        delete clean[medicalOmissionField];
+        return clean;
+      });
+    }
     var report = Storage.inspectDataSource('backup', { status: 'valid', value: parsed });
     var lightweight = parsed.backupType === 'lightweight' && parsed.backupFormatVersion === 1;
+    if (parsed.backupType === 'lightweight' && !lightweight) {
+      return {ok: false, error: '轻量备份格式版本不受支持，已拒绝导入。'};
+    }
+    if (lightweight) {
+      try {
+        var omissions = parsed.omittedContent && parsed.omittedContent.attachments;
+        var referenced = collectAttachmentIds(parsed);
+        if (!Array.isArray(omissions) || omissions.some(function (id) { return !validAttachmentId(id); }) ||
+            new Set(omissions).size !== omissions.length || omissions.length !== referenced.size ||
+            omissions.some(function (id) { return !referenced.has(id); })) {
+          return {ok: false, error: '轻量备份的附件缺失声明与业务引用不一致，已拒绝导入。'};
+        }
+      } catch (error) {
+        return {ok: false, error: '轻量备份的附件引用或缺失声明无效，已拒绝导入。'};
+      }
+    }
     var canRestore = report.status === 'complete';
     var restoreError = lightweight && canRestore ? '轻量备份不包含照片或附件文件，只能用于智能合并。' : canRestore ? '' : report.reason === 'photos'
       ? '备份照片无效或只含本机照片引用，不能恢复。'
@@ -4110,6 +4911,11 @@
     var rawLogs = [];
     var rawHist = [];
     var rawSettings = null;
+    var rawCats;
+    var rawWeightRecords;
+    var rawMedicalRecords;
+    var medicalRecordsPresent = false;
+    var profileModulesPresent = false;
 
     if (Array.isArray(parsed)) {
       // Legacy v1 array backup
@@ -4120,6 +4926,12 @@
       rawLogs = Array.isArray(parsed.logs) ? parsed.logs : [];
       rawHist = Array.isArray(parsed.stockHistory) ? parsed.stockHistory : [];
       rawSettings = (parsed.settings && typeof parsed.settings === 'object') ? parsed.settings : null;
+      profileModulesPresent = Object.prototype.hasOwnProperty.call(parsed, 'cats') &&
+        Object.prototype.hasOwnProperty.call(parsed, 'weightRecords');
+      rawCats = profileModulesPresent ? parsed.cats : undefined;
+      rawWeightRecords = profileModulesPresent ? parsed.weightRecords : undefined;
+      medicalRecordsPresent = Object.prototype.hasOwnProperty.call(parsed, 'medicalRecords');
+      rawMedicalRecords = medicalRecordsPresent ? parsed.medicalRecords : undefined;
     } else {
       return { ok: false, error: '未检测到有效的粮仓 items 数据结构，无法导入' };
     }
@@ -4201,7 +5013,8 @@
       return false;
     });
     var canAssignIds = v1 && wantsIds > 0 && !hasReferences && !identities[0].duplicate && !identityAmbiguous;
-    var problem = canRestore && contentProblem(rawItems, rawLogs, rawHist, rawSettings, canAssignIds);
+    var problem = canRestore && contentProblem(rawItems, rawLogs, rawHist, rawSettings, canAssignIds,
+      rawCats, rawWeightRecords, rawMedicalRecords);
     if (canRestore && (problem || (unstableIds && !canAssignIds))) {
       canRestore = false;
       restoreError = problem || '存在缺失或重复的记录 ID，无法安全恢复。';
@@ -4213,7 +5026,9 @@
         canMerge: false, isLightweight: lightweight,
         version: Array.isArray(parsed) ? 1 : parsed.version,
         unstableIds: unstableIds, missingIdCount: 0,
-        items: rawItems, logs: parsed.logs, stockHistory: parsed.stockHistory, settings: rawSettings
+        items: rawItems, logs: parsed.logs, stockHistory: parsed.stockHistory, settings: rawSettings,
+        cats: rawCats, weightRecords: rawWeightRecords, profileModulesPresent: profileModulesPresent,
+        medicalRecords: rawMedicalRecords, medicalRecordsPresent: medicalRecordsPresent
       }, rawText);
     }
 
@@ -4252,7 +5067,12 @@
       items: validItems,
       logs: Array.isArray(parsed) || Array.isArray(parsed.logs) ? validLogs : undefined,
       stockHistory: Array.isArray(parsed) || Array.isArray(parsed.stockHistory) ? validHist : undefined,
-      settings: rawSettings
+      settings: rawSettings,
+      cats: rawCats,
+      weightRecords: rawWeightRecords,
+      profileModulesPresent: profileModulesPresent,
+      medicalRecords: rawMedicalRecords,
+      medicalRecordsPresent: medicalRecordsPresent
     }, rawText);
   };
 
@@ -4275,7 +5095,7 @@
       var stateText = await stateFile.blob.text();
       var archiveState = safeJsonParse(stateText);
       if (!archiveState || archiveState.backupType !== 'complete-zip' ||
-          archiveState.backupFormatVersion !== 1 || !Array.isArray(archiveState.photoFiles)) {
+          ![1, 2].includes(archiveState.backupFormatVersion) || !Array.isArray(archiveState.photoFiles)) {
         throw new Error('ZIP 业务数据格式或版本不受支持。');
       }
       var photoRecords = archive.manifest.files.filter(function (entry) { return entry.role === 'photo'; });
@@ -4298,17 +5118,20 @@
 
       var itemIds = new Set(archiveState.items.map(function (item) { return item && item.id; }).filter(Boolean));
       var photoPaths = new Set();
+      var photoSlots = new Set();
       var photosByItem = new Map();
       archiveState.photoFiles.forEach(function (reference) {
         if (!reference || typeof reference.itemId !== 'string' || !itemIds.has(reference.itemId) ||
             !Number.isSafeInteger(reference.index) || reference.index < 0 ||
-            typeof reference.path !== 'string' || photoPaths.has(reference.path)) {
-          throw new Error('ZIP 中存在无效或重复的照片引用。');
+            typeof reference.path !== 'string' ||
+            photoSlots.has(reference.itemId + '\u0000' + reference.index)) {
+          throw new Error('ZIP 中存在无效或重复的照片位置引用。');
         }
         var entry = archive.manifest.files.find(function (record) { return record.path === reference.path; });
         if (!entry || entry.role !== 'photo' || !/^image\//i.test(entry.mimeType)) {
           throw new Error('ZIP 照片引用与可信清单不一致。');
         }
+        photoSlots.add(reference.itemId + '\u0000' + reference.index);
         photoPaths.add(reference.path);
         var list = photosByItem.get(reference.itemId) || [];
         list.push(reference);
@@ -4383,15 +5206,32 @@
   }
 
   function stockSignature(item) {
-    return JSON.stringify([item.quantity, item.unit, item.unit_net_weight_g, item.unit_spec_value || null, item.unit_spec_unit || '', item.feedUsageUnit || '', item.feedUsagePerItem || null, item.isOpened, item.openedDate, item.openRemainFraction,
-      item.eatenCount, item.consumedCount, item.discardedCount || 0, item.finishedDate, item.purchasePackaging || null,
-      item.portionRevision || '', item.medicationUsageEvents || [], (item.flavors || []).map(function (flavor) {
+    var normalized = Domain.sanitizeItem(item);
+    var fields = normalized ? addMissingDefaults(item, normalized) : item;
+    return JSON.stringify([fields.quantity, fields.unit, fields.unit_net_weight_g, fields.unit_spec_value || null, fields.unit_spec_unit || '', fields.feedUsageUnit || '', fields.feedUsagePerItem || null, fields.isOpened, fields.openedDate, fields.openRemainFraction,
+      fields.eatenCount, fields.consumedCount, fields.discardedCount || 0, fields.finishedDate, fields.purchasePackaging || null,
+      fields.portionRevision || '', fields.medicationUsageEvents || [], (fields.flavors || []).map(function (flavor) {
         return [flavor.id, flavor.perPack, flavor.quantity, flavor.openedDate, flavor.openRemainFraction, flavor.revision];
       }).sort()]);
   }
 
+  function addMissingDefaults(value, defaults) {
+    if (Array.isArray(value) && Array.isArray(defaults)) {
+      return value.map(function (entry, index) { return addMissingDefaults(entry, defaults[index]); });
+    }
+    if (!value || typeof value !== 'object' || Array.isArray(value) ||
+        !defaults || typeof defaults !== 'object' || Array.isArray(defaults)) return value;
+    var result = Object.assign({}, value);
+    Object.keys(defaults).forEach(function (key) {
+      result[key] = Object.prototype.hasOwnProperty.call(value, key)
+        ? addMissingDefaults(value[key], defaults[key]) : defaults[key];
+    });
+    return result;
+  }
+
   function itemNonStockContent(item) {
-    var fields = Object.assign({}, item);
+    var normalized = Domain.sanitizeItem(item);
+    var fields = normalized ? addMissingDefaults(item, normalized) : Object.assign({}, item);
     ['images', 'photoIds', 'quantity', 'isOpened', 'openedDate', 'archivedOpenedDate', 'openRemainFraction',
       'eatenCount', 'consumedCount', 'discardedCount', 'lastQuantity', 'lastEatenDate', 'finishedDate',
       'portionRevision', 'medicationUsageEvents'].forEach(function (key) { delete fields[key]; });
@@ -4432,18 +5272,21 @@
     return true;
   }
 
-  async function planSmartMerge(backup, incomingPhotos) {
+  async function planSmartMerge(backup, incomingPhotos, medicalChoices) {
     if (backup.unstableIds) {
       return { error: '智能合并已取消：备份包含缺少 ID 或 ID 重复的记录，无法安全去重。本地数据未更改。' };
     }
     var st = MP.state;
-    if ([st.items, st.logs, st.stockHistory].some(function (rows) {
+    if ([st.items, st.logs, st.stockHistory, st.cats || [], st.weightRecords || [], st.medicalRecords || []].some(function (rows) {
       var ids = inspectIdentities(rows);
       return ids.duplicate || ids.missing.length;
     })) return { error: '智能合并已取消：本地存在缺失或重复的记录 ID。' };
     var items = st.items.filter(function (item) { return !item.isSample; });
     var logs = st.logs.filter(function (log) { return !log.isSample; });
     var history = st.stockHistory.filter(function (entry) { return !entry.isSample; });
+    var cats = (st.cats || []).slice();
+    var weightRecords = (st.weightRecords || []).slice();
+    var medicalRecords = (st.medicalRecords || []).slice();
     var incomingItems = backup.items.filter(function (item) { return !item.isSample; });
     var incomingLogs = backup.logs.filter(function (log) { return !log.isSample; });
     var incomingHistory = backup.stockHistory.filter(function (entry) { return !entry.isSample; });
@@ -4505,12 +5348,91 @@
         localHistory.set(entry.id, entry);
       }
     }
+    if (backup.profileModulesPresent) {
+      var localCats = new Map(cats.map(function (cat) { return [cat.id, cat]; }));
+      var incomingCats = backup.cats || [];
+      if (cats.length && incomingCats.some(function (cat) { return !localCats.has(cat.id); })) {
+        return {error: '智能合并已取消：猫咪 ID 不同，不能自动合并不同档案。'};
+      }
+      for (var cat of incomingCats) {
+        var oldCat = localCats.get(cat.id);
+        if (oldCat && stableJson(oldCat) !== stableJson(cat)) {
+          return {error: '智能合并已取消：猫咪档案「' + cat.id + '」存在内容冲突。'};
+        }
+        if (!oldCat) {
+          cats.push(cat);
+          localCats.set(cat.id, cat);
+        }
+      }
+      if (backup.medicalRecordsPresent) {
+        var localMedical = new Map(medicalRecords.map(function (record, index) { return [record.id, index]; }));
+        for (var medical of backup.medicalRecords) {
+          var medicalIndex = localMedical.get(medical.id);
+          if (medicalIndex === undefined) {
+            medicalRecords.push(medical);
+            localMedical.set(medical.id, medicalRecords.length - 1);
+          } else {
+            var choice = medicalChoices.get(medical.id);
+            if (choice === 'incoming') medicalRecords[medicalIndex] = medical;
+            else if (choice !== 'local' && medicalBusinessContent(medicalRecords[medicalIndex]) !== medicalBusinessContent(medical)) {
+              return {error: '智能合并已取消：就医记录「' + medical.id + '」存在未确认的内容冲突。'};
+            }
+          }
+        }
+      }
+      var localWeights = new Map(weightRecords.map(function (record) { return [record.id, record]; }));
+      for (var weight of backup.weightRecords || []) {
+        var oldWeight = localWeights.get(weight.id);
+        if (oldWeight && stableJson(oldWeight) !== stableJson(weight)) {
+          return {error: '智能合并已取消：体重记录「' + weight.id + '」存在内容冲突。'};
+        }
+        if (!oldWeight) {
+          weightRecords.push(weight);
+          localWeights.set(weight.id, weight);
+        }
+      }
+    }
     logs.sort(function (a, b) { return b.date.localeCompare(a.date); });
     history.sort(function (a, b) { return b.timestamp.localeCompare(a.timestamp); });
     return {
       items: Domain.reconcileBatches(items, true), logs: logs, stockHistory: history,
+      cats: cats, weightRecords: weightRecords, medicalRecords: medicalRecords,
       dailyFeedGrams: backup.settings && backup.settings.dailyFeedGrams
     };
+  }
+
+  async function prepareMedicalOmissionEvidence(plan, working, validated, receipt) {
+    if (!validated.isLightweight || !validated.medicalRecordsPresent) return;
+    var imported = new Set(working.medicalRecords || []);
+    var rawBackup = safeJsonParse(receipt.raw.replace(/^\uFEFF/, '').trim());
+    var declared = new Set(rawBackup.omittedContent.attachments);
+    var pending = new Map();
+    var prepared = [];
+    for (var record of plan.medicalRecords) {
+      if (!imported.has(record)) { prepared.push(record); continue; }
+      var missing = [];
+      for (var id of record.attachmentIds || []) {
+        if (stagedAttachmentRecords.has(id)) continue;
+        try { await Storage.attachments.read(id); }
+        catch (error) {
+          if (!error || error.code !== 'not-found' || !declared.has(id)) throw error;
+          missing.push(id);
+        }
+      }
+      if (!missing.length) { prepared.push(record); continue; }
+      var entries = [];
+      for (var missingId of missing) {
+        var blob = new global.Blob([medicalOmissionEvidenceText(record.id, missingId)], {type: 'application/json'});
+        var evidence = await digestAttachmentBlob(blob);
+        pending.set(evidence, new global.Uint8Array(await blob.arrayBuffer()));
+        entries.push({id: missingId, evidence: evidence});
+      }
+      var copy = {...record};
+      copy[medicalOmissionField] = entries;
+      prepared.push(copy);
+    }
+    plan.medicalRecords = prepared;
+    if (pending.size) plan.medicalOmissionEvidence = pending;
   }
 
   function commitBackupState(plan, done, locked) {
@@ -4520,15 +5442,19 @@
       return;
     }
     if (plan.error) { done(false, plan.error); return; }
+    var st = MP.state;
+    if (!Object.prototype.hasOwnProperty.call(plan, 'cats')) plan.cats = st.cats || [];
+    if (!Object.prototype.hasOwnProperty.call(plan, 'weightRecords')) plan.weightRecords = st.weightRecords || [];
+    if (!Object.prototype.hasOwnProperty.call(plan, 'medicalRecords')) plan.medicalRecords = st.medicalRecords || [];
     if (Storage.inspectDataSource('state', valueRecord({
       items: plan.items, logs: plan.logs, stockHistory: plan.stockHistory,
+      cats: plan.cats, weightRecords: plan.weightRecords, medicalRecords: plan.medicalRecords,
       settings: plan.settings || MP.state.settings
     }, true)).status !== 'complete') {
       done(false, '恢复计划不完整或版本不受支持，未写入数据。');
       return;
     }
     if (savesInFlight) { done(false, '正在保存当前数据，请稍后再恢复。'); return; }
-    var st = MP.state;
     pendingRestore = true;
     var blobs = new Map();
     var preparedItems;
@@ -4568,8 +5494,8 @@
     function write() {
       verifyMainForWrite(function (safe, db) {
         if (!safe) { finish(false); return; }
-        var changed = JSON.stringify([plan.items, plan.logs, plan.stockHistory]) !==
-          JSON.stringify([st.items, st.logs, st.stockHistory]);
+        var changed = JSON.stringify([plan.items, plan.logs, plan.stockHistory, plan.cats, plan.weightRecords, plan.medicalRecords]) !==
+          JSON.stringify([st.items, st.logs, st.stockHistory, st.cats || [], st.weightRecords || [], st.medicalRecords || []]);
         var dailyFeedGrams = plan.dailyFeedGrams;
         var mergedFeedGrams = st.settings.dailyFeedGrams;
         if (dailyFeedGrams && typeof dailyFeedGrams === 'object' && !Array.isArray(dailyFeedGrams)) {
@@ -4591,25 +5517,34 @@
         var payload = serializeMain({ items: preparedItems, logs: plan.logs, stockHistory: plan.stockHistory, settings: settings });
         var nextCommitId = newCommitId();
         var nextSource = mainFromPayload(payload);
+        nextSource.cats = plan.cats;
+        nextSource.weightRecords = plan.weightRecords;
+        nextSource.medicalRecords = plan.medicalRecords;
         var nextFingerprint = sourceFingerprint(nextSource);
         var committedMarker;
         if (protocol2Writable) {
           writeProtocol2Source(nextSource, blobs, protocol2Data && protocol2Data.items, {
             snapshot: plan.snapshot && plan.snapshot.value,
             snapshotBlobs: plan.snapshot && plan.snapshot.blobs,
+            expectedSnapshot: plan.snapshot || plan.expectedSnapshot,
             restoreJobId: plan.restoreJobId,
             restoreJobDigest: plan.restoreJobDigest,
+            medicalOmissionEvidence: plan.medicalOmissionEvidence,
             heldLock: {locked: locked, release: function () {}}
           }, function (ok, outcome) {
             if (!ok) { finish(false); return; }
             st.items = preparedItems;
             st.logs = plan.logs;
             st.stockHistory = plan.stockHistory;
+            st.cats = plan.cats;
+            st.weightRecords = plan.weightRecords;
+            st.medicalRecords = plan.medicalRecords;
             st.settings = settings;
             committedRevision = settings.lastSavedAt;
             memoryRevision = committedRevision;
             fullRevision = committedRevision;
             indexedFullRevision = committedRevision;
+            if (outcome === 'idb-with-reference') slimRevision = committedRevision;
             Storage.applyLoadedSettings(settings);
             lastFullContent = memoryContent();
             st.storageHealth.writeConflict = false;
@@ -4629,6 +5564,9 @@
             st.items = preparedItems;
             st.logs = plan.logs;
             st.stockHistory = plan.stockHistory;
+            st.cats = plan.cats;
+            st.weightRecords = plan.weightRecords;
+            st.medicalRecords = plan.medicalRecords;
             st.settings = settings;
             committedRevision = settings.lastSavedAt;
             memoryRevision = committedRevision;
@@ -4707,6 +5645,9 @@
     var items = JSON.parse(JSON.stringify(validated.items));
     var logs = JSON.parse(JSON.stringify(validated.logs || []));
     var stockHistory = JSON.parse(JSON.stringify(validated.stockHistory || []));
+    var cats = JSON.parse(JSON.stringify(validated.cats || []));
+    var weightRecords = JSON.parse(JSON.stringify(validated.weightRecords || []));
+    var medicalRecords = JSON.parse(JSON.stringify(validated.medicalRecords || []));
     var settings = JSON.parse(JSON.stringify(validated.settings || {}));
     if (validated.archiveAvatarPath) {
       var avatarFile = receipt.archiveFiles.get(validated.archiveAvatarPath);
@@ -4719,6 +5660,7 @@
     }
     var itemsById = new Map(items.map(function (item) { return [item.id, item]; }));
     var photoLists = new Map();
+    var photoIdsByDigest = new Map();
     for (var reference of validated.archivePhotoRefs || []) {
       var file = receipt.archiveFiles.get(reference.path);
       var item = itemsById.get(reference.itemId);
@@ -4726,16 +5668,21 @@
         throw new Error('暂存照片与已验证计划不一致。');
       }
       var list = photoLists.get(reference.itemId) || [];
-      var photo = file.blob.slice(0, file.blob.size, file.mimeType);
-      await decodePhotoBlob(photo);
-      list[reference.index] = photo;
+      var digestKey = file.mimeType + ':' + file.sha256;
+      var photoId = photoIdsByDigest.get(digestKey);
+      if (!photoId) {
+        var photo = file.blob.slice(0, file.blob.size, file.mimeType);
+        await decodePhotoBlob(photo);
+        photoId = newCommitId() + ':' + photo.size;
+        photoIdsByDigest.set(digestKey, photoId);
+        photoBlobs.set(photoId, photo);
+      }
+      list[reference.index] = photoId;
       photoLists.set(reference.itemId, list);
     }
     photoLists.forEach(function (blobs, itemId) {
-      var ids = blobs.map(function (blob) {
-        if (!blob || blob.size <= 0) throw new Error('ZIP 照片数据缺失。');
-        var id = newCommitId() + ':' + blob.size;
-        photoBlobs.set(id, blob);
+      var ids = blobs.map(function (id) {
+        if (!id || !photoBlobs.has(id)) throw new Error('ZIP 照片数据缺失。');
         return id;
       });
       var item = itemsById.get(itemId);
@@ -4807,12 +5754,15 @@
       items: rewriteAttachmentReferences(items, idMap),
       logs: rewriteAttachmentReferences(logs, idMap),
       stockHistory: rewriteAttachmentReferences(stockHistory, idMap),
+      cats: rewriteAttachmentReferences(cats, idMap),
+      weightRecords: rewriteAttachmentReferences(weightRecords, idMap),
+      medicalRecords: rewriteAttachmentReferences(medicalRecords, idMap),
       settings: rewriteAttachmentReferences(settings, idMap),
       photos: photoBlobs
     };
   }
 
-  Storage.applyBackupData = function (validated, useSmartMerge, onDone, confirmation) {
+  Storage.applyBackupData = function (validated, useSmartMerge, onDone, confirmation, medicalDecision) {
     if (writeBlockMessage(false)) {
       if (typeof onDone === 'function') onDone(false, '当前数据正在加载或受保护，未应用备份。');
       return;
@@ -4824,14 +5774,14 @@
         release();
         if (typeof onDone === 'function') onDone.apply(null, arguments);
       }
-      applyBackupData(validated, useSmartMerge, done, locked, confirmation);
+      applyBackupData(validated, useSmartMerge, done, locked, confirmation, medicalDecision);
     }, function () {
       pendingRestore = false;
       if (typeof onDone === 'function') onDone(false, '无法取得跨页面写入锁，请重试。');
     });
   };
 
-  async function applyBackupData(validated, useSmartMerge, onDone, locked, confirmation) {
+  async function applyBackupData(validated, useSmartMerge, onDone, locked, confirmation, medicalDecision) {
     var restoreJobId = validated && validated.restoreJobId;
     function complete(ok, error) {
       if (restoreJobId) clearStagedAttachmentsForJob(restoreJobId);
@@ -4893,6 +5843,11 @@
     var incomingItems = working.items;
     var incomingLogs = working.logs;
     var incomingHist = working.stockHistory;
+    var incomingCats = working.profileModulesPresent ? (working.cats || []) : (st.cats || []);
+    var incomingWeightRecords = working.profileModulesPresent
+      ? (working.weightRecords || []) : (st.weightRecords || []);
+    var incomingMedicalRecords = working.medicalRecordsPresent
+      ? working.medicalRecords : (st.medicalRecords || []);
 
     verifyMainForWrite(function (safe) {
     if (!safe) {
@@ -4904,24 +5859,48 @@
       return;
     }
     if (useSmartMerge) {
-      var mergeSnapshotRevision = memoryRevision;
+      var medicalChoices = checkedMedicalChoices(validated, confirmation, medicalDecision);
+      if (!medicalChoices) {
+        complete(false, '智能合并已取消：就医记录存在冲突或选择已失效，请重新确认每条记录。');
+        return;
+      }
+      var medicalChoicesStamp = stableJson(Array.from(medicalChoices));
+      var mergeSnapshotContent = memoryContent();
       savePreRestoreSnapshot(function (snapshotOk, snapshot, snapshotError) {
         if (!snapshotOk) {
           complete(false, snapshotError || '合并前保护快照保存失败，已取消恢复。');
           return;
         }
-        if (memoryRevision !== mergeSnapshotRevision) {
+        if (memoryContent() !== mergeSnapshotContent) {
           complete(false, '保存合并保护快照期间数据发生了变更，请重新发起恢复。');
           return;
         }
         var mergeBase = Storage.captureConfirmation();
-        planSmartMerge(working, archiveAssets && archiveAssets.photos).then(function (plan) {
+        planSmartMerge(working, archiveAssets && archiveAssets.photos, medicalChoices).then(async function (plan) {
           if (!Storage.confirmationStillCurrent(mergeBase)) {
             complete(false, '数据已变化，请重新确认合并。');
             return;
           }
+          var recheckedChoices = checkedMedicalChoices(validated, confirmation, medicalDecision);
+          if (receipt.fingerprint !== stableJson(validated) || !recheckedChoices ||
+              stableJson(Array.from(recheckedChoices)) !== medicalChoicesStamp) {
+            complete(false, '备份或就医冲突选择已变化，请重新确认合并。');
+            return;
+          }
           plan.validateExistingPhotos = true;
           plan.snapshot = snapshot;
+          if (plan.error) { complete(false, plan.error); return; }
+          try { await prepareMedicalOmissionEvidence(plan, working, validated, receipt); }
+          catch (error) {
+            complete(false, '就医附件缺失状态无法安全核验：' + (error && error.message || '未知错误'));
+            return;
+          }
+          recheckedChoices = checkedMedicalChoices(validated, confirmation, medicalDecision);
+          if (!Storage.confirmationStillCurrent(mergeBase) || receipt.fingerprint !== stableJson(validated) ||
+              !recheckedChoices || stableJson(Array.from(recheckedChoices)) !== medicalChoicesStamp) {
+            complete(false, '数据或就医冲突选择已变化，请重新确认合并。');
+            return;
+          }
           if (archiveAssets) {
             var usedPhotoIds = new Set(plan.items.flatMap(function (item) { return item.photoIds || []; }));
             plan.importedPhotos = new Map(Array.from(archiveAssets.photos.entries())
@@ -4933,14 +5912,14 @@
         }, function () { complete(false, '无法核对商品照片，已取消合并。'); });
       }, locked, true, true);
     } else {
-      var beforeSnapshotRevision = memoryRevision;
+      var beforeSnapshotContent = memoryContent();
       // Save automatic pre-restore snapshot before full overwrite so user never loses local data accidentally!
       savePreRestoreSnapshot(function (ok, snapshot, snapshotError) {
         if (!ok) {
           complete(false, snapshotError || '保护快照保存失败，已取消备份导入。');
           return;
         }
-        if (memoryRevision !== beforeSnapshotRevision) {
+        if (memoryContent() !== beforeSnapshotContent) {
           complete(false, '保存保护快照期间数据发生了变更，请重新发起恢复。');
           return;
         }
@@ -4961,7 +5940,8 @@
             });
           }
           reserveIdentities(st);
-          reserveIdentities({ items: incomingItems, logs: incomingLogs, stockHistory: incomingHist });
+          reserveIdentities({ items: incomingItems, logs: incomingLogs, stockHistory: incomingHist,
+            cats: incomingCats, weightRecords: incomingWeightRecords });
           if (snapshot) {
             reserveIdentities(snapshot.value);
             reserveIdentities(snapshot.indexed);
@@ -4981,6 +5961,9 @@
           items: Domain.reconcileBatches(incomingItems, true),
           logs: incomingLogs,
           stockHistory: incomingHist.slice(),
+          cats: incomingCats,
+          weightRecords: incomingWeightRecords,
+          medicalRecords: incomingMedicalRecords,
           settings: settings.settings,
           snapshot: snapshot,
           importedPhotos: archiveAssets && archiveAssets.photos,
@@ -5012,7 +5995,14 @@
       settings: settings,
       items: st.items.slice(),
       logs: st.logs.slice(),
-      stockHistory: st.stockHistory.slice()
+      stockHistory: st.stockHistory.slice(),
+      cats: (st.cats || []).slice(),
+      weightRecords: (st.weightRecords || []).slice(),
+      medicalRecords: (st.medicalRecords || []).map(function (row) {
+        var copy = {...row};
+        delete copy[medicalOmissionField];
+        return copy;
+      })
     };
   }
 
@@ -5047,6 +6037,7 @@
     var backup = JSON.parse(JSON.stringify(sourceBackup || buildBackupMetadata(date, false)));
     var payloads = [];
     var photoRefs = [];
+    var photoPaths = new Map();
     var sequence = 0;
     var backupItems = [];
     for (var item of backup.items) {
@@ -5058,18 +6049,22 @@
       delete row.image;
       for (var index = 0; index < sources.length; index++) {
         var src = sources[index];
-        var blob = src.startsWith(MP.PHOTO_REF_PREFIX)
-          ? await Storage.readPhoto(src.slice(MP.PHOTO_REF_PREFIX.length)) : photoBlob(src);
-        var path = 'files/photos/photo_' + String(++sequence).padStart(6, '0') + '.bin';
+        var path = photoPaths.get(src);
+        if (!path) {
+          var blob = src.startsWith(MP.PHOTO_REF_PREFIX)
+            ? await Storage.readPhoto(src.slice(MP.PHOTO_REF_PREFIX.length)) : photoBlob(src);
+          path = 'files/photos/photo_' + String(++sequence).padStart(6, '0') + '.bin';
+          photoPaths.set(src, path);
+          payloads.push({path: path, blob: blob, mimeType: blob.type, role: 'photo'});
+        }
         photoRefs.push({itemId: item.id, index: index, path: path});
-        payloads.push({path: path, blob: blob, mimeType: blob.type, role: 'photo'});
       }
       backupItems.push(row);
     }
     backup.items = backupItems;
     backup.photoFiles = photoRefs;
     backup.backupType = 'complete-zip';
-    backup.backupFormatVersion = 1;
+    backup.backupFormatVersion = 2;
 
     if (backup.settings.profileAvatar) {
       var avatar = photoBlob(backup.settings.profileAvatar);
@@ -5088,7 +6083,14 @@
 
     var attachmentIds = collectAttachmentIds(backup);
     for (var id of attachmentIds) {
-      var attachment = await Storage.attachments.read(id);
+      var attachment;
+      try { attachment = await Storage.attachments.read(id); }
+      catch (error) {
+        if (error && error.code === 'not-found') {
+          throw new Error('附件未恢复或缺失，无法生成完整 ZIP 备份。');
+        }
+        throw error;
+      }
       payloads.push({
         path: 'files/attachments/' + id + '.bin',
         blob: attachment.blob,
@@ -5235,6 +6237,9 @@
       }),
       logs: st.logs,
       stockHistory: st.stockHistory,
+      cats: st.cats || [],
+      weightRecords: st.weightRecords || [],
+      medicalRecords: st.medicalRecords || [],
       settings: st.settings
     };
     var quota = null;
@@ -5250,6 +6255,194 @@
       browserUsageEstimate: quota && Number.isFinite(quota.usage) ? quota.usage : null,
       browserQuotaEstimate: quota && Number.isFinite(quota.quota) ? quota.quota : null
     });
+  };
+
+  Storage.getStorageDiagnostics = async function () {
+    var maxPayloadNodes = 50000;
+    var mirror = {
+      status: 'unavailable',
+      integrity: 'unavailable',
+      revision: null,
+      bytes: null,
+      fieldBytes: [],
+      payloads: {count: 0, imageBytes: 0, pdfBytes: 0, otherBytes: 0, truncated: false},
+      readErrorName: ''
+    };
+    var localUsage = {status: 'unavailable', bytes: null, keyCount: null, readErrorName: ''};
+    var primary = {status: dbInstance ? 'reading' : 'not-open', revision: null, markerPresent: null};
+
+    function safeRevision(value) {
+      return Number.isSafeInteger(value) && value >= 0 ? value : null;
+    }
+
+    function labelForField(field) {
+      var labels = {
+        items: '库存记录',
+        logs: '喂养与护理记录',
+        stockHistory: '库存历史',
+        cats: '猫咪档案',
+        weightRecords: '体重记录',
+        medicalRecords: '就医记录',
+        settings: '设置与档案照片',
+        imageData: '旧版图片字段',
+        images: '图片字段',
+        image: '图片字段',
+        profileAvatar: '档案照片',
+        attachments: '附件字段',
+        pdfData: 'PDF字段',
+        data: '数据字段'
+      };
+      return labels[field] || '其他业务字段';
+    }
+
+    function inspectDataUrls(root) {
+      var totals = {count: 0, imageBytes: 0, pdfBytes: 0, otherBytes: 0, truncated: false};
+      var stack = [{value: root, top: ''}];
+      var visited = 0;
+      while (stack.length) {
+        if (++visited > maxPayloadNodes) {
+          totals.truncated = true;
+          break;
+        }
+        var current = stack.pop();
+        var value = current.value;
+        if (typeof value === 'string') {
+          var match = /^data:(image\/[a-z0-9.+-]+|application\/pdf|application\/octet-stream);base64,/i.exec(value);
+          if (!match) continue;
+          var encoded = value.slice(match[0].length).replace(/\s/g, '');
+          var padding = encoded.endsWith('==') ? 2 : (encoded.endsWith('=') ? 1 : 0);
+          var bytes = Math.max(0, Math.floor(encoded.length * 3 / 4) - padding);
+          totals.count++;
+          if (match[1].toLowerCase().indexOf('image/') === 0) totals.imageBytes += bytes;
+          else if (match[1].toLowerCase() === 'application/pdf') totals.pdfBytes += bytes;
+          else totals.otherBytes += bytes;
+          continue;
+        }
+        if (!value || typeof value !== 'object') continue;
+        Object.keys(value).forEach(function (key) {
+          stack.push({value: value[key], top: current.top || key});
+        });
+      }
+      return totals;
+    }
+
+    function readLocalUsage(storage) {
+      try {
+        if (!storage || typeof storage.length !== 'number' || typeof storage.key !== 'function') {
+          return {status: 'unsupported', bytes: null, keyCount: null, readErrorName: ''};
+        }
+        var bytes = 0;
+        var keyCount = storage.length;
+        for (var index = 0; index < keyCount; index++) {
+          var key = storage.key(index);
+          var value = key === null ? null : storage.getItem(key);
+          if (key !== null) bytes += utf8ByteLength(key);
+          if (value !== null) bytes += utf8ByteLength(value);
+        }
+        return {status: 'available', bytes: bytes, keyCount: keyCount, readErrorName: ''};
+      } catch (error) {
+        return {status: 'read-error', bytes: null, keyCount: null,
+          readErrorName: safeExceptionName(error)};
+      }
+    }
+
+    try {
+      var localStorage = global.localStorage;
+      localUsage = readLocalUsage(localStorage);
+      var raw = localStorage.getItem(MP.STORAGE_KEYS.LOCAL_STATE);
+      if (raw === null) {
+        mirror.status = 'absent';
+      } else {
+        mirror.bytes = utf8ByteLength(raw);
+        var parsed = readStoredValue(raw, 'object');
+        mirror.status = parsed.status;
+        if (parsed.status === 'valid') {
+          var value = parsed.value;
+          var integrity = Storage.inspectDataSource('state', parsed);
+          mirror.integrity = integrity.status;
+          mirror.revision = safeRevision(value.settings && value.settings.lastSavedAt);
+          mirror.payloads = inspectDataUrls(value);
+          var serializedFields = [];
+          Object.keys(value).forEach(function (field) {
+            try {
+              serializedFields.push({
+                label: labelForField(field),
+                bytes: utf8ByteLength(JSON.stringify(value[field]))
+              });
+            } catch (error) {
+              serializedFields.push({label: labelForField(field), bytes: null});
+            }
+          });
+          mirror.fieldBytes = serializedFields.filter(function (field) {
+            return field.bytes !== null;
+          }).sort(function (left, right) { return right.bytes - left.bytes; }).slice(0, 10);
+        } else {
+          mirror.integrity = parsed.problem || parsed.status;
+        }
+      }
+    } catch (error) {
+      mirror.status = 'read-error';
+      mirror.readErrorName = safeExceptionName(error);
+      localUsage = {status: 'read-error', bytes: null, keyCount: null,
+        readErrorName: safeExceptionName(error)};
+    }
+
+    if (dbInstance) {
+      await new Promise(function (resolve) {
+        var tx;
+        var settingsRequest;
+        var markerRequest;
+        try {
+          tx = dbInstance.transaction(MP.IDB_CONFIG.STORE, 'readonly');
+          settingsRequest = tx.objectStore(MP.IDB_CONFIG.STORE).get(MP.STORAGE_KEYS.SETTINGS);
+          markerRequest = tx.objectStore(MP.IDB_CONFIG.STORE).get(MP.STORAGE_KEYS.IDB_COMMIT);
+          tx.oncomplete = function () {
+            var settings = settingsRequest.result;
+            primary = {
+              status: settings && typeof settings === 'object' ? 'available' : 'settings-absent',
+              revision: safeRevision(settings && settings.lastSavedAt),
+              markerPresent: markerRequest.result !== undefined
+            };
+            resolve();
+          };
+          tx.onerror = tx.onabort = function () {
+            primary = {status: 'read-error', revision: null, markerPresent: null,
+              errorName: safeExceptionName(tx.error)};
+            resolve();
+          };
+        } catch (error) {
+          primary = {status: 'read-error', revision: null, markerPresent: null,
+            errorName: safeExceptionName(error)};
+          resolve();
+        }
+      });
+    }
+
+    var usage = null;
+    var usageErrorName = '';
+    try {
+      usage = await Storage.getStorageUsage();
+    } catch (error) {
+      usageErrorName = safeExceptionName(error);
+    }
+
+    return {
+      capturedAt: Date.now(),
+      revisions: {
+        indexedDBObserved: primary.revision,
+        indexedDBStatus: primary.status,
+        indexedDBMarkerPresent: primary.markerPresent,
+        indexedDBValidatedInPage: safeRevision(indexedFullRevision),
+        memory: safeRevision(memoryRevision),
+        mirror: mirror.revision,
+        mirrorIntegrity: mirror.integrity
+      },
+      mirrorWrite: Object.assign({}, mirrorDiagnostic),
+      mirror: mirror,
+      localStorage: localUsage,
+      usage: usage,
+      usageErrorName: usageErrorName
+    };
   };
 
   Storage.exportPreservedMemory = async function () {
@@ -5294,12 +6487,31 @@
       if (typeof callback === 'function') callback(false, '备份导出确认凭据无效。');
       return;
     }
-    withWriteLock(function (locked, release) {
+    withWriteLock(async function (locked, release) {
       if (!Storage.canMutate() || token.revision !== memoryRevision ||
           token.commit !== committedCommitId || token.content !== memoryContent()) {
         release();
         if (typeof callback === 'function') callback(false, '数据已在导出后发生变化，备份提醒未清除。');
         return;
+      }
+      if (token.kind === 'complete') {
+        try {
+          if ((await Storage.getUnrestoredMedicalAttachments()).length) {
+            release();
+            if (typeof callback === 'function') callback(false, '就医附件未恢复，不能确认完整备份。');
+            return;
+          }
+        } catch (error) {
+          release();
+          if (typeof callback === 'function') callback(false, '就医附件无法完整核验，不能确认完整备份。');
+          return;
+        }
+        if (!Storage.canMutate() || token.revision !== memoryRevision ||
+            token.commit !== committedCommitId || token.content !== memoryContent()) {
+          release();
+          if (typeof callback === 'function') callback(false, '数据已在导出后发生变化，备份提醒未清除。');
+          return;
+        }
       }
       var patch = token.kind === 'complete' ? {
         lastCompleteBackupAt: token.generatedAt,

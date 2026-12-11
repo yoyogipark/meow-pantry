@@ -47,6 +47,24 @@ function dataProjection(backup) {
   });
 }
 
+function addCurrentSchemaDefaults(original, normalized) {
+  if (Array.isArray(original) && Array.isArray(normalized)) {
+    return original.map((value, index) => addCurrentSchemaDefaults(value, normalized[index]));
+  }
+  if (!original || typeof original !== 'object' || Array.isArray(original) ||
+      !normalized || typeof normalized !== 'object' || Array.isArray(normalized)) return plain(original);
+  const expected = plain(original);
+  for (const [key, value] of Object.entries(normalized)) {
+    if (!Object.prototype.hasOwnProperty.call(original, key)) expected[key] = plain(value);
+    else expected[key] = addCurrentSchemaDefaults(original[key], value);
+  }
+  return expected;
+}
+
+function addCurrentItemDefaults(item, domain, index) {
+  return addCurrentSchemaDefaults(item, domain.sanitizeItem(plain(item), index));
+}
+
 async function readProtocol2State(window, db) {
   const authority = await import('../js/protocol2-authority.mjs');
   const priorBudget = globalThis.MeowAuthorityBudget;
@@ -240,7 +258,9 @@ async function run() {
     assert.equal(await new Promise(resolve => mp.Storage.restorePreRestoreSnapshot(resolve)), true);
     const snapshotRestored = await mp.Storage.buildBackupObject();
     const snapshotProjection = dataProjection(snapshotRestored);
-    assert.deepEqual(snapshotProjection.items, baseline.items, 'snapshot restores all items and archive photos');
+    const snapshotExpectedItems = baseline.items.map((item, index) => addCurrentItemDefaults(item, mp.Domain, index));
+    assert.deepEqual(snapshotProjection.items, snapshotExpectedItems,
+      'snapshot restores every original item field and current-schema defaults');
     assert.deepEqual(snapshotProjection.logs, baseline.logs, 'snapshot restores all records');
     assert.deepEqual(snapshotProjection.stockHistory, baseline.stockHistory,
       'snapshot restores complete history including every field, identity, order and relation');

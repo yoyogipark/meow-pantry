@@ -77,7 +77,11 @@ async function aliases() {
       assert.deepEqual(await itemPhotos(w, state.items[0]), expected);
       assert.equal(await save(s), !conflict);
       if (conflict) assert.deepEqual(await readDb(env.db), before);
-      else assert.equal(JSON.parse((await readDb(env.db))[0])[0].photoIds.length, expected.length);
+      else {
+        const authority = s.getVerifiedAuthority();
+        assert.equal(authority.status, 'protocol2-ready');
+        assert.equal(authority.data.items[0].photoIds.length, expected.length);
+      }
       w.close();
     }
     env.db.close();
@@ -138,7 +142,9 @@ async function importsBody(env, w) {
   }
   assert.deepEqual(await readDb(env.db), before);
   assert.equal((await apply(s, previews[0])).ok, true);
-  const written = JSON.parse((await readDb(env.db))[0]);
+  const authority = s.getVerifiedAuthority();
+  assert.equal(authority.status, 'protocol2-ready');
+  const written = authority.data.items;
   assert.equal(new Set(written.map(item => item.id)).size, 2);
   assert.deepEqual(written.map(item => item.name), ['甲', '乙']);
 
@@ -147,11 +153,13 @@ async function importsBody(env, w) {
   ]);
   assert.equal((await apply(s, s.validateAndParseBackup(raw(data)))).ok, true);
   const baseline = await readDb(env.db);
+  const baselineAuthority = structuredClone(s.getVerifiedAuthority().data);
   data.logs[0].note = 'incoming mismatch';
   const conflict = await apply(s, s.validateAndParseBackup(raw(data)), true);
   assert.equal(conflict.ok, false);
   assert.match(conflict.error, /orphan/);
   assert.deepEqual(await readDb(env.db), baseline);
+  assert.deepEqual(s.getVerifiedAuthority().data, baselineAuthority);
   assert.equal(state.logs[0].itemId, 'deleted-product');
   assert.equal(state.items[0].extension.keep, true);
 
@@ -230,7 +238,9 @@ async function preserveEditedExtensions() {
     w.document.getElementById('fieldNotes').value = '只改备注';
     w.document.getElementById('itemForm').requestSubmit();
     assert.equal(await saved, true);
-    const [items, savedSettings] = (await readDb(env.db)).map(JSON.parse);
+    const authority = s.getVerifiedAuthority();
+    assert.equal(authority.status, 'protocol2-ready');
+    const {items, settings: savedSettings} = authority.data;
     assert.equal(items[0].notes, '只改备注');
     assert.equal(items[0].purchasePackaging.extra, 'keep active');
     assert.equal(items[1].brand, '原归档');

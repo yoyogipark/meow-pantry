@@ -17,7 +17,7 @@ const object = value => value !== null && typeof value === 'object' && !Array.is
 const projection = value => object(value) && id(value.commitId) && hash(value.projectionDigest);
 
 async function verifyDigest(kind, digest, payload, subtle) {
-  const actual = await hashCanonical(kind, utf8(canonicalJSON(payload)), {
+  const digestSubtle = typeof subtle?.digest === 'function' ? {
     async digest(algorithm, input) {
       try { return await subtle.digest(algorithm, input); }
       catch (cause) {
@@ -25,7 +25,8 @@ async function verifyDigest(kind, digest, payload, subtle) {
           {status: 'crypto-unavailable'});
       }
     }
-  });
+  } : subtle;
+  const actual = await hashCanonical(kind, utf8(canonicalJSON(payload)), digestSubtle);
   if (actual !== digest) throw new Error('Invalid protocol 2 ' + kind + ' digest');
 }
 
@@ -56,7 +57,7 @@ async function verifyAuthority(marker, evidenceText, subtle) {
       !object(origin.sourceKeyDigests) ||
       !['items', 'settings', 'logs', 'stockHistory'].every(key => hash(origin.sourceKeyDigests[key])) ||
       typeof origin.sourceMarker !== 'string' || !Number.isSafeInteger(operationalSettings.schemaVersion) ||
-      operationalSettings.schemaVersion !== 5 || operationalSettings.lsSlimMode !== false) {
+      ![5, 6].includes(operationalSettings.schemaVersion) || operationalSettings.lsSlimMode !== false) {
     throw new Error('Invalid protocol 2 publication evidence');
   }
   const source = parseRawJSON(origin.sourceMarker);

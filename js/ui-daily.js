@@ -90,7 +90,6 @@
     var preview = MP.Storage.getPreviewSources();
     if (preview && preview.mixed) {
       el('dailyMedReminders').classList.add('hidden-view');
-      el('pantryOverdueMedReminder').classList.add('hidden-view');
       el('dailyMedReminderDot').classList.add('hidden-view');
       return;
     }
@@ -116,14 +115,9 @@
       return !entry.log.reminderDone && entry.days !== null && entry.days <= MED_REMINDER_WINDOW_DAYS;
     }).sort(function (a, b) { return a.days - b.days; });
 
-    var overdue = due.filter(function (entry) { return entry.days < 0; }).length;
     var dueNursing = due.filter(function (entry) { return Domain.getCareType(entry.log) === 'nursing'; });
-    var overdueMedication = overdue - dueNursing.filter(function (entry) { return entry.days < 0; }).length;
     var box = el('dailyMedReminders');
     var wasExpanded = Boolean(box.querySelector('details[open]'));
-    var pantry = el('pantryOverdueMedReminder');
-    pantry.classList.toggle('hidden-view', !overdueMedication);
-    pantry.textContent = overdueMedication ? '有 ' + overdueMedication + ' 项提醒已逾期 ›' : '';
     el('dailyMedReminderDot').classList.toggle('hidden-view', !due.length);
     el('navBtnDaily').setAttribute('aria-label', due.length ? '每日记录，有' + (dueNursing.length ? '待办提醒' : '用药提醒') : '每日记录');
     box.classList.toggle('hidden-view', !due.length);
@@ -157,6 +151,7 @@
     }).join(' · ');
     var remaining = due.length - summaryEntries.length;
     if (remaining) summary += (summary ? ' · ' : '') + '另' + remaining + '项';
+    var overdue = due.filter(function (entry) { return entry.days < 0; }).length;
     var overdueLabel = overdue ? '<span class="daily-care-overdue">' + overdue + '项逾期</span>' : '';
     box.innerHTML = '<details class="med-reminder-group" data-reminder-tone="' + reminderTone(first.days) +
       '"' + (wasExpanded ? ' open' : '') + '><summary class="daily-care-reminder-summary"><span class="med-reminder-icon">' +
@@ -320,7 +315,9 @@
     var date = new Date(Number(match[1]));
     if (!Number.isFinite(date.getTime())) return null;
     return {
-      label: String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0')
+      label: String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0'),
+      sortTime: Utils.getNowDateTimeStr(date).replace(' ', 'T') + ':' +
+        String(date.getSeconds()).padStart(2, '0')
     };
   }
 
@@ -408,9 +405,17 @@
       '<span>' + (isToday ? '今天还没有记录' : '这天没有记录') +
       '</span><button type="button" class="ios-btn-text" data-daily-add>记一条</button></div>';
     var records = rows.map(function (row) {
+      var recorded = recordedTime(row.log);
+      var actual = isFood(row.log) ? Utils.normalizeFeedingDateTime(row.log.fedAt) : '';
+      var legacyClock = clock(row.log);
+      var legacyDate = Utils.normalizeDateStr(row.log.date);
+      var legacyTime = legacyClock !== null && legacyDate ? legacyDate + 'T' +
+        String(Math.floor(legacyClock / 3600)).padStart(2, '0') + ':' +
+        String(Math.floor(legacyClock % 3600 / 60)).padStart(2, '0') + ':' +
+        String(legacyClock % 60).padStart(2, '0') : '';
       return {
-        log: row.log, amount: row.amount, recorded: recordedTime(row.log),
-        actual: isFood(row.log) ? Utils.normalizeFeedingDateTime(row.log.fedAt) : ''
+        log: row.log, amount: row.amount, recorded: recorded, actual: actual,
+        sortTime: actual ? actual + ':00' : recorded ? recorded.sortTime : legacyTime
       };
     }).sort(function (a, b) {
       function key(row) {
@@ -420,12 +425,12 @@
         return detailOrder.indexOf(slots.includes(slot) ? slot : 'other');
       }
       var order;
-      if (a.actual && b.actual) {
-        order = a.actual < b.actual ? -1 : a.actual > b.actual ? 1 : 0;
-      } else if (a.actual || b.actual) {
-        return a.actual ? -1 : 1;
+      if (a.sortTime && b.sortTime) {
+        order = a.sortTime < b.sortTime ? -1 : a.sortTime > b.sortTime ? 1 : 0;
+      } else if (a.sortTime || b.sortTime) {
+        return a.sortTime ? -1 : 1;
       } else {
-        order = key(a) - key(b) || (clock(a.log) ?? 86400) - (clock(b.log) ?? 86400);
+        order = key(a) - key(b);
       }
       if (order) return order;
       var aId = String(a.log.id || '');

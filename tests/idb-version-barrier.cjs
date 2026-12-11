@@ -25,6 +25,34 @@ const save = storage => new Promise(resolve => storage.saveToStorage(false, (ok,
 const snapshot = storage => new Promise(resolve => storage.savePreRestoreSnapshot(resolve));
 const undo = storage => new Promise(resolve => storage.restorePreRestoreSnapshot(resolve));
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+function withoutPhotoFields(item) {
+  const metadata = JSON.parse(JSON.stringify(item));
+  for (const field of ['photoIds', 'images', 'imageData', 'image']) delete metadata[field];
+  return metadata;
+}
+function assertMigratedLocalMirror(previousEntries, currentEntries, snapshotValue, schemaVersion) {
+  const previous = new Map(previousEntries);
+  const current = new Map(currentEntries);
+  assert.deepEqual([...current.keys()].sort(), [...previous.keys()].sort());
+  for (const [key, value] of previous) {
+    if (key !== keys.snapshot) assert.equal(current.get(key), value, 'legacy local key remains unchanged: ' + key);
+  }
+  if (!previous.has(keys.snapshot)) {
+    assert.equal(current.has(keys.snapshot), false);
+    return;
+  }
+  const localSnapshot = JSON.parse(current.get(keys.snapshot));
+  const migratedSnapshot = JSON.parse(snapshotValue);
+  assert.equal(localSnapshot.referenceOnly, true);
+  assert.ok(Number.isInteger(localSnapshot.settings.schemaVersion));
+  assert.ok(localSnapshot.settings.schemaVersion <= schemaVersion);
+  assert.equal(localSnapshot.settings.lsSlimMode, true);
+  assert.equal(localSnapshot.savedAt, migratedSnapshot.savedAt);
+  assert.equal(localSnapshot.savedAtMs, migratedSnapshot.savedAtMs);
+  assert.deepEqual(localSnapshot.items.map(withoutPhotoFields), migratedSnapshot.items.map(withoutPhotoFields));
+  assert.deepEqual(localSnapshot.cats, migratedSnapshot.cats);
+  assert.deepEqual(localSnapshot.weightRecords, migratedSnapshot.weightRecords);
+}
 function deferred() {
   let resolve;
   const promise = new Promise(done => { resolve = done; });
@@ -567,8 +595,36 @@ async function legacyMatrix(versions) {
       }
       for (const [key, value] of beforeRows) {
         if (key !== keys.commit) {
-          assert.ok(isDeepStrictEqual(bridgeRows.get(key), value),
-            'protocol 2 migration preserves legacy key ' + key);
+          if (key === keys.snapshot) {
+            const previousSnapshot = JSON.parse(value);
+            const migratedSnapshot = JSON.parse(bridgeRows.get(key));
+            try {
+              assert.deepEqual(migratedSnapshot.items.map(withoutPhotoFields),
+                previousSnapshot.items.map(withoutPhotoFields), 'snapshot item metadata remains intact');
+              assert.deepEqual(migratedSnapshot.logs, previousSnapshot.logs);
+              assert.deepEqual(migratedSnapshot.stockHistory, previousSnapshot.stockHistory);
+              assert.deepEqual(migratedSnapshot.settings, {
+                ...previousSnapshot.settings,
+                schemaVersion: candidate.MeowPantry.SCHEMA_VERSION,
+                lsSlimMode: false
+              });
+              assert.deepEqual(migratedSnapshot.cats, previousSnapshot.cats || []);
+              assert.deepEqual(migratedSnapshot.weightRecords, previousSnapshot.weightRecords || []);
+              assert.equal(migratedSnapshot.savedAt, previousSnapshot.savedAt);
+              assert.equal(migratedSnapshot.savedAtMs, previousSnapshot.savedAtMs);
+              assert.deepEqual(await Promise.all(previousSnapshot.items.map(row => itemPhotos(candidate, row))),
+                await Promise.all(migratedSnapshot.items.map(row => itemPhotos(candidate, row))),
+                'snapshot photo bytes remain readable after schema migration');
+            } catch (error) {
+              newDb.close();
+              candidate.close();
+              oldPage.close();
+              throw error;
+            }
+          } else {
+            assert.ok(isDeepStrictEqual(bridgeRows.get(key), value),
+              'protocol 2 migration preserves legacy key ' + key);
+          }
         }
       }
       const legacyCommit = JSON.parse(beforeRows.get(keys.commit));
@@ -579,7 +635,15 @@ async function legacyMatrix(versions) {
       assert.ok(bridgeRows.has('mp2/migration/p1-evidence'));
       assert.ok(isDeepStrictEqual(bridgeKv[1], beforeKv[1]), 'protocol 2 migration preserves kv schema');
     }
-    assert.deepEqual(legitimateBridge.local, before.local);
+    try {
+      assertMigratedLocalMirror(before.local, legitimateBridge.local, bridgeRows.get(keys.snapshot),
+        candidate.MeowPantry.SCHEMA_VERSION);
+    } catch (error) {
+      newDb.close();
+      candidate.close();
+      oldPage.close();
+      throw error;
+    }
     env.scriptOverrides = legacy.scripts;
     const observe = observeWrites(env);
     try {
@@ -715,7 +779,8 @@ async function delayedOldCallback(legacy, locks) {
       assert.ok(isDeepStrictEqual(afterKv[3][afterIndex], beforeKv[3][beforeIndex]),
         'late legacy callback cannot change ' + key);
     }
-    assert.deepEqual(afterMigration.local, before.local);
+    assertMigratedLocalMirror(before.local, afterMigration.local, afterKv[3][afterKv[2].indexOf(keys.snapshot)],
+      candidate.MeowPantry.SCHEMA_VERSION);
     candidate.MeowPantry.state.items[0].quantity = 9;
     assert.equal((await save(candidate.MeowPantry.Storage)).ok, true);
   } else {

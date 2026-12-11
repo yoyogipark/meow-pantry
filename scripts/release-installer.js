@@ -130,7 +130,7 @@ function createReleaseInstaller(descriptor, { scope, caches, fetch, crypto, Resp
     const { roles } = manifest;
     check(roles?.entry === 'index.html' && roles.worker === 'sw.js' && roles.webManifest === 'manifest.json' &&
       [roles.entry, roles.worker, roles.webManifest].every(file => files.has(file)) &&
-      Array.isArray(roles.classicScripts) && roles.classicScripts.length === 14 &&
+      Array.isArray(roles.classicScripts) && roles.classicScripts.length === 17 &&
       new Set(roles.classicScripts).size === roles.classicScripts.length &&
       roles.classicScripts.every(file => file.endsWith('.js') && files.has(file)) &&
       Array.isArray(roles.modules) && new Set(roles.modules).size === roles.modules.length &&

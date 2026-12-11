@@ -69,6 +69,7 @@ async function fixture() {
       if (localMode === 'quota-both' || localMode === 'quota-full' && !slim) {
         throw new w.DOMException('Test capacity error', 'QuotaExceededError');
       }
+      if (localMode === 'other') throw new Error('injected non-storage exception');
     }
     setItem(key, raw);
   };
@@ -112,6 +113,50 @@ async function fixture() {
     originalOpen(connection => callback(connection && wrapConnection(connection)));
   }
   storage.openIDB = open;
+  const activeConnection = await new Promise(resolve => originalOpen(resolve));
+  const cachedTransaction = activeConnection.transaction.bind(activeConnection);
+  activeConnection.transaction = function (storeNames, mode) {
+    if (mode === 'readwrite' && ['throw', 'open-fail'].includes(idbMode)) {
+      throw new Error('Test cached IndexedDB transaction failure');
+    }
+    const tx = cachedTransaction(storeNames, mode);
+    if (mode !== 'readwrite') return tx;
+    const objectStore = tx.objectStore.bind(tx);
+    tx.objectStore = name => {
+      const store = objectStore(name);
+      if (name !== 'kv') return store;
+      const get = store.get.bind(store);
+      store.get = key => {
+        const request = get(key);
+        if (idbMode === 'read-abort' && key === keys.commit) {
+          request.addEventListener('success', () => tx.abort(), { once: true });
+        }
+        return request;
+      };
+      const add = store.add.bind(store);
+      store.add = (raw, key) => {
+        const request = add(raw, key);
+        idbCalls.push(key);
+        if (idbMode === 'abort' && typeof key === 'string' && key.startsWith('mp2/root/')) {
+          request.addEventListener('success', () => tx.abort(), { once: true });
+        }
+        if (idbMode === 'request-error' && typeof key === 'string' && key.startsWith('mp2/root/')) {
+          add(raw, key);
+        }
+        return request;
+      };
+      const put = store.put.bind(store);
+      store.put = (raw, key) => {
+        idbCalls.push(key);
+        if (idbMode === 'put-throw' && key === keys.commit) {
+          throw new Error('Test protocol 2 commit marker failure');
+        }
+        return put(raw, key);
+      };
+      return store;
+    };
+    return tx;
+  };
 
   function edit(name) {
     state.items[0].name = name;
@@ -125,7 +170,7 @@ async function fixture() {
     state.stockHistory = [domain.sanitizeStockHistoryEntry({ id: 'history', action: 'adjust', note: name })];
   }
 
-  return { env, w, storage, state, ui, el, baseline, localCalls, idbCalls, edit, open,
+  return { env, dbConnection: activeConnection, w, storage, state, ui, el, baseline, localCalls, idbCalls, edit, open,
     idb(mode) { idbMode = mode; }, local(mode) { localMode = mode; },
     close() { w.close(); env.db.close(); } };
 }
@@ -139,25 +184,27 @@ async function matrix() {
         f.idb(idb);
         f.local(local);
         f.edit('矩阵测试');
-        const blocked = ['read-abort', 'open-fail'].includes(idb);
         const idbFull = idb === 'ok';
         const slim = idbFull && !['quota-both', 'denied'].includes(local);
-        const outcome = blocked ? 'blocked' : idbFull ? (slim ? 'idb-with-reference' : 'idb-full') : 'failed';
+        const outcome = idbFull ? (slim ? 'idb-with-reference' : 'idb-full') : 'failed';
         assert.deepEqual(await saved(f.storage), { ok: idbFull, outcome }, idb + '/' + local);
         const status = f.storage.getSaveState();
         assert.equal(status.outcome, outcome);
         assert.equal(status.protected, !idbFull);
         assert.equal(status.fullRevision === status.memoryRevision, idbFull);
-        assert.equal(status.slimRevision === status.memoryRevision, slim);
+        assert.equal(status.slimRevision === status.memoryRevision, slim, idb + '/' + local);
         assert.deepEqual(f.localCalls.map(call => call.slim), !idbFull ? [] :
           [true]);
         const db = await readDb(f.env.db);
         if (!idbFull) assert.deepEqual(db, f.baseline.db);
         else {
-          assert.equal(parse(db[0])[0].photoIds.length, 1);
-          assert.equal(parse(db[1]).lastSavedAt, status.memoryRevision);
-          assert.deepEqual(parse(db[2]).map(row => row.id), ['food', 'care']);
-          assert.equal(parse(db[3])[0].note, '矩阵测试');
+          assert.deepEqual(db, f.baseline.db, 'protocol 2 leaves the legacy fixed-key projection untouched');
+          const authority = f.storage.getVerifiedAuthority();
+          assert.equal(authority.status, 'protocol2-ready');
+          assert.equal(authority.operationalSettings.lastSavedAt, status.memoryRevision);
+          assert.equal(authority.data.items[0].photoIds.length, 1);
+          assert.deepEqual(authority.data.logs.map(row => row.id), ['food', 'care']);
+          assert.equal(authority.data.stockHistory[0].note, '矩阵测试');
         }
         if (slim) {
           const disk = parse(f.env.local.get(keys.local));
@@ -165,16 +212,46 @@ async function matrix() {
           assert.equal(disk.settings.lastSavedAt, status.memoryRevision);
           assert.equal(typeof disk.commitId, 'string');
           assert.equal(disk.items[0].name, '矩阵测试');
-          assert.deepEqual(disk.items[0].photoIds, parse(db[0])[0].photoIds);
+          assert.equal(disk.items[0].photoIds, undefined,
+            'the compact reference mirror does not act as the photo authority');
           assert.deepEqual(disk.logs.map(row => row.id), ['food', 'care']);
           assert.equal(disk.stockHistory[0].note, '矩阵测试');
         } else assert.deepEqual([...f.env.local], f.baseline.local);
         assert.equal((await itemPhotos(f.w, f.state.items[0]))[0], originalPhoto);
-        assert.equal(f.el('sessionSaveProtection').classList.contains('hidden-view'), idbFull);
+        const mirrorFailed = idbFull && ['quota-both', 'denied'].includes(local);
+        assert.equal(f.el('sessionSaveProtection').classList.contains('hidden-view'), idbFull && !mirrorFailed);
+        if (mirrorFailed) {
+          const beforeDiagnosticDb = await readDb(f.env.db);
+          const beforeDiagnosticLocal = [...f.env.local];
+          const beforeDiagnosticWrites = f.localCalls.length;
+          const diagnostic = await f.storage.getStorageDiagnostics();
+          assert.equal(diagnostic.mirrorWrite.status, 'failed');
+          assert.equal(diagnostic.mirrorWrite.reason,
+            local === 'quota-both' ? 'quota-exceeded' : 'security-error');
+          assert.ok(['valid', 'absent'].includes(diagnostic.mirror.status));
+          assert.equal(diagnostic.mirror.status === 'valid'
+            ? Number.isSafeInteger(diagnostic.mirror.bytes) : diagnostic.mirror.bytes === null, true);
+          assert.equal(Number.isSafeInteger(diagnostic.localStorage.bytes), true);
+          assert.equal(diagnostic.revisions.memory, status.memoryRevision);
+          assert.equal(diagnostic.revisions.mirror, diagnostic.mirror.revision);
+          assert.deepEqual(await readDb(f.env.db), beforeDiagnosticDb,
+            'diagnostics do not mutate IndexedDB');
+          assert.deepEqual([...f.env.local], beforeDiagnosticLocal,
+            'diagnostics do not mutate localStorage');
+          assert.equal(f.localCalls.length, beforeDiagnosticWrites,
+            'diagnostics do not issue localStorage writes');
+          if (local === 'quota-both') {
+            f.el('inspectStorageSourcesBtn').click();
+            await waitForCondition(() =>
+              f.el('storageDiagnosticSummary').textContent.includes('QuotaExceededError'),
+            'the existing source inspector displays the sanitized mirror diagnosis');
+            assert.equal(f.el('storageDiagnosticSummary').textContent.includes(originalPhoto), false,
+              'diagnostic UI never exposes image contents');
+          }
+        }
         assert.ok(!['local-full', 'slim-only'].includes(outcome),
           'localStorage-only outcomes are never reported as a successful main-data commit');
         if (outcome === 'failed') assert.match(f.el('sessionSaveProtectionText').textContent, /本次保存失败/);
-        if (blocked) assert.match(f.el('sessionSaveProtectionText').textContent, /安全检查未通过/);
         cases++;
       } finally { f.close(); }
     }
@@ -235,8 +312,9 @@ async function safetyActions() {
     assert.equal(json([f.state.items, f.state.logs, f.state.stockHistory, f.state.settings]), before);
 
     f.idb('open-fail');
-    assert.equal((await retry(f.storage)).outcome, 'blocked');
-    assert.equal(f.storage.isPhotoReadOnly(), true);
+    assert.equal((await retry(f.storage)).outcome, 'failed');
+    assert.equal(f.storage.canMutate(), false);
+    assert.equal(f.storage.isSessionProtected(), true);
     let downloaded;
     f.storage.triggerFileDownload = (_name, contents) => { downloaded = parse(contents); return true; };
     assert.equal(await f.storage.exportPreservedMemory(), true);
@@ -257,8 +335,14 @@ async function safetyActions() {
       assert.equal(reloaded.MeowPantry.Storage.isSessionProtected(), false);
       assert.equal(json(reloaded.MeowPantry.state.items[0].photoIds), json(parse(db[0])[0].photoIds));
       const diskState = reloaded.MeowPantry.Storage.getSaveState();
-      assert.equal(diskState.slimRevision, parse(db[1]).lastSavedAt);
-      assert.equal(diskState.fullRevision, parse(db[1]).lastSavedAt);
+      const authority = reloaded.MeowPantry.Storage.getVerifiedAuthority();
+      assert.equal(authority.status, 'protocol2-ready');
+      assert.equal(diskState.fullRevision, authority.operationalSettings.lastSavedAt);
+      const mirror = parse(f.env.local.get(keys.local) || 'null');
+      const currentMirror = mirror && mirror.commitId === authority.commitId && mirror.settings &&
+        mirror.settings.schemaVersion === 6 && mirror.settings.lsSlimMode === true;
+      assert.equal(diskState.slimRevision,
+        currentMirror ? authority.operationalSettings.lastSavedAt : 0);
       assert.equal(await reloaded.MeowPantry.Storage.exportPreservedMemory(), false);
       reloaded.close();
     }
@@ -311,27 +395,36 @@ async function reorderedAndTransactionalSaves() {
       configurable: true,
       value: { request: async (_name, _options, run) => run({ mode: 'exclusive' }) }
     });
-    let heldOpen;
-    f.storage.openIDB = callback => { heldOpen = callback; };
+    const subtle = globalThis.crypto.subtle;
+    const originalDigest = subtle.digest;
+    let firstDigest = true;
+    let announceDigest;
+    let releaseDigest;
+    const firstDigestStarted = new Promise(resolve => { announceDigest = resolve; });
+    const digestGate = new Promise(resolve => { releaseDigest = resolve; });
+    subtle.digest = function (algorithm, data) {
+      if (firstDigest) {
+        firstDigest = false;
+        announceDigest();
+        return digestGate.then(() => originalDigest.call(this, algorithm, data));
+      }
+      return originalDigest.call(this, algorithm, data);
+    };
     f.edit('较早');
     const first = saved(f.storage);
-    await new Promise(resolve => setImmediate(resolve));
-    assert.equal(typeof heldOpen, 'function');
-    f.storage.openIDB = f.open;
-    f.idb('abort');
-    f.local('quota-both');
+    await firstDigestStarted;
     f.edit('最新');
-    assert.equal((await saved(f.storage)).outcome, 'failed');
+    const newerResult = await saved(f.storage);
+    assert.equal(newerResult.ok, true);
+    releaseDigest();
+    const olderResult = await first;
+    subtle.digest = originalDigest;
+    assert.equal(olderResult.ok, false, 'a stale protocol 2 publication cannot replace a newer commit');
     const newer = f.storage.getSaveState().memoryRevision;
-    f.idb('ok');
-    f.local('ok');
-    f.open(heldOpen);
-    assert.equal((await first).ok, true);
-    assert.equal(f.storage.getSaveState().memoryRevision, newer);
-    assert.equal(f.storage.isSessionProtected(), true);
+    assert.equal(f.storage.getSaveState().fullRevision, newer);
+    assert.equal(f.storage.isSessionProtected(), false);
     assert.equal(f.state.items[0].name, '最新');
-    assert.equal((await retry(f.storage)).outcome, 'idb-with-reference');
-    assert.equal(parse((await readDb(f.env.db))[0])[0].name, '最新');
+    assert.equal(f.storage.getVerifiedAuthority().data.items[0].name, '最新');
 
     const current = f.state.items[0];
     f.ui.openEditModal(current.id);
@@ -342,6 +435,7 @@ async function reorderedAndTransactionalSaves() {
     assert.match(f.el('confirmMessage').textContent, /历史记录里的单位也会一起更新/);
     const previousDb = await readDb(f.env.db);
     const previousLocal = f.env.local.get(keys.local);
+    const previousCommitId = f.storage.getVerifiedAuthority().commitId;
     f.idb('put-throw');
     f.local('quota-full');
     const save = f.storage.saveToStorage;
@@ -365,6 +459,8 @@ async function reorderedAndTransactionalSaves() {
     assert.equal(f.state.items[0].unit, current.unit);
     assert.equal(f.env.local.get(keys.local), previousLocal);
     assert.deepEqual((await readDb(f.env.db)).slice(0, 4), previousDb.slice(0, 4));
+    assert.equal(f.storage.getVerifiedAuthority().commitId, previousCommitId,
+      'a failed protocol 2 unit correction does not publish a new authority');
     assert.equal(f.localCalls.filter(call => call.key === keys.local).at(-1).slim, true);
     assert.match(f.el('toastEl').textContent, /恢复原状/);
   } finally { f.close(); }
@@ -403,6 +499,7 @@ async function crossRestartForkProtection() {
   try {
     const beforeDb = await readDb(f.env.db);
     const beforeMarker = await readCommit(f.env.db);
+    const authoritativeItems = f.storage.getVerifiedAuthority().data.items;
     const localFork = {
       items: parse(beforeDb[0]).map(({ photoIds, ...item }) => ({ ...item, images: [originalPhoto], name: '来源未知的本地分叉' })),
       settings: { ...parse(beforeDb[1]), lastSavedAt: 2000, schemaVersion: 4, lsSlimMode: false },
@@ -414,16 +511,26 @@ async function crossRestartForkProtection() {
     for (let restart = 0; restart < 2; restart++) {
       const window = await boot(f.env, true);
       try {
-        assert.equal(window.MeowPantry.Storage.isPhotoReadOnly(), true);
+        assert.equal(window.MeowPantry.Storage.isPhotoReadOnly(), false);
         assert.equal(window.MeowPantry.Storage.isSessionProtected(), false);
-        assert.equal((await saved(window.MeowPantry.Storage)).ok, false);
+        assert.equal(window.MeowPantry.Storage.getVerifiedAuthority().status, 'protocol2-ready');
+        assert.deepEqual(window.MeowPantry.Storage.getVerifiedAuthority().data.items, authoritativeItems,
+          'the verified IndexedDB authority is not replaced by an unknown local fork');
         assert.deepEqual(await readDb(f.env.db), beforeDb, 'the IndexedDB authority remains unchanged');
         assert.equal(await readCommit(f.env.db), beforeMarker, 'the existing marker is not advanced to bless an unknown fork');
         assert.deepEqual([...f.env.local], beforeLocal, 'the unrecognized local copy is retained byte-for-byte');
       } finally { window.close(); }
     }
+    const resumed = await boot(f.env, true);
+    try {
+      assert.equal((await saved(resumed.MeowPantry.Storage)).ok, true);
+      const authority = resumed.MeowPantry.Storage.getVerifiedAuthority();
+      assert.deepEqual(authority.data.items, authoritativeItems,
+        'an explicit protocol 2 save uses verified authority data, never the unknown fork');
+      assert.equal(parse(f.env.local.get(keys.local)).commitId, authority.commitId);
+    } finally { resumed.close(); }
   } finally { f.close(); }
-  console.log('Protocol 2 authority survives unknown local mirrors without rewriting either source');
+  console.log('Protocol 2 authority survives unknown local mirrors without implicit rewrites');
 }
 
 async function committedMirrorLag() {
@@ -433,15 +540,16 @@ async function committedMirrorLag() {
     assert.equal((await saved(f.storage)).outcome, 'idb-with-reference');
     const firstMarker = parse(await readCommit(f.env.db));
     const firstLocal = parse(f.env.local.get(keys.local));
-    assert.equal(firstLocal.commitId, firstMarker.commitId);
-    assert.equal(firstMarker.mirrorCommitId, firstMarker.parentCommitId);
+    assert.equal(firstLocal.commitId, firstMarker.commitId,
+      'committed slim mirror must identify its authoritative commit');
+    assert.equal(firstMarker.mirror.previousObserved.commitId, firstMarker.parentCommitId);
 
     f.local('denied');
     f.edit('仅推进 IndexedDB');
     assert.equal((await saved(f.storage)).outcome, 'idb-full');
     const nextMarker = parse(await readCommit(f.env.db));
     assert.equal(nextMarker.parentCommitId, firstMarker.commitId);
-    assert.equal(nextMarker.mirrorCommitId, firstMarker.commitId);
+    assert.equal(nextMarker.mirror.previousObserved.commitId, firstMarker.commitId);
     assert.equal(parse(f.env.local.get(keys.local)).commitId, firstMarker.commitId);
 
     const restarted = await boot(f.env, true);
@@ -482,7 +590,7 @@ async function sameSessionSlimMirrorWrites() {
     assert.equal(firstMirror.items[0].images, undefined);
     assert.equal(parse((await readDb(f.env.db))[0])[0].photoIds.length, 1);
     assert.equal(firstMirror.commitId, firstMarker.commitId);
-    assert.equal(firstMarker.mirrorCommitId, firstMarker.parentCommitId);
+    assert.equal(firstMarker.mirror.previousObserved.commitId, firstMarker.parentCommitId);
     assert.equal((await itemPhotos(f.w, f.state.items[0]))[0], originalPhoto, 'local compaction never mutates current memory');
 
     f.edit('第二次精简镜像');
@@ -491,7 +599,7 @@ async function sameSessionSlimMirrorWrites() {
     const secondMarker = parse(await readCommit(f.env.db));
     const secondMirror = parse(f.env.local.get(keys.local));
     assert.equal(secondMarker.parentCommitId, firstMarker.commitId);
-    assert.equal(secondMarker.mirrorCommitId, firstMarker.commitId);
+    assert.equal(secondMarker.mirror.previousObserved.commitId, firstMarker.commitId);
     assert.equal(secondMirror.commitId, secondMarker.commitId);
     assert.equal(secondMirror.items[0].name, '第二次精简镜像');
     assert.equal((await itemPhotos(f.w, f.state.items[0]))[0], originalPhoto);
@@ -511,18 +619,18 @@ async function referenceMirrorDoesNotNeedSecondTransaction() {
   const f = await fixture();
   try {
     f.edit('写入引用副本');
-    const baseOpen = f.open;
     let writeTransactions = 0;
-    f.storage.openIDB = callback => baseOpen(db => callback(db && {
-      transaction(name, mode) {
-        if (mode === 'readwrite' && ++writeTransactions === 2) {
-          throw new Error('duplicate mirror anchor write');
-        }
-        return db.transaction(name, mode);
+    const transaction = f.dbConnection.transaction;
+    f.dbConnection.transaction = function (name, mode) {
+      if (mode === 'readwrite' && ++writeTransactions === 2) {
+        throw new Error('duplicate mirror anchor write');
       }
-    }));
-    assert.deepEqual(await saved(f.storage), { ok: true, outcome: 'idb-with-reference' });
-    assert.equal(writeTransactions, 1);
+      return transaction.call(this, name, mode);
+    };
+    try {
+      assert.deepEqual(await saved(f.storage), { ok: true, outcome: 'idb-with-reference' });
+      assert.equal(writeTransactions, 1);
+    } finally { f.dbConnection.transaction = transaction; }
     const restarted = await boot(f.env, true);
     try {
       assert.equal(restarted.MeowPantry.Storage.isPhotoReadOnly(), false);
@@ -549,7 +657,7 @@ async function stalePageWithoutLocks() {
     f.state.items[0].name = '无锁陈旧页面';
     const result = await saved(f.storage);
     assert.equal(result.ok, false);
-    assert.equal(result.outcome, 'blocked');
+    assert.equal(result.outcome, 'conflict');
     assert.equal(f.storage.isSessionProtected(), true);
     assert.deepEqual(await readDb(f.env.db), committed);
     assert.equal(await readCommit(f.env.db), marker);
@@ -597,6 +705,88 @@ async function failedBusinessActions() {
     } finally { f.close(); }
   }
   console.log('Opening, deletion and clear report success only after a complete main save');
+}
+
+async function otherMirrorWriteFailure() {
+  const f = await fixture();
+  try {
+    f.local('other');
+    f.edit('其他镜像写入失败');
+    const result = await saved(f.storage);
+    assert.equal(result.ok, true);
+    assert.equal(result.outcome, 'idb-full');
+    const diagnostic = await f.storage.getStorageDiagnostics();
+    assert.equal(diagnostic.mirrorWrite.reason, 'other-write-error');
+    assert.equal(diagnostic.mirrorWrite.exceptionName, 'Error');
+    assert.equal(diagnostic.mirrorWrite.status, 'failed');
+  } finally { f.close(); }
+  console.log('Other mirror write exceptions retain only the sanitized error type');
+}
+
+async function protectiveMirrorSkipRace() {
+  const env = await setup();
+  let initialPage;
+  let racePage;
+  try {
+    initialPage = await boot(env, true);
+    const oldMirror = env.local.get(keys.local);
+    assert.equal(typeof oldMirror, 'string', 'fixture contains a prior compact mirror');
+    assert.equal(initialPage.MeowPantry.Storage.inspectDataSource('state', {
+      status: 'valid', value: parse(oldMirror)
+    }).status, 'complete', 'the racing mirror is a valid prior copy');
+    initialPage.close();
+    initialPage = null;
+
+    await new Promise((resolve, reject) => {
+      const storeNames = Array.from(env.db.objectStoreNames);
+      const tx = env.db.transaction(storeNames, 'readwrite');
+      storeNames.forEach(name => tx.objectStore(name).clear());
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+    });
+    env.local.clear();
+
+    let injected = false;
+    let applicationLocalWrites = 0;
+    racePage = await boot(env, true, false, window => {
+      const getItem = window.localStorage.getItem.bind(window.localStorage);
+      const setItem = window.localStorage.setItem.bind(window.localStorage);
+      window.localStorage.getItem = key => {
+        const value = getItem(key);
+        if (!injected && key === keys.local && new Error().stack.includes('stillBlankLocally')) {
+          injected = true;
+          setItem(key, oldMirror);
+        }
+        return value;
+      };
+      window.localStorage.setItem = (key, value) => {
+        applicationLocalWrites++;
+        return setItem(key, value);
+      };
+    });
+
+    const storage = racePage.MeowPantry.Storage;
+    const diagnostic = await storage.getStorageDiagnostics();
+    const committed = await readDb(env.db);
+    const marker = await readCommit(env.db);
+    assert.equal(injected, true, 'the test changed the mirror after the blank-store check');
+    assert.equal(storage.getSaveState().outcome, 'idb-full',
+      'the complete IndexedDB initialization remains a successful main-data result');
+    assert.equal(diagnostic.mirrorWrite.status, 'skipped');
+    assert.equal(diagnostic.mirrorWrite.reason, 'protection-skip');
+    assert.equal(diagnostic.mirrorWrite.detail, 'mirror-identity-mismatch');
+    assert.equal(applicationLocalWrites, 0,
+      'the guarded race performs no application localStorage writes');
+    assert.equal(env.local.get(keys.local), oldMirror, 'the prior mirror remains byte-for-byte unchanged');
+    assert.ok(committed.slice(0, 4).every(value => value !== undefined),
+      'the IndexedDB main transaction remains committed');
+    assert.equal(typeof marker, 'string', 'the committed IndexedDB authority marker remains present');
+  } finally {
+    if (initialPage) initialPage.close();
+    if (racePage) racePage.close();
+    env.db.close();
+  }
+  console.log('A racing prior mirror is protected after IndexedDB commit without application mirror writes');
 }
 
 async function pendingOperations() {
@@ -710,6 +900,19 @@ async function crossPageWrites() {
         assert.equal(authority.data.items[0].name, winnerName);
         assert.notEqual(await readCommit(env.db), beforeMarker);
         assert.deepEqual(await readDb(env.db), before);
+        if (mode === 'unavailable') {
+          const beforeDiagnosticDb = await readDb(env.db);
+          const beforeDiagnosticLocal = [...env.local];
+          const diagnostic = await winner.getStorageDiagnostics();
+          assert.equal(diagnostic.mirrorWrite.reason, 'web-locks-unavailable');
+          assert.equal(diagnostic.mirrorWrite.status, 'skipped');
+          assert.equal([a, b][winnerIndex].document.getElementById('sessionSaveProtection').classList.contains('hidden-view'), true,
+            'a missing Web Locks API is logged and diagnosed but not shown as a user-facing banner');
+          assert.deepEqual(await readDb(env.db), beforeDiagnosticDb,
+            'unavailable-lock diagnostics do not mutate IndexedDB');
+          assert.deepEqual([...env.local], beforeDiagnosticLocal,
+            'unavailable-lock diagnostics do not mutate localStorage');
+        }
 
         const committedMarker = await readCommit(env.db);
         const committedLocal = [...env.local];
@@ -1009,6 +1212,8 @@ async function run() {
   await failedBusinessActions();
   await pendingOperations();
   await crossPageWrites();
+  await otherMirrorWriteFailure();
+  await protectiveMirrorSkipRace();
   await externalNotificationAndSnapshot();
   await exportAfterFailedRecheck();
 }

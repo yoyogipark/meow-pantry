@@ -46,7 +46,7 @@ async function canonicalVectors() {
   const expected = createHash('sha256').update('meow-pantry/mp2/leaf/v1').update(Buffer.from([0])).update(value).digest('hex');
   assert.equal(await hash('leaf', value), expected);
   assert.notEqual(await hash('index', value), expected);
-  await assert.rejects(hashCanonical('leaf', value, null), /Web Crypto/);
+  assert.equal(await hashCanonical('leaf', value, null), expected);
 }
 
 async function treeOperations() {
@@ -54,7 +54,31 @@ async function treeOperations() {
   assert.ok(blank.root.modules.items.count === 0 && blank.root.modules.items.index === null);
   canonicalEqual((await memoryRead(blank.rootId, storeMap(blank))).source, source());
   await assert.rejects(build({items: [], settings: {}, logs: []}), /four business modules/);
-  await assert.rejects(buildBusinessRoot(source(), {subtle: null}), /Web Crypto/);
+  const profileSource = {
+    ...source(),
+    cats: [{id: 'cat-1', name: '虚构猫'}],
+    weightRecords: [{id: 'weight-1', catId: 'cat-1', date: '2025-01-01', weightKg: 4.2}]
+  };
+  const profileRoot = await build(profileSource);
+  assert.deepEqual(Object.keys(profileRoot.root.modules).sort(),
+    ['cats', 'items', 'logs', 'settings', 'stockHistory', 'weightRecords']);
+  canonicalEqual((await memoryRead(profileRoot.rootId, storeMap(profileRoot))).source, profileSource);
+  const medicalSource = {...profileSource, medicalRecords: [
+    {id: 'medical-1', catId: 'cat-1', title: '虚构复诊', attachmentIds: []}
+  ]};
+  await assert.rejects(build(medicalSource), /Medical module support is not enabled/);
+  const medicalRoot = await buildBusinessRoot(medicalSource, {subtle, previous: profileRoot, allowMedicalRecords: true});
+  await assert.rejects(memoryRead(medicalRoot.rootId, storeMap(medicalRoot)), /missing module/);
+  canonicalEqual((await memoryRead(medicalRoot.rootId, storeMap(medicalRoot), {allowMedicalRecords: true})).source, medicalSource);
+  assert.equal(medicalRoot.root.modules.medicalRecords.count, 1);
+  assert.ok(medicalRoot.stats.reused >= 3, 'existing profile and weight segments can be reused');
+  const emptyMedical = {...profileSource, medicalRecords: []};
+  const emptyMedicalRoot = await buildBusinessRoot(emptyMedical, {subtle, allowMedicalRecords: true});
+  assert.equal(emptyMedicalRoot.root.modules.medicalRecords.count, 0);
+  canonicalEqual((await memoryRead(emptyMedicalRoot.rootId, storeMap(emptyMedicalRoot), {allowMedicalRecords: true})).source, emptyMedical);
+  assert.notEqual(emptyMedicalRoot.rootId, profileRoot.rootId, 'absent and empty medical modules are distinct');
+  await assert.rejects(build({...source(), medicalRecords: []}), /four business modules/);
+  assert.equal((await buildBusinessRoot(source(), {subtle: null})).rootId, blank.rootId);
   const initial = source(rows(2100), {currency: 'CNY', future: {b: 3, a: null}});
   const first = await build(initial);
   const again = await build({...initial, settings: {future: {a: null, b: 3}, currency: 'CNY'}});
@@ -354,11 +378,14 @@ async function productionIsolation() {
     assert.equal(await new Promise(resolve => Storage.saveToStorage(false, resolve)), true);
     const marker = await rawRequest(env.db, 'readonly', store => store.get(fixtures.keys.commit));
     const settings = await rawRequest(env.db, 'readonly', store => store.get(fixtures.keys.settings));
+    const floor = await rawRequest(env.db, 'readonly', store => store.get('mp2/authority-floor'));
     const keys = await rawRequest(env.db, 'readonly', store => store.getAllKeys());
-    assert.equal(JSON.parse(marker).protocolVersion, 1);
+    assert.equal(JSON.parse(marker).protocolVersion, 2);
+    assert.equal(JSON.parse(marker).schemaVersion, 6);
     assert.equal(JSON.parse(settings).schemaVersion, 5);
+    assert.equal(floor, 2);
     assert.ok(keys.includes(fixtures.keys.items) && keys.includes(fixtures.keys.logs));
-    assert.ok(!keys.some(key => key.includes('mp2/')));
+    assert.ok(keys.some(key => String(key).includes('mp2/root/')));
     assert.ok(!((await env.factory.databases()).some(db => db.name === 'MeowPantryBusinessRootTests')));
   } finally { page.close(); env.db.close(); }
 }

@@ -104,7 +104,7 @@ for (const domain of ['root/', 'segment/']) {
   }
 }
 assert.deepEqual(await f.capture(), original);
-assert.equal((await make(f.adapter, {subtle: null}).read()).status, 'crypto-unavailable');
+assert.equal((await make(f.adapter, {subtle: null}).read()).status, 'complete');
 
 function deferred() {
   let resolve;

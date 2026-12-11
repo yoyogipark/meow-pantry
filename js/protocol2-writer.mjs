@@ -1,5 +1,6 @@
 import {buildBusinessRoot, immutableEntries} from './business-root.mjs';
 import {canonicalJSON, hashCanonical, parseRawJSON, utf8} from './root-canonical.mjs';
+import {hasSha256} from './sha256.mjs';
 
 export const protocol2WriterVersion = 1;
 export const protocol2OperationalKeys = Object.freeze([
@@ -60,6 +61,9 @@ export function protocol2Mirror(source, commitId) {
     }),
     logs: source.logs,
     stockHistory: source.stockHistory,
+    cats: source.cats ?? [],
+    weightRecords: source.weightRecords ?? [],
+    ...(Object.hasOwn(source, 'medicalRecords') ? {medicalRecords: source.medicalRecords} : {}),
     settings: {...source.settings, lsSlimMode: true},
     commitId
   };
@@ -75,7 +79,7 @@ function operationalSettings(settings) {
     unsavedChangesCount: Number.isSafeInteger(settings.unsavedChangesCount) && settings.unsavedChangesCount >= 0
       ? settings.unsavedChangesCount : 0,
     schemaVersion: Number.isSafeInteger(settings.schemaVersion) && settings.schemaVersion > 0
-      ? settings.schemaVersion : 5,
+      ? settings.schemaVersion : 6,
     lsSlimMode: false
   };
 }
@@ -93,7 +97,7 @@ async function seal(kind, field, payload, subtle) {
 export async function createProtocol2Publication(source, sourceMarkerText, rawValues, {
   subtle = globalThis.crypto?.subtle, commitId, parentCommitId, revision = 1, evidence
 } = {}) {
-  assert(subtle && typeof subtle.digest === 'function', 'Web Crypto SHA-256 unavailable');
+  assert(hasSha256(subtle), 'SHA-256 implementation unavailable');
   assert(commitId === undefined || id(commitId), 'Invalid protocol 2 commit ID');
   const sourceMarker = parseRawJSON(sourceMarkerText);
   assert(sourceMarker && sourceMarker.protocolVersion === 1 && id(sourceMarker.commitId) &&
@@ -113,9 +117,15 @@ export async function createProtocol2Publication(source, sourceMarkerText, rawVa
   }
 
   const op = operationalSettings(source.settings);
-  const rootSource = {...source, settings: businessSettings(source.settings)};
-  const root = await buildBusinessRoot(rootSource, {subtle});
-  const mirror = protocol2Mirror(source, idForCommit);
+  const currentSource = {
+    ...source,
+    cats: Array.isArray(source.cats) ? source.cats : [],
+    weightRecords: Array.isArray(source.weightRecords) ? source.weightRecords : [],
+    settings: {...source.settings, schemaVersion: 6}
+  };
+  const rootSource = {...currentSource, settings: businessSettings(currentSource.settings)};
+  const root = await buildBusinessRoot(rootSource, {subtle, allowMedicalRecords: true});
+  const mirror = protocol2Mirror(currentSource, idForCommit);
   const origin = {
     formatVersion: 1,
     firstCommitId: idForCommit,
@@ -134,7 +144,7 @@ export async function createProtocol2Publication(source, sourceMarkerText, rawVa
     rootId: root.rootId,
     rootDigest: root.rootDigest,
     migrationEvidenceDigest: sealedEvidence.evidenceDigest,
-    operationalSettings: op,
+    operationalSettings: {...op, schemaVersion: 6},
     mirror: {
       expected: {commitId: idForCommit, projectionDigest: expectedProjection},
       previousObserved: null,
@@ -167,7 +177,7 @@ export async function createProtocol2Publication(source, sourceMarkerText, rawVa
 export async function createProtocol2Commit(source, previous, evidence, {
   subtle = globalThis.crypto?.subtle, commitId, previousProjection
 } = {}) {
-  assert(subtle && typeof subtle.digest === 'function', 'Web Crypto SHA-256 unavailable');
+  assert(hasSha256(subtle), 'SHA-256 implementation unavailable');
   assert(previous?.marker?.protocolVersion === 2 && evidence?.evidenceDigest === previous.marker.migrationEvidenceDigest,
     'Missing verified protocol 2 parent authority');
   source = jsonSnapshot(source);
@@ -175,7 +185,7 @@ export async function createProtocol2Commit(source, previous, evidence, {
   const idForCommit = commitId || newId();
   assert(id(idForCommit) && idForCommit !== previous.marker.commitId, 'Invalid protocol 2 commit ID');
   const op = operationalSettings(source.settings);
-  const root = await buildBusinessRoot({...source, settings: businessSettings(source.settings)}, {subtle});
+  const root = await buildBusinessRoot({...source, settings: businessSettings(source.settings)}, {subtle, allowMedicalRecords: true});
   const mirror = protocol2Mirror(source, idForCommit);
   const expectedProjection = await hashCanonical('projection', utf8(canonicalJSON(mirror)), subtle);
   const marker = {

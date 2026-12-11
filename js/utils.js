@@ -277,6 +277,7 @@
   var mealSlots = [
     { id: 'breakfast', label: '早饭', display: '早上', icon: 'sunrise', legacy: ['早饭', '🌅 早饭'] },
     { id: 'lunch', label: '午饭', display: '中午', icon: 'sun', legacy: ['午饭', '☀️ 午饭'] },
+    { id: 'afternoon', label: '下午', display: '下午', icon: 'cloud-sun', legacy: [] },
     { id: 'dinner', label: '晚饭', display: '晚上', icon: 'utensils', legacy: ['晚饭', '🌙 晚饭'] },
     { id: 'late_night', label: '夜宵', display: '夜宵', icon: 'moon', legacy: ['夜宵'] },
     { id: 'snack', label: '加餐/零食', display: '零食加餐', icon: 'cookie', legacy: ['加餐/零食', '🍪 加餐/零食'] },
@@ -314,9 +315,10 @@
   };
 
   function mealSlotFromHour(hr) {
-    if (hr < 5 || hr >= 21) return 'late_night';
-    if (hr < 10) return 'breakfast';
-    if (hr < 15) return 'lunch';
+    if (hr < 3 || hr >= 21) return 'late_night';
+    if (hr < 11) return 'breakfast';
+    if (hr < 14) return 'lunch';
+    if (hr < 18) return 'afternoon';
     if (hr < 21) return 'dinner';
     return 'late_night';
   }

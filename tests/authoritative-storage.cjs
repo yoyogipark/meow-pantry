@@ -34,8 +34,16 @@ function observeTransactions(fenced) {
       assert.deepEqual([...tx.objectStoreNames], ['kv', 'photos']);
       const firstWrite = operations.findIndex(({ method }) => ['put', 'add'].includes(method));
       const reads = operations.slice(0, firstWrite).filter(({ store, method }) => store === 'kv' && method === 'get');
-      assert.deepEqual(reads.map(({ key }) => key), [...mainKeys, keys.commit, ...(snapshotRead ? [keys.snapshot] : [])],
+      assert.deepEqual(reads.map(({ key }) => key).filter(key => key !== keys.snapshot), [...mainKeys, keys.commit],
         'the guarded transaction itself reads the complete baseline before writing');
+      if (snapshotRead) {
+        const txs = [...transactions];
+        const writerIndex = txs.findIndex(([transaction]) => transaction === tx);
+        assert.ok(reads.some(({key}) => key === keys.snapshot) ||
+          txs.slice(0, writerIndex).some(([, requests]) => requests.some(({store, method, key}) =>
+            store === 'kv' && method === 'get' && key === keys.snapshot)),
+        'the pre-restore snapshot is verified before the guarded write transaction');
+      }
       const writtenKeys = operations.filter(({ store, method }) => store === 'kv' && method === 'put').map(({ key }) => key);
       const expected = [...(main ? [...mainKeys, keys.commit] : []), ...(snapshot ? [keys.snapshot] : [])];
       assert.deepEqual(writtenKeys.sort(), expected.sort());
@@ -52,6 +60,85 @@ function observeTransactions(fenced) {
         'mirror fence reads the marker in a later readonly transaction');
       }
     },
+    checkProtocol2Startup() {
+      const writes = [...transactions].filter(([, operations]) =>
+        operations.some(({method}) => method === 'put' || method === 'add'));
+      assert.equal(writes.length, 2,
+        'legacy photo migration and protocol 2 publication are separate atomic transactions');
+      const [[legacyTx, legacyOps], [authorityTx, authorityOps]] = writes;
+      assert.equal(legacyTx.mode, 'readwrite');
+      assert.deepEqual([...legacyTx.objectStoreNames], ['kv', 'photos']);
+      const legacyFirstWrite = legacyOps.findIndex(({method}) => ['put', 'add'].includes(method));
+      assert.deepEqual(legacyOps.slice(0, legacyFirstWrite)
+        .filter(({store, method}) => store === 'kv' && method === 'get').map(({key}) => key),
+      [...mainKeys, keys.commit, keys.snapshot]);
+      assert.deepEqual(legacyOps.filter(({store, method}) => store === 'kv' && method === 'put')
+        .map(({key}) => key).sort(), [...mainKeys, keys.commit, keys.snapshot].sort());
+      assert.ok(legacyOps.some(({store, method}) => store === 'photos' && method === 'add'),
+        'legacy photo bytes publish with the migrated legacy source');
+
+      assert.equal(authorityTx.mode, 'readwrite');
+      assert.deepEqual([...authorityTx.objectStoreNames], ['kv']);
+      const authorityFirstWrite = authorityOps.findIndex(({method}) => ['put', 'add'].includes(method));
+      const authorityReads = authorityOps.slice(0, authorityFirstWrite);
+      for (const key of [...mainKeys, keys.commit]) {
+        assert.ok(authorityReads.some(operation => operation.store === 'kv' &&
+          operation.method === 'get' && operation.key === key),
+        'protocol 2 publication re-reads the complete legacy baseline: ' + key);
+      }
+      for (const key of ['mp2/authority-floor', 'mp2/migration/p1-evidence']) {
+        assert.ok(authorityReads.some(operation => operation.store === 'kv' &&
+          operation.method === 'getKey' && operation.key === key),
+        'protocol 2 publication checks its one-way authority barrier: ' + key);
+      }
+      const authorityWrites = authorityOps.filter(({store, method}) =>
+        store === 'kv' && ['put', 'add'].includes(method));
+      assert.ok(authorityWrites.some(({method, key}) => method === 'put' && key === keys.commit));
+      assert.ok(authorityWrites.some(({method, key}) =>
+        method === 'put' && key === 'mp2/authority-floor'));
+      assert.ok(authorityWrites.some(({method, key}) =>
+        method === 'put' && key === 'mp2/migration/p1-evidence'));
+      assert.ok(authorityWrites.some(({method, key}) =>
+        method === 'add' && key.startsWith('mp2/root/')));
+      assert.ok(authorityWrites.some(({method, key}) =>
+        method === 'add' && key.startsWith('mp2/segment/')));
+      assert.equal(authorityOps.some(({store, method}) =>
+        store === 'photos' && ['put', 'add', 'delete', 'clear'].includes(method)), false);
+    },
+    checkProtocol2({main = false, snapshot = false, snapshotRead = snapshot, blob = false}) {
+      const writes = [...transactions].filter(([, operations]) =>
+        operations.some(({method}) => method === 'put' || method === 'add'));
+      assert.equal(writes.length, 1, 'each protocol 2 action publishes in one transaction');
+      const [[tx, operations]] = writes;
+      assert.equal(tx.mode, 'readwrite');
+      assert.ok(tx.objectStoreNames.contains('kv'));
+      const firstWrite = operations.findIndex(({method}) => ['put', 'add'].includes(method));
+      const reads = operations.slice(0, firstWrite);
+      for (const [key, method] of [[keys.commit, 'get'], ['mp2/authority-floor', 'get'],
+        ['mp2/migration/p1-evidence', 'get']]) {
+        assert.ok(reads.some(operation => operation.store === 'kv' &&
+          operation.method === method && operation.key === key),
+        'protocol 2 action verifies its commit baseline before writing: ' + key);
+      }
+      const writesToKv = operations.filter(({store, method}) =>
+        store === 'kv' && ['put', 'add'].includes(method));
+      assert.ok(writesToKv.some(({method, key}) => method === 'put' && key === keys.commit),
+        'protocol 2 action atomically publishes its commit marker');
+      assert.equal(writesToKv.some(({method, key}) => method === 'put' && mainKeys.includes(key)), false,
+        'protocol 2 action does not write through the legacy authority keys');
+      if (main) {
+        for (const prefix of ['mp2/root/', 'mp2/segment/']) {
+          assert.ok(operations.some(({method, key}) =>
+            ['get', 'add'].includes(method) && typeof key === 'string' && key.startsWith(prefix)),
+          'changed business data references a new or already verified immutable ' + prefix);
+        }
+      }
+      assert.equal(writesToKv.some(({method, key}) => method === 'put' && key === keys.snapshot), snapshot);
+      assert.equal(operations.some(({store, method}) => store === 'photos' && method === 'add'), blob);
+      if (snapshotRead) assert.ok([...transactions.values()].flat().some(({store, method, key}) =>
+        store === 'kv' && method === 'get' && key === keys.snapshot),
+      'protocol 2 snapshot baseline is read under the held write lock');
+    },
     assertNoWrites() {
       assert.ok([...transactions.values()].flat().every(({ method }) => !['put', 'add'].includes(method)));
     },
@@ -61,7 +148,7 @@ function observeTransactions(fenced) {
   };
 }
 
-async function capture(db, local) {
+async function capture(db, local, storage, state, domain) {
   const requests = await new Promise((resolve, reject) => {
     const tx = db.transaction(['kv', 'photos']);
     const kv = tx.objectStore('kv');
@@ -71,14 +158,40 @@ async function capture(db, local) {
     tx.onabort = () => reject(tx.error);
   });
   const [kvKeys, values, photoKeys, blobs] = requests;
-  return {
-    kv: Object.fromEntries(kvKeys.map((key, index) => [key, JSON.parse(values[index])])),
+  const storedValue = value => {
+    if (typeof value === 'string') {
+      try { return JSON.parse(value); } catch { return value; }
+    }
+    if (ArrayBuffer.isView(value)) {
+      return {type: value.constructor.name,
+        bytes: Buffer.from(value.buffer, value.byteOffset, value.byteLength).toString('hex')};
+    }
+    if (value instanceof ArrayBuffer) {
+      return {type: 'ArrayBuffer', bytes: Buffer.from(value).toString('hex')};
+    }
+    return value;
+  };
+  const captured = {
+    kv: Object.fromEntries(kvKeys.map((key, index) => [key, storedValue(values[index])])),
     photoKeys,
     photos: await Promise.all(blobs.map(async blob => ({
       type: blob.type, bytes: Buffer.from(await blob.arrayBuffer()).toString('hex')
     }))),
-    local: Object.fromEntries([...local].map(([key, value]) => [key, JSON.parse(value)]))
+    local: Object.fromEntries([...local].map(([key, value]) => [key, storedValue(value)]))
   };
+  const authority = storage && typeof storage.getVerifiedAuthority === 'function'
+    ? storage.getVerifiedAuthority() : null;
+  if (authority && authority.status === 'protocol2-ready') {
+    captured.authorityData = structuredClone(authority.data);
+  }
+  if (state) {
+    captured.businessData = structuredClone({
+      items: domain?.sanitizeItem ? state.items.map((row, index) => domain.sanitizeItem(row, index)) : state.items,
+      settings: state.settings, logs: state.logs,
+      stockHistory: state.stockHistory, cats: state.cats || [], weightRecords: state.weightRecords || []
+    });
+  }
+  return captured;
 }
 
 function businessParityView(observed) {
@@ -86,7 +199,7 @@ function businessParityView(observed) {
     'commitId', 'fingerprint', 'mirrorCommitId', 'mirrorFingerprint', 'parentCommitId',
     'protocolVersion', 'savedAt', 'savedAtMs', 'lastSavedAt', 'lastBackupDate',
     'lastCompleteBackupAt', 'lastLightweightBackupAt', 'lastJsonExportAt',
-    'unsavedChangesCount', 'lsSlimMode'
+    'unsavedChangesCount', 'lsSlimMode', 'schemaVersion'
   ]);
   function normalize(value) {
     if (Array.isArray(value)) return value.map(normalize);
@@ -97,11 +210,31 @@ function businessParityView(observed) {
   }
   return Object.fromEntries(Object.entries(observed)
     .filter(([name]) => name !== 'download')
-    .map(([name, value]) => {
-      if (name === 'kv') {
-        value = Object.fromEntries(Object.entries(value).filter(([key]) => key !== keys.commit));
-      }
-      return [name, normalize(value)];
+    .map(([name, snapshot]) => {
+      const business = snapshot.businessData || {
+        items: snapshot.kv[keys.items],
+        settings: snapshot.kv[keys.settings],
+        logs: snapshot.kv[keys.logs],
+        stockHistory: snapshot.kv[keys.history],
+        cats: [],
+        weightRecords: []
+      };
+      const photoHashes = new Map(snapshot.photoKeys.map((key, index) => {
+        const photo = snapshot.photos[index];
+        return [key, createHash('sha256').update(Buffer.from(photo.bytes, 'hex')).digest('hex')];
+      }));
+      const comparableBusiness = structuredClone(business);
+      comparableBusiness.items = comparableBusiness.items.map(item => {
+        if (Array.isArray(item.photoIds)) {
+          item.photoIds = item.photoIds.map(id => photoHashes.get(id) || 'missing-photo');
+        }
+        return item;
+      });
+      return [name, {
+        business: normalize(comparableBusiness),
+        photos: normalize(snapshot.photos.slice().sort((left, right) =>
+          left.type.localeCompare(right.type) || left.bytes.localeCompare(right.bytes)))
+      }];
     }));
 }
 
@@ -135,23 +268,34 @@ async function exercise(storageSource) {
           value: () => '00000000-0000-4000-8000-' + String(++id).padStart(12, '0')
         });
       });
-      if (!storageSource) migration.check({ main: true, snapshot: true, blob: true, mirrored: true });
+      if (!storageSource) migration.checkProtocol2Startup();
     } finally { migration.close(); }
 
     const { Storage: storage, state } = page.MeowPantry;
-    observed.migration = await capture(env.db, env.local);
-    assert.equal(observed.migration.kv[keys.commit].protocolVersion, 1);
+    observed.migration = await capture(env.db, env.local, page.MeowPantry.Storage, state, page.MeowPantry.Domain);
+    assert.equal(observed.migration.kv[keys.commit].protocolVersion, storageSource ? 1 : 2);
     assert.equal(observed.migration.kv[keys.settings].schemaVersion, 5);
     assert.equal(observed.migration.photos.length, 1);
+    if (!storageSource) {
+      assert.deepEqual(observed.migration.authorityData.cats, []);
+      assert.deepEqual(observed.migration.authorityData.weightRecords, []);
+    }
 
     const save = () => new Promise(resolve => storage.saveToStorage(false, resolve));
     const observe = async (label, action, expected) => {
       const tracked = observeTransactions(!storageSource);
       try {
         assert.equal(await action(), true, label);
-        if (!storageSource) tracked.check(expected);
+        if (storageSource) tracked.check(expected);
+        else tracked.checkProtocol2(expected);
       } finally { tracked.close(); }
-      observed[label] = await capture(env.db, env.local);
+      observed[label] = await capture(env.db, env.local, storage, state, page.MeowPantry.Domain);
+      if (!storageSource && expected.mirrored) {
+        const mirror = observed[label].local[keys.local];
+        assert.ok(mirror, 'successful protocol 2 publication maintains a local reference mirror');
+        assert.equal(mirror.commitId, storage.getVerifiedAuthority().commitId,
+          'local reference mirror identifies the exact committed authority');
+      }
     };
 
     state.items.push(item('new-item', [otherPhoto]));
@@ -160,8 +304,11 @@ async function exercise(storageSource) {
 
     await observe('snapshot', () => new Promise(resolve => storage.savePreRestoreSnapshot(resolve)),
       { snapshot: true, mirrored: true });
-    assert.deepEqual(observed.snapshot.kv[keys.snapshot].items, observed.save.kv[keys.items]);
-    assert.deepEqual(observed.snapshot.kv[keys.commit], observed.save.kv[keys.commit]);
+    assert.deepEqual(observed.snapshot.kv[keys.snapshot].items,
+      storageSource ? observed.save.kv[keys.items] : observed.save.authorityData.items);
+    if (storageSource) assert.deepEqual(observed.snapshot.kv[keys.commit], observed.save.kv[keys.commit]);
+    else assert.equal(observed.snapshot.kv[keys.commit].parentCommitId,
+      observed.save.kv[keys.commit].commitId);
 
     const ownBackup = await storage.buildBackupObject();
     const importBackup = (backup, merge) => () => new Promise((resolve, reject) => {
@@ -170,16 +317,18 @@ async function exercise(storageSource) {
       storage.applyBackupData(validated, merge, (ok, error) => error ? reject(new Error(error)) : resolve(ok));
     });
     const portable = { ...ownBackup, items: [item('imported', [photo])] };
-    await observe('merge', importBackup(portable, true), {
-      main: true, snapshot: true, blob: true, mirrored: true, snapshotRead: true
-    });
-    assert.ok(observed.merge.kv[keys.items].some(row => row.id === 'original'));
+    await observe('merge', importBackup(portable, true), storageSource
+      ? {main: true, snapshot: false, blob: true, mirrored: true, snapshotRead: false}
+      : {main: true, snapshot: true, blob: true, mirrored: true, snapshotRead: true});
+    const mergeItems = storageSource ? observed.merge.kv[keys.items] : observed.merge.authorityData.items;
+    assert.ok(mergeItems.some(row => row.id === 'original'));
     await observe('overwrite', importBackup(portable, false), { main: true, snapshot: true, blob: true, mirrored: true });
-    assert.ok(observed.overwrite.kv[keys.items].every(row => row.id === 'imported'));
-    assert.deepEqual(observed.overwrite.kv[keys.snapshot].items, observed.merge.kv[keys.items]);
+    const finalOverwriteItems = storageSource ? observed.overwrite.kv[keys.items] : observed.overwrite.authorityData.items;
+    assert.ok(finalOverwriteItems.every(row => row.id === 'imported'));
+    assert.deepEqual(observed.overwrite.kv[keys.snapshot].items, mergeItems);
     await observe('undo', () => new Promise(resolve => storage.restorePreRestoreSnapshot(resolve)),
       { main: true, mirrored: true, snapshot: false, snapshotRead: true });
-    assert.deepEqual(observed.undo.kv[keys.items], observed.merge.kv[keys.items]);
+    assert.deepEqual(storageSource ? observed.undo.kv[keys.items] : observed.undo.authorityData.items, mergeItems);
 
     if (!storageSource) {
       storage.triggerFileDownload = (_name, contents) => {
@@ -199,12 +348,12 @@ async function exercise(storageSource) {
       assert.equal(state.settings.unsavedChangesCount, 0);
       assert.ok(state.settings.lastJsonExportAt);
     } else {
-      observed.backupStatus = await capture(env.db, env.local);
+      observed.backupStatus = await capture(env.db, env.local, storage, state, page.MeowPantry.Domain);
     }
 
     env.failReferenceLocal = true;
     state.items[0].name = 'mirror-failure';
-    await observe('mirrorFailure', save, { main: true, mirrored: true });
+    await observe('mirrorFailure', save, { main: true, mirrored: false });
     assert.equal(storage.getSaveState().outcome, 'idb-full');
     assert.deepEqual(observed.mirrorFailure.local, observed.backupStatus.local);
 
@@ -213,7 +362,8 @@ async function exercise(storageSource) {
     const trace = observeTransactions(!storageSource);
     const observedGet = IDBObjectStore.prototype.get;
     IDBObjectStore.prototype.get = function (key) {
-      if (this.name === 'kv' && key === keys.items) {
+      const protectedBaselineKey = storageSource ? keys.items : keys.commit;
+      if (this.name === 'kv' && key === protectedBaselineKey) {
         const request = observedGet.call(this, key);
         request.addEventListener('success', () => this.transaction.abort(), { once: true });
         return request;

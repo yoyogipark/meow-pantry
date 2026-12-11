@@ -147,8 +147,11 @@ async function boot(env, available, observeSaves = false, beforeLoad) {
         if (env.failLocalReadKey === key) throw new Error('injected local storage read failure');
         return env.local.has(key) ? env.local.get(key) : null;
       },
+      get length() { return env.local.size; },
+      key: index => Array.from(env.local.keys())[index] ?? null,
       setItem: (key, value) => {
-        if (env.failReferenceLocal && key === keys.local && JSON.parse(value).settings.schemaVersion === 5) {
+        if (env.failReferenceLocal && key === keys.local &&
+            [5, 6].includes(JSON.parse(value).settings.schemaVersion)) {
           throw new window.DOMException('Injected quota failure', 'QuotaExceededError');
         }
         if (env.failFullLocal && key === keys.local && JSON.parse(value).settings.lsSlimMode === false) {
@@ -167,11 +170,13 @@ async function boot(env, available, observeSaves = false, beforeLoad) {
       }
     }
   });
+  window.loadSha256Module = () => import('../js/sha256.mjs');
   window.scrollTo = () => {};
   let ready;
   const loaded = new Promise(resolve => { ready = resolve; });
   const storageSource = fs.readFileSync('js/storage.js', 'utf8')
-    .replace("import('./protocol2-authority.mjs')", 'global.loadAuthorityModule()');
+    .replace("import('./protocol2-authority.mjs')", 'global.loadAuthorityModule()')
+    .replace("import('./sha256.mjs')", 'global.loadSha256Module()');
   for (const file of scripts) {
     if (file === 'js/ui-settings.js' && env.scriptOverrides?.['js/storage.js']) {
       const storage = window.MeowPantry.Storage;
@@ -244,9 +249,36 @@ async function run() {
         checkLegacy('full restore');
         assert.equal(await new Promise(resolve => storage.applyBackupData(backup, true, resolve)), true);
         checkLegacy('smart merge');
+        const save = storage.saveToStorage;
+        const saveSnapshot = storage.savePreRestoreSnapshot;
+        let reportClear;
+        const clearSaved = new Promise(resolve => { reportClear = resolve; });
+        let reportSnapshot;
+        const snapshotSaved = new Promise(resolve => { reportSnapshot = resolve; });
+        storage.savePreRestoreSnapshot = function (callback, options) {
+          return saveSnapshot.call(storage, (ok, snapshot, error) => {
+            reportSnapshot({ ok, error });
+            if (callback) callback(ok, snapshot, error);
+          }, options);
+        };
+        storage.saveToStorage = function (silent, callback, options) {
+          return save(silent, ok => {
+            if (options && options.requireComplete) reportClear(ok);
+            if (callback) callback(ok);
+          }, options);
+        };
         window.document.getElementById('clearAllDataBtn').click();
         window.document.getElementById('confirmOkBtn').click();
-        await new Promise(resolve => setTimeout(resolve, 100));
+        assert.equal((await snapshotSaved).ok, true, 'clear confirmation saved its recovery snapshot');
+        let clearWatchdog;
+        const clearWatch = new Promise((resolve, reject) => {
+          clearWatchdog = setTimeout(() => reject(new Error('clear operation did not report its completed save')), 10000);
+        });
+        const clearResult = await Promise.race([clearSaved, clearWatch]);
+        clearTimeout(clearWatchdog);
+        assert.equal(clearResult, true);
+        storage.saveToStorage = save;
+        storage.savePreRestoreSnapshot = saveSnapshot;
         assert.equal(window.MeowPantry.state.items.length, 0, 'full clear confirmation completed');
         checkLegacy('clear confirmation');
       } finally { window.close(); }
@@ -718,15 +750,29 @@ async function run() {
     try {
       const window = await boot(env, true);
       try {
+        const storage = window.MeowPantry.Storage;
+        const save = storage.saveToStorage;
+        let reportDelete;
+        const deleteSaved = new Promise(resolve => { reportDelete = resolve; });
+        storage.saveToStorage = function (silent, callback, options) {
+          return save(silent, function () {
+            reportDelete(arguments[0]);
+            if (callback) callback.apply(null, arguments);
+          }, options);
+        };
         const button = window.document.querySelector('[data-action="delete"][data-id="photo-test"]');
         assert.ok(button, 'the real delete action is available');
         button.click();
         window.document.getElementById('confirmOkBtn').click();
-        await new Promise(resolve => setTimeout(resolve, 100));
+        assert.equal(await deleteSaved, true, 'delete confirmation waits for its completed save');
+        storage.saveToStorage = save;
         assert.equal(window.MeowPantry.state.items.some(row => row.id === item.id), false);
         assert.equal(env.local.get(keys.items), legacyBefore, 'a successful delete does not rewrite legacy split keys');
         assert.equal(JSON.parse(env.local.get(keys.local)).items.some(row => row.id === item.id), false);
-        assert.equal(JSON.parse((await readDb(env.db))[0]).some(row => row.id === item.id), false);
+        const authority = storage.getVerifiedAuthority();
+        assert.equal(authority.status, 'protocol2-ready');
+        assert.equal(authority.data.items.some(row => row.id === item.id), false,
+          'the protocol 2 authority records the completed deletion');
       } finally { window.close(); }
       const reopened = await boot(env, true);
       try {
@@ -893,7 +939,8 @@ async function run() {
       const migrated = JSON.parse(control.local.get(keys.local)).items[0];
       assert.equal(migrated.unit_net_weight_g, 1000);
       assert.match(migrated.notes, /包装补充：1kg/);
-      assert.equal(migrated.photoIds.length, 1);
+      assert.equal(normal.MeowPantry.Storage.getVerifiedAuthority().data.items[0].photoIds.length, 1,
+        'the protocol 2 authority retains the migrated photo reference');
     } finally { normal.close(); control.db.close(); }
     for (const available of [false, true]) {
       const protectedEnv = await setup();
@@ -1062,9 +1109,11 @@ async function run() {
       window.MeowPantry.state.items[0].images = [photo, 'data:image/jpeg;base64,QkJCQkJCQkJCQkJC'];
       env.failFullLocal = true;
       let abortAfterRead = false;
-      window.MeowPantry.Storage.openIDB = callback => callback({
-        transaction: (...args) => {
-          const tx = env.db.transaction(...args);
+      const connection = await new Promise(resolve => window.MeowPantry.Storage.openIDB(resolve));
+      const transaction = connection.transaction.bind(connection);
+      connection.transaction = (...args) => {
+          const tx = transaction(...args);
+          if (args[1] !== 'readwrite') return tx;
           const objectStore = tx.objectStore.bind(tx);
           tx.objectStore = name => {
             const store = objectStore(name);
@@ -1080,8 +1129,7 @@ async function run() {
             return store;
           };
           return tx;
-        }
-      });
+        };
       assert.equal(await new Promise(resolve => window.MeowPantry.Storage.saveToStorage(false, resolve)), false);
       assert.equal(abortAfterRead, true, 'the write transaction aborts after the settings read');
       assert.deepEqual(Array.from(env.local), beforeLocal, 'an aborted IndexedDB write cannot update the local mirror');
@@ -1138,7 +1186,7 @@ async function run() {
         assert.match(toasts[count], /只读保护/);
         button.remove();
       }
-      for (const id of ['clearSamplesBtn', 'openAddModalBtn', 'clearAllDataBtn', 'exportJsonBtn']) {
+      for (const id of ['clearSamplesBtn', 'openAddModalBtn', 'clearAllDataBtn', 'settingsZipBackupBtn']) {
         const count = toasts.length;
         window.document.getElementById(id).click();
         assert.match(toasts[count], /只读保护/, id);

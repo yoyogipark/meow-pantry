@@ -25,12 +25,14 @@ const capture = (db, local) => transact(db, 'readonly', tx => {
 
 (async () => {
   const business = await import('../js/business-root.mjs');
+  const writer = await import('../js/protocol2-writer.mjs');
   const canonical = await import('../js/root-canonical.mjs');
   const module = await import('../js/protocol2-authority.mjs');
   const subtle = webcrypto.subtle;
   const settings = JSON.parse('{"future":"猫🐈"}');
-  const data = {items: [], settings, logs: [{id: 'note', weight: -0, text: '猫'.repeat(30000)}], stockHistory: []};
-  const root = await business.buildBusinessRoot(data, {subtle});
+  const legacyData = {items: [], settings, logs: [{id: 'note', weight: -0, text: '猫'.repeat(30000)}], stockHistory: []};
+  const data = {...legacyData, cats: [], weightRecords: [], medicalRecords: []};
+  const root = await business.buildBusinessRoot(legacyData, {subtle});
   const entries = business.immutableEntries(root);
   const source = {
     protocolVersion: 1, commitId: 'initial-p1', parentCommitId: null, fingerprint: '1'.repeat(32),
@@ -46,7 +48,8 @@ const capture = (db, local) => transact(db, 'readonly', tx => {
     mirror: {expected: {commitId: 'first-p2', projectionDigest: 'a'.repeat(64)}, previousObserved: null, legacyProof: source}
   };
   const origin = {formatVersion: 1, firstCommitId: marker.commitId, sourceMarker: JSON.stringify(source),
-    sourceKeyDigests: Object.fromEntries(Object.keys(data).map(key => [key, 'b'.repeat(64)]))};
+    sourceKeyDigests: Object.fromEntries(['items', 'settings', 'logs', 'stockHistory']
+      .map(key => [key, 'b'.repeat(64)]))};
   async function seal(kind, field, value) {
     const digest = await canonical.hashCanonical(kind, canonical.utf8(canonical.canonicalJSON(value)), subtle);
     return JSON.stringify({...value, [field]: digest});
@@ -56,7 +59,6 @@ const capture = (db, local) => transact(db, 'readonly', tx => {
   const sealed = await seal('marker', 'markerDigest', marker);
   const badEvidence = await seal('migration-evidence', 'evidenceDigest', {...origin, firstCommitId: 'other'});
   const otherSchema = await seal('marker', 'markerDigest', {...marker, schemaVersion: 7});
-  const variant = await seal('marker', 'markerDigest', {...marker, operationalSettings: {...marker.operationalSettings, unsavedChangesCount: 8}});
   const scenarios = [
     ['complete', 2, sealed, evidence, 'protocol2-ready'],
     ['missing floor', undefined, sealed, evidence, 'integrity-error'],
@@ -74,7 +76,7 @@ const capture = (db, local) => transact(db, 'readonly', tx => {
     ['oversized evidence', 2, sealed, evidence + ' '.repeat(65536), 'budget-exceeded'],
     ['missing root', 2, sealed, evidence, 'integrity-error'],
     ['missing segment', 2, sealed, evidence, 'integrity-error'],
-    ['no Web Crypto', 2, sealed, evidence, 'crypto-unavailable'],
+    ['no Web Crypto', 2, sealed, evidence, 'protocol2-ready'],
     ['detached-size budget', 2, sealed, evidence, 'budget-exceeded']
   ];
   for (const [scenario, floor, storedMarker, storedEvidence, status] of scenarios) {
@@ -116,10 +118,39 @@ const capture = (db, local) => transact(db, 'readonly', tx => {
         assert.equal(api.getVerifiedAuthority().operationalSettings.unsavedChangesCount, 7);
         api.getVerifiedAuthority().data.logs.pop();
         assert.deepEqual(api.getVerifiedAuthority().data, data);
-        writes.check();
         writes.close();
+        const upgradedMarker = JSON.parse(await transact(env.db, 'readonly', tx => {
+          const request = tx.objectStore('kv').get(keys.commit);
+          return () => request.result;
+        }));
+        assert.equal(upgradedMarker.operationalSettings.schemaVersion, 6);
+        assert.notEqual(upgradedMarker.rootDigest, root.rootDigest);
+        for (const [key] of entries) {
+          assert.ok(await transact(env.db, 'readonly', tx => {
+            const request = tx.objectStore('kv').get('mp2/' + key);
+            return () => request.result;
+          }),
+            'schema migration must retain the previous immutable root and segments');
+        }
+        const upgradedRootBytes = await transact(env.db, 'readonly', tx => {
+          const request = tx.objectStore('kv').get('mp2/root/' + upgradedMarker.rootDigest);
+          return () => request.result;
+        });
+        const upgradedRoot = JSON.parse(new TextDecoder().decode(upgradedRootBytes));
+        assert.ok(upgradedRoot.modules.cats && upgradedRoot.modules.weightRecords);
+        const changedSettings = {...data.settings, ...upgradedMarker.operationalSettings, unsavedChangesCount: 8};
+        const changedMirror = writer.protocol2Mirror({...data, settings: changedSettings}, upgradedMarker.commitId);
+        const changedProjectionDigest = await canonical.hashCanonical('projection',
+          canonical.utf8(canonical.canonicalJSON(changedMirror)), subtle);
+        const upgradedVariant = await seal('marker', 'markerDigest', {
+          ...upgradedMarker,
+          operationalSettings: {...upgradedMarker.operationalSettings, unsavedChangesCount: 8},
+          mirror: {...upgradedMarker.mirror, expected: {
+            commitId: upgradedMarker.commitId, projectionDigest: changedProjectionDigest
+          }}
+        });
         await transact(env.db, 'readwrite', tx => {
-          tx.objectStore('kv').put(variant, keys.commit);
+          tx.objectStore('kv').put(upgradedVariant, keys.commit);
           return () => {};
         });
         writes = observeWrites(env);
@@ -131,7 +162,7 @@ const capture = (db, local) => transact(db, 'readonly', tx => {
         assert.equal(api.canMutate(), false);
         assert.equal(api.getVerifiedAuthority(), null);
         assert.equal(window.MeowPantry.state.storageHealth.authorityReadStatus,
-          'authority-changed-without-new-commit');
+          'integrity-error');
         writes.check();
         assert.deepEqual(await capture(env.db, env.local), crossPage, scenario);
         writes.close();

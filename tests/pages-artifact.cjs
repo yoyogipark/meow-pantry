@@ -43,7 +43,8 @@ try {
   const record = JSON.parse(fs.readFileSync(path.join(output, manifest), 'utf8'));
   assert.deepEqual(record.source, { kind: 'workspace', baseCommit: head });
   const requiredModules = ['js/business-root.mjs', 'js/protocol2-authority.mjs',
-    'js/protocol2-reader.mjs', 'js/protocol2-writer.mjs', 'js/root-canonical.mjs'];
+    'js/protocol2-reader.mjs', 'js/protocol2-writer.mjs', 'js/root-canonical.mjs',
+    'js/sha256.mjs', 'js/sha256-vendor.mjs'];
   for (const [index, file] of [...requiredModules, 'js/authority-budget.js', 'js/constants.js',
     'css/tokens.css', 'manifest.json', 'icon-192.png', 'icon-512.png'].entries()) {
     rejectArtifact('missing-' + index, dir => fs.unlinkSync(path.join(dir, file)), /Missing file:/);

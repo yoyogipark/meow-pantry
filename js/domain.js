@@ -17,6 +17,7 @@
       pantryStatusHintSeen: false,
       pantryHistoryHintSeen: false,
       lastBackupDate: '',
+      profileTheme: 'fridge',
       lastJsonExportAt: '',
       lastCompleteBackupAt: '',
       lastLightweightBackupAt: '',
@@ -29,6 +30,9 @@
     items: [],
     logs: [],
     stockHistory: [],
+    cats: [],
+    weightRecords: [],
+    medicalRecords: [],
     selectedLogDate: Utils.getLocalTodayStr(),
     settings: Domain.createDefaultSettings(),
     storageHealth: {
@@ -77,13 +81,6 @@
   // Only units with an unambiguous package meaning enter the headline total.
   Domain.isPackageUnit = function (unit) {
     return /^(袋|罐|包|盒|箱|支|瓶|件|桶|杯|听|袋装)$/.test(unit);
-  };
-
-  Domain.canCorrectStockUnit = function (item, unit) {
-    var countingUnit = /^(盒|杯|罐|袋|包|支|粒|片|瓶|件|听|袋装)$/;
-    return Boolean(item && !item.sourceBatchId && item.unit !== unit &&
-      countingUnit.test(item.unit) && countingUnit.test(unit) && Number.isSafeInteger(item.quantity) &&
-      (!item.purchasePackaging || item.purchasePackaging.outerUnit !== unit));
   };
 
   Domain.stockUnitCorrectionError = function (item, unit) {
@@ -531,6 +528,16 @@
   // Keep distinct archival metadata, leaving photo ownership to the existing rules.
   Domain.canFoldStockArchive = function (archive, active) {
     if (!archive || !active || archive.id !== 'empty_' + active.id || archive.sourceBatchId !== active.id) return false;
+    function withMissingDefaults(row) {
+      var defaults = Domain.sanitizeItem(row);
+      var comparable = Object.assign({}, row);
+      Object.keys(defaults || {}).forEach(function (key) {
+        if (comparable[key] === undefined) comparable[key] = defaults[key];
+      });
+      return comparable;
+    }
+    var comparableArchive = withMissingDefaults(archive);
+    var comparableActive = withMissingDefaults(active);
     var derived = new Set(['id', 'sourceBatchId', 'quantity', 'eatenCount', 'consumedCount', 'discardedCount',
       'lastQuantity', 'lastEatenDate', 'openedDate', 'archivedOpenedDate', 'finishedDate', 'isOpened',
       'openRemainFraction', 'portionRevision', 'medicationUsageEvents', 'photoIds', 'images', 'image', 'imageData']);
@@ -544,7 +551,7 @@
       });
     }
     var activeEvents = new Map((active.medicationUsageEvents || []).map(function (event) { return [event.id, event]; }));
-    return JSON.stringify(content(archive, derived)) === JSON.stringify(content(active, derived)) &&
+    return JSON.stringify(content(comparableArchive, derived)) === JSON.stringify(content(comparableActive, derived)) &&
       (archive.medicationUsageEvents || []).every(function (event) {
         var matching = activeEvents.get(event.id);
         var pending = new Set(['pending']);
@@ -1337,9 +1344,13 @@
     if (plan.error) return null;
     var used = plan.used;
     var after = plan.after;
+    var beforeFraction = Number(flavor.openRemainFraction);
+    if (!Number.isFinite(beforeFraction) || beforeFraction < 0 || beforeFraction >= 1) beforeFraction = 0;
     var before = {
-      revision: flavor.revision, openedDate: flavor.openedDate,
-      fraction: flavor.openRemainFraction, sharedOpenedDate: item.isOpened ? item.openedDate : ''
+      revision: typeof flavor.revision === 'string' ? flavor.revision : '',
+      openedDate: Utils.normalizeDateStr(flavor.openedDate),
+      fraction: beforeFraction,
+      sharedOpenedDate: item.isOpened ? Utils.normalizeDateStr(item.openedDate) : ''
     };
     var shared = Domain.hasSharedSeal(item);
     if (plan.rollover) {

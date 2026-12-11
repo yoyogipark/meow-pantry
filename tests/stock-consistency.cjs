@@ -170,7 +170,17 @@ async function run() {
     state.stockHistory = [];
     state.statusFilter = 'in_stock';
     state.searchQuery = '';
-    ui.renderAll();
+    renderEveryTab();
+  }
+  function renderEveryTab(options) {
+    ui.renderAll(options);
+    renderHiddenTabs();
+  }
+  // Fixtures assert across tabs; render the tabs that renderAll left stale, then restore the active tab.
+  function renderHiddenTabs() {
+    const active = state.activeTab;
+    ['pantry', 'daily', 'stats', 'settings'].forEach(tab => ui.switchTab(tab));
+    ui.switchTab(active);
   }
   const save = () => new Promise(resolve => storage.saveToStorage(false, resolve));
   const persistFixture = async () => {
@@ -1679,7 +1689,7 @@ async function run() {
   });
   pass(24);
 
-  const readSummary = () => ['InStock', 'Expiring', 'Expired', 'Empty'].map((key, index) => [
+  const readSummary = () => (ui.switchTab('pantry'), ['InStock', 'Expiring', 'Expired', 'Empty']).map((key, index) => [
     el('count' + key).textContent,
     el('count' + (index === 0 ? 'Stock' : key) + 'Pieces').textContent,
     el('count' + key).classList.contains('is-zero')
@@ -1823,7 +1833,7 @@ async function run() {
   state.brandFilter = '不存在的品牌';
   state.searchQuery = '不存在的商品';
   state.pantryPage = 2;
-  ui.renderAll();
+  renderEveryTab();
   console.log('Stock packaging count rules pass');
 
   state.catFilter = 'all';
@@ -2830,9 +2840,15 @@ async function run() {
   state.settings.dailyFeedGrams.can = null;
   reset(weighted, legacyWet);
   assert.equal(legacyWet.unit_net_weight_g, null);
+  ui.switchTab('stats');
+  const canForecastTile = el('categoryStatsGrid').querySelector('.forecast-tile--can');
+  assert.equal(canForecastTile.querySelector('.forecast-category .forecast-quantity').textContent, '—');
+  assert.match(el('viewSettings').textContent, /按设置的每日喂食量计算可用天数/);
+  assert.doesNotMatch(el('viewSettings').textContent, /有效核销记录至少/);
   w.document.querySelector('#categoryStatsGrid [data-forecast-category="can"]').click();
   assert.equal(w.document.activeElement, el('dailyFeedCan'));
   set('dailyFeedCan', '85');
+  ui.switchTab('stats');
   assert.equal(el('categoryStatsGrid').querySelector('.forecast-tile--can .forecast-days').getAttribute('aria-label'), '约还能吃 3天');
   assert.match(el('forecastValues').textContent, /21\.00元/);
   assert.match(el('forecastValues').textContent, /500円/);
@@ -2842,7 +2858,7 @@ async function run() {
   legacyWet.isOpened = true;
   legacyWet.openedDate = today;
   state.items.push(make('expired-alert', 2, '杯', { name: '小灶猫饭', expDate: utils.shiftDaysFromToday(-3) }));
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(el('feedingTaskList').querySelectorAll('.feeding-warning-row').length, 1);
   assert.match(el('feedingTaskList').textContent, /吃不完风险/);
   assert.match(el('feedingExpiredList').textContent, /已过期测试牌 小灶猫饭2杯过期 3 天/);
@@ -2865,7 +2881,7 @@ async function run() {
   state.items = state.items.filter(item => item.id !== 'expired-alert');
   const timelinePeer = make('timeline-peer', 1, '罐', { expDate: weighted.expDate, name: '同月到期商品' });
   state.items.push(timelinePeer);
-  ui.renderAll();
+  renderEveryTab();
   const timeline = el('expiryMonthTimelineList');
   assert.match(el('expiryTimelineCountBadge').textContent, new RegExp('^最近 ' + utils.formatRelativeYearDate(weighted.expDate, today)));
   const month = timeline.querySelector('.feeding-month details');
@@ -2881,7 +2897,7 @@ async function run() {
     make('timeline-future', 1, '杯', { expDate: utils.shiftDaysFromToday(547) }),
     make('timeline-past', 1, '杯', { expDate: utils.shiftDaysFromToday(-90) })
   ];
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(el('medStockWatchBox'), null);
   assert.equal(timeline.querySelector('.feeding-month.forecast-result--low .feeding-timeline-med-tag').textContent, '药品');
   assert.match(timeline.querySelector('.feeding-month.forecast-result--low .priority-name').textContent, /大宠爱 外驱/);
@@ -2893,15 +2909,15 @@ async function run() {
   state.items.push(make('timeline-supplement', 1, '瓶', { category: 'supp' }),
     make('weighted-snack', 3, '袋', { category: 'treat', unit_net_weight_g: 20, isOpened: true, openRemainFraction: 0.5 }),
     make('unweighed-snack', 2, '袋', { category: 'treat' }));
-  ui.renderAll();
+  renderEveryTab();
   assert.match(el('categoryStatsGrid').querySelector('.forecast-tile--treat').textContent, /共 50克 · 部分未填克重/);
   assert.ok(!el('categoryStatsGrid').querySelector('.forecast-tile--supp').classList.contains('forecast-wide'));
   assert.ok(el('categoryStatsGrid').querySelector('.forecast-tile--treat').nextElementSibling.classList.contains('forecast-tile--supp'));
   state.items = state.items.filter(item => item.id !== 'weighted-snack');
-  ui.renderAll();
+  renderEveryTab();
   assert.match(el('categoryStatsGrid').querySelector('.forecast-tile--treat .forecast-rate').textContent, /^未填克重$/);
   state.items = beforeTimelineExamples;
-  ui.renderAll();
+  renderEveryTab();
   el('priorityFeedList').querySelector('[data-priority-feed="weighted"]').click();
   assert.equal(el('feedItemId').value, 'weighted');
   ui.closeFeedModal();
@@ -3109,7 +3125,7 @@ async function run() {
   let remainderLink = el('categoryStatsGrid').querySelector('[data-forecast-action="remainder"]');
   assert.equal(remainderLink.dataset.batchId, 'no-remainder');
   noRemainder.openRemainFraction = 0.5;
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(el('categoryStatsGrid').querySelector('[data-forecast-action="remainder"]'), null);
   noRemainder.openRemainFraction = 0;
   state.items.unshift(
@@ -3118,13 +3134,13 @@ async function run() {
     make('expired-pack-open', 1, '杯', { isOpened: true, openedDate: today, unit_net_weight_g: 85, expDate: yesterday }),
     make('expired-open', 2, '杯', { isOpened: true, openedDate: utils.shiftDaysFromToday(-5), openDaysLimit: 2, unit_net_weight_g: 85 })
   );
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(el('categoryStatsGrid').querySelector('[data-forecast-action="remainder"]').dataset.batchId, 'no-remainder');
   state.items = [noRemainder];
   state.items.unshift(...Array.from({ length: 8 }, (_, index) =>
     make('same-name-' + index, 1, '杯', { name: noRemainder.name, unit_net_weight_g: 85 })));
   state.pantryPageSize = 5;
-  ui.renderAll();
+  renderEveryTab();
   remainderLink = el('categoryStatsGrid').querySelector('[data-forecast-action="remainder"]');
   remainderLink.click();
   assert.equal(state.activeTab, 'pantry');
@@ -3188,7 +3204,7 @@ async function run() {
   }), domain.sanitizeLog({
     id: 'recent-too-old', date: utils.shiftDaysFromDate(today, -30), itemId: 'recent-dry', category: 'dry'
   }));
-  ui.renderAll();
+  renderEveryTab();
   brandScope('all');
   assert.equal(el('recent30CountBadge').textContent, '3次');
   assert.match(el('recent30PrefBox').querySelector('.feeding-ratio-legend').textContent, /湿粮 2次 · 66.7%/);
@@ -3201,7 +3217,7 @@ async function run() {
   state.logs.push(domain.sanitizeLog({ id: 'recent-supp', date: today, category: 'supp', brand: '营养牌', name: '营养粉' }),
     domain.sanitizeLog({ id: 'recent-nursing', date: today, category: 'med', careType: 'nursing', careProjects: ['梳毛', '剪指甲'] }),
     domain.sanitizeLog({ id: 'old-nursing', date: utils.shiftDaysFromDate(today, -30), category: 'med', careType: 'nursing', careProjects: ['洗澡'] }));
-  ui.renderAll();
+  renderEveryTab();
   assert.deepEqual(Array.from(el('recent30CareBox').querySelectorAll('.feeding-care-count'), node => node.textContent),
     ['1次', '2次', '1次']);
   assert.equal(el('recent30CareBox').querySelector('.feeding-care-nursing .feeding-care-icon use').getAttribute('href'), '#ui-sparkles');
@@ -3210,13 +3226,13 @@ async function run() {
   assert.doesNotMatch(el('recent30CareBox').textContent, /洗澡/);
   assert.equal(el('recent30CountBadge').textContent, '3次');
   state.logs = state.logs.filter(entry => entry.id === 'recent-nursing');
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(el('recent30CountBadge').textContent, '0次');
   assert.match(el('recent30PrefBox').textContent, /暂无普通食品记录/);
   assert.deepEqual(Array.from(el('recent30CareBox').querySelectorAll('.feeding-care-count'), node => node.textContent),
     ['0次', '2次', '0次']);
   state.logs = recentFoodAndMed;
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(el('brandStatsList').querySelector('.brand-list-spend').textContent, '128.50元');
   assert.equal(el('brandCurrencyNote').textContent, '各品牌购入额占比（人民币）');
   const brandCurrency = currency => el('brandCurrencyBar').querySelector('[data-brand-currency="' + currency + '"]').click();
@@ -3325,7 +3341,7 @@ async function run() {
   assert.equal(el('fieldPrice').step, '0.01');
   reset();
   state.logs = [];
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(el('recent30CountBadge').textContent, '0次');
   assert.match(el('recent30PrefBox').textContent, /暂无喂食记录/);
   assert.deepEqual(Array.from(el('recent30CareBox').querySelectorAll('.feeding-care-count'), node => node.textContent),
@@ -3345,7 +3361,7 @@ async function run() {
     domain.sanitizeLog({ id: 'care-supp', date: today, category: 'supp', name: '营养品一' }),
     domain.sanitizeLog({ id: 'care-supp-repeat', date: today, category: 'supp', name: '营养品一' })
   ];
-  ui.renderAll();
+  renderEveryTab();
   const foodBox = el('recent30PrefBox');
   assert.equal(el('recent30CountBadge').textContent, '4次');
   assert.equal(foodBox.querySelectorAll('.feeding-ratio-bar span').length, 2);
@@ -3397,7 +3413,7 @@ async function run() {
   assert.equal(moreFoods.open, true);
   assert.match(moreFoods.textContent, /干粮三/);
   state.logs.push(domain.sanitizeLog({ id: 'rank-treat', date: today, category: 'treat', name: '零食' }));
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(el('recent30CountBadge').textContent, '5次');
   assert.match(foodBox.querySelector('.feeding-ratio-legend').textContent, /零食 1次 · 20%/);
   assert.equal(foodBox.querySelector('.feeding-ratio-treat h3 > span').textContent, '零食常喂');
@@ -3473,7 +3489,7 @@ async function run() {
     domain.sanitizeLog({ id: 'long-first-b', date: today, category: 'med', name: longCareName }),
     domain.sanitizeLog({ id: 'short-second', date: today, category: 'med', name: '短药名' })
   ];
-  ui.renderAll();
+  renderEveryTab();
   const longFirstSection = el('recent30CareBox').querySelector('.feeding-care-med');
   mockCareWidth(longFirstSection, 120);
   w.MeowPantry.Stats.syncCareExpandability();
@@ -3484,7 +3500,7 @@ async function run() {
   state.logs = ['甲', '乙', '丙', '丁', '戊'].flatMap((name, index) =>
     Array.from({ length: index + 1 }, (_, repeat) =>
       domain.sanitizeLog({ id: 'ranked-care-' + index + '-' + repeat, date: today, category: 'med', name })));
-  ui.renderAll();
+  renderEveryTab();
   mockCareWidth(el('recent30CareBox').querySelector('.feeding-care-med'), 1000);
   w.MeowPantry.Stats.syncCareExpandability();
   const allCareItems = el('recent30CareBox').querySelector('.feeding-care-med');
@@ -3505,7 +3521,7 @@ async function run() {
     domain.appendFeedingLog({ date: today, itemId: id, category: item.category, brand: item.brand, name: item.name });
   }
   state.items = state.items.filter(item => item.id !== 'near-wet-b');
-  ui.renderAll();
+  renderEveryTab();
   assert.deepEqual(Array.from(el('recent30PrefBox').querySelectorAll('.feeding-rank-name'), node => node.textContent),
     ['同名湿粮', '同名湿粮']);
   assert.deepEqual(Array.from(el('recent30PrefBox').querySelectorAll('.feeding-rank-spec'), node => node.textContent),
@@ -3701,6 +3717,7 @@ async function run() {
   state.catFilter = 'all';
   state.brandFilter = 'all';
   state.pantryHealthFilter = '';
+  ui.switchTab('pantry');
   reset(chipsDry, chipsNear, chipsExpired, chipsArchive, chipsArchiveBatch, chipsMedArchive);
   const chipBar = el('categoryBar');
   const chip = key => chipBar.querySelector('[data-cat="' + key + '"]');
@@ -3711,7 +3728,7 @@ async function run() {
   set('brandFilterSelect', '品牌甲');
   el('searchInput').value = '不存在的名称';
   el('searchInput').dispatchEvent(new w.Event('input', { bubbles: true }));
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(chip('all').textContent.trim(), '全部 3');
   assert.deepEqual(shownChips(), ['all', 'dry', 'can']);
   set('brandFilterSelect', 'all');
@@ -3735,7 +3752,7 @@ async function run() {
   set('brandFilterSelect', '品牌甲');
   el('searchInput').value = '不存在的名称';
   el('searchInput').dispatchEvent(new w.Event('input', { bubbles: true }));
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(chip('all').textContent.trim(), '全部 2');
   assert.deepEqual(shownChips(), ['all', 'treat', 'med']);
   set('brandFilterSelect', 'all');
@@ -3747,7 +3764,7 @@ async function run() {
   assert.deepEqual(shownChips(), ['all', 'dry', 'can']);
   chip('can').click();
   state.items = state.items.filter(entry => entry.category !== 'can');
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(state.catFilter, 'can');
   assert.equal(chip('can').textContent.trim(), '湿粮 0');
   assert.ok(chip('can').classList.contains('active'));
@@ -3759,11 +3776,33 @@ async function run() {
   assert.ok(chipBar.classList.contains('is-collapsed'));
   state.items = [];
   state.catFilter = 'all';
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(chip('all').textContent.trim(), '全部 0');
   assert.deepEqual(shownChips(), ['all']);
   assert.ok(!chipBar.classList.contains('is-collapsed'));
   console.log('Pantry category chip visibility and status transitions pass');
+
+  const statsRenderer = w.MeowPantry.Stats.renderStatsView;
+  let statsRenders = 0;
+  w.MeowPantry.Stats.renderStatsView = function () {
+    statsRenders += 1;
+    return statsRenderer.apply(this, arguments);
+  };
+  try {
+    ui.switchTab('pantry');
+    ui.renderAll();
+    ui.renderAll();
+    assert.equal(statsRenders, 0, 'Hidden tabs must not render with the active tab');
+    ui.switchTab('stats');
+    assert.equal(statsRenders, 1, 'A stale tab renders once when shown');
+    ui.switchTab('pantry');
+    ui.switchTab('stats');
+    assert.equal(statsRenders, 1, 'A fresh tab is not rendered again');
+  } finally {
+    w.MeowPantry.Stats.renderStatsView = statsRenderer;
+    ui.switchTab('pantry');
+  }
+  console.log('Hidden tabs render lazily when shown pass');
 
   reset(make('filter-fresh', 5, '袋', { category: 'dry', brand: '测试长品牌', name: '鸡肉甲' }),
     make('filter-near', 2, '罐', { brand: '测试长品牌', name: '鸡肉乙', expDate: nearDate }),
@@ -3772,7 +3811,7 @@ async function run() {
   state.catFilter = 'all';
   state.pantryHealthFilter = '';
   state.settings.pantryStatusHintSeen = false;
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(el('pantryStatusHint').classList.contains('hidden-view'), false);
   assert.equal(el('statCardStock').getAttribute('aria-pressed'), 'true');
   assert.equal(el('pantryList').querySelectorAll('.archive-card').length, 0);
@@ -3823,6 +3862,7 @@ async function run() {
   assert.equal(reopenedPantry.MeowPantry.state.pantryPageSize, 10);
   assert.equal(reopenedPantry.MeowPantry.state.settings.pantryPageSize, 50);
   assert.equal(reopenedPantry.document.getElementById('pantryHistoryHint').classList.contains('is-visible'), false);
+  reopenedPantry.MeowPantry.UI.switchTab('pantry');
   assert.equal(reopenedPantry.document.getElementById('pantryStatusHint').classList.contains('hidden-view'), true);
   reopenedPantry.close();
   console.log('Pantry header filters, archived results and persisted hints pass');
@@ -3914,7 +3954,7 @@ async function run() {
   state.catFilter = 'all';
   state.pantryHealthFilter = '';
   state.statsScopeFilter = 'all';
-  ui.renderAll();
+  renderEveryTab();
   const statusRow = key => el('categoryStatsGrid').querySelector('.forecast-tile--' + key + ' .forecast-package-status');
   assert.equal(statusRow('dry').textContent, '临期 1 · 开封 1');
   assert.equal(statusRow('freeze').textContent, '开封 1');
@@ -3938,7 +3978,7 @@ async function run() {
   assert.doesNotMatch(el('pantryList').textContent, /sealed-freeze/);
   freezePackage.isOpened = false;
   freezePackage.openedDate = '';
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(statusRow('freeze'), null);
   console.log('Analysis package status counts and drill-down pass');
 
@@ -3962,7 +4002,7 @@ async function run() {
   state.selectedLogDate = utils.getLocalTodayStr();
   state.dailyDateSelected = false;
   ui.switchTab('daily');
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(el('dailyWeekDays').children.length, 7);
   assert.equal(el('dailyWeekDays').lastElementChild.dataset.dailyDate, today);
   assert.equal(el('dailyWeekDays').lastElementChild.getAttribute('aria-current'), 'date');
@@ -4094,13 +4134,13 @@ async function run() {
   ];
   const detailNames = window => Array.from(window.document.querySelectorAll('#dailyFeedTimeline .daily-card-title'),
     node => node.textContent);
-  const expectedDetails = ['旧早饭', '同刻一', '同刻二', '旧午饭', '记录晚饭', '早间加餐'];
+  const expectedDetails = ['早间加餐', '同刻一', '同刻二', '记录晚饭', '旧早饭', '旧午饭'];
   const beforeRender = JSON.stringify(state.logs);
   ui.renderDailyView();
-  assert.deepEqual(detailNames(w), expectedDetails, 'creation times do not masquerade as actual feeding order; legacy meal slots apply');
+  assert.deepEqual(detailNames(w), expectedDetails, 'known record times are chronological and untimed legacy entries follow');
   assert.equal(JSON.stringify(state.logs), beforeRender, 'display sorting does not modify logs');
   const recordTimeLabels = Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-record-time'), node => node.textContent);
-  assert.deepEqual(recordTimeLabels, ['记录 09:15', '记录 09:15', '记录 18:30', '记录 07:05']);
+  assert.deepEqual(recordTimeLabels, ['记录 07:05', '记录 09:15', '记录 09:15', '记录 18:30']);
   state.logs.reverse();
   ui.renderDailyView();
   assert.deepEqual(detailNames(w), expectedDetails, 'equal-time order does not depend on array order');
@@ -4128,10 +4168,36 @@ async function run() {
   assert.equal(el('dailyFeedTimeline').querySelector('.daily-record-time').textContent, '记录 09:15');
   state.selectedLogDate = today;
   ui.renderDailyView();
-  assert.deepEqual(detailNames(w), ['旧早饭', '同刻一', '旧午饭', '记录晚饭', '早间加餐']);
+  assert.deepEqual(detailNames(w), ['早间加餐', '同刻一', '记录晚饭', '旧早饭', '旧午饭']);
   assert.equal(el('dailyFeedTimeline').querySelector('.daily-record-next-day'), null,
     'creation date alone never produces a next-day label');
   console.log('Daily record creation labels and legacy meal ordering pass');
+
+  {
+    reset(dailyWet);
+    state.selectedLogDate = '2026-11-30';
+    const datedId = (day, hour, minute, suffix) => 'log_' +
+      new Date(2026, 10, day, hour, minute).getTime() + '_' + suffix;
+    state.logs = [
+      log('mixed-next-day', { date: '2026-11-30', category: 'dry', name: '次日喂食', fedAt: '2026-12-01T00:17' }),
+      log(datedId(30, 8, 0, 1), { date: '2026-11-30', category: 'med', name: '早间用药', mealSlot: 'care' }),
+      log('mixed-night', { date: '2026-11-30', category: 'can', name: '晚间喂食', fedAt: '2026-11-30T21:00' }),
+      log('mixed-legacy', { date: '2026-11-30', category: 'dry', name: '旧时间', time: '12:30', mealSlot: 'breakfast' }),
+      log(datedId(30, 10, 0, 1), { date: '2026-11-30', category: 'treat', name: '上午加餐', mealSlot: 'snack' }),
+      log('mixed-morning', { date: '2026-11-30', category: 'dry', name: '上午喂食', fedAt: '2026-11-30T09:00', mealSlot: 'dinner' }),
+      log('mixed-untimed', { date: '2026-11-30', category: 'dry', name: '时间未知', mealSlot: 'breakfast' })
+    ];
+    const original = JSON.stringify(state.logs);
+    const expected = ['早间用药', '上午喂食', '上午加餐', '旧时间', '晚间喂食', '次日喂食', '时间未知'];
+    ui.renderDailyView();
+    assert.deepEqual(detailNames(w), expected, 'actual, record and legacy times sort together across meals and care');
+    assert.deepEqual(Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-record-time'), node => node.textContent),
+      ['记录 08:00', '喂食 09:00', '记录 10:00', '喂食 21:00', '次日 喂食 00:17']);
+    assert.equal(JSON.stringify(state.logs), original, 'chronological rendering does not modify stored data');
+    state.logs.reverse();
+    ui.renderDailyView();
+    assert.deepEqual(detailNames(w), expected, 'chronological order is independent of stored array order');
+  }
 
   {
     const OriginalDate = w.Date;
@@ -4171,7 +4237,7 @@ async function run() {
         ui.closeFeedModal();
       }
       localNow = new OriginalDate(2026, 11, 1, 0, 17).getTime();
-      ui.renderAll();
+      renderEveryTab();
       el('dailyQuickFeedBox').querySelector('[data-quick-feed-item="midnight-food"]').click();
       assert.equal(el('feedDateInput').value, '2026-11-30', 'quick feed uses the same attribution as manual entry');
       assert.equal(el('feedDateHint').textContent, '计入11月30日');
@@ -4392,23 +4458,20 @@ async function run() {
   });
   state.logs = [upcoming, oldDue];
   ui.switchTab('daily');
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(el('dailyMedReminders').querySelectorAll('.med-reminder-card').length, 1);
   assert.ok(!el('dailyMedReminders').querySelector('details').open);
   assert.equal(el('dailyMedReminders').querySelector('summary .med-reminder-copy p').textContent, '另1项');
   assert.match(el('dailyMedReminders').textContent, /大宠爱 外驱还有 7 天/);
   assert.ok(el('dailyMedReminders').querySelector('[data-reminder-tone="warning"]'));
-  assert.ok(el('pantryOverdueMedReminder').classList.contains('hidden-view'));
+  assert.equal(el('pantryOverdueMedReminder'), null);
   assert.ok(!el('dailyMedReminderDot').classList.contains('hidden-view'));
 
   state.logs.unshift(other);
-  ui.renderAll();
+  renderEveryTab();
   assert.ok(el('dailyMedReminders').querySelector('details[data-reminder-tone="danger"]'));
   assert.match(el('dailyMedReminders').querySelector('summary').textContent, /2 项用药提醒/);
-  assert.match(el('pantryOverdueMedReminder').textContent, /1 项提醒已逾期/);
-  ui.switchTab('pantry');
-  el('pantryOverdueMedReminder').click();
-  assert.equal(state.activeTab, 'daily');
+  assert.equal(el('pantryOverdueMedReminder'), null);
   el('dailyMedReminders').querySelector('summary').click();
   assert.ok(el('dailyMedReminders').querySelector('details').open);
   el('dailyMedReminders').querySelector('[data-record-reminder="upcoming-reminder"]').click();
@@ -4434,10 +4497,9 @@ async function run() {
   assert.equal(state.logs[0].nextDueDate, utils.shiftDaysFromToday(30));
   assert.ok(el('dailyMedReminders').classList.contains('hidden-view'));
   assert.ok(el('dailyMedReminderDot').classList.contains('hidden-view'));
-  assert.ok(el('pantryOverdueMedReminder').classList.contains('hidden-view'));
   state.logs = [medLog('latest-without-reminder', { date: today }), oldDue,
     log('legacy-completed', { category: 'med', name: '旧药品', nextDueDate: yesterday, reminderDone: true })];
-  ui.renderAll();
+  renderEveryTab();
   assert.ok(el('dailyMedReminders').classList.contains('hidden-view'));
   state.logs = [
     log('nursing-groom', { date: yesterday, mealSlot: 'care', category: 'med', careType: 'nursing',
@@ -4470,7 +4532,7 @@ async function run() {
     log('overdue-nursing-detail', { date: today, mealSlot: 'care', category: 'med',
       careType: 'nursing', careProjects: ['梳毛'], nextDueDate: yesterday })
   ];
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(el('dailyFeedTimeline').querySelectorAll('.daily-reminder[data-reminder-tone="danger"]').length, 2);
   assert.equal((el('dailyFeedTimeline').textContent.match(/已逾期 1 天/g) || []).length, 2);
   assert.equal((el('dailyMedReminders').querySelector('.med-reminder-list').textContent.match(/已逾期 1 天/g) || []).length, 2);
@@ -4710,8 +4772,10 @@ async function run() {
     ['编辑', '删除']);
   assert.deepEqual(nursingRows.map(row => row.querySelector('.daily-nursing-icon use').getAttribute('href')),
     ['#nursing-comb', '#nursing-paw']);
+  ui.switchTab('stats');
   assert.deepEqual(Array.from(el('recent30CareBox').querySelectorAll('.feeding-care-nursing .feeding-care-items use'),
     use => use.getAttribute('href')), ['#nursing-comb', '#nursing-paw']);
+  ui.switchTab('daily');
   assert.deepEqual(Array.from(el('dailyMedReminders').querySelectorAll('.med-reminder-name .nursing-project-icon use'),
     use => use.getAttribute('href')), ['#nursing-comb', '#nursing-paw']);
   assert.equal(w.MeowPantry.Stats.computeOverviewMetrics(state.items, state.logs).recent30.nursing.length, 1);
@@ -4733,7 +4797,9 @@ async function run() {
   ui.switchTab('pantry');
   assert.ok(el('openAddModalBtn').classList.contains('ios-btn-primary'));
   const header = w.document.querySelector('.app-header');
-  assert.deepEqual(Array.from(header.children, node => node.id), ['headerMascotImg', 'headerProfileName']);
+  assert.deepEqual(Array.from(header.children, node => node.id),
+    ['headerMascotImg', 'headerProfileName', 'navBtnSettings']);
+  assert.ok(el('navBtnSettings').querySelector('[data-lucide="sliders-horizontal"]'));
   assert.equal(el('openAddModalBtn').closest('main').id, 'viewPantry');
   for (const tab of ['daily', 'stats', 'settings']) {
     ui.switchTab(tab);
@@ -4775,14 +4841,183 @@ async function run() {
   state.settings.lastBackupDate = '';
   state.settings.lastJsonExportAt = '';
   ui.renderSettingsView();
+  assert.equal(w.document.querySelector('#viewSettings .page-title').textContent, '设置');
+  assert.equal(el('settingsZipBackupBtn').classList.contains('ios-btn-primary'), true);
+  assert.equal(el('settingsZipBackupBtn').querySelector('span').textContent.trim(), '立即备份');
+  assert.ok(el('settingsZipBackupBtn').querySelector('[data-lucide="download"]'));
+  assert.equal(el('openBackupRestoreBtn').textContent.trim(), '导入与恢复');
+  assert.ok(el('openBackupRestoreBtn').querySelector('[data-lucide="upload"]'));
+  assert.equal(w.document.getElementById('settingsBackupNowBtn'), null);
+  assert.equal(w.document.getElementById('settingsLightBackupBtn'), null);
+  assert.equal(w.document.getElementById('exportJsonBtn'), null);
+  const exportButtons = [...w.document.querySelectorAll('#viewSettings .settings-export-grid > button')];
+  assert.deepEqual(exportButtons.map(button => button.id), [
+    'exportCsvBtn', 'exportLogsCsvBtn', 'copySummaryBtn', 'settingsOpenHistoryBtn'
+  ]);
+  assert.deepEqual(exportButtons.map(button => button.querySelector('span').textContent.trim()), [
+    '库存盘点 .csv', '每日记录 .csv', '复制在库清单', '库存操作历史'
+  ]);
+  assert.equal(el('settingsOpenHistoryBtn').querySelector('.settings-chevron'), null);
+  assert.ok(el('settingsOpenHistoryBtn').querySelector('[data-lucide="history"]'));
+  const settingsCss = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
+  assert.ok(el('settingsBackupTitle').querySelector('[data-lucide="database"]'));
+  assert.equal(el('settingsBackupTitle').textContent.trim(), '备份与恢复');
+  assert.match(settingsCss, /\.header-settings-btn\s*\{[^}]*width:\s*40px;[^}]*height:\s*40px;[^}]*border-radius:\s*14px/);
+  const backupButtons = [...w.document.querySelectorAll('#viewSettings .settings-backup-actions > button')];
+  assert.deepEqual(backupButtons.map(button => button.id), [
+    'settingsZipBackupBtn', 'openBackupRestoreBtn'
+  ]);
+  assert.equal(backupButtons.filter(button => button.classList.contains('ios-btn-primary')).length, 1);
+  assert.ok(backupButtons[1].classList.contains('ios-btn-secondary'));
+  assert.match(settingsCss, /#viewSettings \.settings-backup-actions > \.ios-btn\s*\{[^}]*height:\s*44px/);
+  assert.match(settingsCss, /\.settings-backup-actions \.settings-backup-action-icon\s*\{[^}]*width:\s*18px;[^}]*height:\s*18px;/);
+  assert.match(settingsCss,
+    /#viewSettings \.settings-backup-actions > \.settings-backup-primary\s*\{[^}]*background:\s*var\(--color-primary\);[^}]*color:\s*var\(--text-on-accent\);/);
+  assert.match(settingsCss, /#viewSettings \.settings-export-grid > \.ios-btn\s*\{[^}]*height:\s*46px/);
+  assert.match(settingsCss, /\.settings-export-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+  assert.doesNotMatch(settingsCss, /settings-export-grid #settingsOpenHistoryBtn\s*\{\s*grid-column/);
+  assert.equal(el('viewSettings').querySelector('.settings-backup-help').textContent.trim(),
+    '数据仅保存在本机，请定期备份到电脑或云盘。');
+  assert.ok(el('backupFileEstimate'));
+  assert.equal(w.document.querySelectorAll('#viewSettings .settings-backup-help').length, 1);
+  assert.doesNotMatch(el('viewSettings').querySelector('.settings-backup-card').textContent,
+    /轻量 JSON|兼容 JSON|更多备份选项|技术明细/);
+  assert.equal(el('viewSettings').querySelector('.settings-photo-backup-note'), null);
+  assert.equal(w.document.getElementById('backupTechnicalDetails'), null);
+  assert.equal(w.document.getElementById('backupPhotoSize'), null);
+  assert.equal(w.document.getElementById('storageStatusText'), null);
   assert.ok(el('backupNoticeDot').classList.contains('hidden-view'));
-  assert.equal(el('backupStatusTitle').textContent, '尚无已确认保存的完整备份');
-  assert.equal(el('backupStatusTime').textContent, '尚未确认保存完整备份');
+  assert.ok(!el('backupStatusCard').classList.contains('hidden-view'));
+  assert.ok(el('backupStatusCard').classList.contains('is-warning'));
+  assert.ok(el('backupLatestStatus').classList.contains('hidden-view'));
+  assert.equal(el('backupStatusTitle').textContent, '暂无待备份保存');
+  assert.equal(el('backupStatusTime').textContent, '尚未备份');
+  const previousSnapshotState = state.storageHealth.hasPreRestoreSnapshot;
+  const previousSnapshotTime = state.storageHealth.preRestoreSnapshotTime;
+  state.storageHealth.hasPreRestoreSnapshot = false;
+  state.storageHealth.preRestoreSnapshotTime = '';
+  ui.renderSettingsView();
+  assert.ok(el('undoOverwriteWrap').classList.contains('hidden-view'));
+  state.storageHealth.hasPreRestoreSnapshot = true;
+  state.storageHealth.preRestoreSnapshotTime = '2024-12-10 13:33';
+  ui.renderSettingsView();
+  assert.ok(!el('undoOverwriteWrap').classList.contains('hidden-view'));
+  assert.equal(el('undoOverwriteWrap').querySelector('.settings-snapshot-info strong').textContent, '上次操作前快照');
+  assert.equal(el('undoSnapshotTimeText').textContent, '2024/12/10 13:33');
+  assert.equal(el('undoOverwriteBtn').textContent.trim(), '撤销上次操作');
+  el('undoOverwriteBtn').click();
+  assert.equal(el('confirmTitle').textContent, '撤销上次操作？');
+  assert.equal(el('confirmMessage').textContent,
+    '将用 2024/12/10 13:33 的快照覆盖当前数据，此时间之后新增或修改的内容会丢失。');
+  assert.equal(el('confirmOkBtn').textContent, '确认撤销');
+  assert.equal(el('confirmCancelBtn').textContent, '取消');
+  el('confirmCancelBtn').click();
+  state.storageHealth.hasPreRestoreSnapshot = previousSnapshotState;
+  state.storageHealth.preRestoreSnapshotTime = previousSnapshotTime;
+  ui.renderSettingsView();
+  const savedEstimateState = {
+    items: state.items, cats: state.cats, medicalRecords: state.medicalRecords,
+    profileAvatar: state.settings.profileAvatar
+  };
+  const originalReadPhoto = storage.readPhoto;
+  const originalReadAttachment = storage.attachments.read;
+  const photoReads = [];
+  const attachmentReads = [];
+  state.items = [
+    { id: 'estimate-a', category: 'dry', name: 'Estimate photo A', quantity: 1, unit: '袋',
+      expDate: '', isOpened: false, photoIds: ['fixture-photo:524288'] },
+    { id: 'estimate-b', category: 'dry', name: 'Estimate photo B', quantity: 1, unit: '袋',
+      expDate: '', isOpened: false, photoIds: ['fixture-photo:524288'] }
+  ];
+  state.cats = [{id: 'estimate-cat', attachmentIds: ['fixture-attachment-a']}];
+  state.medicalRecords = [{id: 'estimate-medical', attachmentIds: [
+    'fixture-attachment-a', 'fixture-attachment-b'
+  ]}];
+  state.settings.profileAvatar = 'data:image/jpeg;base64,QUJD';
+  storage.readPhoto = async id => {
+    photoReads.push(id);
+    return new w.Blob([new Uint8Array(512 * 1024)], {type: 'image/jpeg'});
+  };
+  storage.attachments.read = async id => {
+    attachmentReads.push(id);
+    const size = id === 'fixture-attachment-a' ? 256 * 1024 : 128 * 1024;
+    return {id, byteSize: size, blob: new w.Blob([new Uint8Array(size)], {type: 'image/jpeg'})};
+  };
+  ui.renderSettingsView();
+  const estimateDeadline = Date.now() + 5000;
+  while (Date.now() < estimateDeadline && el('backupFileEstimate').classList.contains('hidden-view')) {
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  assert.match(el('backupFileEstimate').textContent, /^备份文件约 \d+ KB$/);
+  assert.ok(Number(el('backupFileEstimate').textContent.match(/(\d+) KB$/)[1]) >= 896);
+  assert.ok(Number(el('backupFileEstimate').textContent.match(/(\d+) KB$/)[1]) < 1024);
+  assert.deepEqual(photoReads, ['fixture-photo:524288']);
+  assert.deepEqual(attachmentReads.sort(), ['fixture-attachment-a', 'fixture-attachment-b']);
+  const largePhotoReads = [];
+  state.items = state.items.map(item => ({...item, photoIds: ['fixture-large-photo:2097152']}));
+  storage.readPhoto = async id => {
+    largePhotoReads.push(id);
+    return new w.Blob([new Uint8Array(2 * 1024 * 1024)], {type: 'image/jpeg'});
+  };
+  ui.renderSettingsView();
+  const largeEstimateDeadline = Date.now() + 5000;
+  while (Date.now() < largeEstimateDeadline &&
+      !/ MB$/.test(el('backupFileEstimate').textContent)) await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(el('backupFileEstimate').textContent, '备份文件约 2.4 MB');
+  assert.deepEqual(largePhotoReads, ['fixture-large-photo:2097152']);
+  state.items = state.items.map(item => ({...item, photoIds: ['missing-photo:64']}));
+  storage.readPhoto = async () => { throw new Error('fixture photo unavailable'); };
+  ui.renderSettingsView();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.ok(el('backupFileEstimate').classList.contains('hidden-view'));
+  storage.readPhoto = originalReadPhoto;
+  storage.attachments.read = originalReadAttachment;
+  state.items = savedEstimateState.items;
+  state.cats = savedEstimateState.cats;
+  state.medicalRecords = savedEstimateState.medicalRecords;
+  state.settings.profileAvatar = savedEstimateState.profileAvatar;
+  const medicalRecordsForBackupStatus = state.medicalRecords;
+  state.medicalRecords = [];
+  ui.renderSettingsView();
+  const canMutateStorage = w.MeowPantry.Storage.canMutate;
+  w.MeowPantry.Storage.canMutate = () => false;
+  ui.renderSettingsView();
+  assert.equal(el('backupStatusIssue').textContent, '当前为只读保护，无法安全写入本机数据。');
+  assert.ok(!el('backupStatusIssue').classList.contains('hidden-view'));
+  assert.ok(el('backupFileEstimate').classList.contains('hidden-view'));
+  w.MeowPantry.Storage.canMutate = canMutateStorage;
+  const writeWarning = el('storageWriteWarning');
+  const oldWarningText = writeWarning.textContent;
+  const oldWarningHidden = writeWarning.classList.contains('hidden-view');
+  writeWarning.textContent = '主数据无法核对，已暂停写入以保护当前数据。';
+  writeWarning.classList.remove('hidden-view');
+  ui.renderSettingsView();
+  assert.equal(el('backupStatusIssue').textContent, writeWarning.textContent);
+  writeWarning.textContent = oldWarningText;
+  writeWarning.classList.toggle('hidden-view', oldWarningHidden);
+  const getPreviewSources = w.MeowPantry.Storage.getPreviewSources;
+  w.MeowPantry.Storage.getPreviewSources = () => ({settings: '无法核对', mixed: false});
+  ui.renderSettingsView();
+  assert.match(el('backupStatusIssue').textContent, /数据无法完整核对/);
+  assert.ok(el('backupFileEstimate').classList.contains('hidden-view'));
+  w.MeowPantry.Storage.getPreviewSources = getPreviewSources;
+  state.medicalRecords = medicalRecordsForBackupStatus;
+  ui.renderSettingsView();
   assert.equal(el('viewSettings').querySelector('.settings-panel').lastElementChild, el('clearAllDataBtn'));
+  const previousCompleteBackupAt = state.settings.lastCompleteBackupAt;
+  const previousJsonExportAt = state.settings.lastJsonExportAt;
+  state.settings.lastCompleteBackupAt = '2024-01-02T03:04:05+09:00';
+  state.settings.lastJsonExportAt = '';
+  ui.renderSettingsView();
+  assert.ok(!el('backupLatestStatus').classList.contains('hidden-view'));
+  assert.ok(el('backupStatusCard').classList.contains('hidden-view'));
+  assert.equal(el('backupLatestStatusText').textContent, '已备份 2024/01/02 03:04');
+  state.settings.lastCompleteBackupAt = previousCompleteBackupAt;
+  state.settings.lastJsonExportAt = previousJsonExportAt;
   state.settings.lastBackupDate = '2024-01-02';
   ui.renderSettingsView();
-  assert.equal(el('backupStatusTitle').textContent, '存在历史备份记录');
-  assert.equal(el('backupStatusTime').textContent, '历史完整备份日期：2024/01/02');
+  assert.equal(el('backupLatestStatusText').textContent, '已备份 2024/01/02');
+  assert.ok(el('backupStatusCard').classList.contains('hidden-view'));
   state.settings.lastBackupDate = '';
   const beforeClear = state.items.length;
   el('clearAllDataBtn').click();
@@ -4797,13 +5032,15 @@ async function run() {
   assert.equal(el('backupNoticeDot').textContent, '');
   assert.ok(!el('backupNoticeDot').classList.contains('hidden-view'));
   assert.match(el('backupNoticeDot').getAttribute('aria-label'), /本地更改/);
-  assert.ok(!el('backupStatusCard').contains(el('backupPhotoSize')));
-  assert.equal(el('backupStatusTitle').textContent, '101次保存未备份');
-  assert.equal(el('unbackedBannerText').textContent, '101 次本地保存尚未备份');
+  assert.ok(el('backupStatusIssue').classList.contains('hidden-view'));
+  assert.equal(el('backupStatusTitle').textContent, '101 次保存待备份');
+  assert.ok(!el('backupStatusCard').classList.contains('hidden-view'));
+  assert.ok(el('backupLatestStatus').classList.contains('hidden-view'));
+  assert.equal(el('unbackedBannerText').textContent, '本地有 101 次保存待备份');
   assertBackupBannerPlacement();
   state.settings.lastBackupDate = '2024-01-02';
   ui.renderSettingsView();
-  assert.equal(el('backupStatusTime').textContent, '历史完整备份日期：2024/01/02');
+  assert.equal(el('backupStatusTime').textContent, '上次 2024/01/02');
   state.settings.lastBackupDate = '';
   el('dismissBackupBannerBtn').click();
   ui.renderSettingsView();
@@ -4823,21 +5060,24 @@ async function run() {
     saveState: storage.getSaveState(),
     writable: storage.canMutate()
   }));
+  const originalZipExport = storage.exportZipBackup;
   const originalDownload = storage.triggerFileDownload;
   const backupRevision = storage.getSaveState().fullRevision;
-  storage.triggerFileDownload = () => false;
+  storage.exportZipBackup = callback => callback(false);
   const failedExportToastStart = toastHistory.length;
-  el('settingsBackupNowBtn').click();
-  await waitForToast(failedExportToastStart, /未能发起兼容 JSON 备份导出/);
+  el('settingsZipBackupBtn').click();
+  await waitForToast(failedExportToastStart, /未能发起ZIP 完整备份导出/);
   assert.equal(state.settings.unsavedChangesCount, 101);
-  let markDownloadStarted;
-  const downloadStarted = new Promise(resolve => { markDownloadStarted = resolve; });
-  storage.triggerFileDownload = () => {
-    markDownloadStarted();
-    return true;
+  storage.exportZipBackup = callback => {
+    const confirmation = storage.captureConfirmation();
+    callback(true, Object.assign({
+      kind: 'complete',
+      generatedAt: new Date().toISOString()
+    }, confirmation));
   };
   el('quickBackupNowBtn').click();
-  await downloadStarted;
+  assert.equal(state.activeTab, 'settings', 'the backup banner opens the settings card');
+  el('settingsZipBackupBtn').click();
   assert.ok(!el('confirmModalBackdrop').classList.contains('hidden-view'));
   assert.equal(el('confirmTitle').textContent, '请确认备份文件已保存');
   el('confirmOkBtn').click();
@@ -4856,9 +5096,10 @@ async function run() {
     await new Promise(resolve => setTimeout(resolve, 0));
   }
   assert.ok(el('backupNoticeDot').classList.contains('hidden-view'));
-  assert.equal(el('backupStatusTitle').textContent, '已确认保存完整备份');
-  assert.match(el('backupStatusTime').textContent, /最近完整备份确认：\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}/);
-  storage.triggerFileDownload = originalDownload;
+  assert.ok(el('backupStatusCard').classList.contains('hidden-view'));
+  assert.match(el('backupLatestStatusText').textContent,
+    /^已备份 \d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/);
+  storage.exportZipBackup = originalZipExport;
   console.log('Header button variants and backup status pass');
   const dryInput = el('dailyFeedDry');
   state.settings.dailyFeedGrams.dry = 50;
@@ -4879,16 +5120,22 @@ async function run() {
   dryInput.value = '57';
   Object.defineProperty(w.navigator, 'standalone', { value: true, configurable: true });
   let downloadedSettings;
-  storage.triggerFileDownload = (_name, content) => {
-    downloadedSettings = JSON.parse(content).settings;
-    return true;
+  const zipExportBeforeFeed = storage.exportZipBackup;
+  storage.exportZipBackup = callback => {
+    downloadedSettings = JSON.parse(JSON.stringify(state.settings));
+    const confirmation = storage.captureConfirmation();
+    callback(true, Object.assign({
+      kind: 'complete',
+      generatedAt: new Date().toISOString()
+    }, confirmation));
   };
-  el('settingsBackupNowBtn').click();
+  el('settingsZipBackupBtn').click();
   await settle();
-  storage.triggerFileDownload = originalDownload;
   assert.equal(downloadedSettings.dailyFeedGrams.dry, 57);
   assert.equal(dryInput.value, '57');
   assert.notEqual(w.document.activeElement, dryInput);
+  el('confirmCancelBtn').click();
+  storage.exportZipBackup = zipExportBeforeFeed;
   delete w.navigator.standalone;
   assert.equal(dryInput.nextElementSibling.textContent, '57');
   await persisted(s => assert.equal(s.settings.dailyFeedGrams.dry, 57));
@@ -5019,6 +5266,7 @@ async function run() {
   assert.equal(utils.formatItemSpec(supply), '6升');
   const supplyLow = make('wipes', 0.5, '包', { category: 'supplies', brand: '喵洁', name: '宠物湿巾', unit_spec_value: 80, unit_spec_unit: '片', price: 20, currency: 'JPY', prodDate: '2026-01-01', shelfLifeValue: 12, expDate: '2027-01-01' });
   const supplyNew = make('ear-cleaner', 1, '瓶', { category: 'supplies', brand: '洁耳', name: '洁耳液', unit_spec_value: 1, unit_spec_unit: '瓶', price: 5, currency: 'CNY' });
+  ui.switchTab('pantry');
   reset(supply, supplyLow, supplyNew, make('daily-food', 1, '袋', { category: 'dry' }), make('supply-pair', 1, '瓶', { category: 'supp' }));
   const addSupplyArrival = (item, date, action = 'create') => domain.appendStockHistory({
     action, date, itemId: item.id, category: 'supplies', brand: item.brand, name: item.name,
@@ -5171,7 +5419,7 @@ async function run() {
   ui.closeItemModal();
   state.catFilter = 'all';
   state.pantryDisplayMode = 'card';
-  ui.renderAll();
+  renderEveryTab();
   const supplyCard = w.document.querySelector('[data-id="cat-litter"][data-action="consume-one"]').closest('.detail-card');
   assert.match(supplyCard.textContent, /喵洁豆腐猫砂/);
   assert.equal(supplyCard.querySelector('.btn-feed').dataset.action, 'consume-one');
@@ -5192,7 +5440,7 @@ async function run() {
   ui.populateFeedStockDropdown();
   assert.ok(!Array.from(el('feedStockSelect').options, option => option.value).includes(supply.id));
   state.catFilter = 'supplies';
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(el('sortSelect').value, 'supply_days_asc');
   assert.deepEqual(Array.from(el('sortSelect').options).filter(option => !option.hidden).map(option => option.textContent), ['最快用完', '最近入库']);
   const usageRows = Array.from(el('pantryList').querySelectorAll('.supply-detail-card'));
@@ -5315,7 +5563,7 @@ async function run() {
   state.pantryDisplayMode = 'card';
   reset(batchA, batchB);
   state.statusFilter = 'expired';
-  ui.renderAll();
+  renderEveryTab();
   let batchRows = Array.from(el('pantryList').querySelectorAll('.supply-detail-card'));
   assert.deepEqual(batchRows.map(row => row.dataset.id), ['supply-batch-a']);
   assert.match(batchRows[0].textContent, /旧柜.*CODE-A.*在库 1/);
@@ -5324,18 +5572,18 @@ async function run() {
   state.statusFilter = 'in_stock';
   for (const query of ['CODE-A', '特殊备注', '6升', '6L']) {
     state.searchQuery = query;
-    ui.renderAll();
+    renderEveryTab();
     batchRows = Array.from(el('pantryList').querySelectorAll('.supply-detail-card'));
     assert.equal(batchRows.length, ['6升', '6L'].includes(query) ? 2 : 1);
     assert.ok(batchRows.some(row => row.dataset.id === batchA.id));
   }
   state.searchQuery = '';
   state.pantryHealthFilter = 'opened';
-  ui.renderAll();
+  renderEveryTab();
   assert.deepEqual(Array.from(el('pantryList').querySelectorAll('.supply-detail-card'), row => row.dataset.id), [batchB.id]);
   state.pantryHealthFilter = '';
   state.catFilter = 'all';
-  ui.renderAll();
+  renderEveryTab();
   batchRows = Array.from(el('pantryList').querySelectorAll('.supply-detail-card'));
   assert.deepEqual(batchRows.map(row => row.dataset.id).sort(), [batchA.id, batchB.id]);
   for (const row of batchRows) {
@@ -5364,7 +5612,7 @@ async function run() {
   state.pantryDisplayMode = 'card';
   reset(batchB, bulkArchive);
   state.statusFilter = 'empty';
-  ui.renderAll();
+  renderEveryTab();
   assert.doesNotMatch(el('pantryList').textContent, /均每包/);
   const archivedSupplyRow = el('pantryList').querySelector('.redeemed-batch');
   const archivedSupplyMenu = archivedSupplyRow.querySelector('.card-overflow-menu');
@@ -5390,7 +5638,7 @@ async function run() {
   el('confirmCancelBtn').click();
   assert.ok(byId(bulkArchive.id));
   state.statusFilter = 'all';
-  ui.renderAll();
+  renderEveryTab();
   assert.ok(el('pantryList').querySelector('.archive-card'));
   assert.doesNotMatch(el('pantryList').textContent, /均每包/);
 
@@ -5401,7 +5649,7 @@ async function run() {
   reset(...manySupplyBatches);
   state.pantryPageSize = 5;
   state.pantryPage = 2;
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(el('pantryList').querySelectorAll('.supply-detail-card').length, 1);
   assert.match(el('filterResultCountText').textContent, /6批商品/);
   assert.equal(el('pantryPaginationBar').querySelector('.list-pagination-count').textContent, '2 / 2');
@@ -5473,7 +5721,7 @@ async function run() {
   reset(batchA, batchB);
   state.stockHistory = correctedHistory;
   state.statsScopeFilter = 'supplies';
-  ui.renderAll();
+  renderEveryTab();
   assert.match(el('categoryStatsGrid').querySelector('.forecast-tile--supplies').textContent, /多批次同时开封，暂不估算/);
 
   batchA.openedDate = open20;
@@ -5489,7 +5737,7 @@ async function run() {
   assert.equal(byId(batchA.id).openedDate, open3);
   assert.equal(state.stockHistory[0].openingDate, open3);
   assert.equal(state.stockHistory[0].supplyEvent, 'opening_changed');
-  ui.renderAll();
+  renderEveryTab();
   el('pantryList').querySelector('[data-action="consume-one"][data-id="supply-batch-a"]').click();
   el('confirmOkBtn').click();
   assert.equal(domain.getSupplyUsageEstimates(state.items, state.stockHistory)[0].averageCycleDays, 3);
@@ -5532,7 +5780,7 @@ async function run() {
   const idsAt499 = historyIds(state.stockHistory);
   const oldestAt499 = idsAt499.at(-1);
   assert.equal(domain.getSupplyUsageEstimates(state.items, state.stockHistory)[0].averageCycleDays, 3);
-  ui.renderAll();
+  renderEveryTab();
   assert.doesNotMatch(el('pantryList').querySelector('.supply-detail-card').textContent, /历史可能不完整/);
   assert.doesNotMatch(el('categoryStatsGrid').querySelector('.forecast-tile--supplies').textContent, /历史可能不完整/);
   ui.openStockHistoryModal(batchB.id);
@@ -5545,7 +5793,7 @@ async function run() {
   assert.deepEqual(historyIds(state.stockHistory.slice(2)), idsAt499);
   assert.ok(state.stockHistory.some(entry => entry.id === oldestAt499));
   assert.equal(domain.getSupplyUsageEstimates(state.items, state.stockHistory)[0].averageCycleDays, 3);
-  ui.renderAll();
+  renderEveryTab();
   assert.doesNotMatch(el('pantryList').querySelector('.supply-detail-card').textContent, /数据不足，暂不估算/);
   const expectedHistoryIds = historyIds(state.stockHistory);
   const unlimitedBackup = await backup();
@@ -5556,7 +5804,7 @@ async function run() {
   assert.deepEqual(historyIds(state.stockHistory), expectedHistoryIds);
   assert.equal(domain.getSupplyUsageEstimates(state.items, state.stockHistory)[0].averageCycleDays, 3);
 
-  ui.renderAll();
+  renderEveryTab();
   assert.doesNotMatch(el('categoryStatsGrid').querySelector('.forecast-tile--supplies').textContent, /数据不足/);
   ui.openStockHistoryModal(batchB.id);
   assert.match(el('historyRetentionNotice').textContent, /不设条数上限/);
@@ -5594,7 +5842,7 @@ async function run() {
   assert.equal(groupedEstimates.length, 3);
   assert.equal(groupedEstimates.find(entry => entry.key === domain.getProductGroupKey(groupedLiters)).remainingDays, 30);
   assert.equal(groupedEstimates.find(entry => entry.key === domain.getProductGroupKey(groupedScented)).remainingDays, null);
-  ui.renderAll();
+  renderEveryTab();
   assert.match(el('categoryStatsGrid').querySelector('.forecast-tile--supplies').textContent, /3种30天/);
   assert.match(el('pantryList').querySelector('.supply-detail-card[data-id="grouped-liters"]').textContent, /6L.*无香/);
   assert.match(el('pantryList').querySelector('.supply-detail-card[data-id="grouped-milliliters"]').textContent, /6,000mL.*无香/);
@@ -5630,7 +5878,7 @@ async function run() {
   }));
   reset(...groupedArchives);
   state.statusFilter = 'empty';
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(el('pantryList').querySelectorAll('.archive-card').length, 2);
   console.log('Supply equivalent units, variants and backup grouping pass');
   state.statsScopeFilter = 'all';
@@ -5688,7 +5936,7 @@ async function run() {
   state.statsScopeFilter = 'supplies';
   reset(sampleSupply);
   state.stockHistory = legacySampleHistory.slice(0, 3);
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(domain.getSupplyUsageEstimates(state.items, state.stockHistory)[0].remainingDays, null);
   assert.match(el('pantryList').querySelector('.supply-detail-card[data-id="sample-supply"]').textContent, /示例库存未计入预测/);
   assert.match(el('categoryStatsGrid').querySelector('.forecast-tile--supplies').textContent, /示例库存未计入预测/);
@@ -5714,7 +5962,7 @@ async function run() {
   assert.equal(supplyAfterRestore.averageCycleDays, 8);
   assert.equal(supplyAfterRestore.remainingDays, 14);
   assert.equal(domain.getSupplyBatchEstimate(byId(sampleSupply.id), supplyAfterRestore).latestArrivalDate, yesterday);
-  ui.renderAll();
+  renderEveryTab();
   const restoredSampleCard = el('pantryList').querySelector('.supply-detail-card[data-id="sample-supply"]');
   const restoredRealCard = el('pantryList').querySelector('.supply-detail-card[data-id="real-supply"]');
   assert.match(restoredSampleCard.textContent, /示例库存未计入预测/);
@@ -5770,7 +6018,7 @@ async function run() {
 
   // The inventory overview always shows all categories, including when old state contains a scope.
   state.statsScopeFilter = 'med';
-  ui.renderAll();
+  renderEveryTab();
   assert.ok(!el('priorityFeedList').parentElement.classList.contains('hidden-view'));
   assert.ok(el('categoryStatsGrid').querySelector('.forecast-tile--can'));
   assert.match(el('feedingExpiredList').textContent, /过期 7 天/);
@@ -5850,7 +6098,7 @@ async function run() {
   ui.renderPantryList();
   assert.ok(el('pantryList').querySelector('[data-id="analysis-batch-a"]'));
   state.searchQuery = '';
-  ui.renderAll();
+  renderEveryTab();
   const expiredRow = Array.from(el('feedingExpiredList').children).find(row =>
     row.textContent.includes('草莓鸡') && row.textContent.includes('已过期'));
   assert.match(expiredRow.textContent, /已过期.*草莓鸡.*1杯/);
@@ -5982,7 +6230,7 @@ async function run() {
   assert.ok(el('effectReserveList').hidden);
   effectA.quantity = 0;
   effectB.quantity = 0;
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(effectButton('美毛'), undefined);
   assert.equal(effectButton('肠胃').querySelector('.effect-paw-count').textContent, '1');
 
@@ -5995,7 +6243,7 @@ async function run() {
   effectButton('排毛').click();
   assert.equal(el('effectReserveList').style.getPropertyValue('--effect-strong'), accent);
   byId('effect-colors').effectTags.reverse();
-  ui.renderAll();
+  renderEveryTab();
   assert.deepEqual(colorTags.map(tag => effectButton(tag).style.getPropertyValue('--effect-soft')), colorsBefore);
   effectButton('排毛').click();
 
@@ -6004,7 +6252,7 @@ async function run() {
   const renderedTags = () => Array.from(el('effectReserveGrid').querySelectorAll('button'), button => button.dataset.effectReserve);
   assert.deepEqual(renderedTags(), orderedTags);
   byId('effect-order').effectTags.reverse();
-  ui.renderAll();
+  renderEveryTab();
   assert.deepEqual(renderedTags(), orderedTags);
   for (const count of [1, 3, 5, 7]) {
     reset(...Array.from({ length: count }, (_, index) => make('effect-list-' + index, index + 1, '袋', {
@@ -6064,7 +6312,7 @@ async function run() {
   assert.deepEqual(ui.getFeedingAmount(state.logs.find(log => log.id === 'finish-yesterday')).grams, 100);
   assert.deepEqual(json(ui.getFeedingAmount(state.logs.find(log => log.id === 'hint-two-days'))),
     { primary: '1盒', secondary: '约50克', grams: 50, estimated: true });
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(el('recent30CountBadge').textContent, '13次');
   assert.equal(el('recent30PrefBox').querySelector('.feeding-rank-group.feeding-ratio-dry .feeding-amount').textContent,
     '135克 · 吃4天 · 日均31.7克 · 部分记录无法准确换算');
@@ -6077,11 +6325,11 @@ async function run() {
   assert.equal(el('recent30PrefBox').querySelector('.feeding-rank-group.feeding-ratio-treat .feeding-amount').textContent,
     '3克 · 日均0.8克 · 按4天计');
   state.logs = state.logs.filter(log => log.category !== 'freeze');
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(el('recent30PrefBox').querySelector('.feeding-rank-group.feeding-ratio-freeze'), null);
   assert.doesNotMatch(el('recent30PrefBox').querySelector('.feeding-ratio-legend').textContent, /冻干/);
   state.logs = state.logs.filter(log => log.category !== 'dry' || log.id === 'unknown-grams');
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(el('recent30PrefBox').querySelector('.feeding-rank-group.feeding-ratio-dry .feeding-amount').textContent,
     '0克 · 吃1天');
   console.log('Effect reserve and feeding weight summaries pass');
@@ -6425,9 +6673,11 @@ async function run() {
   assert.deepEqual(galleryBackup.items.find(row => row.id === galleryItem.id).images, (await itemPhotos(w, byId(galleryItem.id))));
   assert.ok((await restore(galleryBackup, false)).ok);
   assert.equal(byId(galleryItem.id).photoIds.length, 6);
+  ui.switchTab('settings');
   await persisted(async (s, reopened) => assert.deepEqual(await itemPhotos(reopened, s.items.find(row => row.id === galleryItem.id)),
     galleryBackup.items.find(row => row.id === galleryItem.id).images));
-  assert.match(el('backupPhotoSize').textContent, /照片（含归档）：6 张，约 .*\n预计 JSON 备份：约 /);
+  assert.equal(w.document.getElementById('backupPhotoSize'), null);
+  ui.switchTab('pantry');
   ui.openRestockModal(byId(galleryItem.id));
   assert.deepEqual(json(state.formImages), json(w.MeowPantry.getItemImages(byId(galleryItem.id))));
   el('formPhotoThumbs').querySelector('[data-photo-remove="0"]').click();
@@ -6481,7 +6731,7 @@ async function run() {
   delete byId(galleryItem.id).photoIds;
   byId(galleryItem.id).images = [firstPhoto, secondPhoto];
   await save();
-  ui.renderAll();
+  renderEveryTab();
   w.document.querySelector('[data-action="delete"][data-id="' + galleryItem.id + '"]').click();
   el('confirmOkBtn').click();
   await settle();
@@ -6610,7 +6860,7 @@ async function run() {
   assert.match(el('expiryMonthTimelineList').textContent, /local-deadline/);
   assert.ok(el('feedingExpiredTasks').classList.contains('hidden-view'));
   utils.getLocalTodayStr = () => '2027-01-01';
-  ui.renderAll();
+  renderEveryTab();
   assert.equal(domain.evaluateItem(deadlineItem).status, 'expired');
   assert.match(el('feedingExpiredList').textContent, /local-deadline/);
   assert.doesNotMatch(el('expiryMonthTimelineList').textContent, /local-deadline/);
@@ -6636,8 +6886,10 @@ async function run() {
   assert.equal(ui.getFeedingAmount(state.logs[0]).grams, 15);
   assert.match(el('dailyFeedTimeline').textContent, /15克/);
   assert.match(el('dailyTotals').textContent, /15/);
+  ui.switchTab('stats');
   assert.equal(el('recent30PrefBox').querySelector('.feeding-ratio-dry .feeding-amount').textContent,
     '15克 · 吃1天 · 日均15克');
+  ui.switchTab('daily');
   assert.ok(state.stockHistory.length > 0);
   await settle();
   el('toastEl').querySelector('button').click();
@@ -6754,6 +7006,58 @@ async function run() {
   await settle();
 
   const protectedFeed = make('protected-feed', 2, '袋', { name: '防误触猫粮', unit_net_weight_g: 1000 });
+  reset(protectedFeed);
+  state.selectedLogDate = yesterday;
+  const oldMeal = log('old-meal-slot', { date: yesterday, category: 'dry', name: '旧午饭', amount: '10g',
+    mealSlot: 'lunch', fedAt: yesterday + 'T15:00' });
+  const oldMissingMeal = log('old-missing-slot', { date: yesterday, category: 'dry', name: '旧无餐次', amount: '10g',
+    fedAt: yesterday + 'T14:00' });
+  delete oldMissingMeal.mealSlot;
+  const afternoonMeal = log('new-afternoon-slot', { date: yesterday, category: 'dry', name: '下午食品', amount: '10g',
+    mealSlot: 'afternoon', fedAt: yesterday + 'T16:00' });
+  state.logs = [oldMeal, oldMissingMeal, afternoonMeal];
+  const mealsBeforeRender = JSON.stringify(state.logs);
+  ui.renderDailyView();
+  const mealLabels = Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-record-meta'), node => node.textContent);
+  assert.deepEqual(mealLabels, ['其他', '中午', '下午']);
+  assert.equal(el('dailyFeedTimeline').querySelectorAll('.daily-record-meta use')[2].getAttribute('href'), '#ui-cloud-sun');
+  assert.match(el('dailyTotalCountBadge').textContent, /喂食 3次/);
+  assert.equal(JSON.stringify(state.logs), mealsBeforeRender, 'viewing old records does not assign or migrate meal slots');
+  const mealRoundTrip = storage.validateAndParseBackup(JSON.stringify((await backup())));
+  assert.deepEqual(Array.from(mealRoundTrip.logs, row => row.mealSlot), ['lunch', 'other', 'afternoon']);
+  const originalMealDownload = storage.triggerFileDownload;
+  let mealCsv = '';
+  storage.triggerFileDownload = (_name, text) => { mealCsv = text; return true; };
+  try { assert.equal(storage.exportLogsCsv(), true); } finally { storage.triggerFileDownload = originalMealDownload; }
+  assert.match(mealCsv, /下午/);
+  assert.match(mealCsv, /午饭/);
+
+  ui.openEditFeedModal(oldMeal.id);
+  set('feedActualTime', yesterday + 'T14:00');
+  assert.equal(el('feedMealSlot').value, 'lunch', 'editing an existing time does not change its meal');
+  el('feedMealChoices').querySelector('[data-meal-slot="afternoon"]').click();
+  assert.equal(el('feedMealSlot').value, 'afternoon', 'afternoon is selectable when editing');
+  el('feedForm').requestSubmit();
+  await settle();
+  assert.equal(state.logs.find(row => row.id === oldMeal.id).mealSlot, 'afternoon');
+  ui.closeFeedModal();
+
+  ui.openFeedModal(protectedFeed.id, today);
+  assert.deepEqual(Array.from(el('feedMealChoices').querySelectorAll('[data-meal-slot]'), node => node.dataset.mealSlot),
+    ['breakfast', 'lunch', 'afternoon', 'dinner', 'late_night', 'snack', 'care']);
+  for (const [time, expected] of [
+    ['02:59', 'late_night'], ['03:00', 'breakfast'], ['10:59', 'breakfast'], ['11:00', 'lunch'],
+    ['13:59', 'lunch'], ['14:00', 'afternoon'], ['17:59', 'afternoon'], ['18:00', 'dinner'],
+    ['20:59', 'dinner'], ['21:00', 'late_night']
+  ]) {
+    set('feedActualTime', today + 'T' + time);
+    assert.equal(el('feedMealSlot').value, expected, 'new feeding time ' + time);
+  }
+  el('feedMealChoices').querySelector('[data-meal-slot="care"]').click();
+  set('feedActualTime', today + 'T14:00');
+  assert.equal(el('feedMealSlot').value, 'care', 'care remains selected when the time changes');
+  ui.closeFeedModal();
+
   reset(protectedFeed);
   state.settings.dailyFeedGrams.can = 200;
   ui.openFeedModal(protectedFeed.id, today);

@@ -6,7 +6,7 @@ const { setup, readDb, boot, keys, newerItem, observeWrites, itemPhotos } = requ
 const missing = Symbol('missing schema');
 const versions = [missing, 3, 4, 1, 2, 'invalid', null, '', 0, -1, 3.5,
   true, false, {}, [], '3', '4', ' 4 ', 5, 99];
-const supported = version => version === missing || version === 3 || version === 4;
+const supported = version => version === missing || version === 3 || version === 4 || version === 5;
 const full = (version = 4, timestamp = 1000) => ({
   items: [{ ...newerItem, images: [] }], logs: [], stockHistory: [],
   settings: { ...(version === missing ? {} : { schemaVersion: version }),
@@ -107,7 +107,7 @@ async function run() {
           const input = kind === 'split' ? records : record(partial);
           const report = inspect(kind, input);
           const expected = mask === 0 && kind === 'split' ? 'absent'
-            : mask === 15 && (supported(version) || (version === 5 && kind === 'state')) ? 'complete' : 'unsafe';
+            : mask === 15 && supported(version) ? 'complete' : 'unsafe';
           assert.equal(report.status, expected, `${kind}, ${String(version)}, ${mask}`);
           assert.equal(json(source), json(full(version)), 'inspection does not rewrite the raw source');
         }
@@ -448,7 +448,15 @@ async function run() {
                 assert.equal(JSON.parse(saved[1]).schemaVersion, 5);
                 assert.equal(JSON.parse(saved[0])[0].photoIds.length, 1);
                 const local = JSON.parse(env.local.get(keys.local));
-                assert.deepEqual([local.items, { ...local.settings, lsSlimMode: false }, local.logs, local.stockHistory], saved.slice(0, 4).map(JSON.parse));
+                const authority = storage.getVerifiedAuthority();
+                assert.equal(authority.status, 'protocol2-ready');
+                assert.equal(authority.data.items[0].photoIds.length, 1);
+                assert.equal(local.commitId, authority.commitId);
+                assert.equal(local.settings.schemaVersion, 6);
+                assert.equal(local.settings.lsSlimMode, true);
+                assert.equal(local.items[0].photoIds, undefined);
+                assert.deepEqual(local.cats, authority.data.cats);
+                assert.deepEqual(local.weightRecords, authority.data.weightRecords);
               } else assert.deepEqual(await readDb(env.db), saved);
               for (const [key, value] of originalSplit) {
                 if (source === 'split') assert.equal(env.local.get(key), value, 'migration leaves legacy split keys untouched');
@@ -473,7 +481,8 @@ async function run() {
         assert.equal(await hinted, true);
         assert.equal(mp.state.storageHealth.writeConflict, false);
         assert.equal(mp.Storage.isPhotoReadOnly(), false);
-        assert.equal(JSON.parse((await readDb(env.db))[0])[0].quantity, 8);
+        assert.equal(mp.Storage.getVerifiedAuthority().status, 'protocol2-ready');
+        assert.equal(mp.Storage.getVerifiedAuthority().data.items[0].quantity, 8);
         assert.equal(env.local.get('meow_pantry_compact_swipe_hint_seen'), '1');
       } finally { window.close(); }
     } finally { env.db.close(); }

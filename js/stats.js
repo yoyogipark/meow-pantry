@@ -586,8 +586,8 @@
         if (data.days !== null) {
           var daysLabel = Utils.formatDays(data.days).text;
           remaining = '<span class="forecast-days forecast-result--' + tone + '" aria-label="约还能吃 ' + daysLabel + '">' + daysLabel + '</span>';
-          rate = '<span class="forecast-rate" title="' + (data.source === 'actual' ? '核销平均' : '设置值') +
-            '">每天 ' + Utils.formatQuantity(data.dailyGrams, '克') + '</span>';
+          rate = '<span class="forecast-rate" title="设置值">每天 ' +
+            Utils.formatQuantity(data.dailyGrams, '克') + '</span>';
         } else if (!data.dailyGrams) {
           prediction += '<button type="button" class="forecast-link" data-forecast-action="settings" data-forecast-category="' + key +
             '">设置每日量，查看天数</button>';
@@ -625,19 +625,22 @@
       }
 
       var hasDays = Boolean(data && data.days !== null);
+      var needsDailyTarget = Boolean(data && !data.dailyGrams);
       var quantityHtml = '<strong class="forecast-quantity">' +
         (key === 'can' ? (data.samples && !data.realStock ? '—' : data.missing.length && !data.grams ? '待补填' : Utils.formatQuantity(data.grams, '克') + (data.missing.length ? '（已换算）' : '')) : Utils.escapeHtml(stockLabel)) + '</strong>';
       var footParts = ['<span class="batch-count">' + Utils.formatQuantity(stock.skus, '批') + '</span>'];
-      if (hasDays) footParts.push(quantityHtml);
+      if (hasDays || needsDailyTarget) footParts.push(quantityHtml);
       if (!hasDays && remaining) footParts.push(remaining);
       if (rate) footParts.push(rate);
       else if (average) footParts.push('<span>' + average + '</span>');
+      var forecastHeadline = hasDays ? remaining : needsDailyTarget
+        ? '<strong class="forecast-quantity">—</strong>' : quantityHtml;
 
       return '<article class="ios-card metric-card forecast-tile forecast-tile--' + key +
         (showsPackageStatus ? ' forecast-tile--with-package-status' : '') +
         (tone === 'urgent' ? ' forecast-tile--urgent' : '') + '">' +
         '<button type="button" class="forecast-category" data-jump-cat="' + key + '"><strong>' +
-          Utils.getCategoryIcon(key, 20) + category.label + '</strong><span class="forecast-headline">' + (hasDays ? remaining : quantityHtml) + '</span></button>' +
+          Utils.getCategoryIcon(key, 20) + category.label + '</strong><span class="forecast-headline">' + forecastHeadline + '</span></button>' +
         meter + '<div class="forecast-foot">' + footParts.map(function (part, index) {
           var ownLine = index > 0 && (key === 'med' || (key === 'freeze' && data.estimated && part === rate));
           return '<span class="forecast-foot-part' + (ownLine ? ' forecast-foot-part--line' : '') + '">' +

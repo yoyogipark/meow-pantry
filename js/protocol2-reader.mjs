@@ -1,6 +1,7 @@
 import {BusinessRootLimitError, readBusinessSource} from './business-root.mjs';
 import './authority-budget.js';
 import {parseRawJSON} from './root-canonical.mjs';
+import {hasSha256} from './sha256.mjs';
 
 export const protocol2AuthorityReaderVersion = 1;
 
@@ -153,6 +154,18 @@ export function createProtocol2Reader(adapter, {
       stats.authorityParses++;
       const marker = parseRawJSON(captured[1]);
       const root = identity(marker);
+      const digestSubtle = typeof subtle?.digest === 'function' ? {
+        async digest(algorithm, input) {
+          check();
+          stats.digestBytes += input.byteLength;
+          peak(input.byteLength);
+          let hash;
+          try { hash = await subtle.digest(algorithm, input); }
+          catch (error) { throw new ReadFailure('crypto-unavailable', error?.message ?? String(error)); }
+          check();
+          return hash;
+        }
+      } : null;
       const verified = adapter.verifyAuthority ? await adapter.verifyAuthority(marker, captured[2], subtle) : undefined;
       const authority = verified ? {...verified, markerText: captured[1], evidenceText: captured[2]} : undefined;
       check();
@@ -239,20 +252,15 @@ export function createProtocol2Reader(adapter, {
           return bytes;
         }, root.rootId, {
           budget,
-          subtle: {async digest(algorithm, input) {
-            check();
-            stats.digestBytes += input.byteLength;
-            peak(input.byteLength);
-            let hash;
-            try {
-              hash = await subtle.digest(algorithm, input);
-            } catch (error) {
-              throw new ReadFailure('crypto-unavailable', error?.message ?? String(error));
-            }
-            check();
-            return hash;
-          }},
+          subtle: digestSubtle,
+          allowMedicalRecords: true,
           observe: {
+            digest(bytes, extraBytes) {
+              if (digestSubtle) return;
+              check();
+              stats.digestBytes += bytes;
+              peak(extraBytes);
+            },
             decode() { stats.parses++; },
             fragments(size) {
               fragmentBytes = size;
@@ -286,9 +294,7 @@ export function createProtocol2Reader(adapter, {
 
     try {
       check();
-      if (typeof subtle?.digest !== 'function') {
-        throw new ReadFailure('crypto-unavailable', 'Web Crypto SHA-256 unavailable');
-      }
+      if (!hasSha256(subtle)) throw new ReadFailure('crypto-unavailable', 'SHA-256 implementation unavailable');
       for (let i = 0; i <= retries; i++) {
         stats.attempts++;
         try {

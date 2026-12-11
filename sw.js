@@ -1,20 +1,21 @@
 const CACHE_PREFIX = 'meow-pantry-pwa-';
-const CACHE_NAME = CACHE_PREFIX + 'v420';
+const CACHE_NAME = CACHE_PREFIX + 'v526';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './css/tokens.css?v=420',
-  './css/styles.css?v=420',
-  './js/covers.js?v=420',
-  './js/constants.js?v=420',
-  './js/utils.js?v=420',
-  './js/forecast.js?v=420',
-  './js/domain.js?v=420',
-  './js/storage.js?v=420',
-  './js/authority-budget.js?v=420',
+  './css/tokens.css?v=526',
+  './css/styles.css?v=526',
+  './css/profile.css?v=526',
+  './js/covers.js?v=526',
+  './js/constants.js?v=526',
+  './js/utils.js?v=526',
+  './js/forecast.js?v=526',
+  './js/domain.js?v=526',
+  './js/storage.js?v=526',
+  './js/authority-budget.js?v=526',
   './js/authority-budget.js',
   './js/protocol2-authority.mjs',
   './js/backup-archive.mjs',
@@ -22,13 +23,18 @@ const CORE_ASSETS = [
   './js/protocol2-writer.mjs',
   './js/business-root.mjs',
   './js/root-canonical.mjs',
-  './js/stats.js?v=420',
-  './js/modal.js?v=420',
-  './js/ui.js?v=420',
-  './js/ui-pantry.js?v=420',
-  './js/ui-daily.js?v=420',
-  './js/ui-settings.js?v=420',
-  './js/app.js?v=420'
+  './js/sha256.mjs',
+  './js/sha256-vendor.mjs',
+  './js/stats.js?v=526',
+  './js/modal.js?v=526',
+  './js/ui.js?v=526',
+  './js/ui-pantry.js?v=526',
+  './js/ui-daily.js?v=526',
+  './js/ui-settings.js?v=526',
+  './js/cat-profile.js?v=526',
+  './js/medical-record.js?v=526',
+  './js/ui-profile.js?v=526',
+  './js/app.js?v=526'
 ];
 
 self.addEventListener('install', (event) => {

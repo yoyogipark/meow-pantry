@@ -62,7 +62,8 @@
           itemModalBackdrop: UI.closeItemModal,
           feedModalBackdrop: UI.closeFeedModal,
           historyModalBackdrop: UI.closeStockHistoryModal,
-          photoPreviewBackdrop: UI.closeLightbox
+          photoPreviewBackdrop: UI.closeLightbox,
+          medicalPhotoBackdrop: MP.CatProfileUI && MP.CatProfileUI.closeMedicalPhoto
         };
         if (closers[modal.id]) closers[modal.id]();
         return;

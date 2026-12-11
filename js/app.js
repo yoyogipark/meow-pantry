@@ -591,8 +591,8 @@
         blockUnavailableAction(ev);
         return;
       }
-      if (target.matches('a[download]') ||
-          target.matches('#retryFullSaveBtn, #exportPreservedMemoryBtn, #rereadStorageBtn, #inspectStorageSourcesBtn, #retryStorageReadBtn, #confirmCancelBtn, #closeItemModalBtn, #cancelModalBtn, #closeFeedModalBtn, #cancelFeedModalBtn, #closeFlavorOpenModalBtn, #navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnSettings, ' +
+      if (      target.matches('a[download]') ||
+      target.matches('#retryFullSaveBtn, #exportPreservedMemoryBtn, #rereadStorageBtn, #inspectStorageSourcesBtn, #retryStorageReadBtn, #confirmCancelBtn, #closeItemModalBtn, #cancelModalBtn, #closeFeedModalBtn, #cancelFeedModalBtn, #closeFlavorOpenModalBtn, #navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnProfile, #navBtnSettings, ' +
             '[data-action="preview-img"], [data-action="item-history"], [data-action="archive-history"], ' +
             '[data-action="card-menu"], [data-compact-detail], [data-compact-tip], [data-shelf-progress], [data-open-progress], ' +
             '#closeLightboxBtn, #lightboxDots [data-photo-index], #closePantryDetailBtn, #closeHistoryModalBtn, #dailyHistoryBack, ' +
@@ -617,10 +617,11 @@
       blockUnavailableAction(ev);
     }, true);
 
-    // 1. Unified 4 Bottom Navigation Tabs: 粮仓库存 / 每日记录 / 喂养分析 / 备份设置
+    // 1. Unified 4 Bottom Navigation Tabs: 粮仓库存 / 每日记录 / 喂养分析 / 猫咪档案
     document.getElementById('navBtnPantry').addEventListener('click', function () { UI.switchTab('pantry'); });
     document.getElementById('navBtnDaily').addEventListener('click', function () { UI.switchTab('daily'); });
     document.getElementById('navBtnStats').addEventListener('click', function () { UI.switchTab('stats'); });
+    document.getElementById('navBtnProfile').addEventListener('click', function () { UI.switchTab('profile'); });
     document.getElementById('navBtnSettings').addEventListener('click', function () { UI.switchTab('settings'); });
     document.getElementById('retryStorageReadBtn').addEventListener('click', function () {
       if (!Storage.isSessionProtected()) Storage.loadFromStorage(function () { UI.renderAll(); }, { retry: true });
@@ -641,6 +642,108 @@
       var sources = document.getElementById('storageConflictSources');
       sources.hidden = !sources.hidden;
       this.setAttribute('aria-expanded', String(!sources.hidden));
+      if (sources.hidden) return;
+      var explanation = document.getElementById('storageConflictExplanation');
+      var summary = document.getElementById('storageDiagnosticSummary');
+      var diagnosticLabels = {
+        'not-attempted': '尚无本页镜像写入尝试记录',
+        written: '最近一次镜像写入成功',
+        'web-locks-unavailable': '未使用 Web Locks API，镜像写入被跳过',
+        'write-lock-not-held': '未持有写入锁，镜像写入被跳过',
+        'protection-skip': '保护检查未通过，镜像写入被跳过',
+        'quota-exceeded': '浏览器存储容量不足',
+        'security-error': '浏览器安全策略拒绝本地存储访问',
+        'serialization-error': '镜像数据序列化失败',
+        'other-write-error': '镜像写入失败，具体类型见异常信息'
+      };
+      var detailLabels = {
+        'combined-copy-unreadable': '合并备用副本不可读取',
+        'split-copy-unreadable': '分项备用副本不可读取',
+        'mirror-identity-mismatch': '备用副本身份与权威数据不匹配',
+        'authority-identity-changed': '写入期间权威提交身份发生变化',
+        'lock-not-held': '未取得写入锁'
+      };
+      summary.textContent = '正在读取只读存储诊断…';
+      Storage.getStorageDiagnostics().then(function (diagnostic) {
+        if (sources.hidden) return;
+        var lines = [];
+        function byteLabel(bytes) {
+          if (!Number.isSafeInteger(bytes) || bytes < 0) return '不可读取';
+          return bytes.toLocaleString() + ' B';
+        }
+        function revisionLabel(value) {
+          return Number.isSafeInteger(value) ? String(value) : '不可读取';
+        }
+        var write = diagnostic.mirrorWrite || {};
+        lines.push('最近镜像尝试：' + (diagnosticLabels[write.reason] || '状态未知') +
+          (write.scope === 'snapshot-mirror' ? '（恢复快照）' : '（精简副本）'));
+        if (write.webLocksAvailable !== null) {
+          lines.push('Web Locks API：' + (write.webLocksAvailable ? '可用' : '不可用'));
+        }
+        if (write.stage) lines.push('失败阶段：' + write.stage);
+        if (detailLabels[write.detail]) lines.push('保护细节：' + detailLabels[write.detail]);
+        if (write.exceptionName) {
+          lines.push('异常：' + write.exceptionName +
+            (write.exceptionCode === null ? '' : '（错误码 ' + write.exceptionCode + '）'));
+        }
+        if (write.stateMirrorWritten) lines.push('精简副本已写入；后续恢复快照步骤未完成。');
+        if (write.mirrorBytes !== null) lines.push('本次精简副本序列化大小：' + byteLabel(write.mirrorBytes));
+        if (write.snapshotBytes !== null) lines.push('本次恢复快照序列化大小：' + byteLabel(write.snapshotBytes));
+        lines.push('revision（IDB 当前只读观察 / 本页已验证 IDB / 内存 / 精简副本）：' +
+          revisionLabel(diagnostic.revisions.indexedDBObserved) + ' / ' +
+          revisionLabel(diagnostic.revisions.indexedDBValidatedInPage) + ' / ' +
+          revisionLabel(diagnostic.revisions.memory) + ' / ' +
+          revisionLabel(diagnostic.revisions.mirror));
+        lines.push('IDB 只读状态：' + diagnostic.revisions.indexedDBStatus +
+          '；精简副本完整性：' + diagnostic.revisions.mirrorIntegrity);
+        lines.push('精简副本大小：' + byteLabel(diagnostic.mirror.bytes) +
+          '；origin localStorage 估算：' + byteLabel(diagnostic.localStorage.bytes) +
+          '（' + (Number.isSafeInteger(diagnostic.localStorage.keyCount)
+            ? diagnostic.localStorage.keyCount + ' 个键' : '键数不可读') + '）');
+        if (diagnostic.localStorage.readErrorName || diagnostic.mirror.readErrorName) {
+          lines.push('localStorage 读取异常：' +
+            (diagnostic.localStorage.readErrorName || diagnostic.mirror.readErrorName));
+        }
+        if (diagnostic.mirror.fieldBytes && diagnostic.mirror.fieldBytes.length) {
+          lines.push('精简副本较大字段估算：' + diagnostic.mirror.fieldBytes.map(function (field) {
+            return field.label + ' ' + byteLabel(field.bytes);
+          }).join('；'));
+        }
+        var payloads = diagnostic.mirror.payloads;
+        if (payloads) {
+          lines.push('内嵌 Data URL：' + payloads.count + ' 项；图片 ' +
+            byteLabel(payloads.imageBytes) + '，PDF ' + byteLabel(payloads.pdfBytes) +
+            '，其他 ' + byteLabel(payloads.otherBytes) +
+            (payloads.truncated ? '（扫描达到安全上限，结果不完整）' : ''));
+        }
+        if (diagnostic.usage) {
+          lines.push('业务数据序列化估算：' + byteLabel(diagnostic.usage.businessBytesEstimate) +
+            '；照片 ' + byteLabel(diagnostic.usage.photoBytes) + '（' +
+            diagnostic.usage.photoCount + ' 项）；附件 ' +
+            byteLabel(diagnostic.usage.attachmentBytes) + '（' +
+            diagnostic.usage.attachmentCount + ' 项）');
+          if (diagnostic.usage.browserUsageEstimate !== null ||
+              diagnostic.usage.browserQuotaEstimate !== null) {
+            lines.push('浏览器总体用量 / 配额估算：' +
+              byteLabel(diagnostic.usage.browserUsageEstimate) + ' / ' +
+              byteLabel(diagnostic.usage.browserQuotaEstimate));
+          }
+        } else if (diagnostic.usageErrorName) {
+          lines.push('业务数据容量统计不可用：' + diagnostic.usageErrorName);
+        }
+        lines.push('采集时间：' + new Date(diagnostic.capturedAt).toLocaleString());
+        explanation.textContent = '以下信息为只读诊断；不包含业务内容、照片、附件或原始异常消息。';
+        summary.textContent = lines.join('\n');
+      }).catch(function (error) {
+        if (sources.hidden) return;
+        explanation.textContent = '只读诊断暂不可用；未对存储执行写入。';
+        var errorName = '';
+        try {
+          errorName = error && typeof error.name === 'string' ? error.name : '';
+        } catch (metadataError) { errorName = 'Error'; }
+        summary.textContent = '诊断读取失败' +
+          (/^[A-Za-z][A-Za-z0-9._-]{0,63}$/.test(errorName) ? '（类型：' + errorName + '）' : '。');
+      });
     });
     document.getElementById('rereadStorageBtn').addEventListener('click', function () {
       if (Storage.shouldConfirmReread() && !global.confirm('重新读取存储数据可能丢弃尚未完整保存的最新修改。请先使用「导出当前完整数据」并确认文件已保存。仍要重新读取吗？')) return;
@@ -2210,11 +2313,6 @@
       var log = button && st.logs.find(function (entry) { return entry.id === button.dataset.recordReminder; });
       if (log) UI.openFeedFromReminder(log);
     });
-    document.getElementById('pantryOverdueMedReminder').addEventListener('click', function () {
-      UI.switchTab('daily');
-      UI.closeDailyHistory();
-    });
-
     // 8. Stock Operation History Modal Controls
     var historyButton = document.getElementById('openStockHistoryBtn');
     var historyPressTimer;
@@ -3187,7 +3285,7 @@
       );
     }
 
-    function exportJsonBackup() {
+    function prepareBackupExport() {
       var activeFeedInput = document.activeElement.closest('[data-daily-feed]');
       if (activeFeedInput) {
         saveDailyFeedInput(activeFeedInput);
@@ -3195,22 +3293,15 @@
           activeFeedInput.blur();
         }
       }
-      Storage.exportJsonBackup(function (handedOff, token) {
-        confirmBackupExport(handedOff, token, '兼容 JSON 备份');
-      });
     }
 
-    document.getElementById('exportJsonBtn').addEventListener('click', exportJsonBackup);
-    document.getElementById('quickBackupNowBtn').addEventListener('click', exportJsonBackup);
-    document.getElementById('settingsBackupNowBtn').addEventListener('click', exportJsonBackup);
+    document.getElementById('quickBackupNowBtn').addEventListener('click', function () {
+      UI.switchTab('settings');
+    });
     document.getElementById('settingsZipBackupBtn').addEventListener('click', function () {
+      prepareBackupExport();
       Storage.exportZipBackup(function (handedOff, token) {
         confirmBackupExport(handedOff, token, 'ZIP 完整备份');
-      });
-    });
-    document.getElementById('settingsLightBackupBtn').addEventListener('click', function () {
-      Storage.exportLightweightJsonBackup(function (handedOff, token) {
-        confirmBackupExport(handedOff, token, '轻量 JSON 备份');
       });
     });
     document.getElementById('dismissBackupBannerBtn').addEventListener('click', function () {
@@ -3349,20 +3440,22 @@
 
     document.getElementById('undoOverwriteBtn').addEventListener('click', function () {
       var confirmation = Storage.captureConfirmation();
+      var snapshotTime = document.getElementById('undoSnapshotTimeText').textContent || '最近一次';
       UI.openConfirm(
-        '撤回上次全量覆盖恢复？',
-        '将恢复到上次全量导入前的本地数据快照（快照时间：' + (st.storageHealth.preRestoreSnapshotTime || '最近一次') + '）。',
-        '确认撤回恢复',
+        '撤销上次操作？',
+        '将用 ' + snapshotTime + ' 的快照覆盖当前数据，此时间之后新增或修改的内容会丢失。',
+        '确认撤销',
         function () {
           Storage.restorePreRestoreSnapshot(function (ok, writeFailed) {
             if (ok) {
               UI.renderAll();
-              UI.showToast('已成功恢复到覆盖前的本地快照数据');
+              UI.showToast('已撤销上次操作并恢复快照');
             } else if (!writeFailed) {
               UI.showToast('未找到可用的本地快照');
             }
           }, confirmation);
-        }
+        },
+        {alternativeLabel: '取消'}
       );
     });
 
@@ -3373,9 +3466,8 @@
           UI.showToast('数据已变化，请重新确认清空。');
           return;
         }
-        var revision = Storage.getSaveState().memoryRevision;
         Storage.savePreRestoreSnapshot(function (ok, snapshot) {
-          if (!ok || !Storage.canMutate() || Storage.getSaveState().memoryRevision !== revision) return;
+          if (!ok || !Storage.canMutate()) return;
           st.items = [];
           st.logs = [];
           st.stockHistory = [];
@@ -3489,6 +3581,7 @@
       node.innerHTML = Utils.getCategoryIcon(node.dataset.categoryIcon, 20);
     });
     UI.initModalAccessibility();
+    if (MP.CatProfileUI) MP.CatProfileUI.bindEvents();
     App.bindEvents();
     Utils.watchPhotoViews();
     UI.refreshPhotoViews = function () { UI.renderAll(); };

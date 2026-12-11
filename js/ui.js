@@ -101,12 +101,14 @@
       pantry: document.getElementById('viewPantry'),
       daily: document.getElementById('viewDaily'),
       stats: document.getElementById('viewStats'),
+      profile: document.getElementById('viewProfile'),
       settings: document.getElementById('viewSettings')
     };
     var navs = {
       pantry: document.getElementById('navBtnPantry'),
       daily: document.getElementById('navBtnDaily'),
       stats: document.getElementById('navBtnStats'),
+      profile: document.getElementById('navBtnProfile'),
       settings: document.getElementById('navBtnSettings')
     };
     Object.keys(views).forEach(function (k) {
@@ -117,6 +119,9 @@
     var bannerView = tabName === 'settings' ? views.pantry : views[tabName];
     var bannerAnchor = bannerView.querySelector('.page-hero-card');
     bannerAnchor.after(banner);
+    if (tabRenderers[tabName] && (staleTabs.has(tabName) || tabName === 'settings' || tabName === 'profile')) {
+      renderTab(tabName);
+    }
     if (tabName === 'daily') {
       UI.syncDailyQuickFeedFade();
       UI.syncDailyRecordTimes();
@@ -128,17 +133,37 @@
     window.scrollTo(0, 0);
   };
 
+  // Hidden tabs are marked stale and rendered when they are next shown.
+  var staleTabs = new Set();
+  var tabRenderers = {
+    pantry: function (resetMissingCategory) {
+      UI.renderStatusCounts();
+      UI.renderCategoryPills(resetMissingCategory);
+      UI.renderBrandDropdown();
+      UI.renderPantryList();
+    },
+    daily: function () { UI.renderDailyView(); },
+    stats: function () { Stats.renderStatsView(); },
+    settings: function () { UI.renderSettingsView(); },
+    profile: function () { if (MP.CatProfileUI) MP.CatProfileUI.render(); }
+  };
+
+  function renderTab(tabName, options) {
+    staleTabs.delete(tabName);
+    tabRenderers[tabName](Boolean(options && options.resetMissingCategory));
+  }
+
   UI.renderAll = function (options) {
+    var active = MP.state.activeTab;
+    // Category reset updates state.catFilter, so it cannot wait for the pantry tab to be shown.
+    var resetCategory = Boolean(options && options.resetMissingCategory);
     UI.renderSampleBanner();
     UI.renderHeaderProfile();
-    UI.renderStatusCounts();
-    UI.renderCategoryPills(options && options.resetMissingCategory);
-    UI.renderBrandDropdown();
     UI.renderMedReminderBanner();
-    UI.renderPantryList();
-    UI.renderDailyView();
-    Stats.renderStatsView();
-    UI.renderSettingsView();
+    Object.keys(tabRenderers).forEach(function (tabName) {
+      staleTabs.add(tabName);
+      if (tabName === active || (tabName === 'pantry' && resetCategory)) renderTab(tabName, options);
+    });
   };
 
   UI.renderSampleBanner = function () {

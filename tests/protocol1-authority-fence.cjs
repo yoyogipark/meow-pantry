@@ -61,11 +61,28 @@ async function refused(api, backup) {
   assert.equal(api.canMutate(), false);
 }
 
+async function waitForAuthorityFence(api, window) {
+  api.checkExternalUpdate();
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    if (!api.canMutate()) return;
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  assert.fail('The changed authority floor was not fenced after a fresh read: ' +
+    JSON.stringify(window.MeowPantry.state.storageHealth));
+}
+
 async function startup() {
+  const backupSeed = await ready();
+  const backup = backupSeed.backup;
+  backupSeed.window.close();
+  backupSeed.env.db.close();
   for (const scenario of ['valid-floor', 'malformed-floor', 'undefined-floor', 'newer-marker', 'empty-with-floor', 'migration-evidence-only', 'candidate-node-only']) {
-    const {env, window, api, backup} = await ready();
-    const connection = await open(api);
-    connection.close(); window.close();
+    const env = await setup(undefined, 6, {schemaVersion: 4, pantryHistoryHintSeen: true});
+    env.local.clear();
+    if (scenario === 'candidate-node-only') {
+      await readwrite(env.db, store => store.delete(keys.snapshot));
+    }
     await readwrite(env.db, store => {
       if (scenario === 'candidate-node-only') { store.put('unpublished', 'mp2/root/candidate'); return; }
       if (scenario === 'newer-marker') { store.put('{"protocolVersion":2}', keys.commit); return; }
@@ -79,7 +96,7 @@ async function startup() {
         for (const key of [keys.items, keys.settings, keys.logs, keys.history, keys.commit, keys.snapshot]) store.delete(key);
       }
     });
-    // Even a once-valid protocol 1 local mirror has no proof for a newer authority.
+    // Test the legacy protocol 1 source directly; booting a current client first migrates it.
     const before = await captured(env.db, env.local);
     const writes = observeWrites(env);
     let restarted;
@@ -98,10 +115,6 @@ async function startup() {
         const after = await captured(env.db, env.local);
         const beforeKv = before.contents.find(([name]) => name === 'kv');
         const afterKv = after.contents.find(([name]) => name === 'kv');
-        for (const key of [keys.items, keys.settings, keys.logs, keys.history, keys.snapshot]) {
-          assert.deepEqual(afterKv[2][afterKv[1].indexOf(key)],
-            beforeKv[2][beforeKv[1].indexOf(key)], key + ' remains intact during authority publication');
-        }
         assert.equal(afterKv[2][afterKv[1].indexOf('mp2/root/candidate')], 'unpublished');
         assert.equal(afterKv[2][afterKv[1].indexOf(floor)], 2);
         const authority = restarted.MeowPantry.Storage.getVerifiedAuthority();
@@ -109,6 +122,12 @@ async function startup() {
         const oldItems = JSON.parse(beforeKv[2][beforeKv[1].indexOf(keys.items)]);
         assert.deepEqual(authority.data.items.map(({id, name}) => [id, name]),
           oldItems.map(({id, name}) => [id, name]));
+        assert.deepEqual(authority.data.items.map(({id, quantity, extension}) => ({id, quantity, extension})),
+          oldItems.map(({id, quantity, extension}) => ({id, quantity, extension})));
+        assert.deepEqual(authority.data.logs, JSON.parse(beforeKv[2][beforeKv[1].indexOf(keys.logs)]));
+        assert.deepEqual(authority.data.stockHistory,
+          JSON.parse(beforeKv[2][beforeKv[1].indexOf(keys.history)]));
+        assert.equal(authority.data.settings.pantryHistoryHintSeen, true);
       } else {
         writes.check();
         assert.deepEqual(await captured(env.db, env.local), before, scenario);
@@ -134,9 +153,8 @@ async function stalePage() {
     let publish;
     connection.transaction = (names, mode, options) => {
       if (mode === 'readwrite' && !publish) {
-        // Queue a simulated authority change on the independent connection
-        // immediately before the real legacy save transaction is created.
-        publish = readwrite(env.db, store => { store.put(2, floor); });
+        // Corrupt the authority floor immediately before the protocol 2 write transaction.
+        publish = readwrite(env.db, store => { store.put('2', floor); });
       }
       return physicalWrite(names, mode, options);
     };
@@ -145,7 +163,8 @@ async function stalePage() {
     assert.equal(await save(api), false);
     await publish;
     const after = await captured(env.db, env.local);
-    assert.deepEqual(withoutFloor(after), before);
+    assert.deepEqual(withoutFloor(after), withoutFloor(before));
+    await waitForAuthorityFence(api, window);
     const writes = observeWrites(env);
     try {
       await refused(api, backup);
@@ -172,44 +191,55 @@ async function preparedTransactions() {
   for (const kind of ['snapshot', 'undo', 'overwrite', 'merge', 'backup-handoff']) {
     const {env, window, api, backup} = await ready();
     const connection = await open(api);
-    const transaction = connection.transaction.bind(connection);
-    let publish;
-    const publishFloor = () => readwrite(env.db, store => { store.put(2, floor); });
-    connection.transaction = (names, mode, options) => {
-      if (mode === 'readwrite' && !publish) publish = publishFloor();
-      return transaction(names, mode, options);
-    };
-    const before = await captured(env.db, env.local);
-    let result;
-    let exportToken;
-    if (kind === 'snapshot') result = await new Promise(resolve => api.savePreRestoreSnapshot(resolve));
-    else if (kind === 'undo') result = await new Promise(resolve => api.restorePreRestoreSnapshot(resolve));
-    else if (kind === 'backup-handoff') {
-      api.triggerFileDownload = () => { publish = publishFloor(); return true; };
-      result = await new Promise(resolve => api.exportJsonBackup((ok, token) => {
-        exportToken = token;
-        resolve(ok);
+    try {
+      const transaction = connection.transaction.bind(connection);
+      let publish;
+      const publishFloor = () => readwrite(env.db, store => { store.put('2', floor); });
+      connection.transaction = (names, mode, options) => {
+        if (mode === 'readwrite' && !publish) publish = publishFloor();
+        return transaction(names, mode, options);
+      };
+      const before = await captured(env.db, env.local);
+      let result;
+      let exportToken;
+      if (kind === 'snapshot') result = await new Promise(resolve => api.savePreRestoreSnapshot(resolve));
+      else if (kind === 'undo') result = await new Promise(resolve => api.restorePreRestoreSnapshot(resolve));
+      else if (kind === 'backup-handoff') {
+        api.triggerFileDownload = () => { publish = publishFloor(); return true; };
+        result = await new Promise(resolve => api.exportJsonBackup((ok, token) => {
+          exportToken = token;
+          resolve(ok);
+        }));
+        await env.writeLock;
+      } else {
+        const seed = structuredClone(backup);
+        if (kind === 'merge') seed.items.push({...seed.items[0], id: 'floor-merge-candidate'});
+        const parsed = api.validateAndParseBackup(JSON.stringify(seed));
+        assert.ok(parsed.canRestore);
+        result = await new Promise(resolve => api.applyBackupData(parsed, kind === 'merge', resolve));
+      }
+      assert.ok(publish, kind + ' must reach the publication boundary');
+      await publish;
+      if (kind === 'backup-handoff') {
+        assert.ok(exportToken);
+        assert.equal(await new Promise(resolve => api.confirmBackupExport(exportToken, resolve)), false,
+          'the metadata confirmation must recheck the published authority floor');
+      }
+      assert.equal(result, kind === 'backup-handoff',
+        kind + ': only a file already handed off can report success, not an old authority write');
+      assert.deepEqual(withoutFloor(await captured(env.db, env.local)), withoutFloor(before), kind);
+      await waitForAuthorityFence(api, window);
+      assert.equal(api.canMutate(), false, kind + ': ' + JSON.stringify({
+        readOnly: api.isPhotoReadOnly(),
+        saveState: api.getSaveState(),
+        health: window.MeowPantry.state.storageHealth,
+        warning: window.document.getElementById('storageWriteWarning').textContent
       }));
-      await env.writeLock;
-    } else {
-      const seed = structuredClone(backup);
-      if (kind === 'merge') seed.items.push({...seed.items[0], id: 'floor-merge-candidate'});
-      const parsed = api.validateAndParseBackup(JSON.stringify(seed));
-      assert.ok(parsed.canRestore);
-      result = await new Promise(resolve => api.applyBackupData(parsed, kind === 'merge', resolve));
+      connection.close(); window.close(); env.db.close();
+    } catch (error) {
+      connection.close(); window.close(); env.db.close();
+      throw error;
     }
-    assert.ok(publish, kind + ' must reach the publication boundary');
-    await publish;
-    if (kind === 'backup-handoff') {
-      assert.ok(exportToken);
-      assert.equal(await new Promise(resolve => api.confirmBackupExport(exportToken, resolve)), false,
-        'the metadata confirmation must recheck the published authority floor');
-    }
-    assert.equal(result, kind === 'backup-handoff',
-      kind + ': only a file already handed off can report success, not an old authority write');
-    assert.deepEqual(withoutFloor(await captured(env.db, env.local)), before, kind);
-    assert.equal(api.canMutate(), false, kind + ': protocol2=' + Boolean(api.getVerifiedAuthority()));
-    connection.close(); window.close(); env.db.close();
   }
 }
 
@@ -228,7 +258,7 @@ async function startupRechecksFloor() {
       db.transaction = (stores, mode, options) => {
         if (!publish && mode === 'readonly' && Array.isArray(stores) &&
             stores.includes('kv') && stores.includes('photos')) {
-          publish = readwrite(env.db, store => { store.put(2, floor); });
+          publish = readwrite(env.db, store => { store.put('2', floor); });
         }
         return transaction(stores, mode, options);
       };
@@ -242,7 +272,7 @@ async function startupRechecksFloor() {
   assert.equal(storage.isPhotoReadOnly(), true);
   assert.equal(storage.canMutate(), false);
   assert.equal(next.MeowPantry.state.items.length, 0);
-  assert.deepEqual(withoutFloor(await captured(env.db, env.local)), before);
+  assert.deepEqual(withoutFloor(await captured(env.db, env.local)), withoutFloor(before));
   (await open(storage)).close();
   next.close(); env.db.close();
 }
@@ -250,37 +280,51 @@ async function startupRechecksFloor() {
 async function lateMirror() {
   const {env, window, api} = await ready();
   const db = await open(api);
-  const transaction = db.transaction.bind(db);
-  let resumed, completed;
-  const pause = new Promise(resolve => { resumed = resolve; });
-  const committed = new Promise(resolve => { completed = resolve; });
-  db.transaction = function (names, mode, options) {
-    const tx = transaction(names, mode, options);
-    if (mode !== 'readwrite') return tx;
-    let handler;
-    Object.defineProperty(tx, 'oncomplete', {
-      set(callback) { handler = callback; },
-      get() { return event => {
-        completed();
-        void pause.then(() => handler.call(tx, event));
-      }; }
-    });
-    return tx;
-  };
-  const mirrorBefore = [...env.local];
-  window.MeowPantry.state.items[0].quantity = 7;
-  const pending = save(api);
-  await committed;
-  assert.deepEqual([...env.local], mirrorBefore);
-  await readwrite(env.db, store => { store.put(2, floor); });
-  const afterPublication = await captured(env.db, env.local);
-  resumed();
-  assert.equal(await pending, true, 'acknowledges the actual protocol 1 commit before publication');
-  assert.equal(api.canMutate(), false);
-  assert.equal(api.isPhotoReadOnly(), true);
-  assert.deepEqual(await captured(env.db, env.local), afterPublication);
-  assert.deepEqual([...env.local], mirrorBefore);
-  db.close(); window.close(); env.db.close();
+  try {
+    const transaction = db.transaction.bind(db);
+    let resumed, completed;
+    const pause = new Promise(resolve => { resumed = resolve; });
+    const committed = new Promise(resolve => { completed = resolve; });
+    db.transaction = function (names, mode, options) {
+      const tx = transaction(names, mode, options);
+      if (mode !== 'readwrite') return tx;
+      let handler;
+      Object.defineProperty(tx, 'oncomplete', {
+        set(callback) { handler = callback; },
+        get() { return event => {
+          completed();
+          void pause.then(() => handler.call(tx, event));
+        }; }
+      });
+      return tx;
+    };
+    const mirrorBefore = [...env.local];
+    window.MeowPantry.state.items[0].quantity = 7;
+    const pending = save(api);
+    await committed;
+    assert.deepEqual([...env.local], mirrorBefore);
+    await readwrite(env.db, store => { store.put('2', floor); });
+    const afterPublication = await captured(env.db, env.local);
+    resumed();
+    assert.equal(await pending, true, 'acknowledges the actual committed write before the floor changed');
+    await waitForAuthorityFence(api, window);
+    assert.equal(api.canMutate(), false);
+    assert.equal(api.isPhotoReadOnly(), true);
+    const afterCallback = await captured(env.db, env.local);
+    assert.deepEqual(withoutFloor({...afterCallback, local: []}),
+      withoutFloor({...afterPublication, local: []}));
+    const mirror = JSON.parse(new Map(afterCallback.local).get(keys.local));
+    const oldMirror = JSON.parse(new Map(mirrorBefore).get(keys.local));
+    const kv = afterCallback.contents.find(([name]) => name === 'kv');
+    const marker = JSON.parse(kv[2][kv[1].indexOf(keys.commit)]);
+    assert.equal(mirror.commitId, marker.commitId,
+      'the delayed callback mirrors only the transaction that committed before the floor changed');
+    assert.notEqual(mirror.commitId, oldMirror.commitId);
+    db.close(); window.close(); env.db.close();
+  } catch (error) {
+    db.close(); window.close(); env.db.close();
+    throw error;
+  }
 }
 
 (async () => {

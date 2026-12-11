@@ -1,8 +1,13 @@
 import { canonicalJSON, canonicalVersion, decodeCanonical, hashCanonical, parseRawJSON, sameBytes, utf8 } from './root-canonical.mjs';
 
-const modules = ['items', 'settings', 'logs', 'stockHistory'];
+const legacyModules = ['items', 'settings', 'logs', 'stockHistory'];
+const modules = [...legacyModules, 'cats', 'weightRecords'];
+const medicalModules = [...modules, 'medicalRecords'];
 const rootFormat = {format: 'meow-pantry-root', formatVersion: 1, schemaVersion: 6, protocolVersion: 2, canonicalVersion};
-const leafLimits = {items: [16 * 1024, 32], logs: [24 * 1024, 64], stockHistory: [24 * 1024, 64]};
+const leafLimits = {
+  items: [16 * 1024, 32], logs: [24 * 1024, 64], stockHistory: [24 * 1024, 64],
+  cats: [16 * 1024, 32], weightRecords: [24 * 1024, 64], medicalRecords: [24 * 1024, 64]
+};
 const fanout = 32;
 const fragmentLimit = 256 * 1024;
 const digestPattern = /^[a-f0-9]{64}$/;
@@ -20,6 +25,13 @@ function object(value) {
 
 function exactKeys(value, keys) {
   return object(value) && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+}
+
+function sourceModules(source) {
+  if (exactKeys(source, medicalModules)) return medicalModules;
+  if (exactKeys(source, modules)) return modules;
+  if (exactKeys(source, legacyModules)) return legacyModules;
+  return null;
 }
 
 function layoutLevels(node) {
@@ -98,8 +110,12 @@ function metric(files, previous, digestTimeMs) {
   };
 }
 
-export async function buildBusinessRoot(source, {previous, subtle} = {}) {
-  insist(exactKeys(source, modules) && Reflect.ownKeys(source).length === modules.length, 'Expected exactly four business modules');
+export async function buildBusinessRoot(source, {previous, subtle, allowMedicalRecords = false} = {}) {
+  const activeModules = sourceModules(source);
+  insist(activeModules && Reflect.ownKeys(source).length === activeModules.length,
+    'Expected exactly four business modules (legacy), six profile modules, or seven medical modules');
+  insist(activeModules !== medicalModules || allowMedicalRecords === true,
+    'Medical module support is not enabled');
   const old = previous === undefined ? undefined : handles.get(previous);
   insist(previous === undefined || old, 'Invalid previous business root handle');
   const files = new Map();
@@ -243,7 +259,7 @@ export async function buildBusinessRoot(source, {previous, subtle} = {}) {
   }
 
   // Capture inputs synchronously before hashing yields, so callers cannot mutate a plan mid-build.
-  const input = Object.fromEntries(modules.map(module => {
+  const input = Object.fromEntries(activeModules.map(module => {
     const descriptor = Object.getOwnPropertyDescriptor(source, module);
     insist(descriptor?.enumerable && Object.hasOwn(descriptor, 'value'), 'Invalid business module property');
     if (module === 'settings') {
@@ -252,7 +268,7 @@ export async function buildBusinessRoot(source, {previous, subtle} = {}) {
     }
     return [module, readRows(descriptor.value)];
   }));
-  for (const module of modules) {
+  for (const module of activeModules) {
     if (module !== 'settings') trees[module] = await buildRows(module, input[module]);
     else {
       const text = input.settings;
@@ -266,7 +282,7 @@ export async function buildBusinessRoot(source, {previous, subtle} = {}) {
     }
   }
 
-  const root = {...rootFormat, modules: Object.fromEntries(modules.map(module => {
+  const root = {...rootFormat, modules: Object.fromEntries(activeModules.map(module => {
     const index = trees[module]?.ref ?? null;
     return [module, {count: index?.count ?? 0, index}];
   }))};
@@ -317,7 +333,7 @@ export async function readBusinessSource(read, rootId, options) {
 }
 
 async function traverseBusinessRoot(read, rootId, {
-  subtle, limits = {}, retain = true, budget = {}, observe = {}
+  subtle, limits = {}, retain = true, budget = {}, observe = {}, allowMedicalRecords = false
 } = {}) {
   insist(typeof rootId === 'string' && /^r2-[a-f0-9]{64}$/.test(rootId), 'Invalid root ID');
   const allowed = {...limitsDefault, ...limits};
@@ -367,7 +383,7 @@ async function traverseBusinessRoot(read, rootId, {
       // Keep the hashed byte snapshot and the parsed byte snapshot identical.
       const bytes = retain ? new Uint8Array(input) : input;
       const start = performance.now();
-      insist(await hashCanonical(kind, bytes, subtle) === digest, 'Immutable record digest mismatch');
+      insist(await hashCanonical(kind, bytes, subtle, observe.digest) === digest, 'Immutable record digest mismatch');
       digestTimeMs += performance.now() - start;
       domains.set(key, {kind, size: bytes.length});
       if (!retain) return bytes;
@@ -434,7 +450,7 @@ async function traverseBusinessRoot(read, rootId, {
       observe.fragments?.(bytes.length);
     }
     const start = performance.now();
-    insist(await hashCanonical('value', bytes, subtle) === value.valueDigest, 'Large value digest mismatch');
+    insist(await hashCanonical('value', bytes, subtle, observe.digest) === value.valueDigest, 'Large value digest mismatch');
     digestTimeMs += performance.now() - start;
     const decoded = decode(bytes);
     observe.fragments?.(0);
@@ -514,11 +530,14 @@ async function traverseBusinessRoot(read, rootId, {
 
   const rootDigest = rootId.slice(3);
   const root = decode(await get('root/' + rootDigest, 'root', rootDigest));
+  const activeModules = object(root.modules) ? Object.keys(root.modules) : [];
+  const supportedModules = (allowMedicalRecords === true && exactKeys(root.modules, medicalModules)) ||
+    exactKeys(root.modules, modules) || exactKeys(root.modules, legacyModules);
   insist(exactKeys(root, [...Object.keys(rootFormat), 'modules']) &&
-    Object.entries(rootFormat).every(([key, value]) => root[key] === value) && exactKeys(root.modules, modules),
+    Object.entries(rootFormat).every(([key, value]) => root[key] === value) && supportedModules,
   'Invalid business root format or missing module');
   let declaredRecords = 0;
-  for (const module of modules) {
+  for (const module of activeModules) {
     const entry = root.modules[module];
     insist(exactKeys(entry, ['count', 'index']) && Number.isSafeInteger(entry.count) &&
       entry.count >= 0 && entry.count <= allowed.records, 'Invalid module descriptor');

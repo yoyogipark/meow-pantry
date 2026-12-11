@@ -3,7 +3,7 @@ const { execFileSync } = require('node:child_process');
 const { createHash, webcrypto } = require('node:crypto');
 const { runInNewContext } = require('node:vm');
 const { IDBDatabase, IDBFactory, IDBObjectStore } = require('fake-indexeddb');
-const { setup, boot, keys, observeWrites } = require('./photo-protection.cjs');
+const { setup, boot, observeWrites } = require('./photo-protection.cjs');
 
 const dbName = 'MeowPantryLocalDB';
 const v420 = '15e581c02c8456b6aca611d04c4223e2ea57e358';
@@ -142,7 +142,16 @@ async function checkUpgrade(scripts, withoutLocks) {
   const storage = page.MeowPantry.Storage;
   const db = await openApp(storage);
   assert.equal(storage.canMutate(), true);
-  assert.equal(await revert(storage), true, 'existing snapshot is usable after version-barrier upgrade');
+  const restored = await revert(storage);
+  if (!restored) {
+    const warning = page.document.getElementById('storageWriteWarning').textContent;
+    db.close();
+    upgraded.close();
+    page.close();
+    blocked.close();
+    oldPage.close();
+    assert.fail('existing snapshot is usable after version-barrier upgrade: ' + warning);
+  }
   assert.deepEqual(await bytes(upgraded), originalPhotos);
   db.close();
   upgraded.close();
@@ -439,16 +448,17 @@ async function checkMissingCrypto() {
   const input = { fileName: 'report.pdf', mimeType, blob: pdfBlob('%PDF-A') };
   try {
     const valid = await attachments.add(input);
+    Object.defineProperty(page.crypto, 'subtle', { value: undefined });
+    const digest = createHash('sha256').update(Buffer.from(await input.blob.arrayBuffer())).digest('hex');
+    assert.equal(await attachments.sha256(input.blob), digest);
+    assert.equal((await attachments.verify(valid)).sha256, digest);
+    assert.equal((await attachments.read(valid.id)).sha256, digest);
+    const httpAttachment = await attachments.add(input);
+    assert.equal(httpAttachment.sha256, digest);
+    assert.equal(await requestValue(db, 'attachments', 'readonly', store => store.count()), 2);
     Object.defineProperty(page.crypto, 'getRandomValues', { value: undefined });
     assert.throws(() => attachments.createId(), { code: 'crypto-unavailable' });
     await assert.rejects(attachments.add(input), { code: 'crypto-unavailable' });
-    Object.defineProperty(page.crypto, 'subtle', { value: undefined });
-    await assert.rejects(attachments.sha256(input.blob), { code: 'crypto-unavailable' });
-    await assert.rejects(attachments.verify(valid), { code: 'crypto-unavailable' });
-    await assert.rejects(attachments.read(valid.id), { code: 'crypto-unavailable' });
-    await assert.rejects(attachments.add({ ...input, id: 'missing-crypto' }), { code: 'crypto-unavailable' });
-    assert.equal(await storedAttachment(db, 'missing-crypto'), undefined);
-    assert.equal(await requestValue(db, 'attachments', 'readonly', store => store.count()), 1);
   } finally { db.close(); page.close(); }
 }
 

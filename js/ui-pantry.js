@@ -10,10 +10,42 @@
     return pieces === null ? '件数未明' : '共 ' + Utils.formatQuantity(pieces, '件');
   }
 
+  // Item evaluations only depend on the item and today's date, so one render pass can reuse them.
+  var renderCache = null;
+
+  function withRenderCache(render) {
+    return function () {
+      if (renderCache) return render.apply(this, arguments);
+      renderCache = { evaluated: new Map(), statuses: new Map() };
+      try {
+        return render.apply(this, arguments);
+      } finally {
+        renderCache = null;
+      }
+    };
+  }
+
+  function cached(store, item, compute) {
+    if (!renderCache) return compute(item);
+    var map = renderCache[store];
+    if (!map.has(item)) map.set(item, compute(item));
+    return map.get(item);
+  }
+
+  function evaluate(item) {
+    return cached('evaluated', item, function (row) { return Domain.evaluateItem(row); });
+  }
+
+  function itemStatusCounts(item) {
+    return cached('statuses', item, function (row) {
+      return Object.values(Domain.summarizeStockDetailStatuses([row]));
+    });
+  }
+
   function itemHasStatus(item, status) {
-    var counts = Object.values(Domain.summarizeStockDetailStatuses([item]));
+    var counts = itemStatusCounts(item);
     return counts.length ? counts.some(function (count) { return count[status] > 0; })
-      : Domain.evaluateItem(item).status === status;
+      : evaluate(item).status === status;
   }
 
   function summarizeArchivedPieces(items, allUnits) {
@@ -107,6 +139,7 @@
       '<g class="cat-stock-expression" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">' +
       eyes + '</g></svg>';
   }
+  UI.catStockIcon = catStockIcon;
 
   function archiveLiveStock(quantity, unit) {
     var rounded = Utils.round2(quantity);
@@ -133,7 +166,7 @@
       column('used', '已用', used, unit, 'closed') + '</div>';
   }
 
-  UI.renderStatusCounts = function () {
+  UI.renderStatusCounts = withRenderCache(function () {
     var st = MP.state;
     var cStock = 0;
     var cExpiring = 0;
@@ -152,7 +185,7 @@
           if (it.brand && it.brand.trim()) brands.add(it.brand.trim());
         }
       }
-      var ev = Domain.evaluateItem(it);
+      var ev = evaluate(it);
       if (ev.status === 'empty') {
         if (it.manualFeedArchive !== true) emptyItems.push(it);
       } else {
@@ -200,12 +233,12 @@
     }
 
     document.getElementById('pantryStatusHint').classList.toggle('hidden-view', st.settings.pantryStatusHintSeen);
-  };
+  });
 
   function itemMatchesStatus(it, ev) {
     var st = MP.state;
     if (st.pantryHealthFilter === 'expiring_packages') {
-      return Object.values(Domain.summarizeStockDetailStatuses([it])).some(function (unit) { return unit.expiring > 0; });
+      return itemStatusCounts(it).some(function (unit) { return unit.expiring > 0; });
     }
     if (st.statusFilter === 'in_stock' && ev.status === 'empty') return false;
     if (st.statusFilter === 'expiring' || st.statusFilter === 'expired') {
@@ -241,10 +274,10 @@
     return entries;
   }
 
-  UI.renderCategoryPills = function (resetMissingCategory) {
+  UI.renderCategoryPills = withRenderCache(function (resetMissingCategory) {
     var st = MP.state;
     var counts = { all: 0, dry: 0, can: 0, freeze: 0, treat: 0, supp: 0, med: 0, supplies: 0 };
-    var matched = Domain.archiveViewItems(st.items).filter(function (item) { return itemMatchesStatus(item, Domain.evaluateItem(item)); });
+    var matched = Domain.archiveViewItems(st.items).filter(function (item) { return itemMatchesStatus(item, evaluate(item)); });
     var archiveMode = st.statusFilter === 'empty';
     if (archiveMode) matched = matched.filter(function (item) { return !item.manualFeedArchive; });
     pantryEntries(matched).forEach(function (entry) {
@@ -272,7 +305,7 @@
     bar.classList.toggle('is-collapsed', collapsed);
     bar.toggleAttribute('inert', collapsed);
     bar.setAttribute('aria-hidden', String(collapsed));
-  };
+  });
 
   UI.renderBrandDropdown = function () {
     var st = MP.state;
@@ -459,10 +492,6 @@
       Utils.formatDays(evaluated.openRemaining).tone + '">' + groups + '</div>';
   }
 
-  function stockActionIcon(path) {
-    return '<svg class="stock-action-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg> ';
-  }
-
   function cardOverflowMenu(item, showHistory) {
     var id = Utils.escapeHtml(item.id);
     var canOpen = Number(item.quantity) > 0 && (item.flavors
@@ -496,7 +525,7 @@
     var locationPurchase = [item.location ? Utils.uiIcon('map-pin', 14) + Utils.escapeHtml(item.location) : '',
       item.batchCode ? '购入渠道 ' + Utils.escapeHtml(item.batchCode) : '',
       purchased > 0 ? '购入 ' + Utils.escapeHtml(Utils.formatNumber(purchased) + group.unit) : ''].filter(Boolean).join(' · ');
-    var ev = Domain.evaluateItem(item);
+    var ev = evaluate(item);
     var datePanel = renderDetailedDatePanel(item, ev, opened);
     var freshPanel = '';
     if (Number(item.openDaysLimit) > 0) {
@@ -536,7 +565,7 @@
           (opened ? '<button type="button" data-action="consume-one" data-id="' + id + '" class="btn-feed inventory-primary-action">' + actionContent + '</button>' : '') + '</div></div></article>';
   }
 
-  UI.renderPantryList = function () {
+  UI.renderPantryList = withRenderCache(function () {
     var currentPreview = MP.Storage.getPreviewSources();
     var missingItems = Boolean(currentPreview && currentPreview.items === '无法核对');
     document.querySelector('.status-card-grid').classList.toggle('hidden-view', missingItems);
@@ -560,7 +589,7 @@
     sort.value = archiveMode ? st.archiveSortBy || 'finished_desc' : supplyMode ? st.supplySortBy || 'supply_days_asc' : st.sortBy;
     var q = st.searchQuery.trim().toLowerCase();
     var filtered = Domain.archiveViewItems(st.items).filter(function (it) {
-      var ev = Domain.evaluateItem(it);
+      var ev = evaluate(it);
       if (!itemMatchesStatus(it, ev)) return false;
       if (st.catFilter === 'food' ? ev.group !== 'food' :
         st.catFilter !== 'all' && it.category !== st.catFilter) return false;
@@ -576,8 +605,8 @@
     });
 
     if (!archiveMode) filtered.sort(function (a, b) {
-      var ea = Domain.evaluateItem(a);
-      var eb = Domain.evaluateItem(b);
+      var ea = evaluate(a);
+      var eb = evaluate(b);
       if (st.sortBy === 'exp_asc') return ea.effectiveDays - eb.effectiveDays;
       if (st.sortBy === 'exp_desc') return eb.effectiveDays - ea.effectiveDays;
       if (st.sortBy === 'prod_desc') return String(b.prodDate || '').localeCompare(String(a.prodDate || ''));
@@ -625,8 +654,8 @@
     if (st.pantryDisplayMode === 'compact' && !archiveMode && !supplyMode && sort.value === 'exp_asc') {
       var groupOrder = { expired: 0, expiring: 1, fresh: 2 };
       entries.sort(function (a, b) {
-        return (a.item ? groupOrder[Domain.evaluateItem(a.item).status] : 3) -
-          (b.item ? groupOrder[Domain.evaluateItem(b.item).status] : 3);
+        return (a.item ? groupOrder[evaluate(a.item).status] : 3) -
+          (b.item ? groupOrder[evaluate(b.item).status] : 3);
       });
     }
     var hasExtraFilter = (st.statusFilter !== 'in_stock' || Boolean(st.pantryHealthFilter) || st.catFilter !== 'all' || st.brandFilter !== 'all' || Boolean(q));
@@ -990,7 +1019,7 @@
       var compactRows = pagedItems.map(function (entry) {
         if (entry.archive) return renderCompactArchive(entry.archive);
         var it = entry.item;
-        var ev = Domain.evaluateItem(it);
+        var ev = evaluate(it);
         var catInfo = MP.CATEGORIES[it.category] || MP.CATEGORIES.dry;
         var expiryDays = ev.expDays;
         var expiryLabel = expiryDays === null ? '未填写到期日期' : Utils.formatExpiryShort(expiryDays, false);
@@ -1048,7 +1077,7 @@
       if (it.category === 'supplies') {
         return renderSupplyInventoryCard(supplyBatchEstimate(it), historyIcon, productQuantity);
       }
-      var ev = Domain.evaluateItem(it);
+      var ev = evaluate(it);
       var catInfo = MP.CATEGORIES[it.category] || MP.CATEGORIES.dry;
       var unit = it.unit || '件';
       var stock = detailedOpenStock(it, unit);
@@ -1145,5 +1174,5 @@
       );
     }
     listEl.innerHTML = pagedItems.map(renderDetailedItem).join('');
-  };
+  });
 })(typeof window !== 'undefined' ? window : globalThis);
