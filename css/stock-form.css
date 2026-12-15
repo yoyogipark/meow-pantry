@@ -963,18 +963,7 @@
   font-size: var(--fs-body);
   font-weight: var(--fw-heavy);
 }
-#itemModalBackdrop #itemForm #cancelModalBtn {
-  flex: none;
-  width: 96px;
-  height: 48px;
-  min-height: 48px;
-  border: 1px solid var(--divider);
-  border-radius: 24px;
-  background: var(--card-bg);
-  color: var(--chip-ink);
-  font-size: var(--fs-title);
-  font-weight: var(--fw-heavy);
-}
+
 #itemModalBackdrop #itemForm #saveItemBtn {
   flex: 1;
   height: 48px;

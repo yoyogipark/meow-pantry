@@ -444,15 +444,7 @@ input[type="date"].ios-input::-webkit-date-and-time-value {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#headerMascotImg {
-  flex: none;
-  width: var(--brand-icon-size);
-  height: var(--brand-icon-size);
-  object-fit: cover;
-  border: var(--border-default-width) solid var(--border-warm);
-  border-radius: var(--brand-icon-radius);
-  background: var(--secondary-bg);
-}
+
 .page-header {
   display: flex;
   align-items: center;
@@ -938,24 +930,9 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   background: var(--accent-soft);
 }
 
-#unitCorrectionFields {
-  padding-block: 8px;
-}
 
-#unitCorrectionFields .purchase-packaging-note {
-  margin-top: 4px;
-}
 
-#correctUnitBtn {
-  padding: 0 12px;
-  background-color: var(--accent-strong);
-  color: var(--text-on-accent);
-}
 
-#correctUnitBtn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 
 .purchase-packaging-toggle {
   display: flex;
@@ -1984,8 +1961,7 @@ summary.feeding-care-heading { cursor: pointer; }
 #itemForm .stock-form-required { color: var(--accent-strong); }
 
 #itemForm .ios-input,
-#itemForm .ios-date-wrap,
-#itemForm #unitCorrectionFields .ios-input {
+#itemForm .ios-date-wrap{
   width: 100%;
   min-width: 0;
   max-width: 100%;
@@ -3438,14 +3414,6 @@ summary.feeding-care-heading { cursor: pointer; }
 
 #itemModalBackdrop.is-editing-item #fieldQty { background: var(--card-bg); }
 
-#itemModalBackdrop.is-editing-item #correctUnitBtn {
-  display: flex;
-  width: fit-content;
-  margin-inline-start: auto;
-  padding: 0 12px;
-  background: var(--secondary-bg);
-  color: var(--secondary-text);
-}
 
 #itemModalBackdrop { bottom: var(--stock-form-keyboard-offset, 0px); }
 

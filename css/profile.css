@@ -5290,7 +5290,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
   position: relative; margin: 8px 0 0 2px; padding: 0 0 0 18px; border: 0; background: transparent; color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-regular); line-height: 1.4;
 }
 #feedModalBackdrop #feedForm #feedNursingHint.hidden-view { display: none; }
-#feedModalBackdrop #feedForm #feedNursingHint::before, #feedModalBackdrop #feedForm #feedNursingReminderPreviewIcon::before, #feedModalBackdrop #feedForm #feedReminderPreview::before, #feedModalBackdrop #feedForm .feed-last-note::before {
+#feedModalBackdrop #feedForm #feedNursingHint::before, #feedModalBackdrop #feedForm #feedReminderPreview::before, #feedModalBackdrop #feedForm .feed-last-note::before {
   content: ""; position: absolute; left: 0; top: 1px; width: 13px; height: 13px;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A7261' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center / contain no-repeat;
 }

@@ -3,7 +3,6 @@
   'use strict';
   var MP = global.MeowPantry = global.MeowPantry || {};
 
-  MP.APP_VERSION = '3.0.0';
   MP.SCHEMA_VERSION = 6;
   MP.BACKUP_VERSION = 4;
   MP.BACKUP_SCHEMA_VERSION = 4;
