@@ -4975,6 +4975,9 @@ async function run() {
   assert.equal(el('undoOverwriteWrap').querySelector('.settings-snapshot-info strong').textContent, '上次操作前快照');
   assert.equal(el('undoSnapshotTimeText').textContent, '2024/12/10 13:33');
   assert.equal(el('undoOverwriteBtn').textContent.trim(), '撤销上次操作');
+  // Earlier feed steps can leave a finish/redeem confirm open or still settling; clear it so this click owns the dialog.
+  ui.closeConfirm();
+  await settle();
   el('undoOverwriteBtn').click();
   assert.equal(el('confirmTitle').textContent, '撤销上次操作？');
   assert.equal(el('confirmMessage').textContent,
