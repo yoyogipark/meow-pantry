@@ -14,6 +14,19 @@ const created = await createBackupZip([
 ], {exportedAt: '2025-01-02T03:04:05.000Z', schemaVersion: 5});
 
 const imported = await readBackupZip(created.blob);
+for (const [path, file] of imported.files) {
+  // Standalone copies typed from the manifest (iOS Safari stores a slice of a picked file as the whole file).
+  assert.equal(file.blob.type, file.mimeType, 'archive blob carries its declared type: ' + path);
+  assert.equal(file.blob.size, file.size);
+}
+const progressEvents = [];
+await readBackupZip(created.blob, {onProgress: progress => progressEvents.push(progress)});
+assert.ok(progressEvents.length >= 2, 'restore progress is reported while files are verified');
+assert.equal(progressEvents[0].done, 0);
+const lastProgress = progressEvents[progressEvents.length - 1];
+assert.equal(lastProgress.done, lastProgress.total, 'progress ends at every payload byte');
+assert.equal(lastProgress.files, lastProgress.fileCount);
+assert.ok(progressEvents.every((event, index) => index === 0 || event.done >= progressEvents[index - 1].done), 'progress never goes backwards');
 assert.equal(imported.manifest.backupType, 'complete');
 assert.equal(imported.files.size, 3);
 for (const [path, original] of [
