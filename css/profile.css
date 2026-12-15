@@ -5303,7 +5303,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 
 #feedModalBackdrop #feedForm label:not(.care-chip):not(.feed-auto-open), #feedModalBackdrop #feedForm .feed-meal-label, #feedModalBackdrop #feedForm #feedStockLabel,
 #feedModalBackdrop #feedForm #feedNursingProjects legend { margin: 0 0 6px; color: var(--text-title); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
-#feedModalBackdrop #feedForm [style*="accent-strong"] { color: var(--text-danger) !important; }
+#feedModalBackdrop #feedForm :is([style*="accent-strong"], .required-mark) { color: var(--text-danger) !important; }
 #feedModalBackdrop #feedForm :is(.ios-input, .ios-date-wrap):not(.feed-card-date *) {
   height: 46px; min-height: 46px; max-height: 46px; padding-block: 0; border: 1px solid #F1E4D3; border-radius: 16px; background: #FBF6EC; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-medium);
 }

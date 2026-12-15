@@ -988,15 +988,15 @@
     function renderCompactArchive(grp) {
       var rep = grp.latestItem;
       return (
-        '<div class="ios-card archive-card" style="padding:10px 12px;">' +
-          '<div data-action="edit" data-id="' + Utils.escapeHtml(rep.id) + '" style="min-width:0;flex:1;cursor:pointer;">' +
-            '<div class="archive-row" style="display:flex;align-items:center;gap:5px;min-width:0;">' +
+        '<div class="ios-card archive-card archive-card--compact">' +
+          '<div class="archive-main" data-action="edit" data-id="' + Utils.escapeHtml(rep.id) + '">' +
+            '<div class="archive-row archive-row--compact">' +
               Utils.getCategoryIcon(rep.category) +
-              '<span style="font-size:11px;font-weight:700;color:var(--accent-strong);background:var(--accent-soft);padding:1px 6px;border-radius:6px;flex-shrink:0;">' + Utils.escapeHtml(rep.brand) + '</span>' +
-              '<strong style="font-size:13.5px;color:var(--text-main);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + Utils.escapeHtml(rep.name) + '</strong>' +
+              '<span class="archive-chip archive-chip--accent">' + Utils.escapeHtml(rep.brand) + '</span>' +
+              '<strong class="archive-name">' + Utils.escapeHtml(rep.name) + '</strong>' +
               archiveBadge(grp) +
             '</div>' +
-            '<div style="font-size:11px;color:var(--text-muted);margin-top:3px;">' +
+            '<div class="archive-sub">' +
               '共 ' + Utils.formatQuantity(grp.batches.length, '个历史批次') + (Utils.formatInventoryItemSpec(rep) ? (' · 规格 ' + Utils.escapeHtml(Utils.formatInventoryItemSpec(rep))) : '') +
             '</div>' +
           '</div>' +
@@ -1013,11 +1013,11 @@
       var palHtml = detailCardRatings(rep);
       var coverSrc = MP.getItemCoverSrc(rep);
       var realTag = MP.getItemImages(rep).length
-        ? '<span style="position:absolute;bottom:3px;right:3px;background:var(--photo-badge-bg);color:var(--text-on-accent);font-size:11px;font-weight:700;padding:1px 5px;border-radius:6px;">实拍</span>'
+        ? '<span class="archive-photo-tag">实拍</span>'
         : '';
       var thumbHtml =
-        '<button type="button" data-action="preview-img" data-id="' + Utils.escapeHtml(rep.id) + '" aria-label="查看口粮图片" style="position:relative;width:64px;height:64px;padding:0;border:1px solid var(--border-warm);border-radius:14px;overflow:hidden;background:var(--control-bg);flex-shrink:0;cursor:pointer;">' +
-          '<img ' + Utils.photoAttributes(coverSrc, rep) + ' alt="' + Utils.escapeHtml(rep.name) + '" style="width:100%;height:100%;object-fit:cover;display:block;">' +
+        '<button type="button" data-action="preview-img" data-id="' + Utils.escapeHtml(rep.id) + '" aria-label="查看口粮图片" class="archive-photo-btn">' +
+          '<img ' + Utils.photoAttributes(coverSrc, rep) + ' alt="' + Utils.escapeHtml(rep.name) + '">' +
           realTag + UI.itemPhotoCountBadge(rep) +
         '</button>';
 
@@ -1036,32 +1036,32 @@
           totalUnitsWithDays += bUsed;
         }
         var durationBadgeHtml = cDays !== null
-          ? '<span style="font-size:11px;font-weight:800;color:var(--accent-strong);background:var(--accent-soft);padding:1px 7px;border-radius:6px;">' + Utils.uiIcon('timer') + '共 ' + Utils.formatQuantity(cDays, '天') + '</span>'
+          ? '<span class="archive-chip archive-chip--accent archive-chip--duration">' + Utils.uiIcon('timer') + '共 ' + Utils.formatQuantity(cDays, '天') + '</span>'
           : '';
 
         var openFinishLine = '';
         if (bItem.discardedCount && bFin) {
-          openFinishLine = '<div style="margin-top:3px;font-size:11.5px;color:var(--text-muted);">核销日期 ' + Utils.escapeHtml(bFin) + ' · 含丢弃 ' + Utils.escapeHtml(Utils.formatQuantity(bItem.discardedCount, bItem.unit || '件')) + '</div>';
+          openFinishLine = '<div class="archive-batch-note">核销日期 ' + Utils.escapeHtml(bFin) + ' · 含丢弃 ' + Utils.escapeHtml(Utils.formatQuantity(bItem.discardedCount, bItem.unit || '件')) + '</div>';
         } else if (bOpen && bFin) {
-          openFinishLine = '<div style="margin-top:3px;font-size:11.5px;color:var(--text-main);font-weight:600;">' + Utils.uiIcon('lock-open') + '开封日期 ' + Utils.escapeHtml(bOpen) + ' → ' + Utils.uiIcon('circle-check') + '核销日期 ' + Utils.escapeHtml(bFin) + '</div>';
+          openFinishLine = '<div class="archive-batch-note archive-batch-note--strong">' + Utils.uiIcon('lock-open') + '开封日期 ' + Utils.escapeHtml(bOpen) + ' → ' + Utils.uiIcon('circle-check') + '核销日期 ' + Utils.escapeHtml(bFin) + '</div>';
         } else if (bFin) {
-          openFinishLine = '<div style="margin-top:3px;font-size:11.5px;color:var(--text-muted);">✓ 核销日期 ' + Utils.escapeHtml(bFin) + '</div>';
+          openFinishLine = '<div class="archive-batch-note">✓ 核销日期 ' + Utils.escapeHtml(bFin) + '</div>';
         } else if (bOpen) {
-          openFinishLine = '<div style="margin-top:3px;font-size:11.5px;color:var(--text-muted);">' + Utils.uiIcon('lock-open') + '开封日期 ' + Utils.escapeHtml(bOpen) + '</div>';
+          openFinishLine = '<div class="archive-batch-note">' + Utils.uiIcon('lock-open') + '开封日期 ' + Utils.escapeHtml(bOpen) + '</div>';
         }
 
         return (
-          '<div class="archive-batch-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 44px 8px 10px;border-radius:10px;background:var(--card-bg);border:1px solid var(--border-warm);">' +
-            '<div style="min-width:0;flex:1;">' +
-              '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-                '<span style="font-size:11px;font-weight:700;color:var(--text-muted);background:var(--status-neutral-bg);padding:1px 6px;border-radius:5px;">批次 #' + (grp.batches.length - bIdx) + '</span>' +
-                '<strong style="font-size:12.5px;color:var(--ok);">核销 ' + Utils.escapeHtml(Utils.formatQuantity(bUsed, rep.unit || '件')) + '</strong>' +
+          '<div class="archive-batch-row">' +
+            '<div class="archive-batch-main">' +
+              '<div class="archive-batch-line">' +
+                '<span class="archive-chip archive-chip--neutral">批次 #' + (grp.batches.length - bIdx) + '</span>' +
+                '<strong class="archive-batch-used">核销 ' + Utils.escapeHtml(Utils.formatQuantity(bUsed, rep.unit || '件')) + '</strong>' +
                 durationBadgeHtml +
-                (packTxt ? '<span style="font-size:11px;color:var(--text-muted);">' + packTxt + '</span>' : '') +
-                (priceTxt ? '<span style="font-size:11px;color:var(--text-muted);">' + Utils.escapeHtml(priceTxt) + '</span>' : '') +
+                (packTxt ? '<span class="archive-text-small">' + packTxt + '</span>' : '') +
+                (priceTxt ? '<span class="archive-text-small">' + Utils.escapeHtml(priceTxt) + '</span>' : '') +
               '</div>' +
               openFinishLine +
-              '<div style="margin-top:2px;font-size:11px;color:var(--text-muted);">' +
+              '<div class="archive-batch-dates">' +
                 '生产日期 ' + Utils.escapeHtml(Utils.formatListDate(bItem.prodDate, '未填写')) + ' · 到期日期 ' + Utils.escapeHtml(Utils.formatListDate(bItem.expDate, '—')) +
                 (bItem.batchCode ? (' · 购入渠道 ' + Utils.escapeHtml(bItem.batchCode)) : '') +
               '</div>' +
@@ -1076,27 +1076,27 @@
         : '';
 
       return (
-        '<article class="ios-card archive-card" style="padding:15px;">' +
-          '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:11px;">' +
+        '<article class="ios-card archive-card archive-card--detail">' +
+          '<div class="archive-head">' +
             thumbHtml +
-            '<div style="min-width:0;flex:1;">' +
-              '<div class="archive-row" style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">' +
-                '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:4px;">' +
-                  '<span style="background:var(--status-neutral-bg);color:var(--text-main);padding:2px 8px;border-radius:8px;font-size:11px;font-weight:700;">' + Utils.getCategoryIcon(rep.category, 20) + ' ' + catInfo.label + '</span>' +
-                  '<span style="background:var(--brand-surface);color:var(--brand-ink);padding:2px 9px;border-radius:8px;font-size:12px;font-weight:700;">' + Utils.escapeHtml(rep.brand) + '</span>' +
+            '<div class="archive-copy">' +
+              '<div class="archive-row archive-row--detail">' +
+                '<div class="archive-tags">' +
+                  '<span class="archive-chip archive-chip--category">' + Utils.getCategoryIcon(rep.category, 20) + ' ' + catInfo.label + '</span>' +
+                  '<span class="archive-chip archive-chip--brand">' + Utils.escapeHtml(rep.brand) + '</span>' +
                   palHtml +
                 '</div>' +
                 archiveBadge(grp) +
               '</div>' +
-              '<h3 style="margin:0;font-size:15.5px;font-weight:800;color:var(--text-main);line-height:1.35;">' + Utils.escapeHtml(rep.name) + '</h3>' +
-              '<div style="margin-top:4px;font-size:12px;color:var(--text-muted);">' +
+              '<h3 class="archive-title">' + Utils.escapeHtml(rep.name) + '</h3>' +
+              '<div class="archive-meta">' +
                 (Utils.formatInventoryItemSpec(rep) ? ('规格 ' + Utils.escapeHtml(Utils.formatInventoryItemSpec(rep)) + ' · ') : '') + '共归档 ' + Utils.formatQuantity(grp.batches.length, '个历史批次') + avgTxt +
               '</div>' +
             '</div>' +
           '</div>' +
-          '<div style="margin-top:11px;padding:10px;border-radius:12px;background:var(--control-bg);border:1px solid var(--status-neutral-bg);">' +
-            '<div style="font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:7px;">' + Utils.uiIcon('package') + '历史批次明细（总计 ' + grp.totalConsumed + ' ' + unitStr + '）</div>' +
-            '<div style="display:flex;flex-direction:column;gap:6px;">' + batchRowsHtml + '</div>' +
+          '<div class="archive-batches">' +
+            '<div class="archive-batches-title">' + Utils.uiIcon('package') + '历史批次明细（总计 ' + grp.totalConsumed + ' ' + unitStr + '）</div>' +
+            '<div class="archive-batch-list">' + batchRowsHtml + '</div>' +
           '</div>' +
           archiveFooter(grp, true) +
         '</article>'

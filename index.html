@@ -23,27 +23,27 @@
   <link rel="stylesheet" href="./css/daily.css?v=655">
 </head>
 <body>
-  <section id="releaseStartupPanel" class="ios-card" hidden role="status" aria-live="polite"
-    style="max-width:520px;margin:18px auto;padding:18px;">
-    <h1 id="releaseStartupTitle" style="margin:0 0 8px;font-size:18px;">正在检查版本</h1>
-    <p id="releaseStartupMessage" style="margin:0 0 14px;line-height:1.55;">正在核验完整发布包；完成前不会读取本机业务数据。</p>
+  <section id="releaseStartupPanel" class="ios-card release-panel release-panel--lg" hidden role="status" aria-live="polite"
+   >
+    <h1 id="releaseStartupTitle" class="release-title">正在检查版本</h1>
+    <p id="releaseStartupMessage" class="release-message">正在核验完整发布包；完成前不会读取本机业务数据。</p>
     <button id="releaseStartupRetry" type="button" class="ios-btn ios-btn-primary" hidden>重新检查</button>
   </section>
-  <section id="releaseUpdatePanel" class="ios-card" hidden role="status" aria-live="polite"
-    style="max-width:520px;margin:18px auto;padding:14px 16px;">
-    <p id="releaseUpdateMessage" style="margin:0 0 12px;line-height:1.55;"></p>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+  <section id="releaseUpdatePanel" class="ios-card release-panel" hidden role="status" aria-live="polite"
+   >
+    <p id="releaseUpdateMessage" class="release-message release-message--tight"></p>
+    <div class="release-actions">
       <button id="releaseUpdateLater" type="button" class="ios-btn ios-btn-ghost ios-btn-cancel">稍后</button>
-      <button id="releaseUpdateApply" type="button" class="ios-btn ios-btn-primary" style="flex:1;">保存并更新</button>
+      <button id="releaseUpdateApply" type="button" class="ios-btn ios-btn-primary btn-grow">保存并更新</button>
     </div>
   </section>
-  <details id="releaseHistoryPanel" class="ios-card" hidden style="max-width:520px;margin:18px auto;padding:14px 16px;">
+  <details id="releaseHistoryPanel" class="ios-card release-panel" hidden>
     <summary>本机已验证的其他完整版本</summary>
-    <p style="margin:10px 0;line-height:1.5;">
+    <p class="release-note">
       仅显示当前 IndexedDB 物理版本、业务 schema 和提交协议兼容，且完整性复验通过的本机缓存包。
       SHA-256 用于内容完整性核验，不是发布者数字签名。
     </p>
-    <ul id="releaseHistoryList" style="padding-left:22px;"></ul>
+    <ul id="releaseHistoryList" class="release-list"></ul>
     <p id="releaseHistoryStatus" role="status" aria-live="polite"></p>
   </details>
   <svg class="icon-definitions" width="0" height="0" aria-hidden="true">
@@ -163,7 +163,7 @@
   </svg>
 
   <!-- Toast Notification -->
-  <div id="storageWriteWarning" class="hidden-view" role="alert" style="padding:8px 12px;background:var(--accent-soft);color:var(--accent-strong);text-align:center;font-size:12px;"></div>
+  <div id="storageWriteWarning" class="hidden-view storage-banner storage-banner--accent" role="alert"></div>
   <div id="sessionSaveProtection" class="save-protection hidden-view">
     <div id="sessionSaveProtectionText" role="alert"></div>
     <button id="retryFullSaveBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s">重试完整保存</button>
@@ -172,10 +172,10 @@
     <button id="inspectStorageSourcesBtn" type="button" class="ios-btn-text" aria-expanded="false" aria-controls="storageConflictSources" hidden>查看数据来源</button>
     <div id="storageConflictSources" role="status" hidden>
       <div id="storageConflictExplanation">本页保留已读取的内存数据。IndexedDB 主库与 LocalStorage 备用副本的提交关系尚未确认。</div>
-      <div id="storageDiagnosticSummary" aria-live="polite" style="white-space:pre-line;text-align:left;"></div>
+      <div id="storageDiagnosticSummary" aria-live="polite" class="storage-diagnostic-summary"></div>
     </div>
   </div>
-  <div id="storagePreviewSources" class="hidden-view" role="status" style="padding:8px 12px;text-align:center;font-size:12px;">
+  <div id="storagePreviewSources" class="hidden-view storage-banner" role="status">
     <span id="storagePreviewSourcesText"></span>
     <button id="retryStorageReadBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s">重新读取</button>
   </div>
@@ -196,9 +196,9 @@
     </header>
 
     <!-- Sample Data Notice Banner (Fixed duplicate class attribute) -->
-    <div id="sampleBanner" class="ios-card hidden-view" style="padding:12px 14px;background:var(--warn-soft);border-color:var(--alert-border);">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-        <div style="font-size:12px;color:var(--status-warning-text);flex:1;min-width:190px;">
+    <div id="sampleBanner" class="ios-card hidden-view sample-banner">
+      <div class="sample-banner-row">
+        <div class="sample-banner-text">
           <strong>示例体验中：</strong>已预置4条食品示例，可直接点「记喂食」或录入你的囤货。
         </div>
         <button id="clearSamplesBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s">
@@ -317,7 +317,7 @@
       </div>
 
       <!-- Items List Container -->
-      <section id="pantryList" style="display:flex;flex-direction:column;gap:12px;"></section>
+      <section id="pantryList" class="form-stack"></section>
 
       <!-- Pantry Pagination Controls -->
       <nav id="pantryPaginationBar" class="list-pagination hidden-view" aria-label="库存列表分页">
@@ -340,9 +340,9 @@
       <!-- Empty State -->
       <div id="emptyStateBox" class="empty-state-actions hidden-view">
         <p id="emptyStateDesc" class="empty-state">当前筛选下暂无记录</p>
-        <div style="display:flex;justify-content:center;gap:8px;">
+        <div class="empty-actions">
           <button id="resetFiltersBtn" type="button" class="ios-btn-text">清除筛选</button>
-          <button id="emptyAddBtn" type="button" class="ios-btn ios-btn-secondary" style="padding:0 16px;align-self:center;">+ 立即录入</button>
+          <button id="emptyAddBtn" type="button" class="ios-btn ios-btn-secondary empty-add-btn">+ 立即录入</button>
         </div>
       </div>
     </main>
@@ -537,9 +537,9 @@
 
           <div id="palTierCardsList" class="pal-record-list"></div>
 
-          <div id="tierPaginationBar" class="hidden-view" style="margin-top:11px;padding-top:10px;border-top:1px solid var(--status-neutral-bg);display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div id="tierPaginationBar" class="hidden-view page-bar">
             <button id="prevTierPageBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s"><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-left"></use></svg>上一页</button>
-            <span id="tierPageInfoText" style="font-size:11.5px;font-weight:700;color:var(--text-muted);">第 1 / 1 页</span>
+            <span id="tierPageInfoText" class="page-bar-info">第 1 / 1 页</span>
             <button id="nextTierPageBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s">下一页<svg class="ui-icon ui-icon--trailing" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></button>
           </div>
         </section>
@@ -1221,7 +1221,7 @@
         <button id="feedBackfillToday" type="button" class="feed-backfill-today">回到今天 ›</button>
       </div>
 
-      <form id="feedForm" style="display:flex;flex-direction:column;gap:12px;">
+      <form id="feedForm" class="form-stack">
         <input type="hidden" id="feedLogEditId">
         <input type="hidden" id="feedItemId">
 
@@ -1304,7 +1304,7 @@
           </div>
           <div id="feedFlavorFields" class="hidden-view flavor-control">
             <div class="feed-flavor-heading">
-              <label for="feedFlavorSelect">实际喂食口味 <span style="color:var(--accent-strong);" aria-hidden="true">*</span></label>
+              <label for="feedFlavorSelect">实际喂食口味 <span class="required-mark" aria-hidden="true">*</span></label>
             </div>
             <select id="feedFlavorSelect" class="ios-input"></select>
           </div>
@@ -1321,16 +1321,16 @@
             <button id="feedReturnToStock" type="button" class="ios-btn-text">改选仓库商品 ›</button>
           </div>
           <div id="feedManualBrandField">
-            <label for="feedBrandInput">品牌 <span class="feed-food-required" style="color:var(--accent-strong);">*</span></label>
+            <label for="feedBrandInput">品牌 <span class="feed-food-required required-mark">*</span></label>
             <input id="feedBrandInput" type="text" required placeholder="如 喵梵思" class="ios-input">
           </div>
           <div>
-            <label for="feedNameInput"><span id="feedNameLabel">商品名</span> <span style="color:var(--accent-strong);">*</span></label>
+            <label for="feedNameInput"><span id="feedNameLabel">商品名</span> <span class="required-mark">*</span></label>
             <input id="feedNameInput" type="text" required placeholder="如 小灶猫饭" class="ios-input">
           </div>
           <div id="feedCategoryField">
             <label for="feedCategorySelect">品类</label>
-            <select id="feedCategorySelect" class="ios-input" style="background-color:var(--card-bg);">
+            <select id="feedCategorySelect" class="ios-input ios-input--card">
               <option value="dry">猫粮</option>
               <option value="can">湿粮</option>
               <option value="freeze">冻干</option>
@@ -1347,8 +1347,8 @@
 
         <!-- Portion Amount + Smart Last-Portion & Split-Can Chips -->
         <div data-medication-field>
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;gap:6px;">
-            <label for="feedAmountInput"><span id="feedAmountLabel">投喂份量</span> <span style="color:var(--accent-strong);">*</span></label>
+          <div class="feed-amount-head">
+            <label for="feedAmountInput"><span id="feedAmountLabel">投喂份量</span> <span class="required-mark">*</span></label>
             <span id="feedSplitHintTag" class="feed-remaining-hint"></span>
           </div>
           <div class="feed-amount-input-wrap">
@@ -1376,8 +1376,8 @@
         <!-- Smart Split-Can / Stock Deduction Status Box -->
         <div data-medication-field id="feedDeductBox">
 
-          <label id="feedManualDeductLabelWrap" style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;">
-            <svg class="feed-bar-icon" width="18" height="18" aria-hidden="true"><use href="#ui-package"></use></svg><span class="feed-deduct-copy"><span id="feedDeductLabel" style="font-size:12px;font-weight:700;color:var(--accent-strong);">同步扣减库存</span><small id="feedCareDeductHelp" class="hidden-view"></small><small id="feedSplitAutoInfo"></small></span>
+          <label id="feedManualDeductLabelWrap" class="feed-deduct-row">
+            <svg class="feed-bar-icon" width="18" height="18" aria-hidden="true"><use href="#ui-package"></use></svg><span class="feed-deduct-copy"><span id="feedDeductLabel" class="feed-deduct-title">同步扣减库存</span><small id="feedCareDeductHelp" class="hidden-view"></small><small id="feedSplitAutoInfo"></small></span>
             <input id="feedDeductStock" type="checkbox" role="switch">
           </label>
         </div>
@@ -1411,12 +1411,12 @@
           </select>
         </label>
         <!-- Indoor Cat Low-Frequency Deworming / Medicine Reminder -->
-        <div id="medNextReminderBox" class="hidden-view" style="padding:10px 12px;border-radius:12px;background:var(--ok-soft);border:1px solid var(--positive-border);">
-          <div class="feed-reminder-fields" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <label for="feedNextReminderDays" style="font-size:12px;font-weight:700;color:var(--ok);"><span data-category-icon="med"></span> <span id="feedReminderTitle">下次用药/驱虫提醒</span><span class="feed-reminder-inline-note">（低频可选）</span></label>
+        <div id="medNextReminderBox" class="hidden-view feed-reminder-box">
+          <div class="feed-reminder-fields feed-reminder-fields--row">
+            <label for="feedNextReminderDays" class="feed-reminder-label"><span data-category-icon="med"></span> <span id="feedReminderTitle">下次用药/驱虫提醒</span><span class="feed-reminder-inline-note">（低频可选）</span></label>
             <small class="feed-reminder-note">低频可选</small>
             <p id="feedNursingSuggestion" class="hidden-view" aria-live="polite"></p>
-            <select id="feedNextReminderDays" class="ios-input" style="width:auto;background-color:var(--card-bg);">
+            <select id="feedNextReminderDays" class="ios-input ios-input--card ios-input--auto">
               <option value="0">不设提醒</option>
               <option value="3" data-nursing-interval hidden>3天后</option>
               <option value="7" data-care-interval hidden>7天后</option>
@@ -1455,7 +1455,7 @@
         </div>
 
         <div class="feed-form-footer">
-          <button id="saveFeedBtn" type="submit" class="ios-btn ios-btn-primary" style="flex:1;">保存喂食记录</button>
+          <button id="saveFeedBtn" type="submit" class="ios-btn ios-btn-primary btn-grow">保存喂食记录</button>
         </div>
       </form>
     </div>
@@ -1463,20 +1463,20 @@
 
   <!-- ==================== STOCK OPERATION HISTORY MODAL (库存操作历史流水) ==================== -->
   <div id="historyModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
-    <div class="modal-sheet" style="padding:18px;max-width:540px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-        <div style="min-width:0;">
-          <h3 id="historyModalTitle" style="margin:0;font-size:16.5px;font-weight:800;color:var(--text-main);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><svg class="ui-icon" width="20" height="20" aria-hidden="true"><use href="#ui-scroll-text"></use></svg>库存操作历史流水</h3>
-          <span id="historyCountBadge" style="font-size:11px;color:var(--text-muted);">共 0 条记录</span>
+    <div class="modal-sheet history-sheet">
+      <div class="history-head">
+        <div class="history-head-copy">
+          <h3 id="historyModalTitle" class="history-title"><svg class="ui-icon" width="20" height="20" aria-hidden="true"><use href="#ui-scroll-text"></use></svg>库存操作历史流水</h3>
+          <span id="historyCountBadge" class="history-count">共 0 条记录</span>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <div class="history-head-side">
           <button id="clearHistoryItemFilterBtn" type="button" class="ios-btn ios-btn-tint ios-btn-s hidden-view">查看全部流水</button>
           <button id="exportStockHistoryCsvBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s">导出 CSV</button>
           <button id="closeHistoryModalBtn" type="button" aria-label="关闭库存流水" class="icon-btn">✕</button>
         </div>
       </div>
 
-      <p id="historyRetentionNotice" style="margin:0 0 10px;font-size:11px;color:var(--text-muted);"></p>
+      <p id="historyRetentionNotice" class="history-retention"></p>
 
       <div id="historyTypeFilterBar" class="filter-chips no-scrollbar">
         <button type="button" data-hist-type="all" class="subfilter-chip active">全部变动</button>
@@ -1485,13 +1485,13 @@
         <button type="button" data-hist-type="adjust" class="subfilter-chip"><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-refresh-cw"></use></svg>调整与退库</button>
       </div>
 
-      <input id="historySearchInput" type="search" placeholder="搜索品牌、品名或变动备注..." class="ios-input" style="height:36px;min-height:36px;font-size:12.5px;margin-bottom:10px;background:var(--card-bg);">
+      <input id="historySearchInput" type="search" placeholder="搜索品牌、品名或变动备注..." class="ios-input history-search">
 
-      <div id="stockHistoryList" style="display:flex;flex-direction:column;gap:8px;max-height:54vh;overflow-y:auto;padding-right:2px;"></div>
+      <div id="stockHistoryList" class="stock-history-list"></div>
 
-      <div id="historyPaginationBar" class="hidden-view" style="margin-top:11px;padding-top:10px;border-top:1px solid var(--status-neutral-bg);display:flex;align-items:center;justify-content:space-between;gap:8px;">
+      <div id="historyPaginationBar" class="hidden-view page-bar">
         <button id="prevHistoryPageBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s"><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-left"></use></svg>上一页</button>
-        <span id="historyPageInfo" style="font-size:11.5px;font-weight:700;color:var(--text-muted);">第 1 / 1 页</span>
+        <span id="historyPageInfo" class="page-bar-info">第 1 / 1 页</span>
         <button id="nextHistoryPageBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s">下一页<svg class="ui-icon ui-icon--trailing" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></button>
       </div>
     </div>
@@ -1518,12 +1518,12 @@
 
   <!-- ==================== CUSTOM CONFIRMATION MODAL ==================== -->
   <div id="confirmModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
-    <div class="modal-sheet" style="padding:20px;max-width:400px;">
+    <div class="modal-sheet confirm-sheet">
       <div class="delete-log-handle" aria-hidden="true"></div>
       <div class="confirm-heading">
         <span class="delete-log-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg></span>
         <div>
-          <h3 id="confirmTitle" style="margin:0 0 6px 0;font-size:17px;font-weight:800;color:var(--text-main);">确认操作</h3>
+          <h3 id="confirmTitle" class="confirm-sheet-title">确认操作</h3>
           <p class="delete-log-subtitle">删除后无法恢复</p>
         </div>
       </div>
@@ -1532,18 +1532,18 @@
         <div><strong id="deleteLogName"></strong><p id="deleteLogMeta"></p></div>
         <span id="deleteLogAmount"></span>
       </div>
-      <p id="confirmMessage" style="margin:0 0 14px 0;font-size:13.5px;color:var(--text-muted);line-height:1.5;"></p>
+      <p id="confirmMessage" class="confirm-sheet-message"></p>
       <div id="confirmOpenDateWrap" class="open-date-picker hidden-view" data-message-id="confirmMessage">
         <label>开封日期<input id="confirmOpenDateInput" type="date" data-open-date-input></label>
         <div class="open-date-presets" aria-label="开封日期快捷选择"><button type="button" data-open-date-offset="0">今天</button><button type="button" data-open-date-offset="-1">昨天</button><button type="button" data-open-date-offset="-3">3天前</button><button type="button" data-open-date-offset="-7">1周前</button></div>
         <p class="open-date-error" data-open-date-error role="alert"></p>
         <p class="open-date-warning hidden-view" data-open-date-warning role="status">按这个日期，开封保鲜期已过期</p>
       </div>
-      <label id="confirmStockQuantityWrap" class="hidden-view" style="display:block;margin-bottom:10px;font-size:12px;">
+      <label id="confirmStockQuantityWrap" class="hidden-view confirm-field">
         核销数量
-        <select id="confirmStockQuantity" class="ios-input" style="margin-top:4px;"></select>
+        <select id="confirmStockQuantity" class="ios-input confirm-field-input"></select>
       </label>
-      <label id="confirmMedicationUsageModeWrap" class="hidden-view" for="confirmMedicationUsageMode" style="display:block;margin-bottom:10px;font-size:12px;">
+      <label id="confirmMedicationUsageModeWrap" class="hidden-view confirm-field" for="confirmMedicationUsageMode">
         用药方式
         <select id="confirmMedicationUsageMode" class="ios-input">
           <option value="">请选择</option>
@@ -1565,33 +1565,33 @@
         <label><input type="radio" name="confirmRestoreMode" value="merge" checked><span><strong>智能合并</strong><small>保留本机记录，尝试去重合并；使用备份中的每日喂食量，其他设置保留本机值。遇到冲突会取消。</small></span></label>
         <label><input type="radio" name="confirmRestoreMode" value="replace"><span><strong>全量覆盖</strong><small>替换本机库存和记录；覆盖前会保存本地快照。</small></span></label>
       </fieldset>
-      <label id="confirmExtraOptionWrap" class="hidden-view" style="display:flex;align-items:center;gap:8px;padding:9px 11px;margin-bottom:14px;border-radius:11px;background:var(--accent-soft);border:1px solid var(--accent-edge);cursor:pointer;">
-        <input id="confirmExtraCheckbox" type="checkbox" style="width:18px;height:18px;accent-color:var(--accent);flex-shrink:0;">
-        <span class="confirm-extra-copy"><span id="confirmExtraLabel" style="font-size:12px;font-weight:700;color:var(--accent-strong);line-height:1.35;">同时记入今天的每日记录</span><span class="delete-log-revert-hint"><span id="deleteLogRestoreAmount"></span><span>只删记录，库存和余量保持不变</span></span></span>
+      <label id="confirmExtraOptionWrap" class="hidden-view confirm-extra">
+        <input id="confirmExtraCheckbox" type="checkbox" class="confirm-extra-check">
+        <span class="confirm-extra-copy"><span id="confirmExtraLabel" class="confirm-extra-label">同时记入今天的每日记录</span><span class="delete-log-revert-hint"><span id="deleteLogRestoreAmount"></span><span>只删记录，库存和余量保持不变</span></span></span>
       </label>
-      <label id="confirmMealQuantityWrap" class="hidden-view" style="display:block;margin-bottom:10px;font-size:12px;">
+      <label id="confirmMealQuantityWrap" class="hidden-view confirm-field">
         实际补记份量（件数，含已开封余量）
-        <input id="confirmMealQuantity" type="number" min="1" step="1" inputmode="numeric" class="ios-input" style="margin-top:4px;">
+        <input id="confirmMealQuantity" type="number" min="1" step="1" inputmode="numeric" class="ios-input confirm-field-input">
       </label>
-      <div class="confirm-actions" style="display:flex;gap:10px;">
+      <div class="confirm-actions confirm-actions--row">
         <button id="confirmCancelBtn" type="button" class="ios-btn ios-btn-ghost ios-btn-cancel">取消</button>
-        <button id="confirmOkBtn" type="button" class="ios-btn ios-btn-danger-solid" style="flex:1;">确定</button>
+        <button id="confirmOkBtn" type="button" class="ios-btn ios-btn-danger-solid btn-grow">确定</button>
       </div>
       <p id="confirmFootnote" class="confirm-footnote hidden-view"></p>
     </div>
   </div>
 
   <!-- ==================== PHOTO LIGHTBOX MODAL ==================== -->
-  <div id="photoPreviewBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle" style="align-items:center;padding:20px;">
-    <div class="ios-card" style="width:100%;max-width:420px;padding:16px;background:var(--card-bg);border-radius:24px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-        <h3 id="lightboxTitle" style="margin:0;font-size:15px;font-weight:800;color:var(--text-main);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">查看商品图片</h3>
+  <div id="photoPreviewBackdrop" class="modal-backdrop hidden-view lightbox-backdrop" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">
+    <div class="ios-card lightbox-card">
+      <div class="lightbox-head">
+        <h3 id="lightboxTitle" class="lightbox-title">查看商品图片</h3>
         <button id="closeLightboxBtn" type="button" aria-label="关闭大图" class="icon-btn icon-btn--lg">✕</button>
       </div>
       <div id="lightboxGallery" class="lightbox-gallery" role="region" aria-label="商品照片，可左右滑动或使用左右方向键" tabindex="0"></div>
       <div id="lightboxDots" class="lightbox-dots" aria-label="选择照片"></div>
       <p id="lightboxPosition" class="lightbox-position" role="status" aria-live="polite"></p>
-      <div id="lightboxMeta" style="margin-top:10px;font-size:12px;color:var(--text-muted);text-align:center;"></div>
+      <div id="lightboxMeta" class="lightbox-meta"></div>
     </div>
   </div>
 

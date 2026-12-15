@@ -571,3 +571,66 @@ html body #viewProfile .subpage-header .subpage-tag.hang-tag.hang-tag.hang-tag {
 .subpage-header .subpage-tag .page-hero-copy { flex: 1; min-width: 0; margin: 0; text-align: left; }
 html body .subpage-header .subpage-tag .page-hero-copy .page-title { font-size: var(--fs-page); font-weight: var(--fw-heavy); line-height: 1.25; }
 .subpage-header .subpage-tag .page-hero-cat { flex: none; }
+
+/* ---------- 28 · 页面骨架样式（原 index.html 行内样式；字号按 TYPOGRAPHY.md §9.5 归并） ---------- */
+.release-title { margin: 0 0 8px; font-size: var(--fs-heading); }
+.release-message { margin: 0 0 14px; line-height: 1.55; }
+.release-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn-grow { flex: 1; }
+.release-note { margin: 10px 0; line-height: 1.5; }
+.release-list { padding-left: 22px; }
+.storage-diagnostic-summary { white-space: pre-line; text-align: left; }
+.sample-banner { padding: 12px 14px; background: var(--warn-soft); border-color: var(--alert-border); }
+.sample-banner-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.sample-banner-text { flex: 1; min-width: 190px; color: var(--status-warning-text); font-size: var(--fs-support); }
+.form-stack { display: flex; flex-direction: column; gap: 12px; }
+.empty-actions { display: flex; justify-content: center; gap: 8px; }
+.empty-add-btn { align-self: center; padding: 0 16px; }
+.page-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--status-neutral-bg); }
+.page-bar-info { color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-bold); }
+.required-mark { color: var(--accent-strong); }
+.ios-input--card { background-color: var(--card-bg); }
+.feed-amount-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+.feed-deduct-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; }
+.feed-deduct-title { color: var(--accent-strong); font-size: var(--fs-support); font-weight: var(--fw-bold); }
+.feed-reminder-box { padding: 10px 12px; border-radius: 12px; background: var(--ok-soft); border: 1px solid var(--positive-border); }
+.feed-reminder-fields--row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.feed-reminder-label { color: var(--ok); font-size: var(--fs-support); font-weight: var(--fw-bold); }
+.history-sheet { padding: 18px; max-width: 540px; }
+.history-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.history-head-copy { min-width: 0; }
+.history-title { margin: 0; color: var(--text-main); font-size: var(--fs-title); font-weight: var(--fw-heavy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-count { color: var(--text-muted); font-size: var(--fs-caption); }
+.history-head-side { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.history-retention { margin: 0 0 10px; color: var(--text-muted); font-size: var(--fs-caption); }
+.history-search { height: 36px; min-height: 36px; margin-bottom: 10px; background: var(--card-bg); font-size: var(--fs-body); }
+.stock-history-list { display: flex; flex-direction: column; gap: 8px; max-height: 54vh; overflow-y: auto; padding-right: 2px; }
+.confirm-sheet { padding: 20px; max-width: 400px; }
+.confirm-sheet-title { margin: 0 0 6px; color: var(--text-main); font-size: var(--fs-heading); font-weight: var(--fw-heavy); }
+.confirm-sheet-message { margin: 0 0 14px; color: var(--text-muted); font-size: var(--fs-body); line-height: 1.5; }
+.confirm-field { display: block; margin-bottom: 10px; font-size: var(--fs-support); }
+.confirm-field-input { margin-top: 4px; }
+.confirm-extra { display: flex; align-items: center; gap: 8px; padding: 9px 11px; margin-bottom: 14px; border-radius: 11px; background: var(--accent-soft); border: 1px solid var(--accent-edge); cursor: pointer; }
+.confirm-extra-check { width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
+.confirm-extra-label { color: var(--accent-strong); font-size: var(--fs-support); font-weight: var(--fw-bold); line-height: 1.35; }
+.confirm-actions--row { display: flex; gap: 10px; }
+.lightbox-backdrop { align-items: center; padding: 20px; }
+.lightbox-card { width: 100%; max-width: 420px; padding: 16px; background: var(--card-bg); border-radius: 24px; }
+.lightbox-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.lightbox-title { margin: 0; color: var(--text-main); font-size: var(--fs-title); font-weight: var(--fw-heavy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lightbox-meta { margin-top: 10px; color: var(--text-muted); font-size: var(--fs-support); text-align: center; }
+.release-panel { max-width: 520px; margin: 18px auto; padding: 14px 16px; }
+.release-panel.release-panel--lg { padding: 18px; }
+.release-message.release-message--tight { margin-bottom: 12px; }
+.storage-banner { padding: 8px 12px; text-align: center; font-size: var(--fs-support); }
+.storage-banner.storage-banner--accent { background: var(--accent-soft); color: var(--accent-strong); }
+.ios-input--card.ios-input--auto { width: auto; }
+#feedModalBackdrop #feedForm .ios-input.ios-input--card.ios-input--card { background-color: var(--card-bg); }
+#feedModalBackdrop #feedForm #feedManualDeductLabelWrap.feed-deduct-row { gap: 8px; justify-content: space-between; }
+#feedModalBackdrop #saveFeedBtn.btn-grow { flex: 1; }
+.stats-empty-note { padding: 8px 0; color: var(--text-muted); font-size: var(--fs-body); }
+.stats-empty-note.stats-empty-note--small { margin-bottom: 8px; padding: 0; font-size: var(--fs-support); }
+.merge-compare { max-height: 45vh; overflow: auto; margin-bottom: 12px; }
+.merge-compare-option { display: block; margin: 6px 0; padding: 8px; border: 1px solid var(--border-color); }
+.merge-compare-json { margin: 6px 0; font-size: var(--fs-support); white-space: pre-wrap; overflow-wrap: anywhere; }
+.merge-compare-json.merge-compare-json--flush { margin: 1em 0; }

@@ -1714,7 +1714,7 @@
     if (matched.length === 0) {
       if (pagerEl) pagerEl.classList.add('hidden-view');
       listEl.innerHTML =
-        '<div style="padding:28px 12px;text-align:center;background:var(--control-bg);border-radius:14px;color:var(--text-muted);font-size:13px;">' +
+        '<div class="stock-history-empty">' +
           Utils.uiIcon('inbox', 20) + '暂无匹配的库存变动流水（后续入库、拆封、分顿投喂、核销吃完或撤回退库都会自动记录在这里）' +
         '</div>';
       return;
@@ -1742,18 +1742,18 @@
         timestamp = timestamp.slice(5);
       }
       return (
-        '<div style="padding:10px 12px;border-radius:12px;background:var(--control-bg);border:1px solid var(--border-warm);display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">' +
-          '<div style="min-width:0;flex:1;">' +
-            '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:3px;">' +
-              '<span style="font-size:11px;font-weight:800;padding:1px 7px;border-radius:6px;background:' + meta.bg + ';color:' + meta.text + ';">' + Utils.iconLabel(meta.icon, meta.label) + '</span>' +
-              '<span style="font-size:11px;color:var(--text-muted);">' + Utils.escapeHtml(timestamp) + '</span>' +
+        '<div class="stock-history-row">' +
+          '<div class="stock-history-main">' +
+            '<div class="stock-history-head">' +
+              '<span class="stock-history-action" style="background:' + meta.bg + ';color:' + meta.text + ';">' + Utils.iconLabel(meta.icon, meta.label) + '</span>' +
+              '<span class="stock-history-time">' + Utils.escapeHtml(timestamp) + '</span>' +
             '</div>' +
-            '<div style="font-size:13px;font-weight:800;color:var(--text-main);">' + Utils.getCategoryIcon(h.category) + ' [' + Utils.escapeHtml(h.brand) + '] ' + Utils.escapeHtml(h.name) + '</div>' +
-            (h.note ? '<div style="margin-top:2px;font-size:11.5px;color:var(--text-muted);">' + Utils.escapeHtml(Utils.formatStockHistoryNote(h.action, h.note)) + '</div>' : '') +
+            '<div class="stock-history-name">' + Utils.getCategoryIcon(h.category) + ' [' + Utils.escapeHtml(h.brand) + '] ' + Utils.escapeHtml(h.name) + '</div>' +
+            (h.note ? '<div class="stock-history-note">' + Utils.escapeHtml(Utils.formatStockHistoryNote(h.action, h.note)) + '</div>' : '') +
           '</div>' +
-          '<div style="text-align:right;flex-shrink:0;">' +
-            '<div style="font-size:12.5px;font-weight:800;color:' + meta.text + ';">' + Utils.escapeHtml(h.deltaText || '—') + '</div>' +
-            '<div style="margin-top:2px;font-size:11px;color:var(--text-muted);">' + Utils.formatNumber(h.beforeQty) + ' → ' + Utils.escapeHtml(Utils.formatQuantity(h.afterQty, h.unit)) + '</div>' +
+          '<div class="stock-history-side">' +
+            '<div class="stock-history-delta" style="color:' + meta.text + ';">' + Utils.escapeHtml(h.deltaText || '—') + '</div>' +
+            '<div class="stock-history-qty">' + Utils.formatNumber(h.beforeQty) + ' → ' + Utils.escapeHtml(Utils.formatQuantity(h.afterQty, h.unit)) + '</div>' +
           '</div>' +
         '</div>'
       );

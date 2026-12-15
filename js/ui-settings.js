@@ -250,12 +250,12 @@
           }, {onCancel: cancel, onAlternative: cancel});
         content = document.createElement('section');
         content.setAttribute('aria-label', '就医记录两版比较');
-        content.style.cssText = 'max-height:45vh;overflow:auto;margin-bottom:12px;';
+        content.className = 'merge-compare';
         var localAttachmentDetails;
         var choiceRadios = [];
         ['local', 'incoming'].forEach(function (side) {
           var label = document.createElement('label');
-          label.style.cssText = 'display:block;border:1px solid var(--border-color);padding:8px;margin:6px 0;';
+          label.className = 'merge-compare-option';
           var radio = document.createElement('input');
           radio.type = 'radio';
           radio.name = 'medicalMergeChoice';
@@ -268,12 +268,12 @@
           var heading = document.createElement('strong');
           heading.textContent = side === 'local' ? ' 选择本地版本' : ' 选择备份版本';
           var value = document.createElement('pre');
-          value.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;margin:6px 0;';
+          value.className = 'merge-compare-json';
           value.textContent = JSON.stringify(conflict[side], null, 2);
           label.append(radio, heading, value);
           if (conflict.incomingAttachments) {
             var attachments = document.createElement('pre');
-            attachments.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;';
+            attachments.className = 'merge-compare-json merge-compare-json--flush';
             if (side === 'incoming') {
               attachments.textContent = 'ZIP 附件清单（冲突时引用 ID 可能重分配）：\n' +
                 JSON.stringify(conflict.incomingAttachments, null, 2);
