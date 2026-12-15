@@ -119,8 +119,6 @@
     return count ? { count: count, unit: unit } : { count: null, unit: unit };
   }
 
-  UI.openedStockCount = function (item) { return openedStockCount(item); };
-  UI.usedStockCount = function (item) { return usedStockCount(item); };
 
   function usedStockCount(item) {
     var total = Number(item.eatenCount) || 0;
@@ -756,7 +754,6 @@
     if (archiveMode) {
       var esc = Utils.escapeHtml;
       var redeemedGroups = new Map();
-      function dateText(date, year) { return date ? (date.slice(0, 4) === year ? date.slice(5) : date) : ''; }
       function redemption(count, unit) { return count ? '核销 ' + Utils.formatQuantity(count, unit) : '核销数量未记录'; }
       function archiveThumb(item, compact) {
         var photo = MP.getItemCoverSrc(item);
@@ -776,13 +773,6 @@
           ? item.medicationUsageEvents.filter(function (event) { return !event.pending; }) : [];
         var quantity = Utils.round2(events.reduce(function (sum, event) { return sum + event.quantity; }, 0));
         return quantity <= archivedItemCount(item) && (includeDiscarded || !item.discardedCount) ? events : [];
-      }
-      function allSingleUse(batches) {
-        return batches.every(function (item) {
-          var events = recordedEvents(item);
-          return events.length > 0 && events.every(function (event) { return event.mode === 'single'; }) &&
-            Utils.round2(events.reduce(function (sum, event) { return sum + event.quantity; }, 0)) === archivedItemCount(item);
-        });
       }
       // Event dates (opened / used / redeemed): M月D日, with the year only when it is not this year.
       function eventDate(date) {

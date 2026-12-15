@@ -134,7 +134,6 @@
     var restore = function () { global.scrollTo(0, entry.scrollY); };
     if (global.requestAnimationFrame) global.requestAnimationFrame(restore); else restore();
   }
-  UI.hasPage = function () { return Boolean(pageEntry); };
   UI.enterPage = function (id, onBack) {
     if (pageEntry) {
       pageEntry.id = id;

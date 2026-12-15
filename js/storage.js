@@ -6146,18 +6146,6 @@
     return backup;
   }
 
-  Storage.estimateBackup = function () {
-    var backup = buildBackupMetadata(null, false);
-    var photos = backup.items.flatMap(MP.getItemImages);
-    var imageBytes = photos.reduce(function (total, src) {
-      if (!src.startsWith(MP.PHOTO_REF_PREFIX)) return total + src.length;
-      return total + 4 * Math.ceil(Number(src.split(':')[2]) / 3) + 32;
-    }, 0);
-    var metadata = backupPhotoRows(backup, function () { return []; });
-    return { count: photos.length, photoBytes: imageBytes,
-      backupBytes: new global.Blob([JSON.stringify(metadata, null, 2)]).size + imageBytes };
-  };
-
   Storage.getStorageUsage = async function () {
     var st = MP.state;
     var usage = await new Promise(function (resolve, reject) {

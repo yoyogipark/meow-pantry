@@ -81,11 +81,11 @@
 
 两项使用不同口径，不能直接比较：
 
-- `Storage.estimateBackup()` 根据业务记录中的每个照片引用，估算 JSON 内联 Base64 大小；Blob 字节按 Base64 约 `4/3` 膨胀估算，且同一 Blob 被多次引用时会重复计入。因此它是备份大小的估算，不是 IndexedDB 实际占用。
+- 备份大小由 `js/ui-settings.js` 的 `estimateBackupBytes` 估算：按实际照片、头像和附件字节加上状态 JSON 计算（旧的 `Storage.estimateBackup()` 已无调用，2026-12 删除）。它是备份大小的估算，不是 IndexedDB 实际占用。
 - `Storage.getStorageUsage()` 遍历 `photos` 仓库，累加各 Blob 的 `size`，统计的是仓库物理 Blob 字节；这也不是 JSON 导出文件大小。档案与就医照片（底层 `attachments` 仓库）和恢复暂存另行统计。
 - 因而两者差异可能同时来自 Base64 膨胀、重复引用按引用计数、JSON 结构开销及估算方式。实际样本还观察到约 0.83 MiB 的重复 Base64 文本。确切到某一屏幕上 20.0/14.2 的逐字节差额，**未确认**；数值应标注各自统计口径，避免把估算称为精确容量。
 
-实现见 [js/storage.js](./js/storage.js) 的 `estimateBackup`、`getStorageUsage`，展示见 [js/ui-settings.js](./js/ui-settings.js)。
+实现见 [js/storage.js](./js/storage.js) 的 `getStorageUsage`、[js/ui-settings.js](./js/ui-settings.js) 的 `estimateBackupBytes`，展示见 [js/ui-settings.js](./js/ui-settings.js)。
 
 ### “56 次保存未备份”
 
