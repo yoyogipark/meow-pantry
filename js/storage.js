@@ -2031,6 +2031,7 @@
 
   Storage.isPhotoReadOnly = function () { return photoReadOnly || (protocol1Fenced && !protocol2Writable); };
   Storage.isLoading = function () { return loading; };
+  Storage.isMigrationPending = function () { return protocol2MigrationPending; };
   Storage.notifyPhotoReadOnly = function () {
     if (MP.UI && MP.UI.showToast) MP.UI.showToast('当前处于只读保护，操作未保存。');
   };
