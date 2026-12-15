@@ -210,6 +210,12 @@ async function boot(env, available, observeSaves = false, beforeLoad) {
   }
   await loaded;
   await new Promise(resolve => setTimeout(resolve, 50));
+  // The load callback can fire before the load snapshot transaction finishes; on slow runners the first
+  // save then reports 'blocked'. Wait (bounded) only while loading is still in progress, so fixtures that
+  // intentionally boot into a protected/read-only state are not delayed.
+  for (let i = 0; i < 400 && window.MeowPantry.Storage.isLoading(); i++) {
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
   return window;
 }
 
