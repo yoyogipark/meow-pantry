@@ -4978,8 +4978,17 @@ async function run() {
   // Earlier feed steps can leave a finish/redeem confirm open or still settling; clear it so this click owns the dialog.
   ui.closeConfirm();
   await settle();
+  const undoClickErrors = [];
+  const recordUndoClickError = event => undoClickErrors.push(String(event.error && event.error.stack || event.message));
+  w.addEventListener('error', recordUndoClickError);
   el('undoOverwriteBtn').click();
-  assert.equal(el('confirmTitle').textContent, '撤销上次操作？');
+  w.removeEventListener('error', recordUndoClickError);
+  assert.equal(el('confirmTitle').textContent, '撤销上次操作？', 'undo click diagnostics: ' + JSON.stringify({
+    errors: undoClickErrors,
+    disabled: el('undoOverwriteBtn').disabled,
+    canMutate: storage.canMutate(),
+    confirmOpen: !el('confirmModalBackdrop').classList.contains('hidden-view')
+  }));
   assert.equal(el('confirmMessage').textContent,
     '将用 2024/12/10 13:33 的快照覆盖当前数据，此时间之后新增或修改的内容会丢失。');
   assert.equal(el('confirmOkBtn').textContent, '确认撤销');
