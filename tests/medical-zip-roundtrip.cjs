@@ -5,6 +5,16 @@ const {TextDecoder, TextEncoder} = require('node:util');
 const {URL} = require('node:url');
 const {boot} = require('./photo-protection.cjs');
 
+// boot() resolves when loading calls back; on a slow runner the load snapshot can still be finishing,
+// which keeps writes blocked. Wait (bounded) until the window is writable before the test saves.
+async function bootWritable(...args) {
+  const window = await boot(...args);
+  for (let i = 0; i < 500 && !window.MeowPantry.Storage.canMutate(); i++) {
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  return window;
+}
+
 const call = register => new Promise(resolve => register((...args) => resolve(args)));
 const plain = value => JSON.parse(JSON.stringify(value));
 
@@ -53,7 +63,7 @@ async function chooseIncoming(window, validated) {
 async function run() {
   const sourceEnv = {factory: new IDBFactory(), local: new Map()};
   const targetEnv = {factory: new IDBFactory(), local: new Map()};
-  let source = await boot(sourceEnv, true);
+  let source = await bootWritable(sourceEnv, true);
   let target;
   try {
     await configure(source);
@@ -99,7 +109,7 @@ async function run() {
     assert.ok(JSON.parse(light).omittedContent.attachments.includes(attachmentId));
 
     const collisionEnv = {factory: new IDBFactory(), local: new Map()};
-    const collision = await boot(collisionEnv, true);
+    const collision = await bootWritable(collisionEnv, true);
     try {
       await configure(collision);
       const collisionStorage = collision.MeowPantry.Storage;
@@ -125,7 +135,7 @@ async function run() {
       collisionEnv.db.close();
     }
 
-    target = await boot(targetEnv, true);
+    target = await bootWritable(targetEnv, true);
     await configure(target);
     let storage = target.MeowPantry.Storage;
     targetEnv.db = await new Promise(resolve => storage.openIDB(resolve));
@@ -164,7 +174,7 @@ async function run() {
     assert.doesNotMatch(target.document.getElementById('backupStatusTitle').textContent, /附件未恢复/);
 
     target.close();
-    target = await boot(targetEnv, true);
+    target = await bootWritable(targetEnv, true);
     await configure(target);
     storage = target.MeowPantry.Storage;
     assert.equal(storage.canMutate(), true);
@@ -190,7 +200,7 @@ async function run() {
     assert.ok(target.MeowPantry.state.settings.lastCompleteBackupAt);
     assert.equal(target.MeowPantry.state.settings.unsavedChangesCount, 0);
     target.close();
-    target = await boot(targetEnv, true);
+    target = await bootWritable(targetEnv, true);
     storage = target.MeowPantry.Storage;
     assert.equal(storage.canMutate(), true);
     assert.deepEqual(plain(target.MeowPantry.state.medicalRecords[0]), original);
