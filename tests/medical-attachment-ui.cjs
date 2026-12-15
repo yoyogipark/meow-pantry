@@ -34,7 +34,7 @@ async function main() {
     const root = window.document.querySelector('#profileContent');
     root.querySelector('[data-action="medical-add"]').click();
     const form = root.querySelector('#medicalForm');
-    assert.equal(form.querySelector('[data-medical-photo-count]').textContent, '可选');
+    assert.equal(form.querySelector('[data-medical-photo-count]').textContent, '未填写');
     assert.ok(form.querySelector('.medical-attachment-picker [data-medical-file="photo"]'));
     assert.equal(form.querySelector('[data-medical-attachment-list]').textContent, '');
     form.querySelector('[name="visitType"]').value = '复诊';
@@ -55,7 +55,7 @@ async function main() {
     await waitFor(() => root.querySelector('[data-medical-attachment-progress]').textContent.includes('已暂存'), 'staging');
     assert.equal(staged.length, 1);
     await waitFor(() => root.querySelector('[data-medical-attachment-list] a'), 'attachment link');
-    assert.equal(form.querySelector('[data-medical-photo-count]').textContent, '1 / 20');
+    assert.equal(form.querySelector('[data-medical-photo-count]').textContent, '已填 1 项');
     assert.ok(root.querySelector('.medical-attachment-thumbnail'));
     assert.match(root.querySelector('[data-action="medical-attachment-remove"]').getAttribute('aria-label'), /移除/);
     await assert.rejects(mp.Storage.attachments.read(staged[0]), {code: 'not-found'});
@@ -104,11 +104,12 @@ async function main() {
     await waitFor(() => root.querySelector('[data-action="medical-attachment-remove"]'), 'edit attachment');
     window.confirm = () => false;
     root.querySelector('[data-action="medical-attachment-remove"]').click();
-    assert.equal(root.querySelector('[data-medical-photo-count]').textContent, '1 / 20', 'declining keeps the photo');
+    assert.equal(root.querySelector('[data-medical-photo-count]').textContent, '已填 1 项', 'declining keeps the photo');
     window.confirm = () => true;
     root.querySelector('[data-action="medical-attachment-remove"]').click();
-    assert.equal(root.querySelector('[data-medical-photo-count]').textContent, '可选');
+    assert.equal(root.querySelector('[data-medical-photo-count]').textContent, '未填写');
     root.querySelector('[data-action="medical-back-detail"]').click();
+    window.document.getElementById('confirmCancelBtn').click();
     assert.equal(mp.state.medicalRecords[0].attachmentIds.length, 1, 'discarding the draft preserves references');
     root.querySelector('[data-action="medical-edit"]').click();
     await waitFor(() => root.querySelector('[data-action="medical-attachment-remove"]'), 'edit attachment again');

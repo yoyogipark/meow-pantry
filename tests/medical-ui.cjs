@@ -51,6 +51,10 @@ const click = action => {
   assert.ok(element, `missing ${action}`);
   element.click();
 };
+const clickProfileEditFromMenu = () => {
+  if (!root.querySelector('.profile-theme-menu')) click('profile-menu');
+  click('profile-edit');
+};
 const field = name => root.querySelector(`#medicalForm [name="${name}"]`);
 const submit = () => root.querySelector('#medicalForm').dispatchEvent(new dom.window.Event('submit', {bubbles: true, cancelable: true}));
 const change = element => element.dispatchEvent(new dom.window.Event('change', {bubbles: true}));
@@ -64,16 +68,16 @@ assert.ok(root.querySelector('.cp-empty [data-action="medical-add"]'),
   'the empty state provides a direct record entry');
 click('medical-add');
 assert.equal(root.querySelectorAll('#medicalForm > details').length, 5);
-assert.deepEqual([...root.querySelectorAll('#medicalForm > details > summary .medical-group-title')].map(e => e.textContent),
-  ['就诊信息', '检查与治疗', '费用与理赔', '就医照片', '复诊与康复']);
+assert.deepEqual([...root.querySelectorAll('#medicalForm > details > summary .medical-group-title .disclosure-copy > span:first-child')].map(e => e.textContent),
+  ['基本信息', '检查与治疗', '费用与理赔', '照片与单据', '复诊与康复']);
 assert.deepEqual([...root.querySelectorAll('#medicalForm [required]')].map(e => e.name),
   ['visitDate', 'visitType', 'title']);
 assert.ok([...root.querySelectorAll('#medicalForm > details')].every(e =>
   e.classList.contains('profile-editor-disclosure') &&
   e.querySelector(':scope > summary .profile-editor-summary-arrow')));
-assert.deepEqual([...root.querySelectorAll('#medicalForm > details')].map(e => e.open), [true, false, true, false, false],
-  'only visit information and costs start expanded');
-assert.deepEqual([...root.querySelectorAll('[data-medical-count]')].map(e => e.textContent), ['可选', '可选']);
+assert.deepEqual([...root.querySelectorAll('#medicalForm > details')].map(e => e.open), [true, false, false, false, false],
+  'only the basic info section starts expanded');
+assert.deepEqual([...root.querySelectorAll('[data-medical-count]')].map(e => e.textContent), ['未填写', '未填写', '未填写']);
 assert.deepEqual([...field('visitType').options].map(option => option.textContent),
   ['请选择', '疾病就诊', '健康体检', '疫苗接种', '手术', '复诊', '其他']);
 assert.equal(field('visitType').querySelector('option:nth-child(5)').value, '其他手术', 'surgery keeps a stored legacy value');
@@ -107,7 +111,7 @@ change(field('visitDate'));
 assert.equal(field('currency').value, 'CNY');
 assert.equal(field('insuranceStatus').value, '不适用');
 assert.match(root.querySelector('.medical-claim-title').textContent, /不适用/);
-assert.ok(root.querySelector('[name="insuranceStatus"]').closest('details').open);
+assert.ok(root.querySelector('[name="insuranceStatus"]').closest('details'), 'the claim section is a collapsed disclosure');
 assert.match(root.textContent, /虚构过敏/);
 assert.doesNotMatch(root.textContent, /附件功能即将开放/);
 assert.match(root.textContent, /仅在 App 内显示，不发送系统通知/);
@@ -196,21 +200,29 @@ saved.totalCost = 100;
 MP.CatProfileUI.render();
 cat.insurancePercent = 80;
 
-let status = root.querySelector('[data-medical-status="recoveryStatus"]');
+// The detail page now shows statuses as read-only tags; the change handler stays reachable through this probe.
+const setStatus = (fieldName, value) => {
+  const probe = root.ownerDocument.createElement('select');
+  probe.dataset.medicalStatus = fieldName;
+  probe.dataset.id = MP.state.medicalRecords[0].id;
+  probe.innerHTML = '<option value="' + value + '" selected>' + value + '</option>';
+  root.appendChild(probe);
+  change(probe);
+  probe.remove();
+};
+assert.equal(root.querySelector('[data-medical-status]'), null, 'the detail page has no status dropdowns');
 confirmMessages = [];
 confirmations = [false];
 const originalWeightRevision = MP.state.weightRecords[0].revision;
-status.value = '治疗中';
-change(status);
+setStatus('recoveryStatus', '治疗中');
 assert.equal(MP.state.medicalRecords[0].recoveryStatus, '治疗中');
 assert.match(confirmMessages[0], /同步关联的体重/);
 assert.equal(MP.state.weightRecords[0].revision, originalWeightRevision);
 assert.match(root.textContent, /40%/);
 assert.doesNotMatch(root.textContent, /80%/);
 assert.match(root.textContent, /预计赔付CNY 40（实际以保险审核为准）/);
-status = root.querySelector('[data-medical-status="insuranceStatus"]');
-status.value = '审核中';
-change(status);
+setStatus('insuranceStatus', '审核中');
+assert.match(root.querySelector('.medical-status-tag--pending').textContent, /审核中|治疗中/);
 assert.equal(MP.state.medicalRecords[0].insuranceStatus, '审核中');
 click('medical-edit');
 assert.equal(field('hospital').value, '虚构医院');
@@ -241,14 +253,10 @@ assert.equal(MP.state.medicalRecords[0].reminderDays, null);
 assert.equal(MP.state.weightRecords.length, 1, 'declining deletion retains the linked weight');
 confirmMessages = [];
 confirmations = [true];
-status = root.querySelector('[data-medical-status="recoveryStatus"]');
-status.value = '观察中';
-change(status);
+setStatus('recoveryStatus', '观察中');
 assert.match(confirmMessages[0], /删除关联的体重/);
 assert.equal(MP.state.weightRecords.length, 0, 'status changes also offer to delete a linked weight');
-status = root.querySelector('[data-medical-status="recoveryStatus"]');
-status.value = '治疗中';
-change(status);
+setStatus('recoveryStatus', '治疗中');
 
 click('medical-edit');
 field('title').value = '不应覆盖其他编辑';
@@ -257,7 +265,7 @@ submit();
 assert.equal(field('title').value, '不应覆盖其他编辑');
 assert.match(messages.at(-1), /变化或不存在/);
 confirmations = [false];
-root.querySelector('.compact-footer [data-action="medical-back-detail"]').click();
+root.querySelector('.form-page-bar [data-action="medical-back-detail"]').click();
 assert.equal(field('title').value, '不应覆盖其他编辑', 'declining discard preserves the draft');
 confirmations = [true];
 click('medical-back-detail');
@@ -384,8 +392,9 @@ assert.equal(MP.state.weightRecords.length, 1, 'declining linked-weight deletion
 assert.ok(!MP.state.medicalRecords.some(row => row.id === deletionRecord.id));
 click('medical-home');
 const recentLine = root.querySelector('.cp-recent');
-assert.ok(recentLine.querySelector('.cp-recent-text') && recentLine.matches('[data-action="medical-history"]'),
-  'latest visit and the history link share one row');
+assert.ok(recentLine.querySelector('.cp-recent-text') && recentLine.matches('[data-action="medical-detail"]'),
+  'the latest visit note opens that record');
+assert.ok(root.querySelector('.cp-medical-foot [data-action="medical-history"]'), 'the card links to the full history');
 const latestVisit = MP.state.medicalRecords.slice().sort((a, b) =>
   String(b.visitDate || '').localeCompare(String(a.visitDate || '')) ||
   String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0];
@@ -395,8 +404,45 @@ assert.equal(recentLine.querySelector('.cp-recent-text time').dateTime, latestVi
 assert.equal(root.querySelectorAll('.cp-medical > p').length, 0, 'no separate latest-visit paragraph');
 assert.ok([...root.querySelectorAll('.cp-stats strong')].every(e => e.classList.contains('is-zero') === (e.textContent === '0')),
   'zero counts use the muted style');
+{
+  const useTheme = name => {
+    click('profile-menu');
+    root.querySelector(`[data-action="profile-theme"][data-theme="${name}"]`).click();
+  };
+  useTheme('passport');
+  const card = root.querySelector('.cp-card--passport.cp-medical');
+  assert.ok(card && card.querySelectorAll('.cp-holes span').length === 6 && card.querySelector('.cp-margin'),
+    'the notebook card has binder holes and a margin rule');
+  const note = card.querySelector('.cp-note');
+  assert.equal(note.dataset.action, 'medical-detail', 'the sticky note opens the latest record');
+  assert.equal(note.dataset.id, latestVisit.id);
+  assert.equal(note.querySelector('strong').textContent, latestVisit.title);
+  assert.equal(note.querySelector('time').dateTime, latestVisit.visitDate);
+  assert.equal(card.querySelectorAll('.cp-stats .cp-stat').length, 3);
+  assert.ok([...card.querySelectorAll('.cp-stat')].every(tab =>
+    tab.classList.contains('is-empty') === (tab.querySelector('strong').textContent === '0')),
+  'zero-count tabs use the small muted tab');
+  assert.equal(card.querySelector('.cp-medical-foot [data-action="medical-history"]').textContent.trim(), '就医历史');
+  note.click();
+  assert.ok(root.querySelector('.medical-detail-head'), 'the note opens the record detail');
+  click('medical-back-history');
+  const newest = root.querySelector('.medical-record-card--note');
+  assert.ok(newest && newest.querySelector('.medical-note-tape'), 'only the newest record is a sticky note');
+  assert.equal(root.querySelectorAll('.medical-record-card--note').length, 1);
+  assert.equal(root.querySelectorAll('.medical-paper .cp-holes span').length, 10);
+  assert.equal(root.querySelectorAll('.medical-timeline-item > .cp-paw-dot').length,
+    root.querySelectorAll('.medical-timeline-item').length, 'each record sits on the paw timeline');
+  assert.ok(root.querySelector('.medical-type-pill[class*="medical-type-pill--"]'), 'type pills carry a tone class');
+  assert.ok(root.querySelector('[data-medical-filter="keyword"]') && root.querySelector('.medical-filter-button'),
+    'search and filter stay available');
+  click('medical-home');
+  useTheme('fridge');
+  click('medical-history');
+  assert.ok(root.querySelector('.medical-paper .medical-record-card--note'), 'the fridge theme shares the passport medical history');
+  click('medical-home');
+}
 MP.state.weightRecords.push({id: 'fictional-weight', catId: cat.id, date: '2024-06-01', weightKg: 4});
-click('profile-edit');
+clickProfileEditFromMenu();
 let deletionMessage = '';
 context.confirm = message => { deletionMessage = message; return false; };
 click('profile-delete');
@@ -468,7 +514,12 @@ async function attachmentStatusChecks() {
   assert.equal(root.querySelector('.medical-stat--total .medical-stat-value').textContent, '—', 'one dash when nothing is known');
   assert.match(root.querySelector('.medical-month-head').textContent, /筛选结果 1 条/);
   [...root.querySelectorAll('.medical-timeline button')].find(item => item.textContent.includes('虚构疫苗')).click();
-  assert.equal(root.querySelector('[data-medical-status]'), null, 'vaccinations with no status hide both selects');
+  assert.equal(root.querySelector('.medical-status-tag'), null, 'vaccinations with no status hide both status tags');
+  assert.ok(root.querySelector('.medical-detail-page .form-hang-tag') && root.querySelector('.medical-detail-actions.fm-bar'),
+    'detail uses the form title and the bottom action bar');
+  assert.equal(root.querySelector('.medical-detail-card .medical-detail-actions'), null, 'no buttons inside the cards');
+  assert.deepEqual([...root.querySelectorAll('.medical-detail-group > .medical-group-title')].map(e => e.textContent), ['照片与单据'],
+    'groups without content are not rendered');
   click('medical-edit');
   assert.ok(field('recoveryStatus') && field('insuranceStatus'), 'the statuses stay editable');
   const claimWarning = () => root.querySelector('#medicalClaimDateWarning').hidden;

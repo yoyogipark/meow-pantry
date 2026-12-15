@@ -1,0 +1,661 @@
+/* Pantry page — cute layer (see DESIGN-SYSTEM.md §6–7).
+   Loaded after controls.css. Colors come from css/tokens.css only. */
+
+/* ---------- Status panel: dotted note with washi tape and pins ---------- */
+:is(#viewPantry, #pantryDetailBackdrop) .status-card-grid {
+  position: relative;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 16px 10px 10px;
+  border-radius: 22px;
+  background: radial-gradient(circle, var(--note-dot) 1.4px, transparent 1.6px) 0 0 / 16px 16px, var(--note-surface);
+}
+:is(#viewPantry, #pantryDetailBackdrop) .status-card-grid::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 18px;
+  width: 60px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--tape-blue);
+  opacity: .92;
+  transform: rotate(-4deg);
+  pointer-events: none;
+}
+:is(#viewPantry, #pantryDetailBackdrop) .status-card { position: relative; padding-top: 13px; border-radius: 14px; }
+:is(#viewPantry, #pantryDetailBackdrop) .status-card::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--pin-gray);
+  box-shadow: 0 1px 2px rgba(90, 51, 25, .25);
+  pointer-events: none;
+}
+:is(#viewPantry, #pantryDetailBackdrop) #statCardStock::before { background: var(--pin-orange); }
+:is(#viewPantry, #pantryDetailBackdrop) #statCardExpiring::before { background: var(--pin-yellow); }
+:is(#viewPantry, #pantryDetailBackdrop) #statCardExpired::before { background: var(--pin-red); }
+
+/* ---------- Item card ---------- */
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card {
+  border-radius: 24px;
+  box-shadow: 0 3px 9px rgba(120, 80, 40, .07);
+}
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px dashed var(--border-warm);
+  border-radius: 12px;
+  background: var(--card-bg);
+  color: var(--secondary-text);
+  font-size: var(--fs-support);
+  line-height: 1.5;
+}
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-footer {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-warm);
+}
+
+/* Polaroid photo + washi tape (tape color rotates by card position) */
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card:not(.supply-detail-card) .detail-card-photo {
+  overflow: visible;
+  margin: 3px 0 4px 2px;
+  padding: 5px;
+  border: 1px solid var(--border-warm);
+  border-radius: 8px;
+  background: var(--polaroid-bg);
+  box-shadow: 0 3px 8px var(--polaroid-shadow);
+}
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card:not(.supply-detail-card) .detail-card-photo img { border-radius: 4px; }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card:not(.supply-detail-card) .detail-card-photo::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: -9px;
+  left: 50%;
+  width: 44px;
+  height: 14px;
+  margin-left: -22px;
+  border-radius: 2px;
+  background: var(--tape-yellow);
+  opacity: .95;
+  transform: rotate(4deg);
+  pointer-events: none;
+}
+#pantryList > .detail-card:nth-child(4n + 2) .detail-card-photo::before { background: var(--tape-blue); transform: rotate(-5deg); }
+#pantryList > .detail-card:nth-child(4n + 3) .detail-card-photo::before { background: var(--tape-pink); }
+#pantryList > .detail-card:nth-child(4n) .detail-card-photo::before { background: var(--tape-green); transform: rotate(-3deg); }
+
+:is(#viewPantry, #pantryDetailBackdrop) { --box-bar-h: var(--bar-secondary-h); }
+
+/* ---------- Shelf box (保质期) — 旧版风格方案: the box that expires first is the coloured primary ---------- */
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf { margin-top: 10px; box-shadow: none; }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-dates {
+  position: relative;
+  overflow: hidden;
+  align-items: end;
+  margin-top: 0;
+  padding: 7px 12px 11px;
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  background: var(--box-secondary-bg);
+  color: var(--ink);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-heavy);
+  line-height: 1.3;
+}
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-dates--3 {
+  grid-template-columns: 78px 44px minmax(0, 1fr);
+  align-items: start;
+  column-gap: 20px;
+  row-gap: 0;
+}
+@media (max-width: 374px) {
+  :is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-dates--3 { column-gap: 12px; }
+}
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-date-label { color: var(--text-warm); font-size: var(--fs-micro); font-weight: var(--fw-medium); }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-dates > div > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  white-space: nowrap;
+}
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-date-expiry { flex-wrap: nowrap; justify-content: space-between; }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-expiry-days {
+  height: 19px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-heavy);
+}
+/* Grey box: 4px bar glued to the bottom edge, no paw */
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-track {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: var(--box-bar-h);
+  margin: 0;
+  border-radius: 0;
+  background: var(--box-secondary-track);
+  box-shadow: none;
+  opacity: 1;
+}
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .progress-bar { border-radius: 0; background: var(--tier-bar, var(--state-progress)); }
+/* Primary box: tier colours, in-flow bar with paw */
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf.is-primary[data-tier]:not([data-tier="unknown"]) .detail-card-dates {
+  padding: 8px 12px 10px;
+  border-color: var(--tier-border);
+  background: var(--tier-bg);
+  overflow: visible;
+}
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf.is-primary[data-tier]:not([data-tier="unknown"]) .detail-card-date-label { color: var(--tier-text); }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf.is-primary[data-tier]:not([data-tier="unknown"]) .detail-card-expiry-days {
+  background: var(--box-pill-bg);
+  color: var(--tier-text);
+}
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf.is-primary .detail-card-track {
+  position: relative;
+  inset: auto;
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  width: auto;
+  margin-top: 9px;
+  border-radius: 2px;
+  background: var(--box-primary-track);
+  overflow: visible;
+}
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf.is-primary .progress-bar { position: relative; border-radius: 2px; }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf.is-primary .progress-bar::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -7px;
+  width: 14px;
+  height: 14px;
+  transform: translateY(-50%);
+  background: var(--tier-bar, var(--status-neutral-progress));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -9 16 16'%3E%3Cg%3E%3Cellipse cx='0' cy='2' rx='5' ry='4'/%3E%3Ccircle cx='-5' cy='-3' r='1.9'/%3E%3Ccircle cx='-2' cy='-6' r='1.9'/%3E%3Ccircle cx='2' cy='-6' r='1.9'/%3E%3Ccircle cx='5' cy='-3' r='1.9'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -9 16 16'%3E%3Cg%3E%3Cellipse cx='0' cy='2' rx='5' ry='4'/%3E%3Ccircle cx='-5' cy='-3' r='1.9'/%3E%3Ccircle cx='-2' cy='-6' r='1.9'/%3E%3Ccircle cx='2' cy='-6' r='1.9'/%3E%3Ccircle cx='5' cy='-3' r='1.9'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* ---------- Open box (开封) ---------- */
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  margin-top: 8px;
+  padding: 7px 12px 11px;
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  background: var(--box-secondary-bg);
+  color: var(--text-warm);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+}
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock.is-primary[data-tier]:not([data-tier="unknown"]) {
+  overflow: visible;
+  padding: 8px 12px 10px;
+  border-color: var(--tier-border);
+  background: var(--tier-bg);
+  color: var(--tier-text);
+}
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock .detail-card-open-summary { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock .detail-card-open-progress { margin-top: 2px; }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock .detail-card-open-progress-label {
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+}
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock .detail-card-open-progress-label strong {
+  color: var(--secondary-text);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+}
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock .detail-card-open-progress-label strong b { font-size: var(--fs-body); font-weight: var(--fw-heavy); }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock.is-primary .detail-card-open-progress-label strong { color: var(--tier-text, var(--secondary-text)); font-weight: var(--fw-heavy); }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock.is-primary .detail-card-open-progress-label strong b { font-size: var(--fs-title); }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock .detail-card-open-progress-label > span { font-size: var(--fs-caption); font-weight: var(--fw-medium); }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock .progress-track {
+  height: var(--box-bar-h);
+  margin-top: 9px;
+  border-radius: 2px;
+  background: var(--box-primary-track);
+  box-shadow: none;
+  overflow: visible;
+}
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock .progress-bar { border-radius: 2px; background: var(--tier-bar, var(--open-fill)); }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock .detail-card-open-paw { width: 14px; height: 14px; fill: var(--tier-bar, var(--open-paw)); }
+/* Grey single box: bar glued to the bottom edge of the box, no paw */
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock.is-secondary:not(:has(.detail-card-open-flavor)) .detail-card-open-progress { position: static; }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock.is-secondary:not(:has(.detail-card-open-flavor)) .progress-track {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: var(--box-bar-h);
+  margin: 0;
+  border-radius: 0;
+  background: var(--box-secondary-track);
+}
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock.is-secondary:not(:has(.detail-card-open-flavor)) .progress-bar { border-radius: 0; }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock.is-secondary .detail-card-open-paw { display: none; }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock.is-secondary .progress-track { background: var(--box-secondary-track); }
+
+/* ---------- Header, filters, chips, card typography (match the 可爱版 boards) ---------- */
+:is(#viewPantry, #pantryDetailBackdrop) .page-title { font-size: var(--fs-page); line-height: 1.2; }
+/* the add button follows the shared hang-tag action (40px circle, see DESIGN-SYSTEM.md §13) */
+
+:is(#viewPantry, #pantryDetailBackdrop) .status-card-grid { gap: 7px; padding: 18px 10px 10px; border: 1px solid var(--note-border); border-radius: 24px; }
+:is(#viewPantry, #pantryDetailBackdrop) .status-card {
+  padding: 12px 8px 9px 10px;
+  border: 1px solid var(--status-card-border);
+  border-radius: 16px;
+  box-shadow: 0 2px 6px rgba(120, 80, 40, .07);
+}
+:is(#viewPantry, #pantryDetailBackdrop) .status-card::before { top: -8px; width: 16px; height: 16px; margin-left: -8px; }
+:is(#viewPantry, #pantryDetailBackdrop) .status-card.selected { border: 1.5px solid var(--color-primary); outline: 0; }
+:is(#viewPantry, #pantryDetailBackdrop) .status-card-label { gap: 3px; font-size: var(--fs-support); font-weight: var(--fw-heavy); }
+:is(#viewPantry, #pantryDetailBackdrop) .status-card-count { margin-top: 2px; font-size: var(--fs-display); font-weight: var(--fw-heavy); line-height: 1.15; }
+:is(#viewPantry, #pantryDetailBackdrop) .status-card-count::after { content: "批"; margin-left: 2px; font-size: var(--fs-caption); font-weight: var(--fw-bold); }
+:is(#viewPantry, #pantryDetailBackdrop) .status-card .stock-piece-count { font-size: var(--fs-caption); }
+:is(#viewPantry, #pantryDetailBackdrop) #statCardStock { color: var(--ink); }
+:is(#viewPantry, #pantryDetailBackdrop) #statCardEmpty { background: var(--status-used-bg); color: var(--status-used-text); }
+:is(#viewPantry, #pantryDetailBackdrop) #statCardEmpty .stock-piece-count { color: inherit; }
+
+:is(#viewPantry, #pantryDetailBackdrop) #categoryBar { gap: 6px; margin-top: 14px; padding-block: 0; }
+:is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px 0 9px;
+  border: 1px solid var(--note-border);
+  border-radius: 16px;
+  background: var(--card-bg);
+  color: var(--secondary-text);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-heavy);
+}
+:is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip svg { flex: none; width: 15px; height: 15px; color: var(--color-primary-text); }
+:is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip .pill-chip-count { color: var(--text-faint); font-size: var(--fs-caption); font-weight: var(--fw-bold); }
+:is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip.active { border-color: var(--color-primary); background: var(--color-primary); color: var(--text-on-accent); }
+:is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip.active svg { color: var(--text-on-accent); }
+:is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip.active .pill-chip-count { color: rgba(255, 255, 255, .85); }
+
+:is(#viewPantry, #pantryDetailBackdrop) .pantry-filters { margin-top: 12px; padding: 12px; border-radius: 24px; box-shadow: 0 3px 9px rgba(120, 80, 40, .07); }
+:is(#viewPantry, #pantryDetailBackdrop) .pantry-search-row { grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; margin-bottom: 10px; }
+:is(#viewPantry, #pantryDetailBackdrop) #searchInput {
+  height: 44px;
+  min-height: 44px;
+  padding-left: 38px;
+  border: 1.5px solid var(--ghost-border);
+  border-radius: 22px;
+  background: var(--search-bg);
+  color: var(--ink);
+  font-size: var(--fs-body);
+}
+:is(#viewPantry, #pantryDetailBackdrop) .pantry-search-field svg { inset-inline-start: 14px; width: 17px; height: 17px; color: var(--icon-muted); }
+:is(#viewPantry, #pantryDetailBackdrop) #openStockHistoryBtn { width: 44px; height: 44px; min-height: 44px; }
+:is(#viewPantry, #pantryDetailBackdrop) #openStockHistoryBtn svg { width: 18px; height: 18px; color: var(--color-primary-text); }
+:is(#viewPantry, #pantryDetailBackdrop) .pantry-controls-row { gap: 8px; }
+:is(#viewPantry, #pantryDetailBackdrop) .pantry-controls-row .ios-input {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 28px 0 14px;
+  border-radius: 20px;
+  color: var(--ink);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+}
+:is(#viewPantry, #pantryDetailBackdrop) #pantryDisplayToggle { gap: 2px; padding: 3px; border-radius: 13px; }
+:is(#viewPantry, #pantryDetailBackdrop) #pantryDisplayToggle button { width: 36px; height: 34px; border-radius: 10px; color: var(--text-warm); }
+:is(#viewPantry, #pantryDetailBackdrop) #pantryDisplayToggle button.active { background: var(--seg-thumb); color: var(--color-primary-text); box-shadow: 0 1px 3px rgba(90, 51, 25, .14); }
+:is(#viewPantry, #pantryDetailBackdrop) .pantry-status-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin: 10px 2px 0;
+  color: var(--text-warm);
+  font-size: var(--fs-support);
+  line-height: 1.5;
+}
+:is(#viewPantry, #pantryDetailBackdrop) .pantry-status-hint::before {
+  content: "";
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 3px;
+  background: var(--paw-soft);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -9 16 16'%3E%3Cg%3E%3Cellipse cx='0' cy='2' rx='5' ry='4'/%3E%3Ccircle cx='-5' cy='-3' r='1.9'/%3E%3Ccircle cx='-2' cy='-6' r='1.9'/%3E%3Ccircle cx='2' cy='-6' r='1.9'/%3E%3Ccircle cx='5' cy='-3' r='1.9'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -9 16 16'%3E%3Cg%3E%3Cellipse cx='0' cy='2' rx='5' ry='4'/%3E%3Ccircle cx='-5' cy='-3' r='1.9'/%3E%3Ccircle cx='-2' cy='-6' r='1.9'/%3E%3Ccircle cx='2' cy='-6' r='1.9'/%3E%3Ccircle cx='5' cy='-3' r='1.9'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-product-title { color: var(--ink); font-weight: var(--fw-heavy); line-height: 1.3; }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-product-name { font-weight: var(--fw-heavy); }
+:is(#viewPantry, #pantryDetailBackdrop) .product-title-spec { color: var(--text-warm); font-size: var(--fs-support); font-weight: var(--fw-semibold); }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-category { color: var(--text-warm); font-size: var(--fs-support); font-weight: var(--fw-medium); }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-brand { color: var(--color-primary-text); font-size: var(--fs-support); font-weight: var(--fw-heavy); }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-price { color: var(--secondary-text); font-size: var(--fs-body); font-weight: var(--fw-bold); }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-location { color: var(--text-warm); font-size: var(--fs-support); }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons { gap: 8px; }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons > button:not(.btn-feed) {
+  position: relative;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border-radius: 50%;
+  background: var(--secondary-bg);
+  color: var(--color-primary-text);
+}
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons > .btn-feed {
+  position: relative;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--secondary-bg);
+  color: var(--secondary-text);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-heavy);
+}
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons > button::before { content: none; }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons > button::after { content: ""; position: absolute; inset: -4px; }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons > .btn-feed { gap: 5px; }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons > .btn-feed svg { width: 15px; height: 15px; }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons > .detail-card-history-btn svg { width: 17px; height: 17px; }
+
+/* Bottom navigation: rounded top and soft shadow like the boards */
+.bottom-nav { border-radius: 22px 22px 0 0; box-shadow: 0 -4px 14px rgba(120, 80, 40, .07); }
+
+/* ---------- Type spec: text colours on the pantry page (DESIGN-SYSTEM.md §11) ---------- */
+:is(#viewPantry, #pantryDetailBackdrop) #pantryStockSummary { color: var(--text-muted); }
+:is(#viewPantry, #pantryDetailBackdrop) #statCardEmpty { color: var(--text-muted); }
+:is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip.active .pill-chip-count { color: var(--text-on-accent); }
+:is(#viewPantry, #pantryDetailBackdrop, #itemModalBackdrop) .cat-stock-column--stock { color: var(--text-chip); }
+:is(#viewPantry, #pantryDetailBackdrop, #itemModalBackdrop) .cat-stock-column--opened { color: var(--tone-fresh-text); }
+:is(#viewPantry, #pantryDetailBackdrop, #itemModalBackdrop) .cat-stock-column--used { color: var(--text-muted); }
+:is(#viewPantry, #pantryDetailBackdrop, #itemModalBackdrop) .cat-stock-column :is(.cat-stock-label, strong) { color: inherit; }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-photo-fed { color: var(--text-muted); }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-photo-fed--today { color: var(--tone-fresh-text); }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-progress-label > span { color: var(--text-muted); }
+:is(#viewPantry, #pantryDetailBackdrop) :is(.detail-card-dates, .status-card-count, .stock-piece-count, .detail-card-price, .cat-stock-column strong,
+  .compact-summary-stock, .pill-chip-count, .detail-card-expiry-days, .detail-card-open-progress-label) { font-variant-numeric: tabular-nums; }
+:is(#viewPantry, #pantryDetailBackdrop) #unbackedBannerText { white-space: normal; text-overflow: clip; line-height: var(--lh-ui); }
+:is(#viewPantry, #pantryDetailBackdrop) :is(input, textarea)::placeholder { color: var(--text-faint); }
+:is(#viewPantry, #pantryDetailBackdrop, #itemModalBackdrop) .cat-stock-column.is-zero { color: var(--text-muted); }
+:is(#viewPantry, #pantryDetailBackdrop) .compact-summary-name { font-size: var(--fs-emph); }
+:is(#viewPantry, #pantryDetailBackdrop) #filterResultCountText { font-size: var(--fs-support); }
+:is(#viewPantry, #pantryDetailBackdrop) .ios-btn-text { font-size: var(--fs-body); }
+
+#pantryDetailBackdrop #closePantryDetailBtn { font-size: var(--fs-heading); }
+
+/* ---------- Progress bars: one height per role (DESIGN-SYSTEM.md §6.1) ----------
+   Primary box = --bar-primary-h whether it is the expiry box or the open box; grey box = --bar-secondary-h.
+   The open bar is a <button>: strip the native button rendering so iOS Safari draws the same strip as the expiry bar. */
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-progress [data-open-progress] {
+  -webkit-appearance: none; appearance: none; display: block; box-sizing: border-box;
+  min-height: 0; padding: 0; border: 0; font-size: 0; line-height: 0;
+}
+:is(#viewPantry, #pantryDetailBackdrop) :is(.detail-card-shelf.is-primary .detail-card-track, .detail-card-open-stock.is-primary .progress-track) {
+  box-sizing: border-box; height: var(--bar-primary-h); min-height: 0; margin-bottom: 0; border-radius: var(--bar-primary-radius);
+}
+:is(#viewPantry, #pantryDetailBackdrop) :is(.detail-card-shelf.is-primary, .detail-card-open-stock.is-primary) .progress-bar {
+  height: 100%; border-radius: var(--bar-primary-radius);
+}
+:is(#viewPantry, #pantryDetailBackdrop) :is(.detail-card-shelf.is-secondary .detail-card-track, .detail-card-open-stock.is-secondary .progress-track) {
+  box-sizing: border-box; height: var(--bar-secondary-h); min-height: 0;
+}
+
+/* ---------- 已核销 filter (画布「已核销 + 示例横幅 + 筛选结果」, 汇总放法 C, 底部只显示在库) ---------- */
+/* category row: collapsed under 已核销 renders nothing (no zero-height masked layer, which iOS paints black) */
+#viewPantry #categoryBar.is-collapsed { display: none; -webkit-mask-image: none; mask-image: none; }
+
+/* filter result: its own dashed strip under the search card */
+#viewPantry .pantry-filter-result {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  box-sizing: border-box; height: 40px; margin: 0 0 var(--module-gap); padding: 0 6px 0 14px;
+  border: 1px dashed var(--filter-result-border); border-radius: 20px; background: var(--note-surface);
+}
+#viewPantry .pantry-filter-result.hidden-view { display: none; }
+#viewPantry .pantry-filter-result #filterResultCountText {
+  display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden;
+  color: var(--ink); font-size: var(--fs-label); font-weight: var(--fw-bold); text-overflow: ellipsis; white-space: nowrap;
+}
+#viewPantry .pantry-filter-result #filterResultCountText::before {
+  content: ""; flex: none; width: 14px; height: 14px; background: var(--paw-orange);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -9 16 16'%3E%3Cellipse cx='0' cy='2' rx='5' ry='4'/%3E%3Ccircle cx='-5' cy='-3' r='1.9'/%3E%3Ccircle cx='-2' cy='-6' r='1.9'/%3E%3Ccircle cx='2' cy='-6' r='1.9'/%3E%3Ccircle cx='5' cy='-3' r='1.9'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -9 16 16'%3E%3Cellipse cx='0' cy='2' rx='5' ry='4'/%3E%3Ccircle cx='-5' cy='-3' r='1.9'/%3E%3Ccircle cx='-2' cy='-6' r='1.9'/%3E%3Ccircle cx='2' cy='-6' r='1.9'/%3E%3Ccircle cx='5' cy='-3' r='1.9'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#viewPantry .pantry-filter-result #clearPantryFiltersBtn {
+  flex: none; height: 36px; min-height: 36px; padding: 0 8px; border: 0; background: none;
+  color: var(--color-primary-text-raw); font-size: var(--fs-label); font-weight: var(--fw-heavy); white-space: nowrap;
+}
+
+/* card frame: shared page card (§14), 14px on all sides, nothing below the footer */
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card { padding: var(--space-14); min-height: 0; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card > :last-child { margin-bottom: 0; }
+
+/* heading: straight polaroid + category tape, small photo-count chip */
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-heading { display: flex; align-items: flex-start; gap: 12px; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-photo {
+  position: relative; flex: none; width: 82px; height: auto; min-height: 0; margin: 9px 0 0; padding: 0; border: 0; background: none; transform: none;
+}
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-thumb {
+  position: relative; display: block; box-sizing: border-box; width: 82px; height: auto; padding: 5px 5px 14px; overflow: visible;
+  border: 0; border-radius: 6px; background: var(--polaroid-bg); box-shadow: 0 4px 10px var(--polaroid-shadow-soft); transform: none;
+}
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-thumb > img,
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-thumb > svg {
+  display: block; width: 72px; height: 72px; border-radius: 2px; object-fit: cover; transform: none;
+}
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-thumb > svg { box-sizing: border-box; padding: 18px; background: var(--box-secondary-bg); color: var(--text-chip); }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-thumb::before {
+  content: ""; position: absolute; z-index: 1; top: -9px; left: 50%; width: 44px; height: 16px; margin-left: -22px;
+  background: var(--tape-yellow); opacity: .92; transform: none; pointer-events: none;
+}
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card:is([data-cat="dry"], [data-cat="supp"]) .redeemed-thumb::before { background: var(--tape-green); }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card:is([data-cat="freeze"], [data-cat="med"]) .redeemed-thumb::before { background: var(--tape-blue); }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card [data-cat="treat"] .redeemed-thumb::before,
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card[data-cat="treat"] .redeemed-thumb::before { background: var(--tape-pink); }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-thumb .item-photo-count {
+  position: absolute; inset: auto 9px 18px auto; display: inline-flex; align-items: center; gap: 2px;
+  box-sizing: border-box; height: 18px; min-width: 0; padding: 0 5px; border-radius: 9px;
+  background: var(--photo-count-bg); color: #FFFFFF; font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 18px;
+}
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-thumb .item-photo-count svg,
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-thumb .item-photo-count .ui-icon { width: 11px; height: 11px; margin: 0; }
+
+/* category / brand row with the palatability face at the far right, vertically centred */
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-copy { flex: 1; min-width: 0; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-tags { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-tags > :last-child:not(.redeemed-category):not(.redeemed-brand) { margin-left: auto; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-tags :is(.redeemed-brand) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-tags :is(.detail-card-rating, .pal-emoji, .detail-card-rating-wrap) { flex: none; margin-left: auto; font-size: var(--fs-page); line-height: 1; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-copy h3 { margin: 6px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 汇总 C: three small figures, no fill, no border, no green */
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stats { display: flex; align-items: center; margin-top: 8px; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stat { display: flex; flex-direction: column; gap: 1px; padding: 0 12px; white-space: nowrap; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stat:first-child { padding: 0 12px 0 0; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stat + .redeemed-stat { position: relative; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stat + .redeemed-stat::before {
+  content: ""; position: absolute; top: 50%; left: 0; width: 1px; height: 26px; margin-top: -13px; background: var(--track-line);
+}
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stat-value { color: var(--ink); line-height: 1.2; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stat-value b { font-size: var(--fs-title); font-weight: var(--fw-heavy); }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stat-value small { margin-left: 1px; color: var(--head-muted-raw); font-size: var(--fs-caption); font-weight: var(--fw-bold); }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stat-label { color: var(--head-muted-raw); font-size: var(--fs-micro); line-height: 1.3; }
+
+/* one record per batch */
+:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-batches { display: grid; gap: 8px; margin-top: 12px; padding: 0; border: 0; border-radius: 0; background: none; }
+:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-batch {
+  position: relative; display: block; min-width: 0; padding: 9px 34px 9px 12px;
+  border: 1px solid var(--card-border-warm); border-radius: 14px; background: var(--record-bg);
+}
+:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-batch-main {
+  display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--ink); font-size: var(--fs-label); white-space: nowrap;
+}
+:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-batch-id {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; height: 18px; min-width: 22px; padding: 0 5px;
+  border-radius: 9px; background: var(--record-id-bg); color: var(--head-muted-raw); font-size: var(--fs-micro); font-weight: var(--fw-heavy);
+}
+:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-when { flex: none; font-weight: var(--fw-heavy); }
+:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-duration {
+  display: inline-flex; flex: none; align-items: center; box-sizing: border-box; height: 20px; margin: 0; padding: 0 7px; border-radius: 10px;
+  background: #FFFFFF; color: var(--text-chip); font-size: var(--fs-caption); font-weight: var(--fw-bold);
+}
+:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-line {
+  margin-top: 4px; overflow: hidden; color: var(--head-muted-raw); font-size: var(--fs-caption); text-overflow: ellipsis; white-space: nowrap;
+}
+:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-line.redeemed-shelf { margin-top: 2px; }
+:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-batch > .card-overflow { position: absolute; top: 4px; right: 2px; }
+:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-batch > .card-overflow > button {
+  display: grid; place-items: center; width: 30px; height: 30px; min-height: 30px; padding: 0; color: var(--record-faint-raw);
+}
+:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-batch > .card-overflow > button svg { width: 16px; height: 16px; }
+
+/* footer: one cat + same product in stock, history + restock */
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stock-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0;
+  margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--ghost-border);
+}
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stock { display: flex; align-items: center; gap: 8px; min-width: 0; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stock-copy { display: flex; flex-direction: column; min-width: 0; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stock-copy :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stock-copy strong { color: var(--ink); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .is-empty .redeemed-stock-copy strong { color: var(--head-muted-raw); }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stock-copy small { color: var(--head-muted-raw); font-size: var(--fs-caption); }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stock-actions { display: flex; flex-shrink: 0; gap: 8px; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-history-btn {
+  display: grid; place-items: center; width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--secondary-bg); color: var(--color-primary-text-raw); box-shadow: none;
+}
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-history-btn svg { width: 17px; height: 17px; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-restock-btn {
+  display: inline-flex; align-items: center; gap: 5px; box-sizing: border-box; width: auto; height: 36px; min-height: 36px; margin: 0; padding: 0 14px;
+  border: 0; border-radius: 18px; background: var(--secondary-bg); color: var(--text-chip); box-shadow: none;
+  font-size: var(--fs-body); font-weight: var(--fw-heavy); white-space: nowrap;
+}
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-restock-btn svg { flex: none; width: 14px; height: 14px; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-restock-btn.is-primary {
+  background: var(--color-primary); color: var(--text-on-accent); box-shadow: 0 3px 8px rgba(240, 132, 58, .35);
+}
+
+/* ---------- 已核销 · 极简 C: month header outside, one white card per month, tappable rows ---------- */
+#viewPantry #pantryList .redeemed-month { display: block; margin: 0; padding: 0; border: 0; background: none; }
+#viewPantry #pantryList .redeemed-month-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 2px 6px 7px;
+}
+#viewPantry #pantryList .redeemed-month-head h3 { margin: 0; color: var(--head-muted-raw); font-size: var(--fs-body); font-weight: var(--fw-heavy); white-space: nowrap; }
+#viewPantry #pantryList .redeemed-month-head > span { color: var(--text-faint-raw); font-size: var(--fs-label-sm); white-space: nowrap; }
+#viewPantry #pantryList .redeemed-month-card {
+  overflow: hidden; border: var(--page-card-border); border-radius: 22px; background: var(--page-card-bg); box-shadow: var(--page-card-shadow);
+}
+#viewPantry #pantryList .redeemed-row {
+  display: flex; align-items: center; gap: 11px; box-sizing: border-box; width: 100%; min-height: 0; margin: 0; padding: 10px 12px;
+  border: 0; border-bottom: 1px solid var(--row-divider); border-radius: 0; background: transparent; box-shadow: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+#viewPantry #pantryList .redeemed-row:last-child { border-bottom: 0; }
+#viewPantry #pantryList .redeemed-row:active { background: var(--record-bg); }
+#viewPantry #pantryList .redeemed-row:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: -2px; }
+#viewPantry #pantryList .redeemed-row-photo { flex: none; }
+#viewPantry #pantryList .redeemed-row-photo .redeemed-thumb {
+  display: grid; place-items: center; box-sizing: border-box; width: 46px; height: 46px; padding: 0; overflow: hidden;
+  border: 1px solid var(--card-border-warm); border-radius: 12px; background: var(--box-secondary-bg); box-shadow: none; transform: none;
+}
+#viewPantry #pantryList .redeemed-row-photo .redeemed-thumb::before { content: none; }
+#viewPantry #pantryList .redeemed-row-photo .redeemed-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#viewPantry #pantryList .redeemed-row-photo .redeemed-thumb .item-photo-count { display: none; }
+#viewPantry #pantryList .redeemed-row-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+#viewPantry #pantryList .redeemed-row-copy > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#viewPantry #pantryList .redeemed-row-meta { color: var(--head-muted-raw); font-size: var(--fs-caption); line-height: 1.4; }
+#viewPantry #pantryList .redeemed-row-name { display: flex !important; align-items: baseline; gap: 4px; line-height: 1.35; }
+#viewPantry #pantryList .redeemed-row-title {
+  min-width: 0; overflow: hidden; color: var(--ink); font-size: var(--fs-row-title); font-weight: var(--fw-heavy); text-overflow: ellipsis; white-space: nowrap;
+}
+#viewPantry #pantryList .redeemed-row-name small { flex: none; color: var(--head-muted-raw); font-size: var(--fs-label-sm); font-weight: var(--fw-semibold); white-space: nowrap; }
+#viewPantry #pantryList .redeemed-row-side { display: flex; flex-direction: column; flex-shrink: 0; align-items: flex-end; gap: 6px; }
+#viewPantry #pantryList .redeemed-row-date {
+  display: inline-flex; align-items: center; box-sizing: border-box; height: 20px; padding: 0 8px; border-radius: 10px;
+  background: var(--status-used-bg); color: var(--status-used-text); font-size: var(--fs-caption); font-weight: var(--fw-heavy); white-space: nowrap;
+}
+#viewPantry #pantryList .redeemed-row-stock {
+  display: inline-flex; align-items: center; gap: 3px; color: var(--text-chip); font-size: var(--fs-caption); font-weight: var(--fw-bold); white-space: nowrap;
+}
+#viewPantry #pantryList .redeemed-row-stock.is-empty { color: var(--text-faint-raw); }
+
+/* archive pager: transparent strip, page-size pill on the left, total on the right */
+#viewPantry #pantryPaginationBar.is-archive {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 var(--module-gap); padding: 0; border-radius: 0; background: transparent;
+}
+#viewPantry #pantryPaginationBar.is-archive.hidden-view { display: none; }
+#viewPantry #pantryPaginationBar.is-archive .list-pagination-size { width: auto; height: 32px; margin: 0; color: var(--head-muted-raw); font-size: var(--fs-label); }
+#viewPantry #pantryPaginationBar.is-archive .list-pagination-size::before {
+  inset: 0; border: 1.5px solid var(--ghost-border); border-radius: 16px; background: var(--search-bg);
+}
+#viewPantry #pantryPaginationBar.is-archive .list-pagination-size::after { top: 12px; right: 12px; }
+#viewPantry #pantryPaginationBar.is-archive .list-pagination-size > span { left: 12px; }
+#viewPantry #pantryPaginationBar.is-archive .list-pagination-size select { padding: 0 26px 0 40px; color: var(--ink); font-weight: var(--fw-heavy); }
+#viewPantry #pantryPaginationBar .list-pagination-total { color: var(--text-faint-raw); font-size: var(--fs-support); white-space: nowrap; }
+#viewPantry #pantryPaginationBar .list-pagination-total.hidden-view { display: none; }
+
+/* ---------- Detail sheet (批次详情 / 核销记录): cream sheet like the add / edit sheets ---------- */
+#pantryDetailBackdrop .pantry-detail-sheet {
+  box-sizing: border-box; padding: 0 14px calc(22px + env(safe-area-inset-bottom, 0px)); border-radius: 28px 28px 0 0; background: var(--sheet-cream);
+}
+#pantryDetailBackdrop .pantry-detail-grip-area { height: auto; padding: 9px 0 0; }
+#pantryDetailBackdrop .pantry-detail-grip { width: 40px; height: 4px; border-radius: 2px; background: var(--grip-warm); }
+#pantryDetailBackdrop .pantry-detail-header { margin-top: 12px; padding: 0; }
+#pantryDetailBackdrop .pantry-detail-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#pantryDetailBackdrop .pantry-detail-header h2 { color: var(--ink); font-size: var(--fs-heading); font-weight: var(--fw-heavy); white-space: nowrap; }
+#pantryDetailBackdrop .pantry-detail-tag {
+  display: inline-flex; align-items: center; box-sizing: border-box; height: 20px; padding: 0 8px; border-radius: 10px;
+  background: var(--status-used-bg); color: var(--status-used-text); font-size: var(--fs-caption); font-weight: var(--fw-heavy); white-space: nowrap;
+}
+#pantryDetailBackdrop .pantry-detail-tag.hidden-view { display: none; }
+#pantryDetailBackdrop #closePantryDetailBtn {
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px; min-height: 32px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--secondary-bg); color: var(--ink); font-size: 0;
+}
+#pantryDetailBackdrop #closePantryDetailBtn svg { width: 15px; height: 15px; stroke-width: 2.6; }
+#pantryDetailBackdrop #pantryDetailBody { padding: 12px 0 0; }
+/* month to month: the list's own 8px gap + 6px = 14px above each later month header */
+#viewPantry #pantryList .redeemed-month + .redeemed-month .redeemed-month-head { margin-top: 6px; }
+
+/* the redeemed card inside the 核销记录 sheet: same component, no outer margin (the sheet has its own padding) */
+#pantryDetailBody > .redeemed-card.is-sheet { margin: 0; }
+#pantryDetailBody > .redeemed-card.is-sheet {
+  box-sizing: border-box; border: var(--page-card-border); border-radius: var(--page-card-radius); background: var(--page-card-bg); box-shadow: var(--page-card-shadow);
+}
+/* 批次详情: on the cream sheet the batch card keeps the same frame it has in the list (it used to be flattened into a white sheet) */
+#pantryDetailBackdrop #pantryDetailBody > .detail-card {
+  box-sizing: border-box; margin: 0; padding: var(--space-14);
+  border: var(--page-card-border); border-radius: var(--page-card-radius); background: var(--page-card-bg); box-shadow: var(--page-card-shadow);
+}
+
+/* cat face (UI.catFace) on redeemed cards and rows: card size in the footer, ~16px high in the compact row */
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stock .cat-stock-icon { flex: none; width: 32px; height: 23px; }
+#viewPantry #pantryList .redeemed-row-stock .cat-stock-icon { flex: none; width: 22px; height: 16px; }
+
+/* record row 1: #n · 开封日 开封 → 核销日 核销 · 用时 — one line, the dates give way first */
+:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-batch-main { align-items: center; }
+:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-dates {
+  display: flex; flex: 0 1 auto; align-items: baseline; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-when { display: inline-flex; flex: none; align-items: baseline; gap: 2px; }
+:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-when b { color: var(--ink); font-size: var(--fs-label); font-weight: var(--fw-heavy); }
+:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-when small { color: var(--head-muted-raw); font-size: var(--fs-caption); font-weight: var(--fw-regular); }
+:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-arrow { flex: none; color: var(--record-faint-raw); font-size: var(--fs-caption); }

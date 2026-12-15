@@ -449,7 +449,7 @@ async function legacyArchiveTotals() {
       ui.renderAll();
       assert.equal(w.document.getElementById('countEmptyPieces').textContent.trim(), '共 9件');
     }
-    assert.match(w.document.getElementById('filterResultCountText').textContent, /共 9件已核销/);
+    assert.match(w.document.getElementById('filterResultCountText').textContent, /当前筛选：1 款，共 9 件已核销/);
     assert.equal(stats.computeOverviewMetrics(state.items, []).catStats.can.eatenByUnit['罐'], 9);
     state.items.find(row => row.id === 'old-link-copy').consumedCount = 5;
     ui.renderAll();

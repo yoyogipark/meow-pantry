@@ -16,7 +16,7 @@ assert.match(profileStyles, /\.polaroid\s*\{[^}]*width:\s*min\(44\.6vw,\s*170px\
 assert.match(profileStyles, /\.profile-photo-add\s*\{[^}]*inset:\s*auto 4px 4px auto/);
 assert.match(profileStyles, /\.profile-empty-copy h3\s*\{[^}]*font-size:\s*20px/);
 assert.match(sharedStyles, /\.page-hero-copy \.page-title\s*\{[^}]*font-size:\s*22px;[^}]*font-weight:\s*700/);
-assert.match(sharedStyles, /\.page-hero-copy \.daily-support\s*\{[^}]*font-size:\s*12px/);
+assert.match(sharedStyles, /\.page-hero-copy \.daily-support\s*\{[^}]*font-size:\s*(?:12px|var\(--fs-support\))/);
 assert.doesNotMatch(profileStyles, /#viewProfile > \.page-header \.page-title/);
 assert.match(profileStyles, /\.medical-page \.subpage-header h3\s*\{\s*color:\s*#79573F; font-weight:\s*700;/);
 assert.match(profileStyles, /\.profile-form-grid\s*\{[^}]*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
@@ -160,11 +160,12 @@ assert.match(profileStyles, /\.cp-range\s*\{[^}]*border-radius:\s*999px/);
 assert.match(profileStyles, /\.cp-range button\s*\{[^}]*font-size:\s*13px/);
 assert.match(profileStyles, /\.profile-edit-backdrop\s*\{[^}]*position:\s*fixed/);
 assert.match(profileStyles, /\.profile-edit-sheet \.profile-form-actions\s*\{[^}]*position:\s*sticky/);
-assert.match(profileUiSource, /profile-edit-sheet" role="dialog" aria-modal="true"/);
+assert.doesNotMatch(profileUiSource, /profile-edit-sheet" role="dialog"/, 'edit shares the create page, not a sheet');
 assert.match(profileUiSource, /name="pinyin"[^>]+readonly/);
-assert.match(profileStyles, /\.cp-card--passport \.profile-chart-line\s*\{[^}]*stroke:\s*#FAD9C3;[^}]*stroke-width:\s*6px/);
+assert.match(profileStyles, /--cp-chart-line:\s*#F0A878/);
+assert.match(profileStyles, /\.cp-card--passport \.profile-chart-line\s*\{\s*stroke:\s*var\(--cp-chart-line\);\s*stroke-width:\s*4px/);
 assert.doesNotMatch(profileStyles, /\.profile-chart-area\s*\{[^}]*fill:/);
-assert.match(profileStyles, /#backupNoticeDot\s*\{\s*background:\s*var\(--pd\)/);
+assert.doesNotMatch(profileStyles, /data-profile-mode="home"[^{]*\.(bottom-nav|nav-tab)/); // 底部导航用共通样式，档案页不单独换色
 assert.match(profileStyles, /#viewProfile\[data-profile-mode="home"\]\[data-has-cat="true"\] > \.page-header\s*\{\s*display:\s*none/);
 assert.doesNotMatch(profileStyles, /body:has\(#viewProfile\[data-profile-mode="home"\]\[data-has-cat="true":not\(\.hidden-view\)\)\) \.app-header\s*\{\s*display:\s*none/);
 assert.match(profileStyles, /@media \(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.profile-empty-card:active\s*\{\s*transform:\s*none/);
@@ -230,6 +231,10 @@ assert.equal(profile.daysSince('2024-02-27', '2024-02-28'), 1);
 assert.match(profile.validateProfile({ name: '测试', birthDate: '2023-02-29' }), /日期无效/);
 assert.match(profile.validateProfile({ name: '测试', birthDate: '2024-02-27', arrivalDate: '2024-02-26' }), /到家日期/);
 assert.equal(profile.validateProfile(validCat), '');
+assert.match(profile.validateProfile({ name: '测试', insuranceStartDate: '2026-05-01', insuranceEndDate: '2026-04-30' }), /保险结束日/);
+assert.match(profile.validateProfile({ name: '测试', insuranceStartDate: '2026-13-01' }), /保险日期无效/);
+assert.equal(profile.validateProfile({ name: '测试', insuranceStartDate: '2026-05-01', insuranceEndDate: '2027-04-30' }), '',
+  'insurance dates may lie in the future');
 
 for (const value of ['', NaN, Infinity, 0, 30.01, 4.123]) {
   assert.ok(profile.validateWeight({ date: '2024-02-28', weightKg: value }), 'reject invalid weight ' + value);
@@ -326,10 +331,16 @@ uiContext.MeowPantry.CatProfileUI.render();
 const profileRoot = dom.window.document.querySelector('#profileContent');
 function openProfileThemeChoices() {
   profileRoot.querySelector('[data-action="profile-menu"]').click();
-  profileRoot.querySelector('[data-action="profile-theme-menu"]').click();
+  assert.equal(profileRoot.querySelector('[data-action="profile-theme-menu"]'), null, 'themes are picked in one tap, without a submenu');
+}
+function openProfileEditorFromMenu() {
+  if (!profileRoot.querySelector('.profile-theme-menu')) {
+    profileRoot.querySelector('[data-action="profile-menu"]').click();
+  }
+  profileRoot.querySelector('.profile-theme-menu [data-action="profile-edit"]').click();
 }
 function closeProfileEditor() {
-  const cancel = profileRoot.querySelector('#catProfileForm [data-action="profile-back"]');
+  const cancel = profileRoot.querySelector('.form-page-bar [data-action="profile-back"]');
   assert.ok(cancel, 'the profile editor exposes a cancel action');
   cancel.click();
 }
@@ -354,13 +365,13 @@ profileRoot.querySelector('.profile-empty-card').dispatchEvent(
   new dom.window.KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
 const profileForm = dom.window.document.querySelector('#catProfileForm');
 assert.ok(profileForm, 'the complete empty card opens by keyboard');
-assert.equal(profileRoot.querySelector('.profile-editor-title-row h3').textContent, '创建猫咪档案');
-assert.ok(profileRoot.querySelector('.profile-editor-title-row .profile-back'));
+assert.equal(profileRoot.querySelector('.profile-editor-page .form-hang-tag h3').textContent, '创建猫咪档案');
+assert.ok(profileRoot.querySelector('.profile-editor-page .back-pill[data-action="profile-back"]'));
 assert.equal(profileRoot.querySelector('.profile-editor-page .profile-save-button').textContent, '保存档案');
 assert.equal(profileRoot.querySelector('.profile-editor-page .profile-save-button').disabled, true,
   'creating a profile is unavailable until a name is entered');
 assert.deepEqual([...profileRoot.querySelectorAll('.profile-editor-page .profile-form-actions button')].map(button => button.textContent),
-  ['取消', '保存档案'], 'the editor offers cancel and save actions');
+  ['保存档案'], 'the page footer holds one full-width primary action');
 for (const field of ['name', 'pinyin', 'breed', 'sex', 'coatColor', 'birthDate', 'arrivalDate', 'sterilized',
   'sterilizationDate', 'chipNumber', 'allergies', 'insuranceCompany', 'insurancePercent',
   'insuranceContractNumber', 'notes']) {
@@ -374,8 +385,8 @@ assert.equal(profileForm.elements.namedItem('pinyin').readOnly, true,
 assert.deepEqual([...profileForm.querySelectorAll('.profile-segment-pair > .profile-field select')].map(select =>
   select.name), ['sex', 'sterilized']);
 assert.ok(profileForm.querySelector('#catPhotoInput'));
-assert.equal(profileRoot.querySelectorAll('.profile-editor-photo-card, .profile-editor-basic-card, .profile-editor-additional-card').length, 3,
-  'profile editor content is grouped into photo, basic and optional-data cards');
+assert.equal(profileRoot.querySelectorAll('.profile-editor-photo-card, .profile-editor-basic-card, .profile-editor-additional-card').length, 4,
+  'profile editor content is grouped into photo, basic, more-details and insurance cards');
 assert.equal(profileRoot.querySelector('.profile-editor-page .profile-editor-card.profile-card'), null,
   'the three form cards are not nested in an extra outer card');
 const polaroidButton = profileForm.querySelector('.profile-photo-polaroid');
@@ -420,8 +431,8 @@ assert.equal(profileForm.querySelector('.profile-photo-meta'), null);
 assert.equal(profileForm.querySelector('.profile-photo-remove'), null);
 assert.equal(profileForm.querySelector('.profile-photo-help'), null,
   'the editor no longer shows a separate photo-help disclosure');
-assert.equal(profileForm.querySelectorAll('.profile-date-control .ios-date-display').length, 3,
-  'all profile dates use the shared visible date display');
+assert.equal(profileForm.querySelectorAll('.profile-date-control .ios-date-display').length, 5,
+  'all profile dates (birth, arrival, insurance start and end, hidden sterilization) use the shared visible date display');
 const birthDateInput = profileForm.elements.namedItem('birthDate');
 const birthDateControl = birthDateInput.closest('.profile-date-control');
 const birthDateDisplay = birthDateControl.querySelector('.ios-date-display');
@@ -500,7 +511,7 @@ assert.equal(photoPickerClicks, 2, 'the camera action opens the existing native 
 assert.equal(emptyPhotoMenu.hidden, true, 'choosing a photo closes the action menu');
 assert.ok(profileForm.querySelector('.profile-insurance-editor summary use[href="#ui-lock"]'));
 assert.ok(profileForm.querySelector('.profile-insurance-editor summary use[href="#ui-chevron-right"]'));
-assert.ok(profileRoot.querySelector('.profile-back use[href="#ui-chevron-left"]'));
+assert.ok(profileRoot.querySelector('.profile-back .profile-line-icon--chevron-left, .profile-back svg'));
 assert.doesNotMatch(profileForm.textContent, /PROFILE DETAILS/);
 const moreDetails = profileForm.querySelector('.profile-more-editor');
 moreDetails.open = true;
@@ -508,11 +519,11 @@ const chipNumberInput = profileForm.elements.namedItem('chipNumber');
 const moreSummaryLabel = profileForm.querySelector('.profile-more-editor [data-profile-summary]');
 chipNumberInput.value = 'FICTIONAL-CHIP-001';
 chipNumberInput.dispatchEvent(new dom.window.Event('input', {bubbles: true}));
-assert.equal(moreSummaryLabel.textContent, '芯片号',
+assert.equal(moreSummaryLabel.textContent, '已填 1 项',
   'the collapsed-row summary reflects values entered in the expanded fields');
 chipNumberInput.value = '';
 chipNumberInput.dispatchEvent(new dom.window.Event('input', {bubbles: true}));
-assert.equal(moreSummaryLabel.hidden, true, 'empty disclosure summaries stay hidden');
+assert.equal(moreSummaryLabel.textContent, '未填写', 'empty disclosure summaries read 未填写');
 chipNumberInput.value = 'FICTIONAL-CHIP-001';
 moreDetails.open = false;
 moreDetails.open = true;
@@ -522,7 +533,7 @@ chipNumberInput.value = '';
 profileForm.elements.namedItem('name').value = '未保存草稿';
 let allowLeave = false;
 uiContext.confirm = () => allowLeave;
-profileRoot.querySelector('.compact-footer [data-action="profile-back"]').click();
+profileRoot.querySelector('.form-page-bar [data-action="profile-back"]').click();
 assert.ok(profileRoot.querySelector('#catProfileForm'), 'declining the unsaved-changes warning keeps the editor open');
 allowLeave = true;
 profileRoot.querySelector('.profile-back').click();
@@ -551,23 +562,32 @@ assert.equal(profileRoot.querySelector('.profile-home-heading-title .daily-suppo
 assert.equal(profileRoot.querySelector('.profile-menu-trigger').textContent, '⋯');
 profileRoot.querySelector('.profile-menu-trigger').click();
 assert.match(profileRoot.querySelector('.profile-theme-menu').textContent, /编辑资料/);
-assert.match(profileRoot.querySelector('.profile-theme-menu').textContent, /切换主题/);
+assert.match(profileRoot.querySelector('.profile-theme-menu').textContent, /页面主题/);
+assert.equal(profileRoot.querySelectorAll('.profile-theme-menu .ptm-card').length, 2, 'both themes show as thumbnail cards');
 profileRoot.querySelector('.profile-theme-menu [data-action="profile-edit"]').click();
-assert.equal(profileRoot.querySelector('.profile-edit-sheet').getAttribute('role'), 'dialog');
-assert.equal(profileRoot.querySelector('.profile-edit-sheet').getAttribute('aria-modal'), 'true');
-assert.equal(profileRoot.querySelector('#profileEditorTitle').textContent, '编辑资料');
+assert.equal(profileRoot.querySelector('.profile-edit-sheet'), null, 'editing shares the create page, not a sheet');
+assert.equal(profileRoot.querySelector('.form-hang-tag h3').textContent, '编辑资料');
 assert.equal(profileRoot.querySelector('#catProfileForm [name="pinyin"]').readOnly, true);
-assert.equal(profileRoot.querySelector('#sterilizationDateField').classList.contains('hidden-view'), false,
-  'the bottom-sheet editor always exposes the requested sterilization date field');
+assert.equal(profileRoot.querySelector('#sterilizationDateField').classList.contains('hidden-view'), true,
+  'the sterilization date only shows after choosing 已绝育');
 closeProfileEditor();
 assert.deepEqual([...profileRoot.querySelectorAll('.profile-sticky-age-group')].map(group => group.textContent),
   ['3岁', '11个月']);
 assert.equal(profileRoot.querySelector('.profile-sticky-meta').textContent, '出生 2020.02.29');
-assert.equal(profileRoot.querySelector('.profile-sticky-calendar-top small').textContent, 'NEXT BIRTHDAY');
+assert.equal(profileRoot.querySelector('.profile-sticky-calendar-top small').textContent, '距离 4 岁生日');
 assert.equal(profileRoot.querySelector('.profile-sticky-birthday-count').textContent, '1天');
-assert.equal(profileRoot.querySelector('.profile-sticky-birthday-age').textContent, '4 岁生日');
-assert.equal(profileRoot.querySelector('.profile-sticky-progress > span').style.width, '99.73%');
-assert.equal(profileRoot.querySelector('.profile-sticky--age').dataset.action, 'profile-edit');
+assert.match(profileRoot.querySelector('.profile-sticky-birthday-age').textContent, /^\d{4}\.\d{2}\.\d{2}$/, 'the birthday ticket shows the date');
+assert.equal(profileRoot.querySelector('.profile-sticky-progress').dataset.progress, '99.73');
+assert.equal(profileRoot.querySelectorAll('.profile-sticky-progress svg.is-on').length, 10, 'a nearly complete year fills every paw');
+assert.equal(profileRoot.querySelector('.profile-sticky--age').tagName, 'DIV',
+  'fridge age note is display-only, not an edit control');
+assert.equal(profileRoot.querySelector('.profile-sticky--birthday').tagName, 'DIV',
+  'fridge birthday note is display-only, not an edit control');
+assert.equal(profileRoot.querySelector('.profile-sticky--age').dataset.action, undefined);
+assert.equal(profileRoot.querySelector('.profile-sticky--birthday').dataset.action, undefined);
+profileRoot.querySelector('.profile-sticky--age').click();
+assert.equal(profileRoot.querySelector('.profile-edit-sheet'), null,
+  'clicking the fridge age note does not open the editor');
 assert.equal(profileRoot.querySelector('.profile-sticky--weight'), null);
 assert.ok(profileRoot.querySelector('.profile-magnet--age'),
   'the age note carries its decorative magnetic pin');
@@ -591,12 +611,24 @@ uiState.medicalRecords = [{
 }];
 uiContext.MeowPantry.CatProfileUI.render();
 assert.ok(profileRoot.querySelector('.cp-stats'));
-assert.equal(profileRoot.querySelector('.cp-recent[data-action="medical-history"]').getAttribute('aria-label'),
-  '查看全部就医记录');
+assert.equal(profileRoot.querySelector('.cp-recent[data-action="medical-detail"]').getAttribute('aria-label'),
+  '查看最近就诊：疫苗接种');
+assert.equal(profileRoot.querySelector('.cp-medical-foot [data-action="medical-history"]').textContent.trim(), '就医历史',
+  'the fridge medical card links to the full history');
 openProfileThemeChoices();
 profileRoot.querySelector('[data-action="profile-theme"][data-theme="passport"]').click();
-assert.equal(profileRoot.querySelector('.cp-tag--done').textContent, '已接种',
-  'vaccination records carry the vaccinated tag');
+{
+  const note = profileRoot.querySelector('.cp-note[data-action="medical-detail"]');
+  assert.equal(note.dataset.id, 'medical-test', 'the latest-visit note opens that record');
+  assert.equal(note.querySelector('strong').textContent, '疫苗接种');
+  assert.match(note.querySelector('.cp-note-meta').textContent, /2024-02-20 · 最近就诊/);
+  assert.equal(note.querySelector('.cp-state').textContent, '治疗中');
+  assert.equal(profileRoot.querySelector('.cp-medical-foot [data-action="medical-history"]').textContent.trim(), '就医历史',
+    'the card links to the full medical history');
+  assert.deepEqual([...profileRoot.querySelectorAll('.cp-medical .cp-stat')].map(item => item.textContent),
+    ['1本年就诊', '1治疗中', '0待复诊'], 'tabs show year, treating and follow-up counts');
+  assert.equal(profileRoot.querySelectorAll('.cp-holes span').length, 6, 'the notebook card has six binder holes');
+}
 openProfileThemeChoices();
 profileRoot.querySelector('[data-action="profile-theme"][data-theme="fridge"]').click();
 uiState.medicalRecords = [];
@@ -604,10 +636,9 @@ uiContext.MeowPantry.CatProfileUI.render();
 const originalBirthDateForEmptyState = homeTestCat.birthDate;
 homeTestCat.birthDate = '';
 uiContext.MeowPantry.CatProfileUI.render();
-assert.equal(profileRoot.querySelector('.profile-sticky--age').textContent,
-  '年龄未填写出生 未填写');
+assert.match(profileRoot.querySelector('.profile-sticky--age').textContent, /已经陪我们未填写出生 未填写$/);
 assert.equal(profileRoot.querySelector('.profile-sticky-birthday-count').textContent, '未填写');
-assert.equal(profileRoot.querySelector('.profile-sticky--age').dataset.action, 'profile-edit');
+assert.equal(profileRoot.querySelector('.profile-sticky--age').dataset.action, undefined);
 homeTestCat.birthDate = originalBirthDateForEmptyState;
 uiState.weightRecords.push(
   {id: 'weight-old', catId: 'ui-cat', date: '2024-02-21', weightKg: 4.1, recordedAt: 1},
@@ -616,8 +647,9 @@ uiState.weightRecords.push(
   {id: 'weight-older', catId: 'ui-cat', date: '2024-01-01', weightKg: 3.9, recordedAt: 0}
 );
 uiContext.MeowPantry.CatProfileUI.render();
-assert.equal(profileRoot.querySelector('.cp-latest').textContent, '4.3kg');
-assert.equal(profileRoot.querySelector('.cp-delta').textContent, '比上次圆了 0.1 kg 喵~');
+assert.equal(profileRoot.querySelector('.cp-latest'), null, 'the fridge trend card shows the latest weight in the chart bubble and polaroid magnet');
+assert.equal(profileRoot.querySelector('.cp-delta').textContent, '较上次 +0.1 kg');
+assert.match(profileRoot.querySelector('.fh-date').textContent, /最近称重$/);
 assert.equal(dom.window.document.getElementById('viewProfile').dataset.profileTheme, 'fridge');
 assert.equal(profileRoot.querySelectorAll('.profile-fridge-polaroid').length, 1);
 assert.equal(profileRoot.querySelector('.profile-birthday-card'), null,
@@ -648,9 +680,10 @@ assert.match(addWeightButton.textContent, /记体重/);
 assert.equal(profileRoot.querySelectorAll('.profile-chart-point').length, 4,
   'same-day weight records remain separate accessible chart points');
 assert.equal(profileRoot.querySelector('.cp-delta').textContent,
-  '比上次圆了 0.1 kg 喵~');
-assert.equal(profileRoot.querySelectorAll('.cp-face').length, 1,
-  'the fridge weight card carries exactly one cat face');
+  '较上次 +0.1 kg');
+assert.equal(profileRoot.querySelectorAll('.cp-weight .cp-title svg').length, 1,
+  'the fridge weight card title carries one cat face');
+assert.equal(profileRoot.querySelectorAll('.profile-chart-point[data-action]').length, 0, 'the trend chart is read-only');
 assert.equal(profileRoot.querySelector('.profile-chart-point-cat'), null, 'the curve has no cat faces');
 assert.equal(profileRoot.querySelector('.cp-magnet').textContent, '4.3kg',
   'the fridge polaroid magnet summarizes the latest weight');
@@ -681,10 +714,10 @@ const newestWeight = uiState.weightRecords.find(row => row.id === 'weight-latest
 newestWeight.weightKg = 4.1;
 uiContext.MeowPantry.CatProfileUI.render();
 assert.equal(profileRoot.querySelector('.cp-delta').textContent,
-  '比上次瘦了 0.1 kg');
+  '较上次 -0.1 kg');
 newestWeight.weightKg = 4.2;
 uiContext.MeowPantry.CatProfileUI.render();
-assert.equal(profileRoot.querySelector('.cp-delta').textContent, '体重没变');
+assert.equal(profileRoot.querySelector('.cp-delta'), null, 'an unchanged weight shows no delta chip');
 newestWeight.weightKg = 4.3;
 uiContext.MeowPantry.CatProfileUI.render();
 const oldestTestRecord = uiState.weightRecords.find(row => row.id === 'weight-older');
@@ -698,11 +731,13 @@ profileRoot.querySelector('[data-action="profile-range-option"][data-range="all"
 oldestTestRecord.date = oldestTestDate;
 uiContext.MeowPantry.CatProfileUI.render();
 profileRoot.querySelector('[data-action="weight-history"]').click();
-assert.equal(profileRoot.querySelectorAll('.profile-weight-list--all > li').length, 4,
+assert.equal(profileRoot.querySelectorAll('.wh-list > li').length, 4,
   'the history view keeps every weight record available');
-assert.match(profileRoot.querySelector('.profile-subpage').textContent, /仅供记录，体重明显变化请咨询兽医/);
-assert.equal(profileRoot.querySelectorAll('.profile-weight-list--all button[data-action="weight-edit"]').length, 4);
-profileRoot.querySelector('.profile-back').click();
+assert.match(profileRoot.querySelector('.profile-subpage').textContent, /记录仅供参考，体重突然变化时请咨询兽医/);
+assert.equal(profileRoot.querySelectorAll('.wh-list button[data-action="weight-edit"]').length, 4);
+assert.equal(profileRoot.querySelector('#viewProfile[data-profile-theme="fridge"] .wh-page, #viewProfile .wh-page') !== null, true,
+  'the fridge theme shares the passport weight history page');
+profileRoot.querySelector('.subpage-back').click();
 profileRoot.querySelector('[data-action="weight-add"]').click();
 const weightForm = profileRoot.querySelector('#weightRecordForm');
 assert.ok(weightForm);
@@ -711,10 +746,10 @@ assert.equal(weightForm.querySelector('.profile-date-control .ios-date-display')
 assert.equal(weightForm.elements.namedItem('weightKg').min, '0.1');
 assert.equal(weightForm.elements.namedItem('weightKg').max, '30');
 assert.equal(weightForm.elements.namedItem('weightKg').step, '0.01');
-profileRoot.querySelector('.profile-back').click();
+profileRoot.querySelector('.weight-sheet .profile-editor-close').click();
 assert.equal(profileRoot.querySelector('.profile-delete-link'), null,
   'profile deletion is not exposed on the home page');
-profileRoot.querySelector('[data-action="profile-edit"]').click();
+openProfileEditorFromMenu();
 assert.equal(profileRoot.querySelector('.profile-form-hint'), null, 'edit mode omits the create-only helper text');
 const dangerDisclosure = profileRoot.querySelector('.profile-danger-zone');
 let deletionConfirmation = '';
@@ -723,7 +758,7 @@ dangerDisclosure.querySelector('[data-action="profile-delete"]').click();
 assert.match(deletionConfirmation, /4 条体重记录/);
 assert.match(deletionConfirmation, /就医记录/);
 assert.match(deletionConfirmation, /不能撤销/);
-profileRoot.querySelector('.profile-editor-close').click();
+profileRoot.querySelector('.form-page-bar [data-action="profile-back"]').click();
 openProfileThemeChoices();
 profileRoot.querySelector('[data-action="profile-theme"][data-theme="passport"]').click();
 assert.equal(dom.window.document.getElementById('viewProfile').dataset.profileMode, 'home');
@@ -1104,18 +1139,73 @@ assert.equal(profileRoot.querySelectorAll('[data-action="passport-open"]').lengt
 assert.equal(profileRoot.querySelector('.profile-home-functions'), null,
   'profile details are edited from the header rather than a duplicate home row');
 assert.equal(profileRoot.querySelector('.profile-home-heading-title h3').textContent, '猫咪档案');
-assert.equal(profileRoot.querySelector('.profile-chart').getAttribute('viewBox'), '0 0 720 125',
-  'passport and fridge charts share the same plot geometry');
-assert.equal(profileRoot.querySelectorAll('.profile-chart-point--last .profile-chart-value').length, 1,
-  'the passport chart labels its latest weight');
-assert.equal(profileRoot.querySelector('.cp-delta').textContent, '又圆了 0.1 kg');
+assert.equal(profileRoot.querySelector('.profile-chart').getAttribute('viewBox'), '0 0 720 270',
+  'the passport trend chart uses the full-bleed plot geometry');
+assert.equal(profileRoot.querySelector('.profile-chart').getAttribute('role'), 'img');
+assert.match(profileRoot.querySelector('.profile-chart').getAttribute('aria-label'), /体重趋势，共4条记录/);
+assert.equal(profileRoot.querySelector('.profile-chart-point--last .profile-chart-bubble text').textContent, '4.3 kg',
+  'the passport chart labels its latest weight in a bubble');
+assert.equal(profileRoot.querySelectorAll('.profile-chart-value').length, 1, 'the middle point shows its value');
+assert.ok(profileRoot.querySelector('.profile-chart-fill'), 'the trend line has an area fill');
+assert.ok(profileRoot.querySelector('.profile-chart-base'), 'the trend chart has a dashed baseline');
+assert.equal(profileRoot.querySelector('.cp-delta').textContent, '较上次 +0.1 kg');
+assert.ok(profileRoot.querySelector('.cp-delta svg'), 'a rising weight shows an up arrow');
+assert.equal(profileRoot.querySelector('.cp-weight .cp-title h3').textContent, '体重趋势');
+assert.equal(profileRoot.querySelector('.cp-watermark'), null, 'the passport cards carry no paw watermark');
 assert.equal(profileRoot.querySelectorAll('.cp-face, .cp-magnet').length, 0,
   'passport cards have no fridge-only decoration');
 assert.equal(profileRoot.querySelector('.profile-passport-stamp').textContent, 'STATUS未记录',
   'the passport stamp reflects the available sterilization status');
 assert.equal(profileRoot.querySelector('.profile-passport-stats'), null);
-assert.equal(profileRoot.querySelector('.cp-latest').textContent, '4.3kg');
+assert.equal(profileRoot.querySelector('.cp-latest'), null, 'the passport trend card shows the latest weight in the chart bubble');
 assert.equal(uiState.weightRecords.length, 4, 'theme switching preserves weight records');
+{
+  profileRoot.querySelector('[data-action="weight-history"]').click();
+  const page = profileRoot.querySelector('.wh-page');
+  assert.ok(page, 'the passport weight history is its own page');
+  assert.equal(page.querySelector('.subpage-header h3').textContent, '体重历史');
+  assert.equal(page.querySelector('.subpage-back').getAttribute('aria-label'), '返回档案');
+  assert.equal(page.querySelector('.wh-footnote').textContent, '记录仅供参考，体重突然变化时请咨询兽医。');
+  assert.doesNotMatch(page.textContent, /WEIGHT JOURNAL|全部体重记录|返回档案</, 'no English kicker or text back link');
+  assert.equal(page.querySelector('.profile-chart'), null, 'the history page carries no trend curve');
+  assert.equal(page.querySelector('[data-action="weight-add"]'), null, 'the history page has no add-weight button');
+  assert.deepEqual([...page.querySelectorAll('.wh-stat')].map(item => item.textContent.replace(/^.+?现在/, '现在')),
+    ['现在4.3kg', '已称重4次', '最近一次今天']);
+  assert.equal(page.querySelector('.wh-hint').textContent, '轻点一条记录，可以修改');
+  assert.ok(page.querySelector('.wh-tape'), 'the history paper carries a tape strip');
+  assert.equal(page.querySelector('.wh-year'), null, 'rows carry their full date instead of year headings');
+  const items = [...page.querySelectorAll('.wh-item')];
+  assert.equal(items.length, 4, 'every weight record stays listed');
+  assert.deepEqual(items.map(item => item.querySelector('.wh-when small').textContent), ['今天', '今天', '7 天前', '1 个月前 · 首次']);
+  assert.deepEqual(items.map(item => item.querySelector('.wh-weight').firstChild.textContent), ['4.3', '4.2', '4.1', '3.9']);
+  assert.ok(items[0].querySelector('.wh-weight').classList.contains('is-latest'));
+    assert.ok(items.every(item => item.querySelector('button[data-action="weight-edit"]').dataset.id));
+  assert.equal(items.length, page.querySelectorAll('button[data-action="weight-edit"]').length);
+  page.querySelector('.subpage-back').click();
+  assert.ok(profileRoot.querySelector('.cp-weight'), 'the back arrow returns to the profile');
+  assert.equal(profileRoot.querySelectorAll('.profile-chart-point[data-action], .profile-chart-point[role], .profile-chart-point[tabindex]').length, 0,
+    'the passport trend chart is read-only');
+  profileRoot.querySelector('[data-action="weight-add"]').click();
+  assert.ok(profileRoot.querySelector('.we-page .fm-card'), 'the weight editor uses the shared form page');
+  assert.equal(profileRoot.querySelector('#weightSheetTitle').textContent, '记录体重');
+  assert.equal(profileRoot.querySelector('.we-page .fm-card .fm-title'), null, 'the page title sits outside the card');
+  assert.equal(profileRoot.querySelector('.fm-bar .ios-btn-primary').textContent, '保存体重');
+  assert.equal(profileRoot.querySelector('.we-page .fm-field textarea').placeholder, '例如：饭后称的、刚洗完澡');
+  assert.equal(profileRoot.querySelectorAll('.we-page .fm-field b').length, 2, 'only the required fields carry a star');
+  assert.doesNotMatch(profileRoot.textContent, /阳阳|所属档案/);
+  assert.ok(profileRoot.querySelector('#weightRecordForm [name="weightKg"]') && profileRoot.querySelector('#weightRecordForm [name="date"]'));
+  assert.equal(profileRoot.querySelector('.fm-card [data-action="weight-delete"]'), null, 'a new record has no delete action');
+  profileRoot.querySelector('.weight-sheet .profile-editor-close').click();
+  assert.ok(profileRoot.querySelector('.cp-weight'));
+  uiState.weightRecords.push({id: 'weight-prev-year', catId: 'ui-cat', date: '2023-02-27', weightKg: 4.5, recordedAt: -1});
+  uiContext.MeowPantry.CatProfileUI.render();
+  profileRoot.querySelector('[data-action="weight-history"]').click();
+  assert.equal(profileRoot.querySelectorAll('.wh-item').length, 5, 'older-year records stay listed');
+  assert.match(profileRoot.querySelector('.wh-item:last-child .wh-when small').textContent, /^1 年前 · 首次$/);
+  assert.equal(profileRoot.querySelector('.wh-stat--count b').textContent, '5次');
+  uiState.weightRecords.pop();
+  profileRoot.querySelector('.subpage-back').click();
+}
 const passportHome = profileRoot.querySelector('.profile-home--passport');
 const passportBook = profileRoot.querySelector('.growth-passport-book');
 const passportSpread = profileRoot.querySelector('.growth-passport-spread');
@@ -1176,8 +1266,9 @@ assert.deepEqual([...profileRoot.querySelectorAll('.profile-sticky-age-group')].
   ['4岁'],
   'the fridge age card identifies the age reached on the actual birthday');
 assert.equal(profileRoot.querySelector('.profile-sticky-birthday-count').textContent, '0天');
-assert.equal(profileRoot.querySelector('.profile-sticky-birthday-age').textContent, '4 岁生日');
-assert.equal(profileRoot.querySelector('.profile-sticky-progress > span').style.width, '0%');
+assert.match(profileRoot.querySelector('.profile-sticky-birthday-age').textContent, /^\d{4}\.\d{2}\.\d{2}$/, 'the birthday ticket shows the date');
+assert.equal(profileRoot.querySelector('.profile-sticky-progress').dataset.progress, '0.00');
+assert.equal(profileRoot.querySelectorAll('.profile-sticky-progress svg.is-on').length, 0);
 assert.equal(profileRoot.querySelector('.profile-birthday-card'), null);
 uiState.cats[0].birthDate = leapBirthDate;
 uiContext.MeowPantry.CatProfileUI.render();
@@ -1206,39 +1297,39 @@ uiState.weightRecords = originalWeights;
 uiContext.MeowPantry.CatProfileUI.render();
 
 (async () => {
-  profileRoot.querySelector('[data-action="profile-edit"]').click();
+  openProfileEditorFromMenu();
   let status = profileRoot.querySelector('#catProfileForm [name="sterilized"]');
   assert.equal(status.value, '', 'legacy profile without a status remains unknown');
   closeProfileEditor();
   uiState.cats[0].sterilized = false;
   uiState.cats[0].sex = 'unknown';
   uiState.cats[0].sterilizationDate = '2022-01-03';
-  profileRoot.querySelector('[data-action="profile-edit"]').click();
+  openProfileEditorFromMenu();
   status = profileRoot.querySelector('#catProfileForm [name="sterilized"]');
   assert.equal(status.value, 'false', 'existing false status is not inferred as blank');
   assert.equal(profileRoot.querySelector('#catProfileForm [name="sex"]').value, 'unknown',
     'legacy unknown sex values remain unchanged in the form');
   assert.equal(profileRoot.querySelector('#catProfileForm [data-action="profile-segment"][data-value="unknown"]'), null);
-  assert.equal(profileRoot.querySelector('#sterilizationDateField').classList.contains('hidden-view'), false,
-    'an existing sterilization date remains visible for legacy profiles');
+  assert.equal(profileRoot.querySelector('#sterilizationDateField').classList.contains('hidden-view'), true,
+    'the sterilization date field only shows once 已绝育 is chosen');
   assert.equal(profileRoot.querySelector('#catProfileForm [name="sterilizationDate"]').value, '2022-01-03');
   closeProfileEditor();
   delete uiState.cats[0].sterilizationDate;
   uiState.cats[0].sex = 'female';
   delete uiState.cats[0].sterilized;
   uiState.cats[0].allergies = '虚构过敏';
-  profileRoot.querySelector('[data-action="profile-edit"]').click();
+  openProfileEditorFromMenu();
   assert.equal(profileRoot.querySelector('.profile-insurance-editor summary .profile-editor-summary-end small').textContent,
-    '保险公司 · 赔付比例', 'insurance summary lists only fields with saved values');
+    '已填 2 项', 'insurance summary counts only fields with saved values');
   assert.equal(profileRoot.querySelector('.profile-more-editor summary .profile-editor-summary-end small').textContent,
-    '过敏', 'additional-data summary lists only fields with saved values');
-  assert.equal(profileRoot.querySelector('.profile-insurance-editor').open, true);
-  assert.equal(profileRoot.querySelector('.profile-more-editor').open, true);
+    '已填 1 项', 'additional-data summary counts only fields with saved values');
+  assert.equal(profileRoot.querySelector('.profile-insurance-editor').open, false, 'optional sections start collapsed');
+  assert.equal(profileRoot.querySelector('.profile-more-editor').open, false, 'optional sections start collapsed');
   closeProfileEditor();
   delete uiState.cats[0].allergies;
   delete uiState.cats[0].insuranceCompany;
   delete uiState.cats[0].insurancePercent;
-  profileRoot.querySelector('[data-action="profile-edit"]').click();
+  openProfileEditorFromMenu();
   profileRoot.querySelector('#catProfileForm [name="name"]').value = '照片上传保留草稿';
   profileRoot.querySelector('#catProfileForm [name="breed"]').value = '虚构测试品种';
   const fileInput = dom.window.document.getElementById('catPhotoInput');
@@ -1262,15 +1353,15 @@ uiContext.MeowPantry.CatProfileUI.render();
   assert.equal(profileRoot.querySelector('#catProfileForm [name="breed"]').value, '虚构测试品种');
   assert.equal(profileRoot.querySelector('.profile-photo-meta'), null);
   assert.equal(profileRoot.querySelector('.profile-photo-links'), null);
-  assert.ok(profileRoot.querySelector('.profile-photo-polaroid-caption use[href="#ui-heart"]'));
+  assert.equal(profileRoot.querySelector('.profile-photo-polaroid-caption').textContent, '', 'a saved photo leaves the white edge blank');
   assert.equal(profileRoot.querySelector('.profile-photo-help'), null);
   profileRoot.querySelector('.profile-photo-camera').click();
   const savedPhotoMenu = profileRoot.querySelector('.profile-photo-options');
   assert.equal(savedPhotoMenu.hidden, false);
   assert.deepEqual([...savedPhotoMenu.querySelectorAll('button')].map(button => button.textContent.trim()),
     ['更换照片', '移除照片'], 'existing photos expose replace and remove actions from the camera menu');
-  assert.equal(profileRoot.querySelector('.profile-insurance-editor summary .profile-editor-summary-end small').hidden, true,
-    'empty collapsed insurance fields do not show a generic optional label');
+  assert.equal(profileRoot.querySelector('.profile-insurance-editor summary .profile-editor-summary-end small').textContent, '未填写',
+    'empty collapsed insurance fields read 未填写');
   assert.equal(stagedPhotoInput.mimeType, 'image/jpeg');
   profileRoot.querySelector('#catProfileForm').dispatchEvent(
     new dom.window.Event('submit', {bubbles: true, cancelable: true}));
@@ -1279,7 +1370,7 @@ uiContext.MeowPantry.CatProfileUI.render();
     'photo attachment and profile reference enter the same save operation');
   assert.equal(photoCommit.name, '照片上传保留草稿');
   assert.equal(photoCommit.breed, '虚构测试品种');
-  profileRoot.querySelector('[data-action="profile-edit"]').click();
+  openProfileEditorFromMenu();
   const savedPhotoId = uiState.cats[0].photoAttachmentId;
   profileRoot.querySelector('.profile-photo-camera').click();
   profileRoot.querySelector('.profile-photo-options [data-action="profile-photo-remove"]').click();

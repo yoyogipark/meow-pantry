@@ -1,5 +1,5 @@
 {
-  "entryFiles": ["index.html", "sw.js", "manifest.json", "icon-192.png", "icon-512.png", "css/tokens.css", "css/styles.css", "css/profile.css"],
+  "entryFiles": ["index.html", "sw.js", "manifest.json", "icon-192.png", "icon-512.png", "css/tokens.css", "css/styles.css", "css/profile.css", "css/controls.css", "css/pantry.css", "css/stock-form.css", "css/daily.css"],
   "classicScripts": [
     "js/covers.js",
     "js/constants.js",

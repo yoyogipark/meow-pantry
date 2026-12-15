@@ -20,6 +20,7 @@
   var passportStampLayouts = new Map();
   var PASSPORT_STAMPS_PER_PAGE = 5;
   var PASSPORT_STAMP_REFERENCE_AREA = 112 * 79;
+  var weightInitialSnapshot = '';
   var editorDraft = null;
   var editorInitialSnapshot = null;
   var editorInitialPhotoId = '';
@@ -27,6 +28,9 @@
   var stagedPhotoUrl = '';
   var photoSelectionPending = false;
   var removedPhotoIds = [];
+  var insuranceStaged = [];
+  var editorSession = 0;
+  var INSURANCE_PHOTO_LIMIT = 10;
   var photoCache = new Map();
   var photoLoads = new Set();
   var renderGeneration = 0;
@@ -90,7 +94,7 @@
   var editorFields = [
     'name', 'breed', 'sex', 'coatColor', 'birthDate', 'arrivalDate', 'sterilized',
     'sterilizationDate', 'chipNumber', 'allergies', 'insuranceCompany',
-    'insurancePercent', 'insuranceContractNumber', 'notes'
+    'insurancePercent', 'insuranceContractNumber', 'insuranceProduct', 'insuranceStartDate', 'insuranceEndDate', 'notes'
   ];
 
   function profileSnapshot(source) {
@@ -115,16 +119,19 @@
 
   function editorHasUnsavedChanges() {
     var form = document.getElementById('catProfileForm');
-    return photoSelectionPending || Boolean(stagedPhotoId) || removedPhotoIds.length > 0 ||
+    return photoSelectionPending || Boolean(stagedPhotoId) || insuranceStaged.length > 0 || removedPhotoIds.length > 0 ||
       Boolean(editorDraft && (editorDraft.photoAttachmentId || '') !== editorInitialPhotoId) ||
       Boolean(form && editorInitialSnapshot &&
         JSON.stringify(formSnapshot(form)) !== JSON.stringify(editorInitialSnapshot));
   }
 
-  function editorDisclosureSummary(title, iconMarkup, summary) {
+  function disclosureCountText(count) { return count ? '已填 ' + count + ' 项' : '未填写'; }
+
+  function editorDisclosureSummary(title, iconMarkup, summary, hint) {
     return '<summary class="profile-editor-disclosure-summary"><span class="profile-editor-summary-title">' +
-      iconMarkup + '<span>' + esc(title) + '</span></span><span class="profile-editor-summary-end">' +
-      '<small data-profile-summary' + (summary ? '' : ' hidden') + '>' + esc(summary || '') + '</small>' +
+      '<span class="fm-gic">' + iconMarkup + '</span><span class="disclosure-copy"><span>' + esc(title) + '</span>' +
+      (hint ? '<small class="disclosure-hint">' + esc(hint) + '</small>' : '') + '</span></span><span class="profile-editor-summary-end">' +
+      '<small class="disclosure-pill" data-profile-summary>' + esc(summary || '未填写') + '</small>' +
       '<span class="profile-editor-summary-arrow">' +
       icon('chevron-right', 18) + '</span></span></summary>';
   }
@@ -134,17 +141,18 @@
     [
       ['.profile-more-editor', [['chipNumber', '芯片号'], ['allergies', '过敏'], ['notes', '备注']]],
       ['.profile-insurance-editor', [
-        ['insuranceCompany', '保险公司'], ['insurancePercent', '赔付比例'], ['insuranceContractNumber', '合同号']
+        ['insuranceCompany', '保险公司'], ['insurancePercent', '赔付比例'], ['insuranceContractNumber', '证券编号'],
+        ['insuranceProduct', '产品'], ['insuranceStartDate', '开始日'], ['insuranceEndDate', '结束日']
       ]]
     ].forEach(function (group) {
       var summary = form.querySelector(group[0] + ' [data-profile-summary]');
       if (!summary) return;
-      var labels = group[1].filter(function (entry) {
+      var count = group[1].filter(function (entry) {
         var field = form.elements.namedItem(entry[0]);
         return field && String(field.value).trim() !== '';
-      }).map(function (entry) { return entry[1]; });
-      summary.textContent = labels.join(' · ');
-      summary.hidden = labels.length === 0;
+      }).length;
+      summary.textContent = disclosureCountText(count);
+      summary.hidden = false;
     });
   }
 
@@ -196,10 +204,33 @@
       ' value="' + esc(date) + '"></span>';
   }
 
-  function profileDateField(name, label, value, hidden) {
+  function insurancePhotoTiles(source) {
+    var kept = (Array.isArray(source.insuranceAttachmentIds) ? source.insuranceAttachmentIds : []).filter(function (id) {
+      return !removedPhotoIds.includes(id);
+    });
+    var tile = function (id, url, staged) {
+      return '<div class="insurance-photo-tile" data-insurance-photo="' + esc(id) + '">' +
+        (url ? '<img src="' + esc(url) + '" alt="保险证 / 合同照片">' : '<span class="insurance-photo-loading" aria-hidden="true"></span>') +
+        '<button type="button" class="insurance-photo-remove" data-action="insurance-photo-remove" data-id="' + esc(id) +
+        '" data-staged="' + (staged ? 'true' : 'false') + '" aria-label="移除这张照片">' + lineIcon('close', 12) + '</button></div>';
+    };
+    var tiles = kept.map(function (id) {
+      if (!photoCache.has(id)) loadPhoto(id);
+      return tile(id, photoCache.get(id), false);
+    }).concat(insuranceStaged.map(function (entry) { return tile(entry.id, entry.url, true); }));
+    var full = tiles.length >= INSURANCE_PHOTO_LIMIT;
+    return '<div class="profile-field profile-field--full insurance-photos"><span>保险证 / 合同照片</span>' +
+      '<div class="insurance-photo-row">' + tiles.join('') +
+      (full ? '' : '<button type="button" class="insurance-photo-add" data-action="insurance-photo-select">' +
+        '<span aria-hidden="true">+</span><span>添加照片</span></button>') + '</div>' +
+      '<input id="insurancePhotoInput" type="file" accept="image/*" multiple class="visually-hidden" tabindex="-1" aria-hidden="true">' +
+      '<small>补偿对象、年度限额、不担保信息等细节，拍照或截图保存就好。</small></div>';
+  }
+
+  function profileDateField(name, label, value, hidden, unrestricted) {
     return '<label class="profile-field profile-field--date' + (hidden ? ' hidden-view' : '') + '"' +
       (name === 'sterilizationDate' ? ' id="sterilizationDateField"' : '') + '><span>' + label +
-      '</span>' + profileDateControl(name, value, false) + '</label>';
+      '</span>' + profileDateControl(name, value, false, unrestricted) + '</label>';
   }
 
   function syncProfileDateControl(input) {
@@ -214,27 +245,49 @@
     }
   }
 
+  function themeThumb(kind) {
+    if (kind === 'passport') {
+      return '<svg viewBox="0 0 100 58" aria-hidden="true"><rect width="100" height="58" rx="8" fill="#FFF8EA"/>' +
+        '<rect x="10" y="7" width="38" height="4" rx="2" fill="#D9CBB8"/><rect x="74" y="6" width="16" height="6" rx="3" fill="#FBE3CC"/>' +
+        '<path d="M10 16H90" stroke="#EBCFAE" stroke-width="1.2" stroke-dasharray="3 2.5"/>' +
+        '<rect x="10" y="21" width="26" height="28" rx="3" fill="#EADBC6"/><rect x="42" y="23" width="30" height="4" rx="2" fill="#E3D3BC"/>' +
+        '<rect x="42" y="31" width="44" height="4" rx="2" fill="#EFE2CF"/><rect x="42" y="39" width="36" height="4" rx="2" fill="#EFE2CF"/>' +
+        '<circle cx="82" cy="45" r="7" fill="none" stroke="#6F97C2" stroke-width="1.8"/><circle cx="82" cy="45" r="3.4" fill="none" stroke="#6F97C2" stroke-width="1"/></svg>';
+    }
+    return '<svg viewBox="0 0 100 58" aria-hidden="true"><defs><pattern id="ptm-dots" width="8" height="8" patternUnits="userSpaceOnUse">' +
+      '<circle cx="2" cy="2" r=".9" fill="#F0D6B6"/></pattern></defs><rect width="100" height="58" rx="8" fill="#FDF5EA"/>' +
+      '<rect width="100" height="58" rx="8" fill="url(#ptm-dots)"/><g transform="rotate(-6 30 30)"><rect x="12" y="10" width="34" height="38" rx="3" fill="#FFFFFF"/>' +
+      '<rect x="16" y="14" width="26" height="22" rx="2" fill="#F3E6D6"/></g><rect x="56" y="10" width="28" height="16" rx="2" fill="#FBF0BF" transform="rotate(3 70 18)"/>' +
+      '<rect x="60" y="32" width="26" height="14" rx="2" fill="#BFD8EC" transform="rotate(-3 73 39)"/><circle cx="50" cy="12" r="5" fill="#CFC2E8"/></svg>';
+  }
+
   function themeMenu() {
     if (!themeMenuOpen) return '';
-    return '<div class="profile-theme-menu" role="menu" aria-label="档案选项">' +
-      '<button type="button" role="menuitem" data-action="profile-edit">编辑资料</button>' +
-      '<button type="button" role="menuitem" data-action="profile-theme-menu" aria-expanded="' +
-      themeChoicesOpen + '"><span>切换主题</span>' + icon('chevron-right', 16) + '</button>' +
-      (themeChoicesOpen ? '<div class="profile-theme-options" role="group" aria-label="选择档案主题">' +
+    return '<div class="profile-menu-scrim" aria-hidden="true"></div>' +
+      '<div class="profile-theme-menu" role="menu" aria-label="档案选项"><span class="ptm-arrow" aria-hidden="true"></span>' +
+      '<button type="button" role="menuitem" class="ptm-edit" data-action="profile-edit">' +
+      '<span class="ptm-edit-icon" aria-hidden="true">' + lineIcon('edit', 18) + '</span>' +
+      '<span class="ptm-edit-text"><strong>编辑资料</strong><small>名字、生日、照片</small></span>' +
+      icon('chevron-right', 16) + '</button><div class="ptm-sep" aria-hidden="true"></div>' +
+      '<p class="ptm-label">页面主题</p>' +
+      '<div class="profile-theme-options" role="group" aria-label="选择档案主题">' +
       [['fridge', '冰箱贴'], ['passport', '护照']].map(function (item) {
-        return '<button type="button" data-action="profile-theme" data-theme="' + item[0] +
-          '" aria-pressed="' + (theme() === item[0]) + '"' +
-          (theme() === item[0] ? ' class="active"' : '') + '><span>' + item[1] + '</span>' +
-          (theme() === item[0] ? '<span aria-hidden="true">✓</span>' : '') + '</button>';
-      }).join('') + '</div>' : '') + '</div>';
+        var active = theme() === item[0];
+        return '<button type="button" class="ptm-card' + (active ? ' active' : '') + '" data-action="profile-theme" data-theme="' + item[0] +
+          '" aria-pressed="' + active + '"><span class="ptm-thumb">' + themeThumb(item[0]) +
+          (active ? '<span class="ptm-check" aria-hidden="true">✓</span>' : '') + '</span><span class="ptm-name">' + item[1] + '</span></button>';
+      }).join('') + '</div></div>';
   }
 
   function homeHeader(cat) {
     var age = cat.birthDate ? Core.ageAt(cat.birthDate, today()) : null;
     var ageText = age ? age.years + '岁' + age.months + '个月' : '年龄待补充';
-    return '<div class="profile-home-header-wrap"><header class="profile-home-heading">' +
+    return '<div class="profile-home-header-wrap"><header class="profile-home-heading page-hero-header hang-tag">' +
       '<div class="profile-home-heading-title page-hero-copy"><h3 class="page-title">猫咪档案</h3>' +
       '<p class="daily-support">' + esc(cat.name) + ' · ' + ageText + '</p></div>' +
+      '<span class="page-hero-cat" aria-hidden="true"><svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg">' +
+      '<use href="#header-cat-face"/><path d="M37 57h26v12H37z" fill="#F9E5CA" stroke="#C99569" stroke-width="1.3"/>' +
+      '<path d="M42 61h16m-16 4h11" stroke="#C99569" stroke-width="1.2" stroke-linecap="round"/><use href="#header-cat-paws"/></svg></span>' +
       '<div class="profile-home-actions">' +
       '<button type="button" class="profile-menu-trigger" data-action="profile-menu" aria-label="更多选项" aria-expanded="' +
       themeMenuOpen + '">⋯</button>' +
@@ -263,7 +316,8 @@
       if (previous) URL.revokeObjectURL(previous);
       photoCache.set(id, url);
       if (generation === renderGeneration && currentCat() &&
-          (currentCat().photoAttachmentId === id || (editorDraft && editorDraft.photoAttachmentId === id))) render();
+          (currentCat().photoAttachmentId === id || (editorDraft && (editorDraft.photoAttachmentId === id ||
+            (editorDraft.insuranceAttachmentIds || []).includes(id))))) render();
     }).catch(function () {
       photoLoads.delete(id);
       if (global.console && console.warn) console.warn('无法读取猫咪档案照片。');
@@ -357,6 +411,25 @@
     return rows.filter(function (row) { return row.date >= cutoff; });
   }
 
+  // Notebook-paper decoration shared by the redesigned passport cards: binder holes plus a margin rule.
+  function paperHoles(count) {
+    var holes = '';
+    for (var i = 0; i < count; i++) holes += '<span></span>';
+    return '<span class="cp-holes" aria-hidden="true">' + holes + '</span><span class="cp-margin" aria-hidden="true"></span>';
+  }
+
+  function pawDot(color) {
+    return '<span class="cp-paw-dot" aria-hidden="true"><svg viewBox="-8 -9 16 16"><g fill="' + color +
+      '"><ellipse cx="0" cy="2" rx="5" ry="4"/><circle cx="-5" cy="-3" r="1.9"/><circle cx="-2" cy="-6" r="1.9"/>' +
+      '<circle cx="2" cy="-6" r="1.9"/><circle cx="5" cy="-3" r="1.9"/></g></svg></span>';
+  }
+
+  function trendArrow(direction) {
+    return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" ' +
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      (direction === 'down' ? '<path d="M12 4v15M6 13l6 6 6-6"/>' : '<path d="M12 20V5M6 11l6-6 6 6"/>') + '</svg>';
+  }
+
   function renderChart(cat, rows, variant) {
     var selected = chartRecords(rows);
     if (!selected.length) {
@@ -366,10 +439,14 @@
           '每月称一次，就能看到' + esc(cat.name) + '长大。') + '</small></div>';
     }
     var single = selected.length === 1;
-    var passport = variant === 'passport';
+    var passport = variant === 'passport' || variant === 'fridge';
     var width = 720;
-    var height = passport ? 125 : 76;
-    var left = 44, right = 44, top = passport ? 46 : 14, bottom = passport ? 34 : 28;
+    var compact = variant === 'passport';
+    var height = passport ? (compact ? 270 : 330) : 76;
+    var left = passport ? 66 : 44, right = passport ? 66 : 44;
+    var top = passport ? (compact ? 118 : 140) : 14, bottom = passport ? (compact ? 96 : 109) : 28;
+    var baseY = height - 70;
+    var labelY = passport ? height - 21 : height - 3;
     var values = selected.map(function (row) { return row.weightKg; });
     var min = Math.min.apply(null, values);
     var max = Math.max.apply(null, values);
@@ -394,7 +471,7 @@
     var last = plotted.length - 1;
     var middle = plotted.length >= 3 ? Math.floor(last / 2) : -1;
     var pawColors = ['#F2B58C', '#EA8F55', '#D9662F'];
-    var pawScales = [0.7, 0.85, 1.1];
+    var pawScales = passport ? [2.1, 2.5, 3.1] : [0.98, 1.19, 1.54];
     var blend = function (list, t, hex) {
       var at = Math.min(list.length - 1, t * (list.length - 1));
       var i = Math.min(list.length - 2, Math.floor(at));
@@ -413,16 +490,29 @@
       var shape;
       var valueLabel = '';
       if (passport) {
-        var k = 1.4 * blend(pawScales, t);
+        var k = blend(pawScales, t);
         shape = '<g class="profile-chart-point-dot" style="fill:' + blend(pawColors, t, true) +
           '" transform="scale(' + k.toFixed(2) + ') translate(-12 -11.6)">' + PAW_SHAPE + '</g>';
-        if (isLast || index === middle) {
-          valueLabel = '<text class="profile-chart-value" y="' + (-(10.5 * k) - 5).toFixed(1) +
+        if (isLast) {
+          var bubbleText = weightText(point.row.weightKg) + ' kg';
+          var bubbleWidth = Math.max(112, bubbleText.length * 17 + 44);
+          var tip = -(8.6 * k) - 8;
+          valueLabel = '<g class="profile-chart-bubble"><rect x="' + (-bubbleWidth / 2).toFixed(1) + '" y="' +
+            (tip - 71).toFixed(1) + '" width="' + bubbleWidth + '" height="57" rx="28.5"/><path d="M-13 ' +
+            (tip - 14).toFixed(1) + ' L0 ' + tip.toFixed(1) + ' L13 ' + (tip - 14).toFixed(1) + ' Z"/>' +
+            '<text y="' + (tip - 33).toFixed(1) + '" text-anchor="middle">' + esc(bubbleText) + '</text></g>';
+        } else if (index === middle) {
+          valueLabel = '<text class="profile-chart-value" y="' + (-(8.6 * k) - 8).toFixed(1) +
             '" text-anchor="middle">' + esc(weightText(point.row.weightKg)) + '</text>';
         }
       } else {
         shape = '<circle class="profile-chart-point-dot' + (isLast ? ' profile-chart-point-dot--last' : '') +
           '" r="' + (isLast ? 11 : 9) + '"/>';
+      }
+      if (passport) {
+        // The home trend chart is read-only; records are edited from the weight history page.
+        return '<g class="profile-chart-point profile-chart-point--static' + (isLast ? ' profile-chart-point--last' : '') +
+          '" transform="translate(' + point.x.toFixed(1) + ' ' + point.y.toFixed(1) + ')">' + shape + valueLabel + '</g>';
       }
       return '<g class="profile-chart-point' + (isLast ? ' profile-chart-point--last' : '') +
         '" transform="translate(' + point.x.toFixed(1) + ' ' + point.y.toFixed(1) +
@@ -436,52 +526,72 @@
       if (index === middle && (text === chartDateLabel(plotted[0].row.date, crossesYear) ||
         text === chartDateLabel(plotted[last].row.date, crossesYear))) return '';
       var x = Math.max(50, Math.min(width - 50, point.x));
-      return '<text x="' + x.toFixed(1) + '" y="' + (height - 3) + '" text-anchor="middle" class="profile-chart-label">' +
+      return '<text x="' + x.toFixed(1) + '" y="' + labelY + '" text-anchor="middle" class="profile-chart-label">' +
         esc(text) + '</text>';
     }).join('');
     return (single ? '<div class="profile-chart-single">' : '') +
       '<svg class="profile-chart profile-chart--' + variant + (single ? ' profile-chart--single' : '') +
       '" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="' +
       esc(cat.name + '体重趋势，共' + selected.length + '条记录') + '">' +
+      (passport ? '<line class="profile-chart-base" x1="22" y1="' + baseY + '" x2="' + (width - 22) + '" y2="' + baseY + '"/>' : '') +
+      (passport && plotted.length > 1 ? '<polygon class="profile-chart-fill" points="' + line + ' ' +
+        plotted[last].x.toFixed(1) + ',' + baseY + ' ' + plotted[0].x.toFixed(1) + ',' + baseY + '"/>' : '') +
       (plotted.length > 1 ? '<polyline points="' + line + '" class="profile-chart-line"/>' : '') +
       pointsMarkup + dateLabels + '</svg>' +
       (single ? '<small class="profile-chart-single-note">再记录一次，就能看到体重趋势。</small></div>' : '');
   }
 
-  function renderWeightSection(cat, weights, variant) {
-    var hasWeights = weights.length > 0;
-    var latest = weights[0];
+  function rangeFooter(linkMarkup) {
+    return '<div class="cp-footer"><div class="cp-range" role="group" aria-label="趋势时间范围">' +
+      [['all', '全部'], ['y1', '近 1 年'], ['m3', '3 个月']]
+        .map(function (item) {
+          return '<button type="button" data-action="profile-range-option" data-range="' + item[0] +
+            '" aria-pressed="' + (range === item[0]) + '">' + item[1] + '</button>';
+        }).join('') + '</div>' + linkMarkup + '</div>';
+  }
+
+  function renderPassportWeightSection(cat, weights, variant) {
     var fridge = variant === 'fridge';
-    var growth = '';
+    var delta = '';
     if (weights.length >= 2) {
       var difference = Number(weights[0].weightKg) - Number(weights[1].weightKg);
-      if (Number.isFinite(difference)) {
-        var amount = weightText(Math.abs(difference)) + ' kg';
-        var growthText = difference > 0 ? (fridge ? '比上次圆了 ' + amount + ' 喵~' : '又圆了 ' + amount) :
-          difference < 0 ? (fridge ? '比上次瘦了 ' : '瘦了 ') + amount : '体重没变';
-        growth = '<span class="cp-tag cp-delta">' + growthText + '</span>';
+      if (Number.isFinite(difference) && difference !== 0) {
+        delta = '<div class="cp-delta-row"><span class="cp-tag cp-delta">' + trendArrow(difference > 0 ? 'up' : 'down') +
+          '较上次 ' + (difference > 0 ? '+' : '-') + weightText(Math.abs(difference)) + ' kg</span>' +
+          (fridge ? '<span class="fh-date">' + esc(weights[0].date) + ' 最近称重</span>' : '') + '</div>';
       }
     }
-    return '<section class="cp-card cp-card--' + variant + ' cp-weight" aria-label="体重趋势">' +
-      (fridge ? '' : '<span class="cp-watermark" aria-hidden="true"><svg viewBox="0 0 24 24">' + PAW_SHAPE + '</svg></span>') +
-      '<div class="cp-head"><h3>体重趋势</h3><button type="button" class="cp-btn" data-action="weight-add">' +
-      '<span aria-hidden="true">+</span> 记体重</button></div>' +
-      '<div class="cp-summary"><div class="cp-summary-main"><span class="cp-latest">' +
-      (latest ? esc(weightText(latest.weightKg)) : '—') + (latest ? '<small>kg</small>' : '') +
-      '</span>' + growth + '</div>' +
-      (fridge && latest ? '<svg class="cp-face" viewBox="0 0 100 70" aria-hidden="true"><path fill="#F3C48F" d="M14 4 34 16h32L86 4l4 30c4 6 2 20-8 28-10 6-54 6-64 0-10-8-12-22-8-28Z"/>' +
-        '<circle cx="26" cy="40" r="7" fill="#F2A99A"/><circle cx="74" cy="40" r="7" fill="#F2A99A"/>' +
-        '<path d="M28 31q5-6 10 0M62 31q5-6 10 0M42 42q8 8 16 0" fill="none" stroke="#3A2A22" stroke-width="3.5" stroke-linecap="round"/></svg>' : '') +
-      '</div>' +
-      (fridge ? '<div class="cp-chart-panel">' + renderChart(cat, weights, variant) + '</div>' :
-        renderChart(cat, weights, variant)) +
-      (hasWeights ? '<div class="cp-footer"><div class="cp-range" role="group" aria-label="趋势时间范围">' +
-        [['all', '全部'], ['y1', '近 1 年'], ['m3', '3 个月']]
-          .map(function (item) {
-            return '<button type="button" data-action="profile-range-option" data-range="' + item[0] +
-              '" aria-pressed="' + (range === item[0]) + '">' + item[1] + '</button>';
-          }).join('') + '</div><button type="button" class="cp-link" data-action="weight-history">体重历史 ' +
-        icon('chevron-right', 16) + '</button></div>' : '') + '</section>';
+    return '<section class="cp-card cp-card--' + (fridge ? 'fridge' : 'passport') + ' cp-weight" aria-label="体重趋势">' +
+      (fridge ? fridgeDecor('blue') : '') +
+      '<div class="cp-head"><div class="cp-title">' + (fridge ? catFaceIcon(20) : '') +
+      '<h3>体重趋势</h3></div>' +
+      '<button type="button" class="cp-btn" data-action="weight-add"><span aria-hidden="true">+</span> 记体重</button></div>' +
+      delta + (fridge ? '<div class="fh-paper"><span class="fh-tape fh-tape--yellow fh-tape--right" aria-hidden="true"></span>' +
+        '<span class="fh-fold" aria-hidden="true"></span>' + renderChart(cat, weights, variant) + '</div>' : renderChart(cat, weights, variant)) +
+      (weights.length ? rangeFooter('<button type="button" class="cp-link" data-action="weight-history">体重历史 ' +
+        icon('chevron-right', 16) + '</button>') : '') + '</section>';
+  }
+
+  function renderWeightSection(cat, weights, variant) {
+    return renderPassportWeightSection(cat, weights, variant);
+  }
+
+  var BUNTING_COLORS = ['#F9C9A5', '#FBE08F', '#CFE0A0', '#BFD8EC', '#F0C4D0', '#FBE08F', '#F9C9A5'];
+  function pawSvg(color, size, cls) {
+    return '<svg' + (cls ? ' class="' + cls + '"' : '') + ' width="' + size + '" height="' + size +
+      '" viewBox="-8 -9 16 16" aria-hidden="true"><g fill="' + color + '"><ellipse cx="0" cy="2" rx="5" ry="4"/>' +
+      '<circle cx="-5" cy="-3" r="1.9"/><circle cx="-2" cy="-6" r="1.9"/><circle cx="2" cy="-6" r="1.9"/><circle cx="5" cy="-3" r="1.9"/></g></svg>';
+  }
+  function catFaceIcon(size) {
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 32 32" aria-hidden="true">' +
+      '<path d="M6 14 L7 5 L15 10 Z" fill="#F0B57A" stroke="#F0B57A" stroke-width="2" stroke-linejoin="round"/>' +
+      '<path d="M26 14 L25 5 L17 10 Z" fill="#F0B57A" stroke="#F0B57A" stroke-width="2" stroke-linejoin="round"/>' +
+      '<ellipse cx="16" cy="19" rx="11" ry="9.5" fill="#F7B86A"/><path d="M10.5 18 Q12 16.5 13.5 18 M18.5 18 Q20 16.5 21.5 18" ' +
+      'stroke="#5A3319" stroke-width="1.5" fill="none" stroke-linecap="round"/><circle cx="9" cy="21.5" r="2" fill="#FF9DB4" opacity="0.8"/>' +
+      '<circle cx="23" cy="21.5" r="2" fill="#FF9DB4" opacity="0.8"/></svg>';
+  }
+  function fridgeDecor(tone) {
+    return '<span class="fh-tape fh-tape--' + tone + '" aria-hidden="true"></span><span class="fh-pin fh-pin--' + tone + '" aria-hidden="true"></span>';
   }
 
   function renderFridgeHome(cat, weights) {
@@ -489,30 +599,40 @@
     var birthday = nextBirthday(cat);
     var progress = birthdayProgress(cat, birthday);
     var gender = cat.sex === 'male' ? '♂' : cat.sex === 'female' ? '♀' : '';
+    var breedChars = Array.from(String(cat.breed || '').trim()).slice(0, 7);
+    var bunting = breedChars.length ? '<div class="fh-bunting" aria-label="品种：' + esc(cat.breed) + '"><svg viewBox="0 0 119 10" aria-hidden="true">' +
+      '<path d="M1 2 C 30 10, 90 10, 118 2" stroke="#C99A72" stroke-width="1.4" fill="none"/></svg><div class="fh-flags">' +
+      breedChars.map(function (ch, i) {
+        return '<svg width="17" height="28" viewBox="0 0 17 28" aria-hidden="true"><polygon points="0,0 17,0 17,15.4 8.5,28 0,15.4" fill="' +
+          BUNTING_COLORS[i % BUNTING_COLORS.length] + '"/><text x="8.5" y="12" text-anchor="middle" font-size="10" font-weight="800" fill="#6B3E21">' + esc(ch) + '</text></svg>';
+      }).join('') + '</div></div>' : '';
+    var filled = Math.round(progress / 10);
+    var paws = '';
+    for (var i = 0; i < 10; i++) paws += pawSvg(i < filled ? '#E59AB0' : '#F3D5DC', 12, i < filled ? 'is-on' : '');
     return '<div class="profile-home profile-home--fridge">' + homeHeader(cat) +
-      '<section class="profile-fridge-board"><div class="profile-fridge-layout">' +
-      '<article class="profile-fridge-polaroid"><div class="profile-fridge-photo">' + profilePhoto(cat, false) +
-      '</div><strong><span class="profile-fridge-name">' + esc(cat.name) + '</span>' +
+      '<section class="profile-fridge-board"><span class="fh-heartpin" aria-hidden="true"></span><div class="profile-fridge-layout">' +
+      '<div class="fh-left"><article class="profile-fridge-polaroid"><span class="fh-tape fh-tape--yellow" aria-hidden="true"></span>' +
+      '<span class="fh-tape fh-tape--blue fh-tape--small" aria-hidden="true"></span><div class="profile-fridge-photo">' + profilePhoto(cat, false) +
+      '</div><strong>' + pawSvg('#F2B58C', 14) + '<span class="profile-fridge-name">' + esc(cat.name) + '</span>' +
       (gender ? '<span class="profile-fridge-gender" aria-label="' +
       (cat.sex === 'male' ? '公猫' : '母猫') + '">' + gender + '</span>' : '') +
       '</strong>' + (weights[0] ? '<button type="button" class="cp-magnet" data-action="weight-add" aria-label="记体重，当前 ' +
         esc(weightText(weights[0].weightKg)) + ' 千克"><b>' + esc(weightText(weights[0].weightKg)) +
-        '</b><small>kg</small></button>' : '') + '</article>' +
+        '</b><small>kg</small></button>' : '') +
+      (cat.sterilized === true ? '<span class="fh-heart"><svg viewBox="0 0 54 46" aria-hidden="true"><path d="M27 43 C 6 29, 2 17, 9 9 C 15 3, 24 5, 27 12 C 30 5, 39 3, 45 9 C 52 17, 48 29, 27 43 Z"/><path class="fh-heart-shine" d="M12 12 C14 9 18 9 20 11"/></svg><b>已绝育</b></span>' : '') +
+      '</article>' + bunting + '</div>' +
       '<div class="profile-sticky-stack">' +
-      '<button type="button" class="profile-sticky profile-sticky--age" data-action="profile-edit">' +
+      '<div class="profile-sticky profile-sticky--age">' +
       '<span class="profile-magnet profile-magnet--age" aria-hidden="true"></span>' +
-      '<small class="profile-sticky-label">年龄</small><strong class="profile-sticky-age-value">' +
+      '<small class="profile-sticky-label">' + esc(cat.name) + '已经陪我们</small><strong class="profile-sticky-age-value">' +
       fridgeAgeMarkup(age) + '</strong><span class="profile-sticky-meta">出生 ' +
-      esc(cat.birthDate ? displayDate(cat.birthDate) : '未填写') + '</span></button>' +
-      '<button type="button" class="profile-sticky profile-sticky--birthday" data-action="profile-edit">' +
-      '<span class="profile-sticky-calendar-top"><span aria-hidden="true"></span>' +
-      '<small>NEXT BIRTHDAY</small><span aria-hidden="true"></span></span>' +
+      esc(cat.birthDate ? displayDate(cat.birthDate) : '未填写') + '</span></div>' +
+      '<div class="profile-sticky profile-sticky--birthday">' +
+      '<span class="profile-sticky-calendar-top"><small>' + (birthday ? '距离 ' + birthday.age + ' 岁生日' : '下一个生日') + '</small></span>' +
       '<span class="profile-sticky-birthday-main"><strong class="profile-sticky-birthday-count">' +
       (birthday ? '<span>' + birthday.days + '</span><small>天</small>' : '未填写') +
-      '</strong>' + (birthday ? '<span class="profile-sticky-birthday-age">' +
-        birthday.age + ' 岁生日</span>' : '') + '</span>' +
-      '<span class="profile-sticky-progress" aria-hidden="true"><span style="width:' +
-      progress.toFixed(2) + '%"></span></span></button></div></div></section>' +
+      '</strong>' +       (birthday ? '<span class="profile-sticky-birthday-age">' + displayDate(birthday.date) + '</span>' : '') + '</span>' +
+      '<span class="profile-sticky-progress" aria-hidden="true" data-progress="' + progress.toFixed(2) + '">' + paws + '</span></div></div></div></section>' +
       renderWeightSection(cat, weights, 'fridge') + renderMedicalCard(cat, 'fridge') + '</div>';
   }
 
@@ -1486,36 +1606,22 @@
     var source = editorDraft || cat || {};
     var sterilized = source.sterilized === true;
     var sterilizedValue = source.sterilized === true ? 'true' : source.sterilized === false ? 'false' : '';
-    var hasMoreDetails = Boolean(source.chipNumber || source.allergies || source.notes);
-    var hasInsurance = Boolean(source.insuranceCompany ||
-      (source.insurancePercent != null && source.insurancePercent !== '') || source.insuranceContractNumber);
     var hasPhoto = Boolean(source.photoAttachmentId || stagedPhotoId || stagedPhotoUrl);
-    var moreSummary = [
-      source.chipNumber && '芯片号',
-      source.allergies && '过敏',
-      source.notes && '备注'
-    ].filter(Boolean).join(' · ');
-    var insuranceSummary = [
-      source.insuranceCompany && '保险公司',
-      source.insurancePercent != null && source.insurancePercent !== '' && '赔付比例',
-      source.insuranceContractNumber && '合同号'
-    ].filter(Boolean).join(' · ');
-    var editorHeading = editingCatId
-      ? '<span class="profile-sheet-grab" aria-hidden="true"></span><div class="profile-editor-title-row compact-editor-header"><h3 id="profileEditorTitle">编辑资料</h3>' +
-        '<button type="button" class="profile-editor-close" data-action="profile-back" aria-label="关闭编辑资料">' +
-        icon('close', 20) + '</button></div>'
-      : '<div class="profile-editor-title-row compact-editor-header"><button type="button" class="ios-btn-text profile-back" ' +
-        'data-action="profile-back" aria-label="返回档案">' + icon('chevron-left', 20) +
-        '</button><h3>创建猫咪档案</h3></div>';
-    var editorContent = '<div class="profile-subpage profile-editor-page compact-editor">' +
+    var filledCount = function (values) { return values.filter(function (value) { return value != null && String(value).trim() !== ''; }).length; };
+    var moreSummary = disclosureCountText(filledCount([source.chipNumber, source.allergies, source.notes]));
+    var insuranceSummary = disclosureCountText(filledCount([source.insuranceCompany, source.insurancePercent, source.insuranceContractNumber,
+      source.insuranceProduct, source.insuranceStartDate, source.insuranceEndDate]));
+    var editorHeading = formBackRow('profile-back', '返回档案', 'profile-back') +
+      formTitle('CAT PROFILE', editingCatId ? '编辑资料' : '创建猫咪档案');
+    var editorContent = '<div class="profile-subpage profile-editor-page compact-editor fm-page">' +
       editorHeading + '<div class="profile-editor-card">' +
       '<form id="catProfileForm" class="profile-editor-form compact-form"><section class="profile-editor-photo-card" aria-label="猫咪照片">' +
       '<div class="profile-photo-editor"><div class="profile-photo-artwork">' +
       '<button type="button" class="profile-photo-polaroid" data-action="profile-photo-select" aria-label="' +
-      (hasPhoto ? '点击更换猫咪照片' : '点击添加猫咪照片') + '"><span class="profile-photo-picture">' +
+      (hasPhoto ? '点击更换猫咪照片' : '点击添加猫咪照片') + '"><span class="profile-photo-tape" aria-hidden="true"></span><span class="profile-photo-picture">' +
       profilePhoto(source, true) + (!hasPhoto ? '<span class="profile-photo-add-copy">点击添加照片</span>' : '') +
       '</span><span class="profile-photo-polaroid-caption"' + (!editingCatId ? ' data-profile-name-caption' : '') +
-      ' aria-hidden="true">' + (!editingCatId ? esc(source.name || '给它起个名字') : icon('heart', 14)) + '</span></button>' +
+      ' aria-hidden="true">' + (!editingCatId ? esc(source.name || '给它起个名字') : '') + '</span></button>' +
       '<span class="profile-photo-paw" aria-hidden="true">' + lineIcon('paw', 16) + '</span>' +
       '<button type="button" class="profile-photo-camera" data-action="profile-photo-options" ' +
       'aria-label="照片选项" aria-expanded="false" aria-controls="profilePhotoOptions">' +
@@ -1529,12 +1635,13 @@
         '<span>移除照片</span></button>' : '') + '</div>' +
       '<input id="catPhotoInput" type="file" accept="image/*" class="visually-hidden" ' +
       'tabindex="-1" aria-hidden="true"></div></section>' +
-      '<section class="profile-editor-section profile-editor-basic-card compact-card" aria-labelledby="profileBasicTitle"><h4 id="profileBasicTitle">' +
-      lineIcon('cat', 18) + '<span>基本资料</span></h4>' +
+      '<section class="profile-editor-section profile-editor-basic-card compact-card fm-card" aria-labelledby="profileBasicTitle">' +
+      '<h4 id="profileBasicTitle">' +
+      '<span class="fm-gic">' + lineIcon('cat', 18) + '</span><span>基本资料</span></h4>' +
       '<div class="profile-form-grid"><label class="profile-field profile-field--name"><span>名字 <b>*</b></span><input class="ios-input" name="name" required maxlength="40" value="' +
       esc(source.name || '') + '" placeholder="例如：团子"><small id="profileNameError" class="profile-field-error" hidden>请填写猫咪名字</small></label>' +
-      '<label class="profile-field"><span>拼音</span><input class="ios-input" name="pinyin" value="' +
-      esc(passportNamePinyin(source.name)) + '" placeholder="根据姓名显示" readonly></label>' +
+      '<label class="profile-field"><span>罗马字</span><input class="ios-input" name="pinyin" value="' +
+      esc(passportNamePinyin(source.name)) + '" placeholder="例如：TUANZI" readonly></label>' +
       '<label class="profile-field"><span>品种</span><input class="ios-input" name="breed" maxlength="60" value="' +
       esc(source.breed || '') + '"></label>' +
       '<label class="profile-field"><span>毛色</span><input class="ios-input" name="coatColor" maxlength="60" value="' + esc(source.coatColor || '') + '"></label>' +
@@ -1545,62 +1652,151 @@
       profileDateField('birthDate', '出生日期', source.birthDate, false) +
       profileDateField('arrivalDate', '到家日期', source.arrivalDate, false) +
       profileDateField('sterilizationDate', '绝育日期', source.sterilizationDate,
-        !editingCatId && !sterilized && !source.sterilizationDate) +
-      '</div></section><section class="profile-editor-additional-card compact-card" aria-label="更多资料与保险资料">' +
-      '<details class="profile-editor-disclosure profile-more-editor"' + (hasMoreDetails ? ' open' : '') + '>' +
-      editorDisclosureSummary('更多资料', lineIcon('paw', 18), moreSummary) +
+        !sterilized) +
+      '</div></section><section class="profile-editor-additional-card profile-editor-more-card compact-card fm-card" aria-label="更多资料">' +
+      '<details class="profile-editor-disclosure profile-more-editor">' +
+      editorDisclosureSummary('更多资料', lineIcon('paw', 18), moreSummary, '芯片号码 · 过敏与慢性病 · 备注') +
       '<div class="profile-editor-disclosure-content"><label class="profile-field profile-field--full"><span>芯片号码</span><input class="ios-input" name="chipNumber" maxlength="80" value="' +
-      esc(source.chipNumber || '') + '"></label><label class="profile-field"><span>过敏与慢性病</span><textarea class="ios-input" name="allergies" rows="2" maxlength="500">' +
-      esc(source.allergies || '') + '</textarea></label><label class="profile-field"><span>备注</span><textarea class="ios-input" name="notes" rows="2" maxlength="1000">' +
-      esc(source.notes || '') + '</textarea></label></div></details>' +
-      '<details class="profile-editor-disclosure profile-insurance-editor"' + (hasInsurance ? ' open' : '') + '>' +
-      editorDisclosureSummary('保险资料', icon('lock', 18), insuranceSummary) +
+      esc(source.chipNumber || '') + '"></label><label class="profile-field profile-field--full"><span>过敏与慢性病</span><textarea class="ios-input" name="allergies" rows="3" maxlength="500">' +
+      esc(source.allergies || '') + '</textarea></label><label class="profile-field profile-field--full"><span>备注</span><textarea class="ios-input" name="notes" rows="3" maxlength="1000">' +
+      esc(source.notes || '') + '</textarea></label></div></details></section>' +
+      '<section class="profile-editor-additional-card profile-editor-insurance-card compact-card fm-card" aria-label="保险资料">' +
+      '<details class="profile-editor-disclosure profile-insurance-editor">' +
+      editorDisclosureSummary('保险资料', icon('lock', 18), insuranceSummary, '保险公司 · 赔付比例 · 证券编号 · 保险期间') +
       '<div class="profile-editor-disclosure-content">' +
+      '<div class="profile-insurance-pair profile-field--full">' +
       '<label class="profile-field"><span>保险公司</span><input class="ios-input" name="insuranceCompany" maxlength="100" value="' + esc(source.insuranceCompany || '') + '"></label>' +
-      '<label class="profile-field"><span>保险赔付比例</span><span class="stock-form-suffix"><input class="ios-input" name="insurancePercent" type="number" min="0" max="100" step="0.1" value="' +
-      esc(source.insurancePercent == null ? '' : source.insurancePercent) + '"><span aria-hidden="true">%</span></span></label>' +
-      '<label class="profile-field profile-field--full"><span>保险合同编号</span><input class="ios-input" name="insuranceContractNumber" maxlength="120" value="' +
-      esc(source.insuranceContractNumber || '') + '"></label><p class="profile-field--full">实际赔付以保险合同及审核结果为准。</p></div></details></section>' +
+      '<label class="profile-field"><span>赔付比例</span><span class="stock-form-suffix"><input class="ios-input" name="insurancePercent" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="' +
+      esc(source.insurancePercent == null ? '' : source.insurancePercent) + '"><span aria-hidden="true">%</span></span></label></div>' +
+      '<label class="profile-field profile-field--full"><span>保险产品</span><input class="ios-input" name="insuranceProduct" maxlength="120" placeholder="例如：70% 补偿计划" value="' +
+      esc(source.insuranceProduct || '') + '"></label>' +
+      '<label class="profile-field profile-field--full"><span>证券编号</span><input class="ios-input" name="insuranceContractNumber" maxlength="120" value="' +
+      esc(source.insuranceContractNumber || '') + '"></label>' +
+      profileDateField('insuranceStartDate', '保险开始日', source.insuranceStartDate, false, true) +
+      profileDateField('insuranceEndDate', '保险结束日', source.insuranceEndDate, false, true) +
+      insurancePhotoTiles(source) +
+      '<p class="profile-field--full">实际赔付以保险合同及审核结果为准。</p></div></details></section>' +
       (editingCatId ? '<div class="profile-danger-zone"><button type="button" class="profile-delete-link" data-action="profile-delete">' +
         icon('trash-2', 17) + '<span>删除猫咪档案</span></button></div>' : '') +
-      '<div class="profile-form-actions compact-footer"><button type="button" class="ios-btn ios-btn-secondary" data-action="profile-back">取消</button>' +
+      (!editingCatId ? '<p class="profile-form-hint">只有名字是必填项，其他资料可以慢慢补充。</p>' : '') +
+      '<div class="profile-form-actions compact-footer fm-bar">' +
       '<button type="submit" class="ios-btn ios-btn-primary profile-save-button"' + (!editingCatId ? ' disabled' : '') +
-      '>' + (editingCatId ? '保存' : '保存档案') + '</button></div>' +
-      (!editingCatId ? '<p class="profile-form-hint">只有名字是必填项，其他资料可以慢慢补充。</p>' : '') + '</form>' +
+      '>' + (editingCatId ? '保存' : '保存档案') + '</button></div></form>' +
       '</div></div>';
-    return editingCatId
-      ? '<div class="profile-edit-backdrop"><section class="profile-edit-sheet" role="dialog" aria-modal="true" aria-labelledby="profileEditorTitle">' +
-        editorContent + '</section></div>'
-      : editorContent;
+    return editorContent;
+  }
+
+  /* 整页表单共通：左上「‹ 返回」胶囊（唯一关闭入口）+ 吊牌卡标题（DESIGN-SYSTEM.md §21） */
+  function formBackRow(action, label, extraClass) {
+    return '<div class="form-page-bar"><button type="button" class="back-pill' + (extraClass ? ' ' + extraClass : '') + '" data-action="' + action +
+      '" aria-label="' + esc(label || '返回') + '">' + lineIcon('chevron-left', 18) + '<span>' + esc(label || '返回') + '</span></button></div>';
+  }
+
+  var FORM_TAG_SUBTITLES = {
+    '创建猫咪档案': '只有名字是必填，其他可以慢慢补充', '编辑资料': '修改后点底部按钮保存',
+    '记录就医': '先填基本信息，其余按需展开', '编辑就医': '修改后点底部按钮保存', '就医详情': '这一次就诊的完整记录',
+    '记录体重': '记下今天的体重', '编辑体重': '修改后点底部按钮保存'
+  };
+  function formTitle(kicker, title, subtitle) {
+    return '<header class="page-header page-hero-card page-hero-header hang-tag form-hang-tag"><div class="page-header__copy page-hero-copy">' +
+      '<h3 class="page-title" id="profileFormTitle">' + esc(title) + '</h3><p class="daily-support">' + esc(subtitle || FORM_TAG_SUBTITLES[title] || '') + '</p></div>' +
+      heroCat() + '</header>';
+  }
+  /* 吊牌卡右侧的小猫（整页表单和列表子页共用） */
+  function heroCat() {
+    return '<span class="page-hero-cat" aria-hidden="true"><svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg"><use href="#header-cat-face"/>' +
+      '<path d="M37 57h26v12H37z" fill="#F9E5CA" stroke="#C99569" stroke-width="1.3"/><path d="M42 61h16m-16 4h11" stroke="#C99569" stroke-width="1.2" stroke-linecap="round"/>' +
+      '<use href="#header-cat-paws"/></svg></span>';
+  }
+
+  /* 有未保存内容时先弹「放弃这次修改？」；没有 UI.openConfirm 的环境（测试桩）退回浏览器 confirm */
+  function confirmDiscard(message, onDiscard) {
+    var onStay = popStay;
+    popStay = null;
+    if (MP.UI && typeof MP.UI.openConfirm === 'function') {
+      MP.UI.openConfirm('放弃这次修改？', message, '继续编辑', function () { if (onStay) onStay(); }, {
+        confirmTone: 'accent', unsaved: true, alternativeLabel: '放弃修改', onAlternative: onDiscard
+      });
+      return;
+    }
+    if (global.confirm(message)) onDiscard(); else if (onStay) onStay();
   }
 
   function renderWeightEditor(cat) {
     var record = (MP.state.weightRecords || []).find(function (row) { return row.id === editingWeightId; }) || {};
-    return '<div class="profile-subpage"><button type="button" class="ios-btn-text profile-back" data-action="profile-back">' +
-      icon('chevron-left', 20) + ' 返回档案</button><div class="profile-card profile-editor-card">' +
-      '<span class="profile-kicker">WEIGHT JOURNAL</span><h3>' + (record.id ? '编辑体重记录' : '记录体重') + '</h3>' +
-      '<p class="profile-form-intro">所属档案：' + esc(cat.name) + '。同一天的多次测量会分别保留。</p>' +
-      '<form id="weightRecordForm"><label class="profile-field"><span>测量日期</span>' +
-      profileDateControl('date', record.date || today(), true) + '</label>' +
-      '<label class="profile-field"><span>体重（kg）</span><input class="ios-input" name="weightKg" type="number" min="0.1" max="30" step="0.01" required value="' +
-      esc(record.weightKg == null ? '' : record.weightKg) + '" placeholder="例如：4.25"></label>' +
-      '<label class="profile-field"><span>备注</span><textarea class="ios-input" name="note" rows="3" maxlength="500">' + esc(record.note || '') + '</textarea></label>' +
-      '<div class="profile-form-actions"><button type="submit" class="ios-btn ios-btn-primary">保存记录</button>' +
-      (record.id ? '<button type="button" class="ios-btn-text profile-delete-link" data-action="weight-delete" data-id="' + esc(record.id) + '">删除记录</button>' : '') +
-      '<button type="button" class="ios-btn ios-btn-secondary" data-action="profile-back">取消</button></div></form></div></div>';
+    var others = Core.sortWeights((MP.state.weightRecords || []).filter(function (row) {
+      return row.catId === cat.id && row.id !== record.id;
+    }));
+    var lastLine = '';
+    if (others.length) {
+      var gap = others.length > 1 ? Number(others[0].weightKg) - Number(others[1].weightKg) : 0;
+      lastLine = '<p class="fm-last">上次 ' + weightText(others[0].weightKg) + ' kg' +
+        (gap ? '<span class="fm-chip">' + (gap > 0 ? '↑ +' : '↓ -') + weightText(Math.abs(gap)) + ' kg</span>' : '') + '</p>';
+    }
+    var weightTitle = record.id ? '编辑体重' : '记录体重';
+    return '<div class="profile-edit-backdrop"><section class="profile-edit-sheet weight-sheet" role="dialog" aria-modal="true" aria-labelledby="weightSheetTitle">' +
+      '<span class="profile-sheet-grab sheet-swipe-zone" aria-hidden="true"></span>' +
+      '<div class="profile-editor-title-row compact-editor-header sheet-swipe-zone"><h3 id="weightSheetTitle">' + weightTitle + '</h3>' +
+      '<button type="button" class="profile-editor-close" data-action="profile-back" aria-label="关闭' + weightTitle + '">' + lineIcon('close', 20) + '</button></div>' +
+      '<div class="profile-subpage we-page fm-page">' +
+      '<form id="weightRecordForm" class="fm-form"><section class="fm-card">' +
+      '<p class="fm-sticky">同一天的多次测量会分别保留</p>' +
+      '<div class="fm-row"><label class="profile-field fm-field"><span>测量日期 <b>*</b></span>' + profileDateControl('date', record.date || today(), true) + '</label>' +
+      '<label class="profile-field fm-field"><span>体重（kg） <b>*</b></span><span class="fm-unit"><input name="weightKg" type="number" inputmode="decimal" min="0.1" max="30" step="0.01" required value="' +
+      esc(record.weightKg == null ? '' : record.weightKg) + '" placeholder="例如 4.25" aria-label="体重（kg）"><span aria-hidden="true">kg</span></span></label></div>' +
+      lastLine +
+      '<label class="profile-field fm-field"><span>备注</span><textarea name="note" maxlength="500" placeholder="例如：饭后称的、刚洗完澡">' + esc(record.note || '') + '</textarea></label>' +
+      (record.id ? '<button type="button" class="fm-delete profile-delete-link" data-action="weight-delete" data-id="' + esc(record.id) + '">删除这条记录</button>' : '') +
+      '</section><div class="fm-bar"><button type="submit" class="ios-btn ios-btn-primary">保存体重</button></div></form></div></section></div>';
+  }
+
+  function relativeTime(date) {
+    var days = Core.daysSince(date, today());
+    if (days == null || days <= 0) return '今天';
+    if (days <= 30) return days + ' 天前';
+    if (days < 365) return Math.max(1, Math.floor(days / 30)) + ' 个月前';
+    return Math.floor(days / 365) + ' 年前';
+  }
+
+  function renderPassportWeightHistory(cat, rows) {
+    var latest = rows[0];
+    var pawColorsFor = function (index) {
+      var from = [0xD9, 0x66, 0x2F], to = [0xF2, 0xB5, 0x8C];
+      var f = rows.length > 1 ? index / (rows.length - 1) : 0;
+      return '#' + from.map(function (value, channel) {
+        return ('0' + Math.round(value + (to[channel] - value) * f).toString(16)).slice(-2);
+      }).join('');
+    };
+    var relative = latest ? relativeTime(latest.date) : '';
+    var relativeValue = /^\d+/.exec(relative);
+    var stat = function (tone, label, valueHtml) {
+      return '<div class="wh-stat wh-stat--' + tone + '"><span>' + label + '</span><b>' + valueHtml + '</b></div>';
+    };
+    var summary = '<section class="wh-summary" aria-label="体重摘要">' +
+      stat('now', esc(cat.name) + '现在', '<i>' + (latest ? esc(weightText(latest.weightKg)) : '—') + '</i>' + (latest ? '<small>kg</small>' : '')) +
+      stat('count', '已称重', '<i>' + rows.length + '</i><small>次</small>') +
+      stat('last', '最近一次', relativeValue ? '<i>' + relativeValue[0] + '</i><small>' + relative.slice(relativeValue[0].length).trim() + '</small>' :
+        '<i>' + (relative || '—') + '</i>') + '</section>';
+    var list = rows.map(function (row, index) {
+      var first = index === rows.length - 1 && rows.length > 1 ? ' · 首次' : '';
+      return '<li class="wh-item"><button type="button" data-action="weight-edit" data-id="' + esc(row.id) +
+        '" aria-label="' + esc(row.date + '，' + row.weightKg + ' 千克，编辑记录') + '">' + pawDot(pawColorsFor(index)) +
+        '<span class="wh-when"><b>' + esc(row.date) + '</b><small>' + relativeTime(row.date) + first + '</small></span>' +
+        '<span class="wh-leader" aria-hidden="true"></span>' +
+        '<span class="wh-weight' + (index === 0 ? ' is-latest' : '') + '">' + esc(weightText(row.weightKg)) +
+        '<small>kg</small></span>' + icon('chevron-right', 14) + '</button></li>';
+    }).join('');
+    return '<div class="profile-subpage wh-page">' + subpageHeader('体重历史', 'profile-back', '返回档案',
+      rows.length ? (cat.name || '猫咪') + ' · 从 ' + rows[rows.length - 1].date + ' 开始记录' : (cat.name || '猫咪') + ' · 还没有称重') +
+      '<div class="wh-paper"><span class="wh-tape" aria-hidden="true"></span>' + summary +
+      (rows.length ? '<p class="wh-hint">轻点一条记录，可以修改</p><ul class="wh-list">' + list + '</ul>' :
+        '<p class="wh-empty">还没有体重记录</p>') +
+      '<p class="wh-footnote">记录仅供参考，体重突然变化时请咨询兽医。</p></div></div>';
   }
 
   function renderHistory(cat) {
     var rows = Core.sortWeights((MP.state.weightRecords || []).filter(function (row) { return row.catId === cat.id; }));
-    return '<div class="profile-subpage"><button type="button" class="ios-btn-text profile-back" data-action="profile-back">' +
-      icon('chevron-left', 20) + ' 返回档案</button><div class="profile-card">' +
-      '<span class="profile-kicker">WEIGHT JOURNAL</span><h3>全部体重记录</h3>' +
-      '<p class="profile-chart-note">仅供记录，体重明显变化请咨询兽医。</p><ul class="profile-weight-list profile-weight-list--all">' +
-      rows.map(function (row) {
-        return '<li><button type="button" data-action="weight-edit" data-id="' + esc(row.id) + '">' +
-          '<span>' + esc(row.date) + '</span><strong>' + esc(row.weightKg) + ' kg</strong><small>' +
-          esc(row.note || '体重记录') + '</small></button></li>';
-      }).join('') + '</ul></div></div>';
+    return renderPassportWeightHistory(cat, rows);
   }
 
   var medicalTypes = ['疾病就诊', '健康体检', '疫苗接种', '手术', '复诊', '其他'];
@@ -1637,48 +1833,101 @@
     return days < 0 ? '复诊已逾期 ' + (-days) + ' 天' : days === 0 ? '今天复诊' : days + ' 天后复诊';
   }
 
-  function renderMedicalCard(cat, variant) {
+  var recoveryTone = {'治疗中': 'treating', '观察中': 'treating', '已康复': 'done', '不适用': 'none'};
+
+  function renderPassportMedicalCard(cat) {
     var rows = medicalRows(cat);
     var hasRows = rows.length > 0;
-    var pending = rows.filter(function (row) {
-      return row.followUpDate && !row.reminderCompleted;
-    });
+    var pending = rows.filter(function (row) { return row.followUpDate && !row.reminderCompleted; });
     var reminders = pending.filter(function (row) { return row.reminderDays != null && medicalReminder(row); });
     var yearCount = rows.filter(function (row) {
       return String(row.visitDate || '').slice(0, 4) === today().slice(0, 4);
     }).length;
     var treating = rows.filter(function (row) { return row.recoveryStatus === '治疗中'; }).length;
-    var count = function (value, label) {
-      return '<div class="cp-stat"><strong' + (value ? '' : ' class="is-zero"') + '>' + value +
-        '</strong><span>' + label + '</span></div>';
+    var tab = function (value, label, tone) {
+      return '<div class="cp-stat cp-stat--' + tone + (value ? '' : ' is-empty') + '"><strong' +
+        (value ? '' : ' class="is-zero"') + '>' + value + '</strong><span>' + label + '</span></div>';
     };
-    var lastVisit = rows[0];
-    var isVaccination = lastVisit && displayVisitType(lastVisit.visitType) === '疫苗接种';
-    return '<section class="cp-card cp-card--' + variant + ' cp-medical' + (hasRows ? '' : ' cp-medical--empty') +
-      '" aria-label="就医记录">' +
-      (variant === 'fridge' ? '' : '<span class="cp-watermark" aria-hidden="true"><svg viewBox="0 0 24 24">' + PAW_SHAPE + '</svg></span>') +
+    var tabs = '<div class="cp-stats" role="group" aria-label="就医统计">' + tab(yearCount, yearCount ? '本年<br>就诊' : '本年就诊', 'year') +
+      tab(treating, '治疗中', 'treating') + tab(pending.length, '待复诊', 'followup') + '</div>';
+    var last = rows[0];
+    var note = '';
+    if (last) {
+      var status = last.recoveryStatus;
+      note = '<button type="button" class="cp-note" data-action="medical-detail" data-id="' + esc(last.id) +
+        '" title="' + esc(last.title + ' · ' + last.visitDate) + '"><span class="cp-note-tape" aria-hidden="true"></span>' +
+        '<span class="cp-note-fold" aria-hidden="true"></span><span class="cp-note-text"><strong>' + esc(last.title) +
+        '</strong><span class="cp-note-meta"><span><time datetime="' + esc(last.visitDate) + '">' + esc(last.visitDate) +
+        '</time> · 最近就诊</span>' + (status ? '<span class="cp-state cp-state--' + (recoveryTone[status] || 'none') + '">' +
+        esc(status) + '</span>' : '') + '</span></span>' + icon('chevron-right', 14) + '</button>';
+    }
+    return '<section class="cp-card cp-card--passport cp-medical' + (hasRows ? '' : ' cp-medical--empty') +
+      '" aria-label="就医记录">' + paperHoles(6) +
       '<div class="cp-head"><h3>就医记录</h3>' +
       '<button type="button" class="cp-btn" data-action="medical-add"><span aria-hidden="true">+</span> 记就医</button></div>' +
-      '<div class="cp-stats">' + count(yearCount, '本年就诊') + count(treating, '治疗中') +
-        count(pending.length, '待复诊') + '</div>' +
-      (!hasRows ? '<div class="cp-empty"><span>还没有就医记录</span>' +
-        '<button type="button" data-action="medical-add">记录就医</button></div>' : '') +
       reminders.map(function (row) {
         return '<button type="button" class="cp-reminder" data-action="medical-detail" data-id="' +
           esc(row.id) + '">' + esc(medicalReminder(row) + ' · ' + row.title) + '</button>';
-      }).join('') + (hasRows ? '<button type="button" class="cp-recent" data-action="medical-history" ' +
-        'aria-label="查看全部就医记录" title="' + esc(lastVisit.title + ' · ' + lastVisit.visitDate) + '">' +
-        '<span class="cp-recent-text"><span class="cp-recent-title"><strong>' + esc(lastVisit.title) + '</strong>' +
-        (isVaccination ? '<span> · 好勇敢!</span>' : '') + '</span><span class="cp-recent-date"><time datetime="' +
-        esc(lastVisit.visitDate) + '">' + esc(lastVisit.visitDate) + '</time> 最近就诊</span></span>' +
-        (isVaccination ? '<span class="cp-tag cp-tag--done">已接种</span>' : '') +
-        icon('chevron-right', 16) + '</button>' : '') + '</section>';
+      }).join('') +
+      (hasRows ? '<div class="cp-medical-row">' + note + tabs + '</div>' +
+        '<div class="cp-medical-foot"><button type="button" class="cp-link" data-action="medical-history">就医历史 ' +
+        icon('chevron-right', 16) + '</button></div>' :
+        tabs + '<div class="cp-empty"><span>还没有就医记录</span>' +
+        '<button type="button" data-action="medical-add">记录就医</button></div>') + '</section>';
+  }
+
+  function renderMedicalCard(cat, variant) {
+    if (variant === 'passport') return renderPassportMedicalCard(cat);
+    return renderFridgeMedicalCard(cat);
+  }
+
+  function renderFridgeMedicalCard(cat) {
+    var rows = medicalRows(cat);
+    var hasRows = rows.length > 0;
+    var pending = rows.filter(function (row) { return row.followUpDate && !row.reminderCompleted; });
+    var reminders = pending.filter(function (row) { return row.reminderDays != null && medicalReminder(row); });
+    var yearCount = rows.filter(function (row) {
+      return String(row.visitDate || '').slice(0, 4) === today().slice(0, 4);
+    }).length;
+    var treating = rows.filter(function (row) { return row.recoveryStatus === '治疗中'; }).length;
+    var count = function (value, label, tone) {
+      return '<div class="cp-stat cp-stat--' + tone + '"><strong' + (value ? '' : ' class="is-zero"') + '>' + value +
+        '</strong><span>' + label + '</span></div>';
+    };
+    var last = rows[0];
+    var tone = last ? recoveryTone[last.recoveryStatus || '不适用'] || 'none' : '';
+    return '<section class="cp-card cp-card--fridge cp-medical' + (hasRows ? '' : ' cp-medical--empty') + '" aria-label="就医记录">' +
+      fridgeDecor('green') +
+      '<div class="cp-head"><div class="cp-title"><svg width="22" height="17" viewBox="0 0 24 18" aria-hidden="true"><g transform="rotate(-28 12 9)">' +
+      '<rect x="1" y="4" width="22" height="10" rx="5" fill="#F6D2B8" stroke="#E3A98A" stroke-width="1.2"/><rect x="8" y="4" width="8" height="10" fill="#FFF3E6"/></g></svg>' +
+      '<h3>就医记录</h3></div><button type="button" class="cp-btn" data-action="medical-add"><span aria-hidden="true">+</span> 记就医</button></div>' +
+      '<div class="cp-stats">' + count(yearCount, yearCount ? '本年<br>就诊' : '本年就诊', 'year') + count(treating, '治疗中', 'treating') +
+      count(pending.length, '待复诊', 'followup') + '</div>' +
+      (!hasRows ? '<div class="cp-empty"><span>还没有就医记录</span><button type="button" data-action="medical-add">记录就医</button></div>' : '') +
+      reminders.map(function (row) {
+        return '<button type="button" class="cp-reminder" data-action="medical-detail" data-id="' + esc(row.id) + '">' +
+          esc(medicalReminder(row) + ' · ' + row.title) + '</button>';
+      }).join('') +
+      (hasRows ? '<div class="fh-note-wrap"><button type="button" class="cp-recent" data-action="medical-detail" data-id="' + esc(last.id) +
+        '" aria-label="查看最近就诊：' + esc(last.title) + '" title="' + esc(last.title + ' · ' + last.visitDate) + '">' +
+        '<span class="fh-tape fh-tape--yellow fh-tape--note" aria-hidden="true"></span><span class="fh-fold" aria-hidden="true"></span>' +
+        '<span class="fh-note-icon" aria-hidden="true">' + pawSvg('#8FA84A', 19) + '</span>' +
+        '<span class="cp-recent-text"><span class="cp-recent-title"><strong>' + esc(last.title) + '</strong></span>' +
+        '<span class="cp-recent-date"><time datetime="' + esc(last.visitDate) + '">' + esc(last.visitDate) + '</time> 最近就诊' +
+        '<span class="cp-state cp-state--' + tone + '">' + esc(last.recoveryStatus || '不适用') + '</span></span></span>' +
+        icon('chevron-right', 16) + '</button></div>' +
+        '<div class="cp-medical-foot"><button type="button" class="cp-link" data-action="medical-history">就医历史 ' +
+        icon('chevron-right', 16) + '</button></div>' : '') + '</section>';
   }
 
   // Single-line "‹ title" bar shared by the medical history, detail and editor pages.
-  function subpageHeader(title, backAction, backLabel) {
-    return '<div class="subpage-header"><button type="button" class="subpage-back" data-action="' + backAction +
-      '" aria-label="' + esc(backLabel) + '">' + lineIcon('chevron-left', 20) + '</button><h3>' + esc(title) + '</h3></div>';
+  /* 列表子页头部（就医历史 / 体重历史）：返回胶囊 + 吊牌卡，结构与整页表单一致（DESIGN-SYSTEM.md §23） */
+  function subpageHeader(title, backAction, backLabel, subtitle) {
+    return '<div class="subpage-header"><div class="form-page-bar"><button type="button" class="back-pill subpage-back" data-action="' + backAction +
+      '" aria-label="' + esc(backLabel) + '">' + lineIcon('chevron-left', 18) + '<span>' + esc(backLabel) + '</span></button></div>' +
+      '<header class="page-header page-hero-card page-hero-header hang-tag subpage-tag"><div class="page-header__copy page-hero-copy">' +
+      '<h3 class="page-title">' + esc(title) + '</h3>' + (subtitle ? '<p class="daily-support">' + esc(subtitle) + '</p>' : '') + '</div>' +
+      heroCat() + '</header></div>';
   }
 
   function medicalOptions(values, selected, placeholder) {
@@ -1749,7 +1998,7 @@
         var value = String(control.value || '').trim();
         return Boolean(value) && !(name === 'recoveryStatus' && value === '不适用');
       }).length;
-      badge.textContent = filled ? '已填 ' + filled + ' 项' : '可选';
+      badge.textContent = filled ? '已填 ' + filled + ' 项' : '未填写';
     });
   }
 
@@ -1845,16 +2094,24 @@
       month.rows.push(row);
     });
     var insuranceTone = {'审核中': 'pending', '已赔付': 'paid', '部分赔付': 'paid', '未获赔付': 'denied'};
+    var typeTone = {'疾病就诊': 'illness', '手术': 'surgery', '疫苗接种': 'vaccine', '健康体检': 'checkup', '复诊': 'followup'};
+    var pawColors = ['#E8683A', '#EA8F55', '#F2B58C'];
+    var rowIndex = 0;
     function medicalCard(row) {
+      var position = rowIndex++;
       var amount = medicalAmount(row.totalCost);
       var reminder = medicalReminder(row);
       var status = row.insuranceStatus || '不适用';
       var meta = [row.hospital, amount !== null ? (row.currency || '未标明币种') + ' ' + amount : ''].filter(Boolean).join(' · ');
-      return '<li class="medical-timeline-item"><span class="daily-record-timeline" aria-hidden="true">' +
-        Utils.uiIcon('paw-print', 14) + '</span><button type="button" class="medical-record-card" data-action="medical-detail" data-id="' +
-        esc(row.id) + '"><span class="medical-record-copy"><span class="medical-record-top"><strong>' + esc(row.title) +
+      var visitType = displayVisitType(row.visitType);
+      return '<li class="medical-timeline-item">' + pawDot(pawColors[Math.min(position, 2)]) +
+        '<button type="button" class="medical-record-card' + (position === 0 ? ' medical-record-card--note' : '') +
+        '" data-action="medical-detail" data-id="' +
+        esc(row.id) + '">' + (position === 0 ? '<span class="medical-note-tape" aria-hidden="true"></span>' : '') +
+        '<span class="medical-record-copy"><span class="medical-record-top"><strong>' + esc(row.title) +
         '</strong><time datetime="' + esc(row.visitDate) + '">' + esc(String(row.visitDate || '').slice(5)) + '</time></span>' +
-        '<span class="medical-record-pills">' + (row.visitType ? '<span class="medical-type-pill">' + esc(displayVisitType(row.visitType)) + '</span>' : '') +
+        '<span class="medical-record-pills">' + (row.visitType ? '<span class="medical-type-pill medical-type-pill--' +
+          (typeTone[visitType] || 'other') + '">' + esc(visitType) + '</span>' : '') +
         (status === '不适用' ? '' : '<span class="medical-status-pill medical-status-pill--' + (insuranceTone[status] || 'none') + '">' + esc(status) + '</span>') +
         (reminder ? '<span class="medical-status-pill medical-status-pill--reminder">' + esc(reminder) + '</span>' : '') + '</span>' +
         (meta ? '<span class="medical-record-meta">' + esc(meta) + '</span>' : '') + '</span>' +
@@ -1865,7 +2122,8 @@
       return match ? match[1] + '年' + Number(match[2]) + '月' : '日期未知';
     }
     return '<div class="profile-subpage medical-page medical-history">' +
-      subpageHeader('就医历史', 'medical-home', '返回档案') +
+      subpageHeader('就医历史', 'medical-home', '返回档案',
+        (cat.name || '猫咪') + ' · ' + (rows.length ? '共 ' + rows.length + ' 条就医记录' : '还没有就医记录')) +
       '<div class="medical-search-row"><input class="ios-input" type="search" aria-label="搜索就医记录" data-medical-filter="keyword" value="' +
       esc(medicalFilter.keyword) + '" placeholder="搜索标题、医院、诊断等">' +
       '<button type="button" class="medical-filter-button" data-action="medical-filter-toggle" aria-expanded="' + medicalFiltersOpen +
@@ -1887,11 +2145,11 @@
       '<div class="medical-stat medical-stat--total"><span>总费用</span>' + statValues('total') + '</div>' +
       '<div class="medical-stat medical-stat--self"><span>已确认自付</span>' + statValues('self') + '</div></div>' +
       (notes.length ? '<p class="medical-stat-note">' + lineIcon('info', 14) + '<span>' + esc(notes.join('；')) + '</span></p>' : '') +
-      '</section>' + months.map(function (month, index) {
+      '</section><div class="medical-paper">' + paperHoles(10) + months.map(function (month, index) {
         return '<section class="medical-month"><div class="medical-month-head"><p><strong>' + esc(monthTitle(month.key)) +
           '</strong> · ' + (isFiltered ? '筛选结果 ' : '共 ') + month.rows.length + ' 条</p>' + (index === 0 ? addButton() : '') + '</div>' +
           '<ol class="medical-timeline">' + month.rows.map(medicalCard).join('') + '</ol></section>';
-      }).join('') : '<div class="medical-history-empty">' + lineIcon('cat', 44) + '<p>' +
+      }).join('') + '</div>' : '<div class="medical-history-empty">' + lineIcon('cat', 44) + '<p>' +
       (rows.length ? '没有符合条件的就医记录。' : '还没有就医记录') + '</p>' + addButton() + '</div>') + '</div>';
   }
 
@@ -1904,8 +2162,8 @@
       control = '<select class="ios-input"' + attrs + '>' +
         (options.optionsHtml || medicalOptions(options.values, value, options.placeholder)) + '</select>';
     }
-    else if (options.textarea) control = '<textarea class="ios-input"' + attrs + ' rows="' + (options.singleLine ? '1' : '2') + '">' + esc(value) + '</textarea>';
-    else control = '<input class="ios-input"' + attrs + ' type="' + (options.type || 'text') + '"' +
+    else if (options.textarea) control = '<textarea class="ios-input"' + attrs + (options.hint ? ' placeholder="' + esc(options.hint) + '"' : '') + ' rows="' + (options.singleLine ? '1' : '2') + '">' + esc(value) + '</textarea>';
+    else control = '<input class="ios-input"' + attrs + (options.hint ? ' placeholder="' + esc(options.hint) + '"' : '') + ' type="' + (options.type || 'text') + '"' +
       (options.type === 'number' ? ' min="0" step="any"' : '') +
       (options.list ? ' list="' + options.list + '"' : '') + ' value="' + esc(value) + '">';
     return '<label class="profile-field medical-field"><span>' + esc(label) +
@@ -1943,17 +2201,17 @@
   }
 
   function medicalAttachmentEditor() {
-    return '<details class="medical-group profile-editor-disclosure compact-card">' +
-      '<summary><span class="medical-group-title">' + lineIcon('camera', 18) +
-      '<span>就医照片</span></span><span class="medical-group-end medical-attachment-summary">' +
-      '<span class="medical-group-count" data-medical-photo-count>可选</span><span class="profile-editor-summary-arrow">' +
+    return '<details class="medical-group profile-editor-disclosure compact-card fm-card">' +
+      '<summary><span class="medical-group-title"><span class="fm-gic">' + lineIcon('camera', 17) + '</span>' +
+      '<span class="disclosure-copy"><span>照片与单据</span><small class="disclosure-hint">病历、发票、检查报告</small></span></span><span class="medical-group-end medical-attachment-summary">' +
+      '<span class="medical-group-count disclosure-pill" data-medical-photo-count>未填写</span><span class="profile-editor-summary-arrow">' +
       icon('chevron-right', 18) + '</span></span></summary><div class="profile-editor-disclosure-content">' +
       '<div class="medical-attachment-grid"><div class="medical-attachment-grid-list" data-medical-attachment-list></div>' +
-      '<label class="medical-attachment-picker">' + lineIcon('plus', 22) + '<span>添加照片</span>' +
+      '<label class="medical-attachment-picker">' + lineIcon('plus', 22) + '<span>添加图片</span>' +
       '<input type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif" ' +
       'data-medical-file="photo" aria-label="添加就医照片"></label></div>' +
-      '<label class="medical-attachment-original"><input type="checkbox" data-medical-original> 保留原图 <span>（可能含位置信息）</span></label>' +
-      '<p class="medical-attachment-hint">默认压缩 · 上限 100 MB</p>' +
+      '<div class="fm-orig-row"><label class="medical-attachment-original"><input type="checkbox" data-medical-original> 保留原图 <span>（含位置信息）</span></label>' +
+      '<p class="medical-attachment-hint">默认压缩 · 上限 100 MB</p></div>' +
       '<p class="medical-note" data-medical-attachment-progress role="status"></p>' +
       '</div></details>';
   }
@@ -1969,7 +2227,7 @@
     list.innerHTML = '';
     if (editable) {
       var photoCount = groups.filter(function (entry) { return entry.kind === 'photo'; }).length;
-      root.querySelector('[data-medical-photo-count]').textContent = photoCount ? photoCount + ' / 20' : '可选';
+      root.querySelector('[data-medical-photo-count]').textContent = photoCount ? '已填 ' + photoCount + ' 项' : '未填写';
     }
     if (!ids.length) return;
     Promise.resolve().then(function () {
@@ -2175,11 +2433,14 @@
     var currency = row.currency || (MP.state.settings || {}).defaultCurrency || 'JPY';
     if (!['JPY', 'CNY'].includes(currency)) currency = 'JPY';
     var hospitals = Array.from(new Set(medicalRows(cat).map(function (item) { return item.hospital; }).filter(Boolean)));
-    var group = function (title, body, iconName, countFields) {
-      return '<details class="medical-group profile-editor-disclosure compact-card"' + (countFields ? '' : ' open') + '>' +
-        '<summary><span class="medical-group-title">' + lineIcon(iconName, 18) + '<span>' + esc(title) +
-        '</span></span><span class="medical-group-end">' +
-        (countFields ? '<span class="medical-group-count" data-medical-count="' + countFields + '">可选</span>' : '') +
+    var groupIndex = 0;
+    var group = function (title, body, iconName, countFields, tone, hint) {
+      var first = groupIndex++ === 0;
+      return '<details class="medical-group profile-editor-disclosure compact-card fm-card"' + (first ? ' open' : '') + '>' +
+        (first ? '<span class="fm-tape fm-tape--' + (tone || 'yellow') + '" aria-hidden="true"></span>' : '') +
+        '<summary><span class="medical-group-title"><span class="fm-gic">' + lineIcon(iconName, 17) + '</span><span class="disclosure-copy"><span>' + esc(title) +
+        '</span>' + (hint ? '<small class="disclosure-hint">' + esc(hint) + '</small>' : '') + '</span></span><span class="medical-group-end">' +
+        (countFields ? '<span class="medical-group-count disclosure-pill" data-medical-count="' + countFields + '">未填写</span>' : '') +
         '<span class="profile-editor-summary-arrow">' + icon('chevron-right', 18) + '</span></span></summary>' +
         '<div class="profile-editor-disclosure-content">' + body + '</div></details>';
     };
@@ -2191,18 +2452,19 @@
       return '<button type="button" class="medical-capsule" data-action="medical-reveal" data-field="' + name + '"' +
         (row[name] ? ' hidden' : '') + '>＋ ' + label + '</button>';
     };
-    return '<div class="profile-subpage medical-page medical-editor compact-editor">' +
-      subpageHeader(row.id ? '编辑就医' : '记就医', row.id ? 'medical-back-detail' : 'medical-back-history', '返回') +
-      '<form id="medicalForm" class="compact-form">' +
-      group('就诊信息', '<div class="medical-grid">' +
+    return '<div class="profile-subpage medical-page medical-editor compact-editor fm-page">' +
+      formBackRow(row.id ? 'medical-back-detail' : 'medical-back-history', '返回档案') +
+      formTitle('MEDICAL RECORD', row.id ? '编辑就医' : '记录就医') +
+      '<form id="medicalForm" class="compact-form fm-form">' +
+      group('基本信息', '<div class="medical-grid">' +
         medicalField('visitDate', '就诊日期', row.visitDate || today(), {type: 'date', required: true}) +
         medicalField('visitType', '就诊类型', row.visitType || '', {optionsHtml: visitTypeOptions(row.visitType || ''), required: true}) +
         '</div>' +
-        medicalField('title', '标题', row.title, {required: true}) +
-        medicalField('hospital', '医院', row.hospital, {list: 'medicalHospitals'}) +
+        medicalField('hospital', '就诊医院', row.hospital, {list: 'medicalHospitals', hint: '医院名称'}) +
         '<datalist id="medicalHospitals">' + hospitals.map(function (name) { return '<option value="' + esc(name) + '">'; }).join('') +
-        '</datalist>' + medicalField('reason', '就诊原因', row.reason, {textarea: true, singleLine: true}) +
-        (cat.allergies ? '<p class="medical-note">档案过敏与慢性病：' + esc(cat.allergies) + '</p>' : ''), 'file') +
+        '</datalist>' + medicalField('title', '就诊原因', row.title, {required: true, hint: '例如：脚趾发红'}) +
+        medicalField('reason', '详细说明', row.reason, {textarea: true, singleLine: true}) +
+        (cat.allergies ? '<p class="medical-note">档案过敏与慢性病：' + esc(cat.allergies) + '</p>' : ''), 'file', null, 'apricot') +
       group('检查与治疗', medicalField('diagnosis', '诊断', row.diagnosis, {textarea: true}) +
         medicalField('treatment', '治疗', row.treatment, {textarea: true}) +
         '<div class="medical-grid">' +
@@ -2211,20 +2473,20 @@
         optional('examItems', '检查项目') + optional('examResults', '检查结果') + optional('advice', '医嘱') +
         '<div class="medical-capsules">' + capsule('examItems', '检查项目') +
         capsule('examResults', '检查结果') + capsule('advice', '医嘱') + '</div>', 'heart',
-        'diagnosis,treatment,weightKg,prescriptions,examItems,examResults,advice') +
+        'diagnosis,treatment,weightKg,prescriptions,examItems,examResults,advice', 'green', '诊断 · 治疗 · 体重 · 处方 · 检查项目') +
       group('费用与理赔', '<div class="medical-grid">' +
         medicalField('currency', '币种', currency, {values: ['JPY', 'CNY']}) +
         medicalField('totalCost', '总费用', row.totalCost, {type: 'number'}) + '</div>' +
         '<div id="medicalExpenses">' + (row.expenses || []).map(medicalExpense).join('') + '</div>' +
         '<p id="medicalExpenseWarning" class="medical-expense-warning" role="status" hidden>费用明细合计与总费用不一致，可核对后继续保存。</p>' +
-        '<div><button type="button" class="medical-capsule" data-action="medical-expense-add">＋ 添加费用项目</button></div>' +
+        '<div><button type="button" class="ios-btn ios-btn-tint ios-btn-s" data-action="medical-expense-add">＋ 添加费用项目</button></div>' +
         '<p class="medical-claim-title">' + (insured ? '保险理赔' : '保险理赔（不适用时可不填）') + '</p><div class="medical-grid">' +
         medicalField('insuranceStatus', '理赔状态', row.insuranceStatus || (insured ? '未申请' : '不适用'), {values: insuranceStatuses}) +
         medicalField('claimDate', '申请日期', row.claimDate, {type: 'date'}) + '</div>' +
         '<p id="medicalClaimDateWarning" class="medical-field-warning" role="status" hidden>理赔申请日期早于就诊日期，请核对（仍可保存）。</p>' +
         '<div class="medical-grid">' +
-        medicalField('paidAmount', '赔付金额', row.paidAmount, {type: 'number'}) +
-        medicalField('claimNumber', '理赔编号', row.claimNumber) + '</div>', 'coin') +
+        medicalField('paidAmount', '赔付金额', row.paidAmount, {type: 'number', hint: '0.00'}) +
+        medicalField('claimNumber', '理赔编号', row.claimNumber, {hint: '选填'}) + '</div>', 'coin', 'totalCost,claimDate,paidAmount,claimNumber', 'blue', '总费用 · 费用明细 · 保险理赔') +
       medicalAttachmentEditor() +
       group('复诊与康复', '<div class="medical-grid">' +
         medicalField('recoveryStatus', '康复状态', row.recoveryStatus || '不适用', {values: recoveryStatuses}) +
@@ -2237,11 +2499,10 @@
         '<label class="medical-checkbox"><input type="checkbox" name="reminderCompleted"' +
         (row.reminderCompleted ? ' checked' : '') + '> 已完成复诊</label></div>' +
         '<p class="medical-reminder-note">应用内提醒仅在 App 内显示，不发送系统通知。</p>' +
-        medicalField('notes', '备注', row.notes, {textarea: true}), 'calendar',
-        'recoveryStatus,followUpDate,reminderDays,reminderCompleted,notes') +
-      '<div class="medical-save-bar compact-footer"><button type="button" class="ios-btn ios-btn-secondary" data-action="' +
-      (row.id ? 'medical-back-detail' : 'medical-back-history') + '">取消</button>' +
-      '<button type="submit" class="ios-btn ios-btn-primary medical-save">保存就医记录</button></div></form></div>';
+        medicalField('notes', '备注', row.notes, {textarea: true, hint: '例如：恢复情况、医生建议'}), 'calendar',
+        'recoveryStatus,followUpDate,reminderDays,reminderCompleted,notes', 'lilac', '康复状态 · 复诊日期 · 提醒') +
+      '<div class="medical-save-bar compact-footer fm-bar">' +
+      '<button type="submit" class="ios-btn ios-btn-primary medical-save">保存就医</button></div></form></div>';
   }
 
   function renderMedicalDetail(cat) {
@@ -2251,50 +2512,72 @@
     var percent = medicalAmount(row.insurancePercentSnapshot);
     var estimate = total !== null && percent !== null && percent <= 100
       ? (row.currency || '未标明币种') + ' ' + Number((total * percent / 100).toFixed(2)) + '（实际以保险审核为准）' : '';
-    var fields = [['医院', row.hospital], ['就诊原因', row.reason],
-      ['检查项目', row.examItems], ['检查结果', row.examResults], ['诊断', row.diagnosis], ['治疗', row.treatment],
-      ['处方', row.prescriptions], ['体重', row.weightKg == null ? '' : row.weightKg + ' kg'], ['医嘱', row.advice],
-      ['总费用', row.totalCost == null ? '' : row.currency + ' ' + row.totalCost],
-      ['费用明细', (row.expenses || []).map(function (item) { return item.name + ' ' + (item.amount == null ? '' : item.amount); }).join('；')],
-      ['申请日期', row.claimDate], ['赔付金额', row.paidAmount == null ? '' : row.currency + ' ' + row.paidAmount],
-      ['理赔编号', row.claimNumber], ['保险比例快照', row.insurancePercentSnapshot == null ? '' : row.insurancePercentSnapshot + '%'],
-      ['预计赔付', estimate],
-      ['费用提示', medicalMismatch(row.totalCost, row.expenses || []) ? '费用明细合计与总费用不一致。' : ''],
-      ['复诊日期', row.followUpDate],
-      ['复诊提醒', row.followUpDate ? (row.reminderCompleted ? '已完成' :
-        row.reminderDays == null ? '不提醒' : row.reminderDays === 0 ? '当天提醒' : '提前 ' + row.reminderDays + ' 天提醒') : ''],
-      ['复诊状态', medicalReminder(row)], ['备注', row.notes]].filter(function (item) {
-      return item[1] != null && String(item[1]).trim();
-    });
+    var feeText = row.totalCost == null ? '' : row.currency + ' ' + row.totalCost;
+    var present = function (item) { return item[1] != null && String(item[1]).trim(); };
     // Vaccinations rarely need a recovery or claim status; both stay editable in the editor.
     var hideStatuses = displayVisitType(row.visitType) === '疫苗接种' &&
       (row.recoveryStatus || '不适用') === '不适用' && (row.insuranceStatus || '不适用') === '不适用';
-    var statusSelect = function (field, label, values) {
-      var value = row[field] || '不适用';
-      return '<label class="medical-status-field"><span>' + label + '</span><span class="medical-select">' +
-        '<select class="' + (value === '不适用' ? 'is-unset' : '') + '" data-medical-status="' + field + '" data-id="' +
-        esc(row.id) + '">' + medicalOptions(values, value) + '</select>' + lineIcon('chevron-down', 16) + '</span></label>';
+    var statusTone = {'审核中': 'pending', '治疗中': 'pending', '观察中': 'pending', '已赔付': 'done', '部分赔付': 'done', '已康复': 'done',
+      '未获赔付': 'denied'};
+    var statusTag = function (value) {
+      return {html: '<span class="medical-status-tag medical-status-tag--' + (statusTone[value] || 'none') + '">' + esc(value) + '</span>'};
     };
-    return '<div class="profile-subpage medical-page medical-detail-page">' +
-      subpageHeader('就医详情', 'medical-back-history', '返回就医历史') +
-      '<section class="medical-detail-card"><header class="medical-detail-head"><h4>' + esc(row.title) + '</h4>' +
+    var recovery = row.recoveryStatus || '不适用';
+    var insurance = row.insuranceStatus || '不适用';
+    var groups = [
+      ['基本信息', 'file', 'apricot', [['详细说明', row.reason]].filter(present)],
+      ['检查与治疗', 'heart', 'green', [['检查项目', row.examItems], ['检查结果', row.examResults], ['诊断', row.diagnosis],
+        ['治疗', row.treatment], ['处方', row.prescriptions], ['体重', row.weightKg == null ? '' : row.weightKg + ' kg'],
+        ['医嘱', row.advice]].filter(present)],
+      ['费用与理赔', 'coin', 'blue', [['总费用', feeText],
+        ['费用明细', (row.expenses || []).map(function (item) { return item.name + ' ' + (item.amount == null ? '' : item.amount); }).join('；')],
+        ['理赔状态', hideStatuses ? '' : statusTag(insurance)],
+        ['申请日期', row.claimDate], ['赔付金额', row.paidAmount == null ? '' : row.currency + ' ' + row.paidAmount],
+        ['理赔编号', row.claimNumber], ['保险比例快照', row.insurancePercentSnapshot == null ? '' : row.insurancePercentSnapshot + '%'],
+        ['预计赔付', estimate],
+        ['费用提示', medicalMismatch(row.totalCost, row.expenses || []) ? '费用明细合计与总费用不一致。' : '']].filter(function (item) {
+        return item[1] && (item[1].html || present(item));
+      })]
+    ];
+    var followUp = [['康复状态', hideStatuses ? '' : statusTag(recovery)], ['复诊日期', row.followUpDate],
+      ['复诊提醒', row.followUpDate ? (row.reminderCompleted ? '已完成' :
+        row.reminderDays == null ? '不提醒' : row.reminderDays === 0 ? '当天提醒' : '提前 ' + row.reminderDays + ' 天提醒') : ''],
+      ['复诊状态', medicalReminder(row)], ['备注', row.notes]].filter(function (item) {
+      return item[1] && (item[1].html || present(item));
+    });
+    var taped = false;
+    var card = function (title, iconName, tone, rows, extra) {
+      var tape = taped ? '' : '<span class="fm-tape fm-tape--' + tone + '" aria-hidden="true"></span>';
+      taped = true;
+      return '<section class="medical-detail-group fm-card">' + tape +
+        '<h4 class="medical-group-title"><span class="fm-gic">' + lineIcon(iconName, 17) + '</span><span>' + esc(title) + '</span></h4>' +
+        (rows && rows.length ? '<dl class="medical-details">' + rows.map(function (item) {
+          return '<div class="profile-detail-row"><dt>' + esc(item[0]) + '</dt><dd>' +
+            (item[1].html ? item[1].html : esc(item[1])) + '</dd></div>';
+        }).join('') + '</dl>' : '') + (extra || '') + '</section>';
+    };
+    var hasPhotos = Array.isArray(row.attachmentIds) && row.attachmentIds.length;
+    var photoBody = '<section class="medical-photos" aria-label="照片与单据"><div class="medical-photo-grid" data-medical-attachment-list></div>' +
+      (hasPhotos ? '<p class="medical-note" data-medical-attachment-status>正在核验附件状态…</p>'
+        : '<p class="medical-photo-empty">暂无照片，点击「编辑」添加</p>') + '</section>';
+    return '<div class="profile-subpage medical-page medical-detail-page fm-page">' +
+      formBackRow('medical-back-history', '返回档案') + formTitle('MEDICAL RECORD', row.title || '就医详情', '就医详情' + (row.visitDate ? ' · ' + row.visitDate : '')) +
+      '<div class="medical-detail-stack">' +
+      '<section class="medical-detail-card medical-detail-summary fm-card">' +
+      '<header class="medical-detail-head"><h4>' + esc(row.hospital || '就诊医院未填写') + '</h4>' +
       '<div class="medical-detail-meta">' + (row.visitType ? '<span class="medical-type-pill">' + esc(displayVisitType(row.visitType)) + '</span>' : '') +
       (row.visitDate ? '<span class="medical-detail-date">' + lineIcon('calendar', 16) + '<time datetime="' + esc(row.visitDate) +
-        '">' + esc(row.visitDate) + '</time></span>' : '') + '</div></header>' +
-      (fields.length ? '<dl class="medical-details">' + fields.map(function (item) {
-        return '<div class="profile-detail-row"><dt>' + esc(item[0]) + '</dt><dd>' + esc(item[1]) + '</dd></div>';
-      }).join('') + '</dl>' : '') +
-      (hideStatuses ? '' : '<div class="medical-status-grid">' + statusSelect('recoveryStatus', '康复状态', recoveryStatuses) +
-      statusSelect('insuranceStatus', '理赔状态', insuranceStatuses) + '</div>') +
-      (row.followUpDate && !row.reminderCompleted ? '<button type="button" class="ios-btn-text medical-complete-btn" data-action="medical-complete" data-id="' +
-        esc(row.id) + '">标记复诊完成</button>' : '') +
-      '<section class="medical-photos" aria-labelledby="medicalPhotosTitle"><h5 id="medicalPhotosTitle">' + lineIcon('camera', 20) +
-      '<span>就医照片</span></h5><div class="medical-photo-grid" data-medical-attachment-list></div>' +
-      (Array.isArray(row.attachmentIds) && row.attachmentIds.length
-        ? '<p class="medical-note" data-medical-attachment-status>正在核验附件状态…</p>'
-        : '<p class="medical-photo-empty">暂无照片，点击「编辑」添加。</p>') + '</section>' +
-      '<div class="medical-detail-actions"><button type="button" class="medical-detail-edit" data-action="medical-edit">编辑</button>' +
-      '<button type="button" class="medical-detail-delete" data-action="medical-delete">删除</button></div></section></div>';
+        '">' + esc(row.visitDate) + '</time></span>' : '') + '</div></header></section>' +
+      groups.filter(function (g) { return g[3].length; }).map(function (g) { return card(g[0], g[1], g[2], g[3]); }).join('') +
+      card('照片与单据', 'camera', 'yellow', null, photoBody) +
+      (followUp.length || (row.followUpDate && !row.reminderCompleted)
+        ? card('复诊与康复', 'calendar', 'lilac', followUp, row.followUpDate && !row.reminderCompleted
+          ? '<button type="button" class="ios-btn-text medical-complete-btn" data-action="medical-complete" data-id="' + esc(row.id) + '">标记复诊完成</button>' : '')
+        : '') + '</div>' +
+      '<div class="profile-danger-zone"><button type="button" class="profile-delete-link medical-detail-delete" data-action="medical-delete">' +
+      icon('trash-2', 17) + '<span>删除这条就医记录</span></button></div>' +
+      '<div class="medical-detail-actions fm-bar">' +
+      '<button type="button" class="ios-btn ios-btn-primary medical-detail-edit" data-action="medical-edit">编辑</button></div></div>';
   }
 
   function medicalApi(method) {
@@ -2337,7 +2620,7 @@
     else MP.Medical.changeStatus(id, patch, callback);
   }
 
-  function handleMedicalAction(action, button, root) {
+  function handleMedicalAction(action, button, root, skipGuard) {
     var cat = currentCat();
     if (!cat || medicalBusy) return;
     if (mode === 'medical-edit' && (action === 'medical-back-history' || action === 'medical-back-detail')) {
@@ -2345,8 +2628,10 @@
       var form = root.querySelector('#medicalForm');
       var attachmentsChanged = medicalAttachmentDraft &&
         JSON.stringify(medicalAttachmentDraft.attachmentIds) !== JSON.stringify(medicalAttachmentDraft.initialIds);
-      if (form && (attachmentsChanged || medicalInitialSnapshot !== JSON.stringify(Array.from(new FormData(form).entries()))) &&
-          !global.confirm('有未保存的就医记录，确定放弃修改吗？')) return;
+      if (!skipGuard && form && (attachmentsChanged || medicalInitialSnapshot !== JSON.stringify(Array.from(new FormData(form).entries())))) {
+        confirmDiscard('有未保存的就医记录，放弃后无法找回。', function () { handleMedicalAction(action, button, root, true); });
+        return;
+      }
       discardMedicalAttachmentDraft();
     }
     if (action === 'medical-photo-view') {
@@ -2515,12 +2800,15 @@
       return;
     }
     if (mode === 'edit') {
-      root.innerHTML = cat ? renderHome(cat) + renderEditor(cat) : renderEditor(cat);
+      root.innerHTML = renderEditor(cat);
       var profileForm = root.querySelector('#catProfileForm');
       syncProfileNameControls(profileForm);
       syncEditorDisclosureSummaries(profileForm);
     }
-    else if (mode === 'weight') root.innerHTML = renderWeightEditor(cat);
+    else if (mode === 'weight') {
+      root.innerHTML = renderHome(cat) + renderWeightEditor(cat);
+      weightInitialSnapshot = JSON.stringify(Array.from(new FormData(root.querySelector('#weightRecordForm')).entries()));
+    }
     else if (mode === 'history') root.innerHTML = renderHistory(cat);
     else if (mode === 'medical-history') root.innerHTML = renderMedicalHistory(cat);
     else if (mode === 'medical-detail') root.innerHTML = renderMedicalDetail(cat);
@@ -2555,9 +2843,53 @@
     }
     var passportBook = root.querySelector('.growth-passport-book');
     if (passportBook) syncPassportDimensions(passportBook);
+    mountProfileFormShell(root);
+  }
+
+  /* 整页表单：悬浮返回按钮（吊牌卡滚出后淡入）、页面路由（pushState / 系统返回 / 恢复滚动）、弹窗滚动分隔线；复用 modal.js 的共通实现（DESIGN-SYSTEM.md §22） */
+  var profileFloatObserver = null;
+  var PAGE_MODES = ['edit', 'medical-edit', 'medical-detail'];
+  var popStay = null;
+  function mountProfileFormShell(root) {
+    if (profileFloatObserver) { profileFloatObserver.disconnect(); profileFloatObserver = null; }
+    if (!MP.UI || typeof MP.UI.mountFormFloatBack !== 'function') return;
+    var weightSheet = root.querySelector('.weight-sheet');
+    if (weightSheet) MP.UI.bindScrollDivider(weightSheet, weightSheet.querySelector('.profile-editor-title-row'));
+    if (PAGE_MODES.indexOf(mode) < 0) { MP.UI.leavePage(); return; }
+    var tag = root.querySelector('.form-hang-tag');
+    var back = root.querySelector('.form-page-bar [data-action]');
+    if (!tag || !back) return;
+    MP.UI.enterPage('profile', function (ctl) {
+      popStay = ctl.stay;
+      var current = root.querySelector('.form-page-bar [data-action]');
+      if (current) current.click();
+      popStay = null;
+    });
+    var float = document.createElement('button');
+    float.type = 'button';
+    float.className = 'form-float-back';
+    float.setAttribute('aria-label', back.getAttribute('aria-label') || '返回');
+    float.setAttribute('aria-hidden', 'true');
+    float.tabIndex = -1;
+    float.innerHTML = lineIcon('chevron-left', 20);
+    root.appendChild(float);
+    profileFloatObserver = MP.UI.mountFormFloatBack({
+      button: float, tag: tag,
+      onBack: function () { var current = root.querySelector('.form-page-bar [data-action]'); if (current) current.click(); }
+    });
+  }
+
+  function discardStagedInsurance() {
+    insuranceStaged.forEach(function (entry) {
+      MP.Storage.attachments.discardStage(entry.id);
+      if (entry.url) URL.revokeObjectURL(entry.url);
+    });
+    insuranceStaged = [];
   }
 
   function discardStagedPhoto() {
+    editorSession++;
+    discardStagedInsurance();
     if (stagedPhotoId) MP.Storage.attachments.discardStage(stagedPhotoId);
     stagedPhotoId = '';
     photoSelectionPending = false;
@@ -2594,7 +2926,7 @@
       var nameInput = document.querySelector('#catProfileForm [name="name"]');
       if (nameInput) nameInput.focus({preventScroll: true});
     } else {
-      var editorName = document.querySelector('.profile-edit-sheet [name="name"]');
+      var editorName = document.querySelector('#catProfileForm [name="name"]');
       if (editorName) editorName.focus({preventScroll: true});
     }
   }
@@ -2625,6 +2957,13 @@
       photoAttachmentId = stagedPhotoId;
       if (!attachmentIds.includes(stagedPhotoId)) attachmentIds.push(stagedPhotoId);
     }
+    var insuranceIds = (Array.isArray(editorDraft.insuranceAttachmentIds) ? editorDraft.insuranceAttachmentIds : []).filter(function (id) {
+      return !removedPhotoIds.includes(id);
+    });
+    insuranceStaged.forEach(function (entry) {
+      insuranceIds.push(entry.id);
+      if (!attachmentIds.includes(entry.id)) attachmentIds.push(entry.id);
+    });
     attachmentIds = attachmentIds.filter(function (id) { return !removedPhotoIds.includes(id); });
     var profile = {
       id: editingCatId || undefined,
@@ -2642,14 +2981,19 @@
       insuranceCompany: values.get('insuranceCompany'),
       insurancePercent: values.get('insurancePercent'),
       insuranceContractNumber: values.get('insuranceContractNumber'),
+      insuranceProduct: values.get('insuranceProduct'),
+      insuranceStartDate: values.get('insuranceStartDate'),
+      insuranceEndDate: values.get('insuranceEndDate'),
       notes: values.get('notes'),
       photoAttachmentId: photoAttachmentId,
+      insuranceAttachmentIds: insuranceIds,
       attachmentIds: attachmentIds
     };
     Core.saveProfile(profile, function (ok, error, saved) {
       if (!ok) {
         var mediaDraft = {
           photoAttachmentId: editorDraft.photoAttachmentId || '',
+          insuranceAttachmentIds: (editorDraft.insuranceAttachmentIds || []).slice(),
           attachmentIds: (editorDraft.attachmentIds || []).slice()
         };
         editorDraft = Object.assign({}, editorDraft, profile, mediaDraft);
@@ -2724,11 +3068,17 @@
       menu.hidden = true;
       if (trigger) trigger.setAttribute('aria-expanded', 'false');
     }
+    if (MP.UI && typeof MP.UI.bindSheetSwipeClose === 'function') {
+      MP.UI.bindSheetSwipeClose(root, function () {
+        var sheetClose = root.querySelector('.weight-sheet .profile-editor-close');
+        if (sheetClose) sheetClose.click();
+      });
+    }
     root.addEventListener('click', function (event) {
       if (passportTurnState) return;
-      if (event.target.matches('.profile-edit-backdrop')) {
-        var editorCancel = root.querySelector('.profile-edit-sheet [data-action="profile-back"]');
-        if (editorCancel) editorCancel.click();
+      if (event.target.matches('.weight-sheet-backdrop, .profile-edit-backdrop')) {
+        var sheetClose = root.querySelector('.weight-sheet .profile-editor-close');
+        if (sheetClose) sheetClose.click();
         return;
       }
       var button = event.target.closest('[data-action]');
@@ -2759,6 +3109,25 @@
       }
       else if (action === 'profile-create') openEditor(null);
       else if (action === 'profile-edit') openEditor(currentCat());
+      else if (action === 'insurance-photo-select') {
+        var insuranceInput = root.querySelector('#insurancePhotoInput');
+        if (insuranceInput) insuranceInput.click();
+      }
+      else if (action === 'insurance-photo-remove' && editorDraft) {
+        syncEditorDraft(root.querySelector('#catProfileForm'));
+        var removeId = button.dataset.id;
+        if (button.dataset.staged === 'true') {
+          insuranceStaged = insuranceStaged.filter(function (entry) {
+            if (entry.id !== removeId) return true;
+            MP.Storage.attachments.discardStage(entry.id);
+            if (entry.url) URL.revokeObjectURL(entry.url);
+            return false;
+          });
+        } else if (!removedPhotoIds.includes(removeId)) {
+          removedPhotoIds.push(removeId);
+        }
+        UI.render();
+      }
       else if (action === 'profile-photo-select') {
         var photoInput = root.querySelector('#catPhotoInput');
         if (photoInput) photoInput.click();
@@ -2783,19 +3152,25 @@
         UI.render();
       }
       else if (action === 'profile-back') {
-        if (mode === 'edit') {
-          if (editorHasUnsavedChanges() &&
-              !global.confirm('放弃修改？未保存的内容将丢失。')) return;
-          discardStagedPhoto();
-          editorInitialSnapshot = null;
-          editorInitialPhotoId = '';
+        var leaveEditor = function () {
+          if (mode === 'edit') {
+            discardStagedPhoto();
+            editorInitialSnapshot = null;
+            editorInitialPhotoId = '';
+          }
+          removedPhotoIds = [];
+          editorDraft = null;
+          themeMenuOpen = false;
+          themeChoicesOpen = false;
+          mode = 'home';
+          UI.render();
+        };
+        var weightForm = mode === 'weight' && root.querySelector('#weightRecordForm');
+        if (weightForm && JSON.stringify(Array.from(new FormData(weightForm).entries())) !== weightInitialSnapshot) {
+          confirmDiscard('已填写的内容还没有保存，放弃后无法找回。', leaveEditor);
         }
-        removedPhotoIds = [];
-        editorDraft = null;
-        themeMenuOpen = false;
-        themeChoicesOpen = false;
-        mode = 'home';
-        UI.render();
+        else if (mode === 'edit' && editorHasUnsavedChanges()) confirmDiscard('已填写的内容还没有保存，放弃后无法找回。', leaveEditor);
+        else leaveEditor();
       } else if (action === 'profile-theme') changeTheme(button.dataset.theme);
       else if (action === 'profile-range-option') {
         range = button.dataset.range;
@@ -2850,11 +3225,12 @@
     });
     root.addEventListener('keydown', function (event) {
       if (event.key === 'Escape') {
-        var editSheet = root.querySelector('.profile-edit-sheet');
-        if (editSheet) {
+        var photoMenu = root.querySelector('#profilePhotoOptions');
+        var editPage = root.querySelector('#catProfileForm, #medicalForm, #weightRecordForm');
+        var editorCancel = editPage && !(photoMenu && !photoMenu.hidden) && root.querySelector('.form-page-bar [data-action], .weight-sheet .profile-editor-close');
+        if (editorCancel) {
           event.preventDefault();
-          var editorCancel = editSheet.querySelector('[data-action="profile-back"]');
-          if (editorCancel) editorCancel.click();
+          editorCancel.click();
           return;
         }
         if (themeMenuOpen) {
@@ -2956,9 +3332,8 @@
         if (event.target.name === 'sterilizationDate') {
           var sterilizationDateField = document.getElementById('sterilizationDateField');
           var sterilizedControl = event.target.form.elements.namedItem('sterilized');
-          if (sterilizationDateField && sterilizedControl && !editingCatId) {
-            sterilizationDateField.classList.toggle('hidden-view',
-              sterilizedControl.value !== 'true' && !event.target.value);
+          if (sterilizationDateField && sterilizedControl) {
+            sterilizationDateField.classList.toggle('hidden-view', sterilizedControl.value !== 'true');
           }
         }
       }
@@ -3013,14 +3388,44 @@
       }
       if (event.target.matches('#catProfileForm [name="sterilized"]')) {
         var dateField = document.getElementById('sterilizationDateField');
-        var existingDate = event.target.form.elements.namedItem('sterilizationDate');
-        if (dateField && !editingCatId) dateField.classList.toggle('hidden-view',
-          event.target.value !== 'true' && !(existingDate && existingDate.value));
+        if (dateField) dateField.classList.toggle('hidden-view', event.target.value !== 'true');
       }
       if (event.target.matches('#catProfileForm select[name="sex"], #catProfileForm select[name="sterilized"]')) {
         event.target.parentElement.querySelectorAll('[data-action="profile-segment"]').forEach(function (button) {
           button.setAttribute('aria-pressed', String(button.dataset.value === event.target.value));
         });
+      }
+      if (event.target.id === 'insurancePhotoInput') {
+        var files = Array.from(event.target.files || []);
+        event.target.value = '';
+        if (!files.length) return;
+        var insuranceToken = editorSession;
+        files.forEach(function (insuranceFile) {
+          Utils.compressImageFile(insuranceFile, function (result) {
+            if (insuranceToken !== editorSession || mode !== 'edit') return;
+            if (!result) { MP.UI.showToast('照片无法读取，请选择另一张图片。'); return; }
+            var insuranceBlob;
+            try { insuranceBlob = blobFromDataUrl(result.dataUrl); }
+            catch (error) { MP.UI.showToast(error.message); return; }
+            MP.Storage.attachments.stage({
+              fileName: 'cat-insurance-photo.jpg', mimeType: insuranceBlob.type, blob: insuranceBlob
+            }).then(function (reference) {
+              var kept = (editorDraft && editorDraft.insuranceAttachmentIds || []).filter(function (id) {
+                return !removedPhotoIds.includes(id);
+              }).length;
+              if (mode !== 'edit' || insuranceToken !== editorSession || kept + insuranceStaged.length >= INSURANCE_PHOTO_LIMIT) {
+                MP.Storage.attachments.discardStage(reference.id);
+                return;
+              }
+              syncEditorDraft(document.getElementById('catProfileForm'));
+              insuranceStaged.push({id: reference.id, url: URL.createObjectURL(insuranceBlob)});
+              render();
+            }).catch(function (error) {
+              MP.UI.showToast('照片暂存失败：' + (error.message || '请重试。'));
+            });
+          });
+        });
+        return;
       }
       if (event.target.id === 'catPhotoInput') {
         var file = event.target.files && event.target.files[0];

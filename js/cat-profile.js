@@ -61,6 +61,18 @@
          Number(profile.insurancePercent) < 0 || Number(profile.insurancePercent) > 100)) {
       return '保险赔付比例需为 0–100%。';
     }
+    ['insuranceStartDate', 'insuranceEndDate'].forEach(function (key) {
+      if (profile[key] && !validDate(profile[key])) throw new Error('保险日期无效。');
+    });
+    if (profile.insuranceStartDate && profile.insuranceEndDate && profile.insuranceEndDate < profile.insuranceStartDate) {
+      return '保险结束日不能早于开始日。';
+    }
+    if (profile.insuranceAttachmentIds != null && (!Array.isArray(profile.insuranceAttachmentIds) ||
+        profile.insuranceAttachmentIds.some(function (id) {
+          return typeof id !== 'string' || !Array.isArray(profile.attachmentIds) || !profile.attachmentIds.includes(id);
+        }))) {
+      return '保险照片引用无效。';
+    }
     if (profile.sex && !['female', 'male', 'unknown'].includes(profile.sex)) return '性别选项无效。';
     return '';
   }

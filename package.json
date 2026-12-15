@@ -33,7 +33,8 @@
     "test:version-barrier:strict": "node tests/idb-version-barrier.cjs --strict",
     "test:authority-fence": "node tests/protocol1-authority-fence.cjs",
     "test:protocol2-authority": "node tests/protocol2-authority.cjs",
-    "test:protocol2-startup-fix": "node tests/protocol2-startup-fix.cjs"
+    "test:protocol2-startup-fix": "node tests/protocol2-startup-fix.cjs",
+    "check:typography": "node scripts/check-typography.cjs"
   },
   "devDependencies": {
     "acorn": "8.19.0",

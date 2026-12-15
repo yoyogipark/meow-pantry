@@ -93,8 +93,8 @@ try {
   const baseline = bytes(original);
   assert.deepEqual(bytes(readRelease(second, a)), baseline);
   const identity = verifyManifest(original, a, { kind: 'workspace', baseCommit: head });
-  assert.equal(identity.files.length, 33);
-  assert.equal(identity.precache.length, 34);
+  assert.equal(identity.files.length, 37);
+  assert.equal(identity.precache.length, 38);
   assert.equal(identity.roles.classicScripts.length, 17);
   assert.ok(identity.dependencies.some(edge => edge.from === 'js/storage.js' && edge.to === 'js/protocol2-authority.mjs'));
   assert.ok(identity.dependencies.some(edge => edge.from === 'js/storage.js' && edge.to === 'js/protocol2-writer.mjs'));
@@ -138,7 +138,7 @@ try {
   assert.equal(fs.readdirSync(path.join(output, 'releases')).length, 5);
 
   const references = path.join(temporary, 'reference-contract');
-  const image = '<img id="headerMascotImg" src="./icon-192.png"';
+  const image = '<img id="formPhotoPreview" src="./icon-192.png"';
   const across = '../' + b + '/icon-192.png';
   const cssAcross = '../../' + b + '/icon-512.png';
   const htmlSrcset = raw => {

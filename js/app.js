@@ -592,7 +592,7 @@
         return;
       }
       if (      target.matches('a[download]') ||
-      target.matches('#retryFullSaveBtn, #exportPreservedMemoryBtn, #rereadStorageBtn, #inspectStorageSourcesBtn, #retryStorageReadBtn, #confirmCancelBtn, #closeItemModalBtn, #cancelModalBtn, #closeFeedModalBtn, #cancelFeedModalBtn, #closeFlavorOpenModalBtn, #navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnProfile, #navBtnSettings, ' +
+      target.matches('#retryFullSaveBtn, #exportPreservedMemoryBtn, #rereadStorageBtn, #inspectStorageSourcesBtn, #retryStorageReadBtn, #confirmCancelBtn, #closeItemModalBtn, #closeFeedModalBtn, #closeFlavorOpenModalBtn, #navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnProfile, #navBtnSettings, ' +
             '[data-action="preview-img"], [data-action="item-history"], [data-action="archive-history"], ' +
             '[data-action="card-menu"], [data-compact-detail], [data-compact-tip], [data-shelf-progress], [data-open-progress], ' +
             '#closeLightboxBtn, #lightboxDots [data-photo-index], #closePantryDetailBtn, #closeHistoryModalBtn, #dailyHistoryBack, ' +
@@ -760,10 +760,12 @@
     // 2. Stock entry
     document.getElementById('openAddModalBtn').addEventListener('click', UI.openAddModal);
     document.getElementById('emptyAddBtn').addEventListener('click', UI.openAddModal);
-    document.getElementById('closeItemModalBtn').addEventListener('click', UI.closeItemModal);
-    document.getElementById('cancelModalBtn').addEventListener('click', UI.closeItemModal);
-    document.getElementById('itemModalBackdrop').addEventListener('click', function (ev) {
-      if (ev.target === document.getElementById('itemModalBackdrop')) UI.closeItemModal();
+    document.getElementById('closeItemModalBtn').addEventListener('click', UI.requestCloseItemModal);
+    ['input', 'change'].forEach(function (type) {
+      document.getElementById('itemForm').addEventListener(type, function () { UI.markItemFormDirty(); UI.syncMoreSummary(); });
+    });
+    document.getElementById('itemForm').addEventListener('click', function (ev) {
+      if (ev.target.closest('.stock-form-body button')) { UI.markItemFormDirty(); UI.syncMoreSummary(); }
     });
 
     document.getElementById('clearSamplesBtn').addEventListener('click', function () {
@@ -1072,9 +1074,29 @@
       UI.showToast(date === Utils.getTodayStr() ? '已记录今天开封' :
         '已记录开封日期：' + Utils.formatCnDateText(date), '', placement);
     }
+    function setPantryDetailMode(redeemed) {
+      document.getElementById('pantryDetailTitle').textContent = redeemed ? '核销记录' : '批次详情';
+      document.getElementById('pantryDetailTag').classList.toggle('hidden-view', !redeemed);
+      document.getElementById('closePantryDetailBtn').setAttribute('aria-label', redeemed ? '关闭核销记录' : '关闭批次详情');
+      pantryDetailSheet.classList.toggle('is-redeemed', redeemed);
+    }
+    function openRedeemedDetail(key) {
+      var detail = typeof UI.renderRedeemedDetail === 'function' ? UI.renderRedeemedDetail(key) : '';
+      if (!detail) { UI.showToast('该核销记录已不存在，请刷新列表'); return; }
+      showPantryDetail(detail, true);
+    }
+    function showPantryDetail(detail, redeemed) {
+      setPantryDetailMode(redeemed);
+      pantryDetailBody.innerHTML = detail;
+      pantryDetailScroll = global.scrollY || 0;
+      document.body.style.setProperty('--pantry-detail-scroll', -pantryDetailScroll + 'px');
+      document.body.classList.add('pantry-detail-open');
+      UI.showModal('pantryDetailBackdrop', 'closePantryDetailBtn');
+    }
     function openPantryDetail(id) {
       var detail = UI.renderPantryDetail(id);
       if (!detail) { UI.showToast('该批次已不存在，请刷新列表'); return; }
+      setPantryDetailMode(false);
       pantryDetailBody.innerHTML = detail;
       pantryDetailScroll = global.scrollY || 0;
       document.body.style.setProperty('--pantry-detail-scroll', -pantryDetailScroll + 'px');
@@ -1083,6 +1105,8 @@
     }
 
     function handlePantryAction(ev) {
+      var redeemedRow = ev.target.closest('[data-redeemed-detail]');
+      if (redeemedRow) { openRedeemedDetail(redeemedRow.dataset.redeemedDetail); return; }
       var compactDetail = ev.target.closest('[data-compact-detail]');
       if (compactDetail) {
         if (suppressCompactClick) { suppressCompactClick = false; return; }
@@ -1236,6 +1260,8 @@
             afterQty: 0,
             note: '手动删除批次记录'
           });
+          if (!document.getElementById('itemModalBackdrop').classList.contains('hidden-view') &&
+              document.getElementById('fieldId').value === id) UI.closeItemModal();
           Storage.saveToStorage(false, function (ok) {
             if (ok) UI.showToast('批次记录已删除');
           });
@@ -1245,6 +1271,7 @@
     }
     pantryList.addEventListener('click', handlePantryAction);
     pantryDetailBody.addEventListener('click', handlePantryAction);
+    document.getElementById('deleteItemFromEditBtn')?.addEventListener('click', handlePantryAction);
     document.addEventListener('click', function (ev) {
       if (!ev.target.closest('.card-overflow')) closeCardMenus();
       if (!ev.target.closest('.compact-tip-wrap')) closeCompactTip();
@@ -1269,10 +1296,30 @@
       if (!btn) return;
       UI.openFeedModal(btn.getAttribute('data-quick-feed-item'), st.dailyDateSelected ? st.selectedLogDate : undefined, false, false, true);
     });
-    document.getElementById('closeFeedModalBtn').addEventListener('click', UI.closeFeedModal);
-    document.getElementById('cancelFeedModalBtn').addEventListener('click', UI.closeFeedModal);
+    document.getElementById('closeFeedModalBtn').addEventListener('click', UI.requestCloseFeedModal);
     document.getElementById('feedModalBackdrop').addEventListener('click', function (ev) {
-      if (ev.target === document.getElementById('feedModalBackdrop')) UI.closeFeedModal();
+      if (ev.target === document.getElementById('feedModalBackdrop')) UI.requestCloseFeedModal();
+    });
+    ['input', 'change'].forEach(function (type) {
+      document.getElementById('feedForm').addEventListener(type, function (ev) { if (ev.isTrusted) UI.markFeedFormDirty(); });
+    });
+    document.getElementById('feedForm').addEventListener('click', function (ev) {
+      if (ev.isTrusted && ev.target.closest('button:not(#feedExpiredSwap)')) UI.markFeedFormDirty();
+      setTimeout(UI.syncFeedExpiredBar, 0);
+    });
+    document.getElementById('feedForm').addEventListener('change', function () { setTimeout(UI.syncFeedExpiredBar, 0); });
+    document.getElementById('feedExpiredSwap').addEventListener('click', function () {
+      var picker = document.getElementById('feedStockPicker');
+      picker.open = true;
+      picker.scrollIntoView({ block: 'center' });
+    });
+    UI.bindSheetSwipeClose(document.querySelector('.feed-form-sheet'), UI.requestCloseFeedModal);
+    UI.bindScrollDivider(document.querySelector('#feedForm .feed-form-fields'), document.querySelector('.feed-form-header'));
+    UI.bindFormKeyboard();
+    UI.initPageRoutes();
+    UI.mountFormFloatBack({
+      button: document.getElementById('itemFloatBack'), tag: document.querySelector('#itemModalBackdrop .form-hang-tag'), root: document.querySelector('#itemModalBackdrop .stock-form-sheet'),
+      onBack: function () { UI.requestCloseItemModal(); }
     });
 
     ['dailyPrevWeek', 'dailyNextWeek'].forEach(function (id, index) {
@@ -1495,6 +1542,27 @@
     });
 
 
+    UI.renderFeedKindMenuIcons();
+    document.getElementById('feedBackfillToday').addEventListener('click', UI.returnFeedToToday);
+    var typeTrigger = document.getElementById('feedTypeTrigger');
+    var typeMenu = document.getElementById('feedTypeMenu');
+    function setTypeMenu(open) {
+      typeMenu.classList.toggle('hidden-view', !open);
+      typeTrigger.setAttribute('aria-expanded', String(open));
+    }
+    typeTrigger.addEventListener('click', function () { setTypeMenu(typeMenu.classList.contains('hidden-view')); });
+    typeMenu.addEventListener('click', function (ev) {
+      var item = ev.target.closest('[data-feed-kind]');
+      if (!item) return;
+      setTypeMenu(false);
+      UI.selectFeedKind(item.dataset.feedKind);
+    });
+    document.addEventListener('click', function (ev) {
+      if (!typeMenu.classList.contains('hidden-view') && !ev.target.closest('.feed-type-switch')) setTypeMenu(false);
+    });
+    document.getElementById('feedTypeMenu').addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') { ev.stopPropagation(); setTypeMenu(false); typeTrigger.focus(); }
+    });
     document.getElementById('feedCareTypeGroup').addEventListener('click', function (ev) {
       var button = ev.target.closest('[data-feed-care-type]');
       if (button) UI.changeFeedCareType(button.dataset.feedCareType);
@@ -2058,10 +2126,10 @@
       if (button) Stats.toggleEffect(button.dataset.effectReserve);
     });
     document.getElementById('effectReserveList').addEventListener('click', function (ev) {
+      if (ev.target.closest('[data-effect-all]')) { Stats.toggleEffectList(); return; }
       var button = ev.target.closest('[data-effect-product]');
       if (button) openPantryDetail(button.dataset.effectProduct);
     });
-    document.getElementById('effectReserveList').addEventListener('scroll', Stats.syncEffectListHint);
     document.getElementById('expiryMonthTimelineList').addEventListener('click', function (ev) {
       if (ev.target.closest('[data-toggle-timeline]')) Stats.toggleTimeline();
     });
@@ -2166,12 +2234,14 @@
       }
       var max = shared ? Number(item.quantity) : entry.quantity;
       var unit = item.unit || '件';
-      var description = (item.brand ? item.brand + ' · ' : '') + item.name +
-        (flavor ? ' · ' + flavor.name : '') + (opened ? '（已开封）' : '（未开封）');
+      var cardName = (item.brand ? item.brand + ' ' : '') + item.name + (flavor ? ' · ' + flavor.name : '');
+      var cardPills = [{ text: opened ? '已开封' : '未开封', tone: opened ? 'ok' : 'neutral' }];
       if (opened && !shared) {
         var remainder = Utils.formatRemainFractionText(flavor ? flavor.openRemainFraction : item.openRemainFraction, unit, true);
-        description += remainder ? '，开封' + remainder : '，开封余量未记录';
+        cardPills.push({ text: remainder ? '开封' + remainder : '开封余量未记录', tone: 'neutral' });
       }
+      var description = (item.brand ? item.brand + ' · ' : '') + item.name + (flavor ? ' · ' + flavor.name : '') + (opened ? '（已开封）' : '（未开封）') +
+        (cardPills[1] ? '，' + cardPills[1].text : '');
       if (shared) {
         description += '。共用密封包装将整盒丢弃，包含：' + (item.flavors
           ? item.flavors.filter(function (row) { return row.quantity > 0; }).map(function (row) {
@@ -2194,6 +2264,7 @@
             UI.showToast(ok ? '已丢弃 ' + Utils.formatQuantity(result.quantity, unit) : '丢弃记录未能保存，请导出备份');
           });
         }, { discard: { quantity: max, unit: unit, fixed: shared || opened,
+          card: { category: item.category, name: cardName, pills: cardPills },
           whole: shared || Boolean(flavor) || (Number.isInteger(max) && Boolean(item.purchasePackaging || Domain.isPackageUnit(unit))) } });
     }
     document.getElementById('feedingExpiredList').addEventListener('click', function (ev) {
@@ -2416,12 +2487,58 @@
       });
     });
     document.getElementById('fieldLocation').addEventListener('input', UI.syncLocationSuggestion);
-    document.getElementById('quickLocationChips').addEventListener('scroll', UI.syncQuickLocationFade);
-    document.getElementById('quickBrandChips').addEventListener('scroll', UI.syncQuickBrandFade);
+    document.getElementById('fieldBatch').addEventListener('input', UI.renderQuickChannelChips);
+    Array.from(document.querySelectorAll('.quick-pick-row')).forEach(function (row) {
+      var sync = function () { UI.syncQuickPickFade(row); };
+      row.addEventListener('scroll', sync);
+      if (global.ResizeObserver) new global.ResizeObserver(sync).observe(row);
+      if (global.MutationObserver) new global.MutationObserver(sync).observe(row, { childList: true, subtree: true });
+    });
+    document.getElementById('quickBatchChips').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-pick-channel]');
+      if (!btn) return;
+      var field = document.getElementById('fieldBatch');
+      field.value = btn.dataset.pickChannel;
+      field.focus();
+      UI.renderQuickChannelChips();
+    });
     document.getElementById('stockDateMissing').addEventListener('click', function () {
       document.getElementById('stockFormDates').scrollIntoView({ block: 'center' });
       var field = document.getElementById('stockDateMode').dataset.mode === 'expiry' ? 'fieldExpDate' : 'fieldProdDate';
       document.getElementById(field).focus({ preventScroll: true });
+    });
+    document.getElementById('itemForm').addEventListener('click', function (ev) {
+      var step = ev.target.closest('[data-qty-step]');
+      if (!step) return;
+      var qty = document.getElementById('fieldQty');
+      if (qty.readOnly || qty.disabled) return;
+      var next = Math.max(0, Utils.round2((Number(qty.value) || 0) + Number(step.dataset.qtyStep)));
+      qty.value = String(next);
+      qty.dispatchEvent(new Event('input', { bubbles: true }));
+      qty.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    document.getElementById('stockFormMissingGo')?.addEventListener('click', function () {
+      var target = document.getElementById(document.getElementById('stockFormMissing').dataset.target || '');
+      if (!target) return;
+      var more = target.closest('details');
+      if (more) more.open = true;
+      (target.closest('.ios-date-wrap, .stock-form-combo, .stock-form-suffix') || target).scrollIntoView({ block: 'center', behavior: global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      if (typeof target.focus === 'function') target.focus({ preventScroll: true });
+    });
+    document.querySelectorAll('#itemForm [data-note-field]').forEach(function (field) {
+      var input = field.querySelector('textarea');
+      var edit = function () {
+        UI.syncNoteField(field, true);
+        input.focus();
+      };
+      field.querySelector('[data-note-add]').addEventListener('click', edit);
+      field.querySelector('[data-note-edit]').addEventListener('click', edit);
+      field.querySelector('[data-note-done]').addEventListener('click', function () { input.blur(); });
+      input.addEventListener('focus', function () { UI.syncNoteField(field, true); });
+      input.addEventListener('input', function () { UI.syncNoteField(field, true); });
+      input.addEventListener('blur', function () {
+        setTimeout(function () { if (document.activeElement !== input) UI.syncNoteField(field, false); }, 0);
+      });
     });
     document.getElementById('pickPhotoBtn').addEventListener('click', function () {
       document.getElementById('fieldPhotoInput').click();
@@ -2506,19 +2623,7 @@
     });
     document.getElementById('fieldSubtype').addEventListener('change', UI.updateItemSubtype);
     document.getElementById('fieldSubtypeCustom').addEventListener('input', UI.updateItemSubtype);
-    document.getElementById('stockEffectTags').addEventListener('click', function (ev) {
-      var button = ev.target.closest('button');
-      if (!button) return;
-      if (button.dataset.effectTag) UI.toggleFormEffectTag(button.dataset.effectTag);
-      if (button.dataset.effectCustom) {
-        document.getElementById('stockEffectCustom').classList.remove('hidden-view');
-        document.getElementById('fieldEffectCustom').focus();
-      }
-    });
-    document.getElementById('addEffectCustomBtn').addEventListener('click', UI.addFormEffectTag);
-    document.getElementById('fieldEffectCustom').addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); UI.addFormEffectTag(); }
-    });
+    UI.initEffectPicker();
     document.getElementById('fieldUnit').addEventListener('change', UI.markItemUnitManual);
     document.getElementById('fieldUnit').addEventListener('change', UI.syncItemUsageConfig);
     document.getElementById('fieldUsagePerItem').addEventListener('input', UI.syncItemUsageConfig);
@@ -2713,9 +2818,6 @@
       if (st.photoUploadPending) {
         UI.showToast('照片正在压缩，请完成后再保存');
         return;
-      }
-      if (document.getElementById('fieldEffectCustom').value.trim()) {
-        UI.addFormEffectTag();
       }
       var id = document.getElementById('fieldId').value;
       var isRestockMode = document.getElementById('fieldIsRestockMode').value === '1';
@@ -3251,6 +3353,14 @@
       UI.renderAll();
     });
 
+    document.getElementById('warnImpactLine').addEventListener('click', function () {
+      st.statusFilter = 'expiring';
+      st.pantryHealthFilter = '';
+      st.pantryPage = 1;
+      UI.switchTab('pantry');
+      UI.renderAll({ resetMissingCategory: true });
+    });
+
     document.getElementById('defaultCurrencyGroup').addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-def-currency]');
       if (!btn) return;
@@ -3272,7 +3382,7 @@
       UI.openConfirm(
         '请确认备份文件已保存',
         '应用只能确认文件生成并发起下载，无法获知浏览器是否完成保存。请先在浏览器下载列表中确认；未保存时可选择稍后处理。',
-        '我已确认保存',
+        '已确认保存',
         function () {
           Storage.confirmBackupExport(token, function (saved, error) {
             if (saved) {
@@ -3281,7 +3391,7 @@
             } else UI.showToast(error || '未能记录备份确认，完整备份提醒仍保留');
           });
         },
-        {alternativeLabel: '稍后确认'}
+        {alternativeLabel: '稍后确认', backupConfirm: true, footnote: '选「稍后确认」时，状态条仍显示待备份。'}
       );
     }
 
@@ -3305,7 +3415,7 @@
       });
     });
     document.getElementById('dismissBackupBannerBtn').addEventListener('click', function () {
-      st.backupBannerDismissedCount = Number(st.settings.unsavedChangesCount) || 0;
+      UI.snoozeBackupBanner();
       document.getElementById('unbackedBanner').classList.add('hidden-view');
     });
     document.getElementById('discardRestoreJobsBtn').addEventListener('click', function () {
@@ -3396,9 +3506,11 @@
         isLightweight ? {
           onCancel: discardStaging,
           onAlternative: discardStaging,
-          alternativeLabel: '取消'
+          alternativeLabel: '取消',
+          confirmTone: 'accent'
         } : {
           restoreMode: true,
+          confirmTone: 'accent',
           onCancel: discardStaging,
           onAlternative: discardStaging
         }

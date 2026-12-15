@@ -327,6 +327,36 @@
     }
   }
 
+  /*
+   * Home-page backup banner (design spec §5). Shown only when the risk is real:
+   * never backed up after 5+ saves, last backup older than 7 days with new saves,
+   * or 30+ saves waiting. 「稍后」 snoozes it for 3 days on this device.
+   */
+  var BACKUP_BANNER_SNOOZE_KEY = 'meow-pantry:backup-banner-snooze-until';
+  var BACKUP_BANNER_SNOOZE_DAYS = 3;
+
+  function backupBannerMessage(pending, neverBackedUp, ageDays) {
+    if (!(pending > 0)) return '';
+    if (neverBackedUp) return pending >= 5 ? '还没有备份过，已有 ' + Utils.formatNumber(pending) + ' 次保存' : '';
+    if (ageDays !== null && ageDays > 7) return '已 ' + Utils.formatNumber(ageDays) + ' 天没有备份';
+    if (pending >= 30) return '有 ' + Utils.formatNumber(pending) + ' 次保存还没备份';
+    return '';
+  }
+
+  UI.isBackupBannerSnoozed = function () {
+    try {
+      return Number(global.localStorage.getItem(BACKUP_BANNER_SNOOZE_KEY)) > Date.now();
+    } catch (error) {
+      return false;
+    }
+  };
+
+  UI.snoozeBackupBanner = function () {
+    try {
+      global.localStorage.setItem(BACKUP_BANNER_SNOOZE_KEY, String(Date.now() + BACKUP_BANNER_SNOOZE_DAYS * 86400000));
+    } catch (error) { /* private mode: the banner simply stays hidden for this page */ }
+  };
+
   UI.renderSettingsView = function () {
     var preview = MP.Storage.getPreviewSources();
     var forecastSettings = MP.state.settings.dailyFeedGrams;
@@ -384,6 +414,8 @@
     var statusIssue = document.getElementById('backupStatusIssue');
     var latestStatus = document.getElementById('backupLatestStatus');
     var latestStatusText = document.getElementById('backupLatestStatusText');
+    var latestStatusTime = document.getElementById('backupLatestStatusTime');
+    var zipBackupBtn = document.getElementById('settingsZipBackupBtn');
     var writeWarning = document.getElementById('storageWriteWarning');
     var visibleWriteWarning = writeWarning && !writeWarning.classList.contains('hidden-view') &&
       !writeWarning.classList.contains('storage-write-warning--transient')
@@ -396,17 +428,32 @@
     var backupIsCurrent = !needBackup && !preview && writable;
     var showLatest = backupIsCurrent && Boolean(latestBackupLabel) && !issueText;
     if (latestStatus) latestStatus.classList.toggle('hidden-view', !showLatest);
-    if (latestStatusText) latestStatusText.textContent = showLatest ? '已备份 ' + latestBackupLabel : '';
+    if (latestStatusText) latestStatusText.textContent = showLatest ? '已备份' : '';
+    if (latestStatusTime) latestStatusTime.textContent = showLatest ? latestBackupLabel : '';
+    if (zipBackupBtn) zipBackupBtn.classList.toggle('is-quiet', showLatest);
+    var backupStamp = latestBackup || (legacyBackupDate ? new Date(lastBk + 'T00:00:00') : null);
+    var backupAgeDays = backupStamp && Number.isFinite(backupStamp.getTime())
+      ? Math.floor((Date.now() - backupStamp.getTime()) / 86400000) : null;
+    var neverBackedUp = !preview && !pendingMedicalCheck && !latestBackupLabel;
+    var staleBackup = !preview && !pendingMedicalCheck && badgeCount > 0 && backupAgeDays !== null && backupAgeDays > 7;
     if (statusCard) {
       statusCard.classList.toggle('needs-backup', needBackup);
       statusCard.classList.toggle('is-warning', !showLatest);
       statusCard.classList.toggle('is-ready', false);
+      statusCard.classList.toggle('is-stale', neverBackedUp || staleBackup);
       statusCard.classList.toggle('hidden-view', showLatest);
     }
     if (statusTitle) statusTitle.textContent = preview ? '数据状态无法核对'
       : badgeCount ? Utils.formatNumber(badgeCount) + ' 次保存待备份'
         : pendingMedicalCheck ? '就医照片待恢复'
           : latestBackupLabel ? '备份已是最新' : '暂无待备份保存';
+    if (neverBackedUp && !showLatest) {
+      if (statusTitle) statusTitle.textContent = '还没有备份过';
+      backupTimeLabel = '请先备份一次';
+    } else if (staleBackup && !showLatest) {
+      if (statusTitle) statusTitle.textContent = '已 ' + backupAgeDays + ' 天未备份';
+      backupTimeLabel = Utils.formatNumber(badgeCount) + ' 次保存未备份';
+    }
     if (statusTime) {
       statusTime.textContent = backupTimeLabel;
       statusTime.title = latestBackupLabel
@@ -436,7 +483,9 @@
               statusCard.classList.remove('needs-backup');
               statusCard.classList.add('hidden-view');
             }
-            if (latestStatusText) latestStatusText.textContent = '已备份 ' + latestBackupLabel;
+            if (latestStatusText) latestStatusText.textContent = '已备份';
+            if (latestStatusTime) latestStatusTime.textContent = latestBackupLabel;
+            if (zipBackupBtn) zipBackupBtn.classList.add('is-quiet');
             if (latestStatus) latestStatus.classList.remove('hidden-view');
           }
           if (!badgeCount && dotEl) dotEl.classList.add('hidden-view');
@@ -474,7 +523,7 @@
     var topBanner = document.getElementById('unbackedBanner');
     var topBannerTxt = document.getElementById('unbackedBannerText');
 
-    if (needBackup) {
+    if (needBackup || neverBackedUp) {
       if (dotEl) {
         dotEl.textContent = '';
         dotEl.setAttribute('aria-label', '有尚未备份的本地更改');
@@ -482,14 +531,10 @@
         dotEl.classList.remove('hidden-view');
       }
       if (topBanner) {
-        if (badgeCount >= 5 && st.backupBannerDismissedCount !== badgeCount) {
-          topBanner.classList.remove('hidden-view');
-          if (topBannerTxt) {
-            topBannerTxt.textContent = '本地有 ' + Utils.formatNumber(badgeCount) + ' 次保存待备份';
-          }
-        } else {
-          topBanner.classList.add('hidden-view');
-        }
+        var bannerText = backupBannerMessage(badgeCount, neverBackedUp, backupAgeDays);
+        var showBanner = Boolean(bannerText) && !preview && writable && !UI.isBackupBannerSnoozed();
+        topBanner.classList.toggle('hidden-view', !showBanner);
+        if (topBannerTxt) topBannerTxt.textContent = showBanner ? bannerText : '';
       }
     } else {
       if (dotEl) dotEl.classList.add('hidden-view');

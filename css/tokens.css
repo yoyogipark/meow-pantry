@@ -4,20 +4,20 @@
   --card-bg: #FFFFFF;
   --text-main: #2B2320;
   --text-muted: #6B5A4C;
-  --color-primary: #E8804F;
-  --color-primary-hover: #D96F3E;
-  --color-primary-soft: #FDEBDD;
-  --color-primary-border: #EE9467;
-  --color-primary-text: #C8613A;
-  --color-primary-shadow: rgba(232, 128, 79, .30);
-  --color-primary-focus: rgba(232, 128, 79, .12);
+  --color-primary: #F0843A;
+  --color-primary-hover: #DB7230;
+  --color-primary-soft: #FDEBD9;
+  --color-primary-border: #F3A56B;
+  --color-primary-text: #CC641F;
+  --color-primary-shadow: rgba(240, 132, 58, .33);
+  --color-primary-focus: rgba(240, 132, 58, .14);
   --accent: var(--color-primary);
   --accent-strong: var(--color-primary-text);
   --selection-bg: var(--color-primary-soft);
   --accent-soft: var(--color-primary-soft);
   --border-warm: #E8DCCB;
-  --danger: #B91C1C;
-  --danger-soft: #FDE2E2;
+  --danger: #EC4A4A;
+  --danger-soft: #FDE8E8;
   --warn: #B45309;
   --warn-soft: var(--open-warning-surface);
   --ok: #3D5A24;
@@ -27,19 +27,19 @@
   --text-on-accent: #FFFFFF;
   --control-bg: #FAFAF9;
   --control-border: #D6D3D1;
-  --secondary-bg: #F2E9DB;
-  --secondary-text: #3A2A20;
+  --secondary-bg: #F3EADB;
+  --secondary-text: #8A5A3A;
   --page-header-bg: #FBF5ED;
   --page-header-border: #EDE3D6;
   --page-header-subtitle: #806B59;
   --care-reminder-card-bg: #FFFDF6;
 
-  --status-danger-text: #9B1C1C;
+  --status-danger-text: #B4232F;
   --status-danger-bg: var(--danger-soft);
   --status-danger-progress: var(--danger);
-  --status-warning-text: #92400E;
+  --status-warning-text: #87651A;
   --status-warning-bg: var(--warn-soft);
-  --status-warning-progress: #C9801A;
+  --status-warning-progress: #E3B341;
   --status-normal-text: var(--ok);
   --status-normal-bg: var(--ok-soft);
   --status-normal-progress: #5F8F3A;
@@ -112,13 +112,13 @@ html:has(#viewSettings:not(.hidden-view)) {
   --text-main: #2B2622;
   --text-muted: #716960;
   --border-warm: #ECE6DE;
-  --danger: #C8391F;
+  --danger: #EC4A4A;
   --ok: #206D3E;
   --ok-soft: #E8F5EC;
   --text-weak: #81766D;
   --feeding-ink: #3B2F22;
   --feeding-muted: #75664F;
-  --status-warning-text: #8A5A00;
+  --status-warning-text: #87651A;
   --status-normal-progress: #2F9E5A;
   --accent-fill: var(--color-primary);
   --alert-border: #F0E4BE;
@@ -129,7 +129,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   --settings-font-title: 17px;
   --settings-radius-button: 11px;
   --settings-number-width: 48px;
-  --settings-badge: #C8391F;
+  --settings-badge: #EC4A4A;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -140,12 +140,13 @@ html:has(#viewSettings:not(.hidden-view)) {
     --text-muted: #C6BBB0;
     --text-weak: #BCADA0;
     --text-support: #CBBCAD;
-    --color-primary: #F09A6B;
-    --color-primary-hover: #E8804F;
-    --color-primary-soft: rgba(232, 128, 79, .16);
-    --color-primary-border: #EE9467;
-    --color-primary-text: #F09A6B;
-    --danger: #FF856F;
+    --color-primary: #F39150;
+    --color-primary-hover: #F7A56B;
+    --color-primary-soft: rgba(243, 145, 80, .16);
+    --color-primary-border: #F39150;
+    --color-primary-text: #F7A56B;
+    --text-on-accent: #1F1A16;
+    --danger: #FF6B6B;
     --danger-soft: #4F2A27;
     --warn: #F3CC79;
     --warn-soft: #42361E;
@@ -157,7 +158,7 @@ html:has(#viewSettings:not(.hidden-view)) {
     --control-border: #6A5D51;
     --secondary-bg: #39312B;
     --secondary-text: var(--text-main);
-    --status-danger-text: #FFA995;
+    --status-danger-text: #FF8A80;
     --status-warning-text: #F8D383;
     --status-warning-progress: #E3A94D;
     --status-normal-progress: #68C58A;
@@ -205,7 +206,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   --purple-bg: #F3E8FF;
   --purple-text: #7E22CE;
   --positive-border: #C5DDBC;
-  --open-warning-surface: #FBF2D6;
+  --open-warning-surface: #FBF3D9;
   --accent-edge: var(--color-primary-border);
   --nav-surface: rgba(255, 255, 255, 0.92);
   --toast-surface: rgba(28, 25, 23, 0.93);
@@ -219,7 +220,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   --chart-blue: #A8C9D9;
   --chart-love: #F97316;
   --chart-ok: #F5C56B;
-  --danger-fill: #DC2626;
+  --danger-fill: #EC4A4A;
   --flavor-orange: #C6633B;
   --flavor-green: #39866F;
   --flavor-gold: #B7873F;
@@ -256,7 +257,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   --theme-delete-neutral-2: #39312B;
   --theme-delete-checked-edge-1: #E8BC79;
   --theme-delete-checked-edge-2: #A57A41;
-  --theme-delete-red-1: #DC2626;
+  --theme-delete-red-1: #EC4A4A;
   --theme-delete-red-2: #FF9D91;
   --theme-delete-sheet-1: #2B2520;
   --theme-delete-checked-1: #49351F;
@@ -285,7 +286,7 @@ html:has(#viewSettings:not(.hidden-view)) {
     --chart-blue: #86B4CC;
     --chart-love: #F4A071;
     --chart-ok: #EBC475;
-    --danger-fill: #A82B25;
+    --danger-fill: #FF6B6B;
     --flavor-orange: #EF9B77;
     --flavor-green: #78C4A8;
     --flavor-gold: #E0B774;
@@ -293,3 +294,555 @@ html:has(#viewSettings:not(.hidden-view)) {
     --flavor-blue: #8BB2D0;
   }
 }
+
+/* Button & control system (see design spec "按钮与控件设计规范"). */
+:root {
+  --ink: #5A3319;
+  --ghost-border: #EADCC6;
+  --secondary-pressed: #EADCC6;
+  --tint-pressed: #FBDDC2;
+  --ghost-pressed: #FBF6EC;
+  --link-pressed: #A84A1C;
+  --disabled-text: #C4B29E;
+  --disabled-bg: #F0E3D2;
+  --danger-border: #F8C9C9;
+  --danger-text: #B4232F;
+  --danger-pressed: #D63A3A;
+  --focus-outline: #CC641F;
+  --seg-track: #F3EADB;
+  --seg-thumb: #FFFFFF;
+  --seg-ink: #5A3319;
+  --seg-muted: #8A7261;
+  --toast-bg: #FDEBD9;
+  --toast-border: #F3C7A2;
+  --toast-text: #5A3319;
+
+  --tone-fresh-bg: #EDF3E3;   --tone-fresh-text: #4F6B30;   --tone-fresh-bar: #86A95C;   --tone-fresh-border: #D8E6C4;
+  --tone-soon-bg: #FBF3D9;    --tone-soon-text: #87651A;    --tone-soon-bar: #E3B341;    --tone-soon-border: #F1E1AC;
+  --tone-week-bg: #FCEAD5;    --tone-week-text: #9A5414;    --tone-week-bar: #EE9B45;    --tone-week-border: #F6D3AC;
+  --tone-urgent-bg: #FCE3DA;  --tone-urgent-text: #A63E22;  --tone-urgent-bar: #E8714A;  --tone-urgent-border: #F5C4B3;
+  --tone-expired-bg: #FDE8E8; --tone-expired-text: #B4232F; --tone-expired-bar: #EC4A4A; --tone-expired-border: #F8C9C9;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #F3E9DD;
+    --ghost-border: #3A302A;
+    --secondary-pressed: #4A3F37;
+    --tint-pressed: rgba(243, 145, 80, .26);
+    --ghost-pressed: #2A231E;
+    --link-pressed: #F9BC8E;
+    --disabled-text: #6F6157;
+    --disabled-bg: #2F2722;
+    --danger-border: rgba(255, 107, 107, .42);
+    --danger-text: #FF8A80;
+    --danger-pressed: #FF8A80;
+    --focus-outline: #F7A56B;
+    --seg-track: #3A302A;
+    --seg-thumb: #4A3F37;
+    --seg-ink: #F3E9DD;
+    --seg-muted: #B8A797;
+    --toast-bg: #3D2A17;
+    --toast-border: #5A3D22;
+    --toast-text: #F3E9DD;
+
+    --tone-fresh-bg: #24301C;   --tone-fresh-text: #A9CF85;   --tone-fresh-bar: #86A95C;   --tone-fresh-border: #34442A;
+    --tone-soon-bg: #3A3117;    --tone-soon-text: #EBC85E;    --tone-soon-bar: #E3B341;    --tone-soon-border: #54471F;
+    --tone-week-bg: #3D2A17;    --tone-week-text: #F2A65F;    --tone-week-bar: #EE9B45;    --tone-week-border: #5A3D22;
+    --tone-urgent-bg: #40231B;  --tone-urgent-text: #F28A68;  --tone-urgent-bar: #E8714A;  --tone-urgent-border: #5E3326;
+    --tone-expired-bg: #421E22; --tone-expired-text: #FF8A8F; --tone-expired-bar: #FF6B6B; --tone-expired-border: #622C32;
+  }
+}
+/* Status colors follow the five expiry tones in both themes. */
+:root {
+  --status-normal-text: var(--tone-fresh-text);
+  --status-normal-bg: var(--tone-fresh-bg);
+  --status-normal-progress: var(--tone-fresh-bar);
+  --status-warning-text: var(--tone-soon-text);
+  --status-warning-bg: var(--tone-soon-bg);
+  --status-warning-progress: var(--tone-soon-bar);
+  --status-danger-text: var(--tone-expired-text);
+  --status-danger-bg: var(--tone-expired-bg);
+  --status-danger-progress: var(--tone-expired-bar);
+}
+
+/* Pantry "cute" surfaces: grey/primary boxes, washi tape, pins, polaroid frame. */
+:root {
+  --box-secondary-bg: #F8F3EC;
+  --box-secondary-border: #EEE4D6;
+  --box-secondary-track: #E9DFD1;
+  --box-secondary-ink: #6B4A33;
+  --box-primary-track: rgba(255, 255, 255, .9);
+  --box-pill-bg: #FFFFFF;
+  --note-surface: #FDF5EA;
+  --note-dot: #F6DFC4;
+  --polaroid-bg: #FFFFFF;
+  --polaroid-shadow: rgba(120, 80, 40, .18);
+  --tape-yellow: repeating-linear-gradient(135deg, #F3DC96 0 7px, #FBF0CA 7px 14px);
+  --tape-blue: repeating-linear-gradient(135deg, #BFD8EC 0 7px, #E3F0FA 7px 14px);
+  --tape-green: repeating-linear-gradient(135deg, #C0D58F 0 7px, #F0F5DD 7px 14px);
+  --tape-pink: repeating-linear-gradient(135deg, #F2C3CF 0 7px, #FBE6EB 7px 14px);
+  --pin-orange: radial-gradient(circle at 35% 30%, #F7A877, #E07B3F);
+  --pin-yellow: radial-gradient(circle at 35% 30%, #F8DE8E, #DDB044);
+  --pin-red: radial-gradient(circle at 35% 30%, #F6A3A3, #DE5656);
+  --pin-gray: radial-gradient(circle at 35% 30%, #E6DCD0, #B9A996);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --box-secondary-bg: rgba(255, 255, 255, .06);
+    --box-secondary-border: rgba(255, 255, 255, .1);
+    --box-secondary-track: rgba(255, 255, 255, .14);
+    --box-secondary-ink: #D9C7B5;
+    --box-primary-track: rgba(0, 0, 0, .3);
+    --box-pill-bg: rgba(255, 255, 255, .12);
+    --note-surface: #2A231E;
+    --note-dot: #3A302A;
+    --polaroid-bg: #EDE3D6;
+    --polaroid-shadow: rgba(0, 0, 0, .45);
+  }
+}
+
+/* Pantry page extras */
+:root {
+  --text-warm: #8A7261;
+  --text-faint: #A89683;
+  --icon-muted: #B49A84;
+  --search-bg: #FFFCF8;
+  --paw-soft: #E8C9A8;
+  --note-border: #EFE2D0;
+  --status-card-border: rgba(201, 165, 127, .25);
+  --status-used-bg: #F4EEE6;
+  --status-used-text: #7A6656;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text-warm: #B8A797;
+    --text-faint: #8F8173;
+    --icon-muted: #8F8173;
+    --search-bg: #241F1B;
+    --paw-soft: #5A3D22;
+    --note-border: #3A302A;
+    --status-card-border: rgba(255, 255, 255, .1);
+    --status-used-bg: rgba(255, 255, 255, .08);
+    --status-used-text: #D9C7B5;
+  }
+}
+
+/* 已核销 card (库存页 · 已核销 filter). "-raw" values are the design colours, unaffected by the page's text-role remap. */
+:root {
+  --filter-result-border: #EAD2B6;
+  --paw-orange: #E8933F;
+  --color-primary-text-raw: #CC641F;
+  --head-muted-raw: #8A7261;
+  --ink-raw: #5A3319;
+  --track-line: #EADFCE;
+  --card-border-warm: #F1E4D3;
+  --record-bg: #FBF6EC;
+  --record-id-bg: #EFE5D8;
+  --record-faint-raw: #B7A290;
+  --photo-count-bg: rgba(90, 51, 25, .72);
+  --polaroid-shadow-soft: rgba(120, 80, 40, .14);
+  /* cat face (UI.catFace): face colour per kind; the sad face uses the 已用 grey */
+  --cat-face-stock: #F4DCBC;
+  --cat-face-open: #E0EEDD;
+  --cat-face-used: #E9E5DE;
+  --cat-face-sad-ink: #8A7B6E;
+  --cat-face-stock-ink: #8A5A3A;
+  --cat-face-open-ink: #4F6B30;
+  --cat-face-used-ink: #7A6352;
+  --cat-face-tear: #8EC3E8;
+  --text-faint-raw: #A89683;
+  --row-divider: #F3EADF;
+  --sheet-cream: #F7F1E8;
+  --grip-warm: #E5D6C0;
+  --fs-row-title: 14.5px;   /* 已核销 极简 row: product name (design value) */
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --filter-result-border: #5A4A3E;
+    --color-primary-text-raw: #F7A56B;
+    --head-muted-raw: #B8A797;
+    --ink-raw: #3A2414;
+    --track-line: #3A302A;
+    --card-border-warm: var(--border-warm);
+    --record-bg: #241F1B;
+    --record-id-bg: #3A302A;
+    --record-faint-raw: #8F8173;
+    --text-faint-raw: #8F8173;
+    --row-divider: #3A302A;
+    --sheet-cream: var(--bg-cream);
+    --grip-warm: #4A3F37;
+  }
+}
+
+/* Type scale (DESIGN-SYSTEM.md §9). New code uses these; the older --font-* tokens stay for legacy pages. */
+:root {
+  --fs-micro: 10.5px;
+  --fs-caption: 11px;
+  --fs-support: 12px;
+  --fs-body: 13px;
+  --fs-emph: 14px;
+  --fs-title: 16px;
+  --fs-heading: 18px;
+  --fs-page: 22px;
+  --fs-display: 26px;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --fw-heavy: 800;
+  /* Daily page design (方案 D) — exact sizes from the design. */
+  --fs-label-sm: 11.5px;
+  --fs-label: 12.5px;
+  --fs-title-lg: 17px;
+  --fs-stat: 21px;
+  --fs-tag-title: 24px;
+}
+
+/* Shared hang tag (page title tag on every tab page, DESIGN-SYSTEM.md §13). */
+:root {
+  --tag-bg: #FFFFFF; --tag-border: #EFE2D0; --tag-title: #5A3319; --tag-sub: #8A7261; --tag-rope: #C9A57F; --tag-gear: #9A7B64;
+  --tag-shadow: 0 3px 9px rgba(120, 80, 40, .09);
+  --hang-tag-font: var(--font-sans);
+  --hang-tag-padding: 12px 12px 10px 26px;
+  --hang-tag-radius: 6px 20px 20px 20px;
+  --hang-tag-min-height: 0;
+  --hang-tag-title-size: var(--fs-tag-title);
+  --hang-tag-title-lh: 29px;
+  --hang-tag-sub-size: var(--fs-support);
+  --hang-tag-sub-lh: 16px;
+  --hang-tag-sub-gap: 2px;
+  --hang-tag-cat-w: 62px;
+  --hang-tag-cat-h: 44px;
+  --hang-tag-action-size: 40px;
+  --hang-tag-action-icon: 26px;
+  --hang-tag-action-shadow: 0 3px 8px rgba(200, 100, 40, .3);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --tag-bg: var(--card-bg); --tag-border: var(--border-warm); --tag-title: var(--text-main); --tag-sub: var(--text-muted); --tag-gear: #B9A08A; --tag-shadow: 0 3px 9px rgba(0, 0, 0, .35); }
+}
+
+/* Spacing scale (DESIGN-SYSTEM.md §15). 2px steps up to 16, then 20 / 24; nothing else. */
+:root {
+  --space-2: 2px;   /* text line to line inside one block */
+  --space-4: 4px;   /* icon to its text */
+  --space-6: 6px;   /* label to its control, chip to chip, list rows */
+  --space-8: 8px;   /* elements inside a card */
+  --space-10: 10px; /* columns inside a card */
+  --space-12: 12px; /* card heading to content */
+  --space-14: 14px; /* page card inner padding */
+  --space-16: 16px; /* roomy card inner padding (settings) */
+  --space-20: 20px;
+  --space-24: 24px;
+  /* page level */
+  --module-gap: var(--space-12);       /* between any two page modules, incl. tag -> first module */
+  --module-gap-tight: var(--space-8);  /* a strip that belongs to the module above (list -> pagination) */
+  --module-label-gap: var(--space-6);  /* section label (快捷投喂) -> its content */
+  /* horizontal scroll rows (DESIGN-SYSTEM.md §16) */
+  --scroll-row-fade: 28px;             /* fade on the right edge; same amount of end padding so the last chip scrolls clear of it */
+  --scroll-row-gap: var(--space-6);    /* chip to chip */
+}
+
+/* Shelf / open-shelf progress bars in the pantry boxes (DESIGN-SYSTEM.md §6.1). */
+:root {
+  --bar-primary-h: 6px;       /* primary box (先到期): in-flow bar with paw, expiry and open shelf alike */
+  --bar-primary-radius: 3px;
+  --bar-secondary-h: 4px;     /* grey box: bar glued to the bottom edge, no paw */
+}
+
+/* Shared page cards (DESIGN-SYSTEM.md §14): every full-width card and board on every tab page. */
+:root {
+  --page-card-radius: 24px;
+  --page-card-border: 1px solid #F1E4D3;
+  --page-card-shadow: 0 3px 9px rgba(120, 80, 40, .07);
+  --page-card-bg: #FFFFFF;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --page-card-border: 1px solid var(--border-warm); --page-card-shadow: 0 3px 9px rgba(0, 0, 0, .3); --page-card-bg: var(--card-bg); }
+}
+
+/* Shared page background (每日记录 方案 D). */
+:root { --page-bg: #F7F1E8; }
+@media (prefers-color-scheme: dark) { :root { --page-bg: var(--bg-cream); } }
+
+/* 每日记录 palette (方案 D). Same-valued globals are reused; scoped so the stock-form sheet keeps its own --muted / --track. */
+#viewDaily {
+  --ink-soft: #7D5F4C;
+  --muted: #8A7261;
+  --chip-text: var(--text-chip);
+  --card-border: #F1E4D3;
+  --card-shadow: 0 3px 9px rgba(120, 80, 40, .07);
+  --tray-bg: var(--note-surface);
+  --tray-dot: var(--note-dot);
+  --tray-border: var(--note-border);
+  --pill-border: var(--note-border);
+  --orange: var(--color-primary);
+  --orange-text: #CC641F;
+  --cat-orange: #D2704F;
+  --remind-bg: #FFF7D9;
+  --remind-border: #F1E3A6;
+  --overdue-bg: #F8DCE3;
+  --overdue-text: #A8444E;
+  --row-bg: #FFFAF2;
+  --track: #EDE3D3;
+  --feed-green: #5E9E6A;
+  --chip-bg: var(--search-bg);
+  --chip-border: var(--ghost-border);
+  --remind-icon: #7A6320;
+  --record-paw: #E8933F;
+  --record-amount: #B34A15;
+  --record-faint: #B7A290;
+}
+@media (prefers-color-scheme: dark) {
+  #viewDaily {
+    --ink-soft: var(--text-body);
+    --muted: var(--text-muted-v2);
+    --card-border: var(--border-warm);
+    --card-shadow: 0 3px 9px rgba(0, 0, 0, .3);
+    --orange-text: #F7A56B;
+    --remind-bg: var(--card-bg);
+    --remind-border: var(--border-warm);
+    --overdue-bg: #421E22;
+    --overdue-text: #FF8A8F;
+    --row-bg: var(--control-bg);
+    --track: #3A302A;
+    --remind-icon: #EBC85E;
+    --record-amount: #F7A56B;
+    --record-faint: #8F8173;
+  }
+}
+
+/* 录入 / 编辑商品 sheet palette (scoped to the sheet; values from the form spec) */
+.stock-form-sheet {
+  --sheet-bg: #F7F1E8;
+  --overlay: rgba(60, 35, 15, .5);
+  --card-bg: #FFFFFF;
+  --card-border: #F1E4D3;
+  --card-shadow: 0 3px 9px rgba(120, 80, 40, .06);
+  --ink: var(--text-title);
+  --muted: var(--text-muted-v2);
+  --placeholder: var(--text-faint-v2);
+  --head-muted: #8A7261;     /* 编辑商品 head: small title + brand line (方案 E) */
+  --required: var(--text-danger);
+  --field-bg: #FBF6EC;
+  --field-border: #F1E4D3;
+  --beige: #F3EADB;
+  --divider: #EADCC6;
+  --orange: #F0843A;
+  --orange-text: var(--text-link);
+  --orange-tint: #FDEBD9;
+  --orange-shadow: rgba(240, 132, 58, .4);
+  --switch-off: #E8DDCF;
+  --danger-text: var(--text-danger);
+  --danger-border: #F2B5B5;
+  --grip: #E5D6C0;
+  --track: #EADFCE;
+  --chip-ink: var(--text-chip);
+  --tab-ink: var(--text-body);
+  --dashed: #DCC9AA;
+  --dashed-soft: #E6D6C0;
+  --dashed-cell: #E3D3C0;
+  --note-plus: var(--text-faint-v2);
+  --row-line: #F3EADF;
+  --qty-border: #F6CFAE;
+  --qty-ink: var(--text-link);
+  --thumb-x: #5A3319;
+  --summary-stock-bg: #F6EFE4;
+  --summary-stock-ink: #8A5A3A;
+  --summary-open-bg: #EDF3E3;
+  --summary-open-ink: #4F6B30;
+  --summary-used-bg: #F3EEE7;
+  --summary-used-ink: var(--text-muted-v2);
+  --tone-week-border: #F5D3AE;
+  --tone-urgent-border: #F4C4B2;
+  --cat-dry-ink: #9A5A1E;      --cat-dry-bg: #FCEBD6;
+  --cat-can-ink: #B07A16;      --cat-can-bg: #FBF0D3;
+  --cat-freeze-ink: #3A6FB0;   --cat-freeze-bg: #E3EEF9;
+  --cat-treat-ink: #A8444E;    --cat-treat-bg: #FBE3E8;
+  --cat-supp-ink: #4F7A2A;     --cat-supp-bg: #E8F2DC;
+  --cat-med-ink: #6655B8;      --cat-med-bg: #ECE8FA;
+  --cat-supplies-ink: #9A6230; --cat-supplies-bg: #F3E8DA;
+  /* Flavor colours in the order the form assigns them */
+  --flavor-orange: #E06A6A; --flavor-green: #5E86B8; --flavor-blue: #E8955A; --flavor-purple: #C9A13B;
+}
+@media (prefers-color-scheme: dark) {
+  .stock-form-sheet {
+    --sheet-bg: #1E1B18;
+    --head-muted: #B8A797;
+    --card-bg: #292420;
+    --card-border: #3A302A;
+    --card-shadow: 0 3px 9px rgba(0, 0, 0, .3);
+    --field-bg: #241F1B;
+    --field-border: #3A302A;
+    --beige: #3A302A;
+    --divider: #3A302A;
+    --orange: #F39150;
+    --orange-tint: rgba(243, 145, 80, .18);
+    --switch-off: #4A3F37;
+    --danger-border: rgba(255, 107, 107, .42);
+    --grip: #4A3F37;
+    --track: #3A302A;
+    --dashed: #5A4A3E;
+    --dashed-soft: #4A3F37;
+    --dashed-cell: #4A3F37;
+    --row-line: #3A302A;
+    --qty-border: #5A3D22;
+    --qty-ink: #F7A56B;
+    --thumb-x: #1E1B18;
+    --summary-stock-bg: #2F2722; --summary-stock-ink: #E4C9B0;
+    --summary-open-bg: #24301C;  --summary-open-ink: #A9CF85;
+    --summary-used-bg: #2A2420;  --summary-used-ink: #B8A797;
+    --tone-week-border: #5A3D22;
+    --tone-urgent-border: #5E3326;
+    --cat-dry-bg: #3D2A17; --cat-can-bg: #3A3117; --cat-freeze-bg: #1D2A3A; --cat-treat-bg: #3A1F24;
+    --cat-supp-bg: #24301C; --cat-med-bg: #2A2540; --cat-supplies-bg: #33281E;
+  }
+}
+
+/* ---------- Common type spec (DESIGN-SYSTEM.md §9 / §11) ---------- */
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --lh-tight: 1.15;
+  --lh-title: 1.3;
+  --lh-ui: 1.4;
+  --lh-body: 1.5;
+  --text-title: #5A3319;
+  --text-body: #6B4A33;
+  --text-muted-v2: #7A6352;
+  --text-faint-v2: #B49A84;
+  --text-link: #B0541A;
+  --text-chip: #8A5A3A;
+  --text-danger: #B4232F;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text-title: #F3E9DD;
+    --text-body: #E4D5C6;
+    --text-muted-v2: #B8A797;
+    --text-faint-v2: #8F8173;
+    --text-link: #F7A56B;
+    --text-chip: #E4C9B0;
+    --text-danger: #FF8A80;
+  }
+}
+/* Pages already migrated to the spec: old text tokens point at the new roles. */
+#viewPantry, #pantryDetailBackdrop, #itemModalBackdrop, #viewDaily, #feedModalBackdrop {
+  --text-main: var(--text-title);
+  --ink: var(--text-title);
+  --text-muted: var(--text-muted-v2);
+  --text-support: var(--text-muted-v2);
+  --text-warm: var(--text-muted-v2);
+  --text-weak: var(--text-muted-v2);
+  --text-faint: var(--text-faint-v2);
+  --icon-muted: var(--text-faint-v2);
+  --color-primary-text: var(--text-link);
+  --accent-strong: var(--text-link);
+  --secondary-text: var(--text-chip);
+  --danger-text: var(--text-danger);
+  --status-neutral-text: var(--text-muted-v2);
+  --page-header-subtitle: var(--text-muted-v2);
+  --feeding-muted: var(--text-muted-v2);
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+}
+
+/* 喂养分析页：类别图标块的底色 / 图标色成对使用（DESIGN-SYSTEM.md §19） */
+#viewStats {
+  --cat-dry-ink: #9A5A1E;      --cat-dry-bg: #FCEBD6;
+  --cat-can-ink: #B07A16;      --cat-can-bg: #FBF0D3;
+  --cat-freeze-ink: #3A6FB0;   --cat-freeze-bg: #E3EEF9;
+  --cat-treat-ink: #A8444E;    --cat-treat-bg: #FBE3E8;
+  --cat-supp-ink: #4F7A2A;     --cat-supp-bg: #E8F2DC;
+  --cat-med-ink: #6655B8;      --cat-med-bg: #ECE8FA;
+  --cat-supplies-ink: #9A6230; --cat-supplies-bg: #F3E8DA;
+  --ratio-dry: #E3A66B; --ratio-can: #D9B65A; --ratio-freeze: #86A8D0; --ratio-treat: #D98C9A; --ratio-other: #B8ADA2;
+  --medal-gold: #F2C14E; --medal-silver: #C9CED6; --medal-bronze: #D9A066;
+  --ribbon-gold: #E8714A; --ribbon-silver: #86A8D0; --ribbon-bronze: #86A95C;
+}
+@media (prefers-color-scheme: dark) {
+  #viewStats {
+    --cat-dry-ink: #F0B070;    --cat-dry-bg: #3D2A17;
+    --cat-can-ink: #EBC85E;    --cat-can-bg: #3A3117;
+    --cat-freeze-ink: #85B7EB; --cat-freeze-bg: #1D2A3A;
+    --cat-treat-ink: #ED93B1;  --cat-treat-bg: #3A1F24;
+    --cat-supp-ink: #A9CF85;   --cat-supp-bg: #24301C;
+    --cat-med-ink: #AFA9EC;    --cat-med-bg: #2A2540;
+    --cat-supplies-ink: #D1A77C; --cat-supplies-bg: #33281E;
+  }
+}
+
+/* 共通组件（Tray / Note / Magnet / 索引签 / 文字 Tab / 金币胶囊）的颜色，样式在 css/controls.css 第 20–24 组 */
+:root {
+  --index-tab-overlap: 14px;
+  --index-tab-line: var(--card-border-warm);
+  --index-tab-1-bg: #EFDFC9;  --index-tab-1-ink: #8A6A4E;
+  --index-tab-2-bg: #E8D5BC;  --index-tab-2-ink: #7E5F43;
+  --note-paper-yellow: #FFF1BF; --note-paper-orange: #FFE1CC; --note-paper-blue: #DCEBFA;
+  --note-paper-pink: #FBE3E8;   --note-paper-green: #E8F2DC;  --note-paper-lilac: #ECE8FA; --note-paper-beige: #F3E8DA;
+  --note-shadow: 0 4px 8px rgba(120, 80, 40, .14);
+  --note-fold-color: rgba(90, 51, 25, .08);
+  --magnet-shadow: 0 2px 3px rgba(90, 51, 25, .28);
+  --magnet-pink: #E39AA8; --magnet-green: #9BC27A; --magnet-lilac: #A99BE0; --magnet-beige: #CDA67E;
+  --cat-head-yellow: #F2C14E; --cat-head-orange: #EE9A5A; --cat-head-blue: #7FA8DA; --cat-head-ink: #5A3319;
+  --coin-bg: #F7D774; --coin-line: #E3B341; --coin-ink: var(--tone-soon-text);
+  --text-tab-idle: #A08C7A; --text-tab-count-idle: #B7A290; --text-tab-count-active: #B8531A;
+  --highlighter: #FFD39E;
+  --mood-note-shadow: 0 2px 6px rgba(120, 80, 40, .08);
+  --pad-bg: #FFF8F0; --pad-border: var(--card-border-warm); --pad-stitch: #F0D9BE;
+  --list-divider: #EFE2D0; --warning-bar: #C05E14;
+  --expired-dot: #E06B6B; --expired-divider: #F3CFCF;
+  --cal-border: #EADFCE; --cal-shadow: 0 1px 3px rgba(120, 80, 40, .08);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --index-tab-line: var(--border-warm);
+    --index-tab-1-bg: #3A302A;  --index-tab-1-ink: #C9B6A2;
+    --index-tab-2-bg: #2F2722;  --index-tab-2-ink: #B8A797;
+    --note-paper-yellow: #3A3117; --note-paper-orange: #3D2A17; --note-paper-blue: #1D2A3A;
+    --note-paper-pink: #3A1F24;   --note-paper-green: #24301C;  --note-paper-lilac: #2A2540; --note-paper-beige: #33281E;
+    --note-shadow: 0 4px 8px rgba(0, 0, 0, .4);
+    --note-fold-color: rgba(0, 0, 0, .25);
+    --coin-bg: #8A6A1E; --coin-line: #C9A03A;
+    --text-tab-idle: #8F8173; --text-tab-count-idle: #6F6157; --text-tab-count-active: #F7A56B;
+    --highlighter: rgba(240, 132, 58, .35);
+    --mood-note-shadow: 0 2px 6px rgba(0, 0, 0, .3);
+    --pad-bg: #2A231E; --pad-stitch: #4A3C30;
+    --list-divider: #3A302A; --warning-bar: #E8914A;
+    --expired-dot: #FF8A80; --expired-divider: #5A3036;
+    --cal-border: #3A302A; --cal-shadow: 0 1px 3px rgba(0, 0, 0, .3);
+  }
+}
+
+/* 功效组件（EffectBadge / EffectChip / 功效字段 / 选择功效弹层）；每个功效自己的 col / bg 来自 MP.EFFECT_ICONS，经 --eff-col / --eff-bg 传入 */
+:root {
+  --eb-size: 46px; --eb-size-sm: 34px; --eb-icon: 22px; --eb-icon-sm: 16px;
+  --eb-border: #fff; --eb-border-width: 2.5px; --eb-shadow: 0 2px 5px rgba(120, 80, 40, .14);
+  --eb-ring-opacity: .4; --eb-fill-opacity: .22; --eb-fill-opacity-selected: .35; --eb-stroke-width: 1.8;
+  --eb-count-bg: #fff; --eb-count-shadow: 0 1px 3px rgba(120, 80, 40, .2);
+  --eb-select-ring: var(--color-primary);
+  --eb-name-color: var(--text-body); --eb-name-active: var(--text-tab-count-active);
+  --eb-rot-1: -6deg; --eb-rot-2: 4deg; --eb-rot-3: -3deg; --eb-rot-4: 6deg; --eb-rot-5: -4deg;
+  --ec-height: 26px; --ec-dot: 22px; --ec-icon: 13px;
+  --effect-field-bg: #F6EFE5; --effect-new-border: #C9B8A6; --effect-new-bg: #FFFDF8;
+  /* 整页表单共通（DESIGN-SYSTEM.md §21）：卡片标题的 28px 图标底、档案吊牌色条 */
+  --card-icon-bg: #FCEBD6; --tag-stripe-profile: #E88FA6;
+  /* 选中 Chip（DESIGN-SYSTEM.md §21） */
+  --chip-selected-bg: #FFE3D0; --chip-selected-border: #F3C9A4; --chip-selected-ink: #B34A15;
+  /* 滚动与固定（§22）：页面底栏、顶部细栏 */
+  --disclosure-pill-bg: #F3E7D8;
+  --bottom-bar-bg: #FFFBF5; --bottom-bar-line: #EFE4D4; --float-back-shadow: 0 3px 9px rgba(120, 80, 40, .12);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --eb-border: #2A231E; --eb-shadow: 0 2px 5px rgba(0, 0, 0, .4);
+    --eb-count-bg: #2A231E; --eb-count-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+    --effect-field-bg: #39312B; --effect-new-border: #6F6157; --effect-new-bg: #241F1B;
+    --card-icon-bg: #3A2C20;
+    --chip-selected-bg: #4A3224; --chip-selected-border: #7A5238; --chip-selected-ink: #F7A56B;
+    --disclosure-pill-bg: #3A302A;
+    --bottom-bar-bg: #26201B; --bottom-bar-line: #3A302A; --float-back-shadow: 0 3px 9px rgba(0, 0, 0, .4);
+  }
+}
+
+/* 就医详情：第一张概要卡（医院 / 类型 / 日期）的暖黄底（设计稿 MedDetail） */
+:root { --detail-summary-bg: #FFF6E6; }
+@media (prefers-color-scheme: dark) { :root { --detail-summary-bg: #332A1F; } }
