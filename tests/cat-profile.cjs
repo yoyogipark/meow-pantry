@@ -4,8 +4,16 @@ const vm = require('node:vm');
 const { JSDOM } = require('jsdom');
 
 let id = 0;
-const profileStyles = fs.readFileSync('css/profile.css', 'utf8');
-const sharedStyles = fs.readFileSync('css/styles.css', 'utf8');
+// 样式已改用 --fs-* / --fw-* / --palette-* 变量；断言按原像素、数字和色值写，这里先还原再匹配
+const FONT_PX = { micro: '10.5px', caption: '11px', support: '12px', body: '13px', emph: '14px', title: '16px', heading: '18px', page: '22px', display: '26px' };
+const FONT_WEIGHT = { regular: '400', medium: '500', semibold: '600', bold: '700', heavy: '800' };
+const denormalizeFonts = (css) => css
+  .replace(/var\(--fs-(\w+)\)/g, (all, name) => FONT_PX[name] || all)
+  .replace(/var\(--fw-(\w+)\)/g, (all, name) => FONT_WEIGHT[name] || all)
+  .replace(/ \/\* fs:keep \*\//g, '')
+  .replace(/var\(--palette-([0-9a-f]{6,8})\)/g, (all, hex) => '#' + hex.toUpperCase());
+const profileStyles = denormalizeFonts(fs.readFileSync('css/profile.css', 'utf8'));
+const sharedStyles = denormalizeFonts(fs.readFileSync('css/styles.css', 'utf8'));
 const profileUiSource = fs.readFileSync('js/ui-profile.js', 'utf8');
 const appDocument = new JSDOM(fs.readFileSync('index.html', 'utf8')).window.document;
 assert.match(profileStyles, /\.profile-theme-menu\s*\{[^}]*position:\s*absolute/);
@@ -14,7 +22,7 @@ assert.match(profileStyles, /\.profile-empty-card:active\s*\{\s*transform:\s*sca
 assert.match(profileStyles, /\.profile-empty-card:focus-visible\s*\{/);
 assert.match(profileStyles, /\.polaroid\s*\{[^}]*width:\s*min\(44\.6vw,\s*170px\)/);
 assert.match(profileStyles, /\.profile-photo-add\s*\{[^}]*inset:\s*auto 4px 4px auto/);
-assert.match(profileStyles, /\.profile-empty-copy h3\s*\{[^}]*font-size:\s*20px/);
+assert.match(profileStyles, /\.profile-empty-copy h3\s*\{[^}]*font-size:\s*18px/);
 assert.match(sharedStyles, /\.page-hero-copy \.page-title\s*\{[^}]*font-size:\s*22px;[^}]*font-weight:\s*700/);
 assert.match(sharedStyles, /\.page-hero-copy \.daily-support\s*\{[^}]*font-size:\s*(?:12px|var\(--fs-support\))/);
 assert.doesNotMatch(profileStyles, /#viewProfile > \.page-header \.page-title/);
@@ -50,7 +58,7 @@ assert.doesNotMatch(profileStyles, /\.profile-danger-arrow/);
 assert.match(profileStyles, /\.profile-danger-zone \.profile-delete-link\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*appearance:\s*none/);
 assert.match(profileStyles, /\.profile-editor-title-row h3\s*\{[^}]*font-size:\s*var\(--font-page-title\)/);
 assert.match(profileStyles, /\.profile-editor-section h4\s*\{[^}]*font-size:\s*var\(--font-section-title\)/);
-assert.match(profileStyles, /\.profile-editor-page \.profile-field\s*\{[^}]*font-size:\s*var\(--font-body\); font-weight:\s*var\(--weight-medium\)/);
+assert.match(profileStyles, /\.profile-editor-page \.profile-field\s*\{[^}]*font-size:\s*13px; font-weight:\s*500/);
 assert.match(profileStyles, /\.profile-fridge-polaroid::before\s*\{[^}]*background:\s*rgba\([^)]*\.55\)/);
 assert.match(profileStyles, /\.profile-fridge-layout\s*\{[^}]*align-items:\s*stretch/);
 assert.match(profileStyles, /\.profile-chart-empty\s*\{[^}]*min-height:\s*50px/);
@@ -169,8 +177,9 @@ assert.doesNotMatch(profileStyles, /data-profile-mode="home"[^{]*\.(bottom-nav|n
 assert.match(profileStyles, /#viewProfile\[data-profile-mode="home"\]\[data-has-cat="true"\] > \.page-header\s*\{\s*display:\s*none/);
 assert.doesNotMatch(profileStyles, /body:has\(#viewProfile\[data-profile-mode="home"\]\[data-has-cat="true":not\(\.hidden-view\)\)\) \.app-header\s*\{\s*display:\s*none/);
 assert.match(profileStyles, /@media \(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.profile-empty-card:active\s*\{\s*transform:\s*none/);
-const narrowProfileStyles = profileStyles.slice(profileStyles.indexOf('@media (max-width: 380px)'),
-  profileStyles.indexOf('@media (min-width: 560px)'));
+// 所有 max-width: 380px 区块合在一起检查（重复规则去重后，部分声明只留在后面的区块）
+const narrowProfileStyles = profileStyles.split('@media (max-width: 380px)').slice(1)
+  .map((part) => part.slice(0, part.indexOf('\n}'))).join('\n');
 assert.match(narrowProfileStyles, /\.profile-editor-page \.profile-editor-card\s*\{\s*padding:\s*0/);
 assert.match(narrowProfileStyles, /\.profile-passport-info\s*\{\s*gap:\s*5px;\s*\}/);
 assert.doesNotMatch(narrowProfileStyles, /\.profile-photo-polaroid\s*\{/,

@@ -9,36 +9,9 @@
   color: var(--ink);
   font-family: var(--font-sans);
 }
-#itemModalBackdrop .stock-form-grip {
-  display: block;
-  width: 40px;
-  height: 4px;
-  margin: 9px auto 0;
-  border-radius: 2px;
-  background: var(--grip);
-}
 
 /* ---------- Header ---------- */
-#itemModalBackdrop .stock-form-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 14px 0;
-  border: 0;
-  background: transparent;
-}
-#itemModalBackdrop .stock-form-title-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: var(--cat-dry-bg);
-  color: var(--cat-dry-ink);
-}
-#itemModalBackdrop .stock-form-title-icon svg { width: 20px; height: 20px; }
-#itemModalBackdrop .stock-form-title-copy { flex: 1; min-width: 0; }
+
 #itemModalBackdrop #modalTitle { margin: 0; color: var(--ink); font-size: var(--fs-heading); font-weight: var(--fw-heavy); line-height: 1.3; }
 
 /* Required progress (add / restock only) */
@@ -79,22 +52,16 @@
 #itemModalBackdrop #stockDateMissing { display: none; }
 
 /* Edit-mode head (方案 E): small「编辑商品」+ close, then category icon + product name + the shared cat-head stock bar */
-#itemModalBackdrop [data-form-mode="edit"] .stock-form-header { justify-content: space-between; padding-top: 10px; }
-#itemModalBackdrop [data-form-mode="edit"] .stock-form-title-icon { display: none; }
+
 #itemModalBackdrop [data-form-mode="edit"] #modalTitle {
   color: var(--head-muted); font-size: var(--fs-label-sm); font-weight: var(--fw-bold); line-height: 1.3; white-space: nowrap;
 }
 #itemModalBackdrop .stock-edit-head { display: flex; align-items: center; gap: 10px; margin: 2px 14px 0; }
 #itemModalBackdrop .stock-edit-head.hidden-view { display: none; }
-#itemModalBackdrop .stock-edit-icon {
-  display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 14px;
-  background: var(--cat-dry-bg); color: var(--cat-dry-ink);
-}
-#itemModalBackdrop .stock-edit-icon svg { width: 24px; height: 24px; }
+
 #itemModalBackdrop .stock-edit-copy { flex: 1; min-width: 0; }
 #itemModalBackdrop .stock-edit-copy p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#itemModalBackdrop .stock-edit-name { color: var(--ink); font-size: var(--fs-title-lg); font-weight: var(--fw-heavy); line-height: 1.3; }
-#itemModalBackdrop .stock-edit-meta { color: var(--head-muted); font-size: var(--fs-label-sm); line-height: 1.4; }
+
 /* the cat heads are the pantry card's own component (UI.itemCatStockBar); display only, never a control */
 #itemModalBackdrop .stock-edit-stock { flex-shrink: 0; pointer-events: none; }
 @media (max-width: 340px) { #itemModalBackdrop .stock-edit-stock .cat-stock-bar { gap: 6px; } }
@@ -157,12 +124,6 @@
 #itemModalBackdrop [data-form-cat="supp"] svg { color: var(--cat-supp-ink); }
 #itemModalBackdrop [data-form-cat="med"] svg { color: var(--cat-med-ink); }
 #itemModalBackdrop [data-form-cat="supplies"] svg { color: var(--cat-supplies-ink); }
-#itemModalBackdrop [data-cat="can"] :is(.stock-form-title-icon, .stock-edit-icon) { background: var(--cat-can-bg); color: var(--cat-can-ink); }
-#itemModalBackdrop [data-cat="freeze"] :is(.stock-form-title-icon, .stock-edit-icon) { background: var(--cat-freeze-bg); color: var(--cat-freeze-ink); }
-#itemModalBackdrop [data-cat="treat"] :is(.stock-form-title-icon, .stock-edit-icon) { background: var(--cat-treat-bg); color: var(--cat-treat-ink); }
-#itemModalBackdrop [data-cat="supp"] :is(.stock-form-title-icon, .stock-edit-icon) { background: var(--cat-supp-bg); color: var(--cat-supp-ink); }
-#itemModalBackdrop [data-cat="med"] :is(.stock-form-title-icon, .stock-edit-icon) { background: var(--cat-med-bg); color: var(--cat-med-ink); }
-#itemModalBackdrop [data-cat="supplies"] :is(.stock-form-title-icon, .stock-edit-icon) { background: var(--cat-supplies-bg); color: var(--cat-supplies-ink); }
 
 /* ---------- Cards ---------- */
 #itemModalBackdrop #itemForm :is(.stock-form-section, #stockPurchasePackaging, #stockFormDates, #batchOpeningCard, #stockFormMore[open], #stockUsageConfig) {
@@ -414,10 +375,10 @@
   min-width: 17px;
   min-height: 17px;
   padding: 0;
-  border: 1.5px solid #FFFFFF;
+  border: 1.5px solid var(--palette-ffffff);
   border-radius: 50%;
   background: var(--thumb-x);
-  color: #FFFFFF;
+  color: var(--palette-ffffff);
   font-size: var(--fs-micro);
   line-height: 1;
 }
@@ -484,7 +445,7 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #FFFFFF;
+  background: var(--palette-ffffff);
   box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
   transition: transform .15s ease;
 }
@@ -516,7 +477,7 @@
   padding: 0;
   border: 1px solid var(--field-border);
   border-radius: 50%;
-  background: #FFFFFF;
+  background: var(--palette-ffffff);
   color: var(--placeholder);
   font-size: var(--fs-heading);
   line-height: 1;
@@ -599,7 +560,7 @@
   font-weight: var(--fw-semibold);
 }
 #itemModalBackdrop #itemForm #stockPackSealMode button[aria-pressed="true"] {
-  background: #FFFFFF;
+  background: var(--palette-ffffff);
   box-shadow: 0 1px 4px rgba(120, 80, 40, .15);
   color: var(--ink);
   font-weight: var(--fw-heavy);
@@ -692,7 +653,7 @@
   padding: 0;
   border: 1px solid var(--field-border);
   border-radius: 50%;
-  background: #FFFFFF;
+  background: var(--palette-ffffff);
   color: var(--placeholder);
 }
 #itemModalBackdrop #itemForm .flavor-stepper button[data-flavor-step="1"] { border: 0; background: var(--orange-tint); color: var(--orange-text); }
@@ -741,7 +702,7 @@
   white-space: nowrap;
 }
 #itemModalBackdrop #itemForm #stockDateMode button[aria-pressed="true"] {
-  background: #FFFFFF;
+  background: var(--palette-ffffff);
   box-shadow: 0 1px 4px rgba(120, 80, 40, .15);
   color: var(--ink);
   font-weight: var(--fw-heavy);
@@ -799,7 +760,7 @@
   height: 20px;
   padding: 0 7px;
   border-radius: 10px;
-  background: #FFFFFF;
+  background: var(--palette-ffffff);
   color: var(--chip-ink);
   font-size: var(--fs-micro);
   font-weight: var(--fw-heavy);
@@ -830,7 +791,7 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #FFFFFF;
+  background: var(--palette-ffffff);
   box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
   transition: transform .15s ease;
 }
@@ -966,7 +927,6 @@
   font-size: var(--fs-body);
   font-weight: var(--fw-heavy);
 }
-#itemModalBackdrop #itemForm .stock-form-delete.hidden-view { display: none; }
 
 /* ---------- Footer ---------- */
 #itemModalBackdrop #itemForm .stock-form-footer {
@@ -1023,7 +983,7 @@
   border-radius: 24px;
   background: var(--orange);
   box-shadow: 0 6px 14px var(--orange-shadow);
-  color: #FFFFFF;
+  color: var(--palette-ffffff);
   font-size: var(--fs-title);
   font-weight: var(--fw-heavy);
 }

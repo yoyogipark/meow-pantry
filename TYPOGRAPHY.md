@@ -84,6 +84,6 @@
    npm run check:typography
    ```
 
-   它会扫描已经迁移干净的样式文件（`css/controls.css`、`css/pantry.css`、`css/stock-form.css`、`css/daily.css`），出现 `font-size` 字面值或 800 以外的字重数字就失败。
-3. 在 `css/styles.css`、`css/profile.css` 里新写的规则也必须遵守本文件，即使脚本暂时不扫它们（它们还有旧代码待迁移，见 `DESIGN-SYSTEM.md` §9.6）。迁移完一个文件，就把它加进 `scripts/check-typography.cjs` 的文件清单。
+   它会扫描已经迁移干净的样式文件（`css/controls.css`、`css/pantry.css`、`css/stock-form.css`、`css/daily.css`、`css/styles.css`、`css/profile.css`），出现 `font-size` 字面值或 800 以外的字重数字就失败。
+3. 脚本放行带 `/* fs:keep */` 的行（SVG 用户单位文字、护照装饰字，见 `DESIGN-SYSTEM.md` §9.6），新代码不要用它。
 4. 规范有变化时同步更新本文件和 `DESIGN-SYSTEM.md`。

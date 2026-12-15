@@ -472,7 +472,7 @@
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-thumb .item-photo-count {
   position: absolute; inset: auto 9px 18px auto; display: inline-flex; align-items: center; gap: 2px;
   box-sizing: border-box; height: 18px; min-width: 0; padding: 0 5px; border-radius: 9px;
-  background: var(--photo-count-bg); color: #FFFFFF; font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 18px;
+  background: var(--photo-count-bg); color: var(--palette-ffffff); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 18px;
 }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-thumb .item-photo-count svg,
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-thumb .item-photo-count .ui-icon { width: 11px; height: 11px; margin: 0; }
@@ -514,7 +514,7 @@
 :is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-when { flex: none; font-weight: var(--fw-heavy); }
 :is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-duration {
   display: inline-flex; flex: none; align-items: center; box-sizing: border-box; height: 20px; margin: 0; padding: 0 7px; border-radius: 10px;
-  background: #FFFFFF; color: var(--text-chip); font-size: var(--fs-caption); font-weight: var(--fw-bold);
+  background: var(--palette-ffffff); color: var(--text-chip); font-size: var(--fs-caption); font-weight: var(--fw-bold);
 }
 :is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-line {
   margin-top: 4px; overflow: hidden; color: var(--head-muted-raw); font-size: var(--fs-caption); text-overflow: ellipsis; white-space: nowrap;
