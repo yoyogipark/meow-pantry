@@ -536,6 +536,9 @@ async function startupHandoff(authority) {
     let legacyWriter;
     if (photoAbort && mode !== 'photo-closed') {
       const initial = await boot(env, true, false, window => { window.MeowPantry.state.activeTab = 'daily'; });
+      // 首次初始化后会用 setTimeout 在后台把协议 1 迁到协议 2；boot() 只固定等 50ms，慢的 CI 上迁移可能还没提交。
+      // 先等它完成（canMutate 在迁移挂起期间为 false），否则 originalDisk 会拍到迁移前的盘，之后迁移提交让断言失败。
+      await waitForWritable(initial);
       const initialDb = await new Promise(resolve => initial.MeowPantry.Storage.openIDB(resolve));
       if (legacyWinner) legacyWriter = initial;
       else {
