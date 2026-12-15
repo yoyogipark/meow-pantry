@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, webcrypto } from 'node:crypto';
-import { IDBDatabase, IDBFactory, IDBObjectStore } from 'fake-indexeddb';
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { canonicalJSON, decodeCanonical, hashCanonical, parseRawJSON, utf8 } from '../js/root-canonical.mjs';
 import { buildBusinessRoot, immutableEntries, readBusinessRoot } from '../js/business-root.mjs';
 import { openIsolatedRootStore } from '../js/isolated-root-store.mjs';

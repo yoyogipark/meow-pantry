@@ -17,7 +17,6 @@ assert.ok(assetVersion, 'Expected versioned release asset references in index.ht
 const assetQuery = '?v=' + assetVersion;
 const coversPath = 'js/covers.js';
 const coversQuery = assetQuery;
-const appScope = new URL(scope);
 const noLog = { warn() {} };
 
 class CacheStorage {

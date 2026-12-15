@@ -4,7 +4,7 @@ const {createHash, webcrypto} = require('node:crypto');
 const {execFileSync} = require('node:child_process');
 const path = require('node:path');
 const {isDeepStrictEqual} = require('node:util');
-const {IDBFactory, IDBDatabase, IDBObjectStore} = require('fake-indexeddb');
+const {IDBFactory, IDBObjectStore} = require('fake-indexeddb');
 const {setup, boot, keys, itemPhotos, observeWrites} = require('./photo-protection.cjs');
 const {frozenSource, parseManifest} = require('./frozen-archive.cjs');
 

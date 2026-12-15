@@ -3,7 +3,7 @@ const {IDBFactory, IDBKeyRange, IDBObjectStore} = require('fake-indexeddb');
 const {createHash} = require('node:crypto');
 const {URL} = require('node:url');
 const {TextDecoder, TextEncoder} = require('node:util');
-const {setup, boot} = require('./photo-protection.cjs');
+const {boot} = require('./photo-protection.cjs');
 const photoDataUrl = 'data:image/jpeg;base64,QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB';
 
 function requestValue(db, storeName, mode, action) {
