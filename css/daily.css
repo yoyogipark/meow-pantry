@@ -1,0 +1,258 @@
+/* 每日记录 — 方案 D: warm cream page, white cards, one dotted tray for the calendar.
+   Loaded last. Colors come from css/tokens.css (#viewDaily palette); sizes from --fs-* / --fw-*.
+   Scoped to #viewDaily #dailyHome so the history sub-page keeps its own look. */
+
+/* ---------- 2. Page background (incl. the area below the last card) ---------- */
+html:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)),
+body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background: var(--page-bg); }
+/* gutter: the shared --page-gutter (DESIGN-SYSTEM.md §13), same as every tab page */
+@media (prefers-color-scheme: dark) {
+  body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background: var(--page-bg); }
+}
+
+#viewDaily #dailyHome {
+  font-family: 'Noto Sans SC', 'PingFang SC', sans-serif;
+  --text-muted: var(--muted);
+  --text-support: var(--muted);
+}
+#viewDaily #dailyHome > .daily-stack { gap: 0; }
+
+/* Module spacing: shared rule in css/profile.css (--module-gap), no margins between modules here. */
+/* ---------- 3. Title tag: shared hang tag only (css/profile.css + --hang-tag-* tokens), no page overrides ---------- */
+
+/* ---------- 4.1 Calendar tray (no white card, no shadow) ---------- */
+#viewDaily #dailyHome .calendar-tray {
+  position: relative;
+  box-sizing: border-box;
+  padding: 16px 12px 10px;
+  border-radius: var(--page-card-radius);
+  border: 1px solid var(--tray-border);
+  background:
+    radial-gradient(circle, var(--tray-dot) 1.4px, transparent 1.6px) 0 0 / 16px 16px,
+    var(--tray-bg);
+  box-shadow: none;
+}
+#viewDaily #dailyHome .calendar-tray::before {
+  content: "";
+  position: absolute;
+  left: 26px; top: -8px;
+  width: 54px; height: 16px;
+  background: var(--tape-blue);
+  opacity: .92;
+  transform: rotate(-4deg);
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* ---------- 4.2 Month row ---------- */
+#viewDaily #dailyHome .calendar-tray .daily-week-heading {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 32px auto;
+  align-items: center;
+  gap: 0;
+  margin: 0 0 6px;
+}
+#viewDaily #dailyHome .calendar-tray .daily-week-heading > #dailyPastWeek.hidden-view { display: none; }
+#viewDaily #dailyHome .calendar-tray .daily-icon-btn {
+  display: grid; place-items: center; width: 32px; height: 32px; min-height: 32px; padding: 0;
+  border: 0; background: transparent; color: var(--muted);
+}
+#viewDaily #dailyHome .calendar-tray .daily-icon-btn::before { inset: 0; }
+#viewDaily #dailyHome .calendar-tray .daily-icon-btn svg { width: 18px; height: 18px; stroke-width: 2.6; }
+#viewDaily #dailyHome .calendar-tray .daily-icon-btn:disabled { color: var(--muted); opacity: .5; }
+#viewDaily #dailyHome .calendar-tray .daily-week-title {
+  display: inline-flex; align-items: center; justify-self: center; gap: 6px; min-width: 0; padding: 0;
+  color: var(--ink); font-size: var(--fs-emph); font-weight: var(--fw-bold); line-height: 20px; white-space: nowrap;
+}
+#viewDaily #dailyHome .calendar-tray .daily-week-title span { white-space: nowrap; }
+#viewDaily #dailyHome .calendar-tray .daily-week-title svg { flex: none; width: 16px; height: 16px; color: var(--muted); stroke-width: 2; }
+#viewDaily #dailyHome .calendar-tray #goTodayBtn { white-space: nowrap; }
+
+/* ---------- 4.3 Date pills ---------- */
+#viewDaily #dailyHome .calendar-tray .daily-week-days {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 0;
+  width: 100%;
+  max-width: none;
+  height: 58px;
+}
+#viewDaily #dailyHome .calendar-tray .daily-week-days button {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  box-sizing: border-box;
+  width: 40px;
+  height: 52px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--pill-border);
+  border-radius: 20px;
+  background: var(--card-bg);
+  box-shadow: none;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+#viewDaily #dailyHome .calendar-tray .daily-week-days button > :is(span, strong, i) { transform: none; }
+#viewDaily #dailyHome .calendar-tray .daily-week-days button > span {
+  color: var(--ink-soft); font-size: var(--fs-caption); font-weight: var(--fw-medium); line-height: 14px;
+}
+#viewDaily #dailyHome .calendar-tray .daily-week-days button strong {
+  color: var(--ink-soft); font-size: var(--fs-title); font-weight: var(--fw-heavy); line-height: 20px;
+}
+#viewDaily #dailyHome .calendar-tray .daily-week-days button i { display: none; }
+#viewDaily #dailyHome .calendar-tray .daily-week-days button i.has-record {
+  display: block; flex: none; width: 5px; height: 5px; margin-top: 1px; border-radius: 50%; background: var(--orange);
+}
+#viewDaily #dailyHome .calendar-tray .daily-week-days button:not([aria-current="date"]) .daily-date-background { display: none; }
+#viewDaily #dailyHome .calendar-tray .daily-week-days button:disabled { opacity: .5; pointer-events: none; }
+
+/* selected: orange cat shape */
+#viewDaily #dailyHome .calendar-tray .daily-week-days [aria-current="date"] {
+  width: 46px;
+  height: 66px;
+  margin-top: -8px;
+  padding: 12px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+#viewDaily #dailyHome .calendar-tray .daily-week-days [aria-current="date"] .daily-date-background {
+  position: absolute; top: 0; left: calc(50% - 16.5px); z-index: -1;
+  width: 36px; height: 66px; overflow: visible; color: var(--cat-orange); pointer-events: none;
+}
+#viewDaily #dailyHome .calendar-tray .daily-week-days [aria-current="date"] > span {
+  color: var(--palette-ffffff); font-size: var(--fs-caption); font-weight: var(--fw-bold);
+}
+#viewDaily #dailyHome .calendar-tray .daily-week-days [aria-current="date"] strong {
+  color: var(--palette-ffffff); font-size: var(--fs-title-lg); font-weight: var(--fw-heavy);
+}
+#viewDaily #dailyHome .calendar-tray .daily-week-days [aria-current="date"] i.has-record {
+  width: 6px; height: 6px; margin-top: 2px; background: var(--palette-ffffff);
+}
+
+/* ---------- 5. Care reminder (below the tray) ---------- */
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-group {
+  border: 1px solid var(--remind-border); border-radius: var(--page-card-radius); background: var(--remind-bg); box-shadow: var(--card-shadow);
+}
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-group > .daily-care-reminder-summary { padding: 9px 14px; gap: 10px; }
+#viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary .med-reminder-icon {
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--palette-ffffff); box-shadow: 0 2px 5px rgba(120, 80, 40, .12); color: var(--remind-icon);
+}
+#viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary .med-reminder-icon svg { width: 20px; height: 20px; color: var(--remind-icon); }
+#viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-heading { gap: 8px; white-space: nowrap; }
+#viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-heading strong {
+  color: var(--ink); font-size: var(--fs-title); font-weight: var(--fw-heavy); white-space: nowrap;
+}
+#viewDaily #dailyHome #dailyMedReminders .daily-care-overdue {
+  padding: 2px 8px; border-radius: 10px; background: var(--overdue-bg); color: var(--overdue-text);
+  font-size: var(--fs-label-sm); font-weight: var(--fw-heavy); line-height: 14px; white-space: nowrap;
+}
+#viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary .med-reminder-copy > p {
+  color: var(--muted); font-size: var(--fs-support); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-arrow { flex: 0 0 18px; width: 18px; height: 18px; color: var(--muted); }
+#viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-arrow > span { width: 8px; height: 8px; border-width: 0 2px 2px 0; }
+
+/* ---------- 6. Quick feed ---------- */
+#viewDaily #dailyHome #dailyQuickFeedBox > p {
+  color: var(--muted); font-size: var(--fs-body); font-weight: var(--fw-bold); line-height: 18px; white-space: nowrap;
+}
+#viewDaily #dailyHome #dailyQuickFeedBox .daily-quick-feed-strip {
+  margin-inline: 0; /* the row stays inside the card edges; fade comes from the shared scroll-row rule (controls.css §16) */
+  -webkit-mask-image: none; mask-image: none;
+}
+#viewDaily #dailyHome #dailyQuickFeedBox .daily-quick-feed-strip::after,
+#viewDaily #dailyHome #dailyQuickFeedBox .daily-quick-feed-strip.has-more::after { content: none; display: none; }
+#viewDaily #dailyHome #dailyQuickFeedTrack {
+  margin-block: 0; /* layout, gap, fade: shared scroll-row rule (controls.css §16) */
+}
+#viewDaily #dailyHome #dailyQuickFeedTrack::-webkit-scrollbar { display: none; }
+#viewDaily #dailyHome #dailyQuickFeedTrack .pill-chip {
+  flex: none; box-sizing: border-box; height: 32px; min-height: 32px; padding: 0 12px;
+  border: 1.5px solid var(--chip-border); border-radius: 16px; background: var(--chip-bg); box-shadow: none;
+  color: var(--chip-text); font-size: var(--fs-label); font-weight: var(--fw-bold); line-height: 29px; white-space: nowrap;
+}
+
+/* ---------- 7. Cards: totals, detail ---------- */
+#viewDaily #dailyHome #dailyTotals.ios-card,
+#viewDaily #dailyHome .daily-detail-card,
+#viewDaily #dailyHome .card {
+  position: relative;
+  box-sizing: border-box;
+  padding: var(--space-14);
+  border-radius: var(--page-card-radius);
+  background: var(--page-card-bg);
+  border: var(--page-card-border);
+  box-shadow: var(--page-card-shadow);
+  overflow: visible;
+}
+#viewDaily #dailyHome :is(#dailyTotals .daily-card-title, #dailyDetailTitle) {
+  color: var(--ink); font-size: var(--fs-title-lg); font-weight: var(--fw-heavy); white-space: nowrap;
+}
+#viewDaily #dailyHome :is(#dailyTotals .daily-total-meta, .daily-detail-count) {
+  color: var(--muted); font-size: var(--fs-support); font-weight: var(--fw-regular); white-space: nowrap;
+}
+
+/* 7.1 Today totals */
+#viewDaily #dailyHome #dailyTotals.ios-card::before {
+  content: ""; position: absolute; top: -9px; left: 46px; width: 54px; height: 17px;
+  background: var(--tape-yellow); transform: rotate(3deg); opacity: .93; pointer-events: none;
+}
+#viewDaily #dailyHome #dailyTotals .daily-total-grid { display: flex; gap: var(--space-10); }
+#viewDaily #dailyHome #dailyTotals .daily-total-grid > * { flex: 1; min-width: 0; }
+#viewDaily #dailyHome #dailyTotals .daily-total-label > .daily-support {
+  color: var(--muted); font-size: var(--fs-label); font-weight: var(--fw-semibold); white-space: nowrap;
+}
+#viewDaily #dailyHome #dailyTotals .daily-total-values { white-space: nowrap; }
+#viewDaily #dailyHome #dailyTotals .daily-total-values strong { color: var(--ink); font-size: var(--fs-stat); font-weight: var(--fw-heavy); }
+#viewDaily #dailyHome #dailyTotals .is-zero .daily-total-values strong,
+#viewDaily #dailyHome #dailyTotals .daily-total-unset .daily-total-values strong { color: var(--record-faint); }
+#viewDaily #dailyHome #dailyTotals .daily-total-cell.is-over .daily-total-values strong { color: var(--tone-soon-text); }
+#viewDaily #dailyHome #dailyTotals :is(.daily-total-unit, .daily-target) {
+  color: var(--muted); font-size: var(--fs-label-sm); font-weight: var(--fw-semibold); white-space: nowrap;
+}
+#viewDaily #dailyHome #dailyTotals .daily-total-track { height: 7px; margin-top: 6px; border-radius: 4px; background: var(--track); }
+#viewDaily #dailyHome #dailyTotals .daily-total-track span { border-radius: 4px; background: var(--feed-green); }
+#viewDaily #dailyHome #dailyTotals .daily-total-track .is-over { background: var(--tone-soon-bar); }
+
+/* 7.2 Day detail */
+#viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-records { gap: 6px; }
+#viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-record { grid-template-columns: 26px minmax(0, 1fr); }
+#viewDaily #dailyHome .daily-detail-card .daily-record-timeline { width: 26px; color: var(--record-paw); }
+#viewDaily #dailyHome .daily-detail-card .daily-record-timeline svg { width: 16px; height: 16px; background: var(--card-bg); }
+#viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-record-content,
+#viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-record--nursing .daily-record-content {
+  padding: 7px 4px 7px 7px; border: 1px solid var(--card-border); border-radius: 16px; background: var(--row-bg);
+}
+#viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-record-thumb { width: 38px; height: 38px; border-radius: 11px; }
+#viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-record-name {
+  color: var(--ink); font-size: var(--fs-emph); font-weight: var(--fw-heavy);
+}
+#viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-record-meta {
+  color: var(--muted); font-size: var(--fs-label-sm); white-space: nowrap;
+}
+#viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-record-meta svg { width: 15px; height: 15px; }
+#viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-record:not(.daily-record--medication):not(.daily-record--nursing) .daily-record-amount > strong {
+  color: var(--record-amount); font-size: var(--fs-title); font-weight: var(--fw-heavy); white-space: nowrap;
+}
+#viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-record-amount > .daily-record-time {
+  color: var(--muted); font-size: var(--fs-caption); white-space: nowrap;
+}
+#viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-record-more { color: var(--record-faint); }
+#viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-record-more svg { width: 16px; height: 16px; }
+#viewDaily #dailyHome .daily-detail-footer { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 0; }
+#viewDaily #dailyHome .daily-detail-footer .daily-support {
+  color: var(--muted); font-size: var(--fs-body); font-weight: var(--fw-bold); white-space: nowrap;
+}
+#viewDaily #dailyHome .daily-detail-footer .ios-btn-text {
+  color: var(--orange-text); font-size: var(--fs-body); font-weight: var(--fw-heavy); white-space: nowrap;
+}
+#viewDaily #dailyHome .daily-empty { border-color: var(--card-border); }

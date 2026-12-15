@@ -124,25 +124,33 @@ assert.match(bomBackup.error, /不完整/);
 const mealBackup = Storage.validateAndParseBackup(JSON.stringify({
   version: 3,
   items: [],
-  logs: ['🌙 晚饭', '晚饭', 'dinner', '☀ 午饭', '自定义餐次', '夜宵', 'late_night', 'snack'].map((mealSlot, i) => ({
+  logs: ['🌙 晚饭', '晚饭', 'dinner', '☀ 午饭', '自定义餐次', '夜宵', 'late_night', 'snack', 'afternoon'].map((mealSlot, i) => ({
     id: 'meal-' + i, date: '2026-11-20', mealSlot
   }))
 }));
 assert.equal(mealBackup.ok, true);
 assert.deepEqual(Array.from(mealBackup.logs, log => log.mealSlot),
-  ['dinner', 'dinner', 'dinner', 'lunch', '自定义餐次', 'late_night', 'late_night', 'snack']);
+  ['dinner', 'dinner', 'dinner', 'lunch', '自定义餐次', 'late_night', 'late_night', 'snack', 'afternoon']);
 assert.equal(Utils.formatMealSlot('dinner'), '晚饭');
 assert.deepEqual(Array.from(Utils.mealSlotOptions(), slot => slot.label),
-  ['早上', '中午', '晚上', '夜宵', '零食加餐', '用药／护理']);
-assert.deepEqual(Array.from(Utils.mealSlotOptions().filter(slot => ['breakfast', 'dinner', 'late_night'].includes(slot.id)), slot => slot.icon),
-  ['sunrise', 'utensils', 'moon']);
+  ['早上', '中午', '下午', '晚上', '夜宵', '零食加餐', '用药／护理']);
+assert.deepEqual(Array.from(Utils.mealSlotOptions().filter(slot => ['breakfast', 'afternoon', 'dinner', 'late_night'].includes(slot.id)), slot => slot.icon),
+  ['sunrise', 'cloud-sun', 'utensils', 'moon']);
 assert.equal(Utils.formatMealSlotDisplay('late_night'), '夜宵');
-for (const [hour, expected] of [[0, 'late_night'], [4, 'late_night'], [5, 'breakfast'], [9, 'breakfast'],
-  [10, 'lunch'], [14, 'lunch'], [15, 'dinner'], [20, 'dinner'], [21, 'late_night'], [23, 'late_night']]) {
+assert.equal(Utils.formatMealSlot('afternoon'), '下午');
+for (const [hour, expected] of [[0, 'late_night'], [2, 'late_night'], [3, 'breakfast'], [10, 'breakfast'],
+  [11, 'lunch'], [13, 'lunch'], [14, 'afternoon'], [17, 'afternoon'], [18, 'dinner'], [20, 'dinner'], [21, 'late_night'], [23, 'late_night']]) {
   sandbox.Date = class extends Date { getHours() { return hour; } };
   assert.equal(Utils.getCurrentMealSlot(), expected);
 }
 sandbox.Date = Date;
+for (const [time, expected] of [
+  ['02:59', 'late_night'], ['03:00', 'breakfast'], ['10:59', 'breakfast'], ['11:00', 'lunch'],
+  ['13:59', 'lunch'], ['14:00', 'afternoon'], ['17:59', 'afternoon'], ['18:00', 'dinner'],
+  ['20:59', 'dinner'], ['21:00', 'late_night']
+]) assert.equal(Utils.getMealSlotFromDateTime('2026-12-02T' + time), expected, time);
+assert.equal(Domain.sanitizeLog({ date: '2026-12-02', fedAt: '2026-12-02T14:00' }).mealSlot, 'other');
+assert.equal(Domain.sanitizeLog({ date: '2026-12-02', fedAt: '2026-12-02T14:00', mealSlot: 'lunch' }).mealSlot, 'lunch');
 assert.equal(Utils.formatMealSlotDisplay('🌙 晚饭'), '晚上');
 assert.equal(Utils.formatMealSlotDisplay('自定义餐次'), '自定义餐次');
 assert.equal(Utils.formatMealSlot('自定义餐次'), '自定义餐次');

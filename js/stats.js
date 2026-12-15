@@ -129,48 +129,9 @@
     }).join(' · ');
   }
 
-  var effectColors = {
-    '日常营养': ['#F0DCC5', '#B4855B'], '肠胃': ['#DCE8CE', '#78935E'],
-    '美毛': ['#F5E5B8', '#B79548'], '洁齿': ['#D5E7EF', '#6794A9'],
-    '泌尿': ['#DFE5F3', '#7D91B8'], '体重管理': ['#EADDF0', '#9D80B0'],
-    '排毛': ['#DAEBD7', '#6F9273'], '补水': ['#D8E9F2', '#668FA5'],
-    '清新口气': ['#D7ECE2', '#5F927F'],
-    '体内驱虫': ['#EADDF0', '#9D80B0'], '体外驱虫': ['#EADDF0', '#9D80B0']
-  };
-  var effectPalette = ['日常营养', '肠胃', '美毛', '洁齿', '泌尿', '体重管理', '排毛', '补水', '清新口气']
-    .map(function (tag) { return effectColors[tag]; });
   var effectOrder = ['日常营养', '排毛', '美毛', '补水', '泌尿', '清新口气', '体内驱虫', '体外驱虫'];
-  var effectListObserver = null;
-
-  Stats.syncEffectListHint = function () {
-    var list = document.getElementById('effectReserveList');
-    var hint = document.getElementById('effectReserveScrollHint');
-    hint.hidden = list.hidden || list.children.length <= 5;
-    hint.classList.toggle('is-at-end', !hint.hidden && list.clientHeight > 0 &&
-      list.scrollTop >= list.scrollHeight - list.clientHeight - 1);
-  };
-
-  function sizeEffectList() {
-    var list = document.getElementById('effectReserveList');
-    var rows = list.querySelectorAll('.effect-product');
-    if (list.hidden || rows.length <= 5) { list.style.maxHeight = ''; Stats.syncEffectListHint(); return; }
-    var first = rows[0].getBoundingClientRect();
-    var fifth = rows[4].getBoundingClientRect();
-    if (!first.height || !fifth.height) { Stats.syncEffectListHint(); return; }
-    var style = global.getComputedStyle(list);
-    var height = fifth.bottom - first.top + parseFloat(style.paddingTop);
-    list.style.maxHeight = height + 'px';
-    Stats.syncEffectListHint();
-  }
-
-  global.addEventListener('resize', sizeEffectList);
-
-  function effectColor(tag) {
-    if (Object.hasOwn(effectColors, tag)) return effectColors[tag];
-    var hash = 0;
-    for (var i = 0; i < tag.length; i++) hash = (Math.imul(hash, 31) + tag.charCodeAt(i)) >>> 0;
-    return effectPalette[hash % effectPalette.length];
-  }
+  var effectListExpanded = false;
+  var EFFECT_LIST_PREVIEW = 5;
 
   function effectStockQuantity(item) {
     var quantity = Number(item.quantity);
@@ -215,61 +176,60 @@
   };
 
   Stats.toggleEffect = function (tag) {
+    if (selectedEffect !== tag) effectListExpanded = false;
     selectedEffect = selectedEffect === tag ? '' : tag;
     renderEffectReserve(MP.state.items);
-    document.getElementById('effectReserveList').scrollTop = 0;
-    Stats.syncEffectListHint();
     Array.from(document.querySelectorAll('#effectReserveGrid [data-effect-reserve]')).find(function (button) {
       return button.dataset.effectReserve === tag;
     })?.focus();
   };
 
+  Stats.toggleEffectList = function () {
+    effectListExpanded = !effectListExpanded;
+    renderEffectReserve(MP.state.items);
+    var toggle = document.querySelector('#effectReserveList [data-effect-all]');
+    if (toggle) toggle.focus();
+  };
+
   function renderEffectReserve(items) {
     var effects = Stats.effectReserve(items);
-    if (!effects.has(selectedEffect)) selectedEffect = '';
-    document.getElementById('effectReserveCount').textContent = Utils.formatQuantity(effects.size, '种功效');
-    var grid = document.getElementById('effectReserveGrid');
     var orderedEffects = Array.from(effects).sort(function (a, b) {
       var aRank = effectOrder.indexOf(a[0]), bRank = effectOrder.indexOf(b[0]);
       if (aRank < 0) aRank = effectOrder.length;
       if (bRank < 0) bRank = effectOrder.length;
-      return aRank - bRank || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+      return b[1].length - a[1].length || aRank - bRank || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
     });
+    if (!effects.has(selectedEffect)) { selectedEffect = ''; effectListExpanded = false; }
+    document.getElementById('effectReserveCount').textContent = Utils.formatNumber(effects.size) + ' 种 · 点徽章看商品';
+    var grid = document.getElementById('effectReserveGrid');
     grid.innerHTML = orderedEffects.map(function (entry) {
-      var tag = entry[0], count = entry[1].length, colors = effectColor(tag);
-      return '<button type="button" class="effect-reserve-choice" data-effect-reserve="' + Utils.escapeHtml(tag) +
-        '" aria-expanded="' + String(tag === selectedEffect) + '" aria-controls="effectReserveList" style="--effect-soft:' +
-        colors[0] + ';--effect-strong:' + colors[1] + '">' +
-        '<span class="effect-paw"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">' +
-        '<ellipse cx="5.5" cy="12" rx="3.5" ry="4.3"/><ellipse cx="12" cy="5.8" rx="3.5" ry="4.3"/>' +
-        '<ellipse cx="20" cy="5.8" rx="3.5" ry="4.3"/><ellipse cx="26.5" cy="12" rx="3.5" ry="4.3"/>' +
-        '<path d="M5.2 23.1C5.2 18.4 10.1 14.1 16 14.1s10.8 4.3 10.8 9c0 3.8-3.1 5.3-5.8 4.5-2-.6-3.2-1.1-5-1.1s-3 .5-5 1.1c-2.7.8-5.8-.7-5.8-4.5Z"/></svg>' +
-        '<span class="effect-paw-count">' + Utils.formatNumber(count) + '</span></span><span class="effect-name">' +
-        Utils.escapeHtml(tag) + '</span></button>';
+      var tag = entry[0], selected = tag === selectedEffect;
+      return '<button type="button" class="effect-badge-cell" data-effect-reserve="' + Utils.escapeHtml(tag) +
+        '" aria-pressed="' + String(selected) + '" aria-controls="effectReserveList">' +
+        Utils.effectBadge(tag, { count: Utils.formatNumber(entry[1].length), selected: selected }) +
+        '<span class="effect-badge-name">' + Utils.escapeHtml(tag) + '</span></button>';
     }).join('');
     var list = document.getElementById('effectReserveList');
-    if (effectListObserver) effectListObserver.disconnect();
     list.hidden = !selectedEffect;
-    list.style.maxHeight = '';
-    if (!selectedEffect) { list.innerHTML = ''; Stats.syncEffectListHint(); return; }
-    list.style.setProperty('--effect-strong', effectColor(selectedEffect)[1]);
-    list.innerHTML = effects.get(selectedEffect).map(function (product) {
-      var item = product.item;
-      return '<button type="button" class="effect-product" data-effect-product="' + Utils.escapeHtml(item.id) + '">' +
-        '<span class="effect-product-name">' + (item.brand ? '<span>' + Utils.escapeHtml(item.brand) + '</span> ' : '') +
-        '<strong>' + Utils.escapeHtml(item.name) + '</strong>' +
-        (product.unknown ? ' <small>开封余量未记录，按整件估算</small>' : '') + '</span>' +
-        '<span class="effect-product-quantity">' + Utils.escapeHtml(formatUnitQuantities(product.units)) + '</span>' +
-        Utils.uiIcon('chevron-right', 16) + '</button>';
-    }).join('');
-    sizeEffectList();
-    if (global.ResizeObserver) {
-      if (!effectListObserver) effectListObserver = new global.ResizeObserver(sizeEffectList);
-      effectListObserver.observe(list);
-      Array.from(list.querySelectorAll('.effect-product')).slice(0, 5).forEach(function (row) {
-        effectListObserver.observe(row);
-      });
-    }
+    if (!selectedEffect) { list.innerHTML = ''; return; }
+    var info = Utils.effectInfo(selectedEffect);
+    var products = effects.get(selectedEffect);
+    var shown = effectListExpanded ? products : products.slice(0, EFFECT_LIST_PREVIEW);
+    list.setAttribute('style', Utils.effectStyle(info));
+    list.innerHTML = '<div class="effect-list-head"><span class="effect-list-dot" aria-hidden="true">' +
+      '<svg viewBox="0 0 24 24" focusable="false"><path class="eb-fill" d="' + info.fill + '"/><path class="eb-stroke" d="' + info.fill + info.extra + '"/></svg></span>' +
+      '<strong>' + Utils.escapeHtml(selectedEffect) + '</strong><span class="effect-list-total">· 共 ' + Utils.formatQuantity(products.length, '款') + '</span>' +
+      (products.length > EFFECT_LIST_PREVIEW ? '<button type="button" class="effect-list-all" data-effect-all aria-expanded="' + String(effectListExpanded) + '">' +
+        (effectListExpanded ? '收起' : '全部') + ' ›</button>' : '') + '</div>' +
+      shown.map(function (product) {
+        var item = product.item;
+        return '<button type="button" class="effect-product" data-effect-product="' + Utils.escapeHtml(item.id) + '">' +
+          '<span class="effect-product-name">' + (item.brand ? '<span>' + Utils.escapeHtml(item.brand) + '</span> ' : '') +
+          '<strong>' + Utils.escapeHtml(item.name) + '</strong>' +
+          (product.unknown ? ' <small>开封余量未记录，按整件估算</small>' : '') + '</span>' +
+          '<span class="effect-product-quantity">' + Utils.escapeHtml(formatUnitQuantities(product.units)) + '</span>' +
+          Utils.uiIcon('chevron-right', 16) + '</button>';
+      }).join('');
   }
 
   Stats.aggregateUniqueProducts = function (items) {
@@ -349,7 +309,7 @@
             spec: Utils.formatItemSpec(item), unit: item.unit || '件',
             inStockQty: flavor ? Number(flavor.quantity) || 0 : Number(item.quantity) || 0,
             eatenQty: Number(item.quantity) > 0 ? Number(item.eatenCount) || 0 : Number(item.consumedCount) || Number(item.lastQuantity) || 0,
-            batchLabel: group.length > 1 ? '批次 ' + (index + 1) + (item.batchCode ? ' · 购入渠道 ' + item.batchCode : item.expDate ? ' · 到期日期 ' + item.expDate : '') : ''
+            batchLabel: group.length > 1 ? '批次 ' + (index + 1) : ''
           });
         });
       });
@@ -460,6 +420,15 @@
     return actions.length ? '<div class="forecast-package-status">' + actions.join(' · ') + '</div>' : '';
   }
 
+  /* 猫头冰箱贴（26×21）：颜色由 .note--* 的 --cat-head 决定 */
+  function catHeadMagnet() {
+    return '<svg class="cat-magnet" viewBox="0 0 30 24" width="26" height="21" aria-hidden="true" focusable="false">' +
+      '<path class="cat-magnet-body" d="M3 1l7 4.5h10L27 1l2 13.5c.5 5-5 8.5-14 8.5S.5 19.5 1 14.5z"/>' +
+      '<ellipse class="cat-magnet-shine" cx="8" cy="9" rx="3.4" ry="2.2" transform="rotate(-28 8 9)"/>' +
+      '<circle class="cat-magnet-eye" cx="10.5" cy="14" r="1.4"/><circle class="cat-magnet-eye" cx="19.5" cy="14" r="1.4"/>' +
+      '<path class="cat-magnet-mouth" d="M13.4 17.4q1.6 1.5 3.2 0"/></svg>';
+  }
+
   function treatWeightSummary(items) {
     var grams = 0;
     var known = 0;
@@ -524,10 +493,14 @@
     var scopedCny = gt.food.cny + gt.supp.cny + gt.med.cny + gt.supplies.cny;
     var scopedJpy = gt.food.jpy + gt.supp.jpy + gt.med.jpy + gt.supplies.jpy;
     var valueAmounts = [];
-    if (scopedCny > 0) valueAmounts.push('<strong>' + Utils.formatMoney(scopedCny, 'CNY') + '</strong>');
-    if (scopedJpy > 0) valueAmounts.push('<strong>' + Utils.formatMoney(scopedJpy, 'JPY') + '</strong>');
-    document.getElementById('forecastValues').innerHTML = '<span class="forecast-value-label">在库价值</span>' +
-      (valueAmounts.length ? valueAmounts.join('<i aria-hidden="true"></i>') : '<strong class="is-empty">暂无金额</strong>');
+    function valueBlock(text, cls) {
+      var unit = text.slice(-1);
+      return '<span class="coin-pill ' + cls + '"><span class="coin" aria-hidden="true"></span>' +
+        '<strong>' + text.slice(0, -1) + '<small>' + unit + '</small></strong></span>';
+    }
+    if (scopedCny > 0) valueAmounts.push(valueBlock(Utils.formatMoney(scopedCny, 'CNY'), 'is-cny'));
+    if (scopedJpy > 0) valueAmounts.push(valueBlock(Utils.formatMoney(scopedJpy, 'JPY'), 'is-jpy'));
+    document.getElementById('forecastValues').innerHTML = valueAmounts.length ? valueAmounts.join('') : '<strong class="is-empty">暂无金额</strong>';
 
     var today = Utils.getTodayStr();
     var expiryToday = Utils.getLocalTodayStr();
@@ -540,116 +513,108 @@
     var urgent = Object.keys(forecasts).filter(function (key) { return forecasts[key].low; })
       .sort(function (a, b) { return forecasts[a].days - forecasts[b].days; })[0];
 
-    var keys = ['can', 'dry', 'freeze', 'treat'];
-    ['supp', 'med', 'supplies'].forEach(function (key) {
-      if (catStats[key].skus) keys.push(key);
-    });
-    var catGridHtml = keys.map(function (key) {
+    var mainKeys = ['can', 'dry', 'freeze'];
+    var miniKeys = ['treat', 'supp', 'med', 'supplies'];
+    var mainPaper = { can: 'yellow', dry: 'orange', freeze: 'blue' };
+    var miniPaper = { treat: 'pink', supp: 'green', med: 'lilac', supplies: 'beige' };
+    function stockLabelOf(stock) { return formatUnitQuantities(stock.stockByUnit) || '无库存'; }
+
+    function mainNote(key) {
       var category = MP.CATEGORIES[key];
       var stock = catStats[key];
       var data = forecasts[key];
-      var stockLabel = formatUnitQuantities(stock.stockByUnit) || '无库存';
-      var average = Object.keys(stock.durationByUnit).map(function (unit) {
-        var duration = stock.durationByUnit[unit];
-        return '每' + Utils.escapeHtml(unit) + '约 ' + Utils.formatDays(Math.max(1, Math.round(duration.days / duration.quantity))).text;
-      }).join(' · ');
-      var showsPackageStatus = key === 'dry' || key === 'freeze';
-      var packageStatus = showsPackageStatus ? packageStatusActions(key, st.items.filter(function (item) {
+      var stockLabel = stockLabelOf(stock);
+      var packageStatus = packageStatusActions(key, st.items.filter(function (item) {
         return item.category === key;
-      })) : '';
+      }));
       var tone = forecastTone(data && data.days);
-      var meter = '';
+      var hasDays = Boolean(data && data.days !== null);
       var prediction = '';
-      var remaining = '';
-      var rate = '';
-      if (key === 'supplies') {
-        var supplyLow = supplyFastest && supplyFastest.remainingDays <= 7;
-        var supplyBadge = supplyFastest
-          ? '<span class="supply-summary-badge supply-summary-badge--' + (supplyLow ? 'warning' : 'ok') + '">' +
-            Utils.formatNumber(supplyFastest.remainingDays) + '天</span>'
-          : '';
-        var supplyMessage = supplyFastest
-          ? Utils.escapeHtml(supplyFastest.item.name) + '最先用完' + (supplyEstimates.some(function (entry) { return entry.quantity > 0 && entry.remainingDays === null; }) ? '（仅限可估算商品）' : '')
-          : supplyEstimates.some(function (entry) { return entry.openedCount > 1; }) ? '多批次同时开封，暂不估算' : '';
-        var sampleNotice = supplyEstimates.some(function (entry) { return entry.sampleCount > 0; })
-          ? '<div class="forecast-result">示例库存未计入预测</div>' : '';
-        return '<article class="ios-card metric-card forecast-tile forecast-tile--supplies">' +
-          '<button type="button" class="forecast-category" data-jump-cat="supplies"><strong>' + Utils.getCategoryIcon('supplies', 20) + '日用品</strong>' +
-          '<span class="forecast-headline"><strong class="forecast-quantity">' + Utils.formatQuantity(supplyEstimates.length, '种') + '</strong>' + supplyBadge + '</span></button>' +
-          '<div class="forecast-foot"><span class="batch-count">' + Utils.formatQuantity(stock.skus, '批') + '</span></div>' +
-          (supplyMessage || sampleNotice ? '<div class="forecast-notices">' +
-            (supplyMessage ? '<p class="supply-summary-first">' + supplyMessage + '</p>' : '') + sampleNotice + '</div>' : '') + '</article>';
-      }
+      var daysHtml = '<strong class="forecast-quantity">—</strong>';
       if (data) {
-        var coverage = data.days === null ? 0 : Math.min(100, data.days / 30 * 100);
-        if (data.days !== null && coverage < 100) meter = '<div class="forecast-meter forecast-meter--' + tone + '" aria-hidden="true"><span style="width:' + coverage + '%"></span></div>';
-        if (data.days !== null) {
+        if (hasDays) {
           var daysLabel = Utils.formatDays(data.days).text;
-          remaining = '<span class="forecast-days forecast-result--' + tone + '" aria-label="约还能吃 ' + daysLabel + '">' + daysLabel + '</span>';
-          rate = '<span class="forecast-rate" title="' + (data.source === 'actual' ? '核销平均' : '设置值') +
-            '">每天 ' + Utils.formatQuantity(data.dailyGrams, '克') + '</span>';
+          daysHtml = '<span class="forecast-days forecast-result--' + tone + ' forecast-days--' + (data.days >= 7 ? 'ok' : data.days >= 3 ? 'soon' : 'urgent') +
+            '" aria-label="约还能吃 ' + daysLabel + '"><b>' + Utils.formatNumber(Math.abs(Math.round(data.days))) + '</b><small>天</small></span>';
         } else if (!data.dailyGrams) {
           prediction += '<button type="button" class="forecast-link" data-forecast-action="settings" data-forecast-category="' + key +
             '">设置每日量，查看天数</button>';
-        } else {
-          if (!data.samples || data.realStock) prediction += '<div class="forecast-result">暂无可换算库存</div>';
+        } else if (!data.samples || data.realStock) {
+          prediction += '<div class="forecast-result">暂无可换算库存</div>';
         }
         if (data.samples) prediction += '<div class="forecast-result">示例库存未计入预测</div>';
         if (data.missing.length) {
           prediction += key === 'can' ? '<div class="forecast-missing">' + Stats.missingWeightNotice(data.missing) + '</div>'
             : '<div class="forecast-result">有 ' + Utils.formatQuantity(data.missing.length, '批') + '规格无法折算，未计入预测</div>';
         }
-        if (data.estimated && showsPackageStatus) {
+        if (data.estimated && key !== 'can') {
           var estimateHint = '有开封余量未填写，预测按整件估算';
-          var estimateLine = data.days !== null ? '按每天' + Utils.formatQuantity(data.dailyGrams, '克') + ' · ' : '';
-          rate = key === 'freeze'
-            ? '<span class="forecast-rate forecast-estimate-text">' +
-              (data.days !== null ? '<span>每天' + Utils.formatQuantity(data.dailyGrams, '克') + '</span><span aria-hidden="true">·</span>' : '') +
+          if (key === 'freeze') {
+            prediction += '<span class="forecast-rate forecast-estimate-text">' +
+              (hasDays ? '<span>每天' + Utils.formatQuantity(data.dailyGrams, '克') + '</span><span aria-hidden="true">·</span>' : '') +
               '<span class="forecast-estimate-summary">整件估算' +
               '<button type="button" class="forecast-estimate-info" data-forecast-action="estimate" title="' + estimateHint +
-              '" aria-label="' + estimateHint + '"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7v4M8 4.5v.5" stroke-linecap="round"/></svg></button></span></span>'
-            : '<button type="button" class="forecast-rate forecast-estimate-line" data-forecast-action="estimate" title="' + estimateHint +
-              '" aria-description="' + estimateHint + '">' + estimateLine + '按整件估算</button>';
-        } else if (data.estimated && key === 'can') {
+              '" aria-label="' + estimateHint + '"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7v4M8 4.5v.5" stroke-linecap="round"/></svg></button></span></span>';
+          } else if (key === 'dry') {
+            prediction += '<button type="button" class="forecast-rate forecast-estimate-line" data-forecast-action="estimate" title="' + estimateHint +
+              '" aria-description="' + estimateHint + '">' + (hasDays ? '按每天' + Utils.formatQuantity(data.dailyGrams, '克') + ' · ' : '') + '按整件估算</button>';
+          } else {
+            prediction += '<details class="forecast-estimate"><summary>有开封余量未填写，按整件估算</summary><p>这一批未填写开封后的剩余量，预测暂按整件计算。</p></details>';
+          }
+        } else if (data.estimated) {
           var missingRemainder = missingWetRemainder(st.items, expiryToday);
           if (missingRemainder) {
             prediction += '<button type="button" class="forecast-remainder-link" data-forecast-action="remainder" data-batch-id="' +
               Utils.escapeHtml(missingRemainder.id) + '">有开封余量未填写，按整件估算 <span aria-hidden="true">→</span></button>';
           }
-        } else if (data.estimated) {
-          prediction += '<details class="forecast-estimate"><summary>有开封余量未填写，按整件估算</summary><p>这一批未填写开封后的剩余量，预测暂按整件计算。</p></details>';
         }
-      } else if (key === 'treat') {
-        var weightSummary = treatWeightSummary(st.items);
-        if (weightSummary) remaining = '<span class="forecast-rate">' + weightSummary + '</span>';
       }
-
-      var hasDays = Boolean(data && data.days !== null);
-      var quantityHtml = '<strong class="forecast-quantity">' +
-        (key === 'can' ? (data.samples && !data.realStock ? '—' : data.missing.length && !data.grams ? '待补填' : Utils.formatQuantity(data.grams, '克') + (data.missing.length ? '（已换算）' : '')) : Utils.escapeHtml(stockLabel)) + '</strong>';
-      var footParts = ['<span class="batch-count">' + Utils.formatQuantity(stock.skus, '批') + '</span>'];
-      if (hasDays) footParts.push(quantityHtml);
-      if (!hasDays && remaining) footParts.push(remaining);
-      if (rate) footParts.push(rate);
-      else if (average) footParts.push('<span>' + average + '</span>');
-
-      return '<article class="ios-card metric-card forecast-tile forecast-tile--' + key +
-        (showsPackageStatus ? ' forecast-tile--with-package-status' : '') +
-        (tone === 'urgent' ? ' forecast-tile--urgent' : '') + '">' +
-        '<button type="button" class="forecast-category" data-jump-cat="' + key + '"><strong>' +
-          Utils.getCategoryIcon(key, 20) + category.label + '</strong><span class="forecast-headline">' + (hasDays ? remaining : quantityHtml) + '</span></button>' +
-        meter + '<div class="forecast-foot">' + footParts.map(function (part, index) {
-          var ownLine = index > 0 && (key === 'med' || (key === 'freeze' && data.estimated && part === rate));
-          return '<span class="forecast-foot-part' + (ownLine ? ' forecast-foot-part--line' : '') + '">' +
-            (index && !ownLine ? '<span class="forecast-sep" aria-hidden="true">·</span>' : '') + part + '</span>';
-        }).join('') + '</div>' +
-        packageStatus + (prediction ? '<div class="forecast-notices">' + prediction + '</div>' : '') + '</article>';
-    }).join('');
-    if (!gt.supp.batches && !gt.med.batches) {
-      catGridHtml += '<div class="empty-state forecast-empty forecast-wide">营养品和药品暂无库存</div>';
-    } else if (!catGridHtml) {
-      catGridHtml = '<div class="empty-state forecast-empty forecast-wide">当前分类暂无库存</div>';
+      var totalText = data && data.grams > 0
+        ? '共 ' + Utils.formatQuantity(Math.round(data.grams), '克') + (data.missing.length ? '（已换算）' : '')
+        : data && data.samples && !data.realStock ? '示例库存'
+          : data && data.missing.length ? '待补填' : stockLabel;
+      var average = Object.keys(stock.durationByUnit).map(function (unit) {
+        var duration = stock.durationByUnit[unit];
+        return '每' + unit + '约 ' + Utils.formatDays(Math.max(1, Math.round(duration.days / duration.quantity))).text;
+      }).join(' · ');
+      var usage = Utils.formatQuantity(stock.skus, '批') +
+        (data && data.dailyGrams ? ' · ' + Utils.formatQuantity(data.dailyGrams, '克') + '/天' : '');
+      return '<article class="note note--' + mainPaper[key] + ' forecast-tile forecast-tile--' + key +
+        (tone === 'urgent' ? ' forecast-tile--urgent' : '') + '">' + catHeadMagnet() + '<i class="note-fold" aria-hidden="true"></i>' + packageStatus +
+        '<button type="button" class="forecast-category" data-jump-cat="' + key + '">' +
+          '<span class="fnote-name">' + Utils.getCategoryIcon(key, 16) + category.label + '</span>' +
+          '<span class="fnote-days">' + daysHtml + '</span>' +
+          '<span class="fnote-total">' + Utils.escapeHtml(totalText) + '</span>' +
+          '<span class="fnote-usage"' + (average ? ' title="' + Utils.escapeHtml(average) + '"' : '') + '>' + usage + '</span>' +
+        '</button>' + (prediction ? '<div class="forecast-notices">' + prediction + '</div>' : '') + '</article>';
     }
+
+    function miniNote(key) {
+      var category = MP.CATEGORIES[key];
+      var stock = catStats[key];
+      var detail = '';
+      if (key === 'treat') {
+        detail = treatWeightSummary(st.items);
+      } else if (key === 'supplies') {
+        var supplyParts = [];
+        if (supplyEstimates.length) supplyParts.push(Utils.formatQuantity(supplyEstimates.length, '种'));
+        if (supplyFastest) {
+          supplyParts.push(Utils.formatNumber(supplyFastest.remainingDays) + '天', Utils.formatQuantity(stock.skus, '批'),
+            supplyFastest.item.name + '最先用完' + (supplyEstimates.some(function (entry) { return entry.quantity > 0 && entry.remainingDays === null; }) ? '（仅限可估算商品）' : ''));
+        } else if (supplyEstimates.some(function (entry) { return entry.openedCount > 1; })) {
+          supplyParts.push('多批次同时开封，暂不估算');
+        }
+        if (supplyEstimates.some(function (entry) { return entry.sampleCount > 0; })) supplyParts.push('示例库存未计入预测');
+        detail = supplyParts.join(' · ');
+      }
+      return '<button type="button" class="note note--mini note--' + miniPaper[key] + ' forecast-tile forecast-tile--' + key +
+        '" data-jump-cat="' + key + '"' + (detail ? ' title="' + Utils.escapeHtml(detail) + '"' : '') + '><i class="magnet" aria-hidden="true"></i><i class="note-fold" aria-hidden="true"></i>' +
+        '<span class="fnote-mini-name">' + category.label + '</span>' +
+        '<strong class="fnote-mini-qty">' + Utils.escapeHtml(stock.skus ? stockLabelOf(stock) : '0') + '</strong></button>';
+    }
+
+    var catGridHtml = '<div class="forecast-notes forecast-notes--main">' + mainKeys.map(mainNote).join('') + '</div>' +
+      '<div class="forecast-notes forecast-notes--mini">' + miniKeys.map(miniNote).join('') + '</div>';
     document.getElementById('categoryStatsGrid').innerHTML = catGridHtml;
     renderEffectReserve(st.items);
 
@@ -688,17 +653,19 @@
         (expiredTasks.length > 1 ? ' 等' : '') + ' · 共 ' + formatUnitQuantities(expiredTotals)
       : '';
     document.getElementById('feedingExpiredList').innerHTML = expiredTasks.map(function (entry) {
-      var name = [entry.item.brand, displayName(entry)].filter(Boolean).join(' ') +
-        (entry.shared ? ' · 共用密封整盒' : '');
+      var productName = displayName(entry) + (entry.shared ? ' · 共用密封整盒' : '');
+      var name = [entry.item.brand, productName].filter(Boolean).join(' ');
       var action = 'data-discard-item="' + Utils.escapeHtml(entry.item.id) + '" data-discard-opened="' + String(entry.opened) + '"' +
         (entry.flavor ? ' data-discard-flavor="' + Utils.escapeHtml(entry.flavor.id) + '"' : '');
       return '<button type="button" class="feeding-task-row" ' + action + '>' +
-        '<span class="feeding-task-status feeding-task-status--expired">已过期</span>' +
-        '<strong title="' + Utils.escapeHtml(name) + '">' + Utils.escapeHtml(name) + '</strong>' +
+        '<span class="feeding-task-dot" aria-hidden="true"></span>' +
+        '<span class="feeding-task-name" title="' + Utils.escapeHtml(name) + '">' +
+          (entry.item.brand ? '<small>' + Utils.escapeHtml(entry.item.brand) + '</small> ' : '') +
+          '<strong>' + Utils.escapeHtml(productName) + '</strong></span>' +
         '<span class="feeding-task-quantity">' + Utils.escapeHtml(Utils.formatQuantity(entry.quantity, entry.item.unit || '件')) + '</span>' +
         '<span class="feeding-task-days">' + Utils.formatExpiryShort(entry.days, entry.openingDeadline) + '</span>' +
         '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 18 6-6-6-6"/></svg></button>';
-    }).join('');
+    }).join('<div class="feeding-divider feeding-divider--expired" aria-hidden="true"></div>');
 
     function blockedByExpiredOpen(entry, entries) {
       return !entry.opened && entries.some(function (other) {
@@ -747,9 +714,8 @@
     var attentionCount = warningTasks.length + expiredTasks.length;
     document.getElementById('feedingAttention').classList.toggle('hidden-view', !attentionCount);
     document.getElementById('feedingAttentionCount').textContent = Utils.formatQuantity(attentionCount, '项');
-    function fact(value, label, tone) {
-      return '<div class="feeding-risk-fact' + (tone ? ' feeding-risk-fact--' + tone : '') + '"><strong>' + value +
-        '</strong><span>' + label + '</span></div>';
+    function fact(html, tone) {
+      return '<span class="feeding-risk-fact' + (tone ? ' feeding-risk-fact--' + tone : '') + '">' + html + '</span>';
     }
     document.getElementById('feedingTaskList').innerHTML = warningTasks.map(function (task) {
       var item = task.item;
@@ -758,24 +724,21 @@
       var isOpening = risk ? risk.deadline === 'opened' : task.near.evaluation.openRemaining !== null &&
         task.near.evaluation.openRemaining <= (task.near.evaluation.expDays ?? Infinity);
       var neededDays = Math.ceil(task.stock.grams / task.rate);
-      var rateLabel = Utils.formatNumber(task.rate, 2) + ' 克';
-      var facts = '<div class="feeding-risk-fact feeding-risk-fact--expiry"><strong>' + Utils.formatExpiryShort(days, isOpening) +
-        '</strong><span>' + (isOpening ? '开封保鲜期' : '包装期限') + '</span></div>' +
-        fact(Utils.formatNumber(neededDays) + ' 天', '按每天 ' + rateLabel + '吃完') +
-        (risk ? fact('≈' + Utils.formatNumber(risk.leftoverGrams, 0) + ' 克', '预计浪费', 'danger')
-          : fact(Utils.formatNumber(task.stock.grams, 0) + ' 克', '当前余量'));
+      var facts = fact((isOpening ? '开封' : '包装') + '剩 <b>' + Utils.formatNumber(Math.max(0, days)) + '</b> 天', 'soon') +
+        fact('<b>' + Utils.formatNumber(task.rate, 2) + '</b>克/天 · <b>' + Utils.formatNumber(neededDays) + '</b> 天吃完') +
+        (risk ? fact('预计浪费 <b>≈' + Utils.formatNumber(risk.leftoverGrams, 0) + '</b> 克', 'danger')
+          : fact('余 <b>' + Utils.formatNumber(task.stock.grams, 0) + '</b> 克'));
       return '<div class="feeding-warning-row feeding-warning-row--' + (risk ? 'risk' : 'expiring') + '">' +
         '<div class="feeding-warning-heading"><span class="feeding-warning-name">' +
           (item.brand ? '<span>' + Utils.escapeHtml(item.brand) + '</span> ' : '') + '<strong>' + Utils.escapeHtml(item.name) + '</strong></span>' +
-          '<span class="feeding-task-status feeding-task-status--' + (risk ? 'risk' : 'expiring') + '">' +
-        (risk ? '吃不完风险' : '临期') + '</span></div>' +
+          (risk ? '<span class="feeding-task-status feeding-task-status--risk">吃不完风险</span>' : '') + '</div>' +
         '<div class="feeding-risk-facts">' + facts + '</div>' +
         (task.stock.estimated ? '<p class="feeding-warning-note">开封余量未填写，按整件估算</p>' : '') +
         (!task.feedable ? '<p>请先处理已过期开封件。</p>' : '') +
         (task.feedable && !priorityItems.has(item.id) ? '<div class="feeding-warning-action"><button type="button" class="btn-feed btn-feed--compact" data-priority-feed="' + Utils.escapeHtml(item.id) + '"' +
           (task.feedable.flavor ? ' data-priority-flavor="' + Utils.escapeHtml(task.feedable.flavor.id) + '"' : '') +
           '><span class="btn-feed__content">' + MP.UI.feedButtonContent() + '</span></button></div>' : '') + '</div>';
-    }).join('');
+    }).join('<div class="feeding-divider" aria-hidden="true"></div>');
 
     // 1C. Priority Feeding Queue (FEFO for food and supplements only.)
     document.getElementById('priorityFeedList').innerHTML = activeFoodAndSupp.slice(0, 3).map(function (entry, index) {
@@ -792,7 +755,7 @@
         '<span class="priority-index">' + Utils.formatNumber(index + 1) + '</span>' +
         '<div class="priority-copy"><div class="priority-name"><span>' + Utils.escapeHtml(item.brand) +
           '</span> <strong>' + Utils.escapeHtml(name) + '</strong></div>' +
-          '<div class="priority-reason">' + reason +
+          '<div class="priority-reason">' + (index === 0 ? '<span class="priority-today">今天</span>' : '') + reason +
           (atRisk ? ' · <span class="priority-risk">吃不完风险</span>' : '') + '</div></div>' +
         '<button type="button" class="btn-feed btn-feed--compact" aria-label="记喂食：' + Utils.escapeHtml(name) +
           '" data-priority-feed="' + Utils.escapeHtml(item.id) + '"' +
@@ -831,7 +794,7 @@
       return String(a).localeCompare(String(b));
     });
     document.getElementById('expiryTimelineCountBadge').textContent = (nearest
-      ? '最近 ' + Utils.formatRelativeYearDate(nearest.expDate, expiryToday) + ' · ' : '') + Utils.formatQuantity(sortedMonths.length, '个月份');
+      ? '最近 ' + nearest.expDate.slice(0, 4) + '年' + Number(nearest.expDate.slice(5, 7)) + '月 · ' : '') + '共 ' + Utils.formatNumber(sortedMonths.length) + ' 个月';
     function timelineTone(days) {
       if (days !== null && days < 0) return 'urgent';
       if (days !== null && days <= 30) return 'low';
@@ -852,7 +815,7 @@
       var ymTitle = Utils.formatMonthLabel(ym);
       var days = Utils.formatExpiryShort(bucket.minDays, false);
       var multiple = bucket.items.length > 1;
-      var heading = '<span class="feeding-month-name">' + Utils.escapeHtml(ymTitle) + '</span><span>' + Utils.formatQuantity(bucket.items.length, '批') +
+      var heading = '<span class="feeding-month-name feeding-month-cal" title="' + Utils.escapeHtml(ymTitle) + '"><i><span>' + Utils.escapeHtml(String(ym).slice(0, 4)) + '</span></i><b>' + Utils.formatNumber(Number(String(ym).slice(5, 7))) + '月</b></span><span>' + Utils.formatQuantity(bucket.items.length, '批') +
         '</span><span class="forecast-days">' + days + '</span><span class="feeding-month-chevron" aria-hidden="true"></span>' +
         timelineProduct(bucket.items[0]);
       return '<li class="feeding-month forecast-result--' + tone + '">' +
@@ -884,8 +847,6 @@
     });
     var evaluatedTotal = ratingRecords.length;
     document.getElementById('tierTotalEvaluatedBadge').textContent = '已评 ' + Utils.formatQuantity(evaluatedTotal, '条');
-    document.getElementById('tierEvaluatedBreakdown').textContent = '食品 ' + Utils.formatNumber(groupCounts.food) +
-      ' · 营养品 ' + Utils.formatNumber(groupCounts.supp) + ' · 药品 ' + Utils.formatNumber(groupCounts.med);
 
     Array.prototype.forEach.call(document.querySelectorAll('#palGroupSwitch [data-pal-group]'), function (button) {
       var key = button.getAttribute('data-pal-group');
@@ -934,6 +895,10 @@
     document.getElementById('palFilterSummary').textContent = filterLabel
       ? '当前筛选：' + filterLabel + ' · ' + Utils.formatQuantity(tierMatched.length, '条') : '';
     document.getElementById('clearPalFilterBtn').classList.toggle('hidden-view', st.statsTierTab === 'all');
+    var reviewFilter = document.getElementById('palReviewFilter');
+    reviewFilter.textContent = filterLabel ? ' · ' + filterLabel : '';
+    if (filterLabel) reviewFilter.setAttribute('data-tier', st.statsTierTab); else reviewFilter.removeAttribute('data-tier');
+    document.getElementById('palReviewCount').textContent = Utils.formatNumber(tierMatched.length) + ' 条';
 
     var tierListEl = document.getElementById('palTierCardsList');
     var tierPagerEl = document.getElementById('tierPaginationBar');
@@ -968,8 +933,8 @@
       tierListEl.innerHTML = pagedTierItems.map(function (prod) {
         var palBadge = prod.badge;
         var stockText = prod.inStockQty > 0
-          ? '<span class="pal-record-stock">在库 ' + Utils.escapeHtml(Utils.formatQuantity(prod.inStockQty, prod.unit)) + '</span>'
-          : '<span>' + (prod.rep.discardedCount ? '已核销/断货' : '暂无库存') + '</span>';
+          ? '<span class="pal-record-stock">' + MP.UI.catFace('stock', MP.UI.stockMood(prod.inStockQty, prod.unit)) + '在库 ' + Utils.escapeHtml(Utils.formatQuantity(prod.inStockQty, prod.unit)) + '</span>'
+          : '<span class="pal-record-stock is-empty">' + MP.UI.catFace('stock', 'sad') + (prod.rep.discardedCount ? '已核销/断货' : '暂无库存') + '</span>';
         var title = prod.name + (prod.flavor ? ' · ' + prod.flavor.name : '');
         return '<div class="pal-record-row">' +
             '<span class="pal-record-thumb"><img class="pal-record-cover" ' +
@@ -981,7 +946,7 @@
               '<div class="pal-record-meta"><span>' + Utils.escapeHtml(prod.brand) + '</span>' + stockText +
                 (prod.batchLabel ? '<span>' + Utils.escapeHtml(prod.batchLabel) + '</span>' : '') + '</div>' +
             '</div>' +
-            '<button type="button" class="pal-record-restock" data-tier-restock="' + Utils.escapeHtml(prod.rep.id) + '">复购</button>' +
+            '<button type="button" class="pal-record-restock' + (prod.inStockQty > 0 ? '' : ' is-primary') + '" data-tier-restock="' + Utils.escapeHtml(prod.rep.id) + '">+ 复购</button>' +
           '</div>';
       }).join('');
     }
@@ -994,10 +959,10 @@
     var prefBox = document.getElementById('recent30PrefBox');
     var foodHtml;
     if (r30.all.length === 0) {
-      foodHtml = '<div style="font-size:12.5px;color:var(--text-muted);padding:8px 0;">近期暂无喂食记录，去底部「每日记录」记几笔就能看到主子的饮食分析啦</div>';
+      foodHtml = '<div class="stats-empty-note">近期暂无喂食记录，去底部「每日记录」记几笔就能看到主子的饮食分析啦</div>';
     } else {
       if (r30.food.length === 0) {
-        foodHtml = '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">近 30 天暂无普通食品记录</div>';
+        foodHtml = '<div class="stats-empty-note stats-empty-note--small">近 30 天暂无普通食品记录</div>';
       } else {
         var foods = new Map();
         var counts = { dry: 0, can: 0, freeze: 0, treat: 0, other: 0 };
@@ -1034,13 +999,8 @@
         var total = Object.values(counts).reduce(function (sum, count) { return sum + count; }, 0);
         var countUnit = '次';
         var ratioKeys = ['dry', 'can', 'freeze', 'treat', 'other'].filter(function (key) { return counts[key] > 0; });
-        var legend = ratioKeys.map(function (key) {
-          var percent = (counts[key] / total * 100).toLocaleString('zh-CN', { maximumFractionDigits: 1 });
-          return '<span class="feeding-ratio-' + key + '">' + labels[key] + ' ' +
-            Utils.formatQuantity(counts[key], countUnit) + ' · ' + percent + '%</span>';
-        }).join('');
         var segments = ratioKeys.map(function (key) {
-          return '<span class="feeding-ratio-' + key + '" style="flex-grow:' + counts[key] + '"></span>';
+          return '<span class="pref-bar-seg pref-cat-' + key + '" style="flex-grow:' + counts[key] + '"></span>';
         }).join('');
         var rankedFoods = Array.from(foods.values());
         var groups = ratioKeys.map(function (key) {
@@ -1049,13 +1009,13 @@
           function renderFood(food) {
             var brand = food.brand && !['未命名', '未命名品牌'].includes(food.brand) ? food.brand : '';
             var full = [brand, food.name, food.spec].filter(Boolean).join(' · ');
-            return '<li><details class="feeding-rank-detail"><summary><span class="feeding-rank-line"><span class="feeding-rank-product">' +
-              (brand ? '<span class="feeding-rank-brand">' + Utils.escapeHtml(brand) + '</span>' : '') +
-              '<span class="feeding-rank-name">' + Utils.escapeHtml(food.name) + '</span>' +
-              (food.spec ? '<span class="feeding-rank-spec">' + Utils.escapeHtml(food.spec) + '</span>' : '') +
-              '</span><span class="feeding-rank-count"><strong>' + Utils.formatNumber(food.count) +
-              '</strong><span>' + Utils.escapeHtml(countUnit) + '</span></span></span></summary>' +
-              '<div class="feeding-rank-full">' + Utils.escapeHtml(full) + '</div></details></li>';
+            return '<div class="pref-divider" aria-hidden="true"></div>' +
+              '<div class="pref-row"><span class="pref-dot" aria-hidden="true"></span>' +
+              '<span class="pref-name" title="' + Utils.escapeHtml(full) + '">' +
+              (brand ? '<span class="pref-brand">' + Utils.escapeHtml(brand) + '</span>' : '') +
+              '<strong class="pref-product">' + Utils.escapeHtml(food.name) + '</strong>' +
+              (food.spec ? '<span class="pref-spec">' + Utils.escapeHtml(food.spec) + '</span>' : '') +
+              '</span><span class="pref-count"><b>' + Utils.formatNumber(food.count) + '</b><small>' + Utils.escapeHtml(countUnit) + '</small></span></div>';
           }
           var amount = feedingAmounts[key];
           var categoryAverage = ['dry', 'can', 'freeze'].includes(key);
@@ -1069,29 +1029,29 @@
           }, 0);
           var amountText;
           if (categoryAverage) {
-            amountText = Utils.formatNumber(amount.grams, 1) + '克 · 吃' +
+            amountText = Utils.formatNumber(amount.grams, 1) + '克·吃' +
               Utils.formatNumber(amount.recordDates.size) + '天' + (averageDays
-                ? ' · 日均' + Utils.formatNumber(averageGrams / averageDays, 1) + '克'
+                ? '·日均' + Utils.formatNumber(averageGrams / averageDays, 1) + '克'
                 : '');
           } else {
             var averageText = averageDays
               ? Utils.formatNumber(averageGrams / averageDays, 1) + '克'
               : '—';
             amountText = (amount.missing === counts[key] ? '投喂量不完整' :
-              Utils.formatNumber(amount.grams, 1) + '克') + ' · 日均' + averageText +
-              ' · 按' + Utils.formatNumber(averageDays) + '天计';
+              Utils.formatNumber(amount.grams, 1) + '克') + '·日均' + averageText +
+              '·按' + Utils.formatNumber(averageDays) + '天计';
           }
-          var amountNote = amount.missing && amount.missing !== counts[key]
-            ? ' <span>· 部分记录无法准确换算</span>' : '';
-          return '<section class="feeding-rank-group feeding-ratio-' + key + '"><h3><span>' +
-            Utils.getCategoryIcon(key, 20) + labels[key] + '常喂</span><small class="feeding-amount" title="' +
-            (amount.missing ? '有记录无法准确换算克数，未计入' : '近30天累计投喂量') + '"><span>' + amountText + '</span>' + amountNote + '</small></h3>' +
-            '<ul class="feeding-rank-list">' + rows.slice(0, 2).map(renderFood).join('') + '</ul>' +
-            (rows.length > 2 ? '<details class="feeding-rank-more"><summary><span class="feeding-more-open">查看全部</span><span class="feeding-more-close">收起</span></summary>' +
-              '<ul class="feeding-rank-list">' + rows.slice(2).map(renderFood).join('') + '</ul></details>' : '') + '</section>';
+          var amountTitle = amount.missing ? '有记录无法准确换算克数，未计入' : '近30天累计投喂量';
+          var percent = (counts[key] / total * 100).toLocaleString('zh-CN', { maximumFractionDigits: 1 });
+          return '<section class="pref-card pref-cat-' + key + '"><header class="pref-card-head">' +
+            '<span class="pref-icon">' + Utils.getCategoryIcon(key, 16) + '</span>' +
+            '<span class="pref-cat-name">' + labels[key] + '</span>' +
+            '<span class="pref-pill">' + Utils.formatQuantity(counts[key], countUnit) + '·' + percent + '%</span>' +
+            '<span class="pref-summary" title="' + amountTitle + '">' + amountText + '</span></header>' +
+            rows.map(renderFood).join('') + '</section>';
         }).join('');
-        foodHtml = '<div class="feeding-ratio-bar" aria-hidden="true">' + segments + '</div>' +
-          '<div class="feeding-ratio-legend">' + legend + '</div>' + groups;
+        foodHtml = '<div class="pref-bar" aria-hidden="true">' + segments + '</div>' +
+          '<div class="pref-cards">' + groups + '</div>';
       }
     }
 
@@ -1137,6 +1097,7 @@
         '</span>' + (count ? '<span class="feeding-care-measure" aria-hidden="true"><span class="feeding-care-measure-text"></span>' + measurements + '</span>' : '') +
         (count ? '<span class="feeding-care-items" role="list">' + rows + '</span>' : '') +
         '</span><span class="feeding-care-meta"><span class="feeding-care-count">' + Utils.formatQuantity(count, '次') + '</span>' +
+        '<span class="feeding-care-face" aria-hidden="true">' + MP.UI.catFace('stock', count ? 'happy' : 'sad') + '</span>' +
         '<span class="' + (count ? 'feeding-care-arrow' : 'feeding-care-arrow-space') + '" aria-hidden="true"></span></span>';
       var className = 'feeding-care-row feeding-care-' + kind;
       if (!count) return '<div class="' + className + '"><div class="feeding-care-heading">' + heading + '</div></div>';
@@ -1254,6 +1215,7 @@
         (scopeBrands.all.size ? '这个分类还没有品牌' : '这个币种还没有品牌') + '</div>';
     } else {
       brandEl.innerHTML = visibleBrands.map(function (brand) {
+        var rank = brandNames.indexOf(brand);
         var group = brandGroups[brand];
         var rows = group.products.map(function (product) {
           var inStock = product.inStockQty > 0;
@@ -1273,10 +1235,10 @@
         var initial = Array.from(brand)[0].toUpperCase();
         return '<div class="brand-list-entry"><button type="button" class="brand-list-summary" data-brand-toggle="' +
           Utils.escapeHtml(brand) + '" aria-expanded="' + String(open) + '">' +
-          '<svg class="brand-avatar" data-tone="' + brandTone(brand) + '" aria-hidden="true" viewBox="0 0 36 36" width="34" height="34">' +
+          '<span class="brand-avatar-wrap">' + '<svg class="brand-avatar" data-tone="' + brandTone(brand) + '" aria-hidden="true" viewBox="0 0 36 36" width="34" height="34">' +
           '<path d="M3 15 L5 3 L14 10 H22 L31 3 L33 15 Q40 34 18 34 Q-4 34 3 15Z" fill="color-mix(in srgb, var(--brand-avatar-color) 16%, var(--card-bg))"/>' +
           '<text x="18" y="25" font-size="15" font-weight="600" text-anchor="middle" fill="var(--brand-avatar-color)">' +
-          Utils.escapeHtml(initial) + '</text></svg>' +
+          Utils.escapeHtml(initial) + '</text></svg>' + (rank < 3 && amount > 0 ? '<svg class="brand-medal brand-medal--' + ['gold', 'silver', 'bronze'][rank] + '" width="14" height="17" viewBox="0 0 14 17" aria-hidden="true"><path class="brand-medal-ribbon" d="M2.5 0h3.5l1.5 6-3 .8ZM8 0h3.5L9.5 6.8 6.5 6Z"/><circle class="brand-medal-disc" cx="7" cy="11.2" r="4.8" stroke-width="1.4"/><path class="brand-medal-star" d="M7 8.8l.75 1.5 1.65.25-1.2 1.15.3 1.65L7 12.6l-1.5.75.3-1.65-1.2-1.15 1.65-.25Z"/></svg>' : '') + '</span>' +
           '<span class="brand-list-info"><span class="brand-list-name">' + Utils.escapeHtml(brand) + '</span>' +
           '<span class="brand-list-stock">在库 ' + Utils.formatQuantity(group.activeSkus, '款') + '</span></span>' +
           '<span class="brand-list-value"><span class="brand-list-spend" title="' + Utils.escapeHtml(primaryText) + '">' +

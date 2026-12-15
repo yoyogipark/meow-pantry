@@ -47,22 +47,83 @@ function dataProjection(backup) {
   });
 }
 
+function addCurrentSchemaDefaults(original, normalized) {
+  if (Array.isArray(original) && Array.isArray(normalized)) {
+    return original.map((value, index) => addCurrentSchemaDefaults(value, normalized[index]));
+  }
+  if (!original || typeof original !== 'object' || Array.isArray(original) ||
+      !normalized || typeof normalized !== 'object' || Array.isArray(normalized)) return plain(original);
+  const expected = plain(original);
+  for (const [key, value] of Object.entries(normalized)) {
+    if (!Object.prototype.hasOwnProperty.call(original, key)) expected[key] = plain(value);
+    else expected[key] = addCurrentSchemaDefaults(original[key], value);
+  }
+  return expected;
+}
+
+function addCurrentItemDefaults(item, domain, index) {
+  return addCurrentSchemaDefaults(item, domain.sanitizeItem(plain(item), index));
+}
+
+async function readProtocol2State(window, db) {
+  const authority = await import('../js/protocol2-authority.mjs');
+  const priorBudget = globalThis.MeowAuthorityBudget;
+  globalThis.MeowAuthorityBudget = window.MeowAuthorityBudget;
+  let result;
+  try {
+    result = await authority.createAuthorityReader(db, {
+      store: window.MeowPantry.IDB_CONFIG.STORE,
+      markerKey: window.MeowPantry.STORAGE_KEYS.IDB_COMMIT,
+      subtle: window.crypto.subtle
+    }).read();
+  } finally {
+    if (priorBudget === undefined) delete globalThis.MeowAuthorityBudget;
+    else globalThis.MeowAuthorityBudget = priorBudget;
+  }
+  assert.equal(result.status, 'complete', 'durable protocol 2 authority is readable: ' + result.message);
+  return result;
+}
+
+async function waitForCommittedStorage(window, label) {
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    const save = window.MeowPantry.Storage.getSaveState();
+    if (!save.retrying && !save.protected && save.memoryRevision === save.fullRevision) return;
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  assert.fail('Timed out waiting for committed storage (' + label + '): ' +
+    JSON.stringify(window.MeowPantry.Storage.getSaveState()));
+}
+
 async function assertPersisted(window, env, expected) {
   const mp = window.MeowPantry;
-  const [storedItems, storedSettings, storedLogs, storedHistory] = await readDb(env.db);
-  const idbItems = JSON.parse(storedItems);
-  const idbLogs = JSON.parse(storedLogs);
-  const idbHistory = JSON.parse(storedHistory);
+  const authority = await readProtocol2State(window, env.db);
+  const idbItems = authority.state.items;
+  const idbLogs = authority.state.logs;
+  const idbHistory = authority.state.stockHistory;
   const mirror = JSON.parse(env.local.get(keys.local));
-  assert.deepEqual(mirror.items, idbItems, 'local reference items match IndexedDB');
-  assert.deepEqual(mirror.logs, idbLogs, 'local reference records match IndexedDB');
-  assert.deepEqual(mirror.stockHistory, idbHistory, 'local reference history matches IndexedDB');
-  assert.ok(JSON.parse(storedSettings).lastSavedAt);
-  assert.deepEqual(plain(mp.state.items), idbItems, 'in-memory items match IndexedDB');
-  assert.deepEqual(plain(mp.state.logs), idbLogs, 'in-memory records match IndexedDB');
-  assert.deepEqual(plain(mp.state.stockHistory), idbHistory,
+  const referenceItems = plain(idbItems).map(item => {
+    const row = Object.assign({}, item);
+    delete row.photoIds;
+    delete row.images;
+    delete row.imageData;
+    delete row.image;
+    return row;
+  });
+  if (mirror.commitId === authority.authority.marker.commitId) {
+    assert.deepEqual(mirror.items, referenceItems, 'current local reference items match protocol 2 projection');
+    assert.deepEqual(mirror.logs, plain(idbLogs), 'current local reference records match IndexedDB');
+    assert.deepEqual(mirror.stockHistory, plain(idbHistory), 'current local reference history matches IndexedDB');
+  } else {
+    assert.equal(mp.state.storageHealth.lsAvailable, false,
+      'a stale local mirror must not be reported as current');
+  }
+  assert.ok(authority.authority.marker.operationalSettings.lastSavedAt);
+  assert.deepEqual(plain(mp.state.items), plain(idbItems), 'in-memory items match IndexedDB');
+  assert.deepEqual(plain(mp.state.logs), plain(idbLogs), 'in-memory records match IndexedDB');
+  assert.deepEqual(plain(mp.state.stockHistory), plain(idbHistory),
     'in-memory complete history matches IndexedDB');
-  assert.deepEqual(idbHistory, expected.stockHistory, 'persisted complete history matches baseline');
+  assert.deepEqual(plain(idbHistory), expected.stockHistory, 'persisted complete history matches baseline');
   assert.deepEqual(idbItems.map(item => item.id), expected.items.map(item => item.id));
   assert.deepEqual(idbLogs.map(log => log.id), expected.logs.map(log => log.id));
   assert.deepEqual(idbHistory.map(row => row.id), expected.stockHistory.map(row => row.id));
@@ -92,7 +153,7 @@ async function run() {
       expDate: '2020-01-01', images: [photoB, photoC] }
   ];
 
-  const env = await setup(inputItems, 3, settings);
+  const env = await setup(inputItems, 6, settings);
   env.local.clear();
   let window = await boot(env, true);
   try {
@@ -174,6 +235,7 @@ async function run() {
     window.close();
     window = await boot(env, true);
     mp = window.MeowPantry;
+    await waitForCommittedStorage(window, 'restart');
     assert.equal(mp.Storage.isPhotoReadOnly(), false);
     assert.equal(mp.state.stockHistory.length, 508);
     assert.deepEqual(plain(mp.state.items.find(item => item.id === 'dry-main').vendorExtension),
@@ -196,7 +258,9 @@ async function run() {
     assert.equal(await new Promise(resolve => mp.Storage.restorePreRestoreSnapshot(resolve)), true);
     const snapshotRestored = await mp.Storage.buildBackupObject();
     const snapshotProjection = dataProjection(snapshotRestored);
-    assert.deepEqual(snapshotProjection.items, baseline.items, 'snapshot restores all items and archive photos');
+    const snapshotExpectedItems = baseline.items.map((item, index) => addCurrentItemDefaults(item, mp.Domain, index));
+    assert.deepEqual(snapshotProjection.items, snapshotExpectedItems,
+      'snapshot restores every original item field and current-schema defaults');
     assert.deepEqual(snapshotProjection.logs, baseline.logs, 'snapshot restores all records');
     assert.deepEqual(snapshotProjection.stockHistory, baseline.stockHistory,
       'snapshot restores complete history including every field, identity, order and relation');
@@ -209,7 +273,7 @@ async function run() {
     let originalBackup = await mp.Storage.buildBackupObject();
     const originalProjection = dataProjection(originalBackup);
     for (let round = 1; round <= 3; round++) {
-      const target = await setup([], 3, settings);
+      const target = await setup([], 6, settings);
       target.local.clear();
       const restoredWindow = await boot(target, true);
       try {
@@ -249,8 +313,8 @@ async function run() {
       const saved = await save(mp.Storage);
       const saveMs = performance.now() - saveStart;
       assert.equal(saved.ok, true, 'mixed save at ' + count + ': ' + saved.outcome);
-      const idbHistory = JSON.parse((await readDb(env.db))[3]);
-      assert.deepEqual(idbHistory, history, 'large save preserves every history field in order');
+      const idbHistory = (await readProtocol2State(window, env.db)).state.stockHistory;
+      assert.deepEqual(plain(idbHistory), history, 'large save preserves every history field in order');
       assert.deepEqual(idbHistory.map(row => row.id), history.map(row => row.id));
 
       let snapshotMetrics = '';

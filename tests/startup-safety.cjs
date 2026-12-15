@@ -2,6 +2,20 @@ const assert = require('node:assert/strict');
 const { IDBFactory } = require('fake-indexeddb');
 const { setup, readDb, boot, keys, newerItem, observeWrites } = require('./photo-protection.cjs');
 
+function assertOriginalValues(actual, expected, label) {
+  if (Array.isArray(expected)) {
+    assert.ok(Array.isArray(actual), label + ' remains an array');
+    assert.equal(actual.length, expected.length, label + ' length');
+    expected.forEach((value, index) => assertOriginalValues(actual[index], value, label + '[' + index + ']'));
+  } else if (expected && typeof expected === 'object') {
+    assert.ok(actual && typeof actual === 'object' && !Array.isArray(actual), label + ' remains an object');
+    for (const [key, value] of Object.entries(expected)) {
+      assert.ok(Object.prototype.hasOwnProperty.call(actual, key), label + '.' + key + ' remains present');
+      assertOriginalValues(actual[key], value, label + '.' + key);
+    }
+  } else assert.deepEqual(actual, expected, label);
+}
+
 async function writeDb(env, updates) {
   await new Promise((resolve, reject) => {
     const tx = env.db.transaction('kv', 'readwrite');
@@ -195,7 +209,7 @@ async function run() {
     } finally { env.db.close(); }
   });
 
-  await check('restore checks all main keys before writing', async () => {
+  await check('protocol 2 restore ignores malformed legacy fixed keys', async () => {
     for (const key of [keys.items, keys.settings, keys.logs, keys.history]) {
       const env = await setup();
       try {
@@ -206,14 +220,22 @@ async function run() {
         try {
           const storage = window.MeowPantry.Storage;
           assert.equal(storage.isPhotoReadOnly(), false);
+          const beforeAuthority = storage.getVerifiedAuthority();
           const backup = storage.validateAndParseBackup(JSON.stringify(await storage.buildBackupObject()));
           assert.equal(backup.ok, true);
           await writeDb(env, [[key, '{invalid']]);
           const beforeDb = await readDb(env.db);
-          const beforeLocal = Array.from(env.local);
-          assert.equal(await new Promise(resolve => storage.applyBackupData(backup, true, resolve)), false, key);
-          assert.deepEqual(await readDb(env.db), beforeDb, key);
-          assert.deepEqual(Array.from(env.local), beforeLocal, key);
+          const splitKeys = [keys.items, keys.settings, keys.logs, keys.history];
+          const beforeSplitLocal = splitKeys.map(localKey => env.local.get(localKey));
+          assert.equal(await new Promise(resolve => storage.applyBackupData(backup, true, resolve)), true, key);
+          assert.deepEqual((await readDb(env.db)).slice(0, 4), beforeDb.slice(0, 4), key);
+          assert.equal((await readDb(env.db))[[keys.items, keys.settings, keys.logs, keys.history].indexOf(key)],
+            '{invalid', key + ' remains unchanged as a legacy key');
+          assert.deepEqual(splitKeys.map(localKey => env.local.get(localKey)), beforeSplitLocal,
+            key + ' does not import or rewrite local legacy partitions');
+          assert.equal(storage.getVerifiedAuthority().status, 'protocol2-ready');
+          assertOriginalValues(storage.getVerifiedAuthority().data, beforeAuthority.data,
+            key + ' preserves all prior authoritative fields');
         } finally { window.close(); }
       } finally { env.db.close(); }
     }
@@ -259,6 +281,7 @@ async function run() {
         const window = await boot(env, true);
         try {
           assert.equal(window.MeowPantry.Storage.isPhotoReadOnly(), true);
+          if (key === keys.logs) window.MeowPantry.UI.switchTab('daily');
           if (key === keys.history) window.document.getElementById('openStockHistoryBtn').click();
           assert.match(window.document.querySelector(selector).textContent, /无法核对/, key);
           assert.deepEqual(await readDb(env.db), beforeDb);
@@ -309,20 +332,32 @@ async function run() {
     } finally { env.db.close(); }
   });
 
-  await check('snapshot cannot overwrite after main data becomes unreadable', async () => {
+  await check('protocol 2 snapshot uses verified authority despite malformed legacy keys', async () => {
     const env = await setup();
     try {
       const [rawItems] = await readDb(env.db);
       const settings = { lastSavedAt: 1000, lsSlimMode: false };
-      env.local.set(keys.local, JSON.stringify({ items: JSON.parse(rawItems), logs: [], stockHistory: [], settings }));
+      env.local.set(keys.local, JSON.stringify({
+        items: JSON.parse(rawItems), logs: [], stockHistory: [], settings
+      }));
       const window = await boot(env, true);
       try {
+        const storage = window.MeowPantry.Storage;
+        const beforeAuthority = storage.getVerifiedAuthority();
         await writeDb(env, [[keys.logs, '{invalid']]);
         const beforeDb = await readDb(env.db);
-        const beforeLocal = Array.from(env.local);
-        assert.equal(await new Promise(resolve => window.MeowPantry.Storage.savePreRestoreSnapshot(resolve)), false);
-        assert.deepEqual(await readDb(env.db), beforeDb);
-        assert.deepEqual(Array.from(env.local), beforeLocal);
+        const splitKeys = [keys.items, keys.settings, keys.logs, keys.history];
+        const beforeSplitLocal = splitKeys.map(key => env.local.get(key));
+        assert.equal(await new Promise(resolve => storage.savePreRestoreSnapshot(resolve)), true);
+        const afterDb = await readDb(env.db);
+        assert.deepEqual(afterDb.slice(0, 4), beforeDb.slice(0, 4),
+          'protocol 2 does not write through malformed legacy fixed keys');
+        assert.equal(afterDb[2], '{invalid');
+        assert.equal(storage.getVerifiedAuthority().status, 'protocol2-ready');
+        assert.deepEqual(storage.getVerifiedAuthority().data, beforeAuthority.data,
+          'the snapshot commit uses the verified business root');
+        assert.deepEqual(splitKeys.map(key => env.local.get(key)), beforeSplitLocal,
+          'legacy local split sources are retained untouched');
       } finally { window.close(); }
     } finally { env.db.close(); }
   });
@@ -349,14 +384,16 @@ async function run() {
     } finally { env.db.close(); }
   });
 
-  await check('write-time IndexedDB read failures do not fall back to writing', async () => {
-    for (const key of [keys.items, keys.settings, keys.logs, keys.history]) {
+  await check('protocol 2 authority read aborts do not fall back to writing', async () => {
+    for (const key of [keys.commit, 'mp2/authority-floor', 'mp2/migration/p1-evidence']) {
       const env = await setup();
       try {
         const [rawItems] = await readDb(env.db);
         const settings = { lastSavedAt: 1000, lsSlimMode: false, pantryHistoryHintSeen: true };
         await writeDb(env, [[keys.settings, JSON.stringify(settings)]]);
-        env.local.set(keys.local, JSON.stringify({ items: JSON.parse(rawItems), logs: [], stockHistory: [], settings }));
+        env.local.set(keys.local, JSON.stringify({
+          items: JSON.parse(rawItems), logs: [], stockHistory: [], settings
+        }));
         const window = await boot(env, true);
         try {
           const storage = window.MeowPantry.Storage;
@@ -371,9 +408,7 @@ async function run() {
                 const get = store.get.bind(store);
                 store.get = requestedKey => {
                   const request = get(requestedKey);
-                  if (requestedKey === key) Object.defineProperty(request, 'result', {
-                    get() { throw new Error('injected read failure'); }, set() {}
-                  });
+                  if (requestedKey === key) request.addEventListener('success', () => tx.abort(), { once: true });
                   return request;
                 };
                 return store;
@@ -768,37 +803,45 @@ async function run() {
     }
   });
 
-  await check('write prechecks reject newly incomplete splits and damaged legacy photo aliases', async () => {
+  await check('protocol 2 writes ignore incomplete legacy splits and damaged photo aliases', async () => {
     for (const defect of ['missing logs', 'missing history', 'missing settings and logs', 'imageData', 'image']) {
       const env = await setup();
       try {
         const [rawItems] = await readDb(env.db);
         const settings = { lastSavedAt: 1000, lsSlimMode: false, pantryHistoryHintSeen: true };
         await writeDb(env, [[keys.settings, JSON.stringify(settings)]]);
-        env.local.set(keys.local, JSON.stringify({ items: JSON.parse(rawItems), logs: [], stockHistory: [], settings }));
+        env.local.set(keys.local, JSON.stringify({
+          items: JSON.parse(rawItems), logs: [], stockHistory: [], settings
+        }));
         const window = await boot(env, true);
         try {
           const storage = window.MeowPantry.Storage;
           assert.equal(storage.isPhotoReadOnly(), false);
+          const beforeAuthority = storage.getVerifiedAuthority();
           const backup = storage.validateAndParseBackup(JSON.stringify(await storage.buildBackupObject()));
           assert.equal(backup.ok, true);
-          env.local.set(keys.items, rawItems);
-          env.local.set(keys.settings, JSON.stringify({ ...settings, schemaVersion: 4 }));
-          env.local.set(keys.logs, '[]');
-          env.local.set(keys.history, '[]');
+          const beforeDb = await readDb(env.db);
+          const legacyLocal = [keys.items, keys.settings, keys.logs, keys.history];
           if (defect === 'missing settings and logs') {
             env.local.delete(keys.settings);
             env.local.delete(keys.logs);
           } else if (defect.startsWith('missing')) env.local.delete(defect === 'missing logs' ? keys.logs : keys.history);
           else env.local.set(keys.items, JSON.stringify([{ ...newerItem, [defect]: 'broken' }]));
-          const beforeDb = await readDb(env.db);
-          const beforeLocal = Array.from(env.local);
-          assert.equal(await new Promise(resolve => storage.saveToStorage(false, resolve)), false);
-          assert.equal(await new Promise(resolve => storage.savePreRestoreSnapshot(resolve)), false);
-          assert.equal(storage.recordCompactSwipeHint(), false);
-          assert.equal(await new Promise(resolve => storage.applyBackupData(backup, true, resolve)), false);
-          assert.deepEqual(await readDb(env.db), beforeDb);
-          assert.deepEqual(Array.from(env.local), beforeLocal);
+          const beforeLegacyLocal = legacyLocal.map(key => env.local.get(key));
+          assert.equal((await new Promise(resolve => storage.saveToStorage(false, resolve))), true);
+          assert.equal(await new Promise(resolve => storage.savePreRestoreSnapshot(resolve)), true);
+          assert.equal(storage.recordCompactSwipeHint(), true);
+          const mergeResult = await new Promise(resolve =>
+            storage.applyBackupData(backup, true, (ok, error) => resolve({ok, error})));
+          assert.equal(mergeResult.ok, true, mergeResult.error);
+          assert.deepEqual((await readDb(env.db)).slice(0, 4), beforeDb.slice(0, 4),
+            'protocol 2 leaves legacy fixed-key data untouched');
+          assert.deepEqual(legacyLocal.map(key => env.local.get(key)), beforeLegacyLocal,
+            'protocol 2 does not rewrite or import damaged local split sources');
+          assert.equal(env.local.get('meow_pantry_compact_swipe_hint_seen'), '1');
+          assert.equal(storage.getVerifiedAuthority().status, 'protocol2-ready');
+          assertOriginalValues(storage.getVerifiedAuthority().data, beforeAuthority.data,
+            'writes preserve every prior authoritative field, not damaged legacy copies');
         } finally { window.close(); }
       } finally { env.db.close(); }
     }
@@ -831,7 +874,7 @@ async function run() {
         ]);
         assert.equal(storage.isPhotoReadOnly(), true);
         db = await new Promise(resolve => storage.openIDB(resolve));
-        assert.deepEqual(Array.from(db.objectStoreNames), ['kv', 'photos']);
+        assert.deepEqual(Array.from(db.objectStoreNames), ['attachments', 'kv', 'photos', 'restoreJobs', 'restoreParts']);
         const storedKeys = await new Promise((resolve, reject) => {
           const tx = db.transaction('kv', 'readonly');
           const request = tx.objectStore('kv').getAllKeys();

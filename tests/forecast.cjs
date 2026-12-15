@@ -15,22 +15,28 @@ assert.equal(fallback.dry.days, 30);
 assert.equal(fallback.freeze.days, 10);
 assert.equal(fallback.can.days, 4);
 assert.equal(fallback.can.low, true);
-assert.equal(fallback.can.source, 'default');
+assert.equal(fallback.can.source, 'settings');
 
 const history = ['2026-11-19', '2026-11-17', '2026-11-16'].map(date => ({
   date, category: 'can', unit: '杯', itemId: wet.id,
   action: 'consume', beforeQty: 2, afterQty: 1, unitWeightGrams: 100
 }));
 const measured = Forecast.compute([wet], history, defaults, today).can;
-assert.equal(measured.dailyGrams, 75);
-assert.equal(measured.source, 'actual');
+assert.equal(measured.dailyGrams, defaults.can);
+assert.equal(measured.source, 'settings');
 const discarded = { ...history[0], action: 'discard', beforeQty: 4, afterQty: 0 };
 assert.equal(Forecast.compute([wet], [discarded, ...history], defaults, today).can.dailyGrams, measured.dailyGrams);
-assert.equal(Forecast.compute([wet], [discarded, ...history.slice(0, 2)], defaults, today).can.source, 'default');
-assert.equal(Forecast.compute([wet], history.slice(0, 2), defaults, today).can.source, 'default');
-assert.equal(Forecast.compute([wet], history.map(row => ({ ...row, date: today })), defaults, today).can.source, 'default');
+assert.equal(Forecast.compute([wet], [discarded, ...history.slice(0, 2)], defaults, today).can.source, 'settings');
+assert.equal(Forecast.compute([wet], history.slice(0, 2), defaults, today).can.source, 'settings');
+assert.equal(Forecast.compute([wet], history.map(row => ({ ...row, date: today })), defaults, today).can.source, 'settings');
 const undo = { ...history[0], action: 'revert', beforeQty: 1, afterQty: 2 };
-assert.equal(Forecast.compute([wet], [undo, ...history], defaults, today).can.source, 'default');
+assert.equal(Forecast.compute([wet], [undo, ...history], defaults, today).can.dailyGrams, defaults.can);
+for (const emptyDailyAmount of [null, 0, '']) {
+  const noRate = Forecast.compute([wet], history, { can: emptyDailyAmount }, today).can;
+  assert.equal(noRate.dailyGrams, 0);
+  assert.equal(noRate.days, null);
+  assert.equal(noRate.low, false);
+}
 
 const openedWet = { ...wet, isOpened: true, openRemainFraction: 0.25 };
 assert.equal(Forecast.compute([openedWet], [], defaults, today).can.grams, 62.5);
@@ -53,7 +59,7 @@ assert.equal(Forecast.compute([{ ...wet, expDate: today }], [], defaults, today)
 const weightedHistory = [...history, { ...history[2], date: '2026-11-15' }]
   .map((row, index) => ({ ...row, id: 'consume-' + index, unitWeightGrams: 100 * (index + 1) }));
 const linkedUndo = { ...undo, revertsHistoryId: 'consume-2' };
-assert.equal(Forecast.compute([wet], [linkedUndo, ...weightedHistory], defaults, today).can.dailyGrams, 140);
+assert.equal(Forecast.compute([wet], [linkedUndo, ...weightedHistory], defaults, today).can.dailyGrams, defaults.can);
 
 const missing = { ...wet, id: 'missing', unit: '罐', quantity: 7, unit_net_weight_g: null, spec: '85g' };
 const incomplete = Forecast.compute([wet, missing], [], defaults, today).can;

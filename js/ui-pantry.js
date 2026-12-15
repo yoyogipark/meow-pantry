@@ -10,10 +10,42 @@
     return pieces === null ? '件数未明' : '共 ' + Utils.formatQuantity(pieces, '件');
   }
 
+  // Item evaluations only depend on the item and today's date, so one render pass can reuse them.
+  var renderCache = null;
+
+  function withRenderCache(render) {
+    return function () {
+      if (renderCache) return render.apply(this, arguments);
+      renderCache = { evaluated: new Map(), statuses: new Map() };
+      try {
+        return render.apply(this, arguments);
+      } finally {
+        renderCache = null;
+      }
+    };
+  }
+
+  function cached(store, item, compute) {
+    if (!renderCache) return compute(item);
+    var map = renderCache[store];
+    if (!map.has(item)) map.set(item, compute(item));
+    return map.get(item);
+  }
+
+  function evaluate(item) {
+    return cached('evaluated', item, function (row) { return Domain.evaluateItem(row); });
+  }
+
+  function itemStatusCounts(item) {
+    return cached('statuses', item, function (row) {
+      return Object.values(Domain.summarizeStockDetailStatuses([row]));
+    });
+  }
+
   function itemHasStatus(item, status) {
-    var counts = Object.values(Domain.summarizeStockDetailStatuses([item]));
+    var counts = itemStatusCounts(item);
     return counts.length ? counts.some(function (count) { return count[status] > 0; })
-      : Domain.evaluateItem(item).status === status;
+      : evaluate(item).status === status;
   }
 
   function summarizeArchivedPieces(items, allUnits) {
@@ -87,44 +119,61 @@
     return count ? { count: count, unit: unit } : { count: null, unit: unit };
   }
 
+
   function usedStockCount(item) {
     var total = Number(item.eatenCount) || 0;
     var discarded = Number(item.discardedCount) || 0;
     return discarded > total ? null : Utils.round2(total - discarded);
   }
 
-  function catStockIcon(expression) {
-    var eyes = expression === 'low'
-      ? '<circle cx="10.5" cy="12.5" r="1.25" fill="currentColor"/><circle cx="21.5" cy="12.5" r="1.25" fill="currentColor"/><ellipse cx="16" cy="17.5" rx="1.2" ry="1.7" fill="currentColor" stroke="none"/>'
-      : expression === 'empty'
-        ? '<path d="M8.5 13l3-1.5 2 1.5m5 0 2-1.5 3 1.5M13.5 17q2.5-2 5 0"/>'
-        : expression === 'closed'
-          ? '<path d="M8.5 12.5q2 2 4 0m7 0q2 2 4 0m-9.5 4q2 1.5 4 0"/>'
-          : '<path d="M8.5 13q2-3 4 0m7 0q2-3 4 0m-9.5 3q2 2 4 0"/>';
-    return '<svg class="cat-stock-icon" aria-hidden="true" viewBox="0 0 32 24" width="32" height="24">' +
+  // In-stock mood — the only rule for every「在库」cat. Threshold kept from the pantry card: 0 sad, 1 normal, 2+ happy.
+  // Weight units (克 / kg …) are never「just one left」, so any amount above 0 is happy.
+  function stockMood(count, unit) {
+    var n = Number(count) || 0;
+    if (n <= 0) return 'sad';
+    if (/^(克|千克|毫克|g|kg|mg)$/i.test(String(unit || '').trim())) return 'happy';
+    return n <= 1 ? 'normal' : 'happy';
+  }
+  UI.stockMood = stockMood;
+
+  // The only cat-face component (flat head, pointed ears, round chin, blush).
+  // kind: 'stock' | 'open' | 'used' (colour); mood: 'sad' | 'normal' | 'happy' | 'smile' | 'closed' (features).
+  var CAT_FEATURES = {
+    normal: '<circle cx="10.5" cy="12.5" r="1.25" fill="currentColor"/><circle cx="21.5" cy="12.5" r="1.25" fill="currentColor"/><ellipse cx="16" cy="17.5" rx="1.2" ry="1.7" fill="currentColor" stroke="none"/>',
+    happy: '<path d="M8.5 13q2-3 4 0m7 0q2-3 4 0m-9.5 3q2 2 4 0"/>',
+    smile: '<path d="M8.5 13q2-3 4 0m7 0q2-3 4 0m-9.5 3q2 2 4 0"/>',
+    closed: '<path d="M8.5 12.5q2 2 4 0m7 0q2 2 4 0m-9.5 4q2 1.5 4 0"/>',
+    // sad: brows high at the inner end (worried, not angry), dot eyes, a downturned mouth, one light-blue tear under the right eye
+    sad: '<path d="M8.6 10.4 L12 9.5 M23.4 10.4 L20 9.5" stroke-width="1.1"/>' +
+      '<circle cx="10.5" cy="12.6" r="1.25" fill="currentColor" stroke="none"/><circle cx="21.5" cy="12.6" r="1.25" fill="currentColor" stroke="none"/>' +
+      '<path d="M14.1 17.8 q1.9-1.4 3.8 0" stroke-width="1.2"/>' +
+      '<path class="cat-face-tear" d="M21.6 14.4 q.95 1.5 0 2.2 q-.95-.7 0-2.2z" stroke="none"/>'
+  };
+  function catFace(kind, mood) {
+    var features = CAT_FEATURES[mood] || CAT_FEATURES.happy;
+    return '<svg class="cat-stock-icon cat-face--' + kind + ' cat-face--' + (mood in CAT_FEATURES ? mood : 'happy') + '" aria-hidden="true" viewBox="0 0 32 24" width="32" height="24">' +
       '<path class="cat-stock-face" d="M3 1l7 4.5h12L29 1l2 14c.5 5-5 8-15 8S.5 20 1 15z"/>' +
       '<g fill="#EBC0B3" opacity=".8"><ellipse cx="6" cy="17" rx="2.3" ry="1.1"/><ellipse cx="26" cy="17" rx="2.3" ry="1.1"/></g>' +
       '<g class="cat-stock-expression" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">' +
-      eyes + '</g></svg>';
+      features + '</g></svg>';
   }
+  UI.catFace = catFace;
 
   function archiveLiveStock(quantity, unit) {
     var rounded = Utils.round2(quantity);
-    var isWeight = /^(克|千克|毫克|g|kg|mg)$/i.test(unit.trim());
-    var expression = quantity > 0 && quantity <= 1 && !isWeight ? 'low' : 'full';
     var text = quantity > 0 ? '同款在库 ' + Utils.formatQuantity(rounded, unit) : '同款暂无在库';
     return '<span class="archive-live-stock' + (quantity <= 0 ? ' is-zero' : '') + '">' +
-      catStockIcon(expression) + '<span>' + Utils.escapeHtml(text) + '</span></span>';
+      catFace('stock', stockMood(quantity, unit)) + '<span>' + Utils.escapeHtml(text) + '</span></span>';
   }
 
   function catStockBar(quantity, unit, opened, used, productQuantity) {
-    var face = productQuantity <= 0 ? 'empty' : productQuantity <= 1 ? 'low' : 'full';
+    var face = stockMood(productQuantity, unit);
     var showUnits = opened.unit !== unit;
-    function column(kind, label, count, countUnit, expression) {
+    function column(kind, label, count, countUnit, mood) {
       var formatted = count === null ? '—' : Utils.formatNumber(count);
       var spoken = count === null ? label + '数量未确认' : label + ' ' + Utils.formatQuantity(count, countUnit);
       return '<span class="cat-stock-column cat-stock-column--' + kind + (count === 0 ? ' is-zero' : '') +
-        '" role="group" aria-label="' + Utils.escapeHtml(spoken) + '">' + catStockIcon(expression) +
+        '" role="group" aria-label="' + Utils.escapeHtml(spoken) + '">' + catFace(kind === 'opened' ? 'open' : kind, mood) +
         '<span class="cat-stock-label" aria-hidden="true">' + label + ' <strong>' + Utils.escapeHtml(formatted) +
         '</strong>' + (count === null || !showUnits ? '' : '<small>' + Utils.escapeHtml(countUnit) + '</small>') + '</span></span>';
     }
@@ -132,8 +181,16 @@
       column('opened', '开封', opened.count, opened.unit, 'smile') +
       column('used', '已用', used, unit, 'closed') + '</div>';
   }
+  // One cat-head stock bar for a single batch: the pantry card and the 编辑商品 sheet both render this.
+  UI.itemCatStockBar = function (item) {
+    var product = MP.Stats.aggregateUniqueProducts(MP.state.items).find(function (entry) {
+      return entry.key === Domain.getProductGroupKey(item);
+    });
+    return catStockBar(Number(item.quantity) || 0, item.unit || '件', openedStockCount(item), usedStockCount(item),
+      product ? product.inStockQty : 0);
+  };
 
-  UI.renderStatusCounts = function () {
+  UI.renderStatusCounts = withRenderCache(function () {
     var st = MP.state;
     var cStock = 0;
     var cExpiring = 0;
@@ -152,7 +209,7 @@
           if (it.brand && it.brand.trim()) brands.add(it.brand.trim());
         }
       }
-      var ev = Domain.evaluateItem(it);
+      var ev = evaluate(it);
       if (ev.status === 'empty') {
         if (it.manualFeedArchive !== true) emptyItems.push(it);
       } else {
@@ -163,6 +220,14 @@
       }
     });
     var cEmpty = Domain.groupEmptyItemsByProduct(emptyItems).length;
+    var warnImpact = document.getElementById('warnImpactLine');
+    if (warnImpact) {
+      document.getElementById('warnImpactText').innerHTML = cExpiring > 0
+        ? '按这个设置，现在有 <b id="warnImpactCount">' + Utils.formatNumber(cExpiring) + '</b> 批临期'
+        : '按这个设置，现在没有临期批次';
+      warnImpact.classList.toggle('is-empty', cExpiring === 0);
+      warnImpact.disabled = cExpiring === 0;
+    }
     document.getElementById('pantryStockSummary').textContent =
       '口粮 ' + Utils.formatQuantity(foodProducts.size, '款') + ' · ' + Utils.formatQuantity(brands.size, '个品牌');
 
@@ -200,12 +265,12 @@
     }
 
     document.getElementById('pantryStatusHint').classList.toggle('hidden-view', st.settings.pantryStatusHintSeen);
-  };
+  });
 
   function itemMatchesStatus(it, ev) {
     var st = MP.state;
     if (st.pantryHealthFilter === 'expiring_packages') {
-      return Object.values(Domain.summarizeStockDetailStatuses([it])).some(function (unit) { return unit.expiring > 0; });
+      return itemStatusCounts(it).some(function (unit) { return unit.expiring > 0; });
     }
     if (st.statusFilter === 'in_stock' && ev.status === 'empty') return false;
     if (st.statusFilter === 'expiring' || st.statusFilter === 'expired') {
@@ -241,10 +306,10 @@
     return entries;
   }
 
-  UI.renderCategoryPills = function (resetMissingCategory) {
+  UI.renderCategoryPills = withRenderCache(function (resetMissingCategory) {
     var st = MP.state;
     var counts = { all: 0, dry: 0, can: 0, freeze: 0, treat: 0, supp: 0, med: 0, supplies: 0 };
-    var matched = Domain.archiveViewItems(st.items).filter(function (item) { return itemMatchesStatus(item, Domain.evaluateItem(item)); });
+    var matched = Domain.archiveViewItems(st.items).filter(function (item) { return itemMatchesStatus(item, evaluate(item)); });
     var archiveMode = st.statusFilter === 'empty';
     if (archiveMode) matched = matched.filter(function (item) { return !item.manualFeedArchive; });
     pantryEntries(matched).forEach(function (entry) {
@@ -260,8 +325,10 @@
     for (var i = 0; i < btns.length; i++) {
       var cat = btns[i].getAttribute('data-cat');
       var baseLabel = cat === 'all' ? '全部' : (MP.CATEGORIES[cat]?.label || '其他');
-      var icon = cat === 'all' ? '' : Utils.getCategoryIcon(cat, 20) + ' ';
-      btns[i].innerHTML = icon + Utils.escapeHtml(baseLabel) + ' ' + Utils.formatNumber(counts[cat] || 0);
+      var icon = cat === 'all'
+        ? '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg> '
+        : Utils.getCategoryIcon(cat, 20) + ' ';
+      btns[i].innerHTML = icon + Utils.escapeHtml(baseLabel) + ' <span class="pill-chip-count">' + Utils.formatNumber(counts[cat] || 0) + '</span>';
       var hidden = cat !== 'all' && !counts[cat] && cat !== st.catFilter;
       btns[i].classList.toggle('hidden-view', hidden);
       btns[i].classList.toggle('active', cat === st.catFilter);
@@ -272,7 +339,7 @@
     bar.classList.toggle('is-collapsed', collapsed);
     bar.toggleAttribute('inert', collapsed);
     bar.setAttribute('aria-hidden', String(collapsed));
-  };
+  });
 
   UI.renderBrandDropdown = function () {
     var st = MP.state;
@@ -393,7 +460,7 @@
       '<span class="progress-bar" style="width:' + percentage + '%;" aria-hidden="true"></span></button>';
   }
 
-  function renderDetailedDatePanel(item, evaluated, opened) {
+  function renderDetailedDatePanel(item, evaluated, opened, role) {
     var hasProduction = Boolean(item.prodDate);
     var hasShelf = Boolean(item.shelfLifeValue);
     var hasExpiry = Boolean(item.expDate);
@@ -407,14 +474,24 @@
       Utils.escapeHtml(Utils.formatQuantity(item.shelfLifeValue, item.shelfLifeUnit === 'days' ? '天' : '个月')) + '</div></div>';
     if (hasExpiry) {
       var daysText = Utils.formatExpiryShort(evaluated.expDays, false);
-      var expiryDays = '<span class="detail-card-expiry-days detail-card-status detail-card-status--' + tone + '" aria-label="' +
+      var expiryDays = '<span class="detail-card-expiry-days detail-card-status pill pill--l detail-card-status--' + tone + '" aria-label="' +
         daysText + '">' + daysText.replace(/ /g, '') + '</span>';
       cells += '<div><div class="detail-card-date-label">到期日期</div><div class="detail-card-date-expiry">' +
         Utils.escapeHtml(item.expDate) + expiryDays + '</div></div>';
     }
-    return '<div class="detail-card-shelf detail-card-track--' + tone + (opened ? ' detail-card-shelf--opened' : '') + '">' +
+    return '<div class="detail-card-shelf detail-card-track--' + tone + (opened ? ' detail-card-shelf--opened' : '') +
+      (role === 'secondary' ? ' is-secondary' : ' is-primary') + '"' + tierAttr(evaluated.expDays, false) + '>' +
       '<div class="detail-card-dates detail-card-dates--' + columnCount + '">' + cells + (percentage === null ? '' : detailedShelfProgress(percentage)) + '</div>' +
       '<span class="detail-card-shelf-tip hidden-view" role="status"></span></div>';
+  }
+
+  function warnThreshold() {
+    return Number(MP.state && MP.state.settings && MP.state.settings.warnDays) || 60;
+  }
+
+  function tierAttr(days, opened) {
+    var threshold = warnThreshold();
+    return ' data-tier="' + Utils.expiryTier(days, opened ? Math.min(10, threshold) : threshold) + '"';
   }
 
   function openedRemainingPercentage(item, days) {
@@ -428,8 +505,8 @@
     if (percent === null) return '';
     var limit = Number(item.openDaysLimit);
     var tone = Utils.formatDays(days).tone;
-    var label = Utils.formatOpeningExpiry(days);
-    return '<div class="detail-card-open-progress detail-card-open-progress--' + tone + '">' +
+    var label = Utils.formatOpeningExpiry(days).replace(/(\d[\d,]*)/, '<b>$1</b>');
+    return '<div class="detail-card-open-progress detail-card-open-progress--' + tone + '"' + tierAttr(days, true) + '>' +
       '<div class="detail-card-open-progress-label"><strong>' + label + '</strong><span>共 ' + Utils.formatQuantity(limit, '天') + '</span></div>' +
       '<button type="button" class="progress-track" data-open-progress aria-label="开封保鲜期剩余 ' + Utils.formatPercent(percent) + '">' +
       '<span class="progress-bar" style="width:' + percent + '%;" aria-hidden="true"></span>' +
@@ -440,7 +517,7 @@
       '<span class="detail-card-shelf-tip hidden-view" role="status"></span></div>';
   }
 
-  function detailedFlavorOpenStock(item, unit, evaluated) {
+  function detailedFlavorOpenStock(item, unit, evaluated, role) {
     var flavors = item.flavors.filter(function (flavor) {
       return Number(flavor.quantity) > 0 && flavor.openedDate;
     });
@@ -456,11 +533,8 @@
         '</div>' + detailedOpenedProgress(item, days, true) + '</div>';
     }).join('');
     return '<div class="detail-card-open-stock detail-card-open-stock--' +
-      Utils.formatDays(evaluated.openRemaining).tone + '">' + groups + '</div>';
-  }
-
-  function stockActionIcon(path) {
-    return '<svg class="stock-action-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg> ';
+      Utils.formatDays(evaluated.openRemaining).tone + (role === 'secondary' ? ' is-secondary' : ' is-primary') + '"' +
+      tierAttr(evaluated.openRemaining, true) + '>' + groups + '</div>';
   }
 
   function cardOverflowMenu(item, showHistory) {
@@ -496,7 +570,7 @@
     var locationPurchase = [item.location ? Utils.uiIcon('map-pin', 14) + Utils.escapeHtml(item.location) : '',
       item.batchCode ? '购入渠道 ' + Utils.escapeHtml(item.batchCode) : '',
       purchased > 0 ? '购入 ' + Utils.escapeHtml(Utils.formatNumber(purchased) + group.unit) : ''].filter(Boolean).join(' · ');
-    var ev = Domain.evaluateItem(item);
+    var ev = evaluate(item);
     var datePanel = renderDetailedDatePanel(item, ev, opened);
     var freshPanel = '';
     if (Number(item.openDaysLimit) > 0) {
@@ -536,7 +610,7 @@
           (opened ? '<button type="button" data-action="consume-one" data-id="' + id + '" class="btn-feed inventory-primary-action">' + actionContent + '</button>' : '') + '</div></div></article>';
   }
 
-  UI.renderPantryList = function () {
+  UI.renderPantryList = withRenderCache(function () {
     var currentPreview = MP.Storage.getPreviewSources();
     var missingItems = Boolean(currentPreview && currentPreview.items === '无法核对');
     document.querySelector('.status-card-grid').classList.toggle('hidden-view', missingItems);
@@ -560,7 +634,7 @@
     sort.value = archiveMode ? st.archiveSortBy || 'finished_desc' : supplyMode ? st.supplySortBy || 'supply_days_asc' : st.sortBy;
     var q = st.searchQuery.trim().toLowerCase();
     var filtered = Domain.archiveViewItems(st.items).filter(function (it) {
-      var ev = Domain.evaluateItem(it);
+      var ev = evaluate(it);
       if (!itemMatchesStatus(it, ev)) return false;
       if (st.catFilter === 'food' ? ev.group !== 'food' :
         st.catFilter !== 'all' && it.category !== st.catFilter) return false;
@@ -576,8 +650,8 @@
     });
 
     if (!archiveMode) filtered.sort(function (a, b) {
-      var ea = Domain.evaluateItem(a);
-      var eb = Domain.evaluateItem(b);
+      var ea = evaluate(a);
+      var eb = evaluate(b);
       if (st.sortBy === 'exp_asc') return ea.effectiveDays - eb.effectiveDays;
       if (st.sortBy === 'exp_desc') return eb.effectiveDays - ea.effectiveDays;
       if (st.sortBy === 'prod_desc') return String(b.prodDate || '').localeCompare(String(a.prodDate || ''));
@@ -625,8 +699,8 @@
     if (st.pantryDisplayMode === 'compact' && !archiveMode && !supplyMode && sort.value === 'exp_asc') {
       var groupOrder = { expired: 0, expiring: 1, fresh: 2 };
       entries.sort(function (a, b) {
-        return (a.item ? groupOrder[Domain.evaluateItem(a.item).status] : 3) -
-          (b.item ? groupOrder[Domain.evaluateItem(b.item).status] : 3);
+        return (a.item ? groupOrder[evaluate(a.item).status] : 3) -
+          (b.item ? groupOrder[evaluate(b.item).status] : 3);
       });
     }
     var hasExtraFilter = (st.statusFilter !== 'in_stock' || Boolean(st.pantryHealthFilter) || st.catFilter !== 'all' || st.brandFilter !== 'all' || Boolean(q));
@@ -639,8 +713,8 @@
       var redeemed = filtered.filter(function (item) { return !item.manualFeedArchive; });
       var redeemedPieces = archiveMode ? archivePieceCount(redeemed) : 0;
       summaryTxt.textContent = archiveMode
-        ? Utils.formatQuantity(pantryEntries(redeemed).length, '款') + '，' +
-          (redeemedPieces === null ? '核销件数未明' : '共 ' + Utils.formatQuantity(redeemedPieces, '件已核销'))
+        ? '当前筛选：' + pantryEntries(redeemed).length + ' 款，' +
+          (redeemedPieces === null ? '核销件数未明' : '共 ' + Utils.formatNumber(redeemedPieces) + ' 件已核销')
         : '当前筛选结果：共 ' + Utils.formatQuantity(displayCount, unitWord);
     }
 
@@ -675,9 +749,11 @@
       return archiveLiveStock(totals.quantity, unit);
     }
 
+    pagerEl.classList.remove('is-archive');
+    pagerEl.querySelector('.list-pagination-total')?.classList.add('hidden-view');
     if (archiveMode) {
       var esc = Utils.escapeHtml;
-      function dateText(date, year) { return date ? (date.slice(0, 4) === year ? date.slice(5) : date) : ''; }
+      var redeemedGroups = new Map();
       function redemption(count, unit) { return count ? '核销 ' + Utils.formatQuantity(count, unit) : '核销数量未记录'; }
       function archiveThumb(item, compact) {
         var photo = MP.getItemCoverSrc(item);
@@ -698,20 +774,40 @@
         var quantity = Utils.round2(events.reduce(function (sum, event) { return sum + event.quantity; }, 0));
         return quantity <= archivedItemCount(item) && (includeDiscarded || !item.discardedCount) ? events : [];
       }
-      function allSingleUse(batches) {
-        return batches.every(function (item) {
-          var events = recordedEvents(item);
-          return events.length > 0 && events.every(function (event) { return event.mode === 'single'; }) &&
-            Utils.round2(events.reduce(function (sum, event) { return sum + event.quantity; }, 0)) === archivedItemCount(item);
-        });
+      // Event dates (opened / used / redeemed): M月D日, with the year only when it is not this year.
+      function eventDate(date) {
+        var parts = String(date || '').split('-');
+        if (parts.length < 3) return String(date || '');
+        var md = Number(parts[1]) + '月' + Number(parts[2]) + '日';
+        return parts[0] === Utils.getTodayStr().slice(0, 4) ? md : parts[0] + '年' + md;
       }
-      function dateLine(opening, finished, category, discarded, unit, referenceYear) {
-        var year = [opening, finished].filter(Boolean).every(function (date) {
-          return date.slice(0, 4) === referenceYear;
-        }) ? referenceYear : '';
-        var parts = [opening && dateText(opening, year) + (category === 'med' ? ' 使用' : ' 开封'),
-          finished && dateText(finished, year) + (discarded ? ' 核销（含丢弃 ' + Utils.formatQuantity(discarded, unit) + '）' : ' 核销')].filter(Boolean);
-        return parts.length ? parts.map(function (date) { return '<span>' + esc(date) + '</span>'; }).join(' <wbr>→ ') : '核销日期未记录';
+      // Footer of a redeemed card: one cat + the same product still in stock (unopened), opened ones as a note.
+      // Same product still live: total, opened (a shared-seal pack counts every piece once its box is open), unopened.
+      function sameProductStock(groupKey) {
+        var quantity = 0, opened = 0;
+        st.items.forEach(function (item) {
+          if (!(Number(item.quantity) > 0) || Domain.getProductGroupKey(item) !== groupKey) return;
+          quantity += Number(item.quantity);
+          var open = openedStockCount(item);
+          if (Domain.hasSharedSeal(item) && open.count) opened += Number(item.quantity);
+          else if (open.count && open.unit === (item.unit || '件')) opened += open.count;
+        });
+        quantity = Utils.round2(quantity);
+        opened = Math.min(Utils.round2(opened), quantity);
+        return { quantity: quantity, opened: opened, unopened: Utils.round2(quantity - opened) };
+      }
+      function redeemedStockFooter(group, rep, unit) {
+        var stock = sameProductStock(group.groupKey);
+        var has = stock.unopened > 0;
+        var copy = (has ? '<strong>同款在库 ' + esc(Utils.formatQuantity(stock.unopened, unit)) + '</strong>' : '<strong>同款暂无在库</strong>') +
+          (stock.opened > 0 ? '<small>另有 ' + esc(Utils.formatNumber(stock.opened)) + ' ' + esc(unit) + '开封中</small>' : '');
+        return '<div class="redeemed-stock-footer' + (has ? ' has-stock' : ' is-empty') + '">' +
+          '<div class="redeemed-stock">' + catFace('stock', stockMood(stock.unopened, unit)) + '<div class="redeemed-stock-copy">' + copy + '</div></div>' +
+          '<div class="redeemed-stock-actions">' +
+          archiveAction('archive-history', rep, historyIcon, ' class="redeemed-history-btn" aria-label="流水" title="流水"') +
+          archiveAction('restock-new', rep, '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>复购入库</span>',
+            ' class="redeemed-restock-btn' + (has ? '' : ' is-primary') + '"') +
+          '</div></div>';
       }
       function archiveBody(group, batches, total, unit, showSummaryPrice, referenceYear) {
         var days = 0, datedUnits = 0;
@@ -739,58 +835,69 @@
           }
           var events = recordedEvents(item, showSummaryPrice).filter(function (event) { return event.mode === 'single'; });
           var knownCount = Utils.round2(events.reduce(function (sum, event) { return sum + event.quantity; }, 0));
-          var details = events.slice().reverse().sort(function (a, b) { return b.date.localeCompare(a.date); }).map(function (event) {
-            return '<div class="redeemed-batch-main"><span class="redeemed-dates"><span>' +
-              esc(dateText(event.date, referenceYear) + ' 使用') + '</span></span>' +
-              (events.length > 1 || batches.length > 1 || knownCount < count ? '<span>' + esc(Utils.formatQuantity(event.quantity, unit)) + '</span>' : '') +
-              '</div>';
-          });
-          if (!events.length || knownCount < count) {
-            details.push('<div class="redeemed-batch-main"><span class="redeemed-dates">' +
-              (reverted ? '已撤销核销' : dateLine(item.archivedOpenedDate || item.openedDate,
-                item.finishedDate, item.category, item.discardedCount, unit, referenceYear)) + '</span>' +
-              (events.length ? '<span>其他核销 ' + esc(Utils.formatQuantity(count - knownCount, unit)) + '</span>' :
-                batches.length > 1 && count > 0 ? '<span>' + esc(Utils.formatQuantity(count, unit)) + '</span>' : '') +
-              (duration !== null ? '<span class="redeemed-duration">用时 ' + esc(Utils.formatQuantity(duration, '天')) + '</span>' : '') + '</div>');
+          // Row 1: #n · 开封日「开封」→ 核销日「核销」· 用时 N天
+          var opening = item.archivedOpenedDate || item.openedDate;
+          var finishedAt = item.finishedDate;
+          var thisYear = Utils.getTodayStr().slice(0, 4);
+          var shortYear = [opening, finishedAt].filter(Boolean).some(function (date) { return date.slice(0, 4) !== thisYear; });
+          function pairDate(date) {
+            var parts = date.split('-');
+            return (shortYear ? parts[0].slice(2) + '年' : '') + Number(parts[1]) + '月' + Number(parts[2]) + '日';
           }
+          function dated(date, label) { return '<span class="redeemed-when"><b>' + esc(pairDate(date)) + '</b><small>' + label + '</small></span>'; }
+          var dates = reverted ? '<span class="redeemed-when"><b>已撤销核销</b></span>' :
+            (opening ? dated(opening, item.category === 'med' ? '开始使用' : '开封') + (finishedAt ? '<span class="redeemed-arrow" aria-hidden="true">→</span>' : '') : '') +
+            (finishedAt ? dated(finishedAt, '核销') : opening ? '' : '<span class="redeemed-when"><b>核销日期未记录</b></span>');
+          var main = '<div class="redeemed-batch-main"><span class="redeemed-batch-id pill pill--s">#' + (batches.length - index) + '</span>' +
+            '<span class="redeemed-dates">' + dates + '</span>' +
+            (duration !== null && !(events.length && knownCount >= count) ?
+              '<span class="redeemed-duration pill pill--m">用时 ' + esc(Utils.formatQuantity(duration, '天')) + '</span>' : '') + '</div>';
+          // Row 2: starts with the redeemed quantity, then single-dose dates, discarded part and purchase
           var pack = item.purchasePackaging;
-          var purchase = [
-            pack && '购入 ' + UI.purchasePackagingLabel(pack, item.unit),
+          var redeemedText = count > 0 ? '核销 ' + Utils.formatQuantity(count, unit) +
+            (events.length && knownCount < count ? '（使用 ' + Utils.formatQuantity(knownCount, unit) + ' · 其他 ' + Utils.formatQuantity(Utils.round2(count - knownCount), unit) + '）' : '') : '';
+          var line = [redeemedText].concat(events.slice().sort(function (a, b) { return b.date.localeCompare(a.date); }).map(function (event) {
+            return eventDate(event.date) + '使用 ' + Utils.formatQuantity(event.quantity, unit);
+          }), [
+            item.discardedCount && '含丢弃 ' + Utils.formatQuantity(item.discardedCount, unit),
+            pack && UI.purchasePackagingLabel(pack, item.unit).replace('，', ''),
             (pack || !hideBatchUnitPrices) && Utils.formatMoney(pack ? item.price * pack.size * pack.count : item.price, item.currency, pack ? '' : unit),
-            item.batchCode && '购入渠道 ' + item.batchCode
-          ].filter(Boolean).join(' · ');
-          var shelfDates = [item.prodDate && '生产日期 ' + item.prodDate,
-            item.expDate && '到期日期 ' + item.expDate].filter(Boolean);
-          var shelf = shelfDates.map(function (date) { return '<span class="redeemed-shelf-date">' + esc(date) + '</span>'; }).join('');
-          details[0] = details[0].replace('<div class="redeemed-batch-main">', '<div class="redeemed-batch-main"><span class="redeemed-batch-id">#' +
-            (batches.length - index) + '</span>');
-          return '<div class="redeemed-batch">' + details.join('') +
-            (purchase ? '<div class="redeemed-muted">' + esc(purchase) + '</div>' : '') +
-            (shelf ? '<div class="redeemed-muted redeemed-shelf">' + shelf + '</div>' : '') +
+            item.batchCode
+          ]).filter(Boolean).join(' · ');
+          // Row 3: shelf dates, always YYYY-MM-DD
+          var shelf = [item.prodDate && '生产日期 ' + item.prodDate, item.expDate && '到期日期 ' + item.expDate].filter(Boolean).join(' · ');
+          return '<div class="redeemed-batch">' + main +
+            (line ? '<div class="redeemed-line">' + esc(line) + '</div>' : '') +
+            (shelf ? '<div class="redeemed-line redeemed-shelf">' + esc(shelf) + '</div>' : '') +
             cardOverflowMenu(item, false) + '</div>';
         });
-        var metrics = datedUnits ? ['均每' + unit + ' ' + Utils.formatQuantity(Math.max(1, Math.round(days / datedUnits)), '天')] : [];
-        costs.forEach(function (cost, currency) {
-          metrics.push((batches.length > 1 ? '平均' : '') + Utils.formatMoney(cost.price / cost.units, currency, unit));
-        });
-        var countLabel = total === null ? '核销件数未明' :
-          batches.every(Domain.isFullyRevertedStockArchive) ? '已撤销核销' : redemption(total, unit);
-        var summary = '<div class="redeemed-summary"><strong>' + esc(batches.length > 1 && total ? '共' + countLabel : countLabel) + '</strong>' +
-          esc((batches.length > 1 ? ' · ' + batches.length + '批' : '') + (metrics.length ? ' · ' + metrics.join(' · ') : '')) + '</div>';
+        var fullyReverted = batches.every(Domain.isFullyRevertedStockArchive);
+        var cells = [];
+        if (total !== null && total > 0 && !fullyReverted) cells.push([Utils.formatNumber(total), unit, '已核销']);
+        if (datedUnits) cells.push([String(Math.max(1, Math.round(days / datedUnits))), '天', '均每' + unit + '用时']);
+        var mainCost = null;
+        costs.forEach(function (cost, currency) { if (!mainCost || cost.units > mainCost.units) mainCost = Object.assign({ currency: currency }, cost); });
+        if (mainCost) {
+          cells.push([Math.round(mainCost.price / mainCost.units).toLocaleString('en-US'),
+            (MP.CURRENCIES[mainCost.currency] || MP.CURRENCIES.CNY).unitWord, '平均每' + unit]);
+        }
+        var summary = cells.length ? '<div class="redeemed-stats">' + cells.map(function (cell) {
+          return '<div class="redeemed-stat"><span class="redeemed-stat-value"><b>' + esc(cell[0]) + '</b><small>' + esc(cell[1]) +
+            '</small></span><span class="redeemed-stat-label">' + esc(cell[2]) + '</span></div>';
+        }).join('') + '</div>' : '';
         var folded = rows.length > 3 ? '<details class="redeemed-older"><summary>查看更早 ' + (rows.length - 3) + ' 批</summary>' +
           rows.slice(3).join('') + '</details>' : '';
         var rep = group.latestItem;
         var stock = liveTotals.get(group.groupKey)?.quantity || 0;
         return {
+          avgDays: datedUnits ? Math.max(1, Math.round(days / datedUnits)) : null,
+          fullyReverted: fullyReverted,
           summary: summary,
           batches: '<div class="redeemed-batches">' + rows.slice(0, 3).join('') + folded + '</div>',
           footer: '<div class="archive-footer redeemed-footer">' + archiveLiveStock(stock, unit) +
             archiveAction('archive-history', rep, historyIcon, ' aria-label="流水" title="流水"') +
             archiveAction('restock-new', rep, '复购入库') + '</div>',
-          detailFooter: '<div class="archive-footer redeemed-footer cat-stock-footer">' + archiveCatStock(group) +
-            '<div class="detail-card-action-buttons">' +
-            archiveAction('archive-history', rep, historyIcon, ' aria-label="流水" title="流水"') +
-            archiveAction('restock-new', rep, '复购入库') + '</div></div>'
+          detailFooter: redeemedStockFooter(group, rep, unit)
         };
       }
       function renderRedeemed(group, compact, month) {
@@ -802,26 +909,31 @@
         var content = archiveBody(group, batches, total, unit, !compact, referenceYear);
         var thumbnail = archiveThumb(item, compact);
         if (compact) {
-          var duration = batchDuration(batches[0]);
-          var single = allSingleUse(batches);
-          var fullyReverted = batches.every(Domain.isFullyRevertedStockArchive);
-          var countLabel = total === null ? '核销件数未明' : fullyReverted ? '已撤销核销' :
-            single ? '使用 ' + Utils.formatQuantity(total, unit) : redemption(total, unit);
-          var summaryYear = /^\d{4}-\d{2}$/.test(month) ||
-            [batches[0].archivedOpenedDate || batches[0].openedDate, batches[0].finishedDate].filter(Boolean)
-              .every(function (date) { return date.slice(0, 4) === referenceYear; }) ? referenceYear : '';
-          var summaryDate = fullyReverted ? '' : dateText(batches[0].finishedDate, summaryYear);
-          var meta = [countLabel, !single && duration !== null && '用时 ' + Utils.formatQuantity(duration, '天'), summaryDate].filter(Boolean);
-          return '<article class="ios-card archive-card redeemed-compact"><details><summary>' + thumbnail +
-            '<span class="redeemed-compact-copy"><span class="redeemed-compact-name"><strong>' + esc(item.name) + '</strong> ' + esc(item.brand) +
-            '</span><span class="redeemed-muted"><span class="redeemed-collapsed-meta">' + esc(meta.join(' · ')) +
-            '</span><span class="redeemed-open-meta">' + esc(countLabel) + '</span></span></span><span class="redeemed-chevron" aria-hidden="true">›</span></summary>' +
-            '<div class="redeemed-expanded">' + content.batches + content.footer + '</div></details></article>';
+          // 极简 C: one tappable row; tapping opens the 核销记录 sheet with the detailed card
+          redeemedGroups.set(group.groupKey, group);
+          var rowSpec = Utils.formatInventoryItemSpec(item);
+          var usage = [content.avgDays !== null && '用了 ' + Utils.formatQuantity(content.avgDays, '天'),
+            content.fullyReverted ? '已撤销核销' : total === null ? '核销件数未明' : total > 0 && '核销 ' + Utils.formatQuantity(total, unit)
+          ].filter(Boolean).join(' · ');
+          var live = sameProductStock(group.groupKey).unopened;
+          var finished = batches[0].finishedDate;
+          return '<button type="button" class="redeemed-row" data-redeemed-detail="' + esc(group.groupKey) + '" aria-label="查看核销记录：' + esc(item.name) + '">' +
+            '<span class="redeemed-row-photo">' + archiveThumb(item, true) + '</span>' +
+            '<span class="redeemed-row-copy">' +
+              '<span class="redeemed-row-meta">' + esc([item.brand, (MP.CATEGORIES[item.category] || MP.CATEGORIES.dry).label].filter(Boolean).join(' · ')) + '</span>' +
+              '<span class="redeemed-row-name"><span class="redeemed-row-title">' + esc(item.name) + '</span>' + (rowSpec ? '<small>' + esc(rowSpec) + '</small>' : '') + '</span>' +
+              (usage ? '<span class="redeemed-row-meta">' + esc(usage) + '</span>' : '') +
+            '</span>' +
+            '<span class="redeemed-row-side">' +
+              (finished && !content.fullyReverted ? '<span class="redeemed-row-date pill pill--m">' + esc(eventDate(finished)) + '</span>' : '') +
+              '<span class="redeemed-row-stock' + (live > 0 ? '' : ' is-empty') + '">' + catFace('stock', stockMood(live, unit)) +
+                (live > 0 ? '在库 ' + esc(Utils.formatQuantity(live, unit)) : '暂无在库') + '</span>' +
+            '</span></button>';
         }
         var spec = Utils.formatInventoryItemSpec(item);
-        return '<article class="ios-card archive-card redeemed-card"><div class="redeemed-heading">' +
+        return '<article class="ios-card archive-card redeemed-card" data-cat="' + esc(item.category) + '"><div class="redeemed-heading">' +
           archiveAction('preview-img', item, thumbnail, ' class="redeemed-photo" aria-label="查看商品图片"') +
-          '<div class="redeemed-copy"><div class="redeemed-tags"><span class="redeemed-category">' + esc(MP.CATEGORIES[item.category].label) +
+          '<div class="redeemed-copy"><div class="redeemed-tags"><span class="redeemed-category pill pill--m">' + esc(MP.CATEGORIES[item.category].label) +
           '</span>' + (item.brand ? '<span class="redeemed-brand">' + esc(item.brand) + '</span>' : '') + detailCardRatings(item) +
           '</div><h3>' + esc(item.name) + (spec ? ' <small>' + esc(spec) + '</small>' : '') + '</h3>' +
           content.summary + '</div></div>' + content.batches + content.detailFooter + '</article>';
@@ -842,8 +954,19 @@
         return a === '手动归档' ? 1 : b === '手动归档' ? -1 : b.localeCompare(a);
       }).map(function (month) {
         var label = month === '手动归档' ? month : month ? Utils.formatMonthLabel(month) : '核销月份未记录';
-        return '<section class="redeemed-month"><h3>' + esc(label) + '</h3>' + months.get(month).join('') + '</section>';
+        var items = months.get(month);
+        return '<section class="redeemed-month"><div class="redeemed-month-head"><h3>' + esc(label) + '</h3><span>' + items.length + ' 款</span></div>' +
+          (compact ? '<div class="redeemed-month-card">' + items.join('') + '</div>' : items.join('')) + '</section>';
       }).join('');
+      var pagerTotal = pagerEl.querySelector('.list-pagination-total');
+      var singlePage = entries.length <= Number(pagerEl.querySelector('select').value);
+      pagerEl.classList.add('is-archive');
+      pagerTotal.textContent = '共 ' + entries.length + ' 款 · 1 页';
+      pagerTotal.classList.toggle('hidden-view', !singlePage);
+      UI.renderRedeemedDetail = function (key) {
+        var group = redeemedGroups.get(key);
+        return group ? renderRedeemed(group, false, '').replace('class="ios-card archive-card redeemed-card"', 'class="ios-card archive-card redeemed-card is-sheet"') : '';
+      };
       return;
     }
 
@@ -865,15 +988,15 @@
     function renderCompactArchive(grp) {
       var rep = grp.latestItem;
       return (
-        '<div class="ios-card archive-card" style="padding:10px 12px;border-radius:14px;">' +
-          '<div data-action="edit" data-id="' + Utils.escapeHtml(rep.id) + '" style="min-width:0;flex:1;cursor:pointer;">' +
-            '<div class="archive-row" style="display:flex;align-items:center;gap:5px;min-width:0;">' +
+        '<div class="ios-card archive-card archive-card--compact">' +
+          '<div class="archive-main" data-action="edit" data-id="' + Utils.escapeHtml(rep.id) + '">' +
+            '<div class="archive-row archive-row--compact">' +
               Utils.getCategoryIcon(rep.category) +
-              '<span style="font-size:11px;font-weight:700;color:var(--accent-strong);background:var(--accent-soft);padding:1px 6px;border-radius:6px;flex-shrink:0;">' + Utils.escapeHtml(rep.brand) + '</span>' +
-              '<strong style="font-size:13.5px;color:var(--text-main);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + Utils.escapeHtml(rep.name) + '</strong>' +
+              '<span class="archive-chip archive-chip--accent">' + Utils.escapeHtml(rep.brand) + '</span>' +
+              '<strong class="archive-name">' + Utils.escapeHtml(rep.name) + '</strong>' +
               archiveBadge(grp) +
             '</div>' +
-            '<div style="font-size:11px;color:var(--text-muted);margin-top:3px;">' +
+            '<div class="archive-sub">' +
               '共 ' + Utils.formatQuantity(grp.batches.length, '个历史批次') + (Utils.formatInventoryItemSpec(rep) ? (' · 规格 ' + Utils.escapeHtml(Utils.formatInventoryItemSpec(rep))) : '') +
             '</div>' +
           '</div>' +
@@ -890,11 +1013,11 @@
       var palHtml = detailCardRatings(rep);
       var coverSrc = MP.getItemCoverSrc(rep);
       var realTag = MP.getItemImages(rep).length
-        ? '<span style="position:absolute;bottom:3px;right:3px;background:var(--photo-badge-bg);color:var(--text-on-accent);font-size:11px;font-weight:700;padding:1px 5px;border-radius:6px;">实拍</span>'
+        ? '<span class="archive-photo-tag">实拍</span>'
         : '';
       var thumbHtml =
-        '<button type="button" data-action="preview-img" data-id="' + Utils.escapeHtml(rep.id) + '" aria-label="查看口粮图片" style="position:relative;width:64px;height:64px;padding:0;border:1px solid var(--border-warm);border-radius:14px;overflow:hidden;background:var(--control-bg);flex-shrink:0;cursor:pointer;">' +
-          '<img ' + Utils.photoAttributes(coverSrc, rep) + ' alt="' + Utils.escapeHtml(rep.name) + '" style="width:100%;height:100%;object-fit:cover;display:block;">' +
+        '<button type="button" data-action="preview-img" data-id="' + Utils.escapeHtml(rep.id) + '" aria-label="查看口粮图片" class="archive-photo-btn">' +
+          '<img ' + Utils.photoAttributes(coverSrc, rep) + ' alt="' + Utils.escapeHtml(rep.name) + '">' +
           realTag + UI.itemPhotoCountBadge(rep) +
         '</button>';
 
@@ -913,32 +1036,32 @@
           totalUnitsWithDays += bUsed;
         }
         var durationBadgeHtml = cDays !== null
-          ? '<span style="font-size:11px;font-weight:800;color:var(--accent-strong);background:var(--accent-soft);padding:1px 7px;border-radius:6px;">' + Utils.uiIcon('timer') + '共 ' + Utils.formatQuantity(cDays, '天') + '</span>'
+          ? '<span class="archive-chip archive-chip--accent archive-chip--duration">' + Utils.uiIcon('timer') + '共 ' + Utils.formatQuantity(cDays, '天') + '</span>'
           : '';
 
         var openFinishLine = '';
         if (bItem.discardedCount && bFin) {
-          openFinishLine = '<div style="margin-top:3px;font-size:11.5px;color:var(--text-muted);">核销日期 ' + Utils.escapeHtml(bFin) + ' · 含丢弃 ' + Utils.escapeHtml(Utils.formatQuantity(bItem.discardedCount, bItem.unit || '件')) + '</div>';
+          openFinishLine = '<div class="archive-batch-note">核销日期 ' + Utils.escapeHtml(bFin) + ' · 含丢弃 ' + Utils.escapeHtml(Utils.formatQuantity(bItem.discardedCount, bItem.unit || '件')) + '</div>';
         } else if (bOpen && bFin) {
-          openFinishLine = '<div style="margin-top:3px;font-size:11.5px;color:var(--text-main);font-weight:600;">' + Utils.uiIcon('lock-open') + '开封日期 ' + Utils.escapeHtml(bOpen) + ' → ' + Utils.uiIcon('circle-check') + '核销日期 ' + Utils.escapeHtml(bFin) + '</div>';
+          openFinishLine = '<div class="archive-batch-note archive-batch-note--strong">' + Utils.uiIcon('lock-open') + '开封日期 ' + Utils.escapeHtml(bOpen) + ' → ' + Utils.uiIcon('circle-check') + '核销日期 ' + Utils.escapeHtml(bFin) + '</div>';
         } else if (bFin) {
-          openFinishLine = '<div style="margin-top:3px;font-size:11.5px;color:var(--text-muted);">✓ 核销日期 ' + Utils.escapeHtml(bFin) + '</div>';
+          openFinishLine = '<div class="archive-batch-note">✓ 核销日期 ' + Utils.escapeHtml(bFin) + '</div>';
         } else if (bOpen) {
-          openFinishLine = '<div style="margin-top:3px;font-size:11.5px;color:var(--text-muted);">' + Utils.uiIcon('lock-open') + '开封日期 ' + Utils.escapeHtml(bOpen) + '</div>';
+          openFinishLine = '<div class="archive-batch-note">' + Utils.uiIcon('lock-open') + '开封日期 ' + Utils.escapeHtml(bOpen) + '</div>';
         }
 
         return (
-          '<div class="archive-batch-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 44px 8px 10px;border-radius:10px;background:var(--card-bg);border:1px solid var(--border-warm);">' +
-            '<div style="min-width:0;flex:1;">' +
-              '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-                '<span style="font-size:11px;font-weight:700;color:var(--text-muted);background:var(--status-neutral-bg);padding:1px 6px;border-radius:5px;">批次 #' + (grp.batches.length - bIdx) + '</span>' +
-                '<strong style="font-size:12.5px;color:var(--ok);">核销 ' + Utils.escapeHtml(Utils.formatQuantity(bUsed, rep.unit || '件')) + '</strong>' +
+          '<div class="archive-batch-row">' +
+            '<div class="archive-batch-main">' +
+              '<div class="archive-batch-line">' +
+                '<span class="archive-chip archive-chip--neutral">批次 #' + (grp.batches.length - bIdx) + '</span>' +
+                '<strong class="archive-batch-used">核销 ' + Utils.escapeHtml(Utils.formatQuantity(bUsed, rep.unit || '件')) + '</strong>' +
                 durationBadgeHtml +
-                (packTxt ? '<span style="font-size:11px;color:var(--text-muted);">' + packTxt + '</span>' : '') +
-                (priceTxt ? '<span style="font-size:11px;color:var(--text-muted);">' + Utils.escapeHtml(priceTxt) + '</span>' : '') +
+                (packTxt ? '<span class="archive-text-small">' + packTxt + '</span>' : '') +
+                (priceTxt ? '<span class="archive-text-small">' + Utils.escapeHtml(priceTxt) + '</span>' : '') +
               '</div>' +
               openFinishLine +
-              '<div style="margin-top:2px;font-size:11px;color:var(--text-muted);">' +
+              '<div class="archive-batch-dates">' +
                 '生产日期 ' + Utils.escapeHtml(Utils.formatListDate(bItem.prodDate, '未填写')) + ' · 到期日期 ' + Utils.escapeHtml(Utils.formatListDate(bItem.expDate, '—')) +
                 (bItem.batchCode ? (' · 购入渠道 ' + Utils.escapeHtml(bItem.batchCode)) : '') +
               '</div>' +
@@ -953,27 +1076,27 @@
         : '';
 
       return (
-        '<article class="ios-card archive-card" style="padding:15px;">' +
-          '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:11px;">' +
+        '<article class="ios-card archive-card archive-card--detail">' +
+          '<div class="archive-head">' +
             thumbHtml +
-            '<div style="min-width:0;flex:1;">' +
-              '<div class="archive-row" style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">' +
-                '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:4px;">' +
-                  '<span style="background:var(--status-neutral-bg);color:var(--text-main);padding:2px 8px;border-radius:8px;font-size:11px;font-weight:700;">' + Utils.getCategoryIcon(rep.category, 20) + ' ' + catInfo.label + '</span>' +
-                  '<span style="background:var(--brand-surface);color:var(--brand-ink);padding:2px 9px;border-radius:8px;font-size:12px;font-weight:700;">' + Utils.escapeHtml(rep.brand) + '</span>' +
+            '<div class="archive-copy">' +
+              '<div class="archive-row archive-row--detail">' +
+                '<div class="archive-tags">' +
+                  '<span class="archive-chip archive-chip--category">' + Utils.getCategoryIcon(rep.category, 20) + ' ' + catInfo.label + '</span>' +
+                  '<span class="archive-chip archive-chip--brand">' + Utils.escapeHtml(rep.brand) + '</span>' +
                   palHtml +
                 '</div>' +
                 archiveBadge(grp) +
               '</div>' +
-              '<h3 style="margin:0;font-size:15.5px;font-weight:800;color:var(--text-main);line-height:1.35;">' + Utils.escapeHtml(rep.name) + '</h3>' +
-              '<div style="margin-top:4px;font-size:12px;color:var(--text-muted);">' +
+              '<h3 class="archive-title">' + Utils.escapeHtml(rep.name) + '</h3>' +
+              '<div class="archive-meta">' +
                 (Utils.formatInventoryItemSpec(rep) ? ('规格 ' + Utils.escapeHtml(Utils.formatInventoryItemSpec(rep)) + ' · ') : '') + '共归档 ' + Utils.formatQuantity(grp.batches.length, '个历史批次') + avgTxt +
               '</div>' +
             '</div>' +
           '</div>' +
-          '<div style="margin-top:11px;padding:10px;border-radius:12px;background:var(--control-bg);border:1px solid var(--status-neutral-bg);">' +
-            '<div style="font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:7px;">' + Utils.uiIcon('package') + '历史批次明细（总计 ' + grp.totalConsumed + ' ' + unitStr + '）</div>' +
-            '<div style="display:flex;flex-direction:column;gap:6px;">' + batchRowsHtml + '</div>' +
+          '<div class="archive-batches">' +
+            '<div class="archive-batches-title">' + Utils.uiIcon('package') + '历史批次明细（总计 ' + grp.totalConsumed + ' ' + unitStr + '）</div>' +
+            '<div class="archive-batch-list">' + batchRowsHtml + '</div>' +
           '</div>' +
           archiveFooter(grp, true) +
         '</article>'
@@ -990,7 +1113,7 @@
       var compactRows = pagedItems.map(function (entry) {
         if (entry.archive) return renderCompactArchive(entry.archive);
         var it = entry.item;
-        var ev = Domain.evaluateItem(it);
+        var ev = evaluate(it);
         var catInfo = MP.CATEGORIES[it.category] || MP.CATEGORIES.dry;
         var expiryDays = ev.expDays;
         var expiryLabel = expiryDays === null ? '未填写到期日期' : Utils.formatExpiryShort(expiryDays, false);
@@ -1019,7 +1142,7 @@
         var percent = remainingPercent === null ? null : 100 - remainingPercent;
         var action = catInfo.group === 'supplies' ? 'consume-one' : 'log-feed';
         var actionLabel = catInfo.group === 'supplies' ? '记用完' : catInfo.group === 'med' ? '记用药' : '记喂食';
-        return '<div class="compact-stock-card compact-tone--' + tone + '" data-id="' + id + '">' +
+        return '<div class="compact-stock-card compact-tone--' + tone + '"' + tierAttr(statusDays, showOpening) + ' data-id="' + id + '">' +
           ((catInfo.group !== 'supplies' || opened) ? '<button type="button" class="compact-swipe-action" data-action="' + action +
             '" data-id="' + id + '" tabindex="-1" aria-hidden="true" inert>' + Utils.uiIcon('paw-print', 20) + '<span>' + actionLabel + '</span></button>' : '') +
           '<button type="button" class="compact-row-main" data-compact-detail="' + id + '" aria-label="查看批次详情：' +
@@ -1048,7 +1171,7 @@
       if (it.category === 'supplies') {
         return renderSupplyInventoryCard(supplyBatchEstimate(it), historyIcon, productQuantity);
       }
-      var ev = Domain.evaluateItem(it);
+      var ev = evaluate(it);
       var catInfo = MP.CATEGORIES[it.category] || MP.CATEGORIES.dry;
       var unit = it.unit || '件';
       var stock = detailedOpenStock(it, unit);
@@ -1067,15 +1190,20 @@
       var unitStr = Utils.escapeHtml(unit);
       var stockHtml = '<span class="detail-card-stock-text">' + Utils.escapeHtml(stock.openText) + '</span>';
       var openedProgress = stock.opened ? detailedOpenedProgress(it, ev.openRemaining) : '';
+      // Whichever shelf comes due first is the primary box; the other one turns grey.
+      var openFirst = stock.opened && Number.isFinite(ev.openRemaining) &&
+        (!Number.isFinite(ev.expDays) || ev.openRemaining <= ev.expDays);
+      var shelfRole = openFirst ? 'secondary' : 'primary';
+      var openRole = openFirst ? 'primary' : 'secondary';
       var openedBannerHtml = stock.opened
-        ? '<div class="detail-card-open-stock detail-card-open-stock--' + Utils.formatDays(ev.openRemaining).tone + '">' +
+        ? '<div class="detail-card-open-stock detail-card-open-stock--' + Utils.formatDays(ev.openRemaining).tone + ' is-' + openRole + '"' + tierAttr(ev.openRemaining, true) + '>' +
           '<div class="detail-card-open-summary">' +
             '<div>' + stockHtml + '</div>' +
             (stock.dates.length ? '<span class="detail-card-open-date">开封日期 ' + Utils.escapeHtml(stock.dates.join(' · ')) + '</span>' : '') +
           '</div>' + openedProgress + '</div>'
         : '';
       if (stock.opened && ['can', 'treat'].includes(it.category) && it.flavors && !Domain.hasSharedSeal(it)) {
-        openedBannerHtml = detailedFlavorOpenStock(it, unit, ev) || openedBannerHtml;
+        openedBannerHtml = detailedFlavorOpenStock(it, unit, ev, openRole) || openedBannerHtml;
       }
 
       var displaySpec = Utils.formatInventoryItemSpec(it);
@@ -1090,7 +1218,7 @@
       if (it.batchCode) locationParts.push('购入渠道 ' + Utils.escapeHtml(it.batchCode));
       if (it.purchasePackaging) locationParts.push(purchasePackagingText(it));
 
-      var datePanel = renderDetailedDatePanel(it, ev, stock.opened);
+      var datePanel = renderDetailedDatePanel(it, ev, stock.opened, shelfRole);
 
       var coverSrc = MP.getItemCoverSrc(it);
       var thumbHtml =
@@ -1130,9 +1258,9 @@
 
           openedBannerHtml +
           (it.flavors && !['can', 'treat'].includes(it.category) ? '<div class="flavor-stock"><strong>剩余：</strong>' + UI.flavorStockText(it, false, true) + '</div>' : '') +
-          (it.notes ? '<div style="margin-top:8px;font-size:12px;color:var(--text-muted);background:var(--status-neutral-bg);padding:6px 10px;border-radius:8px;">' + Utils.iconLabel('message-circle', it.notes) + '</div>' : '') +
+          (it.notes ? '<div class="detail-card-note">' + Utils.iconLabel('message-circle', it.notes) + '</div>' : '') +
 
-          '<div style="margin-top:11px;padding-top:10px;border-top:1px solid var(--status-neutral-bg);">' +
+          '<div class="detail-card-footer">' +
             '<div class="detail-card-actions cat-stock-footer">' +
               catStockBar(qtyNum, unit, openedStockCount(it), usedStockCount(it), productQuantity) +
               '<div class="detail-card-action-buttons">' +
@@ -1145,5 +1273,5 @@
       );
     }
     listEl.innerHTML = pagedItems.map(renderDetailedItem).join('');
-  };
+  });
 })(typeof window !== 'undefined' ? window : globalThis);

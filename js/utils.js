@@ -277,6 +277,7 @@
   var mealSlots = [
     { id: 'breakfast', label: '早饭', display: '早上', icon: 'sunrise', legacy: ['早饭', '🌅 早饭'] },
     { id: 'lunch', label: '午饭', display: '中午', icon: 'sun', legacy: ['午饭', '☀️ 午饭'] },
+    { id: 'afternoon', label: '下午', display: '下午', icon: 'cloud-sun', legacy: [] },
     { id: 'dinner', label: '晚饭', display: '晚上', icon: 'utensils', legacy: ['晚饭', '🌙 晚饭'] },
     { id: 'late_night', label: '夜宵', display: '夜宵', icon: 'moon', legacy: ['夜宵'] },
     { id: 'snack', label: '加餐/零食', display: '零食加餐', icon: 'cookie', legacy: ['加餐/零食', '🍪 加餐/零食'] },
@@ -314,9 +315,10 @@
   };
 
   function mealSlotFromHour(hr) {
-    if (hr < 5 || hr >= 21) return 'late_night';
-    if (hr < 10) return 'breakfast';
-    if (hr < 15) return 'lunch';
+    if (hr < 3 || hr >= 21) return 'late_night';
+    if (hr < 11) return 'breakfast';
+    if (hr < 14) return 'lunch';
+    if (hr < 18) return 'afternoon';
     if (hr < 21) return 'dinner';
     return 'late_night';
   }
@@ -362,11 +364,90 @@
       ? value.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '—';
   };
 
+  /* ---------- 功效：图标信息、EffectBadge、EffectChip、自定义功效 ---------- */
+  var EFFECT_CUSTOM_KEY = 'meow-pantry:effect-customs';
+  function mixWithWhite(hex, ratio) {
+    var n = parseInt(String(hex).slice(1), 16);
+    var channels = [n >> 16 & 255, n >> 8 & 255, n & 255].map(function (value) {
+      return Math.round(value * (1 - ratio) + 255 * ratio);
+    });
+    return '#' + channels.map(function (value) { return ('0' + value.toString(16)).slice(-2); }).join('').toUpperCase();
+  }
+  Utils.getCustomEffects = function () {
+    var cfg = MP.EFFECT_ICONS.custom;
+    try {
+      var rows = JSON.parse(global.localStorage.getItem(EFFECT_CUSTOM_KEY) || '[]');
+      return (Array.isArray(rows) ? rows : []).filter(function (row) {
+        return row && typeof row.name === 'string' && row.name.trim() && cfg.colors.includes(row.col);
+      }).map(function (row) { return { name: row.name.trim(), col: row.col }; });
+    } catch (error) { return []; }
+  };
+  function saveCustomEffects(rows) {
+    try { global.localStorage.setItem(EFFECT_CUSTOM_KEY, JSON.stringify(rows)); } catch (error) { /* 只影响颜色记忆 */ }
+  }
+  Utils.addCustomEffect = function (name, col) {
+    var rows = Utils.getCustomEffects().filter(function (row) { return row.name !== name; });
+    rows.push({ name: name, col: col });
+    saveCustomEffects(rows);
+  };
+  Utils.removeCustomEffect = function (name) {
+    saveCustomEffects(Utils.getCustomEffects().filter(function (row) { return row.name !== name; }));
+  };
+  Utils.isPresetEffect = function (tag) {
+    var cfg = MP.EFFECT_ICONS;
+    var name = cfg.aliases[tag] || tag;
+    return cfg.items.some(function (item) { return item.name === name; });
+  };
+  Utils.effectInfo = function (tag) {
+    var cfg = MP.EFFECT_ICONS;
+    var name = cfg.aliases[tag] || tag;
+    var preset = cfg.items.find(function (item) { return item.name === name; });
+    if (preset) return { name: tag, col: preset.col, bg: preset.bg, fill: preset.fill, extra: preset.extra, preset: true, group: preset.group };
+    var custom = Utils.getCustomEffects().find(function (row) { return row.name === tag; });
+    var col = custom ? custom.col : cfg.custom.col;
+    return {
+      name: tag, col: col, bg: col === cfg.custom.col ? cfg.custom.bg : mixWithWhite(col, .86),
+      fill: cfg.custom.fill, extra: cfg.custom.extra, preset: false, group: ''
+    };
+  };
+  function effectSvg(info, className) {
+    return '<svg class="' + className + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+      '<path class="eb-fill" d="' + info.fill + '"/><path class="eb-stroke" d="' + info.fill + info.extra + '"/></svg>';
+  }
+  Utils.effectStyle = function (info) {
+    return '--eff-col:' + info.col + ';--eff-bg:' + info.bg;
+  };
+  /* EffectBadge：options.small 为弹层里的 34px 款，count 为右下角数量角标，selected 为选中态 */
+  Utils.effectBadge = function (tag, options) {
+    var o = options || {};
+    var info = Utils.effectInfo(tag);
+    return '<span class="effect-badge' + (o.small ? ' effect-badge--sm' : '') + (o.selected ? ' is-selected' : '') +
+      '" style="' + Utils.effectStyle(info) + '"><span class="eb-disc"><span class="eb-ring"></span>' + effectSvg(info, 'eb-icon') + '</span>' +
+      (o.count !== undefined ? '<b class="eb-count">' + Utils.escapeHtml(String(o.count)) + '</b>' : '') +
+      (o.small && o.selected ? '<i class="eb-check" aria-hidden="true"></i>' : '') + '</span>';
+  };
+  /* EffectChip：表单里的功效胶囊，左侧 22px 实心圆放白色图标 */
+  Utils.effectChip = function (tag, extraClass) {
+    var info = Utils.effectInfo(tag);
+    return '<span class="effect-chip' + (extraClass ? ' ' + extraClass : '') + '" style="' + Utils.effectStyle(info) + '">' +
+      '<span class="ec-dot">' + effectSvg(info, 'ec-icon') + '</span><span class="ec-name">' + Utils.escapeHtml(tag) + '</span></span>';
+  };
+
   Utils.formatDays = function (days) {
     if (!Number.isFinite(days)) return { text: '—', tone: 'unknown' };
     var rounded = Math.round(days);
     var tone = days < 0 ? 'expired' : rounded <= 3 ? 'urgent' : rounded <= 14 ? 'warning' : 'fresh';
     return { text: Utils.formatQuantity(Math.abs(rounded), '天'), tone: tone };
+  };
+
+  /* Five expiry tiers from the design spec: fresh · soon · week (4–7) · urgent (0–3) · expired. */
+  Utils.expiryTier = function (days, threshold) {
+    if (!Number.isFinite(days)) return 'unknown';
+    var rounded = Math.round(days);
+    if (days < 0) return 'expired';
+    if (rounded <= 3) return 'urgent';
+    if (rounded <= 7) return 'week';
+    return rounded <= (Number(threshold) || 60) ? 'soon' : 'fresh';
   };
 
   Utils.formatExpiryCountdown = function (days) {

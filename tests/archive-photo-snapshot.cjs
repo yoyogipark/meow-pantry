@@ -13,6 +13,19 @@ const batch = (id, quantity, extra = {}) => ({
 });
 const save = storage => new Promise(resolve => storage.saveToStorage(false, resolve));
 const idle = () => new Promise(resolve => setImmediate(resolve));
+const authorityItems = storage => {
+  const authority = storage.getVerifiedAuthority();
+  assert.equal(authority.status, 'protocol2-ready');
+  return JSON.parse(JSON.stringify(authority.data.items));
+};
+const mirrorItems = items => items.map(item => {
+  const row = { ...item };
+  delete row.photoIds;
+  delete row.images;
+  delete row.imageData;
+  delete row.image;
+  return row;
+});
 const countBlobs = db => new Promise((resolve, reject) => {
   const request = db.transaction('photos').objectStore('photos').count();
   request.onsuccess = () => resolve(request.result);
@@ -50,7 +63,8 @@ async function edit(w, id, photos, confirm, quantity, fields = {}) {
 }
 
 async function snapshotLifecycle() {
-  const env = await setup([batch('partial', 3), batch('single', 1), batch('empty', 2, { images: [] })], 3, settings);
+  const env = await setup([batch('partial', 3, { openDaysLimit: 45 }), batch('single', 1),
+    batch('empty', 2, { images: [] })], 6, settings);
   env.local.clear();
   let w = await boot(env, true);
   try {
@@ -83,11 +97,10 @@ async function snapshotLifecycle() {
     const log = mp.Domain.appendFeedingLog({ date: day, itemId: 'partial', category: 'can', amount: '1罐',
       deductedUnit: 1, deductedFrac: 1, consumeHistoryId: receipt.id });
     assert.equal(await save(mp.Storage), true);
-    const closure = (await readDb(env.db))[0];
+    const committedItems = authorityItems(mp.Storage);
     const mirror = JSON.parse(env.local.get(keys.local));
-    const parsedClosure = JSON.parse(closure);
-    assert.deepEqual(mirror.items, parsedClosure);
-    assert.equal(parsedClosure.filter(item => ['partial', 'empty_partial'].includes(item.id)).length, 2);
+    assert.deepEqual(mirror.items, mirrorItems(committedItems));
+    assert.equal(committedItems.filter(item => ['partial', 'empty_partial'].includes(item.id)).length, 2);
     assert.deepEqual(await photos('partial'), [b, c]);
     assert.deepEqual(await photos('empty_partial'), [a, b]);
     const projection = mp.Domain.archiveViewItems(mp.state.items);
@@ -99,7 +112,7 @@ async function snapshotLifecycle() {
     assert.equal(w.document.querySelector('#countEmptyPieces').textContent.trim(), '共 5件');
 
     await edit(w, 'empty_partial', [first], false);
-    assert.equal((await readDb(env.db))[0], closure);
+    assert.deepEqual(authorityItems(mp.Storage), committedItems);
     await edit(w, 'empty_partial', [first], true);
     assert.deepEqual(await photos('empty_partial'), [a]);
     assert.deepEqual(await photos('partial'), [b, c]);
@@ -114,14 +127,15 @@ async function snapshotLifecycle() {
     assert.match(merge.error, /empty_partial/);
     assert.deepEqual(await readDb(env.db), baseline);
 
-    const dest = await setup([], 3, settings);
+    const dest = await setup([], 6, settings);
     dest.local.clear();
     const imported = await boot(dest, true);
     try {
       const storage = imported.MeowPantry.Storage;
       assert.equal(await new Promise(resolve => storage.applyBackupData(storage.validateAndParseBackup(payload), false, resolve)), true);
       const restored = await storage.buildBackupObject();
-      assert.deepEqual(JSON.parse(JSON.stringify(restored.items)), JSON.parse(payload).items);
+      const expected = JSON.parse(payload).items.map(item => imported.MeowPantry.Domain.sanitizeItem(item));
+      assert.deepEqual(JSON.parse(JSON.stringify(restored.items)), JSON.parse(JSON.stringify(expected)));
     } finally { imported.close(); dest.db.close(); }
 
     mp.state.stockHistory = mp.state.stockHistory.filter(entry => entry.id !== receipt.id);
@@ -143,7 +157,7 @@ async function snapshotLifecycle() {
 }
 
 async function firstArchiveUndo() {
-  const env = await setup([batch('proved', 1), batch('unknown', 1), batch('reopened', 1)], 3, settings);
+  const env = await setup([batch('proved', 1), batch('unknown', 1), batch('reopened', 1)], 6, settings);
   env.local.clear();
   let w = await boot(env, true);
   try {
@@ -198,7 +212,7 @@ async function manualMixedAndDiscard() {
     ] }),
     batch('expired', 1, { expDate: '2024-01-01', brand: '定价归档', name: '过期盒', price: 27 }),
     batch('aborted', 1)
-  ], 3, settings);
+  ], 6, settings);
   env.local.clear();
   const w = await boot(env, true);
   try {
@@ -225,26 +239,33 @@ async function manualMixedAndDiscard() {
     const expiredProduct = w.MeowPantry.Stats.aggregateUniqueProducts(state.items).find(row => row.name === '过期盒');
     assert.deepEqual([expiredProduct.batchCount, expiredProduct.eatenQty, expiredProduct.discardedCount], [1, 1, 1]);
     w.MeowPantry.UI.renderAll();
+    w.MeowPantry.UI.switchTab('stats');
     assert.equal(w.document.querySelector('[data-brand-toggle="定价归档"] .brand-list-spend').textContent, '27.00元');
     const before = await readDb(env.db);
     const mirror = env.local.get(keys.local);
-    const put = IDBObjectStore.prototype.put;
+    const authorityBeforeFailure = storage.getVerifiedAuthority();
+    const authorityDataBeforeFailure = JSON.parse(JSON.stringify(authorityBeforeFailure.data));
+    const add = IDBObjectStore.prototype.add;
     try {
-      IDBObjectStore.prototype.put = function (value, key) {
-        if (key === keys.logs) throw new Error('injected first-final transaction failure');
-        return put.call(this, value, key);
+      IDBObjectStore.prototype.add = function (value, key) {
+        if (typeof key === 'string' && key.startsWith('mp2/')) throw new Error('injected first-final transaction failure');
+        return add.call(this, value, key);
       };
       assert.equal(domain.recordConsumedUnits(find('aborted'), 1, day), 1);
       assert.equal(await save(storage), false);
-    } finally { IDBObjectStore.prototype.put = put; }
+    } finally { IDBObjectStore.prototype.add = add; }
     assert.deepEqual(await readDb(env.db), before);
     assert.equal(env.local.get(keys.local), mirror);
+    const authorityAfterFailure = storage.getVerifiedAuthority();
+    assert.deepEqual([authorityAfterFailure.commitId, authorityAfterFailure.rootId, authorityAfterFailure.rootDigest],
+      [authorityBeforeFailure.commitId, authorityBeforeFailure.rootId, authorityBeforeFailure.rootDigest]);
+    assert.deepEqual(JSON.parse(JSON.stringify(authorityAfterFailure.data)), authorityDataBeforeFailure);
     assert.equal(storage.isSessionProtected(), true);
   } finally { w.close(); env.db.close(); }
 }
 
 async function deleteSelectedArchive() {
-  const env = await setup([batch('delete-target', 1)], 3, settings);
+  const env = await setup([batch('delete-target', 1)], 6, settings);
   env.local.clear();
   const w = await boot(env, true);
   try {
@@ -281,12 +302,12 @@ async function deleteSelectedArchive() {
       w.document.getElementById('confirmOkBtn').click();
       assert.equal(await done, true);
     } finally { storage.saveToStorage = originalSave; }
-    const rows = JSON.parse((await readDb(env.db))[0]);
+    const rows = authorityItems(storage);
     assert.deepEqual(rows.map(row => row.id), ['delete-target']);
-    assert.deepEqual(JSON.parse(env.local.get(keys.local)).items, rows);
+    assert.deepEqual(JSON.parse(env.local.get(keys.local)).items, mirrorItems(rows));
     assert.deepEqual(await itemPhotos(w, state.items[0]), [a, b]);
     assert.equal(await new Promise(resolve => storage.restorePreRestoreSnapshot(resolve)), true);
-    const restoredRows = JSON.parse((await readDb(env.db))[0]);
+    const restoredRows = authorityItems(storage);
     assert.deepEqual(restoredRows.map(row => row.id), ['delete-target', 'empty_delete-target']);
     for (const row of state.items) assert.deepEqual(await itemPhotos(w, row), [a, b]);
   } finally { w.close(); env.db.close(); }
@@ -295,7 +316,7 @@ async function deleteSelectedArchive() {
 async function independentUndo() {
   const env = await setup([batch('single-undo', 1, { audit: { keep: ['原字段'] } }),
     batch('multi-undo', 2), batch('unknown-undo', 1), batch('conflict-undo', 1),
-    batch('medical-undo', 1, { category: 'med', unit: '片', name: '撤销测试药品' })], 3, settings);
+    batch('medical-undo', 1, { category: 'med', unit: '片', name: '撤销测试药品' })], 6, settings);
   env.local.clear();
   let w = await boot(env, true);
   let mp = w.MeowPantry;
@@ -354,13 +375,16 @@ async function independentUndo() {
     mp.state.logs = mp.state.logs.filter(row => ![single.id, firstMulti.id, lastMulti.id, medical.id].includes(row.id));
     assert.equal(await save(mp.Storage), true);
     const persisted = await readDb(env.db);
-    assert.deepEqual(JSON.parse(env.local.get(keys.local)).items, JSON.parse(persisted[0]));
+    const persistedAuthority = authorityItems(mp.Storage);
+    assert.deepEqual(JSON.parse(env.local.get(keys.local)).items, mirrorItems(persistedAuthority));
+    const authorityBeforeFailure = mp.Storage.getVerifiedAuthority();
+    const authorityDataBeforeFailure = JSON.parse(JSON.stringify(authorityBeforeFailure.data));
     const mirrorBeforeFailure = env.local.get(keys.local);
-    const put = IDBObjectStore.prototype.put;
+    const add = IDBObjectStore.prototype.add;
     try {
-      IDBObjectStore.prototype.put = function (value, key) {
-        if (key === keys.history) throw new Error('injected undo write failure');
-        return put.call(this, value, key);
+      IDBObjectStore.prototype.add = function (value, key) {
+        if (typeof key === 'string' && key.startsWith('mp2/')) throw new Error('injected undo write failure');
+        return add.call(this, value, key);
       };
       assert.equal(mp.Domain.revertConsumedFromLog(conflict), true);
       mp.state.logs = mp.state.logs.filter(row => row.id !== conflict.id);
@@ -368,9 +392,13 @@ async function independentUndo() {
       assert.equal(mp.Storage.isSessionProtected(), true);
       assert.equal(find('conflict-undo').quantity, 1);
       assert.equal(find('empty_conflict-undo').consumedCount, 0);
-    } finally { IDBObjectStore.prototype.put = put; }
+    } finally { IDBObjectStore.prototype.add = add; }
     assert.deepEqual(await readDb(env.db), persisted);
     assert.equal(env.local.get(keys.local), mirrorBeforeFailure);
+    const authorityAfterFailure = mp.Storage.getVerifiedAuthority();
+    assert.deepEqual([authorityAfterFailure.commitId, authorityAfterFailure.rootId, authorityAfterFailure.rootDigest],
+      [authorityBeforeFailure.commitId, authorityBeforeFailure.rootId, authorityBeforeFailure.rootDigest]);
+    assert.deepEqual(JSON.parse(JSON.stringify(authorityAfterFailure.data)), authorityDataBeforeFailure);
     for (let i = 0; i < 2; i++) {
       w.close();
       w = await boot(env, true);
@@ -395,13 +423,14 @@ async function independentUndo() {
     assert.deepEqual(plain([mp.state.items, mp.state.stockHistory, mp.state.logs]), beforeBlocked);
     assert.deepEqual(await readDb(env.db), persisted);
     const exported = JSON.stringify(await mp.Storage.buildBackupObject());
-    const dest = await setup([], 3, settings);
+    const dest = await setup([], 6, settings);
     dest.local.clear();
     const imported = await boot(dest, true);
     try {
       const storage = imported.MeowPantry.Storage;
       assert.equal(await new Promise(resolve => storage.applyBackupData(storage.validateAndParseBackup(exported), false, resolve)), true);
-      assert.deepEqual(plain((await storage.buildBackupObject()).items), JSON.parse(exported).items);
+      const expected = JSON.parse(exported).items.map(item => imported.MeowPantry.Domain.sanitizeItem(item));
+      assert.deepEqual(plain((await storage.buildBackupObject()).items), plain(expected));
     } finally { imported.close(); dest.db.close(); }
   } finally { w.close(); env.db.close(); }
 }
@@ -409,7 +438,7 @@ async function independentUndo() {
 async function legacyArchiveTotals() {
   const env = await setup([batch('source', 2), batch('older', 0, { consumedCount: 4, lastQuantity: 4 }),
     batch('other', 0, { lastQuantity: 3 }), batch('old-link', 0, { consumedCount: 2, sourceBatchId: 'source' }),
-    batch('old-link-copy', 0, { consumedCount: 2, sourceBatchId: 'source' })], 3, settings);
+    batch('old-link-copy', 0, { consumedCount: 2, sourceBatchId: 'source' })], 6, settings);
   env.local.clear();
   const w = await boot(env, true);
   try {
@@ -420,7 +449,7 @@ async function legacyArchiveTotals() {
       ui.renderAll();
       assert.equal(w.document.getElementById('countEmptyPieces').textContent.trim(), '共 9件');
     }
-    assert.match(w.document.getElementById('filterResultCountText').textContent, /共 9件已核销/);
+    assert.match(w.document.getElementById('filterResultCountText').textContent, /当前筛选：1 款，共 9 件已核销/);
     assert.equal(stats.computeOverviewMetrics(state.items, []).catStats.can.eatenByUnit['罐'], 9);
     state.items.find(row => row.id === 'old-link-copy').consumedCount = 5;
     ui.renderAll();

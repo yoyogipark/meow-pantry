@@ -37,7 +37,13 @@ assert.equal(titleVersion[1], pageVersion[1], 'Page title and metadata versions 
 assert.equal(sandbox.__cacheName, `meow-pantry-pwa-v${pageVersion[1]}`,
   'Service Worker cache and page versions must match');
 
-for (const asset of coreAssets.filter(asset => /^\.\/(?:css|js)\//.test(asset))) {
+// ESM relative imports resolve without the importing script's query string.
+const modules = ['./js/protocol2-authority.mjs', './js/backup-archive.mjs',
+  './js/protocol2-reader.mjs', './js/protocol2-writer.mjs',
+  './js/business-root.mjs', './js/root-canonical.mjs', './js/sha256.mjs', './js/sha256-vendor.mjs'];
+assert.deepEqual(coreAssets.filter(asset => asset.endsWith('.mjs')), modules);
+assert.ok(coreAssets.includes('./js/authority-budget.js'), 'ESM and classic authority budget must both be available offline');
+for (const asset of coreAssets.filter(asset => /^\.\/(?:css|js)\//.test(asset) && !modules.includes(asset) && asset !== './js/authority-budget.js')) {
   assert.equal(asset.split('?')[1], `v=${pageVersion[1]}`,
     `Cached code must match the page version: ${asset}`);
 }
@@ -56,7 +62,7 @@ const externalAssets = coreAssets.filter(asset => /^https?:/i.test(asset));
 assert.deepEqual(externalAssets, [], 'Offline core cache must not contain external assets');
 console.log(`PWA asset consistency pass (${htmlAssets.length} HTML assets, ${coreAssets.length} cached routes)`);
 async function checkNetworkResponse() {
-  for (const asset of ['index.html', 'icon-192.png']) {
+  for (const asset of ['index.html', 'icon-192.png', 'js/protocol2-authority.mjs']) {
     const request = new Request(new URL(asset, sandbox.self.location));
     let responsePromise;
     listeners.fetch({ request, respondWith(promise) { responsePromise = promise; } });

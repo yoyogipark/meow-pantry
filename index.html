@@ -7,17 +7,45 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="喵喵粮仓">
   <meta name="color-scheme" content="light dark">
-  <meta name="application-version" content="420">
+  <meta name="application-version" content="663">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EE">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1E1B18">
-  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v420</title>
+  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v663</title>
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
-  <link rel="stylesheet" href="./css/tokens.css?v=420">
-  <link rel="stylesheet" href="./css/styles.css?v=420">
+  <link rel="stylesheet" href="./css/tokens.css?v=663">
+  <link rel="stylesheet" href="./css/styles.css?v=663">
+  <link rel="stylesheet" href="./css/profile.css?v=663">
+  <link rel="stylesheet" href="./css/controls.css?v=663">
+  <link rel="stylesheet" href="./css/pantry.css?v=663">
+  <link rel="stylesheet" href="./css/stock-form.css?v=663">
+  <link rel="stylesheet" href="./css/daily.css?v=663">
 </head>
 <body>
+  <section id="releaseStartupPanel" class="ios-card release-panel release-panel--lg" hidden role="status" aria-live="polite"
+   >
+    <h1 id="releaseStartupTitle" class="release-title">正在检查版本</h1>
+    <p id="releaseStartupMessage" class="release-message">正在核验完整发布包；完成前不会读取本机业务数据。</p>
+    <button id="releaseStartupRetry" type="button" class="ios-btn ios-btn-primary" hidden>重新检查</button>
+  </section>
+  <section id="releaseUpdatePanel" class="ios-card release-panel" hidden role="status" aria-live="polite"
+   >
+    <p id="releaseUpdateMessage" class="release-message release-message--tight"></p>
+    <div class="release-actions">
+      <button id="releaseUpdateLater" type="button" class="ios-btn ios-btn-ghost ios-btn-cancel">稍后</button>
+      <button id="releaseUpdateApply" type="button" class="ios-btn ios-btn-primary btn-grow">保存并更新</button>
+    </div>
+  </section>
+  <details id="releaseHistoryPanel" class="ios-card release-panel" hidden>
+    <summary>本机已验证的其他完整版本</summary>
+    <p class="release-note">
+      仅显示当前 IndexedDB 物理版本、业务 schema 和提交协议兼容，且完整性复验通过的本机缓存包。
+      SHA-256 用于内容完整性核验，不是发布者数字签名。
+    </p>
+    <ul id="releaseHistoryList" class="release-list"></ul>
+    <p id="releaseHistoryStatus" role="status" aria-live="polite"></p>
+  </details>
   <svg class="icon-definitions" width="0" height="0" aria-hidden="true">
     <symbol id="header-cat-face" viewBox="0 0 100 70">
       <path d="M19 36L17 7Q17 1 24 6L43 20H61L80 5Q85 1 85 9L84 36" fill="#DBA16D"/>
@@ -38,6 +66,13 @@
       <ellipse cx="73" cy="60" rx="11" ry="6" fill="#F7D9B7" stroke="#C99569"/>
       <path d="M26 57V61M32 57V61M70 57V61M76 57V61" stroke="#D0A17B" stroke-width="1.3"/>
     </symbol>
+    <symbol id="feed-paw-solid" viewBox="0 0 24 24">
+      <g fill="currentColor">
+        <ellipse cx="5" cy="10" rx="2.4" ry="3"/><ellipse cx="9.5" cy="5.8" rx="2.4" ry="3.1"/>
+        <ellipse cx="14.5" cy="5.8" rx="2.4" ry="3.1"/><ellipse cx="19" cy="10" rx="2.4" ry="3"/>
+        <path d="M5.6 17c0-2.3 3.8-6.6 6.4-6.6s6.4 4.3 6.4 6.6c0 2.7-2.6 3.4-4.6 2.3l-1.8-.8-1.8.8C8.2 20.4 5.6 19.7 5.6 17Z"/>
+      </g>
+    </symbol>
     <symbol id="feed-paw" viewBox="0 0 24 24">
       <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <ellipse cx="5" cy="10" rx="2" ry="2.6"/><ellipse cx="9.5" cy="5.8" rx="2" ry="2.7"/>
@@ -47,7 +82,6 @@
     </symbol>
     <symbol id="ui-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ui-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="ui-tag" viewBox="0 0 24 24"><path d="M20 13 13 20 4 11V4h7z M8 8h.01" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ui-camera" viewBox="0 0 24 24"><path d="m8 5 1-2h6l1 2h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.75"/></symbol>
     <symbol id="ui-sparkles" viewBox="0 0 24 24"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z M20 2v4m-2-2h4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ui-zap" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-12h-7z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -73,10 +107,6 @@
     <symbol id="ui-pill" viewBox="0 0 24 24"><path d="m5 12 7-7a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7z M8 9l7 7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ui-bottle" viewBox="0 0 24 24"><path d="M9 3h6v4l2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-2V3zm0 2h6M7 12h10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ui-clipboard-copy" viewBox="0 0 24 24"><path d="M9 5H6a2 2 0 0 0-2 2v13a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V7a2 2 0 0 0-2-2h-3M9 15l2 2 4-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><rect x="9" y="3" width="6" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.75"/></symbol>
-    <symbol id="ui-clipboard-check" viewBox="0 0 24 24"><path d="M9 5H6a2 2 0 0 0-2 2v13a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V7a2 2 0 0 0-2-2h-3M9 14l2 2 4-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><rect x="9" y="3" width="6" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.75"/></symbol>
-    <symbol id="ui-brush" viewBox="0 0 24 24"><path d="m9 11 8-8a2.8 2.8 0 0 1 4 4l-8 8M8 12l4 4M3 21c3 0 6-1 6-5a3 3 0 0 0-6 0c0 2-1 3-1 3s0 2 1 2Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="ui-ear" viewBox="0 0 24 24"><path d="M6 10a6 6 0 0 1 12 0c0 5-5 5-5 9a3 3 0 0 1-6 0M9 10a3 3 0 0 1 6 0c0 2-2 3-3 4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="ui-bath" viewBox="0 0 24 24"><path d="M3 12h18v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM7 12V6a3 3 0 0 1 6 0v1M5 20v2m14-2v2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ui-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3" fill="none" stroke="currentColor" stroke-width="1.75"/><circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="m8.2 8.2 11.6 11.6M8.2 15.8 19.8 4.2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></symbol>
     <symbol id="nursing-comb" viewBox="0 0 24 24">
       <path d="M10 13h4v6.8a2 2 0 0 1-4 0z" fill="#E8C8A6" stroke="#AC8464" stroke-width="1.2"/>
@@ -117,44 +147,54 @@
         <path d="M12.2 10.4c-2.8 0-3.2 2-5.3 3.8-2.1 1.7-1.4 5.2 1.4 5.2 1.4 0 2.2-.6 3.9-.6s2.5.6 3.9.6c2.8 0 3.5-3.5 1.4-5.2-2.1-1.8-2.5-3.8-5.3-3.8Z"/>
       </g>
     </symbol>
-    <symbol id="ui-droplet" viewBox="0 0 24 24"><path d="M12 3c3 5 7 8 7 12a7 7 0 0 1-14 0c0-4 4-7 7-12z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="ui-triangle-alert" viewBox="0 0 24 24"><path d="M12 3 2 21h20z M12 9v4m0 4h.01" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ui-sunrise" viewBox="0 0 24 24"><path d="M3 17h18M5 21h14M7 17a5 5 0 1 1 10 0M12 9V3m-3 3 3-3 3 3M4 10l2 2m14-2-2 2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ui-sun" viewBox="0 0 24 24"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1m-2 6a5 5 0 1 1-10 0 5 5 0 1 1 10 0z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="ui-cloud-sun" viewBox="0 0 24 24"><path d="M12 3V2m6.4 3.6.7-.7M21 12h1M5.6 5.6l-.7-.7M14.4 15a4 4 0 1 0-5.8-5.3M7 20h10a3 3 0 0 0 .1-6 5 5 0 0 0-9.6-1.3A3.7 3.7 0 0 0 7 20z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ui-moon" viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ui-cookie" viewBox="0 0 24 24"><path d="M21 12a4 4 0 0 1-4-4 4 4 0 0 1-4-5 9 9 0 1 0 8 9z M8 9h.01M8 15h.01m5 2h.01m2-5h.01" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ui-stethoscope" viewBox="0 0 24 24"><path d="M4 3h2M4 3v6a5 5 0 0 0 10 0V3h-2M9 14v2a5 5 0 0 0 10 0v-2m2-2a2 2 0 1 1-4 0 2 2 0 1 1 4 0z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
 
   <!-- Toast Notification -->
-  <div id="storageWriteWarning" class="hidden-view" role="alert" style="padding:8px 12px;background:var(--accent-soft);color:var(--accent-strong);text-align:center;font-size:12px;"></div>
-  <div id="sessionSaveProtection" class="hidden-view" style="padding:8px 12px;background:var(--accent-soft);color:var(--accent-strong);text-align:center;font-size:12px;">
+  <div id="storageWriteWarning" class="hidden-view storage-banner storage-banner--accent" role="alert"></div>
+  <div id="sessionSaveProtection" class="save-protection hidden-view">
     <div id="sessionSaveProtectionText" role="alert"></div>
-    <button id="retryFullSaveBtn" type="button" class="ios-btn-text">重试完整保存</button>
+    <button id="retryFullSaveBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s">重试完整保存</button>
     <button id="exportPreservedMemoryBtn" type="button" class="ios-btn-text">导出当前完整数据</button>
     <button id="rereadStorageBtn" type="button" class="ios-btn-text">重新读取存储数据</button>
     <button id="inspectStorageSourcesBtn" type="button" class="ios-btn-text" aria-expanded="false" aria-controls="storageConflictSources" hidden>查看数据来源</button>
-    <div id="storageConflictSources" role="status" hidden>本页保留已读取的内存数据。IndexedDB 主库与 LocalStorage 备用副本的提交关系尚未确认。</div>
+    <div id="storageConflictSources" role="status" hidden>
+      <div id="storageConflictExplanation">本页保留已读取的内存数据。IndexedDB 主库与 LocalStorage 备用副本的提交关系尚未确认。</div>
+      <div id="storageDiagnosticSummary" aria-live="polite" class="storage-diagnostic-summary"></div>
+    </div>
   </div>
-  <div id="storagePreviewSources" class="hidden-view" role="status" style="padding:8px 12px;text-align:center;font-size:12px;">
+  <div id="storagePreviewSources" class="hidden-view storage-banner" role="status">
     <span id="storagePreviewSourcesText"></span>
-    <button id="retryStorageReadBtn" type="button" class="ios-btn-text">重新读取</button>
+    <button id="retryStorageReadBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s">重新读取</button>
   </div>
   <div id="toastEl" class="toast-box hidden-view">已保存</div>
 
   <div class="app-shell">
     <header class="app-header">
-      <img id="headerMascotImg" src="./icon-192.png" alt="">
-      <h1 id="headerProfileName">喵喵粮仓</h1>
+      <button id="navBtnSettings" data-nav="settings" type="button" class="header-settings-btn" aria-label="设置">
+        <svg class="settings-icon header-settings-icon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M12 4.8a7.2 7.2 0 1 0 0 14.4 7.2 7.2 0 0 0 0-14.4ZM12 9.4a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2Z"/>
+          <g><rect x="10.4" y="1.8" width="3.2" height="5" rx="1.1"/><rect x="10.4" y="1.8" width="3.2" height="5" rx="1.1" transform="rotate(45 12 12)"/>
+          <rect x="10.4" y="1.8" width="3.2" height="5" rx="1.1" transform="rotate(90 12 12)"/><rect x="10.4" y="1.8" width="3.2" height="5" rx="1.1" transform="rotate(135 12 12)"/>
+          <rect x="10.4" y="1.8" width="3.2" height="5" rx="1.1" transform="rotate(180 12 12)"/><rect x="10.4" y="1.8" width="3.2" height="5" rx="1.1" transform="rotate(225 12 12)"/>
+          <rect x="10.4" y="1.8" width="3.2" height="5" rx="1.1" transform="rotate(270 12 12)"/><rect x="10.4" y="1.8" width="3.2" height="5" rx="1.1" transform="rotate(315 12 12)"/></g>
+        </svg>
+        <span id="backupNoticeDot" class="backup-notice-dot hidden-view" role="img" aria-label="有未备份更改"></span>
+      </button>
     </header>
 
     <!-- Sample Data Notice Banner (Fixed duplicate class attribute) -->
-    <div id="sampleBanner" class="ios-card hidden-view" style="padding:12px 14px;margin-bottom:14px;background:var(--warn-soft);border-color:var(--alert-border);">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-        <div style="font-size:12px;color:var(--status-warning-text);flex:1;min-width:190px;">
+    <div id="sampleBanner" class="ios-card hidden-view sample-banner">
+      <div class="sample-banner-row">
+        <div class="sample-banner-text">
           <strong>示例体验中：</strong>已预置4条食品示例，可直接点「记喂食」或录入你的囤货。
         </div>
-        <button id="clearSamplesBtn" type="button" style="border:none;padding:5px 10px;border-radius:8px;background:var(--alert-border);color:var(--status-warning-text);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">
+        <button id="clearSamplesBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s">
           一键清空示例
         </button>
       </div>
@@ -162,7 +202,7 @@
 
     <!-- ==================== TAB 1: 粮仓库存 (PANTRY LIST) ==================== -->
     <main id="viewPantry">
-      <header class="page-header page-hero-card page-hero-header page-hero-header--action">
+      <header class="page-header page-hero-card page-hero-header page-hero-header--action hang-tag">
         <div class="page-header__copy page-hero-copy">
           <h2 class="page-title">粮仓库存</h2>
           <p id="pantryStockSummary" class="daily-support"></p>
@@ -177,33 +217,32 @@
           </svg>
         </span>
         <div class="page-header__actions">
-          <button id="openAddModalBtn" type="button" class="ios-btn ios-btn-primary page-hero-action">
+          <button id="openAddModalBtn" type="button" class="ios-btn ios-btn-primary page-hero-action" aria-label="记囤货">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             <span>记囤货</span>
           </button>
         </div>
       </header>
       <div id="unbackedBanner" class="ios-card hidden-view">
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></svg>
+        <svg class="unbacked-banner-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6z"/><path d="M12 8v4M12 15.5v.5"/></svg>
         <span id="unbackedBannerText"></span>
-        <button id="quickBackupNowBtn" type="button">导出备份</button>
-        <button id="dismissBackupBannerBtn" type="button" aria-label="稍后提醒"><span>稍后</span></button>
+        <button id="dismissBackupBannerBtn" type="button" class="ios-btn-text" aria-label="稍后提醒，3 天内不再显示">稍后</button>
+        <button id="quickBackupNowBtn" type="button" class="ios-btn ios-btn-primary ios-btn-s">去备份</button>
       </div>
-      <button type="button" id="pantryOverdueMedReminder" class="ios-btn-text hidden-view"></button>
       <!-- 4 Primary Status Filter Cards -->
       <section class="status-card-grid">
         <button type="button" data-status-filter="in_stock" class="metric-card status-card selected" id="statCardStock">
-          <span class="status-card-label"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18v12H3zM3 8l3-4h12l3 4M12 4v8"/></svg><span>在库批次</span></span>
+          <span class="status-card-label"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18v12H3zM3 8l3-4h12l3 4M12 4v8"/></svg><span>在库</span></span>
           <div id="countInStock" class="status-card-count is-zero">0</div>
           <div id="countStockPieces" class="stock-piece-count">共 0件</div>
         </button>
         <button type="button" data-status-filter="expiring" class="metric-card status-card" id="statCardExpiring">
-          <span class="status-card-label"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>临期批次</span></span>
+          <span class="status-card-label"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>临期</span></span>
           <div id="countExpiring" class="status-card-count is-zero">0</div>
           <div id="countExpiringPieces" class="stock-piece-count">共 0件</div>
         </button>
         <button type="button" data-status-filter="expired" class="metric-card status-card is-zero" id="statCardExpired">
-          <span class="status-card-label"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5m0 4h.01"/></svg><span>已过期批次</span></span>
+          <span class="status-card-label"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5m0 4h.01"/></svg><span>已过期</span></span>
           <div id="countExpired" class="status-card-count is-zero">0</div>
           <div id="countExpiredPieces" class="stock-piece-count">共 0件</div>
         </button>
@@ -263,14 +302,15 @@
           </div>
         </div>
         <p id="pantryStatusHint" class="pantry-status-hint">同一批可同时有临期和已过期件。再点一次选中的状态卡，可取消筛选。</p>
-        <div id="activeFilterSummaryBar" class="hidden-view" style="margin-top:8px;padding-top:7px;border-top:1px solid var(--status-neutral-bg);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;">
-          <span id="filterResultCountText" role="status" style="color:var(--text-muted);font-weight:600;">显示 0 批</span>
-          <button id="clearPantryFiltersBtn" type="button" style="border:none;background:var(--accent-soft);color:var(--accent-strong);padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">✕ 清除筛选</button>
-        </div>
       </section>
 
+      <div id="activeFilterSummaryBar" class="pantry-filter-result hidden-view">
+        <span id="filterResultCountText" role="status">显示 0 批</span>
+        <button id="clearPantryFiltersBtn" type="button" class="ios-btn-text">清除筛选</button>
+      </div>
+
       <!-- Items List Container -->
-      <section id="pantryList" style="display:flex;flex-direction:column;gap:12px;"></section>
+      <section id="pantryList" class="form-stack"></section>
 
       <!-- Pantry Pagination Controls -->
       <nav id="pantryPaginationBar" class="list-pagination hidden-view" aria-label="库存列表分页">
@@ -283,6 +323,7 @@
           </select>
         </label>
         <span id="pageInfoText" class="list-pagination-count" role="status">1 / 1</span>
+        <span class="list-pagination-total hidden-view"></span>
         <div class="list-pagination-buttons">
           <button id="prevPageBtn" type="button" aria-label="上一页" disabled><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-left"></use></svg></button>
           <button id="nextPageBtn" type="button" aria-label="下一页" disabled><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></button>
@@ -292,9 +333,9 @@
       <!-- Empty State -->
       <div id="emptyStateBox" class="empty-state-actions hidden-view">
         <p id="emptyStateDesc" class="empty-state">当前筛选下暂无记录</p>
-        <div style="display:flex;justify-content:center;gap:8px;">
-          <button id="resetFiltersBtn" type="button" class="ios-btn ios-btn-secondary" style="padding:0 16px;">重置筛选</button>
-          <button id="emptyAddBtn" type="button" class="ios-btn ios-btn-secondary" style="padding:0 16px;">+ 立即录入</button>
+        <div class="empty-actions">
+          <button id="resetFiltersBtn" type="button" class="ios-btn-text">清除筛选</button>
+          <button id="emptyAddBtn" type="button" class="ios-btn ios-btn-secondary empty-add-btn">+ 立即录入</button>
         </div>
       </div>
     </main>
@@ -303,20 +344,20 @@
     <section id="viewDaily" class="hidden-view">
       <div id="dailyHome">
         <div class="daily-stack">
-          <section class="daily-week daily-calendar-card page-hero-card" aria-label="选择记录日期">
-            <header class="daily-calendar-header page-hero-header page-hero-header--action">
-              <div class="daily-calendar-copy page-hero-copy">
-                <h2 class="page-title">每日记录</h2>
-                <p id="dailyDateLabel" class="daily-support"></p>
-              </div>
-              <span class="page-hero-cat" aria-hidden="true">
-                <svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg">
-                  <use href="#header-cat-face"/>
-                  <use href="#header-cat-paws"/>
-                </svg>
-              </span>
-              <button id="openQuickFeedBtn" type="button" class="btn-feed page-hero-action"><svg class="btn-feed__icon" width="14" height="14" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>记录</span></button>
-            </header>
+          <header class="daily-calendar-header page-hero-header page-hero-header--action hang-tag">
+            <div class="daily-calendar-copy page-hero-copy">
+              <h2 class="page-title">每日记录</h2>
+              <p id="dailyDateLabel" class="daily-support"></p>
+            </div>
+            <span class="page-hero-cat" aria-hidden="true">
+              <svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg">
+                <use href="#header-cat-face"/>
+                <use href="#header-cat-paws"/>
+              </svg>
+            </span>
+            <button id="openQuickFeedBtn" type="button" class="btn-feed page-hero-action" aria-label="记录"><svg class="btn-feed__icon" width="14" height="14" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>记录</span></button>
+          </header>
+          <section class="daily-week daily-calendar-card page-hero-card calendar-tray" aria-label="选择记录日期">
             <div class="daily-week-heading">
               <button id="dailyPrevWeek" type="button" class="daily-icon-btn" aria-label="上一周"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
               <button id="dailyWeekTitle" type="button" class="daily-week-title" aria-label="查看全部历史记录">
@@ -336,29 +377,31 @@
           <div id="dailyQuickFeedBox"></div>
           <section id="dailyTotals" class="ios-card daily-card" aria-label="喂食合计"></section>
 
-          <section aria-labelledby="dailyDetailTitle">
+          <section class="daily-detail-card" aria-labelledby="dailyDetailTitle">
             <div class="daily-heading daily-detail-heading">
               <h3 id="dailyDetailTitle" class="daily-section-title">当日明细</h3>
-              <span id="dailyTotalCountBadge" class="daily-support"></span>
+              <span id="dailyTotalCountBadge" class="daily-detail-count"></span>
             </div>
             <div id="dailyFeedTimeline"></div>
+            <div class="daily-heading daily-detail-footer">
+              <span class="daily-support">更早的记录</span>
+              <button id="jumpToAllDatesBtn" type="button" class="ios-btn-text">查看全部历史 ›</button>
+            </div>
           </section>
-
-          <div class="daily-heading">
-            <span class="daily-support">更早的记录</span>
-            <button id="jumpToAllDatesBtn" type="button" class="ios-btn-text">查看全部历史 ›</button>
-          </div>
         </div>
       </div>
 
       <div id="dailyHistory" class="daily-stack hidden-view">
-        <header>
-          <div class="daily-history-heading">
-            <button id="dailyHistoryBack" type="button" class="daily-icon-btn" aria-label="返回每日记录">‹</button>
-            <h2 class="daily-page-title">全部每日记录</h2>
-          </div>
-          <p id="dailyHistoryCount" class="daily-support"></p>
-        </header>
+        <div class="subpage-header">
+          <div class="form-page-bar"><button id="dailyHistoryBack" type="button" class="back-pill subpage-back" aria-label="返回每日记录"><svg class="ui-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg><span>返回每日记录</span></button></div>
+          <header class="page-header page-hero-card page-hero-header hang-tag subpage-tag">
+            <div class="page-header__copy page-hero-copy">
+              <h2 class="page-title">历史记录</h2>
+              <p id="dailyHistoryCount" class="daily-support"></p>
+            </div>
+            <span class="page-hero-cat" aria-hidden="true"><svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg"><use href="#header-cat-face"/><use href="#header-cat-paws"/></svg></span>
+          </header>
+        </div>
         <div id="dailyHistoryFilters" class="filter-chips no-scrollbar" role="group" aria-label="历史记录筛选">
           <button type="button" data-daily-history-filter="all" class="pill-chip">全部</button>
           <button type="button" data-daily-history-filter="food" class="pill-chip">喂食</button>
@@ -373,7 +416,7 @@
 
     <!-- ==================== TAB 3: 喂养分析 (FEEDING ANALYTICS) ==================== -->
     <section id="viewStats" class="hidden-view">
-      <header class="page-header page-hero-card page-hero-header">
+      <header class="page-header page-hero-card page-hero-header hang-tag">
         <div class="page-header__copy page-hero-copy"><h2 class="page-title">喂养分析</h2><p class="daily-support">消耗、到期与口味偏好</p></div>
         <span class="page-hero-cat" aria-hidden="true">
           <svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg">
@@ -387,18 +430,18 @@
         </span>
       </header>
       <div class="feeding-tabs">
-        <div id="statsSubTabSwitch" role="group" aria-label="喂养分析视图">
-          <button type="button" data-stats-subtab="stock" class="active">消耗与到期</button>
-          <button type="button" data-stats-subtab="pal">适口性档案</button>
-          <button type="button" data-stats-subtab="brand">品牌与偏好</button>
+        <div id="statsSubTabSwitch" class="index-tabs" role="group" aria-label="喂养分析视图">
+          <button type="button" data-stats-subtab="stock" class="index-tab active"><svg class="stats-tab-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>消耗与到期</span></button>
+          <button type="button" data-stats-subtab="pal" class="index-tab"><svg class="stats-tab-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c1 1.5 2 2 3.5 2s2.5-.5 3.5-2M9 10h.01M15 10h.01"/></svg><span>适口性档案</span></button>
+          <button type="button" data-stats-subtab="brand" class="index-tab"><svg class="stats-tab-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1"/></svg><span>品牌与偏好</span></button>
         </div>
       </div>
 
       <!-- SUB-VIEW 1: 库存与效期 (Separated Food / Supp / Med) -->
       <div id="statsSubViewStock">
-        <section id="feedingAttention" class="ios-card feeding-attention hidden-view" aria-labelledby="feedingAttentionTitle">
+        <section id="feedingAttention" class="ios-card stitch-pad feeding-attention hidden-view" aria-labelledby="feedingAttentionTitle">
           <div class="analysis-card-heading">
-            <h2 id="feedingAttentionTitle" class="analysis-card-title">需要处理</h2>
+            <span class="analysis-card-icon" data-tone="danger" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16v.01"/></svg></span><h2 id="feedingAttentionTitle" class="analysis-card-title">需要处理</h2>
             <span id="feedingAttentionCount" class="analysis-card-badge analysis-card-badge--danger"></span>
           </div>
           <section id="feedingTasks" class="hidden-view" aria-label="吃不完风险与临期">
@@ -408,7 +451,7 @@
             <summary>
               <span class="feeding-expired-copy"><strong id="feedingExpiredCount"></strong><small id="feedingExpiredSummary"></small></span>
               <span class="feeding-expired-action">
-                <span class="feeding-expired-action-label--closed">去处理</span>
+                <span class="feeding-expired-action-label--closed">展开</span>
                 <span class="feeding-expired-action-label--open">收起</span>
               </span>
             </summary>
@@ -417,32 +460,31 @@
         </section>
 
         <section class="ios-card feeding-extra feeding-priority">
-          <div class="feeding-section-heading analysis-card-heading"><h2 class="analysis-card-title">接下来先喂</h2><span class="analysis-card-meta">开封优先 · 早到期优先</span></div>
+          <div class="feeding-section-heading analysis-card-heading"><span class="analysis-card-icon" data-tone="dry" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="11" r="1.7"/><circle cx="10" cy="6.5" r="1.7"/><circle cx="14" cy="6.5" r="1.7"/><circle cx="17.5" cy="11" r="1.7"/><path d="M12 12c-3 0-5 3-5 5 0 1.6 1.4 2.4 3 2 .8-.2 1.4-.4 2-.4s1.2.2 2 .4c1.6.4 3-.4 3-2 0-2-2-5-5-5z"/></svg></span><h2 class="analysis-card-title">接下来先喂</h2><span class="analysis-card-meta">开封优先 · 早到期优先</span></div>
           <div id="priorityFeedList"></div>
         </section>
 
         <div class="ios-card stats-panel feeding-overview">
           <div class="reserve-heading analysis-card-heading">
-            <h2 class="feeding-section-title analysis-card-title">粮仓储备</h2>
+            <span class="analysis-card-icon" data-tone="can" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg></span><h2 class="feeding-section-title analysis-card-title">粮仓储备</h2>
+            <span id="forecastValueLabel" class="visually-hidden">在库价值</span>
+            <div id="forecastValues" class="forecast-values coin-pills" role="group" aria-labelledby="forecastValueLabel"></div>
           </div>
-          <div id="forecastValues" class="forecast-values"></div>
-          <div id="categoryStatsGrid" class="forecast-grid"></div>
+          <div id="categoryStatsGrid" class="tray forecast-tray"></div>
         </div>
 
         <section class="ios-card stats-panel effect-reserve" aria-labelledby="effectReserveTitle">
           <div class="effect-reserve-heading analysis-card-heading">
-            <h2 id="effectReserveTitle" class="stats-panel-title analysis-card-title">功效储备</h2>
+            <span class="analysis-card-icon" data-tone="supp" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg></span><h2 id="effectReserveTitle" class="stats-panel-title analysis-card-title">功效储备</h2>
             <span id="effectReserveCount" class="analysis-card-meta"></span>
           </div>
-          <div id="effectReserveGrid" class="effect-reserve-grid"></div>
+          <div id="effectReserveGrid" class="effect-badge-grid effect-reserve-grid"></div>
           <div id="effectReserveList" class="effect-reserve-list" hidden></div>
-          <div id="effectReserveScrollHint" class="effect-reserve-scroll-hint" hidden><span>向下滑动查看更多<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></span></div>
         </section>
 
         <details class="ios-card feeding-extra feeding-timeline">
           <summary class="analysis-card-heading">
-            <span class="analysis-card-title">未来到期时间轴</span>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
+            <span class="analysis-card-icon" data-tone="freeze" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg></span><span class="analysis-card-title">未来到期时间轴</span>
             <small id="expiryTimelineCountBadge" class="analysis-card-meta">0 个月份</small>
           </summary>
           <div id="expiryMonthTimelineList"></div>
@@ -451,17 +493,13 @@
 
       <!-- SUB-VIEW 2: 适口与耐受 -->
       <div id="statsSubViewPal" class="hidden-view">
-        <div class="ios-card stats-panel">
+        <section class="stitch-pad pal-tray" aria-labelledby="palArchiveTitle">
           <div class="pal-archive-heading analysis-card-heading">
-            <h2 class="stats-panel-title analysis-card-title">适口性与耐受度档案</h2>
-            <details class="pal-evaluated-details">
-              <summary><span id="tierTotalEvaluatedBadge" class="analysis-card-badge">已评 0条</span></summary>
-              <p id="tierEvaluatedBreakdown"></p>
-            </details>
+            <span class="analysis-card-icon" data-tone="treat" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c1 1.5 2 2 3.5 2s2.5-.5 3.5-2M9 10h.01M15 10h.01"/></svg></span><h2 id="palArchiveTitle" class="stats-panel-title analysis-card-title">适口性</h2>
+            <span id="tierTotalEvaluatedBadge" class="analysis-card-badge">已评 0条</span>
           </div>
-          <p class="stats-panel-description pal-archive-description" title="食品适口性 · 营养品接受度 · 药品反应">按批次及口味分别统计评价</p>
 
-          <div id="palGroupSwitch" class="pal-group-switch" role="group" aria-label="评价类别">
+          <div id="palGroupSwitch" class="pal-group-switch text-tabs" role="group" aria-label="评价类别">
             <button type="button" data-pal-group="food" class="active" aria-pressed="true">食品 <b data-pal-group-count>0</b></button>
             <button type="button" data-pal-group="supp" aria-pressed="false">营养品 <b data-pal-group-count>0</b></button>
             <button type="button" data-pal-group="med" aria-pressed="false">药品 <b data-pal-group-count>0</b></button>
@@ -470,48 +508,56 @@
           <div id="palTierDistribution" class="pal-tier-distribution hidden-view" role="img"></div>
           <div id="palTierTabBar">
             <div class="pal-tier-grid">
-              <button type="button" data-tier-tab="love" class="pill-chip pal-tier-button"><span class="pal-tier-top"><span class="palatability-emoji" data-tier-emoji aria-hidden="true">😍</span><strong data-tier-count>0</strong></span><span class="pal-tier-label" data-tier-label>超爱吃</span></button>
-              <button type="button" data-tier-tab="ok" class="pill-chip pal-tier-button"><span class="pal-tier-top"><span class="palatability-emoji" data-tier-emoji aria-hidden="true">😋</span><strong data-tier-count>0</strong></span><span class="pal-tier-label" data-tier-label>正常吃</span></button>
-              <button type="button" data-tier-tab="coax" class="pill-chip pal-tier-button"><span class="pal-tier-top"><span class="palatability-emoji" data-tier-emoji aria-hidden="true">😐</span><strong data-tier-count>0</strong></span><span class="pal-tier-label" data-tier-label>需哄吃</span></button>
-              <button type="button" data-tier-tab="meh" class="pill-chip pal-tier-button"><span class="pal-tier-top"><span class="palatability-emoji" data-tier-emoji aria-hidden="true">😣</span><strong data-tier-count>0</strong></span><span class="pal-tier-label" data-tier-label>不爱吃</span></button>
+              <button type="button" data-tier-tab="love" class="mood-note pal-tier-button"><i class="magnet" aria-hidden="true"></i><span class="pal-tier-top"><span class="palatability-emoji" data-tier-emoji aria-hidden="true">😍</span><strong data-tier-count>0</strong></span><span class="pal-tier-label" data-tier-label>超爱吃</span></button>
+              <button type="button" data-tier-tab="ok" class="mood-note pal-tier-button"><i class="magnet" aria-hidden="true"></i><span class="pal-tier-top"><span class="palatability-emoji" data-tier-emoji aria-hidden="true">😋</span><strong data-tier-count>0</strong></span><span class="pal-tier-label" data-tier-label>正常吃</span></button>
+              <button type="button" data-tier-tab="coax" class="mood-note pal-tier-button"><i class="magnet" aria-hidden="true"></i><span class="pal-tier-top"><span class="palatability-emoji" data-tier-emoji aria-hidden="true">😐</span><strong data-tier-count>0</strong></span><span class="pal-tier-label" data-tier-label>需哄吃</span></button>
+              <button type="button" data-tier-tab="meh" class="mood-note pal-tier-button"><i class="magnet" aria-hidden="true"></i><span class="pal-tier-top"><span class="palatability-emoji" data-tier-emoji aria-hidden="true">😣</span><strong data-tier-count>0</strong></span><span class="pal-tier-label" data-tier-label>不爱吃</span></button>
             </div>
           </div>
+        </section>
+
+        <section class="ios-card stats-panel pal-review-card" aria-labelledby="palReviewTitle">
+          <div class="pal-review-heading analysis-card-heading">
+            <span class="analysis-card-icon" data-tone="treat" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="3"/></svg></span><h2 id="palReviewTitle" class="stats-panel-title analysis-card-title">评价一览<span id="palReviewFilter" class="pal-review-filter"></span></h2>
+            <span id="palReviewCount" class="analysis-card-badge">0 条</span>
+          </div>
+          <p class="stats-panel-description pal-review-description">按批次及口味分别统计评价</p>
 
           <div class="pal-filter-summary">
             <span id="palFilterSummary" role="status"></span>
-            <button id="clearPalFilterBtn" class="ios-btn-text" type="button">清除</button>
+            <button id="clearPalFilterBtn" class="ios-btn-text" type="button">清除筛选</button>
           </div>
 
           <div id="palTierCardsList" class="pal-record-list"></div>
 
-          <div id="tierPaginationBar" class="hidden-view" style="margin-top:11px;padding-top:10px;border-top:1px solid var(--status-neutral-bg);display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <button id="prevTierPageBtn" type="button" class="ios-btn ios-btn-secondary" style="min-height:32px;padding:0 10px;font-size:11.5px;"><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-left"></use></svg>上一页</button>
-            <span id="tierPageInfoText" style="font-size:11.5px;font-weight:700;color:var(--text-muted);">第 1 / 1 页</span>
-            <button id="nextTierPageBtn" type="button" class="ios-btn ios-btn-secondary" style="min-height:32px;padding:0 10px;font-size:11.5px;">下一页<svg class="ui-icon ui-icon--trailing" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></button>
+          <div id="tierPaginationBar" class="hidden-view page-bar">
+            <button id="prevTierPageBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s"><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-left"></use></svg>上一页</button>
+            <span id="tierPageInfoText" class="page-bar-info">第 1 / 1 页</span>
+            <button id="nextTierPageBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s">下一页<svg class="ui-icon ui-icon--trailing" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></button>
           </div>
-        </div>
+        </section>
       </div>
 
       <!-- SUB-VIEW 3: 品牌与偏好 -->
       <div id="statsSubViewBrand" class="hidden-view">
         <!-- 30-Day Feeding Preferences -->
-        <div class="ios-card stats-panel recent-analysis-panel recent-food-panel">
+        <div class="ios-card stats-panel stitch-pad recent-analysis-panel recent-food-panel">
           <div class="recent-analysis-heading analysis-card-heading">
-            <h2 class="stats-panel-title analysis-card-title">近30天喂食统计</h2>
-            <span id="recent30CountBadge" class="recent-analysis-badge analysis-card-badge">0次</span>
+            <span class="analysis-card-icon" data-tone="dry" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="11" r="1.7"/><circle cx="10" cy="6.5" r="1.7"/><circle cx="14" cy="6.5" r="1.7"/><circle cx="17.5" cy="11" r="1.7"/><path d="M12 12c-3 0-5 3-5 5 0 1.6 1.4 2.4 3 2 .8-.2 1.4-.4 2-.4s1.2.2 2 .4c1.6.4 3-.4 3-2 0-2-2-5-5-5z"/></svg></span><h2 class="stats-panel-title analysis-card-title">近 30 天喂食</h2>
+            <span id="recent30CountBadge" class="analysis-card-badge pref-count-badge">0次</span>
           </div>
           <div id="recent30PrefBox"></div>
         </div>
 
         <section class="ios-card stats-panel recent-analysis-panel feeding-care-panel" aria-labelledby="recentCareTitle">
-          <h2 id="recentCareTitle" class="stats-panel-title analysis-card-title">近30天健康与护理</h2>
+          <div class="analysis-card-heading"><span class="analysis-card-icon" data-tone="treat" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.400-7.500 10-7.500 10z"/></svg></span><h2 id="recentCareTitle" class="stats-panel-title analysis-card-title">近30天健康与护理</h2></div>
           <div id="recent30CareBox" class="feeding-care-summary"></div>
         </section>
 
         <!-- Brand Deep Archive Directory -->
         <div class="ios-card stats-panel brand-archive-panel">
           <div class="analysis-card-heading">
-            <h2 class="stats-panel-title analysis-card-title">品牌囤货档案</h2>
+            <span class="analysis-card-icon" data-tone="freeze" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1"/></svg></span><h2 class="stats-panel-title analysis-card-title">品牌囤货档案</h2>
             <span id="brandTotalCountBadge" class="analysis-card-badge">共 0 个品牌</span>
           </div>
 
@@ -542,10 +588,29 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 4: 备份设置 (SETTINGS & BACKUP) ==================== -->
+    <!-- ==================== TAB 4: CAT PROFILE ==================== -->
+    <section id="viewProfile" class="hidden-view" data-profile-theme="fridge">
+      <header class="page-header page-hero-card page-hero-header hang-tag">
+        <div class="page-header__copy page-hero-copy">
+          <h2 class="page-title">猫咪档案</h2>
+          <p class="daily-support">记录每一点成长</p>
+        </div>
+        <span class="page-hero-cat" aria-hidden="true">
+          <svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg">
+            <use href="#header-cat-face"/>
+            <path d="M37 57h26v12H37z" fill="#F9E5CA" stroke="#C99569" stroke-width="1.3"/>
+            <path d="M42 61h16m-16 4h11" stroke="#C99569" stroke-width="1.2" stroke-linecap="round"/>
+            <use href="#header-cat-paws"/>
+          </svg>
+        </span>
+      </header>
+      <div id="profileContent"></div>
+    </section>
+
+    <!-- ==================== SETTINGS & BACKUP ==================== -->
     <section id="viewSettings" class="hidden-view">
-      <header class="page-header page-hero-card page-hero-header">
-        <div class="page-header__copy page-hero-copy"><h2 class="page-title">备份设置</h2><p class="daily-support">数据备份与本地存储</p></div>
+      <header class="page-header page-hero-card page-hero-header hang-tag">
+        <div class="page-header__copy page-hero-copy"><h2 class="page-title">设置</h2><p class="daily-support">数据备份与本地存储</p></div>
         <span class="page-hero-cat" aria-hidden="true">
           <svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg">
             <use href="#header-cat-face"/>
@@ -556,50 +621,59 @@
         </span>
       </header>
       <div class="settings-panel">
-        <section class="ios-card settings-section" aria-labelledby="settingsBackupTitle">
-          <div class="settings-heading">
-            <h2 id="settingsBackupTitle" class="settings-card-title"><svg class="settings-icon " data-lucide="database" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0"/></svg><span>备份与恢复</span></h2>
-            <p id="storageStatusText" class="settings-storage-status">本地存储已就绪</p>
+        <section class="ios-card settings-section settings-backup-card" aria-labelledby="settingsBackupTitle">
+          <div class="settings-heading settings-backup-heading">
+            <div class="settings-card-head"><h2 id="settingsBackupTitle" class="settings-card-title"><svg class="settings-icon" data-lucide="shield-check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span>备份与恢复</span></h2><p class="settings-card-sub">备份到文件，或从备份文件恢复</p></div>
           </div>
           <section id="backupStatusCard" class="backup-status-card" aria-label="备份状态">
             <div class="backup-status-copy" role="status">
-              <svg class="settings-icon settings-backup-warning" data-lucide="circle-alert" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0zM12 8v4m0 4h.01"/></svg><svg class="settings-icon settings-backup-ready" data-lucide="check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
+              <svg class="settings-icon settings-backup-warning" data-lucide="circle-alert" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0zM12 8v4m0 4h.01"/></svg><svg class="settings-icon settings-backup-bell" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><svg class="settings-icon settings-backup-ready" data-lucide="check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
               <p id="backupStatusTitle"></p>
               <p id="backupStatusTime"></p>
             </div>
           </section>
-          <p id="backupPhotoSize" class="backup-status-help"></p>
+          <div id="backupLatestStatus" class="backup-latest-status hidden-view" role="status">
+            <svg class="settings-icon" data-lucide="circle-check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
+            <span id="backupLatestStatusText"></span>
+            <span id="backupLatestStatusTime"></span>
+          </div>
+          <p id="backupStatusIssue" class="backup-status-issue hidden-view" role="status"></p>
           <div class="settings-backup-actions">
-            <button id="settingsBackupNowBtn" type="button" class="ios-btn ios-btn-primary"><svg class="settings-icon " data-lucide="download" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg><span>立即备份</span></button>
-            <button id="openBackupRestoreBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon" data-lucide="history" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 5v7h7m2-5v5l3 2"/></svg><span>恢复</span></button>
-            <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden-view">
+            <button id="settingsZipBackupBtn" type="button" class="ios-btn ios-btn-primary settings-backup-primary"><svg class="settings-icon settings-backup-action-icon" data-lucide="download" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg><span>立即备份</span></button>
+            <button id="openBackupRestoreBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon settings-backup-action-icon" data-lucide="upload" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg><span>导入与恢复</span></button>
+            <input id="importJsonInput" type="file" accept=".json,application/json,.zip,application/zip" class="hidden-view">
+          </div>
+          <p id="backupFileEstimate" class="settings-backup-estimate hidden-view"></p>
+          <p class="daily-support settings-backup-help">数据仅保存在本机，请定期备份到电脑或云盘。</p>
+          <div id="restoreJobsNotice" class="settings-snapshot hidden-view">
+            <div><strong>未完成的恢复暂存</strong><p id="restoreJobsText" class="settings-card-description"></p></div>
+            <button id="discardRestoreJobsBtn" type="button" class="ios-btn-text">清除暂存</button>
           </div>
           <div id="undoOverwriteWrap" class="settings-snapshot hidden-view">
-            <div>
-              <strong><svg class="settings-icon" data-lucide="save" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12l4 4v12a2 2 0 0 1-2 2zM7 3v6h9V3M7 21v-8h10v8"/></svg><span>本地快照保护</span></strong>
-              <p id="undoSnapshotTimeText" class="settings-card-description">可撤回最近一次覆盖或清空操作</p>
+            <div class="settings-snapshot-info">
+              <span class="settings-snapshot-badge"><svg class="settings-icon settings-snapshot-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 5v7h7m2-5v5l3 2"/></svg></span>
+              <strong>上次操作前快照</strong>
+              <span id="undoSnapshotTimeText" class="settings-card-description"></span>
             </div>
-            <button id="undoOverwriteBtn" type="button" class="ios-btn-text"><svg class="settings-icon" data-lucide="undo-2" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-2"/></svg><span>撤回恢复</span></button>
+            <button id="undoOverwriteBtn" type="button" class="ios-btn ios-btn-tint ios-btn-s">撤销上次操作</button>
           </div>
         </section>
 
         <section class="ios-card settings-section" aria-labelledby="settingsExportTitle">
-          <h2 id="settingsExportTitle" class="settings-card-title"><svg class="settings-icon" data-lucide="file-down" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6m-8 3v7m-3-3 3 3 3-3"/></svg><span>导出与记录</span></h2>
+          <div class="settings-card-head"><h2 id="settingsExportTitle" class="settings-card-title"><svg class="settings-icon" data-lucide="file-text" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>导出与记录</span></h2><p class="settings-card-sub">导出为文件，或复制到剪贴板</p></div>
           <div class="settings-action-list settings-export-grid">
-            <button id="exportJsonBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon " data-lucide="file-json" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M10 12c-1 0-1 1-1 2s-1 1-1 1 1 0 1 1 0 2 1 2m4-6c1 0 1 1 1 2s1 1 1 1-1 0-1 1 0 2-1 2"/></svg><span>JSON 完整备份</span></button>
-            <button id="exportCsvBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon " data-lucide="file-spreadsheet" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><rect x="8" y="12" width="8" height="6" rx="1"/><path d="M8 15h8m-4-3v6"/></svg><span>库存盘点 .csv</span></button>
-            <button id="exportLogsCsvBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon" data-lucide="file-utensils" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M8 11v3a2 2 0 0 0 4 0v-3m-2 0v8m6-8c-1 1-2 3-2 5h2m0-5v8"/></svg><span>每日记录 .csv</span></button>
+            <button id="exportCsvBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon " data-lucide="file-spreadsheet" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><rect x="8" y="12" width="8" height="6" rx="1"/><path d="M8 15h8m-4-3v6"/></svg><span>库存盘点 <small class="settings-ext">.csv</small></span></button>
+            <button id="exportLogsCsvBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon" data-lucide="file-utensils" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M8 11v3a2 2 0 0 0 4 0v-3m-2 0v8m6-8c-1 1-2 3-2 5h2m0-5v8"/></svg><span>每日记录 <small class="settings-ext">.csv</small></span></button>
             <button id="copySummaryBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon " data-lucide="clipboard-copy" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v3M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4m2-7h8m-3-3 3 3-3 3"/></svg><span>复制在库清单</span></button>
-            <button id="settingsOpenHistoryBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon " data-lucide="history" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 5v7h7m2-5v5l3 2"/></svg><span>查看库存操作历史流水</span><svg class="settings-icon settings-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
-            <p class="daily-support">CSV 用于查看和盘点，恢复全部数据请使用 JSON 完整备份。</p>
+            <button id="settingsOpenHistoryBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon " data-lucide="history" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 5v7h7m2-5v5l3 2"/></svg><span>库存操作历史</span></button>
           </div>
         </section>
 
         <section class="ios-card settings-section" aria-labelledby="settingsPreferencesTitle">
-          <h2 id="settingsPreferencesTitle" class="settings-card-title"><svg class="settings-icon" data-lucide="sliders-horizontal" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h7m4 0h7M3 12h3m4 0h11M3 18h11m4 0h3M10 4v4m-4 2v4m8 2v4"/></svg><span>偏好设置</span></h2>
+          <div class="settings-card-head"><h2 id="settingsPreferencesTitle" class="settings-card-title"><svg class="settings-icon" data-lucide="sliders-horizontal" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h7m4 0h7M3 12h3m4 0h11M3 18h11m4 0h3M10 4v4m-4 2v4m8 2v4"/></svg><span>偏好设置</span></h2><p class="settings-card-sub">影响库存天数与到期提醒</p></div>
           <div class="settings-preferences-card">
           <section id="dailyFeedSettings" class="settings-preference daily-feed-settings">
-            <div class="daily-feed-heading"><h3 class="settings-card-title">每日喂食量</h3></div>
+            <div class="daily-feed-heading"><h3 class="settings-card-title">每日喂食量</h3><p class="settings-pref-sub">用来计算可用天数</p></div>
             <div class="daily-feed-grid">
               <div class="daily-feed-field">
                 <label for="dailyFeedDry">猫粮</label>
@@ -632,29 +706,35 @@
                 </div>
               </div>
             </div>
-            <p>湿粮按克合并计算；有效核销记录至少 3 条且首尾相隔至少 3 天时使用实际用量，否则使用设置值</p>
             <div id="settingsWeightAlert" class="forecast-alert hidden-view" role="status"></div>
           </section>
 
           <div class="settings-preference settings-preference-row">
             <h3 class="settings-card-title"><svg class="settings-icon " data-lucide="clock" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>临期预警</span></h3>
-            <div id="warnDaysGroup" class="settings-options" role="group" aria-label="临期预警">
-              <button type="button" data-warn-days="30" class="ios-btn ios-btn-secondary">30天</button>
-              <button type="button" data-warn-days="60" class="ios-btn ios-btn-secondary">60天</button>
-              <button type="button" data-warn-days="90" class="ios-btn ios-btn-secondary">90天</button>
-              <button type="button" data-warn-days="120" class="ios-btn ios-btn-secondary">120天</button>
+            <p class="settings-pref-sub">未开封提前提醒 · 开封后剩 10 天内提醒</p>
+            <div id="warnDaysGroup" class="seg" role="group" aria-label="临期预警">
+              <button type="button" data-warn-days="30" aria-pressed="false">30天</button>
+              <button type="button" data-warn-days="60" aria-pressed="false">60天</button>
+              <button type="button" data-warn-days="90" aria-pressed="false">90天</button>
+              <button type="button" data-warn-days="120" aria-pressed="false">120天</button>
             </div>
+            <button id="warnImpactLine" type="button" class="settings-warn-impact"><span id="warnImpactText">按这个设置，现在有 <b id="warnImpactCount">0</b> 批临期</span><span class="settings-warn-impact-link">查看 ›</span></button>
           </div>
           <div class="settings-preference settings-preference-row">
             <h3 class="settings-card-title"><svg class="settings-icon " data-lucide="coins" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="6"/><path d="M16 9a6 6 0 1 1-7 7"/></svg><span>默认币种</span></h3>
-            <div id="defaultCurrencyGroup" class="settings-options" role="group" aria-label="默认币种">
-              <button type="button" data-def-currency="CNY" class="ios-btn ios-btn-secondary">人民币（元）</button>
-              <button type="button" data-def-currency="JPY" class="ios-btn ios-btn-secondary">日元（円）</button>
+            <p class="settings-pref-sub">新增商品时的价格单位</p>
+            <div id="defaultCurrencyGroup" class="seg" role="group" aria-label="默认币种">
+              <button type="button" data-def-currency="CNY" aria-pressed="false">人民币（元）</button>
+              <button type="button" data-def-currency="JPY" aria-pressed="false">日元（円）</button>
             </div>
           </div>
           </div>
         </section>
-        <button id="clearAllDataBtn" type="button" class="ios-btn-text settings-danger-action">清空全部数据</button>
+        <button id="clearAllDataBtn" type="button" class="settings-danger-action">
+          <span class="settings-danger-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 11v5m4-5v5"/></svg></span>
+          <span class="settings-danger-copy"><strong>清空全部数据</strong><small>会删除本机所有记录，操作前请先备份</small></span>
+          <svg class="settings-danger-chevron" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
       </div>
     </section>
   </div>
@@ -663,26 +743,28 @@
   <nav class="bottom-nav" aria-label="主导航">
     <div class="bottom-nav-inner">
       <button type="button" data-nav="pantry" id="navBtnPantry" class="nav-tab active">
-        <svg class="nav-icon" data-lucide="warehouse" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V8l9-5 9 5v13M3 21h18M7 21V11h10v10M7 15h10M7 18h10"/></svg>
+        <svg class="nav-icon" data-lucide="warehouse" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V8l9-5 9 5v13M3 21h18M7 21V11h10v10M7 15h10M7 18h10"/></svg>
         <span>粮仓库存</span>
       </button>
       <button type="button" data-nav="daily" id="navBtnDaily" class="nav-tab">
         <span class="daily-nav-icon">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>
+        <svg class="nav-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>
           <span id="dailyMedReminderDot" class="hidden-view" aria-hidden="true"></span>
         </span>
         <span>每日记录</span>
       </button>
       <button type="button" data-nav="stats" id="navBtnStats" class="nav-tab">
-        <svg class="nav-icon" data-lucide="chart-line" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M7 15l4-4 4 3 5-6"/></svg>
+        <svg class="nav-icon" data-lucide="chart-line" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M7 15l4-4 4 3 5-6"/></svg>
         <span>喂养分析</span>
       </button>
-      <button type="button" data-nav="settings" id="navBtnSettings" class="nav-tab" style="position:relative;">
-        <div style="position:relative;display:inline-flex;align-items:center;justify-content:center;">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round" data-lucide="database-backup"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6m18-6v4M3 11c0 1.7 4 3 9 3m-9-3v6c0 1.7 4 3 9 3m3-4a3.5 3.5 0 1 1 .7 4m-.7-7v3h3"/></svg>
-          <span id="backupNoticeDot" class="backup-notice-dot hidden-view" role="img"></span>
-        </div>
-        <span>备份设置</span>
+      <button type="button" data-nav="profile" id="navBtnProfile" class="nav-tab">
+        <svg class="nav-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 5c.67 0 1.35.09 2 .26l6.09-3.26.74 6.42c.75 1.05 1.17 2.29 1.17 3.58a10 10 0 1 1-20 0c0-1.29.42-2.53 1.17-3.58L3.91 2 10 5.26c.65-.17 1.33-.26 2-.26Z"/>
+          <path d="M8 14v.01M16 14v.01M11 18h2"/>
+          <path d="M4.6 15.3l2 .4m-1.8 1.5 2-.3m12.6-1.6-2 .4m1.8 1.5-2-.3" stroke-width="1.1"/>
+        </svg>
+        <span>猫咪档案</span>
       </button>
     </div>
   </nav>
@@ -692,8 +774,8 @@
     <div class="modal-sheet pantry-detail-sheet">
       <div class="pantry-detail-grip-area" aria-hidden="true"><div class="pantry-detail-grip"></div></div>
       <div class="pantry-detail-header">
-        <h2 id="pantryDetailTitle">批次详情</h2>
-        <button id="closePantryDetailBtn" type="button" aria-label="关闭批次详情">×</button>
+        <div class="pantry-detail-title"><h2 id="pantryDetailTitle">批次详情</h2><span id="pantryDetailTag" class="pantry-detail-tag pill pill--m hidden-view">已核销</span></div>
+        <button id="closePantryDetailBtn" type="button" aria-label="关闭批次详情"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
       <div id="pantryDetailBody"></div>
     </div>
@@ -701,14 +783,39 @@
 
   <div id="itemModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-sheet stock-form-sheet">
-      <div class="stock-form-header">
-        <h2 id="modalTitle" style="margin:0;font-size:18px;font-weight:800;color:var(--text-main);">录入商品</h2>
-        <span id="requiredProgressText">必填 0/4</span>
-        <button id="closeItemModalBtn" type="button" aria-label="关闭弹窗"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <button id="itemFloatBack" type="button" class="form-float-back" aria-label="返回库存" aria-hidden="true" tabindex="-1"><svg class="ui-icon" width="20" height="20" aria-hidden="true"><use href="#ui-chevron-left"></use></svg></button>
+      <div class="form-page-bar">
+        <button id="closeItemModalBtn" type="button" class="back-pill" aria-label="返回库存"><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-left"></use></svg><span>返回库存</span></button>
       </div>
+      <header class="page-header page-hero-card page-hero-header hang-tag form-hang-tag">
+        <div class="page-header__copy page-hero-copy form-tag-create">
+          <h2 id="modalTitle" class="page-title">录入商品</h2>
+          <p class="daily-support">带 * 的是必填，填完即可保存</p>
+        </div>
+        <div id="stockEditHead" class="stock-edit-head form-tag-edit hidden-view">
+          <div class="page-header__copy page-hero-copy stock-edit-copy">
+            <p id="stockEditName" class="page-title"></p>
+            <p id="stockEditMeta" class="daily-support"></p>
+          </div>
+          <div id="stockEditStock" class="stock-edit-stock" aria-label="库存概况"></div>
+        </div>
+        <span class="page-hero-cat form-tag-create" aria-hidden="true">
+          <svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg">
+            <use href="#header-cat-face"/>
+            <rect x="18" y="56" width="66" height="13" rx="2" fill="#E9C69D" stroke="#C99569" stroke-width="1.3"/>
+            <path d="M18 59H84M51 59V69" fill="none" stroke="#C99569" stroke-width="1.3"/>
+            <rect x="43" y="61" width="16" height="5" rx="1.5" fill="#F9E5CA"/>
+            <use href="#header-cat-paws"/>
+          </svg>
+        </span>
+      </header>
 
       <div class="stock-form-progress">
-        <progress id="requiredProgress" max="4" value="0" aria-label="必填项目进度"></progress>
+        <div id="stockFormProgressTrack" class="stock-form-progress-track">
+          <progress id="requiredProgress" max="4" value="0" aria-label="必填项目进度"></progress>
+          <span class="stock-form-progress-paw" aria-hidden="true"></span>
+        </div>
+        <span id="requiredProgressText">必填 0/4</span>
         <button id="stockDateMissing" type="button" class="stock-form-link hidden-view">日期尚未填写，前往填写</button>
       </div>
       <form id="itemForm" novalidate>
@@ -716,38 +823,42 @@
         <input type="hidden" id="fieldId">
         <input type="hidden" id="fieldIsRestockMode" value="">
 
+        <div>
+          <div class="stock-form-category-strip"><div id="modalCatSelector" class="stock-form-chips no-scrollbar" aria-label="商品分类，可横向滑动">
+            <button type="button" data-form-cat="dry" class="pill-chip active"><span data-category-icon="dry"></span> 猫粮</button>
+            <button type="button" data-form-cat="can" class="pill-chip"><span data-category-icon="can"></span> 湿粮</button>
+            <button type="button" data-form-cat="freeze" class="pill-chip"><span data-category-icon="freeze"></span> 冻干</button>
+            <button type="button" data-form-cat="treat" class="pill-chip"><span data-category-icon="treat"></span> 零食</button>
+            <button type="button" data-form-cat="supp" class="pill-chip"><span data-category-icon="supp"></span> 营养品</button>
+            <button type="button" data-form-cat="med" class="pill-chip"><span data-category-icon="med"></span> 药品</button>
+            <button type="button" data-form-cat="supplies" class="pill-chip"><span data-category-icon="supplies"></span> 日用品</button>
+          </div></div>
+        </div>
+
+        <section class="stock-form-section" aria-labelledby="stockSectionInfoTitle">
+          <div class="stock-form-card-head">
+            <h3 id="stockSectionInfoTitle" class="stock-form-section-title">商品信息</h3>
+            <span id="stockFormCategoryNote" class="stock-form-card-aside"></span>
+          </div>
         <div class="stock-form-photo">
           <img id="formPhotoPreview" src="./icon-192.png" alt="商品配图预览">
-          <div>
-            <div>包装实拍 · 选填</div>
-            <div id="photoCompressHint" role="status"></div>
+          <div class="stock-form-photo-copy">
+            <div class="stock-form-photo-title">包装实拍 <span class="stock-form-photo-optional">选填<span class="stock-form-photo-sep"> · </span></span><span class="stock-form-photo-count"><span id="formPhotoFull" class="hidden-view">拍满啦 · </span><span id="formPhotoCount" aria-label="照片张数">0/6</span></span></div>
+            <div id="photoCompressHint" role="status">不拍就用默认插画，第一张当封面</div>
           </div>
-          <span id="formPhotoCount" aria-label="照片张数">0/6</span>
+          <button id="pickPhotoBtn" type="button" class="stock-photo-add"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3v10.5H4z"/><circle cx="12" cy="13.3" r="3.3"/></svg><span class="stock-photo-add-row">拍照</span><span class="stock-photo-add-tile"><span aria-hidden="true">+</span>添加</span></button>
         </div>
         <div class="stock-photo-strip" aria-label="商品照片，点击缩略图设为封面，可横向滑动">
           <div id="formPhotoThumbs" class="stock-photo-thumbs"></div>
-          <button id="pickPhotoBtn" type="button" class="stock-photo-add"><span aria-hidden="true">＋</span>添加</button>
         </div>
         <input id="fieldPhotoInput" type="file" accept="image/*" multiple class="hidden-view">
         <p class="stock-form-note">最多 6 张；新照片将压缩后保存在本机。</p>
-
-        <div>
-          <div class="stock-form-category-strip"><div id="modalCatSelector" class="stock-form-chips no-scrollbar" aria-label="商品分类，可横向滑动">
-            <button type="button" data-form-cat="dry" class="pill-chip active" style="padding:8px 4px;font-size:12px;text-align:center;"><span data-category-icon="dry"></span> 猫粮</button>
-            <button type="button" data-form-cat="can" class="pill-chip" style="padding:8px 4px;font-size:12px;text-align:center;"><span data-category-icon="can"></span> 湿粮</button>
-            <button type="button" data-form-cat="freeze" class="pill-chip" style="padding:8px 4px;font-size:12px;text-align:center;"><span data-category-icon="freeze"></span> 冻干</button>
-            <button type="button" data-form-cat="treat" class="pill-chip" style="padding:8px 4px;font-size:12px;text-align:center;"><span data-category-icon="treat"></span> 零食</button>
-            <button type="button" data-form-cat="supp" class="pill-chip" style="padding:8px 4px;font-size:12px;text-align:center;"><span data-category-icon="supp"></span> 营养品</button>
-            <button type="button" data-form-cat="med" class="pill-chip" style="padding:8px 4px;font-size:12px;text-align:center;"><span data-category-icon="med"></span> 药品</button>
-            <button type="button" data-form-cat="supplies" class="pill-chip" style="padding:8px 4px;font-size:12px;text-align:center;"><span data-category-icon="supplies"></span> 日用品</button>
-          </div></div>
-        </div>
 
         <!-- Brand + Quick Brand Chips -->
         <div>
           <label for="fieldBrand">品牌 <span class="stock-form-required">*</span></label>
           <input id="fieldBrand" type="text" required placeholder="例如：渴望 Orijen / 巅峰 Ziwi / 红狗 / 大宠爱" class="ios-input">
-          <div class="stock-form-brand-strip"><div id="quickBrandChips" class="no-scrollbar" style="display:flex;gap:6px;overflow-x:auto;margin-top:6px;" aria-label="品牌快捷选择，可横向滑动"></div></div>
+          <div class="quick-pick"><div id="quickBrandChips" class="quick-pick-row" role="group" aria-label="品牌快捷选择，可横向滑动"></div></div>
         </div>
 
         <div>
@@ -770,23 +881,29 @@
               <select id="fieldNetWeightUnit" class="ios-input hidden-view" aria-label="每份规格单位">
               </select>
             </div>
-            <div id="stockWeightPresets" class="stock-form-chips stock-form-presets no-scrollbar hidden-view">
-              <span id="stockWeightPresetLabel">常用规格</span>
-              <div id="stockWeightPresetOptions" class="stock-form-preset-options"></div>
-            </div>
           </div>
+          <div id="stockWeightPresets" class="quick-pick hidden-view"><div class="quick-pick-row" role="group" aria-label="常用规格，可横向滑动">
+            <span id="stockWeightPresetLabel" class="quick-pick-label">常用规格</span>
+            <div id="stockWeightPresetOptions" class="quick-pick-options"></div>
+          </div></div>
         </div>
+        </section>
 
         <div id="stockPurchasePackaging" class="purchase-packaging stock-form-card">
+          <div class="stock-form-card-head">
+            <h3 class="stock-form-section-title">数量与价格</h3>
+          </div>
           <label class="purchase-packaging-toggle">
             <span><svg class="ui-icon" width="18" height="18" aria-hidden="true"><use href="#ui-package"></use></svg>组合包装</span><input id="fieldPackagingEnabled" type="checkbox" role="switch">
           </label>
           <div id="stockQuantityGrid" class="stock-form-grid">
             <div>
-              <label for="fieldQty"><span id="fieldQtyLabel">入库数量</span> <span id="stockQuantityRequired" class="stock-form-required">*</span></label>
-              <div class="stock-form-suffix">
+              <label for="fieldQty"><span id="fieldQtyLabel">入库数量</span> <span id="stockQuantityRequired" class="stock-form-required">*</span><span id="stockQtyFormula" class="stock-form-label-hint"></span></label>
+              <div class="stock-form-suffix stock-form-stepper">
+                <button type="button" class="stock-stepper-btn is-minus" data-qty-step="-1" aria-label="减少一件">−</button>
                 <input id="fieldQty" type="number" min="0" step="0.01" inputmode="decimal" required value="1" class="ios-input">
                 <span id="stockQuantityUnit" aria-hidden="true">袋</span>
+                <button type="button" class="stock-stepper-btn is-plus" data-qty-step="1" aria-label="增加一件">+</button>
               </div>
             </div>
             <div class="stock-form-price">
@@ -820,17 +937,17 @@
           </div>
           <div id="purchasePackagingFields" class="hidden-view">
             <div id="stockPackGrid" class="purchase-packaging-grid">
-              <div><label for="fieldPackCount">购买数量</label>
-                <input id="fieldPackCount" type="number" min="1" step="1" inputmode="numeric" value="1" class="ios-input">
+              <div><label for="fieldPackCount">购买数量 · 外包装 <span class="stock-form-required">*</span></label>
+                <div class="stock-form-combo">
+                  <input id="fieldPackCount" type="number" min="1" step="1" inputmode="numeric" value="1" class="ios-input">
+                  <select id="fieldPackOuterUnit" class="ios-input" aria-label="外包装">
+                    <option value="盒">盒</option><option value="箱">箱</option><option value="包">包</option>
+                    <option value="袋">袋</option><option value="桶">桶</option>
+                  </select>
+                </div>
               </div>
-              <div><label for="fieldPackOuterUnit">外包装</label>
-                <select id="fieldPackOuterUnit" class="ios-input">
-                  <option value="盒">盒</option><option value="箱">箱</option><option value="包">包</option>
-                  <option value="袋">袋</option><option value="桶">桶</option>
-                </select>
-              </div>
-              <div><label for="fieldPackSize" id="stockPackSizeLabel">每盒件数</label>
-                <div class="stock-form-suffix">
+              <div><label for="fieldPackSize"><span id="stockPackSizeLabel">每盒件数</span> · 内包装 <span class="stock-form-required">*</span></label>
+                <div id="stockPackSizeCombo" class="stock-form-combo">
                   <input id="fieldPackSize" type="number" min="1" step="1" inputmode="numeric" value="8" class="ios-input">
                   <span id="stockPackSizeUnit" aria-hidden="true"></span>
                 </div>
@@ -855,7 +972,7 @@
             <div class="stock-pack-option-card stock-pack-flavor-card">
               <div class="stock-form-flavor-heading">
                 <label class="purchase-packaging-toggle stock-form-pack-label">
-                  <span>混合口味</span><input id="fieldMixedFlavors" type="checkbox" role="switch">
+                  <span>混合口味<small class="stock-form-flavor-sub">一盒多种口味</small></span><input id="fieldMixedFlavors" type="checkbox" role="switch">
                 </label>
               </div>
               <div id="flavorFields" class="hidden-view">
@@ -895,28 +1012,28 @@
           </div>
           <p id="stockUsageHelp" class="stock-form-note">未填写换算时仅记录，不按该单位扣库存。</p>
         </details>
-        <div id="stockFormDates" class="stock-form-dates">
+        <div id="stockFormDates" class="stock-form-dates" data-mode="production">
+          <div class="stock-form-card-head">
+            <h3 class="stock-form-section-title">日期与保鲜</h3>
+            <div id="stockDateMode" role="group" aria-label="日期类型">
+              <button type="button" data-stock-date="production">填生产日期</button>
+              <button type="button" data-stock-date="expiry">填到期日期</button>
+            </div>
+          </div>
           <div id="stockDateHeading" class="stock-form-date-heading">
             <span class="stock-form-date-label">日期 <span id="stockDateRequired" class="stock-form-required">*</span></span>
             <span id="stockDateHint" class="stock-form-note">填写到期日期，或生产日期加保质期</span>
           </div>
-          <div id="stockDateMode" role="group" aria-label="日期类型">
-            <button type="button" data-stock-date="production">生产日期</button>
-            <button type="button" data-stock-date="expiry">到期日期</button>
-          </div>
-          <div class="stock-form-grid stock-form-two stock-form-date-inputs">
+          <div class="stock-form-date-grid">
             <div id="stockProductionField">
-              <label for="fieldProdDate">生产日期 <span id="productionDatePending" class="hidden-view">待确认</span></label>
+              <label for="fieldProdDate">生产日期 <span class="stock-form-required stock-date-star">*</span><span id="productionDatePending" class="hidden-view">待确认</span></label>
               <div class="ios-date-wrap"><span id="fieldProdDateText" class="ios-date-display">选择日期</span><svg class="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#stock-calendar-icon"></use></svg><input id="fieldProdDate" type="date"></div>
             </div>
             <div id="stockExpiryField">
-              <label for="fieldExpDate">到期日期 <span id="fieldExpDateEstimate" class="stock-form-note hidden-view">推算</span></label>
+              <label for="fieldExpDate">到期日期 <span class="stock-form-required stock-date-star">*</span><span id="fieldExpDateEstimate" class="stock-form-note hidden-view">推算</span><span id="stockExpiryDays" class="stock-form-label-hint"></span></label>
               <div class="ios-date-wrap"><span id="fieldExpDateText" class="ios-date-display">选择日期</span><span id="fieldExpDateInlineEstimate" class="stock-form-note hidden-view" aria-hidden="true">推算</span><svg class="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#stock-calendar-icon"></use></svg><input id="fieldExpDate" type="date"></div>
             </div>
-          </div>
-          <p id="stockDateEstimate" class="stock-form-note" role="status"><span id="stockDateEstimateBadge" class="hidden-view">推算</span> <span id="stockDateEstimateText">填保质期后自动推算</span></p>
-          <div class="stock-form-grid stock-form-two stock-form-duration">
-            <div>
+            <div id="stockShelfField">
               <label for="fieldShelfValue">保质期</label>
               <div class="stock-form-shelf-input">
                 <input id="fieldShelfValue" type="number" min="1" max="3650" inputmode="numeric" class="ios-input">
@@ -925,6 +1042,10 @@
                 </select>
               </div>
             </div>
+            <div id="shelfPresetsBar" class="quick-pick"><div class="quick-pick-row" role="group" aria-label="常用保质期，可横向滑动">
+              <span class="quick-pick-label">常用保质期</span>
+              <div id="stockShelfPresetOptions" class="quick-pick-options"></div>
+            </div></div>
             <div id="openLimitColWrap">
               <label for="fieldOpenLimit">开封后保鲜期</label>
               <div class="stock-form-suffix">
@@ -932,17 +1053,46 @@
                 <span aria-hidden="true">天</span>
               </div>
             </div>
+            <div id="stockDerivedField" aria-live="polite">
+              <label id="stockDerivedLabel"><span id="stockDerivedTitle">到期日</span><span id="stockDerivedDays" class="stock-form-label-hint"></span></label>
+              <div id="stockDerivedValue" class="stock-derived-cell is-empty"><span class="stock-derived-date">—</span><span class="stock-derived-note">自动计算</span></div>
+            </div>
           </div>
-          <div id="shelfPresetsBar" class="stock-form-chips stock-form-presets no-scrollbar">
-            <span>常用保质期</span>
-            <div id="stockShelfPresetOptions" class="stock-form-preset-options"></div>
-          </div>
+          <p id="stockDateEstimate" class="stock-form-note" role="status"><span id="stockDateEstimateBadge" class="hidden-view">推算</span> <span id="stockDateEstimateText">填保质期后自动推算</span></p>
           <button id="calcProdFromExpBtn" type="button" class="stock-form-link">根据到期日期反推生产日期</button>
           <span id="dateCalcHint" class="stock-form-note" role="status"></span>
         </div>
 
+        <div id="batchOpeningCard" class="stock-form-opened">
+          <h3 class="stock-form-section-title">开封信息</h3>
+          <div class="stock-form-opening-header">
+            <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2M12 15v2"/></svg>
+            <div>
+              <div id="openedCheckboxTitle">已开封 0</div>
+              <div id="openingSubtitle" class="stock-form-note">单独计算开封保鲜期</div>
+            </div>
+            <input id="fieldIsOpened" type="checkbox" role="switch" aria-label="已开封" aria-checked="false" aria-controls="openedExtraFields">
+          </div>
+          <div id="openedExtraFields" class="stock-form-grid stock-form-two hidden-view">
+            <div>
+              <label for="fieldOpenedDate">开封日期</label>
+              <div class="ios-date-wrap"><span id="fieldOpenedDateText" class="ios-date-display">选择日期</span><svg class="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#stock-calendar-icon"></use></svg><input id="fieldOpenedDate" type="date" aria-describedby="openedDateError"></div>
+            </div>
+            <div id="freshUntilCol">
+              <div class="stock-form-fresh-label"><label for="fieldFreshUntil">保鲜截止日期</label><span id="openingDaysLeft" role="status"></span></div>
+              <input id="fieldFreshUntil" type="text" class="ios-input" readonly value="—">
+            </div>
+            <div id="finishedDateColWrap" class="hidden-view">
+              <label for="fieldFinishedDate">核销日期</label>
+              <div class="ios-date-wrap"><span id="fieldFinishedDateText" class="ios-date-display">选择日期</span><svg class="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#stock-calendar-icon"></use></svg><input id="fieldFinishedDate" type="date"></div>
+            </div>
+          </div>
+          <p id="openedDateError" class="stock-form-opening-error" role="status"></p>
+          <p id="openedDateWarning" class="stock-form-opening-warning" role="status"></p>
+        </div>
+
         <details id="stockFormMore">
-          <summary><span>更多信息</span><span class="stock-form-more-hint">适口性 · 位置 · 渠道 · 备注</span></summary>
+          <summary><span>更多信息</span><span id="stockMoreSummary" class="stock-form-more-hint">未填写</span></summary>
           <div class="stock-form-more-body">
             <div id="stockFlavorRatingSection" class="hidden-view" role="group" aria-labelledby="stockFlavorRatingTitle">
               <h3 id="stockFlavorRatingTitle">猫咪适口性</h3>
@@ -951,80 +1101,74 @@
             <!-- Palatability / Acceptance / Medicine Tolerance -->
             <div id="palatabilityFieldWrap">
               <label id="palatabilityFieldTitle"><svg class="ui-icon" width="20" height="20" aria-hidden="true"><use href="#feed-paw"></use></svg>猫咪适口性记录</label>
-              <div id="palatabilityGroup" class="grid-safe" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;">
-                <button type="button" data-pal="" class="pill-chip active" style="padding:7px 2px;font-size:11.5px;text-align:center;"><span class="palatability-emoji" aria-hidden="true">❔</span>未测</button>
-                <button type="button" data-pal="love" id="palBtnLove" class="pill-chip" style="padding:7px 2px;font-size:11.5px;text-align:center;"><span class="palatability-emoji" aria-hidden="true">😍</span>超爱</button>
-                <button type="button" data-pal="ok" id="palBtnOk" class="pill-chip" style="padding:7px 2px;font-size:11.5px;text-align:center;"><span class="palatability-emoji" aria-hidden="true">😋</span>正常</button>
-                <button type="button" data-pal="coax" id="palBtnCoax" class="pill-chip" style="padding:7px 2px;font-size:11.5px;text-align:center;"><span class="palatability-emoji" aria-hidden="true">😐</span>需哄</button>
-                <button type="button" data-pal="meh" id="palBtnMeh" class="pill-chip" style="padding:7px 2px;font-size:11.5px;text-align:center;"><span class="palatability-emoji" aria-hidden="true">😣</span>不吃</button>
+              <div id="palatabilityGroup" class="grid-safe">
+                <button type="button" data-pal="" class="pill-chip active"><span class="palatability-emoji" aria-hidden="true">❔</span>未测</button>
+                <button type="button" data-pal="love" id="palBtnLove" class="pill-chip"><span class="palatability-emoji" aria-hidden="true">😍</span>超爱</button>
+                <button type="button" data-pal="ok" id="palBtnOk" class="pill-chip"><span class="palatability-emoji" aria-hidden="true">😋</span>正常</button>
+                <button type="button" data-pal="coax" id="palBtnCoax" class="pill-chip"><span class="palatability-emoji" aria-hidden="true">😐</span>需哄</button>
+                <button type="button" data-pal="meh" id="palBtnMeh" class="pill-chip"><span class="palatability-emoji" aria-hidden="true">😣</span>不吃</button>
               </div>
             </div>
 
-            <!-- Location & Channel/Batch -->
+            <!-- Location & Channel/Batch：上下排列，各带一行 QuickPickRow -->
             <div>
-              <div class="grid-safe" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
-                <div>
-                  <label for="fieldLocation">存放位置</label>
-                  <input id="fieldLocation" type="text" placeholder="如：储物柜 / 冰箱" class="ios-input">
-                </div>
-                <div>
-                  <label for="fieldBatch">购入渠道</label>
-                  <input id="fieldBatch" type="text" placeholder="如：旗舰店" class="ios-input">
-                </div>
-              </div>
-              <div class="stock-form-location-strip">
-                <div id="quickLocationChips" class="stock-form-chips no-scrollbar"></div>
-              </div>
+              <label for="fieldLocation">存放位置</label>
+              <input id="fieldLocation" type="text" placeholder="如：储物柜 / 冰箱" class="ios-input">
+              <div class="quick-pick"><div id="quickLocationChips" class="quick-pick-row" role="group" aria-label="常用存放位置"></div></div>
               <div id="locationSuggestion" class="stock-form-note" aria-live="polite"></div>
             </div>
-
-            <div id="stockEffectTagsField">
-              <label>功效标签</label>
-              <div id="stockEffectTags" class="stock-form-chips stock-form-presets no-scrollbar" role="group" aria-label="功效标签"></div>
-              <div id="stockEffectCustom" class="stock-effect-custom hidden-view">
-                <input id="fieldEffectCustom" type="text" maxlength="30" class="ios-input" placeholder="输入自定义标签" aria-label="自定义功效标签">
-                <button id="addEffectCustomBtn" type="button" class="pill-chip">添加</button>
+            <div>
+              <label for="fieldBatch">购入渠道</label>
+              <input id="fieldBatch" type="text" placeholder="如：旗舰店" class="ios-input">
+              <div class="quick-pick"><div id="quickBatchChips" class="quick-pick-row" role="group" aria-label="常用购入渠道"></div></div>
+            </div>
+            <div id="stockEffectTagsField" class="effect-field">
+              <button id="openEffectPickerBtn" type="button" class="effect-field-row" aria-expanded="false" aria-controls="effectPickerPanel">
+                <span id="stockEffectBody" class="effect-field-body">
+                  <span id="stockEffectLabel" class="effect-field-label">功效</span>
+                  <span id="stockEffectCount" class="effect-field-count" hidden>已选 0</span>
+                  <span id="stockEffectHint" class="effect-field-hint">点击选择</span>
+                  <span id="stockEffectTags" class="effect-field-chips" role="group" aria-labelledby="stockEffectLabel"></span>
+                  <span class="effect-field-add" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+                </span>
+              </button>
+              <div class="effect-expand">
+                <div id="effectPickerPanel" class="effect-picker-panel" inert>
+                  <div id="effectPickerTabs" class="effect-picker-tabs no-scrollbar" role="group" aria-label="功效分组"></div>
+                  <div id="effectPickerGrid" class="effect-picker-grid effect-badge-grid"></div>
+                  <div class="effect-expand effect-create-wrap">
+                    <div class="effect-create-inner"><div id="effectCreateCard" class="effect-create-card" inert>
+                      <input id="fieldEffectCustom" type="text" class="ios-input" maxlength="6" placeholder="功效名称，≤6字" aria-label="自定义功效名称" autocomplete="off">
+                      <div id="effectCreateColors" class="effect-picker-colors" role="group" aria-label="颜色"></div>
+                      <button id="addEffectCustomBtn" type="button" class="ios-btn ios-btn-primary effect-add-btn">添加</button>
+                    </div></div>
+                  </div>
+                  <div class="effect-picker-foot">
+                    <span id="effectPickerCount" class="effect-picker-count" aria-live="polite">已选 0 个</span>
+                    <button id="effectPickerDoneBtn" type="button" class="ios-btn-text">收起</button>
+                  </div>
+                </div>
               </div>
             </div>
-            <div>
-              <label for="fieldNotes">备注</label>
-              <input id="fieldNotes" type="text" placeholder="如：需兑温水骗水、换粮7日过渡用..." class="ios-input">
+            <div class="note-field is-empty" data-note-field>
+              <button type="button" class="note-field-add" data-note-add><span aria-hidden="true">+</span>添加备注</button>
+              <div class="note-field-head"><label for="fieldNotes">备注</label><button type="button" class="note-field-done" data-note-done>完成</button></div>
+              <div class="note-field-box">
+                <textarea id="fieldNotes" rows="1" placeholder="如：需兑温水骗水、换粮7日过渡用..." class="ios-input"></textarea>
+                <span class="note-field-count" data-note-count>0/200</span>
+                <button type="button" class="note-field-edit" data-note-edit aria-label="编辑备注"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></svg></button>
+              </div>
             </div>
             <div id="stockPackagingSupplementField">
               <label id="fieldSpecLabel" for="fieldSpec">包装补充</label>
               <input id="fieldSpec" type="text" placeholder="如：每袋独立密封" class="ios-input" aria-describedby="fieldSpecHelp">
               <p id="fieldSpecHelp" class="stock-form-note">补充包装版本或密封方式。</p>
             </div>
-            <div id="batchOpeningCard" class="stock-form-opened">
-              <div class="stock-form-opening-header">
-                <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2M12 15v2"/></svg>
-                <div>
-                  <div id="openedCheckboxTitle">已开封 0</div>
-                  <div id="openingSubtitle" class="stock-form-note">单独计算开封保鲜期</div>
-                </div>
-                <input id="fieldIsOpened" type="checkbox" role="switch" aria-label="已开封" aria-checked="false" aria-controls="openedExtraFields">
-              </div>
-              <div id="openedExtraFields" class="stock-form-grid stock-form-two hidden-view">
-                <div>
-                  <label for="fieldOpenedDate">开封日期</label>
-                  <div class="ios-date-wrap"><span id="fieldOpenedDateText" class="ios-date-display">选择日期</span><svg class="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#stock-calendar-icon"></use></svg><input id="fieldOpenedDate" type="date" aria-describedby="openedDateError"></div>
-                </div>
-                <div id="freshUntilCol">
-                  <div class="stock-form-fresh-label"><label for="fieldFreshUntil">保鲜截止日期</label><span id="openingDaysLeft" role="status"></span></div>
-                  <input id="fieldFreshUntil" type="text" class="ios-input" readonly value="—">
-                </div>
-                <div id="finishedDateColWrap" class="hidden-view">
-                  <label for="fieldFinishedDate">核销日期</label>
-                  <div class="ios-date-wrap"><span id="fieldFinishedDateText" class="ios-date-display">选择日期</span><svg class="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#stock-calendar-icon"></use></svg><input id="fieldFinishedDate" type="date"></div>
-                </div>
-              </div>
-              <p id="openedDateError" class="stock-form-opening-error" role="status"></p>
-              <p id="openedDateWarning" class="stock-form-opening-warning" role="status"></p>
-            </div>
 
           </div>
         </details>
 
+        <button id="deleteItemFromEditBtn" type="button" class="stock-form-delete hidden-view" data-action="delete"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>删除这批商品</button>
         <div id="cloneBatchFromEditWrap" class="hidden-view">
           <button id="cloneBatchFromEditBtn" type="button">
             <svg class="stock-form-clone-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5V4H6a2 2 0 0 0-2 2v10h1m6-2h6m-3-3v6"/></svg>
@@ -1035,7 +1179,11 @@
 
         </div>
         <div class="stock-form-footer">
-          <button id="cancelModalBtn" type="button" class="ios-btn ios-btn-secondary">取消</button>
+          <div id="stockFormMissing" class="stock-form-missing hidden-view" role="status">
+            <span class="stock-form-missing-dot" aria-hidden="true"></span>
+            <span class="stock-form-missing-text">还差 <span id="stockFormMissingCount">0</span> 项：<b id="stockFormMissingList"></b></span>
+            <button id="stockFormMissingGo" type="button" class="stock-form-missing-go">去填写 ›</button>
+          </div>
           <button id="saveItemBtn" type="submit" class="ios-btn ios-btn-primary">保存记录</button>
         </div>
       </form>
@@ -1045,21 +1193,34 @@
   <!-- ==================== QUICK FEED LOG MODAL (记喂食弹窗) ==================== -->
   <div id="feedModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="feedModalTitle">
     <div class="modal-sheet feed-form-sheet">
-      <div class="feed-form-header">
-        <h3 id="feedModalTitle" style="margin:0;font-size:17px;font-weight:800;color:var(--text-main);"><svg class="ui-icon" width="20" height="20" aria-hidden="true"><use href="#feed-paw"></use></svg>记录喂食</h3>
+      <span class="feed-sheet-grip sheet-swipe-zone" aria-hidden="true"></span>
+      <div class="feed-form-header sheet-swipe-zone">
+        <span id="feedModalIcon" class="feed-title-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" aria-hidden="true"><use href="#feed-paw"></use></svg></span>
+        <div class="feed-type-switch">
+          <h3 id="feedModalTitle"><button id="feedTypeTrigger" type="button" class="feed-type-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="feedTypeMenu"><span id="feedModalTitleText">记录喂食</span><svg class="feed-type-caret" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
+          <div id="feedTypeMenu" class="feed-type-menu hidden-view" role="menu" aria-label="切换记录类型">
+            <button type="button" role="menuitemradio" data-feed-kind="food" aria-checked="true"><span class="feed-menu-icon" data-kind-icon="food"></span><span>喂食</span><svg class="feed-menu-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></button>
+            <button type="button" role="menuitemradio" data-feed-kind="medication" aria-checked="false"><span class="feed-menu-icon" data-kind-icon="medication"></span><span>用药</span><svg class="feed-menu-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></button>
+            <button type="button" role="menuitemradio" data-feed-kind="supplement" aria-checked="false"><span class="feed-menu-icon" data-kind-icon="supplement"></span><span>营养品</span><svg class="feed-menu-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></button>
+            <button type="button" role="menuitemradio" data-feed-kind="nursing" aria-checked="false"><span class="feed-menu-icon" data-kind-icon="nursing"></span><span>护理</span><svg class="feed-menu-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></button>
+          </div>
+        </div>
         <button id="closeFeedModalBtn" type="button" aria-label="关闭记录弹窗" class="feed-modal-close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
 
-      <form id="feedForm" style="display:flex;flex-direction:column;gap:12px;">
+      <div id="feedBackfillBar" class="feed-backfill-bar hidden-view" role="status">
+        <svg class="feed-backfill-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+        <span id="feedBackfillText" class="feed-backfill-text"></span>
+        <button id="feedBackfillToday" type="button" class="feed-backfill-today">回到今天 ›</button>
+      </div>
+
+      <form id="feedForm" class="form-stack">
         <input type="hidden" id="feedLogEditId">
         <input type="hidden" id="feedItemId">
 
         <div class="feed-form-fields">
+        <section class="feed-card feed-card--time">
         <div class="grid-safe feed-date-meal-row">
-          <div id="feedCareDateField">
-            <label id="feedDateLabel" for="feedDateInput">归属日期</label>
-            <div class="ios-date-wrap"><span id="feedDateInputText" class="ios-date-display">选择日期</span><svg class="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#stock-calendar-icon"></use></svg><input id="feedDateInput" type="date" required></div>
-          </div>
           <div id="feedActualTimeField">
             <label for="feedActualTime">喂食时间</label>
             <div class="feed-datetime-wrap ios-input">
@@ -1089,19 +1250,31 @@
           <div id="feedAttributionChoices" class="hidden-view" role="group" aria-label="归属日期"></div>
         </div>
 
-        <div id="feedCareTypeGroup" class="feed-care-segments hidden-view" role="group" aria-label="用药、营养品或护理">
-          <button type="button" class="ios-btn ios-btn-secondary" data-feed-care-type="medication" aria-pressed="true">用药</button>
-          <button type="button" class="ios-btn ios-btn-secondary" data-feed-care-type="supplement" aria-pressed="false">营养品</button>
-          <button type="button" class="ios-btn ios-btn-secondary" data-feed-care-type="nursing" aria-pressed="false">护理</button>
+        </section>
+
+        <div id="feedCareTypeGroup" class="feed-care-segments seg hidden-view" role="group" aria-label="用药、营养品或护理">
+          <button type="button" data-feed-care-type="medication" aria-pressed="true">用药</button>
+          <button type="button" data-feed-care-type="supplement" aria-pressed="false">营养品</button>
+          <button type="button" data-feed-care-type="nursing" aria-pressed="false">护理</button>
+        </div>
+        <section class="feed-card feed-card--product">
+        <div class="feed-card-head"><span id="feedCardTitle" class="feed-card-title">商品批次</span>
+          <div id="feedCareDateField" class="feed-card-date">
+            <label id="feedDateLabel" for="feedDateInput">归属日期</label>
+            <div class="ios-date-wrap"><span id="feedDateInputText" class="ios-date-display">选择日期</span><svg class="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#stock-calendar-icon"></use></svg><input id="feedDateInput" type="date" required></div>
+          </div>
         </div>
         <fieldset id="feedNursingProjects" class="feed-nursing-projects hidden-view">
           <legend>护理项目 <span class="feed-nursing-multiselect">（可多选）</span></legend>
           <div class="feed-nursing-options"></div>
           <p id="feedNursingHint" class="daily-support hidden-view" aria-live="polite"></p>
-          <label id="feedNursingOtherField" class="feed-care-field hidden-view">
-            <span>其他护理项目</span>
-            <input id="feedNursingOther" class="ios-input" type="text" placeholder="填写护理项目">
-          </label>
+          <div id="feedNursingOtherField" class="feed-nursing-other hidden-view">
+            <div class="feed-nursing-other-head">
+              <label for="feedNursingOther" class="feed-nursing-other-title">其他项目 <span class="feed-required" aria-hidden="true">*</span></label>
+              <span id="feedNursingOtherLast" class="feed-last-note hidden-view"></span>
+            </div>
+            <input id="feedNursingOther" class="ios-input" type="text" placeholder="填写护理项目，如 剪毛、清洁眼角">
+          </div>
         </fieldset>
 
         <div data-medication-field id="feedProductCard" class="hidden-view"></div>
@@ -1124,28 +1297,33 @@
           </div>
           <div id="feedFlavorFields" class="hidden-view flavor-control">
             <div class="feed-flavor-heading">
-              <label for="feedFlavorSelect">实际喂食口味 <span style="color:var(--accent-strong);" aria-hidden="true">*</span></label>
+              <label for="feedFlavorSelect">实际喂食口味 <span class="required-mark" aria-hidden="true">*</span></label>
             </div>
             <select id="feedFlavorSelect" class="ios-input"></select>
           </div>
         </div>
 
+        <div id="feedExpiredBar" class="feed-expired-bar hidden-view" role="alert">
+          <span id="feedExpiredText"></span>
+          <button id="feedExpiredSwap" type="button" class="ios-btn-text">换一袋 ›</button>
+        </div>
+
         <div data-medication-field data-feed-manual class="feed-manual-product hidden-view">
           <div class="feed-manual-heading">
             <span id="feedManualTitle" class="feed-meal-label">记录未入库商品</span>
-            <button id="feedReturnToStock" type="button">改选仓库商品</button>
+            <button id="feedReturnToStock" type="button" class="ios-btn-text">改选仓库商品 ›</button>
           </div>
           <div id="feedManualBrandField">
-            <label for="feedBrandInput">品牌 <span class="feed-food-required" style="color:var(--accent-strong);">*</span></label>
+            <label for="feedBrandInput">品牌 <span class="feed-food-required required-mark">*</span></label>
             <input id="feedBrandInput" type="text" required placeholder="如 喵梵思" class="ios-input">
           </div>
           <div>
-            <label for="feedNameInput"><span id="feedNameLabel">商品名</span> <span style="color:var(--accent-strong);">*</span></label>
+            <label for="feedNameInput"><span id="feedNameLabel">商品名</span> <span class="required-mark">*</span></label>
             <input id="feedNameInput" type="text" required placeholder="如 小灶猫饭" class="ios-input">
           </div>
           <div id="feedCategoryField">
             <label for="feedCategorySelect">品类</label>
-            <select id="feedCategorySelect" class="ios-input" style="background-color:var(--card-bg);">
+            <select id="feedCategorySelect" class="ios-input ios-input--card">
               <option value="dry">猫粮</option>
               <option value="can">湿粮</option>
               <option value="freeze">冻干</option>
@@ -1162,8 +1340,8 @@
 
         <!-- Portion Amount + Smart Last-Portion & Split-Can Chips -->
         <div data-medication-field>
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;gap:6px;">
-            <label for="feedAmountInput"><span id="feedAmountLabel">投喂份量</span> <span style="color:var(--accent-strong);">*</span></label>
+          <div class="feed-amount-head">
+            <label for="feedAmountInput"><span id="feedAmountLabel">投喂份量</span> <span class="required-mark">*</span></label>
             <span id="feedSplitHintTag" class="feed-remaining-hint"></span>
           </div>
           <div class="feed-amount-input-wrap">
@@ -1183,6 +1361,7 @@
         </div>
 
         <label id="feedAutoOpenBox" class="feed-auto-open hidden-view" data-medication-field>
+          <svg class="feed-bar-icon" width="18" height="18" aria-hidden="true"><use href="#ui-package-open"></use></svg>
           <span><strong id="feedAutoOpenTitle"></strong><small id="feedAutoOpenHelp"></small></span>
           <input id="feedAutoOpen" type="checkbox" role="switch" checked>
         </label>
@@ -1190,12 +1369,15 @@
         <!-- Smart Split-Can / Stock Deduction Status Box -->
         <div data-medication-field id="feedDeductBox">
 
-          <label id="feedManualDeductLabelWrap" style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;">
-            <span class="feed-deduct-copy"><span id="feedDeductLabel" style="font-size:12px;font-weight:700;color:var(--accent-strong);"><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-package"></use></svg>同步扣减库存</span><small id="feedCareDeductHelp" class="hidden-view"></small><small id="feedSplitAutoInfo"></small></span>
+          <label id="feedManualDeductLabelWrap" class="feed-deduct-row">
+            <svg class="feed-bar-icon" width="18" height="18" aria-hidden="true"><use href="#ui-package"></use></svg><span class="feed-deduct-copy"><span id="feedDeductLabel" class="feed-deduct-title">同步扣减库存</span><small id="feedCareDeductHelp" class="hidden-view"></small><small id="feedSplitAutoInfo"></small></span>
             <input id="feedDeductStock" type="checkbox" role="switch">
           </label>
         </div>
 
+        </section>
+
+        <section class="feed-card feed-card--extra">
         <div id="feedPalatabilityField">
             <span id="feedPalatabilityLabel" class="feed-meal-label">适口性</span>
             <select id="feedFlavorPal" hidden>
@@ -1222,12 +1404,12 @@
           </select>
         </label>
         <!-- Indoor Cat Low-Frequency Deworming / Medicine Reminder -->
-        <div id="medNextReminderBox" class="hidden-view" style="padding:10px 12px;border-radius:12px;background:var(--ok-soft);border:1px solid var(--positive-border);">
-          <div class="feed-reminder-fields" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <label for="feedNextReminderDays" style="font-size:12px;font-weight:700;color:var(--ok);"><span data-category-icon="med"></span> <span id="feedReminderTitle">下次用药/驱虫提醒</span><span class="feed-reminder-inline-note">（低频可选）</span></label>
+        <div id="medNextReminderBox" class="hidden-view feed-reminder-box">
+          <div class="feed-reminder-fields feed-reminder-fields--row">
+            <label for="feedNextReminderDays" class="feed-reminder-label"><span data-category-icon="med"></span> <span id="feedReminderTitle">下次用药/驱虫提醒</span><span class="feed-reminder-inline-note">（低频可选）</span></label>
             <small class="feed-reminder-note">低频可选</small>
             <p id="feedNursingSuggestion" class="hidden-view" aria-live="polite"></p>
-            <select id="feedNextReminderDays" class="ios-input" style="width:auto;background-color:var(--card-bg);">
+            <select id="feedNextReminderDays" class="ios-input ios-input--card ios-input--auto">
               <option value="0">不设提醒</option>
               <option value="3" data-nursing-interval hidden>3天后</option>
               <option value="7" data-care-interval hidden>7天后</option>
@@ -1253,6 +1435,8 @@
           </div>
         </div>
 
+        </section>
+
         <button id="feedAddNursingNote" class="hidden-view" type="button" aria-controls="feedNoteField" aria-expanded="false">
           <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>添加备注
         </button>
@@ -1264,8 +1448,7 @@
         </div>
 
         <div class="feed-form-footer">
-          <button id="cancelFeedModalBtn" type="button" class="ios-btn ios-btn-secondary" style="width:34%;">取消</button>
-          <button id="saveFeedBtn" type="submit" class="ios-btn ios-btn-primary" style="width:66%;">保存喂食记录</button>
+          <button id="saveFeedBtn" type="submit" class="ios-btn ios-btn-primary btn-grow">保存喂食记录</button>
         </div>
       </form>
     </div>
@@ -1273,20 +1456,20 @@
 
   <!-- ==================== STOCK OPERATION HISTORY MODAL (库存操作历史流水) ==================== -->
   <div id="historyModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
-    <div class="modal-sheet" style="padding:18px;max-width:540px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-        <div style="min-width:0;">
-          <h3 id="historyModalTitle" style="margin:0;font-size:16.5px;font-weight:800;color:var(--text-main);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><svg class="ui-icon" width="20" height="20" aria-hidden="true"><use href="#ui-scroll-text"></use></svg>库存操作历史流水</h3>
-          <span id="historyCountBadge" style="font-size:11px;color:var(--text-muted);">共 0 条记录</span>
+    <div class="modal-sheet history-sheet">
+      <div class="history-head">
+        <div class="history-head-copy">
+          <h3 id="historyModalTitle" class="history-title"><svg class="ui-icon" width="20" height="20" aria-hidden="true"><use href="#ui-scroll-text"></use></svg>库存操作历史流水</h3>
+          <span id="historyCountBadge" class="history-count">共 0 条记录</span>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-          <button id="clearHistoryItemFilterBtn" type="button" class="hidden-view" style="border:1px solid var(--accent-edge);background:var(--accent-soft);color:var(--accent-strong);padding:4px 9px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;">查看全部流水</button>
-          <button id="exportStockHistoryCsvBtn" type="button" style="border:1px solid var(--border-warm);background:var(--control-bg);color:var(--text-main);padding:4px 9px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;">导出CSV</button>
-          <button id="closeHistoryModalBtn" type="button" aria-label="关闭库存流水" style="width:30px;height:30px;border-radius:999px;border:none;background:var(--status-neutral-bg);cursor:pointer;font-weight:700;">✕</button>
+        <div class="history-head-side">
+          <button id="clearHistoryItemFilterBtn" type="button" class="ios-btn ios-btn-tint ios-btn-s hidden-view">查看全部流水</button>
+          <button id="exportStockHistoryCsvBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s">导出 CSV</button>
+          <button id="closeHistoryModalBtn" type="button" aria-label="关闭库存流水" class="icon-btn">✕</button>
         </div>
       </div>
 
-      <p id="historyRetentionNotice" style="margin:0 0 10px;font-size:11px;color:var(--text-muted);"></p>
+      <p id="historyRetentionNotice" class="history-retention"></p>
 
       <div id="historyTypeFilterBar" class="filter-chips no-scrollbar">
         <button type="button" data-hist-type="all" class="subfilter-chip active">全部变动</button>
@@ -1295,14 +1478,14 @@
         <button type="button" data-hist-type="adjust" class="subfilter-chip"><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-refresh-cw"></use></svg>调整与退库</button>
       </div>
 
-      <input id="historySearchInput" type="search" placeholder="搜索品牌、品名或变动备注..." class="ios-input" style="height:36px;min-height:36px;font-size:12.5px;margin-bottom:10px;background:var(--card-bg);">
+      <input id="historySearchInput" type="search" placeholder="搜索品牌、品名或变动备注..." class="ios-input history-search">
 
-      <div id="stockHistoryList" style="display:flex;flex-direction:column;gap:8px;max-height:54vh;overflow-y:auto;padding-right:2px;"></div>
+      <div id="stockHistoryList" class="stock-history-list"></div>
 
-      <div id="historyPaginationBar" class="hidden-view" style="margin-top:11px;padding-top:10px;border-top:1px solid var(--status-neutral-bg);display:flex;align-items:center;justify-content:space-between;gap:8px;">
-        <button id="prevHistoryPageBtn" type="button" class="ios-btn ios-btn-secondary" style="min-height:32px;padding:0 10px;font-size:11.5px;"><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-left"></use></svg>上一页</button>
-        <span id="historyPageInfo" style="font-size:11.5px;font-weight:700;color:var(--text-muted);">第 1 / 1 页</span>
-        <button id="nextHistoryPageBtn" type="button" class="ios-btn ios-btn-secondary" style="min-height:32px;padding:0 10px;font-size:11.5px;">下一页<svg class="ui-icon ui-icon--trailing" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></button>
+      <div id="historyPaginationBar" class="hidden-view page-bar">
+        <button id="prevHistoryPageBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s"><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-left"></use></svg>上一页</button>
+        <span id="historyPageInfo" class="page-bar-info">第 1 / 1 页</span>
+        <button id="nextHistoryPageBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s">下一页<svg class="ui-icon ui-icon--trailing" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></button>
       </div>
     </div>
   </div>
@@ -1328,12 +1511,12 @@
 
   <!-- ==================== CUSTOM CONFIRMATION MODAL ==================== -->
   <div id="confirmModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
-    <div class="modal-sheet" style="padding:20px;max-width:400px;">
+    <div class="modal-sheet confirm-sheet">
       <div class="delete-log-handle" aria-hidden="true"></div>
       <div class="confirm-heading">
         <span class="delete-log-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg></span>
         <div>
-          <h3 id="confirmTitle" style="margin:0 0 6px 0;font-size:17px;font-weight:800;color:var(--text-main);">确认操作</h3>
+          <h3 id="confirmTitle" class="confirm-sheet-title">确认操作</h3>
           <p class="delete-log-subtitle">删除后无法恢复</p>
         </div>
       </div>
@@ -1342,18 +1525,18 @@
         <div><strong id="deleteLogName"></strong><p id="deleteLogMeta"></p></div>
         <span id="deleteLogAmount"></span>
       </div>
-      <p id="confirmMessage" style="margin:0 0 14px 0;font-size:13.5px;color:var(--text-muted);line-height:1.5;"></p>
+      <p id="confirmMessage" class="confirm-sheet-message"></p>
       <div id="confirmOpenDateWrap" class="open-date-picker hidden-view" data-message-id="confirmMessage">
         <label>开封日期<input id="confirmOpenDateInput" type="date" data-open-date-input></label>
         <div class="open-date-presets" aria-label="开封日期快捷选择"><button type="button" data-open-date-offset="0">今天</button><button type="button" data-open-date-offset="-1">昨天</button><button type="button" data-open-date-offset="-3">3天前</button><button type="button" data-open-date-offset="-7">1周前</button></div>
         <p class="open-date-error" data-open-date-error role="alert"></p>
         <p class="open-date-warning hidden-view" data-open-date-warning role="status">按这个日期，开封保鲜期已过期</p>
       </div>
-      <label id="confirmStockQuantityWrap" class="hidden-view" style="display:block;margin-bottom:10px;font-size:12px;">
+      <label id="confirmStockQuantityWrap" class="hidden-view confirm-field">
         核销数量
-        <select id="confirmStockQuantity" class="ios-input" style="margin-top:4px;"></select>
+        <select id="confirmStockQuantity" class="ios-input confirm-field-input"></select>
       </label>
-      <label id="confirmMedicationUsageModeWrap" class="hidden-view" for="confirmMedicationUsageMode" style="display:block;margin-bottom:10px;font-size:12px;">
+      <label id="confirmMedicationUsageModeWrap" class="hidden-view confirm-field" for="confirmMedicationUsageMode">
         用药方式
         <select id="confirmMedicationUsageMode" class="ios-input">
           <option value="">请选择</option>
@@ -1361,57 +1544,78 @@
           <option value="continuous">连续使用</option>
         </select>
       </label>
-      <label id="confirmDiscardQuantityWrap" class="hidden-view" style="display:block;margin-bottom:10px;font-size:12px;">
-        <span id="confirmDiscardQuantityLabel">丢弃数量</span>
-        <input id="confirmDiscardQuantity" type="number" min="0.01" step="1" inputmode="decimal" class="ios-input" style="margin-top:4px;">
-      </label>
+      <div id="confirmDiscardNote" class="discard-note hidden-view"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><p>扣减库存并记录丢弃，<strong>不记录喂食</strong>，也不计入消耗预测。</p></div>
+      <div id="confirmDiscardQuantityWrap" class="discard-qty hidden-view">
+        <div class="discard-qty-copy"><label id="confirmDiscardQuantityLabel" for="confirmDiscardQuantity">丢弃数量</label><small id="confirmDiscardMax"></small></div>
+        <div class="stepper" role="group" aria-label="丢弃数量">
+          <button type="button" class="stepper-btn" data-discard-step="-1" aria-label="减少数量">−</button>
+          <span class="stepper-value"><input id="confirmDiscardQuantity" type="number" min="0.01" step="1" inputmode="decimal" aria-describedby="confirmDiscardMax"><span id="confirmDiscardUnit"></span></span>
+          <button type="button" class="stepper-btn" data-discard-step="1" aria-label="增加数量">+</button>
+        </div>
+      </div>
       <fieldset id="confirmRestoreModeWrap" class="restore-mode-choices hidden-view">
         <legend>选择恢复方式</legend>
         <label><input type="radio" name="confirmRestoreMode" value="merge" checked><span><strong>智能合并</strong><small>保留本机记录，尝试去重合并；使用备份中的每日喂食量，其他设置保留本机值。遇到冲突会取消。</small></span></label>
         <label><input type="radio" name="confirmRestoreMode" value="replace"><span><strong>全量覆盖</strong><small>替换本机库存和记录；覆盖前会保存本地快照。</small></span></label>
       </fieldset>
-      <label id="confirmExtraOptionWrap" class="hidden-view" style="display:flex;align-items:center;gap:8px;padding:9px 11px;margin-bottom:14px;border-radius:11px;background:var(--accent-soft);border:1px solid var(--accent-edge);cursor:pointer;">
-        <input id="confirmExtraCheckbox" type="checkbox" style="width:18px;height:18px;accent-color:var(--accent);flex-shrink:0;">
-        <span class="confirm-extra-copy"><span id="confirmExtraLabel" style="font-size:12px;font-weight:700;color:var(--accent-strong);line-height:1.35;">同时记入今天的每日记录</span><span class="delete-log-revert-hint"><span id="deleteLogRestoreAmount"></span><span>只删记录，库存和余量保持不变</span></span></span>
+      <label id="confirmExtraOptionWrap" class="hidden-view confirm-extra">
+        <input id="confirmExtraCheckbox" type="checkbox" class="confirm-extra-check">
+        <span class="confirm-extra-copy"><span id="confirmExtraLabel" class="confirm-extra-label">同时记入今天的每日记录</span><span class="delete-log-revert-hint"><span id="deleteLogRestoreAmount"></span><span>只删记录，库存和余量保持不变</span></span></span>
       </label>
-      <label id="confirmMealQuantityWrap" class="hidden-view" style="display:block;margin-bottom:10px;font-size:12px;">
+      <label id="confirmMealQuantityWrap" class="hidden-view confirm-field">
         实际补记份量（件数，含已开封余量）
-        <input id="confirmMealQuantity" type="number" min="1" step="1" inputmode="numeric" class="ios-input" style="margin-top:4px;">
+        <input id="confirmMealQuantity" type="number" min="1" step="1" inputmode="numeric" class="ios-input confirm-field-input">
       </label>
-      <div class="confirm-actions" style="display:flex;gap:10px;">
-        <button id="confirmCancelBtn" type="button" class="ios-btn ios-btn-secondary" style="width:50%;">取消</button>
-        <button id="confirmOkBtn" type="button" class="ios-btn ios-btn-primary" style="width:50%;background:var(--danger-fill);box-shadow:none;">确定</button>
+      <div class="confirm-actions confirm-actions--row">
+        <button id="confirmCancelBtn" type="button" class="ios-btn ios-btn-ghost ios-btn-cancel">取消</button>
+        <button id="confirmOkBtn" type="button" class="ios-btn ios-btn-danger-solid btn-grow">确定</button>
       </div>
+      <p id="confirmFootnote" class="confirm-footnote hidden-view"></p>
     </div>
   </div>
 
   <!-- ==================== PHOTO LIGHTBOX MODAL ==================== -->
-  <div id="photoPreviewBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle" style="align-items:center;padding:20px;">
-    <div class="ios-card" style="width:100%;max-width:420px;padding:16px;background:var(--card-bg);border-radius:24px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-        <h3 id="lightboxTitle" style="margin:0;font-size:15px;font-weight:800;color:var(--text-main);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">查看商品图片</h3>
-        <button id="closeLightboxBtn" type="button" aria-label="关闭大图" style="width:30px;height:30px;border-radius:999px;border:none;background:var(--status-neutral-bg);cursor:pointer;font-weight:700;">✕</button>
+  <div id="photoPreviewBackdrop" class="modal-backdrop hidden-view lightbox-backdrop" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">
+    <div class="ios-card lightbox-card">
+      <div class="lightbox-head">
+        <h3 id="lightboxTitle" class="lightbox-title">查看商品图片</h3>
+        <button id="closeLightboxBtn" type="button" aria-label="关闭大图" class="icon-btn icon-btn--lg">✕</button>
       </div>
       <div id="lightboxGallery" class="lightbox-gallery" role="region" aria-label="商品照片，可左右滑动或使用左右方向键" tabindex="0"></div>
       <div id="lightboxDots" class="lightbox-dots" aria-label="选择照片"></div>
       <p id="lightboxPosition" class="lightbox-position" role="status" aria-live="polite"></p>
-      <div id="lightboxMeta" style="margin-top:10px;font-size:12px;color:var(--text-muted);text-align:center;"></div>
+      <div id="lightboxMeta" class="lightbox-meta"></div>
     </div>
   </div>
 
+  <!-- ==================== MEDICAL PHOTO VIEWER ==================== -->
+  <div id="medicalPhotoBackdrop" class="modal-backdrop medical-photo-viewer hidden-view" role="dialog" aria-modal="true" aria-labelledby="medicalPhotoTitle">
+    <div class="medical-photo-viewer-bar">
+      <h3 id="medicalPhotoTitle">就医照片</h3>
+      <button id="closeMedicalPhotoBtn" type="button" aria-label="关闭大图">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <img id="medicalPhotoImage" class="medical-photo-viewer-image" alt="就医照片大图">
+  </div>
+
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=420"></script>
-  <script src="./js/constants.js?v=420"></script>
-  <script src="./js/utils.js?v=420"></script>
-  <script src="./js/forecast.js?v=420"></script>
-  <script src="./js/domain.js?v=420"></script>
-  <script src="./js/storage.js?v=420"></script>
-  <script src="./js/stats.js?v=420"></script>
-  <script src="./js/modal.js?v=420"></script>
-  <script src="./js/ui.js?v=420"></script>
-  <script src="./js/ui-pantry.js?v=420"></script>
-  <script src="./js/ui-daily.js?v=420"></script>
-  <script src="./js/ui-settings.js?v=420"></script>
-  <script src="./js/app.js?v=420"></script>
+  <script src="./js/covers.js?v=663"></script>
+  <script src="./js/constants.js?v=663"></script>
+  <script src="./js/utils.js?v=663"></script>
+  <script src="./js/forecast.js?v=663"></script>
+  <script src="./js/domain.js?v=663"></script>
+  <script src="./js/authority-budget.js?v=663"></script>
+  <script src="./js/storage.js?v=663"></script>
+  <script src="./js/stats.js?v=663"></script>
+  <script src="./js/modal.js?v=663"></script>
+  <script src="./js/ui.js?v=663"></script>
+  <script src="./js/ui-pantry.js?v=663"></script>
+  <script src="./js/ui-daily.js?v=663"></script>
+  <script src="./js/ui-settings.js?v=663"></script>
+  <script src="./js/cat-profile.js?v=663"></script>
+  <script src="./js/medical-record.js?v=663"></script>
+  <script src="./js/ui-profile.js?v=663"></script>
+  <script src="./js/app.js?v=663"></script>
 </body>
 </html>

@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const installPhotoRuntime = require('./photo-runtime.cjs');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const { IDBFactory, IDBObjectStore } = require('fake-indexeddb');
+const {webcrypto} = require('node:crypto');
 
 const html = fs.readFileSync('index.html', 'utf8');
 const scripts = Array.from(html.matchAll(/<script src="\.\/(js\/[^?]+)/g), ([, file]) => file);
@@ -27,13 +28,19 @@ const slim = {
   settings: { lastSavedAt: 2000, lsSlimMode: true }
 };
 
-async function setup(idbItems = [item], version = 3, settings = {}) {
+async function setup(idbItems = [item], version = 6, settings = {}) {
   const factory = new IDBFactory();
   const db = await new Promise((resolve, reject) => {
     const request = factory.open('MeowPantryLocalDB', version);
     request.onupgradeneeded = () => {
       request.result.createObjectStore('kv');
       if (version >= 3) request.result.createObjectStore('photos');
+      if (version >= 4) {
+        request.result.createObjectStore('attachments', { keyPath: 'id' })
+          .createIndex('byDigest', ['sha256', 'byteSize']);
+        request.result.createObjectStore('restoreJobs', { keyPath: 'jobId' }).createIndex('byState', 'state');
+        request.result.createObjectStore('restoreParts', { keyPath: ['jobId', 'partNo'] });
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -103,6 +110,24 @@ async function boot(env, available, observeSaves = false, beforeLoad) {
   virtualConsole.on('jsdomError', error => console.error(error));
   const { window } = new JSDOM(html, { url: 'https://test.example', runScripts: 'outside-only', virtualConsole });
   installPhotoRuntime(window);
+  window.structuredClone = structuredClone;
+  Object.defineProperty(window.crypto, 'subtle', {value: webcrypto.subtle, configurable: true});
+  window.loadAuthorityModule = () => import('../js/protocol2-authority.mjs');
+  window.loadProtocol2Writer = async () => {
+    const writer = await import('../js/protocol2-writer.mjs');
+    const adapt = publication => ({
+      ...publication,
+      rootEntries: publication.rootEntries.map(([key, bytes]) => [key, new window.Uint8Array(bytes)])
+    });
+    return {
+      ...writer,
+      createProtocol2Publication: (source, marker, raw) =>
+        writer.createProtocol2Publication(structuredClone(source), marker, structuredClone(raw)).then(adapt),
+      createProtocol2Commit: (source, previous, evidence, options) =>
+        writer.createProtocol2Commit(structuredClone(source), structuredClone(previous),
+          structuredClone(evidence), structuredClone(options)).then(adapt)
+    };
+  };
   // Existing storage fault fixtures exercise the branch with a granted Web Lock.
   env.writeLock = env.writeLock || Promise.resolve();
   Object.defineProperty(window.navigator, 'locks', {
@@ -122,8 +147,11 @@ async function boot(env, available, observeSaves = false, beforeLoad) {
         if (env.failLocalReadKey === key) throw new Error('injected local storage read failure');
         return env.local.has(key) ? env.local.get(key) : null;
       },
+      get length() { return env.local.size; },
+      key: index => Array.from(env.local.keys())[index] ?? null,
       setItem: (key, value) => {
-        if (env.failReferenceLocal && key === keys.local && JSON.parse(value).settings.schemaVersion === 5) {
+        if (env.failReferenceLocal && key === keys.local &&
+            [5, 6].includes(JSON.parse(value).settings.schemaVersion)) {
           throw new window.DOMException('Injected quota failure', 'QuotaExceededError');
         }
         if (env.failFullLocal && key === keys.local && JSON.parse(value).settings.lsSlimMode === false) {
@@ -142,15 +170,31 @@ async function boot(env, available, observeSaves = false, beforeLoad) {
       }
     }
   });
+  window.loadSha256Module = () => import('../js/sha256.mjs');
   window.scrollTo = () => {};
   let ready;
   const loaded = new Promise(resolve => { ready = resolve; });
+  const storageSource = fs.readFileSync('js/storage.js', 'utf8')
+    .replace("import('./protocol2-authority.mjs')", 'global.loadAuthorityModule()')
+    .replace("import('./sha256.mjs')", 'global.loadSha256Module()');
   for (const file of scripts) {
+    if (file === 'js/ui-settings.js' && env.scriptOverrides?.['js/storage.js']) {
+      const storage = window.MeowPantry.Storage;
+      if (typeof storage.getStorageUsage !== 'function') {
+        storage.getStorageUsage = async () => ({
+          businessBytesEstimate: 0, photoBytes: 0, attachmentBytes: 0,
+          pendingCleanupBytes: 0, browserUsageEstimate: null, browserQuotaEstimate: null
+        });
+      }
+      if (typeof storage.getPreparedRestoreJobs !== 'function') {
+        storage.getPreparedRestoreJobs = async () => [];
+      }
+    }
     if (file === 'js/app.js') {
       const load = window.MeowPantry.Storage.loadFromStorage;
       window.MeowPantry.Storage.loadFromStorage = (done, options) => {
         if (beforeLoad) beforeLoad(window);
-        load(() => { done(); ready(); }, options);
+        load(() => { if (typeof done === 'function') done(); ready(); }, options);
       };
       if (observeSaves) {
         const save = window.MeowPantry.Storage.saveToStorage;
@@ -161,10 +205,19 @@ async function boot(env, available, observeSaves = false, beforeLoad) {
         };
       }
     }
-    window.eval(fs.readFileSync(file, 'utf8'));
+    window.eval(env.scriptOverrides?.[file] ?? (file === 'js/storage.js'
+      ? storageSource : fs.readFileSync(file, 'utf8')));
   }
   await loaded;
   await new Promise(resolve => setTimeout(resolve, 50));
+  // The load callback can fire before the load snapshot transaction finishes; on slow runners the first
+  // save then reports 'blocked'. Wait (bounded) only while loading is still in progress, so fixtures that
+  // intentionally boot into a protected/read-only state are not delayed.
+  // 首次初始化后协议 2 迁移在后台跑（setTimeout），迁移挂起期间写入会被拦下；同样有上限地等它结束。
+  const storage = window.MeowPantry.Storage;
+  for (let i = 0; i < 400 && (storage.isLoading() || storage.isMigrationPending?.()); i++) {
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
   return window;
 }
 
@@ -204,9 +257,36 @@ async function run() {
         checkLegacy('full restore');
         assert.equal(await new Promise(resolve => storage.applyBackupData(backup, true, resolve)), true);
         checkLegacy('smart merge');
+        const save = storage.saveToStorage;
+        const saveSnapshot = storage.savePreRestoreSnapshot;
+        let reportClear;
+        const clearSaved = new Promise(resolve => { reportClear = resolve; });
+        let reportSnapshot;
+        const snapshotSaved = new Promise(resolve => { reportSnapshot = resolve; });
+        storage.savePreRestoreSnapshot = function (callback, options) {
+          return saveSnapshot.call(storage, (ok, snapshot, error) => {
+            reportSnapshot({ ok, error });
+            if (callback) callback(ok, snapshot, error);
+          }, options);
+        };
+        storage.saveToStorage = function (silent, callback, options) {
+          return save(silent, ok => {
+            if (options && options.requireComplete) reportClear(ok);
+            if (callback) callback(ok);
+          }, options);
+        };
         window.document.getElementById('clearAllDataBtn').click();
         window.document.getElementById('confirmOkBtn').click();
-        await new Promise(resolve => setTimeout(resolve, 100));
+        assert.equal((await snapshotSaved).ok, true, 'clear confirmation saved its recovery snapshot');
+        let clearWatchdog;
+        const clearWatch = new Promise((resolve, reject) => {
+          clearWatchdog = setTimeout(() => reject(new Error('clear operation did not report its completed save')), 10000);
+        });
+        const clearResult = await Promise.race([clearSaved, clearWatch]);
+        clearTimeout(clearWatchdog);
+        assert.equal(clearResult, true);
+        storage.saveToStorage = save;
+        storage.savePreRestoreSnapshot = saveSnapshot;
         assert.equal(window.MeowPantry.state.items.length, 0, 'full clear confirmation completed');
         checkLegacy('clear confirmation');
       } finally { window.close(); }
@@ -678,15 +758,29 @@ async function run() {
     try {
       const window = await boot(env, true);
       try {
+        const storage = window.MeowPantry.Storage;
+        const save = storage.saveToStorage;
+        let reportDelete;
+        const deleteSaved = new Promise(resolve => { reportDelete = resolve; });
+        storage.saveToStorage = function (silent, callback, options) {
+          return save(silent, function () {
+            reportDelete(arguments[0]);
+            if (callback) callback.apply(null, arguments);
+          }, options);
+        };
         const button = window.document.querySelector('[data-action="delete"][data-id="photo-test"]');
         assert.ok(button, 'the real delete action is available');
         button.click();
         window.document.getElementById('confirmOkBtn').click();
-        await new Promise(resolve => setTimeout(resolve, 100));
+        assert.equal(await deleteSaved, true, 'delete confirmation waits for its completed save');
+        storage.saveToStorage = save;
         assert.equal(window.MeowPantry.state.items.some(row => row.id === item.id), false);
         assert.equal(env.local.get(keys.items), legacyBefore, 'a successful delete does not rewrite legacy split keys');
         assert.equal(JSON.parse(env.local.get(keys.local)).items.some(row => row.id === item.id), false);
-        assert.equal(JSON.parse((await readDb(env.db))[0]).some(row => row.id === item.id), false);
+        const authority = storage.getVerifiedAuthority();
+        assert.equal(authority.status, 'protocol2-ready');
+        assert.equal(authority.data.items.some(row => row.id === item.id), false,
+          'the protocol 2 authority records the completed deletion');
       } finally { window.close(); }
       const reopened = await boot(env, true);
       try {
@@ -820,7 +914,7 @@ async function run() {
         assert.equal(window.MeowPantry.Storage.isPhotoReadOnly(), true);
         assert.deepEqual(Array.from(env.local), beforeLocal);
         const db = await new Promise((resolve, reject) => {
-          const request = env.factory.open('MeowPantryLocalDB', 3);
+          const request = env.factory.open('MeowPantryLocalDB', 6);
           request.onsuccess = () => resolve(request.result);
           request.onerror = () => reject(request.error);
         });
@@ -853,7 +947,8 @@ async function run() {
       const migrated = JSON.parse(control.local.get(keys.local)).items[0];
       assert.equal(migrated.unit_net_weight_g, 1000);
       assert.match(migrated.notes, /包装补充：1kg/);
-      assert.equal(migrated.photoIds.length, 1);
+      assert.equal(normal.MeowPantry.Storage.getVerifiedAuthority().data.items[0].photoIds.length, 1,
+        'the protocol 2 authority retains the migrated photo reference');
     } finally { normal.close(); control.db.close(); }
     for (const available of [false, true]) {
       const protectedEnv = await setup();
@@ -906,7 +1001,7 @@ async function run() {
   }
   {
     const settings = { pantryHistoryHintSeen: true };
-    const env = await setup([item], 3, settings);
+    const env = await setup([item], 6, settings);
     const mirroredItem = { ...item };
     delete mirroredItem.images;
     env.local.set(keys.local, JSON.stringify({
@@ -1022,9 +1117,11 @@ async function run() {
       window.MeowPantry.state.items[0].images = [photo, 'data:image/jpeg;base64,QkJCQkJCQkJCQkJC'];
       env.failFullLocal = true;
       let abortAfterRead = false;
-      window.MeowPantry.Storage.openIDB = callback => callback({
-        transaction: (...args) => {
-          const tx = env.db.transaction(...args);
+      const connection = await new Promise(resolve => window.MeowPantry.Storage.openIDB(resolve));
+      const transaction = connection.transaction.bind(connection);
+      connection.transaction = (...args) => {
+          const tx = transaction(...args);
+          if (args[1] !== 'readwrite') return tx;
           const objectStore = tx.objectStore.bind(tx);
           tx.objectStore = name => {
             const store = objectStore(name);
@@ -1040,8 +1137,7 @@ async function run() {
             return store;
           };
           return tx;
-        }
-      });
+        };
       assert.equal(await new Promise(resolve => window.MeowPantry.Storage.saveToStorage(false, resolve)), false);
       assert.equal(abortAfterRead, true, 'the write transaction aborts after the settings read');
       assert.deepEqual(Array.from(env.local), beforeLocal, 'an aborted IndexedDB write cannot update the local mirror');
@@ -1098,7 +1194,7 @@ async function run() {
         assert.match(toasts[count], /只读保护/);
         button.remove();
       }
-      for (const id of ['clearSamplesBtn', 'openAddModalBtn', 'clearAllDataBtn', 'exportJsonBtn']) {
+      for (const id of ['clearSamplesBtn', 'openAddModalBtn', 'clearAllDataBtn', 'settingsZipBackupBtn']) {
         const count = toasts.length;
         window.document.getElementById(id).click();
         assert.match(toasts[count], /只读保护/, id);
@@ -1313,12 +1409,12 @@ async function run() {
     }
 
     const upgradedDb = await new Promise((resolve, reject) => {
-      const request = env.factory.open('MeowPantryLocalDB', 3);
+      const request = env.factory.open('MeowPantryLocalDB', 6);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
     try {
-      assert.equal(upgradedDb.version, 3);
+      assert.equal(upgradedDb.version, 6);
       assert.deepEqual((await readDb(upgradedDb)).slice(0, 4), before.slice(0, 4),
         'the version gate preserves every legacy record');
     } finally { upgradedDb.close(); }

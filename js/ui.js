@@ -81,7 +81,7 @@
       var inp = document.getElementById(ids[i]);
       var txt = document.getElementById(ids[i] + 'Text');
       if (inp && txt) {
-        txt.textContent = inp.value || '选择日期';
+        txt.textContent = (ids[i] === 'feedDateInput' && Utils.formatFeedingDate(inp.value)) || inp.value || '选择日期';
         txt.classList.toggle('is-placeholder', !inp.value);
       }
     }
@@ -101,12 +101,14 @@
       pantry: document.getElementById('viewPantry'),
       daily: document.getElementById('viewDaily'),
       stats: document.getElementById('viewStats'),
+      profile: document.getElementById('viewProfile'),
       settings: document.getElementById('viewSettings')
     };
     var navs = {
       pantry: document.getElementById('navBtnPantry'),
       daily: document.getElementById('navBtnDaily'),
       stats: document.getElementById('navBtnStats'),
+      profile: document.getElementById('navBtnProfile'),
       settings: document.getElementById('navBtnSettings')
     };
     Object.keys(views).forEach(function (k) {
@@ -117,6 +119,9 @@
     var bannerView = tabName === 'settings' ? views.pantry : views[tabName];
     var bannerAnchor = bannerView.querySelector('.page-hero-card');
     bannerAnchor.after(banner);
+    if (tabRenderers[tabName] && (staleTabs.has(tabName) || tabName === 'settings' || tabName === 'profile')) {
+      renderTab(tabName);
+    }
     if (tabName === 'daily') {
       UI.syncDailyQuickFeedFade();
       UI.syncDailyRecordTimes();
@@ -128,17 +133,37 @@
     window.scrollTo(0, 0);
   };
 
+  // Hidden tabs are marked stale and rendered when they are next shown.
+  var staleTabs = new Set();
+  var tabRenderers = {
+    pantry: function (resetMissingCategory) {
+      UI.renderStatusCounts();
+      UI.renderCategoryPills(resetMissingCategory);
+      UI.renderBrandDropdown();
+      UI.renderPantryList();
+    },
+    daily: function () { UI.renderDailyView(); },
+    stats: function () { Stats.renderStatsView(); },
+    settings: function () { UI.renderSettingsView(); },
+    profile: function () { if (MP.CatProfileUI) MP.CatProfileUI.render(); }
+  };
+
+  function renderTab(tabName, options) {
+    staleTabs.delete(tabName);
+    tabRenderers[tabName](Boolean(options && options.resetMissingCategory));
+  }
+
   UI.renderAll = function (options) {
+    var active = MP.state.activeTab;
+    // Category reset updates state.catFilter, so it cannot wait for the pantry tab to be shown.
+    var resetCategory = Boolean(options && options.resetMissingCategory);
     UI.renderSampleBanner();
     UI.renderHeaderProfile();
-    UI.renderStatusCounts();
-    UI.renderCategoryPills(options && options.resetMissingCategory);
-    UI.renderBrandDropdown();
     UI.renderMedReminderBanner();
-    UI.renderPantryList();
-    UI.renderDailyView();
-    Stats.renderStatsView();
-    UI.renderSettingsView();
+    Object.keys(tabRenderers).forEach(function (tabName) {
+      staleTabs.add(tabName);
+      if (tabName === active || (tabName === 'pantry' && resetCategory)) renderTab(tabName, options);
+    });
   };
 
   UI.renderSampleBanner = function () {
@@ -148,9 +173,7 @@
   };
 
   UI.renderHeaderProfile = function () {
-    var settings = MP.state.settings;
-    document.getElementById('headerProfileName').textContent = settings.profileName || '喵喵粮仓';
-    document.getElementById('headerMascotImg').src = settings.profileAvatar || MP.COVERS?.appIcon || './icon-192.png';
+    // The page header no longer shows the app name or logo; kept so existing callers stay valid.
   };
 
   // ==================== DAILY FEEDING LOG & 1-TAP QUICK FEED BAR ====================
@@ -402,6 +425,7 @@
     document.querySelectorAll('#feedMealChoices [data-meal-slot]').forEach(function (button) {
       button.setAttribute('aria-pressed', String(button.dataset.mealSlot === slot));
     });
+    if (slot !== 'care') document.getElementById('feedForm').dataset.lastFoodSlot = slot;
     var box = document.getElementById('medNextReminderBox');
     var fromReminder = document.getElementById('feedForm').dataset.reminderSourceId;
     var editId = document.getElementById('feedLogEditId').value;
@@ -460,6 +484,25 @@
       }).join('');
     }
     UI.syncAllDateDisplays();
+    // Back-dated entries get an explicit notice with a way back to today.
+    var reference = care ? Utils.getTodayStr() : Utils.getFeedingDate();
+    var backfill = !editing && Boolean(dateInput.value) && dateInput.value !== reference;
+    document.getElementById('feedBackfillBar').classList.toggle('hidden-view', !backfill);
+    if (backfill) {
+      document.getElementById('feedBackfillText').textContent =
+        '正在补记 ' + Utils.formatFeedingDate(dateInput.value) + ' ' + Utils.getWeekdayName(dateInput.value);
+    }
+  };
+
+  UI.returnFeedToToday = function () {
+    var form = document.getElementById('feedForm');
+    form.dataset.dateManual = 'false';
+    form.dataset.careDate = Utils.getTodayStr();
+    form.dataset.defaultFeedingDate = Utils.getFeedingDate();
+    var now = Utils.getNowDateTimeStr().replace(' ', 'T');
+    document.getElementById('feedActualTime').value = now;
+    form.dataset.lastActualDate = now.slice(0, 10);
+    UI.syncMedReminderVisibility();
   };
 
   UI.isCurrentFeedEntry = function () {
@@ -503,7 +546,7 @@
   function renderCareReminders(selected, nursing, suggestion) {
     var choices = document.getElementById(nursing ? 'feedNursingReminderChoices' : 'feedMedicationReminderChoices');
     var options = nursing
-      ? [['0', '不设'], ['7', '7天后'], ['14', '14天后'], ['30', '30天后'], ['custom', '自定义']]
+      ? [['0', '不设'], ['3', '3天后'], ['7', '7天后'], ['14', '14天后'], ['30', '30天后'], ['custom', '自定义']]
       : [['0', '不设'], ['30', '30天后'], ['60', '60天后'], ['90', '90天后'], ['custom', '自定义']];
     [Number(selected), nursing ? suggestion : 0].forEach(function (days) {
       if (days > 0 && !options.some(function (option) { return option[0] === String(days); })) {
@@ -513,7 +556,7 @@
     var signature = JSON.stringify([options, suggestion]);
     var suggestionHint = document.getElementById('feedNursingSuggestion');
     var recommended = options.find(function (option) { return Number(option[0]) === suggestion && suggestion > 0; });
-    suggestionHint.textContent = nursing && recommended ? '建议：' + recommended[1] + '（多项护理按最短间隔）' : '';
+    suggestionHint.textContent = nursing && recommended ? '建议 ' + recommended[1] + ' · 多项按最短间隔' : '';
     suggestionHint.classList.toggle('hidden-view', !nursing || !recommended);
     if (choices.dataset.rendered !== signature) {
       choices.dataset.rendered = signature;
@@ -547,17 +590,25 @@
     var today = Utils.getTodayStr();
     var other = document.getElementById('feedNursingOther').value.trim();
     var past = MP.state.logs.filter(function (log) { return log.date <= today && Domain.getCareType(log) === 'nursing'; });
-    var summary = selected.slice(0, 3).map(function (project) {
-      var dates = past.filter(function (log) {
-        if (project !== '其他') return log.careProjects?.includes(project);
-        return other ? log.careProjects?.includes(other) || log.careOther === other : Boolean(log.careOther);
-      }).map(function (log) { return log.date; }).sort();
-      var days = Utils.diffDaysBetween(dates.at(-1), today);
-      return (other && project === '其他' ? other : project) + ' ' +
-        (days === null ? '还没有记录过' : days === 0 ? '今天已记录' : days + ' 天前');
+    var lastDays = function (matcher) {
+      var dates = past.filter(matcher).map(function (log) { return log.date; }).sort();
+      return Utils.diffDaysBetween(dates.at(-1), today);
+    };
+    var agoText = function (days) { return days === 0 ? '今天已记录' : '上次 ' + days + ' 天前'; };
+    var summary = [];
+    selected.forEach(function (project) {
+      if (project === '其他') return;
+      var days = lastDays(function (log) { return log.careProjects?.includes(project); });
+      if (days !== null) summary.push(project + ' ' + agoText(days));
     });
-    hint.textContent = summary.length ? '上次' + summary.join(' · ') + (selected.length > 3 ? ' · 等 ' + selected.length + ' 项' : '') : '';
+    hint.textContent = summary.join(' · ');
     hint.classList.toggle('hidden-view', !summary.length);
+    var otherLast = document.getElementById('feedNursingOtherLast');
+    var otherDays = lastDays(function (log) {
+      return other ? log.careProjects?.includes(other) || log.careOther === other : Boolean(log.careOther);
+    });
+    otherLast.textContent = otherDays === null ? '' : other ? agoText(otherDays).replace('上次 ', '上次 ' + other + ' ') : agoText(otherDays);
+    otherLast.classList.toggle('hidden-view', !otherLast.textContent);
   };
 
   UI.renderNursingProjectChoices = function () {
@@ -613,6 +664,32 @@
     });
   };
 
+  var FEED_KIND_ICONS = { food: 'feed-paw', medication: 'ui-pill', supplement: 'ui-bottle', nursing: 'ui-scissors' };
+  function feedKindIcon(kind, size) {
+    return '<svg class="ui-icon" width="' + size + '" height="' + size + '" aria-hidden="true"><use href="#' + FEED_KIND_ICONS[kind] + '"></use></svg>';
+  }
+
+  UI.renderFeedKindMenuIcons = function () {
+    document.querySelectorAll('[data-kind-icon]').forEach(function (box) {
+      box.innerHTML = feedKindIcon(box.dataset.kindIcon, 18);
+    });
+  };
+
+  // The title menu replaces the old segmented control and the "record type" picker.
+  UI.selectFeedKind = function (kind) {
+    var form = document.getElementById('feedForm');
+    var slotField = document.getElementById('feedMealSlot');
+    var care = kind !== 'food';
+    if ((slotField.value === 'care') !== care) {
+      var choices = Array.from(document.querySelectorAll('#feedMealChoices [data-meal-slot]'));
+      var wanted = care ? 'care' : form.dataset.lastFoodSlot;
+      var button = choices.find(function (choice) { return choice.dataset.mealSlot === wanted; }) ||
+        choices.find(function (choice) { return (choice.dataset.mealSlot === 'care') === care; });
+      if (button) button.click();
+    }
+    if (care && slotField.value === 'care') UI.changeFeedCareType(kind);
+  };
+
   function syncCareForm(care, editing) {
     var form = document.getElementById('feedForm');
     var nursing = care && form.dataset.careType === 'nursing';
@@ -631,7 +708,7 @@
     UI.syncFeedNote();
     ['feedNameInput', 'feedAmountInput'].forEach(function (id) { document.getElementById(id).required = !nursing; });
     document.getElementById('feedMealSlotLabel').textContent = care ? '记录类型' : '餐次时段';
-    document.getElementById('feedReminderTitle').textContent = nursing ? '下次护理提醒' : care ? '下次提醒' : '下次用药/驱虫提醒';
+    document.getElementById('feedReminderTitle').textContent = care ? '下次提醒' : '下次用药/驱虫提醒';
     var wasCare = form.classList.contains('feed-care-mode');
     var target = MP.state.items.find(function (item) { return item.id === document.getElementById('feedItemId').value; });
     document.getElementById('feedMedicationOutcomeLabel').textContent = '使用情况';
@@ -651,9 +728,16 @@
     if (care) {
       amount.placeholder = supplement ? '如 1勺、2粒' : '如 1/2支、1支';
     }
-    document.getElementById('feedModalTitle').innerHTML = Utils.iconLabel(nursing ? 'clipboard-check' : supplement ? 'bottle' : care ? 'pill' : editing ? 'pencil' : 'paw-print',
-      nursing ? (editing ? '编辑护理记录' : '记录护理') : supplement ? (editing ? '编辑营养品记录' : '记录营养品') :
-        care ? (editing ? '编辑用药记录' : '记录用药') : (editing ? '编辑每日记录' : '记录喂食'), 20);
+    var kind = nursing ? 'nursing' : supplement ? 'supplement' : care ? 'medication' : 'food';
+    document.getElementById('feedModalTitleText').textContent = nursing ? (editing ? '编辑护理记录' : '记录护理') :
+      supplement ? (editing ? '编辑营养品记录' : '记录营养品') : care ? (editing ? '编辑用药记录' : '记录用药') :
+      (editing ? '编辑每日记录' : '记录喂食');
+    document.getElementById('feedModalIcon').innerHTML = feedKindIcon(kind, 22);
+    form.dataset.feedKind = kind;
+    document.querySelectorAll('[data-feed-kind]').forEach(function (button) {
+      button.setAttribute('aria-checked', String(button.dataset.feedKind === kind));
+    });
+    document.getElementById('feedCardTitle').textContent = nursing ? '护理项目 可多选' : '商品批次';
     document.getElementById('feedPalatabilityField').classList.toggle('hidden-view', care);
     Array.from(document.getElementById('feedFlavorPal').options).forEach(function (option) {
       var badge = MP.getPalatabilityBadgeInfo({
@@ -892,12 +976,13 @@
       message = stickPortions && plan.sealedUnits > 1 ? '将从' + prefix + '在库扣 ' + usedText +
         '（余 ' + Utils.formatNumber(before, 3) + ' ' + unit + ' → ' + Utils.formatNumber(before - plan.used, 3) + ' ' + unit + '）'
         : opening ? (gramUsed ? '将从新开封的这份扣减' + gramUsed : '将从新开封的这份扣 ' + usedText)
-        : opened && gramUsed ? '将从' + prefix + '开封余量扣减' + gramUsed + '（余约' + gramBefore + ' → ' + gramAfter + '）'
+        : opened && gramUsed ? prefix + '扣开封余量' + gramUsed + '，余' + gramBefore + ' → ' + gramAfter
         : opened ? '将从' + prefix + '开封余量扣 ' + usedText + '（余 ' + Utils.formatNumber(before, 3) + ' ' + unit +
           ' → ' + Utils.formatNumber(before - plan.used, 3) + ' ' + unit + '）'
         : gramUsed ? '将从' + prefix + '在库扣减' + gramUsed : '将从' + prefix + '在库扣 ' + usedText;
     }
     info.textContent = message;
+    info.title = message;
     careHelp.textContent = message;
   };
 
@@ -1022,7 +1107,8 @@
     var customChoices = !care && item && (
       (category === 'treat' && Boolean(item.subtype)) ||
       (category === 'freeze' && Boolean(item.subtype)));
-    if (customChoices) configured = usageUnit === 'g' ? MP.FEED_PORTION_PRESETS.dry : [];
+    // Products counted in grams, or with no counting unit set, still get the gram shortcuts.
+    if (customChoices) configured = (usageUnit === 'g' || !usageUnit) ? MP.FEED_PORTION_PRESETS.dry : [];
     var stickPortions = !care && UI.usesStickPortions(item);
     if (stickPortions) configured = ['半支', '1支', '2支'];
     if (category === 'supp') configured = [];
@@ -1281,7 +1367,8 @@
     document.getElementById('feedMealSlot').value = Utils.normalizeMealSlot(value);
     document.getElementById('feedMealPicker').open = false;
     document.getElementById('feedMealChoices').innerHTML = Utils.mealSlotOptions().map(function (slot) {
-      return '<button type="button" data-meal-slot="' + Utils.escapeHtml(slot.id) + '">' +
+      // The care slot stays as a hidden internal switch; the visible list has six meal slots only.
+      return '<button type="button"' + (slot.id === 'care' ? ' hidden' : '') + ' data-meal-slot="' + Utils.escapeHtml(slot.id) + '">' +
         Utils.iconLabel(slot.icon, slot.id === 'care' ? '用药·营养·护理' : slot.label) + '</button>';
     }).join('');
   }
@@ -1334,7 +1421,7 @@
     delete feedForm.dataset.mealSlotManual;
     document.getElementById('feedStockSearch').value = '';
     document.getElementById('feedManualFlavor').value = '';
-    document.getElementById('feedModalTitle').innerHTML = Utils.iconLabel('paw-print', '记录喂食', 20);
+    document.getElementById('feedModalTitleText').textContent = '记录喂食';
     document.getElementById('feedStockSelect').disabled = false;
     document.getElementById('feedLogEditId').value = '';
     document.getElementById('feedForm').dataset.careType = 'medication';
@@ -1398,6 +1485,8 @@
     UI.syncAllDateDisplays();
     document.querySelector('.feed-form-fields').scrollTop = 0;
     document.querySelector('.feed-form-sheet').scrollTop = 0;
+    UI.syncFeedExpiredBar();
+    UI.resetFeedFormDirty();
     UI.showModal('feedModalBackdrop', 'closeFeedModalBtn');
   };
 
@@ -1446,7 +1535,7 @@
     feedForm.dataset.manualProduct = String(!lg.itemId);
     feedForm.dataset.unstocked = String(lg.unstocked === true && !lg.itemId);
     document.getElementById('feedManualFlavor').value = !lg.flavorId ? lg.flavorName || '' : '';
-    document.getElementById('feedModalTitle').innerHTML = Utils.iconLabel('pencil', '编辑喂食记录', 20);
+    document.getElementById('feedModalTitleText').textContent = '编辑喂食记录';
     document.getElementById('feedLogEditId').value = lg.id;
     document.getElementById('feedForm').dataset.careType = Domain.getCareType(lg) === 'nursing' ? 'nursing' :
       lg.category === 'supp' ? 'supplement' : 'medication';
@@ -1483,11 +1572,39 @@
     UI.syncAllDateDisplays();
     document.querySelector('.feed-form-fields').scrollTop = 0;
     document.querySelector('.feed-form-sheet').scrollTop = 0;
+    UI.syncFeedExpiredBar();
+    UI.resetFeedFormDirty();
     UI.showModal('feedModalBackdrop', 'closeFeedModalBtn');
   };
 
+  /* 快速记录弹窗：右上 ✕ / 下滑 / Esc 关闭；用户改过内容（可信事件）再关闭先确认 */
+  var feedFormDirty = false;
+  UI.resetFeedFormDirty = function () { feedFormDirty = false; };
+  UI.markFeedFormDirty = function () { feedFormDirty = true; };
+  UI.requestCloseFeedModal = function () {
+    if (!feedFormDirty) { UI.closeFeedModal(); return; }
+    UI.openConfirm('放弃这次修改？', '已填写的内容还没有保存，放弃后无法找回。', '继续编辑', function () {}, {
+      confirmTone: 'accent', unsaved: true, alternativeLabel: '放弃修改', onAlternative: function () { UI.closeFeedModal(); }
+    });
+  };
+  /* 所选批次过期（或开封保鲜期已过）：红色提示条 + 「换一袋 ›」 */
+  UI.syncFeedExpiredBar = function () {
+    var bar = document.getElementById('feedExpiredBar');
+    if (!bar) return;
+    var id = document.getElementById('feedItemId').value;
+    var item = id ? MP.state.items.find(function (row) { return row.id === id; }) : null;
+    var evaluation = item && item.quantity > 0 ? Domain.evaluateItem(item) : null;
+    var expired = Boolean(evaluation && evaluation.status === 'expired');
+    var openExpired = Boolean(evaluation && !expired && evaluation.openRemaining !== null && evaluation.openRemaining < 0);
+    var locked = document.getElementById('feedForm').dataset.productEntry === 'true';
+    bar.classList.toggle('hidden-view', !(expired || openExpired));
+    document.getElementById('feedExpiredText').textContent = expired ? '这一袋已过期，不建议继续喂食' : '这一袋开封保鲜期已过，不建议继续喂食';
+    document.getElementById('feedExpiredSwap').classList.toggle('hidden-view', Boolean(locked));
+  };
   UI.closeFeedModal = function () {
     UI.hideModal('feedModalBackdrop');
+    var menu = document.getElementById('feedTypeMenu');
+    if (menu) menu.classList.add('hidden-view');
   };
 
   UI.openFlavorOpenModal = function (item) {
@@ -1597,7 +1714,7 @@
     if (matched.length === 0) {
       if (pagerEl) pagerEl.classList.add('hidden-view');
       listEl.innerHTML =
-        '<div style="padding:28px 12px;text-align:center;background:var(--control-bg);border-radius:14px;color:var(--text-muted);font-size:13px;">' +
+        '<div class="stock-history-empty">' +
           Utils.uiIcon('inbox', 20) + '暂无匹配的库存变动流水（后续入库、拆封、分顿投喂、核销吃完或撤回退库都会自动记录在这里）' +
         '</div>';
       return;
@@ -1625,18 +1742,18 @@
         timestamp = timestamp.slice(5);
       }
       return (
-        '<div style="padding:10px 12px;border-radius:12px;background:var(--control-bg);border:1px solid var(--border-warm);display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">' +
-          '<div style="min-width:0;flex:1;">' +
-            '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:3px;">' +
-              '<span style="font-size:11px;font-weight:800;padding:1px 7px;border-radius:6px;background:' + meta.bg + ';color:' + meta.text + ';">' + Utils.iconLabel(meta.icon, meta.label) + '</span>' +
-              '<span style="font-size:11px;color:var(--text-muted);">' + Utils.escapeHtml(timestamp) + '</span>' +
+        '<div class="stock-history-row">' +
+          '<div class="stock-history-main">' +
+            '<div class="stock-history-head">' +
+              '<span class="stock-history-action" style="background:' + meta.bg + ';color:' + meta.text + ';">' + Utils.iconLabel(meta.icon, meta.label) + '</span>' +
+              '<span class="stock-history-time">' + Utils.escapeHtml(timestamp) + '</span>' +
             '</div>' +
-            '<div style="font-size:13px;font-weight:800;color:var(--text-main);">' + Utils.getCategoryIcon(h.category) + ' [' + Utils.escapeHtml(h.brand) + '] ' + Utils.escapeHtml(h.name) + '</div>' +
-            (h.note ? '<div style="margin-top:2px;font-size:11.5px;color:var(--text-muted);">' + Utils.escapeHtml(Utils.formatStockHistoryNote(h.action, h.note)) + '</div>' : '') +
+            '<div class="stock-history-name">' + Utils.getCategoryIcon(h.category) + ' [' + Utils.escapeHtml(h.brand) + '] ' + Utils.escapeHtml(h.name) + '</div>' +
+            (h.note ? '<div class="stock-history-note">' + Utils.escapeHtml(Utils.formatStockHistoryNote(h.action, h.note)) + '</div>' : '') +
           '</div>' +
-          '<div style="text-align:right;flex-shrink:0;">' +
-            '<div style="font-size:12.5px;font-weight:800;color:' + meta.text + ';">' + Utils.escapeHtml(h.deltaText || '—') + '</div>' +
-            '<div style="margin-top:2px;font-size:11px;color:var(--text-muted);">' + Utils.formatNumber(h.beforeQty) + ' → ' + Utils.escapeHtml(Utils.formatQuantity(h.afterQty, h.unit)) + '</div>' +
+          '<div class="stock-history-side">' +
+            '<div class="stock-history-delta" style="color:' + meta.text + ';">' + Utils.escapeHtml(h.deltaText || '—') + '</div>' +
+            '<div class="stock-history-qty">' + Utils.formatNumber(h.beforeQty) + ' → ' + Utils.escapeHtml(Utils.formatQuantity(h.afterQty, h.unit)) + '</div>' +
           '</div>' +
         '</div>'
       );
@@ -1644,27 +1761,35 @@
   };
 
   // ==================== ITEM ADD / EDIT / RESTOCK MODAL ====================
+  /* QuickPickRow：品牌、常用规格、常用保质期、存放位置、购入渠道共用的单行横滑快捷选项；一进页面就显示 */
+  UI.syncQuickPickFade = function (box) {
+    box.parentElement.classList.toggle('has-more', box.scrollWidth - box.clientWidth - box.scrollLeft > 1);
+  };
+  UI.renderQuickPickRow = function (box, values, current, attr) {
+    var list = values.slice(0, 12);
+    box.innerHTML = list.map(function (value) {
+      return '<button type="button" class="quick-pick-chip" ' + attr + '="' + Utils.escapeHtml(value) + '" aria-pressed="' + String(value === current) + '">' + Utils.escapeHtml(value) + '</button>';
+    }).join('');
+    box.parentElement.classList.toggle('hidden-view', !list.length);
+    UI.syncQuickPickFade(box);
+  };
   UI.renderQuickLocationChips = function () {
     var current = document.getElementById('fieldLocation').value.trim();
     var supplies = MP.state.formCat === 'supplies';
     var locations = MP.state.items.filter(function (item) {
       return !supplies || item.category === 'supplies';
     }).map(function (item) { return (item.location || '').trim(); });
-    var chips = Array.from(new Set(locations.concat(supplies ? [] : MP.COMMON_LOCATIONS))).filter(function (loc) {
-      return loc && loc !== current;
-    });
-    var box = document.getElementById('quickLocationChips');
-    box.innerHTML = chips.map(function (loc) {
-      return '<button type="button" data-pick-location="' + Utils.escapeHtml(loc) + '">' + Utils.escapeHtml(loc) + '</button>';
-    }).join('');
-    box.parentElement.classList.toggle('hidden-view', supplies && !chips.length);
-    UI.syncQuickLocationFade();
+    var chips = Array.from(new Set(locations.concat(supplies ? [] : MP.COMMON_LOCATIONS))).filter(Boolean);
+    UI.renderQuickPickRow(document.getElementById('quickLocationChips'), chips, current, 'data-pick-location');
+    UI.renderQuickChannelChips();
   };
-
+  UI.renderQuickChannelChips = function () {
+    var current = document.getElementById('fieldBatch').value.trim();
+    var channels = Array.from(new Set(MP.state.items.map(function (item) { return (item.batchCode || '').trim(); }))).filter(Boolean);
+    UI.renderQuickPickRow(document.getElementById('quickBatchChips'), channels, current, 'data-pick-channel');
+  };
   UI.syncQuickLocationFade = function () {
-    var box = document.getElementById('quickLocationChips');
-    box.parentElement.classList.toggle('has-more', box.scrollWidth - box.clientWidth - box.scrollLeft > 1);
-
+    UI.syncQuickPickFade(document.getElementById('quickLocationChips'));
   };
 
   UI.renderQuickBrandChips = function () {
@@ -1685,18 +1810,11 @@
         merged.push(b);
       }
     });
-    var box = document.getElementById('quickBrandChips');
-    var visibleBrands = merged.filter(function (brand) { return brand !== current; }).slice(0, 10);
-    box.innerHTML = visibleBrands.map(function (b) {
-      return '<button type="button" data-pick-brand="' + Utils.escapeHtml(b) + '" style="white-space:nowrap;padding:4px 9px;border-radius:999px;border:1px solid var(--border-warm);background:var(--control-bg);color:var(--text-muted);font-size:11px;cursor:pointer;">' + Utils.escapeHtml(b) + '</button>';
-    }).join('');
-    box.classList.toggle('hidden-view', !visibleBrands.length);
-    UI.syncQuickBrandFade();
+    UI.renderQuickPickRow(document.getElementById('quickBrandChips'), merged, current, 'data-pick-brand');
   };
 
   UI.syncQuickBrandFade = function () {
-    var box = document.getElementById('quickBrandChips');
-    box.parentElement.classList.toggle('has-more', box.scrollWidth - box.clientWidth - box.scrollLeft > 1);
+    UI.syncQuickPickFade(document.getElementById('quickBrandChips'));
   };
 
   UI.scrollModalCategoryIntoView = function () {
@@ -1746,7 +1864,16 @@
         '<button type="button" class="stock-photo-remove" data-photo-remove="' + index +
         '" aria-label="删除第 ' + (index + 1) + ' 张照片"' + disabled + '>✕</button></div>';
     }).join('');
-    document.getElementById('pickPhotoBtn').disabled = st.photoUploadPending || images.length >= MP.MAX_ITEM_IMAGES;
+    var pickButton = document.getElementById('pickPhotoBtn');
+    var photoRow = document.querySelector('.stock-form-photo');
+    var photoStrip = document.querySelector('.stock-photo-strip');
+    var full = images.length >= MP.MAX_ITEM_IMAGES;
+    photoRow?.classList.toggle('has-photos', images.length > 0);
+    photoStrip?.classList.toggle('is-full', full);
+    document.getElementById('formPhotoFull')?.classList.toggle('hidden-view', !full);
+    var buttonSlot = images.length ? photoStrip : photoRow;
+    if (buttonSlot && pickButton.parentElement !== buttonSlot) buttonSlot.appendChild(pickButton);
+    pickButton.disabled = st.photoUploadPending || full;
     document.getElementById('saveItemBtn').disabled = st.photoUploadPending;
     document.getElementById('photoCompressHint').textContent = st.photoUploadPending ? '正在压缩照片，请稍候…' :
       images.length ? '首张为封面 · 点击缩略图可更换' : '使用默认插画';
@@ -1798,34 +1925,43 @@
   }
 
   var formEffectTags = [];
+  var effectPickerGroup = '全部';
+  var effectPickerCreating = false;
+  var effectPickerDraftName = '';
+  var effectPickerDraftColor = '';
   UI.resetFormEffectTags = function (item) {
     formEffectTags = item && Array.isArray(item.effectTags) ? item.effectTags.slice() : [];
-    document.getElementById('fieldEffectCustom').value = '';
-    document.getElementById('stockEffectCustom').classList.add('hidden-view');
     document.getElementById('fieldSpec').dataset.noteMigrated = String(Boolean(item && item.legacySpecInNotes));
+    effectPickerCreating = false;
+    effectPickerDraftName = '';
+    document.getElementById('fieldEffectCustom').value = '';
+    UI.setEffectPickerOpen(false);
   };
   UI.getFormEffectTags = function () { return formEffectTags.slice(); };
+  /* 表单里只占一行：已选的 EffectChip 横排，放不下的截断，右边「+」打开选择功效弹层 */
   UI.renderFormEffectTags = function () {
-    var config = MP.EFFECT_TAG_PRESETS[MP.state.formCat];
-    var subtype = document.getElementById('fieldSubtype').value;
-    var presets = config ? (config[subtype] || config.default) : [];
-    var container = document.getElementById('stockEffectTags');
-    container.replaceChildren();
-    Array.from(new Set(presets.concat(formEffectTags))).forEach(function (tag) {
-      var button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'pill-chip';
-      button.dataset.effectTag = tag;
-      button.setAttribute('aria-pressed', String(formEffectTags.includes(tag)));
-      button.textContent = tag;
-      container.appendChild(button);
-    });
-    var add = document.createElement('button');
-    add.type = 'button';
-    add.className = 'pill-chip';
-    add.dataset.effectCustom = '1';
-    add.textContent = '+ 自定义';
-    container.appendChild(add);
+    var count = formEffectTags.length;
+    document.getElementById('stockEffectTags').innerHTML = formEffectTags.map(function (tag) {
+      return Utils.effectChip(tag, 'effect-chip--compact');
+    }).join('');
+    var badge = document.getElementById('stockEffectCount');
+    badge.hidden = !count;
+    badge.textContent = '已选 ' + Utils.formatNumber(count);
+    document.getElementById('stockEffectHint').hidden = count > 0;
+    UI.syncEffectFieldLayout();
+    UI.syncMoreSummary();
+  };
+  /* 已选标签放得进第一行剩余宽度就接在「已选N」后面（单行），否则换到第二行（.is-multi） */
+  UI.syncEffectFieldLayout = function () {
+    var body = document.getElementById('stockEffectBody');
+    var chips = Array.from(document.getElementById('stockEffectTags').children);
+    if (!body.clientWidth || body.closest('.effect-field').classList.contains('is-open')) return;
+    var gap = 6;
+    var count = document.getElementById('stockEffectCount');
+    var need = document.getElementById('stockEffectLabel').offsetWidth + (count.hidden ? 0 : gap + count.offsetWidth);
+    chips.forEach(function (chip) { need += gap + chip.offsetWidth; });
+    var padding = parseFloat(getComputedStyle(body).paddingRight) || 0;
+    body.classList.toggle('is-multi', chips.length > 0 && need > body.clientWidth - padding);
   };
   UI.toggleFormEffectTag = function (tag) {
     var index = formEffectTags.indexOf(tag);
@@ -1833,14 +1969,142 @@
     else formEffectTags.splice(index, 1);
     UI.renderFormEffectTags();
   };
-  UI.addFormEffectTag = function () {
+
+  var EFFECT_CFG = function () { return MP.EFFECT_ICONS; };
+  function effectPickerTags() {
+    var cfg = EFFECT_CFG();
+    var customs = Utils.getCustomEffects().map(function (row) { return row.name; });
+    formEffectTags.forEach(function (tag) {
+      if (!Utils.isPresetEffect(tag) && !customs.includes(tag)) customs.push(tag);
+    });
+    return { presets: cfg.items.map(function (item) { return item.name; }), customs: customs };
+  }
+  function effectIsSelected(tag) {
+    var alias = EFFECT_CFG().aliases[tag];
+    return formEffectTags.includes(tag) || Boolean(alias && formEffectTags.includes(alias)) ||
+      Object.keys(EFFECT_CFG().aliases).some(function (old) { return EFFECT_CFG().aliases[old] === tag && formEffectTags.includes(old); });
+  }
+  UI.renderEffectPicker = function () {
+    var cfg = EFFECT_CFG();
+    var tags = effectPickerTags();
+    document.getElementById('effectPickerCount').textContent = '已选 ' + Utils.formatNumber(formEffectTags.length) + ' 个';
+    document.getElementById('effectPickerTabs').innerHTML = ['全部'].concat(cfg.groups).map(function (group) {
+      return '<button type="button" class="effect-picker-tab" data-effect-group="' + group + '" aria-pressed="' + String(group === effectPickerGroup) + '">' + group + '</button>';
+    }).join('');
+    var presets = tags.presets.filter(function (name) {
+      return effectPickerGroup === '全部' || Utils.effectInfo(name).group === effectPickerGroup;
+    });
+    var customs = effectPickerGroup === '全部' ? tags.customs : [];
+    function cell(tag, deletable) {
+      var selected = effectIsSelected(tag);
+      return '<div class="effect-picker-cell"><button type="button" class="effect-badge-cell" data-effect-pick="' + Utils.escapeHtml(tag) +
+        '" aria-pressed="' + String(selected) + '">' + Utils.effectBadge(tag, { small: true, selected: selected }) +
+        '<span class="effect-badge-name">' + Utils.escapeHtml(tag) + '</span></button>' +
+        (deletable ? '<button type="button" class="effect-cell-del" data-effect-delete="' + Utils.escapeHtml(tag) + '" aria-label="删除自定义功效 ' + Utils.escapeHtml(tag) + '">×</button>' : '') + '</div>';
+    }
+    var html = presets.map(function (tag) { return cell(tag, false); }).join('') +
+      customs.map(function (tag) { return cell(tag, true); }).join('');
+    if (effectPickerGroup === '全部') {
+      html += '<div class="effect-picker-cell"><button type="button" class="effect-badge-cell" data-effect-new="1" aria-expanded="' + String(effectPickerCreating) + '" aria-controls="effectCreateCard">' +
+        '<span class="effect-new-circle" aria-hidden="true">+</span><span class="effect-badge-name">新建</span></button></div>';
+    }
+    document.getElementById('effectPickerGrid').innerHTML = html;
+    UI.renderEffectCreateCard();
+  };
+  UI.renderEffectCreateCard = function () {
+    var card = document.getElementById('effectCreateCard');
+    var wrap = card.closest('.effect-create-wrap');
+    wrap.classList.toggle('is-open', effectPickerCreating);
+    card.inert = !effectPickerCreating;
+    document.getElementById('effectCreateColors').innerHTML = EFFECT_CFG().custom.colors.map(function (col) {
+      return '<button type="button" class="effect-color-dot" data-effect-color="' + col + '" aria-pressed="' + String(col === effectPickerDraftColor) +
+        '" aria-label="颜色 ' + col + '" style="--eff-col:' + col + '"></button>';
+    }).join('');
+  };
+  UI.setEffectPickerOpen = function (open) {
+    var field = document.getElementById('stockEffectTagsField');
+    var panel = document.getElementById('effectPickerPanel');
+    if (open) {
+      effectPickerGroup = '全部';
+      effectPickerDraftColor = effectPickerDraftColor || EFFECT_CFG().custom.col;
+      UI.renderEffectPicker();
+    } else {
+      if (effectPickerCreating && effectPickerDraftName.trim()) UI.addFormEffectTag(true);
+      effectPickerCreating = false;
+      effectPickerDraftName = '';
+      document.getElementById('fieldEffectCustom').value = '';
+      UI.renderEffectCreateCard();
+    }
+    field.classList.toggle('is-open', open);
+    panel.inert = !open;
+    document.getElementById('openEffectPickerBtn').setAttribute('aria-expanded', String(open));
+    if (!open) UI.syncEffectFieldLayout();
+  };
+  UI.closeEffectPicker = function () { UI.setEffectPickerOpen(false); };
+  UI.addFormEffectTag = function (silent) {
+    var cfg = EFFECT_CFG();
     var input = document.getElementById('fieldEffectCustom');
-    var tag = input.value.trim();
-    if (!tag) { UI.showToast('请输入功效标签'); input.focus(); return; }
-    if (!formEffectTags.includes(tag)) formEffectTags.push(tag);
+    var name = input.value.trim();
+    if (!name) { if (!silent) { UI.showToast('请输入功效名称'); input.focus(); } return; }
+    if (Array.from(name).length > cfg.custom.maxLength) { UI.showToast('功效名称最多 ' + cfg.custom.maxLength + ' 个字'); input.focus(); return; }
+    if (!Utils.isPresetEffect(name) && !Utils.getCustomEffects().some(function (row) { return row.name === name; })) {
+      Utils.addCustomEffect(name, effectPickerDraftColor || cfg.custom.col);
+    }
+    if (!formEffectTags.includes(name)) formEffectTags.push(name);
+    effectPickerCreating = false;
+    effectPickerDraftName = '';
     input.value = '';
-    document.getElementById('stockEffectCustom').classList.add('hidden-view');
     UI.renderFormEffectTags();
+    UI.renderEffectPicker();
+  };
+  UI.initEffectPicker = function () {
+    var field = document.getElementById('stockEffectTagsField');
+    if (global.ResizeObserver) new global.ResizeObserver(function () { UI.syncEffectFieldLayout(); }).observe(document.getElementById('stockEffectBody'));
+    document.getElementById('openEffectPickerBtn').addEventListener('click', function () {
+      UI.setEffectPickerOpen(!field.classList.contains('is-open'));
+    });
+    document.getElementById('effectPickerDoneBtn').addEventListener('click', UI.closeEffectPicker);
+    document.getElementById('effectPickerPanel').addEventListener('click', function (ev) {
+      var pick = ev.target.closest('[data-effect-pick]');
+      if (pick) { UI.toggleFormEffectTag(pick.dataset.effectPick); UI.renderEffectPicker(); return; }
+      var group = ev.target.closest('[data-effect-group]');
+      if (group) { effectPickerGroup = group.dataset.effectGroup; UI.renderEffectPicker(); return; }
+      var del = ev.target.closest('[data-effect-delete]');
+      if (del) {
+        var tag = del.dataset.effectDelete;
+        Utils.removeCustomEffect(tag);
+        var at = formEffectTags.indexOf(tag);
+        if (at >= 0) formEffectTags.splice(at, 1);
+        UI.renderFormEffectTags();
+        UI.renderEffectPicker();
+        return;
+      }
+      if (ev.target.closest('[data-effect-new]')) {
+        effectPickerCreating = !effectPickerCreating;
+        effectPickerDraftColor = effectPickerDraftColor || EFFECT_CFG().custom.col;
+        UI.renderEffectPicker();
+        if (effectPickerCreating) document.getElementById('fieldEffectCustom').focus({ preventScroll: true });
+        return;
+      }
+      var color = ev.target.closest('[data-effect-color]');
+      if (color) {
+        effectPickerDraftColor = color.dataset.effectColor;
+        Array.from(document.querySelectorAll('#effectCreateColors [data-effect-color]')).forEach(function (dot) {
+          dot.setAttribute('aria-pressed', String(dot === color));
+        });
+        return;
+      }
+      if (ev.target.closest('#addEffectCustomBtn')) UI.addFormEffectTag();
+    });
+    document.addEventListener('click', function (ev) {
+      if (!effectPickerCreating || ev.target.closest('#effectCreateCard, [data-effect-new]')) return;
+      effectPickerCreating = false;
+      UI.renderEffectPicker();
+    });
+    document.getElementById('fieldEffectCustom').addEventListener('input', function (ev) { effectPickerDraftName = ev.target.value; });
+    document.getElementById('fieldEffectCustom').addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); UI.addFormEffectTag(); }
+    });
   };
 
   UI.syncItemUsageConfig = function () {
@@ -2014,7 +2278,7 @@
       document.getElementById('stockWeightPresetLabel').textContent = '常用单位';
       document.getElementById('stockWeightPresets').classList.remove('hidden-view');
       document.getElementById('stockWeightPresetOptions').innerHTML = MP.SUPPLY_SPEC_UNITS.map(function (unit) {
-        return '<button type="button" data-spec-unit="' + unit + '" class="pill-chip">' + unit + '</button>';
+        return '<button type="button" data-spec-unit="' + unit + '" class="quick-pick-chip">' + unit + '</button>';
       }).join('');
       return;
     }
@@ -2027,7 +2291,7 @@
     var weights = MP.STOCK_WEIGHT_PRESETS[category] || [];
     document.getElementById('stockWeightPresets').classList.toggle('hidden-view', !weights.length);
     document.getElementById('stockWeightPresetOptions').innerHTML = weights.map(function (grams) {
-      return '<button type="button" data-preset-grams="' + grams + '" class="pill-chip">' +
+      return '<button type="button" data-preset-grams="' + grams + '" class="quick-pick-chip">' +
         (grams >= 1000 ? Utils.formatNumber(grams / 1000) + '千克' : grams + '克') + '</button>';
     }).join('');
   }
@@ -2183,13 +2447,21 @@
     st.formCat = catKey;
     var catInfo = MP.CATEGORIES[catKey] || MP.CATEGORIES.dry;
     var supplies = catKey === 'supplies';
+    var sheet = document.querySelector('.stock-form-sheet');
+    if (sheet) sheet.dataset.cat = catKey;
+    var titleIcon = document.getElementById('stockFormTitleIcon');
+    if (titleIcon) titleIcon.innerHTML = Utils.getCategoryIcon(catKey, 20);
+    var editIcon = document.getElementById('stockEditIcon');
+    if (editIcon) editIcon.innerHTML = Utils.getCategoryIcon(catKey, 24);
+    var categoryNote = document.getElementById('stockFormCategoryNote');
+    if (categoryNote) categoryNote.textContent = '类别：' + catInfo.label;
     var form = document.getElementById('itemForm');
     form.classList.toggle('stock-form-supplies', supplies);
     var dates = document.getElementById('stockFormDates');
     var more = document.getElementById('stockFormMore');
     var moreBody = more.querySelector('.stock-form-more-body');
     if (supplies && dates.parentElement !== moreBody) moreBody.prepend(dates);
-    if (!supplies && dates.parentElement === moreBody) more.before(dates);
+    if (!supplies && dates.parentElement === moreBody) (document.getElementById('batchOpeningCard') || more).before(dates);
     document.getElementById('stockDateRequired').classList.toggle('hidden-view', supplies);
     document.getElementById('stockDateHint').classList.toggle('hidden-view', supplies);
     document.getElementById('stockDateHeading').classList.remove('hidden-view');
@@ -2236,7 +2508,7 @@
     document.getElementById('fieldName').placeholder = '如：' + (nameExamples[catKey] || nameExamples.dry);
     var presetMonths = catKey === 'dry' ? [12, 18, 21, 24] : catKey === 'can' ? [24, 36] : [12, 24, 36];
     document.getElementById('stockShelfPresetOptions').innerHTML = presetMonths.map(function (months) {
-      return '<button type="button" data-preset-months="' + months + '" class="pill-chip">' + months + '个月</button>';
+      return '<button type="button" data-preset-months="' + months + '" class="quick-pick-chip">' + months + '个月</button>';
     }).join('');
     UI.selectStockDateMode(document.getElementById('stockDateMode').dataset.mode || 'production');
     UI.renderStockDateEstimate();
@@ -2501,7 +2773,7 @@
     var pack = UI.readPurchasePackaging();
     var message = '';
     var allocation = '';
-    var saveLabel = editing ? '保存' : '保存记录';
+    var saveLabel = editing ? '保存修改' : '保存入库';
     var progress = document.getElementById('flavorProgress');
     progress.replaceChildren();
     progress.classList.toggle('hidden-view', editing || !enabled || !pack);
@@ -2577,22 +2849,23 @@
         message = allocations.some(function (row) { return !Number.isInteger(row.perPack); })
           ? '各口味件数须能整除购买数量。' : '请核对口味名称，至少填写两种不同口味。';
       }
-      // Limit DOM size for unusually large wholesale batches.
-      var cellCount = Math.min(total, 200);
-      progress.classList.toggle('is-dense', cellCount > 100);
-      var boundaries = [];
-      var tally = 0;
+      // One segment per flavor, sized by its count; the unassigned rest stays grey.
       rows.forEach(function (row, i) {
-        tally += Number(row.querySelector('[data-flavor-count]').value);
-        boundaries.push({ until: tally, color: colors[i] });
+        var count = Number(row.querySelector('[data-flavor-count]').value);
+        if (!(count > 0)) return;
+        var segment = document.createElement('span');
+        segment.style.flexGrow = String(count);
+        segment.style.backgroundColor = colors[i];
+        progress.appendChild(segment);
       });
-      for (var c = 0, cursor = 0; c < cellCount; c++) {
-        var position = c * total / cellCount;
-        while (cursor < boundaries.length && position >= boundaries[cursor].until) cursor++;
-        var cell = document.createElement('span');
-        if (boundaries[cursor]) cell.style.backgroundColor = boundaries[cursor].color;
-        progress.appendChild(cell);
+      if (diff > 0 || !progress.children.length) {
+        var rest = document.createElement('span');
+        rest.className = 'is-empty';
+        rest.style.flexGrow = String(Math.max(diff, 1));
+        progress.appendChild(rest);
       }
+      progress.dataset.remaining = String(Math.max(diff, 0));
+      progress.dataset.unit = unit;
     }
     if (!editing) rows.forEach(function (row) {
       row.querySelector('[data-flavor-step="1"]').disabled = overAllocated;
@@ -2601,6 +2874,7 @@
     if (summary.textContent !== message) summary.textContent = message;
     summary.dataset.allocation = allocation;
     document.getElementById('saveItemBtn').textContent = saveLabel;
+    if (typeof UI.syncStockRequiredProgress === 'function') UI.syncStockRequiredProgress();
   };
 
   UI.readPurchasePackaging = function () {
@@ -2630,6 +2904,8 @@
     unitDisplay.value = unitField.value || '—';
     unitDisplay.classList.toggle('hidden-view', !locked);
     unitField.classList.toggle('hidden-view', locked);
+    var unitSlot = document.getElementById(enabled ? 'stockPackSizeCombo' : 'stockInnerPackage');
+    if (unitSlot && unitField.parentElement !== unitSlot) unitSlot.append(unitField, unitDisplay);
     document.getElementById('stockQuantityUnit').textContent = unitField.value;
     document.getElementById('stockPackSizeUnit').textContent = unitField.value;
     document.getElementById('stockPackSizeLabel').textContent = '每' + document.getElementById('fieldPackOuterUnit').value + '件数';
@@ -2660,9 +2936,12 @@
 
     }
     document.getElementById('purchasePackagingPreview').textContent = preview;
+    var outerUnit = document.getElementById('fieldPackOuterUnit').value;
+    var qtyFormula = document.getElementById('stockQtyFormula');
+    if (qtyFormula) qtyFormula.textContent = enabled && pack ? pack.count + ' ' + outerUnit + ' × ' + pack.size : '';
     document.getElementById('packSealHelp').textContent = document.getElementById('fieldPackSeal').value === 'shared'
-      ? '整盒一起计算保鲜期'
-      : '每件单独计算保鲜期';
+      ? '整' + outerUnit + '共用一个开封保鲜期'
+      : '每' + (unitField.value || '件') + '单独算开封保鲜期';
     UI.syncFlavorForm();
     UI.syncOpenedFieldsVisibility();
     UI.syncStockRequiredProgress();
@@ -2856,31 +3135,72 @@
   UI.syncStockRequiredProgress = function () {
     var weight = document.getElementById('fieldNetWeight');
     var qty = document.getElementById('fieldQty');
+    var packaging = document.getElementById('fieldPackagingEnabled').checked;
     var checks = [
-      document.getElementById('fieldBrand').value.trim(),
-      document.getElementById('fieldName').value.trim(),
-      qty.validity.valid && Number(qty.value) > 0 &&
-        (!document.getElementById('fieldPackagingEnabled').checked || Boolean(UI.readPurchasePackaging()))
+      { done: document.getElementById('fieldBrand').value.trim(), label: '品牌', target: 'fieldBrand' },
+      { done: document.getElementById('fieldName').value.trim(), label: '品名', target: 'fieldName' },
+      { done: qty.validity.valid && Number(qty.value) > 0 && (!packaging || Boolean(UI.readPurchasePackaging())),
+        label: packaging ? '组合包装' : '入库数量', target: packaging ? 'fieldPackCount' : 'fieldQty' }
     ];
     var subtypeConfig = MP.FOOD_SUBTYPES[MP.state.formCat];
     var subtype = document.getElementById('fieldSubtype').value;
     if (subtypeConfig && ((!subtypeConfig.optional && !subtypeConfig.hidden) || subtype === '__custom__')) {
-      checks.push(subtype && (subtype !== '__custom__' || document.getElementById('fieldSubtypeCustom').value.trim()));
+      checks.push({ done: subtype && (subtype !== '__custom__' || document.getElementById('fieldSubtypeCustom').value.trim()),
+        label: document.getElementById('itemSubtypeLabel').textContent || '类型', target: 'fieldSubtype' });
     }
-    if (weight.required) checks.push(weight.validity.valid && Number(weight.value) > 0);
+    if (weight.required) {
+      checks.push({ done: weight.validity.valid && Number(weight.value) > 0,
+        label: document.getElementById('fieldNetWeightLabel').textContent || '净含量', target: 'fieldNetWeight' });
+    }
     if (MP.state.formCat !== 'supplies') {
       var prod = document.getElementById('fieldProdDate').value;
       var exp = document.getElementById('fieldExpDate').value;
-      checks.push(Boolean(exp && (!prod || exp >= prod)));
+      checks.push({ done: Boolean(exp && (!prod || exp >= prod)), label: '日期',
+        target: document.getElementById('stockDateMode').dataset.mode === 'expiry' ? 'fieldExpDate' : 'fieldProdDate' });
     }
     document.getElementById('stockDateMissing').classList.toggle('hidden-view',
-      MP.state.formCat === 'supplies' || checks[checks.length - 1]);
-    var completed = checks.filter(Boolean).length;
+      MP.state.formCat === 'supplies' || checks[checks.length - 1].done);
+    var completed = checks.filter(function (check) { return check.done; }).length;
     document.getElementById('requiredProgress').max = checks.length;
     document.getElementById('requiredProgress').value = completed;
-    document.getElementById('requiredProgressText').textContent = '必填 ' + completed + '/' + checks.length;
+    var progressText = document.getElementById('requiredProgressText');
+    progressText.textContent = '必填 ' + completed + '/' + checks.length;
+    progressText.classList.toggle('is-complete', completed === checks.length);
+    document.getElementById('stockFormProgressTrack')?.style.setProperty('--progress', String(completed / checks.length));
     document.getElementById('stockNameSpecHint').classList.toggle('hidden-view',
       !/\d+(?:\.\d+)?\s*(?:ml|毫升|升|kg|千克|g|克)(?![a-z])/i.test(document.getElementById('fieldName').value));
+
+    var editing = Boolean(document.getElementById('fieldId').value);
+    var missing = checks.filter(function (check) { return !check.done; });
+    var flavorProgress = document.getElementById('flavorProgress');
+    var flavorSummary = document.getElementById('flavorSummary');
+    if (packaging && document.getElementById('fieldMixedFlavors').checked &&
+        ['pending', 'incomplete'].includes(flavorSummary.dataset.allocation)) {
+      var remaining = Number(flavorProgress.dataset.remaining) || 0;
+      missing.push({ label: remaining > 0 ? '口味还差 ' + remaining + ' ' + (flavorProgress.dataset.unit || '件') : '口味分配',
+        target: 'flavorRows' });
+    }
+    var missingBox = document.getElementById('stockFormMissing');
+    if (!missingBox) return;
+    missingBox.classList.toggle('hidden-view', editing || !missing.length);
+    document.getElementById('stockFormMissingCount').textContent = String(missing.length);
+    document.getElementById('stockFormMissingList').textContent = missing.map(function (item) { return item.label; }).join(' · ');
+    missingBox.dataset.target = missing.length ? missing[0].target : '';
+    document.querySelector('#itemForm .stock-form-footer').classList.toggle('is-incomplete', !editing && missing.length > 0);
+    document.querySelectorAll('#itemForm [data-note-field]').forEach(function (field) {
+      if (!field.classList.contains('is-editing')) UI.syncNoteField(field, false);
+    });
+  };
+
+  UI.syncNoteField = function (field, editing) {
+    var input = field.querySelector('textarea');
+    var value = input.value;
+    field.classList.toggle('is-editing', Boolean(editing));
+    field.classList.toggle('is-empty', !editing && !value.trim());
+    field.classList.toggle('is-filled', !editing && Boolean(value.trim()));
+    field.querySelector('[data-note-count]').textContent = value.length + '/200';
+    input.style.height = 'auto';
+    if (input.scrollHeight) input.style.height = input.scrollHeight + 'px';
   };
 
   UI.selectStockDateMode = function (mode) {
@@ -2888,6 +3208,8 @@
     var editing = Boolean(document.getElementById('fieldId').value);
     var singleDateField = !editing || MP.state.formCat === 'supplies';
     picker.dataset.mode = mode;
+    document.getElementById('stockFormDates').dataset.mode = mode;
+    document.getElementById('fieldShelfValue').placeholder = mode === 'expiry' && !editing ? '选填' : '';
     picker.classList.toggle('hidden-view', editing && MP.state.formCat !== 'supplies');
     document.getElementById('stockProductionField').classList.toggle('hidden-view', singleDateField && mode === 'expiry');
     document.getElementById('stockExpiryField').classList.toggle('hidden-view', singleDateField && mode === 'production');
@@ -2896,6 +3218,41 @@
     });
     UI.renderStockDateEstimate();
   };
+
+  function expiryDaysText(days) {
+    if (days < 0) return '已过期 ' + (-days) + ' 天';
+    return days === 0 ? '今天到期' : '剩 ' + days + ' 天';
+  }
+
+  function renderDerivedDateCell(byExpiry, hasDate, production, expiry) {
+    var editing = Boolean(document.getElementById('fieldId').value);
+    var warn = Number(MP.state.settings && MP.state.settings.warnDays) || 60;
+    var expiryField = document.getElementById('stockExpiryField');
+    var expiryDays = document.getElementById('stockExpiryDays');
+    var derivedField = document.getElementById('stockDerivedField');
+    if (!expiryDays || !derivedField) return;
+    var derivedDays = document.getElementById('stockDerivedDays');
+    var cell = document.getElementById('stockDerivedValue');
+    var days = expiry.value ? Utils.diffDaysBetween(Utils.getLocalTodayStr(), expiry.value) : null;
+    var tier = Number.isFinite(days) ? Utils.expiryTier(days, warn) : '';
+    var daysText = Number.isFinite(days) ? expiryDaysText(days) : '';
+    [expiryField, derivedField].forEach(function (field) {
+      if (tier) field.dataset.tier = tier; else delete field.dataset.tier;
+    });
+    expiryDays.textContent = byExpiry || editing ? daysText : '';
+    derivedField.classList.toggle('hidden-view', editing);
+    document.getElementById('stockDerivedTitle').textContent = byExpiry ? '生产日期' : '到期日';
+    var date = '';
+    var note = byExpiry ? '填保质期后推算' : '自动计算';
+    if (byExpiry && hasDate && production.value) { date = production.value; note = '推算'; }
+    if (!byExpiry && expiry.value && production.value) { date = expiry.value; note = ''; }
+    derivedDays.textContent = !byExpiry && date ? daysText : '';
+    cell.classList.toggle('is-empty', !date);
+    cell.classList.toggle('is-estimated', Boolean(date && byExpiry));
+    cell.classList.toggle('is-expiry', Boolean(date && !byExpiry));
+    cell.querySelector('.stock-derived-date').textContent = date || '—';
+    cell.querySelector('.stock-derived-note').textContent = note;
+  }
 
   UI.renderStockDateEstimate = function () {
     var production = document.getElementById('fieldProdDate');
@@ -2915,6 +3272,7 @@
     document.getElementById('stockDateEstimateText').textContent = hasDate
       ? (byExpiry ? '生产日期：' : '到期日期：') + derived.value : '填保质期后自动推算';
     estimate.classList.toggle('is-expired', Boolean(hasDate && !byExpiry && expiry.value < Utils.getLocalTodayStr()));
+    renderDerivedDateCell(byExpiry, hasDate, production, expiry);
     var unit = document.getElementById('fieldShelfUnit').value;
     var value = shelf.value;
     document.querySelectorAll('[data-preset-months]').forEach(function (button) {
@@ -2979,6 +3337,30 @@
     qty.value = value;
   }
 
+  function setItemFormMode(mode, item) {
+    var form = document.getElementById('itemForm');
+    var sheet = form.closest('.stock-form-sheet');
+    if (!sheet || !document.getElementById('stockEditHead')) return;
+    sheet.dataset.formMode = mode;
+    var editing = mode === 'edit' && item;
+    var editHead = document.getElementById('stockEditHead');
+    editHead.classList.toggle('hidden-view', !editing);
+    var remove = document.getElementById('deleteItemFromEditBtn');
+    remove.classList.toggle('hidden-view', !editing);
+    if (editing) {
+      remove.dataset.id = item.id;
+      var catInfo = MP.CATEGORIES[item.category] || MP.CATEGORIES.dry;
+      document.getElementById('stockEditName').textContent = item.name || '';
+      document.getElementById('stockEditName').title = item.name || '';
+      document.getElementById('stockEditMeta').textContent =
+        ['编辑商品', item.brand, catInfo.label, Utils.formatInventoryItemSpec(item)].filter(Boolean).join(' · ');
+      document.getElementById('stockEditStock').innerHTML = typeof UI.itemCatStockBar === 'function' ? UI.itemCatStockBar(item) : '';
+    } else {
+      delete remove.dataset.id;
+      document.getElementById('stockEditStock').replaceChildren();
+    }
+  }
+
   UI.openAddModal = function () {
     var st = MP.state;
     document.getElementById('fieldUsageUnit').value = '';
@@ -2986,6 +3368,7 @@
     document.getElementById('fieldSubtypeCustom').value = '';
     document.getElementById('stockUsageConfig').open = false;
     document.getElementById('modalTitle').textContent = '录入商品';
+    setItemFormMode('add');
     document.getElementById('fieldId').value = '';
     document.getElementById('fieldIsRestockMode').value = '';
     document.getElementById('itemForm').classList.remove('validation-attempted');
@@ -3024,7 +3407,9 @@
     UI.syncOpenedFieldsVisibility();
     UI.renderQuickBrandChips();
     UI.syncAllDateDisplays();
+    UI.resetItemFormDirty();
     UI.showModal('itemModalBackdrop', 'closeItemModalBtn');
+    UI.enterPage('item', function (ctl) { UI.requestCloseItemModal(ctl.stay); });
     UI.scrollModalCategoryIntoView();
     UI.syncStockRequiredProgress();
     UI.syncQuickBrandFade();
@@ -3040,6 +3425,7 @@
     document.getElementById('stockUsageConfig').open = false;
 
     document.getElementById('modalTitle').textContent = '编辑商品';
+    setItemFormMode('edit', item);
     document.getElementById('fieldId').value = item.id;
     document.getElementById('fieldIsRestockMode').value = '';
     document.getElementById('itemForm').classList.remove('validation-attempted');
@@ -3109,6 +3495,7 @@
     document.getElementById('fieldUsagePerItem').value = item.feedUsagePerItem || '';
     document.getElementById('stockUsageConfig').open = false;
     document.getElementById('modalTitle').textContent = '同款复购入库（新建批次）';
+    setItemFormMode('restock');
     document.getElementById('cloneBatchFromEditWrap').classList.add('hidden-view');
     document.getElementById('fieldId').value = '';
     document.getElementById('fieldIsRestockMode').value = '1';
@@ -3163,7 +3550,9 @@
     UI.syncOpenedFieldsVisibility();
     UI.renderQuickBrandChips();
     UI.syncAllDateDisplays();
+    UI.resetItemFormDirty();
     UI.showModal('itemModalBackdrop', 'closeItemModalBtn');
+    UI.enterPage('item', function (ctl) { UI.requestCloseItemModal(ctl.stay); });
     UI.scrollModalCategoryIntoView();
     UI.syncStockRequiredProgress();
     UI.syncQuickBrandFade();
@@ -3173,6 +3562,30 @@
     UI.showToast('已带入同款资料，请确认新批次日期与数量');
   };
 
+  /* 未保存内容：打开时清零，用户改动表单（input / change / 点按钮）后置位；关闭 / 返回前先确认 */
+  var itemFormDirty = false;
+  UI.resetItemFormDirty = function () { itemFormDirty = false; UI.syncMoreSummary(); };
+  UI.markItemFormDirty = function () { itemFormDirty = true; };
+  UI.requestCloseItemModal = function (onStay) {
+    if (!itemFormDirty) { UI.closeItemModal(); return; }
+    UI.openConfirm('放弃这次修改？', '已填写的内容还没有保存，放弃后无法找回。', '继续编辑', function () { if (typeof onStay === 'function') onStay(); }, {
+      confirmTone: 'accent', unsaved: true, alternativeLabel: '放弃修改', onAlternative: function () { UI.closeItemModal(); }
+    });
+  };
+  /* 选填分区默认收起：右侧显示「未填写 / 已填 N 项」 */
+  UI.syncMoreSummary = function () {
+    var out = document.getElementById('stockMoreSummary');
+    if (!out) return;
+    var filled = 0;
+    ['fieldLocation', 'fieldBatch', 'fieldNotes'].forEach(function (id) {
+      var field = document.getElementById(id);
+      if (field && field.value.trim()) filled++;
+    });
+    var pal = document.querySelector('#palatabilityGroup .active');
+    if (pal && pal.dataset.pal) filled++;
+    if (formEffectTags.length) filled++;
+    out.textContent = filled ? '已填 ' + Utils.formatNumber(filled) + ' 项' : '未填写';
+  };
   UI.closeItemModal = function () {
     var preview = document.getElementById('formPhotoPreview');
     if (preview) delete preview.dataset.photoId;
@@ -3180,6 +3593,7 @@
     if (thumbs) thumbs.replaceChildren();
     UI.resetFormPhotos([]);
     UI.hideModal('itemModalBackdrop');
+    UI.leavePage();
   };
 
   UI.syncLightboxPosition = function (index) {

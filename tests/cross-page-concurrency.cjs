@@ -5,9 +5,42 @@ const { setup, boot, readDb, keys, itemPhotos } = require('./photo-protection.cj
 const save = (storage, silent = false) => new Promise(resolve =>
   storage.saveToStorage(silent, (ok, outcome) => resolve({ ok, outcome })));
 const snapshot = storage => new Promise(resolve => storage.savePreRestoreSnapshot(resolve));
-const reread = storage => new Promise(resolve => storage.rereadAfterConfirmation(resolve));
-const turn = () => new Promise(resolve => setTimeout(resolve, 35));
 const parse = JSON.parse;
+
+async function waitFor(predicate, message) {
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    if (predicate()) return;
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  assert.fail('Timed out waiting for ' + message);
+}
+
+async function waitForWritable(window) {
+  const storage = window.MeowPantry.Storage;
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    if (storage.canMutate()) return;
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  assert.fail('Timed out waiting for an authoritative writable page: ' + JSON.stringify({
+    health: window.MeowPantry.state.storageHealth,
+    warning: window.document.getElementById('storageWriteWarning').textContent
+  }));
+}
+
+async function waitForProtocol2(window) {
+  const storage = window.MeowPantry.Storage;
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    if (storage.getVerifiedAuthority()) return;
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  assert.fail('Timed out waiting for verified protocol 2 authority: ' + JSON.stringify({
+    health: window.MeowPantry.state.storageHealth,
+    warning: window.document.getElementById('storageWriteWarning').textContent
+  }));
+}
 
 async function mixedMode() {
   const env = await setup();
@@ -36,17 +69,29 @@ async function mixedMode() {
   const b = await boot(env, true, false, window => {
     Object.defineProperty(window.navigator, 'locks', { configurable: true, value: undefined });
   });
+  await waitForWritable(b);
   assert.equal(b.MeowPantry.state.items[0].name, '等待同步的页面');
   b.MeowPantry.state.items[0].name = '无锁页面的新提交';
   b.MeowPantry.state.logs = [{ id: 'mixed-log', date: '2026-12-03', category: 'can' }];
   b.MeowPantry.state.stockHistory = [{ id: 'mixed-stock', action: 'adjust' }];
-  assert.deepEqual(await save(b.MeowPantry.Storage, true), { ok: true, outcome: 'idb-full' });
+  const secondSave = await save(b.MeowPantry.Storage, true);
+  assert.equal(secondSave.ok, true);
+  assert.ok(['idb-full', 'idb-with-reference'].includes(secondSave.outcome));
+  const secondAuthority = b.MeowPantry.Storage.getVerifiedAuthority();
+  const secondMirror = env.local.get(keys.local);
+  if (secondSave.outcome === 'idb-with-reference') {
+    assert.equal(JSON.parse(secondMirror).commitId, secondAuthority.commitId,
+      'a published reference mirror authenticates its own committed authority');
+  } else {
+    assert.equal(secondMirror, initialLocal, 'the no-lock commit does not publish an unauthenticated mirror');
+  }
   a.MeowPantry.state.items[0].name = '提交后出现的本页草稿';
   a.dispatchEvent(new a.Event('pageshow'));
   deliverCompletion();
-  assert.deepEqual(await firstSave, { ok: true, outcome: 'idb-full' });
+  const firstResult = await firstSave;
+  assert.equal(firstResult.ok, true);
+  assert.ok(['idb-full', 'idb-with-reference'].includes(firstResult.outcome));
   const durable = await readDb(env.db);
-  await turn();
   assert.equal(first.isSessionProtected(), true, 'handing off a commit does not make a later draft durable');
   assert.equal(a.MeowPantry.state.items[0].name, '提交后出现的本页草稿');
   let preserved;
@@ -54,14 +99,15 @@ async function mixedMode() {
   assert.equal(await first.exportPreservedMemory(), true);
   assert.equal(preserved.items[0].name, '提交后出现的本页草稿');
   assert.deepEqual(await readDb(env.db), durable);
-  assert.equal(env.local.get(keys.local), initialLocal, 'late locked mirror never crosses the no-lock commit');
-  assert.equal(parse(durable[0])[0].name, '无锁页面的新提交');
-  assert.equal(parse(durable[2])[0].id, 'mixed-log');
-  assert.equal(parse(durable[3])[0].id, 'mixed-stock');
   for (let i = 0; i < 2; i++) {
     const restarted = await boot(env, true);
     assert.equal(restarted.MeowPantry.Storage.canMutate(), true);
+    assert.equal(restarted.MeowPantry.Storage.getVerifiedAuthority().status, 'protocol2-ready');
+    assert.equal(restarted.MeowPantry.Storage.getVerifiedAuthority().commitId, secondAuthority.commitId,
+      'a stale mirror cannot replace the later no-lock authority');
     assert.equal(restarted.MeowPantry.state.items[0].name, '无锁页面的新提交');
+    assert.equal(restarted.MeowPantry.state.logs[0].id, 'mixed-log');
+    assert.equal(restarted.MeowPantry.state.stockHistory[0].id, 'mixed-stock');
     assert.equal((await itemPhotos(restarted, restarted.MeowPantry.state.items[0])).length, 1);
     assert.deepEqual(await readDb(env.db), durable);
     restarted.close();
@@ -74,12 +120,29 @@ async function mixedMode() {
 async function atomicRestoreAndSnapshots() {
   const env = await setup();
   env.local.delete(keys.local);
+  const bootstrap = await boot(env, true);
+  await waitForWritable(bootstrap);
+  assert.equal((await save(bootstrap.MeowPantry.Storage)).ok, true,
+    'establish the legacy commit marker before protocol 2 startup migration');
+  bootstrap.close();
   const a = await boot(env, true);
-  const b = await boot(env, true);
   const first = a.MeowPantry.Storage;
+  await waitForProtocol2(a);
+  await waitForWritable(a);
+  const b = await boot(env, true);
   const second = b.MeowPantry.Storage;
+  await Promise.all([waitForProtocol2(a), waitForProtocol2(b)]);
+  await Promise.all([waitForWritable(a), waitForWritable(b)]);
   const shown = second.captureConfirmation();
-  assert.equal(await snapshot(first), true);
+  const firstSnapshot = await snapshot(first);
+  assert.equal(firstSnapshot, true, JSON.stringify({
+    health: a.MeowPantry.state.storageHealth,
+    warning: a.document.getElementById('storageWriteWarning').textContent,
+    saveState: first.getSaveState(),
+    writable: first.canMutate(),
+    verified: Boolean(first.getVerifiedAuthority()),
+    secondWritable: second.canMutate()
+  }));
   const next = await readDb(env.db);
   assert.equal(await snapshot(second), false, 'a stale page cannot independently advance the recovery point');
   assert.equal(await new Promise(resolve => second.restorePreRestoreSnapshot(resolve, shown)), false);
@@ -94,7 +157,7 @@ async function atomicRestoreAndSnapshots() {
   try {
     IDBObjectStore.prototype.put = function (value, key) {
       if (key === keys.snapshot) snapshotQueued = true;
-      if (key === keys.logs) throw new Error('injected main write error');
+      if (key === keys.commit) throw new Error('injected protocol 2 commit marker write error');
       return put.call(this, value, key);
     };
     assert.equal(await new Promise(resolve => first.applyBackupData(receipt, false, resolve)), false);
@@ -107,12 +170,13 @@ async function atomicRestoreAndSnapshots() {
   a.MeowPantry.state.items[0].name = '新提交';
   assert.equal((await save(first)).ok, true);
   b.dispatchEvent(new b.Event('pageshow'));
-  await turn();
-  assert.match(b.document.getElementById('storageWriteWarning').textContent, /其他页面已更新数据/);
+  await waitFor(
+    () => b.MeowPantry.state.items[0].name === '新提交' || b.MeowPantry.state.storageHealth.writeConflict,
+    'protocol 2 authority refresh after pageshow'
+  );
+  assert.equal(b.MeowPantry.state.items[0].name, '新提交',
+    'a protocol 2 page reloads the newly verified authority instead of remaining on stale memory');
   assert.equal(second.isSessionProtected(), false);
-  assert.equal(second.canMutate(), false);
-  assert.equal(await reread(second), true);
-  assert.equal(b.MeowPantry.state.items[0].name, '新提交');
   assert.equal(second.canMutate(), true);
   a.close();
   b.close();
@@ -157,12 +221,18 @@ async function recoveryRetryAndDownloadHandoff() {
   const mirrors = [...env.local];
   const locks = window.navigator.locks;
   let holding = false;
+  let downloadReturned = false;
+  let handoffFinished = false;
   Object.defineProperty(window.navigator, 'locks', { configurable: true, value: {
     request(name, options, run) {
+      const isHandoff = downloadReturned;
       return locks.request(name, options, async lock => {
         holding = true;
         try { return await run(lock); }
-        finally { holding = false; }
+        finally {
+          holding = false;
+          if (isHandoff) handoffFinished = true;
+        }
       });
     }
   }});
@@ -170,10 +240,16 @@ async function recoveryRetryAndDownloadHandoff() {
     assert.equal(holding, false, 'download handoff is outside the writer lock');
     assert.equal(parse(body).items[0].id, state.items[0].id);
     state.settings.profileName = '导出期间修改的设置';
+    downloadReturned = true;
     return true;
   };
-  assert.equal(await new Promise(resolve => storage.exportJsonBackup(resolve)), true);
-  await turn();
+  const [exported, exportToken] = await new Promise(resolve => storage.exportJsonBackup(
+    (ok, token) => resolve([ok, token])));
+  assert.equal(exported, true);
+  assert.ok(exportToken);
+  assert.equal(await new Promise(resolve => storage.confirmBackupExport(exportToken, resolve)), false,
+    'a changed draft must reject the explicit backup metadata handoff');
+  await waitFor(() => handoffFinished, 'export metadata handoff to finish');
   assert.deepEqual(await readDb(env.db), durable, 'a stale handoff cannot update backup metadata');
   assert.deepEqual([...env.local], mirrors);
   assert.equal(state.settings.profileName, '导出期间修改的设置');
@@ -187,15 +263,26 @@ async function recoveryRetryAndDownloadHandoff() {
     done(...args);
     resolveSave(args);
   }, options);
+  const add = IDBObjectStore.prototype.add;
   const put = IDBObjectStore.prototype.put;
+  let recoveryPointWritten = false;
   try {
+    IDBObjectStore.prototype.add = function (value, key) {
+      if (recoveryPointWritten && typeof key === 'string' && key.startsWith('mp2/')) {
+        throw new Error('injected clear main write failure');
+      }
+      return add.call(this, value, key);
+    };
     IDBObjectStore.prototype.put = function (value, key) {
-      if (key === keys.logs) throw new Error('injected clear main write failure');
+      if (key === keys.snapshot) recoveryPointWritten = true;
       return put.call(this, value, key);
     };
     el('confirmOkBtn').click();
     assert.equal((await finished)[0], false);
-  } finally { IDBObjectStore.prototype.put = put; }
+  } finally {
+    IDBObjectStore.prototype.add = add;
+    IDBObjectStore.prototype.put = put;
+  }
   const afterClear = await readDb(env.db);
   assert.deepEqual(afterClear.slice(0, 4), durable.slice(0, 4));
   assert.equal(parse(afterClear[4]).items[0].id, parse(durable[0])[0].id,

@@ -34,7 +34,6 @@
     var target = preferred && !preferred.disabled ? preferred : focusable[0];
     if (target) global.setTimeout(function () { target.focus(); }, 0);
   };
-
   UI.hideModal = function (modalId) {
     var modal = document.getElementById(modalId);
     if (!modal) return;
@@ -60,10 +59,11 @@
           pantryDetailBackdrop: UI.closePantryDetail,
           confirmModalBackdrop: UI.closeConfirm,
           flavorOpenModalBackdrop: UI.closeFlavorOpenModal,
-          itemModalBackdrop: UI.closeItemModal,
-          feedModalBackdrop: UI.closeFeedModal,
+          itemModalBackdrop: UI.requestCloseItemModal,
+          feedModalBackdrop: UI.requestCloseFeedModal,
           historyModalBackdrop: UI.closeStockHistoryModal,
-          photoPreviewBackdrop: UI.closeLightbox
+          photoPreviewBackdrop: UI.closeLightbox,
+          medicalPhotoBackdrop: MP.CatProfileUI && MP.CatProfileUI.closeMedicalPhoto
         };
         if (closers[modal.id]) closers[modal.id]();
         return;
@@ -96,6 +96,134 @@
     input.value = '';
   };
 
+  /* ===== 滚动与固定（DESIGN-SYSTEM.md §22）：整页表单 / 弹窗共用，不要每页单独写 ===== */
+  var KEYBOARD_FIELD = 'input:not([type]), input[type="text"], input[type="search"], input[type="number"], input[type="tel"], input[type="email"], input[type="url"], input[type="password"], textarea';
+
+  /* 悬浮返回按钮：吊牌卡完全离开视口后（IntersectionObserver）淡入，回到视口内淡出；不显示标题。opts: button, tag, root(滚动容器，缺省为视口), onBack */
+  UI.mountFormFloatBack = function (opts) {
+    var button = opts.button, tag = opts.tag;
+    if (!button || !tag || !global.IntersectionObserver) return null;
+    function show(visible) {
+      button.classList.toggle('is-visible', visible);
+      button.tabIndex = visible ? 0 : -1;
+      button.setAttribute('aria-hidden', String(!visible));
+    }
+    var observer = new global.IntersectionObserver(function (entries) {
+      var entry = entries[entries.length - 1];
+      var top = entry.rootBounds ? entry.rootBounds.top : 0;
+      show(!entry.isIntersecting && entry.boundingClientRect.bottom <= top + 1);
+    }, { root: opts.root || null, threshold: 0 });
+    observer.observe(tag);
+    button.addEventListener('click', function () { if (opts.onBack) opts.onBack(); });
+    return observer;
+  };
+
+  /* ===== 页面路由：整页表单是独立视图。进入时记住上一页滚动位置并 pushState，上一页整体隐藏；
+     系统返回 / 左滑触发 onBack（有未保存内容先确认），「‹ 返回」走同一套逻辑；回到上一页时恢复滚动位置 ===== */
+  var pageEntry = null;
+  var ignorePopUntil = 0;
+  function finishPage(entry, alreadyPopped) {
+    if (pageEntry !== entry) return;
+    pageEntry = null;
+    document.body.classList.remove('form-page-open');
+    delete document.body.dataset.pageRoute;
+    if (!alreadyPopped && global.history && global.history.back) {
+      ignorePopUntil = Date.now() + 600;
+      global.history.back();
+    }
+    var restore = function () { global.scrollTo(0, entry.scrollY); };
+    if (global.requestAnimationFrame) global.requestAnimationFrame(restore); else restore();
+  }
+  UI.enterPage = function (id, onBack) {
+    if (pageEntry) {
+      pageEntry.id = id;
+      pageEntry.onBack = onBack;
+      if (pageEntry.popped) { pageEntry.popped = false; global.history.pushState({ mpPage: id }, ''); }
+      return;
+    }
+    pageEntry = { id: id, onBack: onBack, scrollY: global.scrollY || 0, popped: false };
+    global.history.pushState({ mpPage: id }, '');
+    document.body.classList.add('form-page-open');
+    document.body.dataset.pageRoute = id;
+    global.scrollTo(0, 0);
+  };
+  UI.leavePage = function () {
+    if (pageEntry) finishPage(pageEntry, pageEntry.popped);
+  };
+  UI.initPageRoutes = function () {
+    global.addEventListener('popstate', function () {
+      if (Date.now() < ignorePopUntil) { ignorePopUntil = 0; return; }
+      var entry = pageEntry;
+      if (!entry) return;
+      entry.popped = true;
+      entry.onBack({
+        stay: function () {
+          if (pageEntry !== entry) return;
+          entry.popped = false;
+          global.history.pushState({ mpPage: entry.id }, '');
+        }
+      });
+    });
+  };
+
+  /* 弹窗：内容滚动后标题行下方出现 1px 分隔线 */
+  UI.bindScrollDivider = function (scroller, header) {
+    if (!scroller || !header) return;
+    header.classList.add('has-scroll-divider');
+    var sync = function () { header.classList.toggle('is-scrolled', scroller.scrollTop > 2); };
+    scroller.addEventListener('scroll', sync, { passive: true });
+    sync();
+  };
+
+  /* 键盘：文本框聚焦时（触屏设备）隐藏页面底栏，收起后恢复；弹出后把当前输入框滚到可见位置 */
+  UI.bindFormKeyboard = function () {
+    var coarse = Boolean(global.matchMedia && global.matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in global;
+    var timer = 0;
+    document.addEventListener('focusin', function (ev) {
+      var field = ev.target;
+      if (!field.matches || !field.matches(KEYBOARD_FIELD)) return;
+      clearTimeout(timer);
+      if (coarse && field.closest('#itemModalBackdrop, #viewProfile')) document.body.classList.add('has-keyboard');
+      if (field.closest('#itemModalBackdrop, #viewProfile, #feedModalBackdrop, .weight-sheet')) {
+        setTimeout(function () {
+          if (document.activeElement === field && field.scrollIntoView) field.scrollIntoView({ block: 'center' });
+        }, 300);
+      }
+    });
+    document.addEventListener('focusout', function () {
+      timer = setTimeout(function () {
+        var active = document.activeElement;
+        if (!(active && active.matches && active.matches(KEYBOARD_FIELD))) document.body.classList.remove('has-keyboard');
+      }, 100);
+    });
+    var viewport = global.visualViewport;
+    if (viewport) {
+      viewport.addEventListener('resize', function () {
+        if (viewport.height > global.innerHeight * 0.85) document.body.classList.remove('has-keyboard');
+        else if (coarse && document.activeElement && document.activeElement.matches && document.activeElement.matches(KEYBOARD_FIELD) &&
+          document.activeElement.closest('#itemModalBackdrop, #viewProfile')) document.body.classList.add('has-keyboard');
+      });
+    }
+  };
+
+  /* 底部弹窗下滑关闭：在抓手 / 标题区按下后向下拖过 90px（且竖向为主）就触发 onClose */
+  UI.bindSheetSwipeClose = function (sheet, onClose) {
+    if (!sheet) return;
+    var startX = 0, startY = 0, tracking = false;
+    sheet.addEventListener('touchstart', function (ev) {
+      var zone = ev.target.closest('.sheet-swipe-zone');
+      tracking = Boolean(zone) && !ev.target.closest('button, a, input, select, textarea, summary') && sheet.scrollTop <= 0;
+      if (tracking) { startX = ev.touches[0].clientX; startY = ev.touches[0].clientY; }
+    }, { passive: true });
+    sheet.addEventListener('touchend', function (ev) {
+      if (!tracking) return;
+      tracking = false;
+      var touch = ev.changedTouches[0];
+      var dy = touch.clientY - startY, dx = touch.clientX - startX;
+      if (dy > 90 && dy > Math.abs(dx) * 1.5) onClose();
+    }, { passive: true });
+  };
+
   UI.openConfirm = function (title, message, okLabel, onConfirm, extraOpt) {
     var deleteLog = extraOpt && extraOpt.deleteLog;
     document.getElementById('confirmModalBackdrop').classList.toggle('confirm-delete-log', Boolean(deleteLog));
@@ -107,10 +235,49 @@
       document.getElementById('deleteLogAmount').textContent = deleteLog.amount;
       document.getElementById('deleteLogRestoreAmount').textContent = deleteLog.restore;
     }
+    var backupConfirm = Boolean(extraOpt && extraOpt.backupConfirm);
+    var confirmBackdrop = document.getElementById('confirmModalBackdrop');
+    var confirmIcon = confirmBackdrop.querySelector('.delete-log-icon');
+    if (confirmIcon && !confirmIcon.dataset.defaultIcon) confirmIcon.dataset.defaultIcon = confirmIcon.innerHTML;
+    confirmBackdrop.classList.toggle('confirm-backup', backupConfirm);
+    if (confirmIcon) confirmIcon.innerHTML = backupConfirm
+      ? '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg>'
+      : confirmIcon.dataset.defaultIcon;
+    confirmBackdrop.classList.toggle('confirm-unsaved', Boolean(extraOpt && extraOpt.unsaved));
+    var discardOpt = extraOpt && extraOpt.discard;
+    confirmBackdrop.classList.toggle('confirm-discard', Boolean(discardOpt));
+    var subtitle = confirmBackdrop.querySelector('.delete-log-subtitle');
+    if (subtitle && !subtitle.dataset.defaultText) subtitle.dataset.defaultText = subtitle.textContent;
+    if (subtitle) subtitle.textContent = discardOpt ? '丢掉后库存会减少，这一步不能撤回' : subtitle.dataset.defaultText;
+    if (confirmIcon && discardOpt) confirmIcon.innerHTML = UI.catFace ? UI.catFace('used', 'sad') : confirmIcon.dataset.defaultIcon;
+    if (discardOpt && discardOpt.card) {
+      var card = discardOpt.card;
+      document.getElementById('deleteLogCategoryIcon').innerHTML = MP.Utils.getCategoryIcon(card.category);
+      document.getElementById('deleteLogName').textContent = card.name;
+      document.getElementById('deleteLogMeta').innerHTML = (card.pills || []).map(function (pill) {
+        return '<span class="pill pill--m pill--' + pill.tone + '">' + MP.Utils.escapeHtml(pill.text) + '</span>';
+      }).join('');
+      document.getElementById('deleteLogAmount').innerHTML = '<span class="pill pill--m pill--danger">已过期</span>';
+    }
+    var footnote = document.getElementById('confirmFootnote');
+    footnote.textContent = backupConfirm ? (extraOpt.footnote || '') : '';
+    footnote.classList.toggle('hidden-view', !footnote.textContent);
     document.getElementById('confirmTitle').textContent = title;
     document.getElementById('confirmMessage').textContent = message;
     document.getElementById('confirmOkBtn').textContent = okLabel || '确定';
+    if (backupConfirm) {
+      document.getElementById('confirmOkBtn').insertAdjacentHTML('afterbegin',
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>');
+    }
+    if (discardOpt) {
+      document.getElementById('confirmOkBtn').insertAdjacentHTML('afterbegin',
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg>');
+    }
+    document.getElementById('confirmDiscardNote').classList.toggle('hidden-view', !discardOpt);
     document.getElementById('confirmOkBtn').disabled = false;
+    var accentConfirm = backupConfirm || Boolean(extraOpt && extraOpt.confirmTone === 'accent');
+    document.getElementById('confirmOkBtn').classList.toggle('ios-btn-primary', accentConfirm);
+    document.getElementById('confirmOkBtn').classList.toggle('ios-btn-danger-solid', !accentConfirm);
     var extraWrap = document.getElementById('confirmExtraOptionWrap');
     var extraChk = document.getElementById('confirmExtraCheckbox');
     var extraLbl = document.getElementById('confirmExtraLabel');
@@ -137,13 +304,15 @@
     var discardInput = document.getElementById('confirmDiscardQuantity');
     discardWrap.classList.toggle('hidden-view', !discard);
     if (discard) {
-      document.getElementById('confirmDiscardQuantityLabel').textContent = '丢弃数量（最多 ' +
-        MP.Utils.formatQuantity(discard.quantity, discard.unit) + '）';
+      document.getElementById('confirmDiscardQuantityLabel').textContent = '丢弃数量';
       discardInput.value = String(discard.quantity);
       discardInput.max = String(discard.quantity);
       discardInput.min = discard.whole ? '1' : '0.01';
       discardInput.step = discard.whole ? '1' : '0.01';
       discardInput.readOnly = Boolean(discard.fixed);
+      document.getElementById('confirmDiscardMax').textContent = '最多 ' + MP.Utils.formatQuantity(discard.quantity, discard.unit);
+      document.getElementById('confirmDiscardUnit').textContent = discard.unit || '';
+      UI.syncDiscardStepper();
     }
     var restoreWrap = document.getElementById('confirmRestoreModeWrap');
     restoreWrap.classList.toggle('hidden-view', !(extraOpt && extraOpt.restoreMode));
@@ -163,6 +332,30 @@
     document.getElementById('confirmCancelBtn').textContent = (extraOpt && extraOpt.alternativeLabel) || '取消';
     UI.showModal('confirmModalBackdrop', (discard || (extraOpt && extraOpt.restoreMode)) ? 'confirmCancelBtn' : 'confirmOkBtn');
   };
+
+  UI.syncDiscardStepper = function () {
+    var input = document.getElementById('confirmDiscardQuantity');
+    var value = Number(input.value);
+    var min = Number(input.min) || 0;
+    var max = Number(input.max);
+    var buttons = document.querySelectorAll('#confirmDiscardQuantityWrap [data-discard-step]');
+    buttons[0].disabled = input.readOnly || !(value > min);
+    buttons[1].disabled = input.readOnly || !(value < max);
+  };
+
+  document.addEventListener('click', function (ev) {
+    var button = ev.target.closest && ev.target.closest('[data-discard-step]');
+    if (!button || button.disabled) return;
+    var input = document.getElementById('confirmDiscardQuantity');
+    var step = Number(input.step) || 1;
+    var next = Number(input.value) + Number(button.dataset.discardStep) * step;
+    next = Math.min(Number(input.max), Math.max(Number(input.min), Math.round(next * 100) / 100));
+    input.value = String(next);
+    UI.syncDiscardStepper();
+  });
+  document.addEventListener('input', function (ev) {
+    if (ev.target && ev.target.id === 'confirmDiscardQuantity') UI.syncDiscardStepper();
+  });
 
   UI.closeConfirm = function () {
     var onCancel = pendingCancelFn;

@@ -14,13 +14,20 @@ const archive = {
   spec: '旧规格', batchCode: '归档批次', notes: '原始备注', images: [photo]
 };
 
+function getAuthority(storage) {
+  const authority = storage.getVerifiedAuthority();
+  assert.equal(authority.status, 'protocol2-ready');
+  return authority;
+}
+
 async function independent() {
-  const env = await setup([active, archive], 3, settings);
+  const env = await setup([active, archive], 6, settings);
   env.local.clear();
   let w = await boot(env, true);
   try {
     const { Storage: storage, Domain: domain, state } = w.MeowPantry;
-    const originalDisk = JSON.parse((await readDb(env.db))[0])[1];
+    const originalDisk = json(getAuthority(storage).data.items[1]);
+    const legacyBaseline = await readDb(env.db);
     const originalMemory = json(state.items[1]);
     const originalMirror = JSON.parse(env.local.get(keys.local)).items[1];
     const item = state.items[0];
@@ -35,7 +42,7 @@ async function independent() {
         deductedUnit: used, deductedFrac: 1, consumeHistoryId: receipt.id
       });
       assert.equal(await save(storage), true);
-      const [items, , logs, history] = (await readDb(env.db)).map(JSON.parse);
+      const {items, logs, stockHistory: history} = getAuthority(storage).data;
       assert.equal(items[0].quantity, expected);
       assert.deepEqual(items.find(row => row.id === archive.id), originalDisk, 'independent archive must survive on disk unchanged');
       assert.deepEqual(json(state.items.find(row => row.id === archive.id)), originalMemory);
@@ -43,6 +50,8 @@ async function independent() {
       assert.equal(logs[0].consumeHistoryId, history[0].id);
       assert.equal(logs[0].deductedUnit, quantity);
       assert.equal(history[0].beforeQty - history[0].afterQty, quantity);
+      assert.deepEqual(await readDb(env.db), legacyBaseline,
+        'protocol 2 writes leave the legacy fixed-key projection untouched');
       return log;
     }
 
@@ -52,23 +61,37 @@ async function independent() {
     assert.equal(domain.revertConsumedFromLog(last), true);
     state.logs = state.logs.filter(log => log.id !== last.id);
     assert.equal(await save(storage), true);
-    let disk = await readDb(env.db);
-    assert.equal(JSON.parse(disk[0])[0].quantity, 1);
-    assert.deepEqual(JSON.parse(disk[0])[1], originalDisk);
-    assert.equal(JSON.parse(disk[3])[0].revertsHistoryId, last.consumeHistoryId);
-    assert.equal(JSON.parse(disk[2]).some(log => log.id === last.id), false);
+    const revertedAuthority = getAuthority(storage).data;
+    assert.equal(revertedAuthority.items[0].quantity, 1);
+    assert.deepEqual(revertedAuthority.items.find(row => row.id === archive.id), originalDisk);
+    assert.equal(revertedAuthority.stockHistory[0].revertsHistoryId, last.consumeHistoryId);
+    assert.equal(revertedAuthority.logs.some(log => log.id === last.id), false);
 
     const beforeMirror = [...env.local];
-    const put = IDBObjectStore.prototype.put;
+    const committedBeforeFailure = getAuthority(storage);
+    const beforeAuthority = json(committedBeforeFailure.data);
+    const add = IDBObjectStore.prototype.add;
     try {
-      IDBObjectStore.prototype.put = function (value, key) {
-        if (key === keys.logs) throw new Error('injected transaction failure');
-        return put.call(this, value, key);
+      IDBObjectStore.prototype.add = function (value, key) {
+        if (typeof key === 'string' && key.startsWith('mp2/')) throw new Error('injected transaction failure');
+        return add.call(this, value, key);
       };
       assert.equal(domain.recordConsumedUnits(item, 1, date), 1);
       assert.equal(await save(storage), false);
-    } finally { IDBObjectStore.prototype.put = put; }
-    assert.deepEqual(await readDb(env.db), disk);
+    } finally { IDBObjectStore.prototype.add = add; }
+    assert.deepEqual(await readDb(env.db), legacyBaseline);
+    const afterFailure = getAuthority(storage);
+    assert.deepEqual({
+      commitId: afterFailure.commitId,
+      rootId: afterFailure.rootId,
+      rootDigest: afterFailure.rootDigest
+    }, {
+      commitId: committedBeforeFailure.commitId,
+      rootId: committedBeforeFailure.rootId,
+      rootDigest: committedBeforeFailure.rootDigest
+    });
+    assert.deepEqual(json(afterFailure.data), beforeAuthority,
+      'a failed protocol 2 write preserves the previous committed business root');
     assert.deepEqual([...env.local], beforeMirror);
     assert.deepEqual(json(state.items.find(row => row.id === archive.id)), originalMemory);
     w.close();
@@ -81,7 +104,7 @@ async function independent() {
       const { photoIds, ...metadata } = originalDisk;
       assert.deepEqual(json(exported), { ...metadata, images: [photo] });
       assert.equal(await save(storage), true);
-      assert.deepEqual(JSON.parse((await readDb(env.db))[0])[1], originalDisk);
+      assert.deepEqual(getAuthority(storage).data.items.find(row => row.id === archive.id), originalDisk);
       w.close();
     }
   } finally { w.close(); env.db.close(); }
@@ -89,7 +112,7 @@ async function independent() {
 
 async function generatedAndMedication() {
   const medication = { ...active, category: 'med', unit: '片' };
-  const env = await setup([medication], 3, settings);
+  const env = await setup([medication], 6, settings);
   env.local.clear();
   const w = await boot(env, true);
   try {
@@ -105,7 +128,7 @@ async function generatedAndMedication() {
     const firstReceipt = state.stockHistory[0].id;
     assert.equal(domain.recordConsumedUnits(item, 2, '2026-01-02', '', null, 'continuous'), 2);
     assert.equal(await save(storage), true);
-    const generatedDisk = JSON.parse((await readDb(env.db))[0])[1];
+    const generatedDisk = getAuthority(storage).data.items.find(row => row.id === 'empty_x');
     assert.equal(generatedDisk.consumedCount, 3);
     assert.equal(generatedDisk.finishedDate, '2026-01-02');
     assert.deepEqual(generatedDisk.medicationUsageEvents.map(event => event.quantity), [1, 2]);
@@ -113,7 +136,7 @@ async function generatedAndMedication() {
     const secondReceipt = state.stockHistory[0].id;
     assert.equal(domain.revertConsumedFromLog({ itemId: 'x', deductedUnit: 2, consumeHistoryId: secondReceipt }), true);
     assert.equal(await save(storage), true);
-    const restored = JSON.parse((await readDb(env.db))[0])[1];
+    const restored = getAuthority(storage).data.items.find(row => row.id === 'empty_x');
     assert.equal(restored.consumedCount, 1);
     assert.deepEqual(restored.medicationUsageEvents.map(event => event.id), [firstReceipt]);
 
@@ -121,13 +144,14 @@ async function generatedAndMedication() {
     branch.brand = 'Independent medical record';
     branch.medicationUsageEvents[0].audit = 'original event';
     assert.equal(await save(storage), true);
-    const independentDisk = JSON.parse((await readDb(env.db))[0])[1];
+    const independentDisk = json(getAuthority(storage).data.items.find(row => row.id === 'empty_x'));
+    const independentMirror = json(JSON.parse(env.local.get(keys.local)).items.find(row => row.id === 'empty_x'));
     domain.updateMedicationUsageMode('x', firstReceipt, 'continuous');
     assert.equal(item.medicationUsageEvents[0].mode, 'continuous');
     assert.equal(domain.recordConsumedUnits(item, 1, '2026-01-03', '', null, 'single'), 1);
     assert.equal(await save(storage), true);
-    assert.deepEqual(JSON.parse((await readDb(env.db))[0])[1], independentDisk);
-    assert.deepEqual(JSON.parse(env.local.get(keys.local)).items[1], independentDisk);
+    assert.deepEqual(json(getAuthority(storage).data.items.find(row => row.id === 'empty_x')), independentDisk);
+    assert.deepEqual(json(JSON.parse(env.local.get(keys.local)).items.find(row => row.id === 'empty_x')), independentMirror);
   } finally { w.close(); env.db.close(); }
 }
 

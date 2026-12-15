@@ -1,26 +1,44 @@
 const CACHE_PREFIX = 'meow-pantry-pwa-';
-const CACHE_NAME = CACHE_PREFIX + 'v420';
+const CACHE_NAME = CACHE_PREFIX + 'v663';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './css/tokens.css?v=420',
-  './css/styles.css?v=420',
-  './js/covers.js?v=420',
-  './js/constants.js?v=420',
-  './js/utils.js?v=420',
-  './js/forecast.js?v=420',
-  './js/domain.js?v=420',
-  './js/storage.js?v=420',
-  './js/stats.js?v=420',
-  './js/modal.js?v=420',
-  './js/ui.js?v=420',
-  './js/ui-pantry.js?v=420',
-  './js/ui-daily.js?v=420',
-  './js/ui-settings.js?v=420',
-  './js/app.js?v=420'
+  './css/tokens.css?v=663',
+  './css/styles.css?v=663',
+  './css/profile.css?v=663',
+  './css/controls.css?v=663',
+  './css/pantry.css?v=663',
+  './css/stock-form.css?v=663',
+  './css/daily.css?v=663',
+  './js/covers.js?v=663',
+  './js/constants.js?v=663',
+  './js/utils.js?v=663',
+  './js/forecast.js?v=663',
+  './js/domain.js?v=663',
+  './js/storage.js?v=663',
+  './js/authority-budget.js?v=663',
+  './js/authority-budget.js',
+  './js/protocol2-authority.mjs',
+  './js/backup-archive.mjs',
+  './js/protocol2-reader.mjs',
+  './js/protocol2-writer.mjs',
+  './js/business-root.mjs',
+  './js/root-canonical.mjs',
+  './js/sha256.mjs',
+  './js/sha256-vendor.mjs',
+  './js/stats.js?v=663',
+  './js/modal.js?v=663',
+  './js/ui.js?v=663',
+  './js/ui-pantry.js?v=663',
+  './js/ui-daily.js?v=663',
+  './js/ui-settings.js?v=663',
+  './js/cat-profile.js?v=663',
+  './js/medical-record.js?v=663',
+  './js/ui-profile.js?v=663',
+  './js/app.js?v=663'
 ];
 
 self.addEventListener('install', (event) => {
@@ -68,7 +86,7 @@ self.addEventListener('fetch', (event) => {
   const isSameOrigin = reqUrl.origin === self.location.origin;
   const isAppCodeOrDoc =
     event.request.mode === 'navigate' ||
-    (isSameOrigin && /\.(html|js|css|json)$/i.test(reqUrl.pathname)) ||
+    (isSameOrigin && /\.(html|m?js|css|json)$/i.test(reqUrl.pathname)) ||
     (isSameOrigin && reqUrl.pathname.endsWith('/'));
 
   // Network-First for all local HTML/JS/CSS/JSON so GitHub Pages updates take effect immediately without version skew;
