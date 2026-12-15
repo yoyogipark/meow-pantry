@@ -6200,8 +6200,8 @@ async function run() {
   assert.equal(el('palTierCardsList').children.length, 2);
   assert.match(el('palTierCardsList').textContent, /草莓鸡/);
   assert.match(el('palTierCardsList').textContent, /蓝莓兔/);
-  assert.match(el('palTierCardsList').textContent, /批号A/);
-  assert.match(el('palTierCardsList').textContent, /批号B/);
+  assert.match(el('palTierCardsList').textContent, /批次 1/);
+  assert.doesNotMatch(el('palTierCardsList').textContent, /批号|购入渠道|到期日期/);
   assert.equal(el('palTierCardsList').querySelectorAll('.palatability-label').length, 2);
   el('palTierTabBar').querySelector('[data-tier-tab="meh"]').click();
   assert.equal(state.statsTierTab, 'all');

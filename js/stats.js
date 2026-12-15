@@ -309,7 +309,7 @@
             spec: Utils.formatItemSpec(item), unit: item.unit || '件',
             inStockQty: flavor ? Number(flavor.quantity) || 0 : Number(item.quantity) || 0,
             eatenQty: Number(item.quantity) > 0 ? Number(item.eatenCount) || 0 : Number(item.consumedCount) || Number(item.lastQuantity) || 0,
-            batchLabel: group.length > 1 ? '批次 ' + (index + 1) + (item.batchCode ? ' · 购入渠道 ' + item.batchCode : item.expDate ? ' · 到期日期 ' + item.expDate : '') : ''
+            batchLabel: group.length > 1 ? '批次 ' + (index + 1) : ''
           });
         });
       });
@@ -847,8 +847,6 @@
     });
     var evaluatedTotal = ratingRecords.length;
     document.getElementById('tierTotalEvaluatedBadge').textContent = '已评 ' + Utils.formatQuantity(evaluatedTotal, '条');
-    document.getElementById('tierEvaluatedBreakdown').textContent = '食品 ' + Utils.formatNumber(groupCounts.food) +
-      ' · 营养品 ' + Utils.formatNumber(groupCounts.supp) + ' · 药品 ' + Utils.formatNumber(groupCounts.med);
 
     Array.prototype.forEach.call(document.querySelectorAll('#palGroupSwitch [data-pal-group]'), function (button) {
       var key = button.getAttribute('data-pal-group');
@@ -948,7 +946,7 @@
               '<div class="pal-record-meta"><span>' + Utils.escapeHtml(prod.brand) + '</span>' + stockText +
                 (prod.batchLabel ? '<span>' + Utils.escapeHtml(prod.batchLabel) + '</span>' : '') + '</div>' +
             '</div>' +
-            (prod.inStockQty <= 1 ? '<button type="button" class="pal-record-restock' + (prod.inStockQty > 0 ? '' : ' is-primary') + '" data-tier-restock="' + Utils.escapeHtml(prod.rep.id) + '">+ 复购</button>' : '') +
+            '<button type="button" class="pal-record-restock' + (prod.inStockQty > 0 ? '' : ' is-primary') + '" data-tier-restock="' + Utils.escapeHtml(prod.rep.id) + '">+ 复购</button>' +
           '</div>';
       }).join('');
     }

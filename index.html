@@ -7,20 +7,20 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="喵喵粮仓">
   <meta name="color-scheme" content="light dark">
-  <meta name="application-version" content="652">
+  <meta name="application-version" content="655">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EE">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1E1B18">
-  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v652</title>
+  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v655</title>
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
-  <link rel="stylesheet" href="./css/tokens.css?v=652">
-  <link rel="stylesheet" href="./css/styles.css?v=652">
-  <link rel="stylesheet" href="./css/profile.css?v=652">
-  <link rel="stylesheet" href="./css/controls.css?v=652">
-  <link rel="stylesheet" href="./css/pantry.css?v=652">
-  <link rel="stylesheet" href="./css/stock-form.css?v=652">
-  <link rel="stylesheet" href="./css/daily.css?v=652">
+  <link rel="stylesheet" href="./css/tokens.css?v=655">
+  <link rel="stylesheet" href="./css/styles.css?v=655">
+  <link rel="stylesheet" href="./css/profile.css?v=655">
+  <link rel="stylesheet" href="./css/controls.css?v=655">
+  <link rel="stylesheet" href="./css/pantry.css?v=655">
+  <link rel="stylesheet" href="./css/stock-form.css?v=655">
+  <link rel="stylesheet" href="./css/daily.css?v=655">
 </head>
 <body>
   <section id="releaseStartupPanel" class="ios-card" hidden role="status" aria-live="polite"
@@ -502,13 +502,9 @@
       <div id="statsSubViewPal" class="hidden-view">
         <section class="stitch-pad pal-tray" aria-labelledby="palArchiveTitle">
           <div class="pal-archive-heading analysis-card-heading">
-            <span class="analysis-card-icon" data-tone="treat" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c1 1.5 2 2 3.5 2s2.5-.5 3.5-2M9 10h.01M15 10h.01"/></svg></span><h2 id="palArchiveTitle" class="stats-panel-title analysis-card-title">适口性与耐受度档案</h2>
-            <details class="pal-evaluated-details">
-              <summary><span id="tierTotalEvaluatedBadge" class="analysis-card-badge">已评 0条</span></summary>
-              <p id="tierEvaluatedBreakdown"></p>
-            </details>
+            <span class="analysis-card-icon" data-tone="treat" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c1 1.5 2 2 3.5 2s2.5-.5 3.5-2M9 10h.01M15 10h.01"/></svg></span><h2 id="palArchiveTitle" class="stats-panel-title analysis-card-title">适口性</h2>
+            <span id="tierTotalEvaluatedBadge" class="analysis-card-badge">已评 0条</span>
           </div>
-          <p class="stats-panel-description pal-archive-description" title="食品适口性 · 营养品接受度 · 药品反应">按批次及口味分别统计评价</p>
 
           <div id="palGroupSwitch" class="pal-group-switch text-tabs" role="group" aria-label="评价类别">
             <button type="button" data-pal-group="food" class="active" aria-pressed="true">食品 <b data-pal-group-count>0</b></button>
@@ -532,6 +528,7 @@
             <span class="analysis-card-icon" data-tone="treat" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="3"/></svg></span><h2 id="palReviewTitle" class="stats-panel-title analysis-card-title">评价一览<span id="palReviewFilter" class="pal-review-filter"></span></h2>
             <span id="palReviewCount" class="analysis-card-badge">0 条</span>
           </div>
+          <p class="stats-panel-description pal-review-description">按批次及口味分别统计评价</p>
 
           <div class="pal-filter-summary">
             <span id="palFilterSummary" role="status"></span>
@@ -1610,22 +1607,22 @@
   </div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=652"></script>
-  <script src="./js/constants.js?v=652"></script>
-  <script src="./js/utils.js?v=652"></script>
-  <script src="./js/forecast.js?v=652"></script>
-  <script src="./js/domain.js?v=652"></script>
-  <script src="./js/authority-budget.js?v=652"></script>
-  <script src="./js/storage.js?v=652"></script>
-  <script src="./js/stats.js?v=652"></script>
-  <script src="./js/modal.js?v=652"></script>
-  <script src="./js/ui.js?v=652"></script>
-  <script src="./js/ui-pantry.js?v=652"></script>
-  <script src="./js/ui-daily.js?v=652"></script>
-  <script src="./js/ui-settings.js?v=652"></script>
-  <script src="./js/cat-profile.js?v=652"></script>
-  <script src="./js/medical-record.js?v=652"></script>
-  <script src="./js/ui-profile.js?v=652"></script>
-  <script src="./js/app.js?v=652"></script>
+  <script src="./js/covers.js?v=655"></script>
+  <script src="./js/constants.js?v=655"></script>
+  <script src="./js/utils.js?v=655"></script>
+  <script src="./js/forecast.js?v=655"></script>
+  <script src="./js/domain.js?v=655"></script>
+  <script src="./js/authority-budget.js?v=655"></script>
+  <script src="./js/storage.js?v=655"></script>
+  <script src="./js/stats.js?v=655"></script>
+  <script src="./js/modal.js?v=655"></script>
+  <script src="./js/ui.js?v=655"></script>
+  <script src="./js/ui-pantry.js?v=655"></script>
+  <script src="./js/ui-daily.js?v=655"></script>
+  <script src="./js/ui-settings.js?v=655"></script>
+  <script src="./js/cat-profile.js?v=655"></script>
+  <script src="./js/medical-record.js?v=655"></script>
+  <script src="./js/ui-profile.js?v=655"></script>
+  <script src="./js/app.js?v=655"></script>
 </body>
 </html>

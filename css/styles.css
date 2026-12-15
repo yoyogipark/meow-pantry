@@ -1733,21 +1733,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 }
 .pal-archive-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .pal-archive-heading .stats-panel-title { min-width: 0; }
-#statsSubViewPal .pal-archive-description {
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  margin: 0 0 10px; font-size: var(--font-body);
-}
-.pal-evaluated-details { position: relative; flex: none; }
-.pal-evaluated-details summary {
-  display: flex; align-items: center; justify-content: flex-end;
-  min-width: 44px; min-height: 44px; list-style: none; cursor: pointer;
-}
-.pal-evaluated-details summary::-webkit-details-marker { display: none; }
-#tierEvaluatedBreakdown {
-  position: absolute; z-index: 2; inset: 100% 0 auto auto; margin: 0; padding: 6px 8px;
-  border: var(--border-default-width) solid var(--border-warm); border-radius: var(--radius-input);
-  background: var(--card-bg); color: var(--text-muted); font-size: var(--font-support); white-space: nowrap;
-}
+.pal-review-description { margin: 0 0 var(--space-8); }
 .pal-tier-distribution { display: flex; gap: 2px; height: 10px; overflow: hidden; border-radius: var(--radius-pill); margin: 0 0 7px; }
 .pal-tier-distribution span { flex-basis: 0; border-radius: inherit; background: var(--pal-tier-color); }
 .pal-tier-grid [data-tier-tab="love"], [data-tier-segment="love"] { --pal-tier-color: var(--color-primary); }
@@ -5216,7 +5202,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewStats .reserve-heading { margin-bottom: 2px; }
 #statsSubViewStock .feeding-timeline:not([open]) > summary { margin-bottom: 0; }
 #statsSubViewStock .feeding-timeline[open] > summary { margin-bottom: 8px; }
-#statsSubViewPal .pal-evaluated-details { margin: -11px 0; }
 @media (prefers-color-scheme: dark) {
   #viewStats .analysis-card-title { color: var(--text-main); }
   #dailyTotals .daily-card-title, #viewSettings h2.settings-card-title { color: var(--text-main); }
@@ -5542,11 +5527,8 @@ html body #viewStats .feeding-tabs.feeding-tabs:has(> #statsSubTabSwitch) { disp
 /* 需要处理不显示时，「接下来先喂」成为第一块，被索引签压住的 14px 要让出来 */
 html body #viewStats #statsSubViewStock > .feeding-attention.hidden-view + .feeding-priority { padding-top: calc(var(--space-14) + var(--index-tab-overlap)); }
 #viewStats .pal-tray .analysis-card-heading { margin-bottom: var(--space-4); }
-#viewStats .pal-tray .pal-archive-description { margin: 0 0 var(--space-8); }
 #viewStats .pal-tray #palGroupSwitch { margin-bottom: var(--space-12); }
 #viewStats .pal-tray .pal-tier-distribution { margin-bottom: var(--space-10); }
-#viewStats .pal-tray .pal-evaluated-details { margin: -2px 0; }
-#viewStats .pal-tray .pal-evaluated-details summary { min-height: 30px; }
 
 /* 适口性：4 张心情便签 */
 #viewStats .pal-tier-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-6); margin: var(--space-8) 0 0; padding-top: var(--space-4); }
