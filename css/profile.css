@@ -4085,12 +4085,12 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 /* ===== Revision: "..." menu with theme thumbnails ===== */
 .profile-menu-scrim { position: fixed; z-index: 18; inset: 0; background: rgba(90, 51, 25, .22); }
 #viewProfile .profile-theme-menu {
-  z-index: 20; width: 244px; max-width: calc(100vw - 24px); padding: 8px 8px 12px; border: 1px solid var(--palette-f1e4d3); border-radius: 20px;
-  background: var(--palette-fffdf8); box-shadow: 0 14px 30px rgba(90, 51, 25, .22); box-sizing: border-box;
+  z-index: 20; width: 244px; max-width: calc(100vw - 24px); padding: 8px 8px 12px; border: 1px solid var(--popover-border); border-radius: var(--popover-radius);
+  background: var(--popover-bg); box-shadow: var(--popover-shadow); box-sizing: border-box;
 }
 #viewProfile .ptm-arrow {
-  position: absolute; top: -7px; right: 16px; width: 12px; height: 12px; border-top: 1px solid var(--palette-f1e4d3); border-left: 1px solid var(--palette-f1e4d3);
-  background: var(--palette-fffdf8); transform: rotate(45deg);
+  position: absolute; top: -7px; right: 16px; width: 12px; height: 12px; border-top: 1px solid var(--popover-border); border-left: 1px solid var(--popover-border);
+  background: var(--popover-bg); transform: rotate(45deg);
 }
 #viewProfile .profile-theme-menu button.ptm-edit {
   position: relative; display: flex; width: 100%; height: 58px; align-items: center; gap: 10px; padding: 0 12px; border: 0;
@@ -4122,8 +4122,6 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   border-radius: 10px; background: var(--color-primary); color: var(--palette-ffffff); font-size: var(--fs-support); font-weight: var(--fw-heavy); box-shadow: 0 2px 4px rgba(120, 60, 20, .3);
 }
 @media (prefers-color-scheme: dark) {
-  #viewProfile .profile-theme-menu { border-color: var(--border-warm); background: var(--card-bg); box-shadow: 0 14px 30px rgba(0, 0, 0, .5); }
-  #viewProfile .ptm-arrow { border-color: var(--border-warm); background: var(--card-bg); }
   #viewProfile .profile-theme-menu button.ptm-edit { background: rgba(240, 154, 107, .16); box-shadow: inset 0 0 0 1.5px rgba(240, 154, 107, .3); color: var(--text-muted); }
   #viewProfile .ptm-edit-icon { background: var(--control-bg); color: var(--palette-f5b48e); }
   #viewProfile .ptm-edit-text strong { color: var(--text-main); }
@@ -5535,7 +5533,7 @@ html body #viewProfile .form-hang-tag.form-hang-tag.form-hang-tag::after { left:
 #viewProfile .form-page-bar { padding: var(--space-8) var(--space-16) 0; }
 /* 卡片标题 = 28px 方形图标（--card-icon-bg 底，圆角 9）+ 标题文字，所有卡片同一个底色 */
 #viewProfile .fm-gic, #viewProfile .profile-editor-basic-card .fm-gic, #viewProfile .profile-editor-more-card .fm-gic, #viewProfile .profile-editor-insurance-card .fm-gic {
-  width: 28px; height: 28px; border-radius: 9px; background: var(--card-icon-bg); box-shadow: none;
+  width: var(--icon-tile-size); height: var(--icon-tile-size); border-radius: var(--icon-tile-radius); background: var(--card-icon-bg); box-shadow: none;
 }
 #viewProfile .fm-gic svg { width: 16px; height: 16px; }
 /* 底栏只放 1 个全宽主按钮 */

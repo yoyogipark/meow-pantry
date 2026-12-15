@@ -50,6 +50,12 @@
       '" aria-hidden="true"><use href="#' + Utils.escapeHtml(id) + '"></use></svg>';
   };
 
+  // Rounded icon tile (DESIGN-SYSTEM.md §5.2): same block as the 基本资料 card icon, 20px icon.
+  // tone: accent (theme orange), neutral (brown), danger (red).
+  Utils.iconTile = function (name, tone) {
+    return '<span class="icon-tile icon-tile--' + (tone || 'neutral') + '" aria-hidden="true">' + Utils.uiIcon(name, 20) + '</span>';
+  };
+
   Utils.nursingProjectIcon = function (project) {
     return '<svg class="nursing-project-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#' +
       Utils.escapeHtml(MP.getNursingProjectIcon(project)) + '"></use></svg>';

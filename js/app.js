@@ -3449,6 +3449,52 @@
     document.getElementById('openBackupRestoreBtn').addEventListener('click', function () {
       document.getElementById('importJsonInput').click();
     });
+    // ZIP import progress sheet: 'read' covers validation + staging, 'apply' covers photo checks + the commit.
+    var restoreProgress = { kind: '', percent: 0, frame: 0, latest: null };
+    function formatMegabytes(bytes) { return (bytes / 1048576).toFixed(1); }
+    function renderRestoreProgress() {
+      restoreProgress.frame = 0;
+      var p = restoreProgress.latest;
+      if (!p) return;
+      var ratio = p.total > 0 ? Math.min(1, p.done / p.total) : 0;
+      var percent = restoreProgress.kind === 'read'
+        ? (p.phase === 'read' ? ratio * 85 : 85 + ratio * 15)
+        : (p.phase === 'photos' ? ratio * 85 : 92);
+      var step = p.phase === 'read' ? '正在校验文件 ' + formatMegabytes(p.done) + ' / ' + formatMegabytes(p.total) + ' MB'
+        : p.phase === 'stage' ? '正在暂存照片与附件…'
+        : p.phase === 'photos' ? '正在检查照片 ' + p.done + ' / ' + p.total
+        : '正在写入数据…';
+      restoreProgress.percent = Math.max(restoreProgress.percent, Math.round(percent));
+      document.getElementById('restoreProgressBar').style.width = restoreProgress.percent + '%';
+      document.getElementById('restoreProgressTrack').setAttribute('aria-valuenow', String(restoreProgress.percent));
+      document.getElementById('restoreProgressPercent').textContent = restoreProgress.percent + '%';
+      document.getElementById('restoreProgressStep').textContent = step;
+    }
+    function showRestoreProgress(kind) {
+      restoreProgress.kind = kind;
+      restoreProgress.percent = 0;
+      restoreProgress.latest = null;
+      document.getElementById('restoreProgressTitle').textContent = kind === 'read' ? '正在读取备份' : '正在恢复数据';
+      document.getElementById('restoreProgressStep').textContent = '准备中…';
+      document.getElementById('restoreProgressBar').style.width = '0%';
+      document.getElementById('restoreProgressTrack').setAttribute('aria-valuenow', '0');
+      document.getElementById('restoreProgressPercent').textContent = '0%';
+      Storage.setRestoreProgressListener(function (progress) {
+        restoreProgress.latest = progress;
+        if (!restoreProgress.frame) restoreProgress.frame = global.requestAnimationFrame(renderRestoreProgress);
+      });
+      UI.showModal('restoreProgressBackdrop');
+    }
+    function hideRestoreProgress() {
+      Storage.setRestoreProgressListener(null);
+      if (restoreProgress.frame) global.cancelAnimationFrame(restoreProgress.frame);
+      restoreProgress.frame = 0;
+      restoreProgress.kind = '';
+      UI.hideModal('restoreProgressBackdrop');
+    }
+    UI.showRestoreProgress = showRestoreProgress;
+    UI.hideRestoreProgress = hideRestoreProgress;
+
     function showBackupRestoreConfirmation(check, filename) {
       if (!check.ok || (!check.canRestore && !check.canMerge)) {
         UI.showToast(check.error || '备份文件校验未通过');
@@ -3492,7 +3538,10 @@
         message,
         '确认' + (isLightweight ? '智能合并' : '导入'),
         function (useSmartMerge) {
+          var showsProgress = check.archiveType === 'complete-zip';
+          if (showsProgress) showRestoreProgress('apply');
           Storage.applyBackupData(check, isLightweight ? true : useSmartMerge, function (ok, error) {
+            if (showsProgress) hideRestoreProgress();
             if (!ok) {
               if (error) UI.openConfirm('无法恢复备份', error, '知道了', function () {});
               return;
@@ -3521,11 +3570,14 @@
       var file = ev.target.files && ev.target.files[0];
       if (!file) return;
       if (/\.zip$/i.test(file.name) || file.type === 'application/zip') {
+        showRestoreProgress('read');
         Storage.validateAndParseArchive(file).then(function (check) {
+          hideRestoreProgress();
           if (!Storage.canMutate()) { ev.target.value = ''; return; }
           showBackupRestoreConfirmation(check, file.name);
           ev.target.value = '';
         }).catch(function (error) {
+          hideRestoreProgress();
           UI.showToast('ZIP 备份读取失败：' + (error && error.message || '未知错误'));
           ev.target.value = '';
         });
@@ -3607,7 +3659,13 @@
       }
     }
     [document.getElementById('confirmOpenDateWrap'), document.getElementById('flavorOpenDatePicker')].forEach(function (root) {
-      root.querySelector('[data-open-date-input]').addEventListener('change', function () { syncOpeningPicker(root); });
+      var dateInput = root.querySelector('[data-open-date-input]');
+      dateInput.addEventListener('change', function () { syncOpeningPicker(root); });
+      // The whole field row opens the native picker, not only the date text.
+      root.querySelector('.open-date-field').addEventListener('click', function (ev) {
+        if (ev.target === dateInput || typeof dateInput.showPicker !== 'function') return;
+        try { dateInput.showPicker(); } catch (error) { dateInput.focus(); }
+      });
       root.querySelector('.open-date-presets').addEventListener('click', function (ev) {
         var button = ev.target.closest('[data-open-date-offset]');
         if (!button) return;
@@ -3691,6 +3749,10 @@
     UI.renderNursingProjectChoices();
     document.querySelectorAll('[data-category-icon]').forEach(function (node) {
       node.innerHTML = Utils.getCategoryIcon(node.dataset.categoryIcon, 20);
+    });
+    // Static「开封」icons follow MP.ICON_OPEN.
+    document.querySelectorAll('[data-icon-open] use').forEach(function (node) {
+      node.setAttribute('href', '#ui-' + MP.ICON_OPEN);
     });
     UI.initModalAccessibility();
     if (MP.CatProfileUI) MP.CatProfileUI.bindEvents();

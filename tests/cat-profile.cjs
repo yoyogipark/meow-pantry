@@ -434,8 +434,9 @@ profileName.dispatchEvent(new dom.window.Event('input', {bubbles: true}));
 profileName.value = '';
 profileName.dispatchEvent(new dom.window.Event('input', {bubbles: true}));
 assert.ok(profileForm.querySelector('.profile-photo-paw'));
-assert.equal(profileForm.querySelector('.profile-photo-camera').dataset.action, 'profile-photo-options');
-assert.equal(profileForm.querySelector('.profile-photo-camera').getAttribute('aria-label'), '照片选项');
+assert.equal(profileForm.querySelector('.profile-photo-camera').dataset.action, 'profile-photo-select',
+  'without a photo the camera badge opens the picker directly');
+assert.equal(profileForm.querySelector('.profile-photo-camera').getAttribute('aria-label'), '添加照片');
 assert.equal(profileForm.querySelector('.profile-photo-meta'), null);
 assert.equal(profileForm.querySelector('.profile-photo-remove'), null);
 assert.equal(profileForm.querySelector('.profile-photo-help'), null,
@@ -507,17 +508,9 @@ const photoInputForPicker = profileForm.querySelector('#catPhotoInput');
 photoInputForPicker.addEventListener('click', () => { photoPickerClicks++; });
 polaroidButton.click();
 assert.equal(photoPickerClicks, 1, 'the complete Polaroid remains a photo-selection target');
+assert.equal(profileForm.querySelector('.profile-photo-options'), null, 'no add-photo button row below an empty Polaroid');
 profileForm.querySelector('.profile-photo-camera').click();
-const emptyPhotoMenu = profileForm.querySelector('.profile-photo-options');
-assert.equal(emptyPhotoMenu.hidden, false);
-assert.equal(profileForm.querySelector('.profile-photo-camera').getAttribute('aria-expanded'), 'true');
-assert.equal(emptyPhotoMenu.textContent.trim(), '添加照片');
-profileRoot.dispatchEvent(new dom.window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
-assert.equal(emptyPhotoMenu.hidden, true, 'Escape closes the photo action menu');
-profileForm.querySelector('.profile-photo-camera').click();
-emptyPhotoMenu.querySelector('button').click();
-assert.equal(photoPickerClicks, 2, 'the camera action opens the existing native file picker');
-assert.equal(emptyPhotoMenu.hidden, true, 'choosing a photo closes the action menu');
+assert.equal(photoPickerClicks, 2, 'the camera badge opens the existing native file picker');
 assert.ok(profileForm.querySelector('.profile-insurance-editor summary use[href="#ui-lock"]'));
 assert.ok(profileForm.querySelector('.profile-insurance-editor summary use[href="#ui-chevron-right"]'));
 assert.ok(profileRoot.querySelector('.profile-back .profile-line-icon--chevron-left, .profile-back svg'));
@@ -1369,6 +1362,8 @@ uiContext.MeowPantry.CatProfileUI.render();
   assert.equal(savedPhotoMenu.hidden, false);
   assert.deepEqual([...savedPhotoMenu.querySelectorAll('button')].map(button => button.textContent.trim()),
     ['更换照片', '移除照片'], 'existing photos expose replace and remove actions from the camera menu');
+  profileRoot.dispatchEvent(new dom.window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+  assert.equal(savedPhotoMenu.hidden, true, 'Escape closes the photo action menu');
   assert.equal(profileRoot.querySelector('.profile-insurance-editor summary .profile-editor-summary-end small').textContent, '未填写',
     'empty collapsed insurance fields read 未填写');
   assert.equal(stagedPhotoInput.mimeType, 'image/jpeg');

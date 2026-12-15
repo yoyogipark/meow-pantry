@@ -318,7 +318,14 @@
     restoreWrap.classList.toggle('hidden-view', !(extraOpt && extraOpt.restoreMode));
     if (extraOpt && extraOpt.restoreMode) restoreWrap.querySelector('[value="merge"]').checked = true;
     var openDateWrap = document.getElementById('confirmOpenDateWrap');
-    if (extraOpt && extraOpt.openDateItem) {
+    var openDateItem = extraOpt && extraOpt.openDateItem;
+    confirmBackdrop.classList.toggle('confirm-open-date', Boolean(openDateItem));
+    if (openDateItem) {
+      // Header: the same open tile as the card menu's 记开封 + the product being opened (DESIGN-SYSTEM.md §5.1).
+      if (confirmIcon) confirmIcon.innerHTML = MP.Utils.iconTile(MP.ICON_OPEN, 'accent');
+      var openCategory = MP.CATEGORIES[openDateItem.category];
+      if (subtitle) subtitle.textContent = [[openDateItem.name, MP.Utils.formatInventoryItemSpec(openDateItem)].filter(Boolean).join(' '),
+        openCategory && openCategory.label].filter(Boolean).join(' · ');
       openDateWrap.classList.remove('hidden-view');
       UI.prepareOpenDatePicker(openDateWrap, extraOpt.openDateItem, extraOpt.openDate || MP.Utils.getTodayStr());
     } else {

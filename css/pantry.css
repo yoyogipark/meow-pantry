@@ -176,7 +176,9 @@
   overflow: visible;
 }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf.is-primary .progress-bar { position: relative; border-radius: 2px; }
-:is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf.is-primary .progress-bar::after {
+/* 主盒猫爪：保质期盒、开封盒（含混合口味每一条）共用这一只，压在进度末端；灰盒没有 */
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock.is-primary .progress-bar { position: relative; }
+:is(#viewPantry, #pantryDetailBackdrop) :is(.detail-card-shelf, .detail-card-open-stock).is-primary .progress-bar::after {
   content: "";
   position: absolute;
   top: 50%;
@@ -236,7 +238,6 @@
   overflow: visible;
 }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock .progress-bar { border-radius: 2px; background: var(--tier-bar, var(--open-fill)); }
-:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock .detail-card-open-paw { width: 14px; height: 14px; fill: var(--tier-bar, var(--open-paw)); }
 /* Grey single box: bar glued to the bottom edge of the box, no paw */
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock.is-secondary:not(:has(.detail-card-open-flavor)) .detail-card-open-progress { position: static; }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock.is-secondary:not(:has(.detail-card-open-flavor)) .progress-track {
@@ -249,7 +250,6 @@
   background: var(--box-secondary-track);
 }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock.is-secondary:not(:has(.detail-card-open-flavor)) .progress-bar { border-radius: 0; }
-:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock.is-secondary .detail-card-open-paw { display: none; }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock.is-secondary .progress-track { background: var(--box-secondary-track); }
 
 /* ---------- Header, filters, chips, card typography (match the 可爱版 boards) ---------- */
@@ -348,6 +348,8 @@
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-brand { color: var(--color-primary-text); font-size: var(--fs-support); font-weight: var(--fw-heavy); }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-price { color: var(--secondary-text); font-size: var(--fs-body); font-weight: var(--fw-bold); }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-location { color: var(--text-warm); font-size: var(--fs-support); }
+/* 存放位置 / 购入渠道：图标与文字 4px（§15.2 --space-4），详细卡与日用品卡共用 */
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-meta-item svg { margin-inline-end: var(--space-4); vertical-align: -3px; }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons { gap: 8px; }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons > button:not(.btn-feed) {
   position: relative;

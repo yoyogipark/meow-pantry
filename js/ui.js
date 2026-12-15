@@ -2175,11 +2175,12 @@
     var category = MP.state.formCat;
     var subtype = document.getElementById('fieldSubtype').value;
     var rule = MP.ITEM_FORM_RULES[category]?.[subtype] || {};
+    var allowedUnits = rule.units || MP.ITEM_FORM_CATEGORY_UNITS[category] || MP.ITEM_FORM_DEFAULTS.units;
     var field = document.getElementById('fieldUnit');
     var current = field.value;
     var enabled = document.getElementById('fieldPackagingEnabled').checked;
     var outer = document.getElementById('fieldPackOuterUnit').value;
-    var units = (rule.units || MP.ITEM_FORM_DEFAULTS.units).filter(function (unit) {
+    var units = allowedUnits.filter(function (unit) {
       return !enabled || unit !== outer;
     });
     var editing = Boolean(document.getElementById('fieldId').value);
@@ -2194,7 +2195,7 @@
     if (!units.includes(selected)) selected = units[0] || '';
     field.replaceChildren();
     units.forEach(function (unit) {
-      var historical = !((rule.units || MP.ITEM_FORM_DEFAULTS.units).includes(unit)) || (enabled && unit === outer);
+      var historical = !allowedUnits.includes(unit) || (enabled && unit === outer);
       var option = new Option(unit + (historical ? '（历史）' : ''), unit);
       if (historical) option.dataset.historicalUnit = 'true';
       field.add(option);
@@ -3060,7 +3061,9 @@
     input.setAttribute('aria-invalid', String(Boolean(error)));
     root.querySelector('[data-open-date-error]').textContent = error;
     root.querySelectorAll('[data-open-date-offset]').forEach(function (button) {
-      button.classList.toggle('active', date === Utils.shiftDaysFromToday(Number(button.dataset.openDateOffset)));
+      var active = date === Utils.shiftDaysFromToday(Number(button.dataset.openDateOffset));
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
     });
     var production = Utils.normalizeDateStr(item && item.prodDate);
     var earlyProduction = !error && production && date < production;
@@ -3072,9 +3075,10 @@
     if (root.id === 'confirmOpenDateWrap') document.getElementById('confirmOkBtn').disabled = Boolean(error);
     var message = document.getElementById(root.dataset.messageId);
     if (message && date) {
-      var when = date === Utils.getTodayStr() ? '今天（' + Utils.formatCnDateText(date) + '）' : Utils.formatCnDateText(date);
-      message.textContent = '将记为' + when + '开封' + (limit > 0
-        ? '，并按这个日期计算保鲜倒计时。' : '；未设置开封保鲜期，不计算保鲜倒计时。');
+      var when = document.createElement('strong');
+      when.textContent = date === Utils.getTodayStr() ? '今天（' + Utils.formatCnDateText(date) + '）' : Utils.formatCnDateText(date);
+      message.replaceChildren('将记为', when, '开封' + (limit > 0
+        ? '，并按这个日期计算保鲜倒计时。' : '；未设置开封保鲜期，不计算保鲜倒计时。'));
     }
     return { date: date, error: error };
   };

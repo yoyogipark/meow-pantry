@@ -75,6 +75,8 @@
   --font-date-number: 18px;
   --inline-icon-size: 14px;
   --menu-icon-size: 20px;
+  --icon-tile-size: 28px;      /* 圆角方块图标：基本资料卡片标题、卡片 ⋮ 菜单、确认开封面板共用 */
+  --icon-tile-radius: 9px;
   --scroll-fade-width: 24px;
 
   /* Shared app brand bar; intentionally independent from page-level sizing overrides. */
@@ -381,6 +383,16 @@ html:has(#viewSettings:not(.hidden-view)) {
   --status-card-border: rgba(201, 165, 127, .25);
   --status-used-bg: #F4EEE6;
   --status-used-text: #7A6656;
+  /* 共通输入框（米色底 + 浅描边）：录入商品弹窗内另有同值定义，开封日期选择等弹窗外控件用这里 */
+  --field-bg: #FBF6EC;
+  --field-border: #F1E4D3;
+  /* 弹出菜单外框（猫咪档案 ⋯、库存卡片 ⋮ 共用）：近白奶油底、浅描边、圆角 20、暖色阴影 */
+  --popover-bg: #FFFDF8;
+  --popover-border: #F1E4D3;
+  --popover-radius: 20px;
+  --popover-shadow: 0 14px 30px rgba(90, 51, 25, .22);
+  /* 菜单里主要操作行（记开封）的浅桃高亮底 */
+  --menu-primary-row-bg: #FEF1E4;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -393,6 +405,12 @@ html:has(#viewSettings:not(.hidden-view)) {
     --status-card-border: rgba(255, 255, 255, .1);
     --status-used-bg: rgba(255, 255, 255, .08);
     --status-used-text: #D9C7B5;
+    --field-bg: #241F1B;
+    --field-border: #3A302A;
+    --popover-bg: var(--card-bg);
+    --popover-border: var(--border-warm);
+    --popover-shadow: 0 14px 30px rgba(0, 0, 0, .5);
+    --menu-primary-row-bg: rgba(243, 145, 80, .1);
   }
 }
 

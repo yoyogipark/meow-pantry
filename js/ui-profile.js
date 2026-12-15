@@ -1623,16 +1623,16 @@
       '</span><span class="profile-photo-polaroid-caption"' + (!editingCatId ? ' data-profile-name-caption' : '') +
       ' aria-hidden="true">' + (!editingCatId ? esc(source.name || '给它起个名字') : '') + '</span></button>' +
       '<span class="profile-photo-paw" aria-hidden="true">' + lineIcon('paw', 16) + '</span>' +
-      '<button type="button" class="profile-photo-camera" data-action="profile-photo-options" ' +
-      'aria-label="照片选项" aria-expanded="false" aria-controls="profilePhotoOptions">' +
+      // No photo yet: the Polaroid and the camera badge both open the picker, no action row below.
+      (hasPhoto ? '<button type="button" class="profile-photo-camera" data-action="profile-photo-options" ' +
+        'aria-label="照片选项" aria-expanded="false" aria-controls="profilePhotoOptions">'
+        : '<button type="button" class="profile-photo-camera" data-action="profile-photo-select" aria-label="添加照片">') +
       icon('camera', 15) + '</button></div>' +
-      '<div id="profilePhotoOptions" class="profile-photo-options' +
-      (hasPhoto ? ' profile-photo-options--with-remove' : '') +
-      '" role="group" aria-label="照片操作" hidden>' +
-      '<button type="button" data-action="profile-photo-select">' + icon('camera', 16) +
-      '<span>' + (hasPhoto ? '更换照片' : '添加照片') + '</span></button>' +
-      (hasPhoto ? '<button type="button" data-action="profile-photo-remove">' + icon('trash-2', 16) +
-        '<span>移除照片</span></button>' : '') + '</div>' +
+      (hasPhoto ? '<div id="profilePhotoOptions" class="profile-photo-options profile-photo-options--with-remove" ' +
+        'role="group" aria-label="照片操作" hidden>' +
+        '<button type="button" data-action="profile-photo-select">' + icon('camera', 16) + '<span>更换照片</span></button>' +
+        '<button type="button" data-action="profile-photo-remove">' + icon('trash-2', 16) +
+        '<span>移除照片</span></button></div>' : '') +
       '<input id="catPhotoInput" type="file" accept="image/*" class="visually-hidden" ' +
       'tabindex="-1" aria-hidden="true"></div></section>' +
       '<section class="profile-editor-section profile-editor-basic-card compact-card fm-card" aria-labelledby="profileBasicTitle">' +
