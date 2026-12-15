@@ -4904,8 +4904,14 @@ async function run() {
       if (tab === 'settings') assert.ok(backupBannerNode.closest('.hidden-view'));
     }
   };
-  // 前面步骤触发的后台保存可能还没落盘；先等它完成，再直接改内存设置，避免保存完成时误判为未保存修改而进入只读保护。
-  await new Promise(resolve => setTimeout(resolve, 100));
+  // 前面步骤触发的后台保存可能还在进行；等完整提交追上内存版本后，再直接改内存设置。
+  // 否则保存完成时会把改动误判为未保存修改而进入只读保护（慢速 CI 上固定等待不可靠）。
+  for (let i = 0; i < 1000; i++) {
+    const saveState = storage.getSaveState();
+    if (saveState.fullRevision >= saveState.memoryRevision && !saveState.retrying) break;
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  assert.ok(!storage.isSessionProtected(), 'background save settled without protecting the session');
   state.settings.unsavedChangesCount = 0;
   state.settings.lastBackupDate = '';
   state.settings.lastJsonExportAt = '';
