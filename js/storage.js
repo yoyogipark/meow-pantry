@@ -4791,6 +4791,32 @@
     return module.digestHex(bytes, { subtle: global.crypto && global.crypto.subtle || null });
   }
 
+  // backup-archive.mjs reports technical English messages; the user sees a Chinese explanation of the kind of
+  // problem, and the original text stays in the console for diagnosis.
+  function archiveError(error, action) {
+    var detail = String(error && error.message || '');
+    if (global.console && typeof global.console.warn === 'function') {
+      global.console.warn('[Meow Pantry] backup archive ' + action + ' failed', error);
+    }
+    var message;
+    if (error && (error.name === 'NotReadableError' || error.name === 'NotFoundError')) {
+      message = '无法读取所选文件，请重新选择备份文件。';
+    } else if (/size limit|too large|ZIP format limits|Too many|expands beyond/i.test(detail)) {
+      message = '备份文件超出支持的大小或文件数量上限。';
+    } else if (action === 'create') {
+      message = 'ZIP 备份打包失败，请重试。';
+    } else if (/integrity|CRC|size mismatch|size-mismatched/i.test(detail)) {
+      message = '备份文件内容校验失败，文件可能已损坏或没有下载完整。';
+    } else if (/manifest|format or file list|declared file|undeclared|state file is missing/i.test(detail)) {
+      message = '备份清单缺失或与文件内容不一致，可能不是本应用生成的完整备份。';
+    } else {
+      message = '这不是本应用生成的 ZIP 备份，或文件已损坏、没有下载完整。';
+    }
+    var translated = new Error(message);
+    translated.cause = error;
+    return translated;
+  }
+
   // The ZIP reader is a separate module; without a service worker (LAN http preview) Safari may serve a stale
   // cached copy next to a newer storage.js. An old reader stores photo slices that iOS Safari persists as the whole
   // ZIP, so never restore with one: refresh the cached file and refuse until the page is reloaded.
@@ -5171,9 +5197,12 @@
       await beginRestoreJob(jobId);
       jobCreated = true;
       var archiveModule = await loadBackupArchiveModule();
-      var archive = await archiveModule.readBackupZip(file, {
-        onProgress: function (progress) { reportRestoreProgress('read', progress.done, progress.total); }
-      });
+      var archive;
+      try {
+        archive = await archiveModule.readBackupZip(file, {
+          onProgress: function (progress) { reportRestoreProgress('read', progress.done, progress.total); }
+        });
+      } catch (error) { throw archiveError(error, 'read'); }
       var stateFile = archive.files.get('data/state.json');
       if (!stateFile || stateFile.mimeType !== 'application/json' || stateFile.size > MAX_BACKUP_STATE_BYTES) {
         throw new Error('备份缺少有效的业务数据文件或其大小超出预算。');
@@ -5202,7 +5231,9 @@
         throw new Error('ZIP 数据、头像文件或清单身份不一致。');
       }
 
+      if (!Array.isArray(archiveState.items)) throw new Error('ZIP 业务数据缺少商品列表。');
       var itemIds = new Set(archiveState.items.map(function (item) { return item && item.id; }).filter(Boolean));
+      var manifestByPath = new Map(archive.manifest.files.map(function (record) { return [record.path, record]; }));
       var photoPaths = new Set();
       var photoSlots = new Set();
       var photosByItem = new Map();
@@ -5213,7 +5244,7 @@
             photoSlots.has(reference.itemId + '\u0000' + reference.index)) {
           throw new Error('ZIP 中存在无效或重复的照片位置引用。');
         }
-        var entry = archive.manifest.files.find(function (record) { return record.path === reference.path; });
+        var entry = manifestByPath.get(reference.path);
         if (!entry || entry.role !== 'photo' || !/^image\//i.test(entry.mimeType)) {
           throw new Error('ZIP 照片引用与可信清单不一致。');
         }
@@ -6036,7 +6067,16 @@
         }
         var settings = { settings: Object.assign({}, st.settings) };
         Storage.applyLoadedSettings(working.settings, settings);
-        settings.settings.lastBackupDate = Utils.getTodayStr();
+        // The restored data is exactly what the file captured, so "last backup" is the file's export time.
+        // The file's own backup fields describe the backup before it, and the local ones describe replaced data.
+        // lastJsonExportAt is cleared rather than set: an undo does not reload it, so a value written here would
+        // outlive the undo, while lastCompleteBackupAt is restored with the snapshot.
+        var exportedAt = rawBackup && !Array.isArray(rawBackup) && typeof rawBackup.exportedAt === 'string' &&
+          Number.isFinite(Date.parse(rawBackup.exportedAt)) ? new Date(rawBackup.exportedAt) : null;
+        settings.settings.lastCompleteBackupAt = exportedAt ? exportedAt.toISOString() : '';
+        settings.settings.lastJsonExportAt = '';
+        settings.settings.lastBackupDate = exportedAt
+          ? Utils.getNowDateTimeStr(exportedAt).slice(0, 10) : Utils.getTodayStr();
         settings.settings.unsavedChangesCount = 0;
         if (working.missingIdCount) {
           var usedIds = new Set();
@@ -6239,10 +6279,12 @@
       role: 'state'
     });
     var archiveModule = await loadBackupArchiveModule();
-    return archiveModule.createBackupZip(payloads, {
-      exportedAt: backup.exportedAt,
-      schemaVersion: backup.schemaVersion
-    });
+    try {
+      return await archiveModule.createBackupZip(payloads, {
+        exportedAt: backup.exportedAt,
+        schemaVersion: backup.schemaVersion
+      });
+    } catch (error) { throw archiveError(error, 'create'); }
   }
 
   function buildLightweightBackupObject(date, sourceBackup) {
@@ -6589,7 +6631,8 @@
       return Boolean(clickEvent && !clickEvent.defaultPrevented);
     } finally {
       a.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
+      // Large ZIP files can take a while to start saving (notably on iOS), so keep the URL alive for a minute.
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
     }
   };
 

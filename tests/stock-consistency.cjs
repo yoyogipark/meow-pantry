@@ -4950,6 +4950,7 @@ async function run() {
   state.settings.unsavedChangesCount = 0;
   state.settings.lastBackupDate = '';
   state.settings.lastJsonExportAt = '';
+  state.settings.lastCompleteBackupAt = '';
   ui.renderSettingsView();
   assert.equal(w.document.querySelector('#viewSettings .page-title').textContent, '设置');
   assert.equal(el('settingsZipBackupBtn').classList.contains('ios-btn-primary'), true);
@@ -5088,6 +5089,16 @@ async function run() {
       !/ MB$/.test(el('backupFileEstimate').textContent)) await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(el('backupFileEstimate').textContent, '备份文件约 2.4 MB');
   assert.deepEqual(largePhotoReads, ['fixture-large-photo:2097152']);
+  state.items = state.items.map(item => ({...item, photoIds: []}));
+  state.cats = [];
+  state.medicalRecords = [];
+  state.settings.profileAvatar = 'data:image/jpeg;base64,' + Buffer.alloc(768 * 1024).toString('base64');
+  ui.renderSettingsView();
+  const avatarEstimateDeadline = Date.now() + 5000;
+  while (Date.now() < avatarEstimateDeadline &&
+      !/ KB$/.test(el('backupFileEstimate').textContent)) await new Promise(resolve => setTimeout(resolve, 0));
+  const avatarKb = Number(el('backupFileEstimate').textContent.match(/(\d+) KB$/)[1]);
+  assert.ok(avatarKb >= 768 && avatarKb < 900, 'the profile avatar is counted once in the backup estimate');
   state.items = state.items.map(item => ({...item, photoIds: ['missing-photo:64']}));
   storage.readPhoto = async () => { throw new Error('fixture photo unavailable'); };
   ui.renderSettingsView();

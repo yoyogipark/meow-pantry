@@ -165,6 +165,8 @@ async function run() {
       download.blob.slice(0, download.blob.size - 1));
     assert.equal(rejectedArchive.ok, false);
     assert.match(rejectedArchive.error, /ZIP 备份校验失败/);
+    assert.match(rejectedArchive.error, /没有下载完整/);
+    assert.doesNotMatch(rejectedArchive.error, /[A-Za-z]{4,}/, 'archive reader messages are shown in Chinese');
     assert.equal(storage.getVerifiedAuthority().commitId, beforeInvalidCommit);
     assert.equal((await storage.getPreparedRestoreJobs()).length, 0,
       'invalid archives do not leave an owned restore task behind');
@@ -218,6 +220,14 @@ async function run() {
       storage.applyBackupData(validated, false, done, storage.captureConfirmation()));
     assert.equal(restored, true, restoreError);
     assert.equal(storage.getVerifiedAuthority().status, 'protocol2-ready');
+    const restoredSettings = window.MeowPantry.state.settings;
+    assert.equal(restoredSettings.lastCompleteBackupAt, new Date(zipState.exportedAt).toISOString(),
+      'after a restore the last backup is the restored file itself');
+    assert.equal(restoredSettings.lastJsonExportAt, '', 'the replaced data\'s export time is not kept');
+    assert.equal(restoredSettings.lastBackupDate,
+      window.MeowPantry.Utils.getNowDateTimeStr(new Date(zipState.exportedAt)).slice(0, 10));
+    assert.equal(storage.getVerifiedAuthority().operationalSettings.lastCompleteBackupAt,
+      restoredSettings.lastCompleteBackupAt, 'the restored backup time is committed, not only in memory');
     const restoredItem = window.MeowPantry.state.items.find(row => row.id === backupItem.id);
     assert.ok(restoredItem && restoredItem.photoIds.length === 2);
     assert.equal(restoredItem.photoIds[0], restoredItem.photoIds[1],

@@ -120,8 +120,8 @@
   }
 
   function estimateBackupBytes(input) {
+    // photoSources already ends with the avatar (buildBackupEstimateInput), so it is counted once here.
     var assets = input.photoSources.map(estimatePhotoBytes);
-    if (input.avatarSource) assets.push(estimatePhotoBytes(input.avatarSource));
     input.attachmentIds.forEach(function (id) {
       assets.push(MP.Storage.attachments.read(id).then(function (row) {
         if (!row || !row.blob || !Number.isSafeInteger(row.blob.size) || row.blob.size < 0) {
