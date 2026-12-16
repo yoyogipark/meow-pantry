@@ -3656,15 +3656,53 @@
       );
     });
 
+    // Busy state for the clear-all row (DESIGN-SYSTEM.md §3.3): spinner, 「清空中…」, no second click.
+    function setClearAllBusy(busy) {
+      var button = document.getElementById('clearAllDataBtn');
+      var title = button.querySelector('.settings-danger-copy strong');
+      var hint = button.querySelector('.settings-danger-copy small');
+      var chevron = button.querySelector('.settings-danger-chevron');
+      var spinner = button.querySelector('.ios-btn-spinner');
+      if (busy) {
+        button.dataset.idleTitle = title.textContent;
+        button.dataset.idleHint = hint.textContent;
+        title.textContent = '清空中…';
+        hint.textContent = '正在保存恢复快照并清空，请勿关闭页面';
+        if (!spinner) {
+          spinner = document.createElement('span');
+          spinner.className = 'ios-btn-spinner';
+          spinner.setAttribute('aria-hidden', 'true');
+          chevron.after(spinner);
+        }
+        chevron.classList.add('hidden-view');
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+      } else {
+        if (button.dataset.idleTitle) title.textContent = button.dataset.idleTitle;
+        if (button.dataset.idleHint) hint.textContent = button.dataset.idleHint;
+        if (spinner) spinner.remove();
+        chevron.classList.remove('hidden-view');
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+      }
+    }
+
     document.getElementById('clearAllDataBtn').addEventListener('click', function () {
       var confirmation = Storage.captureConfirmation();
-      UI.openConfirm('清空全部本地数据？', '此操作仅在你确认后清空库存、每日记录、流水，以及猫咪档案、体重和就医记录（清空前会自动保留一份本地恢复快照，也建议先导出完整备份）。', '确认清空', function () {
+      UI.openConfirm('清空全部本地数据？',
+        '将清空库存、每日记录、流水，以及猫咪档案、体重和就医记录；提醒天数、币种、每日喂食量等偏好设置会保留。' +
+        '清空前会自动保留一份本地恢复快照，可在设置页撤销；也建议先导出完整备份。', '确认清空', function () {
         if (!Storage.confirmationStillCurrent(confirmation)) {
           UI.showToast('数据已变化，请重新确认清空。');
           return;
         }
-        Storage.savePreRestoreSnapshot(function (ok, snapshot) {
-          if (!ok || !Storage.canMutate()) return;
+        setClearAllBusy(true);
+        Storage.savePreRestoreSnapshot(function (ok, snapshot, error) {
+          if (!ok || !Storage.canMutate()) {
+            setClearAllBusy(false);
+            UI.showToast(error || '恢复快照未能保存，已取消清空。');
+            return;
+          }
           st.items = [];
           st.logs = [];
           st.stockHistory = [];
@@ -3672,8 +3710,20 @@
           st.cats = [];
           st.weightRecords = [];
           st.medicalRecords = [];
-          Storage.saveToStorage(false, function (saved) {
-            if (saved) UI.showToast('本地数据已清空（如需找回可在设置页点撤回快照）');
+          // Backup records describe the cleared data, so they go too (the undo snapshot restores them).
+          // Preferences such as warning days, currency and daily feed amounts are kept.
+          st.settings.lastBackupDate = '';
+          st.settings.lastCompleteBackupAt = '';
+          st.settings.lastJsonExportAt = '';
+          st.settings.lastLightweightBackupAt = '';
+          st.settings.unsavedChangesCount = 0;
+          UI.pendingBackupExport = null;
+          // Silent: an empty data set is not a change waiting for a backup; this flow reports its own result.
+          Storage.saveToStorage(true, function (saved) {
+            setClearAllBusy(false);
+            UI.renderAll();
+            // A failed save puts storage into session protection, which shows its own warning and keeps this draft.
+            if (saved) UI.showToast('本地数据已清空（如需找回可在设置页点撤销上次操作）');
           }, { requireComplete: true, recoveryPoint: snapshot });
           UI.renderAll();
         });
