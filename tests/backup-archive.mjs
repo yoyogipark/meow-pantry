@@ -13,6 +13,16 @@ const created = await createBackupZip([
     role: 'attachment', id: 'attach_1', fileName: 'invoice.pdf'}
 ], {exportedAt: '2025-01-02T03:04:05.000Z', schemaVersion: 5});
 
+const packProgress = [];
+await createBackupZip([
+  {path: 'data/state.json', blob: state, mimeType: 'application/json'},
+  {path: 'files/photos/photo_1.bin', blob: photo, mimeType: 'image/png', role: 'photo'}
+], {onProgress: progress => packProgress.push(progress)});
+assert.equal(packProgress[0].done, 0);
+assert.equal(packProgress.at(-1).done, state.size + photo.size, 'packing progress ends at every payload byte');
+assert.ok(packProgress.every((event, index) => event.total === state.size + photo.size &&
+  (index === 0 || event.done >= packProgress[index - 1].done)), 'packing progress never goes backwards');
+
 const imported = await readBackupZip(created.blob);
 for (const [path, file] of imported.files) {
   // Standalone copies typed from the manifest (iOS Safari stores a slice of a picked file as the whole file).

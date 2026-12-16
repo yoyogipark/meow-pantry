@@ -600,7 +600,8 @@
   var nativeBlob = global.Blob && global.Blob.prototype;
   var stagedAttachmentRecords = new Map();
   // Restore progress listener (UI progress sheet). Phases: read (verify and stage each file), then photos (re-check
-  // staged photos and attachments) and commit (apply).
+  // staged photos and attachments) and commit (apply). ZIP export reuses it: export-check (photos decode), then
+  // export-pack (hash and pack every file).
   var restoreProgressListener = null;
   Storage.setRestoreProgressListener = function (listener) {
     restoreProgressListener = typeof listener === 'function' ? listener : null;
@@ -4411,6 +4412,11 @@
 
   var snapshotBaseline;
 
+  // A cheap identity of the current data: it changes whenever a save starts or a commit lands.
+  Storage.dataStamp = function () {
+    return String(committedCommitId) + ':' + String(memoryRevision);
+  };
+
   Storage.captureConfirmation = function () {
     return { commit: committedCommitId, revision: memoryRevision, content: memoryContent(), snapshot: snapshotBaseline };
   };
@@ -6308,8 +6314,15 @@
     // Import decodes every photo and rejects the whole archive on one failure, so never write a ZIP that
     // could not be restored: check the same thing here before the file is offered for download.
     var pendingPhotos = payloads.map(function (payload) { return payload.blob; });
+    var photoCount = pendingPhotos.length;
+    var decodedPhotos = 0;
+    reportRestoreProgress('export-check', 0, photoCount);
     async function decodeWorker() {
-      while (pendingPhotos.length) await decodePhotoBlob(pendingPhotos.shift());
+      while (pendingPhotos.length) {
+        await decodePhotoBlob(pendingPhotos.shift());
+        decodedPhotos += 1;
+        reportRestoreProgress('export-check', decodedPhotos, photoCount);
+      }
     }
     var workers = [];
     for (var worker = 0; worker < Math.min(PHOTO_DECODE_CONCURRENCY, pendingPhotos.length); worker++) {
@@ -6375,7 +6388,8 @@
     try {
       return await archiveModule.createBackupZip(payloads, {
         exportedAt: backup.exportedAt,
-        schemaVersion: backup.schemaVersion
+        schemaVersion: backup.schemaVersion,
+        onProgress: function (progress) { reportRestoreProgress('export-pack', progress.done, progress.total); }
       });
     } catch (error) { throw archiveError(error, 'create'); }
   }
@@ -6732,6 +6746,12 @@
   function backupExportToken(kind, generatedAt, revision, commit, content) {
     return {kind: kind, generatedAt: generatedAt, revision: revision, commit: commit, content: content};
   }
+
+  // Cheap check for the settings view: is this export still about the data as it is now? (confirmBackupExport
+  // re-checks the full content before recording anything.)
+  Storage.backupExportTokenCurrent = function (token) {
+    return Boolean(token && token.revision === memoryRevision && token.commit === committedCommitId);
+  };
 
   Storage.confirmBackupExport = function (token, callback) {
     if (!token || !['complete', 'lightweight'].includes(token.kind) ||

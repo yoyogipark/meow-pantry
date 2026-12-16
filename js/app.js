@@ -3379,27 +3379,43 @@
       UI.renderAll();
     });
 
+    function recordBackupConfirmation(token, name) {
+      Storage.confirmBackupExport(token, function (saved, error) {
+        if (UI.pendingBackupExport && UI.pendingBackupExport.token === token) UI.pendingBackupExport = null;
+        UI.renderSettingsView();
+        if (saved) UI.showToast('已记录你确认保存' + name);
+        else UI.showToast(error || '未能记录备份确认，完整备份提醒仍保留');
+      });
+    }
+
     function confirmBackupExport(handedOff, token, name) {
       if (!handedOff) {
         UI.showToast(typeof token === 'string' && token
           ? token : '未能发起' + name + '导出，请重试');
         return;
       }
+      // A newer export replaces any earlier one that is still waiting for confirmation.
+      UI.pendingBackupExport = null;
+      function later() {
+        // Kept for this page only: the Settings backup card offers to confirm it while the data is unchanged.
+        UI.pendingBackupExport = {token: token, name: name};
+        UI.renderSettingsView();
+      }
       UI.openConfirm(
         '请确认备份文件已保存',
         '应用只能确认文件生成并发起下载，无法获知浏览器是否完成保存。请先在浏览器下载列表中确认；未保存时可选择稍后处理。',
         '已确认保存',
-        function () {
-          Storage.confirmBackupExport(token, function (saved, error) {
-            if (saved) {
-              UI.renderSettingsView();
-              UI.showToast('已记录你确认保存' + name);
-            } else UI.showToast(error || '未能记录备份确认，完整备份提醒仍保留');
-          });
-        },
-        {alternativeLabel: '稍后确认', backupConfirm: true, footnote: '选「稍后确认」时，状态条仍显示待备份。'}
+        function () { recordBackupConfirmation(token, name); },
+        {alternativeLabel: '稍后确认', backupConfirm: true, onAlternative: later, onCancel: later,
+          footnote: '选「稍后确认」后，保存好文件可在备份卡片里补确认。'}
       );
     }
+
+    document.getElementById('confirmPendingBackupBtn').addEventListener('click', function () {
+      var pending = UI.pendingBackupExport;
+      if (!pending) return;
+      recordBackupConfirmation(pending.token, pending.name);
+    });
 
     function prepareBackupExport() {
       var activeFeedInput = document.activeElement.closest('[data-daily-feed]');
@@ -3416,7 +3432,9 @@
     });
     document.getElementById('settingsZipBackupBtn').addEventListener('click', function () {
       prepareBackupExport();
+      showRestoreProgress('export');
       Storage.exportZipBackup(function (handedOff, token) {
+        hideRestoreProgress();
         confirmBackupExport(handedOff, token, 'ZIP 完整备份');
       });
     });
@@ -3464,11 +3482,13 @@
       var p = restoreProgress.latest;
       if (!p) return;
       var ratio = p.total > 0 ? Math.min(1, p.done / p.total) : 0;
-      var percent = restoreProgress.kind === 'read'
-        ? ratio * 95
+      var percent = restoreProgress.kind === 'read' ? ratio * 95
+        : restoreProgress.kind === 'export' ? (p.phase === 'export-check' ? ratio * 40 : 40 + ratio * 55)
         : (p.phase === 'photos' ? ratio * 85 : 92);
       var step = p.phase === 'read' ? '正在校验并暂存文件 ' + formatMegabytes(p.done) + ' / ' + formatMegabytes(p.total) + ' MB'
         : p.phase === 'photos' ? '正在检查照片与附件 ' + p.done + ' / ' + p.total
+        : p.phase === 'export-check' ? '正在检查照片 ' + p.done + ' / ' + p.total
+        : p.phase === 'export-pack' ? '正在打包文件 ' + formatMegabytes(p.done) + ' / ' + formatMegabytes(p.total) + ' MB'
         : '正在写入数据…';
       restoreProgress.percent = Math.max(restoreProgress.percent, Math.round(percent));
       document.getElementById('restoreProgressBar').style.width = restoreProgress.percent + '%';
@@ -3480,7 +3500,8 @@
       restoreProgress.kind = kind;
       restoreProgress.percent = 0;
       restoreProgress.latest = null;
-      document.getElementById('restoreProgressTitle').textContent = kind === 'read' ? '正在读取备份' : '正在恢复数据';
+      document.getElementById('restoreProgressTitle').textContent = kind === 'read' ? '正在读取备份'
+        : kind === 'export' ? '正在生成备份' : '正在恢复数据';
       document.getElementById('restoreProgressStep').textContent = '准备中…';
       document.getElementById('restoreProgressBar').style.width = '0%';
       document.getElementById('restoreProgressTrack').setAttribute('aria-valuenow', '0');
@@ -3546,7 +3567,7 @@
         function (useSmartMerge) {
           var showsProgress = check.archiveType === 'complete-zip';
           if (showsProgress) showRestoreProgress('apply');
-          Storage.applyBackupData(check, isLightweight ? true : useSmartMerge, function (ok, error) {
+          UI.applyBackupWithMedicalChoices(check, isLightweight ? true : useSmartMerge, function (ok, error) {
             if (showsProgress) hideRestoreProgress();
             if (!ok) {
               // The checked backup is gone with this sheet; a retry starts from the file again.

@@ -41,7 +41,7 @@ async function chooseIncoming(window, validated) {
   assert.equal(inspection.conflicts.length, 1);
   const result = new Promise(resolve => {
     window.MeowPantry.UI.openConfirm('测试 ZIP 恢复', '请选择合并', '确认', function () {
-      storage.applyBackupData(validated, true, (...values) => resolve(values), confirmation);
+      window.MeowPantry.UI.applyBackupWithMedicalChoices(validated, true, (...values) => resolve(values), confirmation);
     });
     window.MeowPantry.UI.consumePendingConfirm();
   });

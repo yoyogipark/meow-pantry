@@ -514,11 +514,21 @@ async function run() {
     function askThroughRestoreUI(confirmation) {
       return new Promise(resolve => {
         UI.openConfirm('测试恢复', '请选择合并', '确认', function () {
-          storage.applyBackupData(conflictBackup, true, (...result) => resolve(result), confirmation);
+          UI.applyBackupWithMedicalChoices(conflictBackup, true, (...result) => resolve(result), confirmation);
         });
         UI.consumePendingConfirm();
       });
     }
+    // Storage never opens UI, even when called from inside a confirmation callback: without explicit choices a
+    // conflicting merge is refused.
+    const directMerge = new Promise(resolve => {
+      UI.openConfirm('测试恢复', '请选择合并', '确认', function () {
+        storage.applyBackupData(conflictBackup, true, (...result) => resolve(result), storage.captureConfirmation());
+      });
+      UI.consumePendingConfirm();
+    });
+    assert.equal(window.document.querySelector('section[aria-label="就医记录两版比较"]'), null);
+    assert.equal((await directMerge)[0], false);
     const cancelConfirmation = storage.captureConfirmation();
     const cancelled = askThroughRestoreUI(cancelConfirmation);
     const comparison = window.document.querySelector('section[aria-label="就医记录两版比较"]');
@@ -606,7 +616,7 @@ async function run() {
     assert.equal(duplicateChoices, false);
     const multiResult = new Promise(resolve => {
       UI.openConfirm('测试恢复', '请选择合并', '确认', function () {
-        storage.applyBackupData(multiValidated, true, (...result) => resolve(result), multiConfirmation);
+        UI.applyBackupWithMedicalChoices(multiValidated, true, (...result) => resolve(result), multiConfirmation);
       });
       UI.consumePendingConfirm();
     });
@@ -638,7 +648,7 @@ async function run() {
     assert.equal(zipInspection.conflicts[0].incomingAttachments[0].id, profileAttachmentId);
     const zipChoice = new Promise(resolve => {
       UI.openConfirm('测试 ZIP 恢复', '请选择合并', '确认', function () {
-        storage.applyBackupData(zipMerge, true, (...result) => resolve(result), zipConfirmation);
+        UI.applyBackupWithMedicalChoices(zipMerge, true, (...result) => resolve(result), zipConfirmation);
       });
       UI.consumePendingConfirm();
     });
@@ -746,6 +756,57 @@ async function run() {
       .some(part => part.jobId === 'orphan_restore'), false);
     assert.equal(await storage.discardRestoreJob(ownedStaging.restoreJobId), true);
     assert.equal((await storage.getPreparedRestoreJobs()).length, 0);
+
+    // ZIP export from the Settings button: progress sheet, then "稍后确认" leaves a confirm entry in the card.
+    const waitUntil = async (check, label) => {
+      const deadline = Date.now() + 10000;
+      while (!check()) {
+        if (Date.now() > deadline) throw new Error('Timed out waiting for ' + label);
+        await new Promise(resolve => setTimeout(resolve, 5));
+      }
+    };
+    const doc = window.document;
+    const exportPhases = new Set();
+    const setListener = storage.setRestoreProgressListener;
+    storage.setRestoreProgressListener = listener => setListener(listener && (progress => {
+      exportPhases.add(progress.phase);
+      listener(progress);
+    }));
+    window.MeowPantry.UI.switchTab('settings');
+    const zipConfirmOpen = () => !doc.getElementById('confirmModalBackdrop').classList.contains('hidden-view') &&
+      doc.getElementById('confirmTitle').textContent === '请确认备份文件已保存';
+    try {
+      doc.getElementById('settingsZipBackupBtn').click();
+      assert.equal(doc.getElementById('restoreProgressTitle').textContent, '正在生成备份');
+      await waitUntil(zipConfirmOpen, 'ZIP export confirmation');
+    } finally {
+      storage.setRestoreProgressListener = setListener;
+    }
+    assert.ok(exportPhases.has('export-check') && exportPhases.has('export-pack'),
+      'ZIP export reports photo checks and packing');
+    assert.ok(doc.getElementById('restoreProgressBackdrop').classList.contains('hidden-view'));
+    const backupAtBeforeLater = window.MeowPantry.state.settings.lastCompleteBackupAt;
+    doc.getElementById('confirmCancelBtn').click();
+    assert.equal(window.MeowPantry.state.settings.lastCompleteBackupAt, backupAtBeforeLater);
+    assert.ok(!doc.getElementById('pendingBackupNotice').classList.contains('hidden-view'),
+      'choosing later keeps a confirm entry in the backup card');
+    assert.match(doc.getElementById('pendingBackupText').textContent, /ZIP 完整备份/);
+    doc.getElementById('confirmPendingBackupBtn').click();
+    await waitUntil(() => doc.getElementById('pendingBackupNotice').classList.contains('hidden-view'),
+      'late backup confirmation');
+    assert.notEqual(window.MeowPantry.state.settings.lastCompleteBackupAt, backupAtBeforeLater,
+      'the late confirmation records the backup');
+
+    doc.getElementById('settingsZipBackupBtn').click();
+    await waitUntil(zipConfirmOpen, 'second ZIP export confirmation');
+    doc.getElementById('confirmCancelBtn').click();
+    assert.ok(!doc.getElementById('pendingBackupNotice').classList.contains('hidden-view'));
+    window.MeowPantry.state.settings.warnDays = window.MeowPantry.state.settings.warnDays === 30 ? 60 : 30;
+    assert.equal((await runCallback(done => storage.saveToStorage(false, done)))[0], true);
+    window.MeowPantry.UI.renderSettingsView();
+    assert.ok(doc.getElementById('pendingBackupNotice').classList.contains('hidden-view'),
+      'an export taken before later changes can no longer be confirmed');
+    assert.equal(window.MeowPantry.UI.pendingBackupExport, null);
 
     const usage = await storage.getStorageUsage();
     assert.ok(usage.photoBytes >= restoredPhoto.size);

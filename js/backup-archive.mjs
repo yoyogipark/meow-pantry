@@ -138,11 +138,17 @@ function endRecord(count, directoryBytes, directoryOffset) {
   return end;
 }
 
-export async function createBackupZip(payloads, {exportedAt, schemaVersion} = {}) {
+export async function createBackupZip(payloads, {exportedAt, schemaVersion, onProgress} = {}) {
   assert(Array.isArray(payloads) && payloads.length > 0 && payloads.length < MAX_ENTRIES,
     'Invalid backup file list');
   const seen = new Set();
   const checked = [];
+  // Progress: payload bytes hashed so far (every file is read once for its CRC and SHA-256).
+  const report = typeof onProgress === 'function' ? onProgress : null;
+  const totalBytes = payloads.reduce((sum, payload) =>
+    sum + (payload && payload.blob && Number.isSafeInteger(payload.blob.size) ? payload.blob.size : 0), 0);
+  let hashedBytes = 0;
+  if (report) report({done: 0, total: totalBytes});
   for (const payload of payloads) {
     const path = payload && payload.path;
     assert(isPayloadPath(path) && !seen.has(path), 'Invalid or duplicate backup path');
@@ -151,7 +157,13 @@ export async function createBackupZip(payloads, {exportedAt, schemaVersion} = {}
     assert(typeof payload.mimeType === 'string' && /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(payload.mimeType),
       'Invalid backup MIME type');
     seen.add(path);
-    const info = await inspectBlob(payload.blob);
+    const before = hashedBytes;
+    const info = await inspectBlob(payload.blob, report && (bytes => {
+      hashedBytes += bytes;
+      report({done: hashedBytes, total: totalBytes});
+    }));
+    hashedBytes = before + payload.blob.size;
+    if (report) report({done: hashedBytes, total: totalBytes});
     checked.push({...payload, info, name: encodePath(path)});
   }
   assert(seen.has('data/state.json'), 'Backup state file is missing');

@@ -5077,6 +5077,13 @@ async function run() {
   assert.ok(Number(el('backupFileEstimate').textContent.match(/(\d+) KB$/)[1]) < 1024);
   assert.deepEqual(photoReads, ['fixture-photo:524288']);
   assert.deepEqual(attachmentReads.sort(), ['fixture-attachment-a', 'fixture-attachment-b']);
+  const shownEstimate = el('backupFileEstimate').textContent;
+  ui.renderSettingsView();
+  ui.renderSettingsView();
+  assert.equal(el('backupFileEstimate').textContent, shownEstimate);
+  assert.ok(!el('backupFileEstimate').classList.contains('hidden-view'));
+  assert.equal(photoReads.length, 1, 'unchanged data reuses the estimate instead of re-reading every file');
+  assert.equal(attachmentReads.length, 2);
   const largePhotoReads = [];
   state.items = state.items.map(item => ({...item, photoIds: ['fixture-large-photo:2097152']}));
   storage.readPhoto = async id => {
