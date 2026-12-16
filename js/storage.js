@@ -4862,16 +4862,18 @@
     return translated;
   }
 
-  // The ZIP reader is a separate module; without a service worker (LAN http preview) Safari may serve a stale
-  // cached copy next to a newer storage.js. An old reader stores photo slices that iOS Safari persists as the whole
-  // ZIP, so never restore with one: refresh the cached file and refuse until the page is reloaded.
+  // The ZIP reader is a separate module; without a service worker (LAN http preview) Safari can serve a stale
+  // HTTP-cached copy next to a newer storage.js. The import URL therefore carries the reader revision, so a new
+  // revision is always fetched fresh. Keep the literal in step with BACKUP_ARCHIVE_REVISION and with the
+  // Service Worker precache entry (tests/pwa-consistency.cjs checks both). The revision check below remains as a
+  // last guard: an old reader stores photo slices that iOS Safari persists as the whole ZIP.
   var BACKUP_ARCHIVE_REVISION = 3;
   async function loadBackupArchiveModule() {
     if (typeof global.loadBackupArchiveModule === 'function') return global.loadBackupArchiveModule();
-    var module = await import('./backup-archive.mjs');
+    var module = await import('./backup-archive.mjs?rev=3');
     if (module.BACKUP_ARCHIVE_REVISION === BACKUP_ARCHIVE_REVISION) return module;
     // A page keeps the module it already loaded, so refresh the cached file and ask for a reload.
-    try { await global.fetch('./js/backup-archive.mjs', { cache: 'reload' }); }
+    try { await global.fetch('./js/backup-archive.mjs?rev=3', { cache: 'reload' }); }
     catch (error) { /* The message below still stops the import. */ }
     throw new Error('导入模块已更新，请刷新页面后重新导入（未写入任何数据）。');
   }
