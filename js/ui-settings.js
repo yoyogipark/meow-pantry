@@ -120,11 +120,12 @@
     // photoSources already ends with the avatar (buildBackupEstimateInput), so it is counted once here.
     var assets = input.photoSources.map(estimatePhotoBytes);
     input.attachmentIds.forEach(function (id) {
-      assets.push(MP.Storage.attachments.read(id).then(function (row) {
-        if (!row || !row.blob || !Number.isSafeInteger(row.blob.size) || row.blob.size < 0) {
+      // Size only: reading metadata avoids re-hashing every attachment each time the estimate refreshes.
+      assets.push(MP.Storage.attachments.readMeta(id).then(function (row) {
+        if (!row || !Number.isSafeInteger(row.byteSize) || row.byteSize < 0) {
           throw new Error('附件大小无法核对。');
         }
-        return row.blob.size;
+        return row.byteSize;
       }));
     });
     return Promise.all(assets).then(function (sizes) {

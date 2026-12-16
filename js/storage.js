@@ -778,16 +778,22 @@
     var ids = collectAttachmentIds(Object.assign({}, source, {medicalRecords: []}),
       supplemental && Object.assign({}, supplemental, {medicalRecords: []}));
     var rows = [];
-    await Promise.all(Array.from(ids, async function (id) {
+    // One pass per attachment for this commit, shared by profile and medical references.
+    var verified = new Map();
+    var direct = [];
+    ids.forEach(function (id) {
       var staged = stagedAttachmentRecords.get(id);
-      if (staged) {
-        rows.push(staged);
-        return;
-      }
-      await Storage.attachments.read(id);
-    }));
+      if (staged) rows.push(staged);
+      else direct.push(id);
+    });
+    var directResults = await readAttachmentsForCheck(direct, verified);
+    direct.forEach(function (id) {
+      var result = directResults.get(id);
+      if (result.error) throw result.error;
+    });
     var evidenceCache = new Map();
     var missingIds = new Set();
+    var medicalChecks = [];
     for (var state of [source, supplemental].filter(Boolean)) {
       for (var record of state.medicalRecords || []) {
         var omissions = await verifyMedicalAttachmentRecord(record, pendingEvidence, evidenceCache);
@@ -803,19 +809,15 @@
             if (!rows.includes(staged)) rows.push(staged);
             continue;
           }
-          try {
-            var attachment = await Storage.attachments.read(id);
-            if (sizes.has(id) && sizes.get(id) !== attachment.byteSize) {
-              throw attachmentError('invalid-reference', '就医附件大小与记录不一致。');
-            }
-          }
-          catch (error) {
-            if (!error || error.code !== 'not-found' || !omissions.has(id)) throw error;
-            missingIds.add(id);
-          }
+          medicalChecks.push({id: id, hasSize: sizes.has(id), size: sizes.get(id), omitted: omissions.has(id)});
         }
       }
     }
+    // The state and its recovery snapshot usually reference the same files: each is read (and hashed) once.
+    var results = await readAttachmentsForCheck(medicalChecks.map(function (check) { return check.id; }), verified);
+    medicalChecks.forEach(function (check) {
+      if (applyAttachmentCheck(check, results.get(check.id))) missingIds.add(check.id);
+    });
     rows.missingIds = Array.from(missingIds);
     rows.evidenceBytes = new Map();
     for (var entry of evidenceCache) {
@@ -824,25 +826,62 @@
     return rows;
   }
 
-  async function verifyMedicalAttachments(records) {
+  // Reads each attachment once (a full SHA-256 check), a few at a time, and records the outcome per ID.
+  // `checked` (optional, Map id → byteSize) carries IDs already verified earlier in the same operation.
+  var ATTACHMENT_CHECK_CONCURRENCY = 4;
+  async function readAttachmentsForCheck(ids, checked) {
+    var results = new Map();
+    var pending = Array.from(new Set(ids)).filter(function (id) {
+      if (checked && checked.has(id)) {
+        results.set(id, {byteSize: checked.get(id)});
+        return false;
+      }
+      return true;
+    });
+    async function worker() {
+      while (pending.length) {
+        var id = pending.shift();
+        try {
+          var row = await Storage.attachments.read(id);
+          results.set(id, {byteSize: row.byteSize});
+          if (checked) checked.set(id, row.byteSize);
+        } catch (error) {
+          results.set(id, {error: error});
+        }
+      }
+    }
+    var workers = [];
+    for (var index = 0; index < Math.min(ATTACHMENT_CHECK_CONCURRENCY, pending.length); index++) workers.push(worker());
+    await Promise.all(workers);
+    return results;
+  }
+
+  // Returns true when the attachment is missing but declared omitted by a lightweight backup; throws otherwise.
+  function applyAttachmentCheck(check, result) {
+    if (result.error) {
+      if (!result.error || result.error.code !== 'not-found' || !check.omitted) throw result.error;
+      return true;
+    }
+    if (check.hasSize && check.size !== result.byteSize) {
+      throw attachmentError('invalid-reference', '就医附件大小与记录不一致。');
+    }
+    return false;
+  }
+
+  async function verifyMedicalAttachments(records, checked) {
     var evidenceCache = new Map();
+    var checks = [];
     for (var record of records || []) {
       var omissions = await verifyMedicalAttachmentRecord(record, null, evidenceCache);
       var sizes = new Map((record.attachmentGroups || []).map(function (entry) {
         return [entry.attachmentIds[0], entry.byteSize];
       }));
       for (var id of record.attachmentIds || []) {
-        try {
-          var attachment = await Storage.attachments.read(id);
-          if (sizes.has(id) && sizes.get(id) !== attachment.byteSize) {
-            throw attachmentError('invalid-reference', '就医附件大小与记录不一致。');
-          }
-        }
-        catch (error) {
-          if (!error || error.code !== 'not-found' || !omissions.has(id)) throw error;
-        }
+        checks.push({id: id, hasSize: sizes.has(id), size: sizes.get(id), omitted: omissions.has(id)});
       }
     }
+    var results = await readAttachmentsForCheck(checks.map(function (check) { return check.id; }), checked);
+    checks.forEach(function (check) { applyAttachmentCheck(check, results.get(check.id)); });
   }
 
   Storage.getUnrestoredMedicalAttachments = async function () {
@@ -986,6 +1025,19 @@
       if (row === undefined) throw attachmentError('not-found', '附件不存在。');
       return verifyAttachment(row);
     },
+    // Metadata only (no SHA-256 pass over the content): for size estimates and listings, never for trust.
+    readMeta: async function (id) {
+      if (!validAttachmentId(id)) throw attachmentError('invalid-attachment', '附件 ID 无效。');
+      var row = await attachmentTransaction('readonly', function (store, done) {
+        var request = store.get(id);
+        request.onsuccess = function () { done(request.result); };
+      });
+      if (row === undefined) throw attachmentError('not-found', '附件不存在。');
+      if (!row.blob || !Number.isSafeInteger(row.byteSize) || row.byteSize <= 0 || row.blob.size !== row.byteSize) {
+        throw attachmentError('invalid-attachment', '附件元数据与文件内容不符。');
+      }
+      return attachmentReference(row);
+    },
     findCandidateIds: async function (sha256, byteSize) {
       if (!validAttachmentDigest(sha256) || !Number.isSafeInteger(byteSize) || byteSize <= 0) {
         throw attachmentError('invalid-attachment', '附件摘要或字节大小无效。');
@@ -1049,14 +1101,42 @@
   }
 
   async function decodePhotoBlob(blob) {
+    // Decode straight from the Blob; only an environment without object URLs pays for a Base64 copy.
+    if (!global.URL || typeof global.URL.createObjectURL !== 'function') {
+      await decodePhoto(await photoDataUrl(blob));
+      return;
+    }
     var url = global.URL.createObjectURL(blob);
     try { await decodePhoto(url); }
     finally { global.URL.revokeObjectURL(url); }
   }
 
-  async function validatePhotos(items) {
-    var sources = new Set(items.flatMap(MP.getItemImages));
-    for (var src of sources) await validatedPhotoData(src);
+  // Every referenced photo must exist and decode. Stored photos decode from their Blob (no Base64 copy), a few at
+  // a time. `checked` (optional) collects sources already verified during one operation, such as a restore, so
+  // the same photo is not decoded again by a later step of that operation.
+  function newIntegrityChecks() {
+    return {photos: new Set(), attachments: new Map()};
+  }
+
+  async function validatePhotos(items, checked) {
+    var pending = Array.from(new Set(items.flatMap(MP.getItemImages))).filter(function (src) {
+      return !checked || !checked.has(src);
+    });
+    async function worker() {
+      while (pending.length) {
+        var src = pending.shift();
+        if (src.startsWith(MP.PHOTO_REF_PREFIX)) {
+          await decodePhotoBlob(await Storage.readPhoto(src.slice(MP.PHOTO_REF_PREFIX.length)));
+        } else {
+          photoBlob(src);
+          await decodePhoto(src);
+        }
+        if (checked) checked.add(src);
+      }
+    }
+    var workers = [];
+    for (var index = 0; index < Math.min(PHOTO_DECODE_CONCURRENCY, pending.length); index++) workers.push(worker());
+    await Promise.all(workers);
   }
 
   function reportPhotoError(message) {
@@ -4352,7 +4432,8 @@
   };
 
   // ==================== SAFETY SNAPSHOT BEFORE FULL OVERWRITE RESTORE ====================
-  function verifySnapshotSafety(callback) {
+  // `checks` ({photos: Set, attachments: Map}, optional) is shared by the steps of one operation.
+  function verifySnapshotSafety(callback, checks) {
     var local = checkSnapshotRecord(readLocalValue(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT, 'object'), true);
     if (local.status === 'error' || local.status === 'invalid') {
       snapshotUnsafe = true;
@@ -4371,7 +4452,8 @@
             Boolean(result.status === 'absent' && local.value && local.value.referenceOnly);
           var snapshot = newestRestoreSnapshot(result.value, local.value);
           if (snapshotUnsafe || !snapshot) { callback(!snapshotUnsafe, result.value, local.value); return; }
-          Promise.all([validatePhotos(snapshot.items), verifyMedicalAttachments(snapshot.medicalRecords)]).then(function () {
+          Promise.all([validatePhotos(snapshot.items, checks && checks.photos),
+            verifyMedicalAttachments(snapshot.medicalRecords, checks && checks.attachments)]).then(function () {
             callback(true, result.value, local.value);
           }, function () {
             snapshotUnsafe = true;
@@ -4426,7 +4508,9 @@
       confirmation.content === memoryContent() && confirmation.snapshot === snapshotBaseline;
   };
 
-  function savePreRestoreSnapshot(callback, locked, defer, duringRestore) {
+  function savePreRestoreSnapshot(callback, locked, defer, duringRestore, checks) {
+    // The existing snapshot and the current data mostly share photos and attachments: check each one once.
+    checks = checks || newIntegrityChecks();
     var blocked = writeBlockMessage(false, duringRestore);
     if (blocked) {
       if (typeof callback === 'function') callback(false, null, blocked);
@@ -4472,7 +4556,8 @@
     var snapshotContent = memoryContent();
     var blobs = new Map();
     try {
-      await Promise.all([validatePhotos(snapObj.items), verifyMedicalAttachments(snapObj.medicalRecords)]);
+      await Promise.all([validatePhotos(snapObj.items, checks.photos),
+        verifyMedicalAttachments(snapObj.medicalRecords, checks.attachments)]);
       snapObj.items = preparePhotos(snapObj.items, blobs, new Map(), true);
     }
     catch (error) {
@@ -4553,7 +4638,7 @@
       }
       });
     }, duringRestore);
-    });
+    }, checks);
   }
 
   Storage.restorePreRestoreSnapshot = function (callback, confirmation) {
@@ -5674,7 +5759,7 @@
           photoIds: item.photoIds.filter(function (id) { return !importedPhotoIds.has(id); })
         });
       });
-      validatePhotos(existingPhotoItems).then(write, function () {
+      validatePhotos(existingPhotoItems, plan.photoChecks).then(write, function () {
         pendingRestore = false;
         flushExternalCheck();
         done(false, '本地照片缺失或无法解码，已取消合并。');
@@ -6060,9 +6145,11 @@
       complete(false, errorMessage);
       return;
     }
+    // Photos and attachments checked by one step of this restore are not checked again by the next.
+    var integrityChecks = newIntegrityChecks();
     try {
       var rawBackup = JSON.parse(receipt.raw);
-      await validatePhotos(Array.isArray(rawBackup) ? rawBackup : rawBackup.items);
+      await validatePhotos(Array.isArray(rawBackup) ? rawBackup : rawBackup.items, integrityChecks.photos);
       if (receipt.fingerprint !== stableJson(validated)) throw new Error('备份校验结果已改变。');
     } catch (error) {
       complete(false, '备份照片缺失、照片无法解码或校验结果已改变，已取消导入。');
@@ -6129,6 +6216,7 @@
             return;
           }
           plan.validateExistingPhotos = true;
+          plan.photoChecks = integrityChecks.photos;
           plan.snapshot = snapshot;
           if (plan.error) { complete(false, plan.error); return; }
           try { await prepareMedicalOmissionEvidence(plan, working, validated, receipt); }
@@ -6151,7 +6239,7 @@
           }
           commitBackupState(plan, complete, locked);
         }, function () { complete(false, '无法核对商品照片，已取消合并。'); });
-      }, locked, true, true);
+      }, locked, true, true, integrityChecks);
     } else {
       var beforeSnapshotContent = memoryContent();
       // Save automatic pre-restore snapshot before full overwrite so user never loses local data accidentally!
@@ -6220,7 +6308,7 @@
           restoreJobId: archiveAssets && validated.restoreJobId,
           restoreJobDigest: archiveAssets && validated.restoreJobDigest
         }, complete, locked);
-      }, locked, true, true);
+      }, locked, true, true, integrityChecks);
     }
     }, true);
   }

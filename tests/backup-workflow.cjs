@@ -258,8 +258,34 @@ async function run() {
     assert.equal((await requestValue(env.db, 'restoreParts', 'readonly', store => store.getAll())).length,
       parsedZip.files.size, 'failed restore keeps only its owned staging parts for retry');
 
-    const [restored, restoreError] = await runCallback(done =>
-      storage.applyBackupData(validated, false, done, storage.captureConfirmation()));
+    const photoReadCounts = new Map();
+    const attachmentReadCounts = new Map();
+    const readPhotoForCount = storage.readPhoto;
+    const readAttachmentForCount = storage.attachments.read;
+    storage.readPhoto = id => {
+      photoReadCounts.set(id, (photoReadCounts.get(id) || 0) + 1);
+      return readPhotoForCount(id);
+    };
+    storage.attachments.read = id => {
+      attachmentReadCounts.set(id, (attachmentReadCounts.get(id) || 0) + 1);
+      return readAttachmentForCount(id);
+    };
+    let restored, restoreError;
+    try {
+      [restored, restoreError] = await runCallback(done =>
+        storage.applyBackupData(validated, false, done, storage.captureConfirmation()));
+    } finally {
+      storage.readPhoto = readPhotoForCount;
+      storage.attachments.read = readAttachmentForCount;
+    }
+    // One restore checks each current photo once, and each attachment at most three times: the comparison with
+    // an existing copy, the pre-restore safety check (snapshot and current data together) and the final commit check.
+    assert.ok(photoReadCounts.size > 0);
+    assert.ok([...photoReadCounts.values()].every(count => count === 1),
+      'each photo is read once per restore: ' + JSON.stringify([...photoReadCounts]));
+    assert.ok(attachmentReadCounts.size > 0);
+    assert.ok([...attachmentReadCounts.values()].every(count => count <= 3),
+      'attachments are not re-hashed by every step: ' + JSON.stringify([...attachmentReadCounts]));
     assert.equal(restored, true, restoreError);
     assert.equal(storage.getVerifiedAuthority().status, 'protocol2-ready');
     const restoredSettings = window.MeowPantry.state.settings;
@@ -807,6 +833,11 @@ async function run() {
     assert.ok(doc.getElementById('pendingBackupNotice').classList.contains('hidden-view'),
       'an export taken before later changes can no longer be confirmed');
     assert.equal(window.MeowPantry.UI.pendingBackupExport, null);
+
+    const attachmentMeta = await storage.attachments.readMeta(attachmentId);
+    assert.equal(attachmentMeta.blob, undefined, 'metadata reads do not hand out the file');
+    assert.equal(attachmentMeta.byteSize, attachmentBlob.size);
+    await assert.rejects(storage.attachments.readMeta('missing-attachment-id'), {code: 'not-found'});
 
     const usage = await storage.getStorageUsage();
     assert.ok(usage.photoBytes >= restoredPhoto.size);

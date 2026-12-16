@@ -5044,7 +5044,7 @@ async function run() {
     profileAvatar: state.settings.profileAvatar
   };
   const originalReadPhoto = storage.readPhoto;
-  const originalReadAttachment = storage.attachments.read;
+  const originalReadAttachment = storage.attachments.readMeta;
   const photoReads = [];
   const attachmentReads = [];
   state.items = [
@@ -5062,10 +5062,10 @@ async function run() {
     photoReads.push(id);
     return new w.Blob([new Uint8Array(512 * 1024)], {type: 'image/jpeg'});
   };
-  storage.attachments.read = async id => {
+  storage.attachments.readMeta = async id => {
     attachmentReads.push(id);
     const size = id === 'fixture-attachment-a' ? 256 * 1024 : 128 * 1024;
-    return {id, byteSize: size, blob: new w.Blob([new Uint8Array(size)], {type: 'image/jpeg'})};
+    return {id, byteSize: size, mimeType: 'image/jpeg', sha256: 'f'.repeat(64)};
   };
   ui.renderSettingsView();
   const estimateDeadline = Date.now() + 5000;
@@ -5112,7 +5112,7 @@ async function run() {
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.ok(el('backupFileEstimate').classList.contains('hidden-view'));
   storage.readPhoto = originalReadPhoto;
-  storage.attachments.read = originalReadAttachment;
+  storage.attachments.readMeta = originalReadAttachment;
   state.items = savedEstimateState.items;
   state.cats = savedEstimateState.cats;
   state.medicalRecords = savedEstimateState.medicalRecords;
