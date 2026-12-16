@@ -22,8 +22,8 @@ async function configure(window) {
   const archive = await import('../js/backup-archive.mjs');
   window.loadBackupArchiveModule = async () => ({
     ...archive,
-    readBackupZip: async blob => {
-      const parsed = await archive.readBackupZip(blob);
+    readBackupZip: async (blob, options) => {
+      const parsed = await archive.readBackupZip(blob, options);
       return {...parsed, files: new window.Map(parsed.files)};
     }
   });

@@ -3455,7 +3455,8 @@
     document.getElementById('openBackupRestoreBtn').addEventListener('click', function () {
       document.getElementById('importJsonInput').click();
     });
-    // ZIP import progress sheet: 'read' covers validation + staging, 'apply' covers photo checks + the commit.
+    // ZIP import progress sheet: 'read' verifies each file and stages it as it goes; 'apply' re-checks the staged
+    // photos and attachments, then commits.
     var restoreProgress = { kind: '', percent: 0, frame: 0, latest: null };
     function formatMegabytes(bytes) { return (bytes / 1048576).toFixed(1); }
     function renderRestoreProgress() {
@@ -3464,11 +3465,10 @@
       if (!p) return;
       var ratio = p.total > 0 ? Math.min(1, p.done / p.total) : 0;
       var percent = restoreProgress.kind === 'read'
-        ? (p.phase === 'read' ? ratio * 85 : 85 + ratio * 15)
+        ? ratio * 95
         : (p.phase === 'photos' ? ratio * 85 : 92);
-      var step = p.phase === 'read' ? '正在校验文件 ' + formatMegabytes(p.done) + ' / ' + formatMegabytes(p.total) + ' MB'
-        : p.phase === 'stage' ? '正在暂存照片与附件…'
-        : p.phase === 'photos' ? '正在检查照片 ' + p.done + ' / ' + p.total
+      var step = p.phase === 'read' ? '正在校验并暂存文件 ' + formatMegabytes(p.done) + ' / ' + formatMegabytes(p.total) + ' MB'
+        : p.phase === 'photos' ? '正在检查照片与附件 ' + p.done + ' / ' + p.total
         : '正在写入数据…';
       restoreProgress.percent = Math.max(restoreProgress.percent, Math.round(percent));
       document.getElementById('restoreProgressBar').style.width = restoreProgress.percent + '%';

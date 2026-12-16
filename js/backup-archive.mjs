@@ -3,7 +3,9 @@ import {createIncrementalSha256, digestHex, SHA256_CHUNK_BYTES} from './sha256.m
 const FORMAT = 'meow-pantry-backup';
 // Bump when the reader's output contract changes; storage.js refuses (or re-fetches) an older cached copy.
 // 2: verified files are standalone Blobs, never slices of the picked file (iOS Safari IndexedDB bug).
-export const BACKUP_ARCHIVE_REVISION = 2;
+// 3: options.onFile receives each verified file in turn and the result keeps metadata only (no Blobs);
+//    verifyBackupFile re-checks a stored copy.
+export const BACKUP_ARCHIVE_REVISION = 3;
 const FORMAT_VERSION = 1;
 const MAX_ARCHIVE_BYTES = 1024 * 1024 * 1024;
 const MAX_DIRECTORY_BYTES = 16 * 1024 * 1024;
@@ -329,6 +331,9 @@ export async function readBackupZip(file, options = {}) {
   assert(declared.has('data/state.json') && declared.size === entries.length - 1,
     'Backup state or declared file is missing');
   const files = new Map();
+  // onFile: hand each verified file to the caller as soon as it is checked (so only one file is held in memory)
+  // and keep metadata only in the result. Without it every verified Blob is returned, as before.
+  const onFile = typeof options.onFile === 'function' ? options.onFile : null;
   // Progress: payload bytes verified so far, out of every declared file's size.
   const onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
   const totalPayload = entries.reduce((sum, entry) => sum + (entry.path === 'manifest.json' ? 0 : entry.size), 0);
@@ -350,10 +355,23 @@ export async function readBackupZip(file, options = {}) {
     // Never hand out slices of the picked file: iOS Safari's IndexedDB stores a slice of a file-backed Blob as the
     // whole file (every restored photo became the entire ZIP). Rebuild each file from the bytes just verified.
     const standalone = new Blob(info.chunks, {type: item.mimeType});
+    info.chunks = null;
     assert(standalone.size === entry.size, 'Backup file copy size mismatch: ' + entry.path);
-    files.set(entry.path, {blob: standalone, size: info.size, sha256: info.sha256, mimeType: item.mimeType, metadata: item});
+    const record = {size: info.size, sha256: info.sha256, mimeType: item.mimeType, metadata: item};
+    if (onFile) {
+      await onFile(entry.path, {...record, blob: standalone});
+      files.set(entry.path, record);
+    } else files.set(entry.path, {...record, blob: standalone});
   }
   return {manifest, files, archiveBytes: file.size, payloadBytes: totalSize};
+}
+
+// Re-check a stored copy of a verified file (for example one read back from IndexedDB staging).
+export async function verifyBackupFile(blob, {size, sha256} = {}) {
+  assert(blob && typeof blob.slice === 'function' && blob.size === size, 'Staged backup file size mismatch');
+  const info = await inspectBlob(blob);
+  assert(info.size === size && info.sha256 === sha256, 'Staged backup file integrity check failed');
+  return true;
 }
 
 export const backupArchiveLimits = Object.freeze({

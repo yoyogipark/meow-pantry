@@ -43,8 +43,8 @@ async function run() {
       const archive = await import('../js/backup-archive.mjs');
       return {
         ...archive,
-        readBackupZip: async blob => {
-          const parsed = await archive.readBackupZip(blob);
+        readBackupZip: async (blob, options) => {
+          const parsed = await archive.readBackupZip(blob, options);
           return {...parsed, files: new window.Map(parsed.files)};
         }
       };
@@ -170,6 +170,48 @@ async function run() {
     assert.equal(storage.getVerifiedAuthority().commitId, beforeInvalidCommit);
     assert.equal((await storage.getPreparedRestoreJobs()).length, 0,
       'invalid archives do not leave an owned restore task behind');
+    assert.equal((await requestValue(env.db, 'restoreParts', 'readonly', store => store.getAll())).length, 0);
+
+    // Restore reads photos and attachments back from staging and re-hashes them before use.
+    const tamperedCheck = await storage.validateAndParseArchive(download.blob);
+    assert.equal(tamperedCheck.ok, true, tamperedCheck.error);
+    let tamperedParts = 0;
+    await new Promise((resolve, reject) => {
+      const tx = env.db.transaction('restoreParts', 'readwrite');
+      const request = tx.objectStore('restoreParts').openCursor();
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) return;
+        const part = cursor.value;
+        if (part.jobId === tamperedCheck.restoreJobId && part.path.startsWith('files/photos/')) {
+          tamperedParts += 1;
+          cursor.update({...part, blob: new window.Blob([new Uint8Array(part.byteSize)], {type: part.mimeType})});
+        }
+        cursor.continue();
+      };
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+    });
+    assert.ok(tamperedParts > 0);
+    const beforeTamperedRestore = storage.getVerifiedAuthority().commitId;
+    const [tamperedRestored, tamperedError] = await runCallback(done =>
+      storage.applyBackupData(tamperedCheck, false, done, storage.captureConfirmation()));
+    assert.equal(tamperedRestored, false, 'a staged copy that no longer matches its hash is never published');
+    assert.match(tamperedError, /暂存的备份文件已损坏/);
+    assert.equal(storage.getVerifiedAuthority().commitId, beforeTamperedRestore);
+    assert.equal(await storage.discardRestoreJob(tamperedCheck.restoreJobId), true);
+
+    const addPart = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (...args) {
+      if (this.name === 'restoreParts') throw new window.DOMException('Injected quota failure', 'QuotaExceededError');
+      return addPart.apply(this, args);
+    };
+    let quotaCheck;
+    try { quotaCheck = await storage.validateAndParseArchive(download.blob); }
+    finally { IDBObjectStore.prototype.add = addPart; }
+    assert.equal(quotaCheck.ok, false);
+    assert.match(quotaCheck.error, /存储空间不足/);
+    assert.equal((await storage.getPreparedRestoreJobs()).length, 0, 'a staging failure leaves no restore task');
     assert.equal((await requestValue(env.db, 'restoreParts', 'readonly', store => store.getAll())).length, 0);
 
     const [confirmed, confirmationError] = await runCallback(done =>

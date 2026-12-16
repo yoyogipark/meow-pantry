@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createBackupZip, readBackupZip} from '../js/backup-archive.mjs';
+import {createBackupZip, readBackupZip, verifyBackupFile} from '../js/backup-archive.mjs';
 
 const state = new Blob([JSON.stringify({items: [{id: 'item-1'}], logs: [], stockHistory: []})],
   {type: 'application/json'});
@@ -40,6 +40,34 @@ for (const [path, original] of [
   assert.equal(result.sha256, createHash('sha256').update(Buffer.from(await original.arrayBuffer())).digest('hex'));
   assert.deepEqual(Buffer.from(await result.blob.arrayBuffer()), Buffer.from(await original.arrayBuffer()));
 }
+
+// Streaming mode: each verified file goes to onFile, one at a time, and the result keeps metadata only.
+const delivered = [];
+let deliveringConcurrently = false;
+let delivering = false;
+const streamed = await readBackupZip(created.blob, {onFile: async (path, file) => {
+  if (delivering) deliveringConcurrently = true;
+  delivering = true;
+  await new Promise(resolve => setTimeout(resolve, 0));
+  delivered.push([path, file]);
+  delivering = false;
+}});
+assert.equal(deliveringConcurrently, false, 'the reader waits for each onFile before verifying the next file');
+assert.deepEqual(delivered.map(([path]) => path).sort(), Array.from(imported.files.keys()).sort());
+for (const [path, file] of delivered) {
+  assert.equal(file.blob.type, file.mimeType);
+  assert.equal(file.sha256, imported.files.get(path).sha256);
+  assert.equal(await verifyBackupFile(file.blob, file), true);
+  const kept = streamed.files.get(path);
+  assert.equal(kept.blob, undefined, 'streaming results do not keep file contents in memory');
+  assert.deepEqual([kept.size, kept.sha256, kept.mimeType], [file.size, file.sha256, file.mimeType]);
+}
+const [, stagedPhoto] = delivered.find(([path]) => path === 'files/photos/photo_1.bin');
+await assert.rejects(() => verifyBackupFile(stagedPhoto.blob.slice(0, stagedPhoto.size - 1), stagedPhoto), /size mismatch/);
+const tampered = new Blob([new Uint8Array(stagedPhoto.size)], {type: stagedPhoto.mimeType});
+await assert.rejects(() => verifyBackupFile(tampered, stagedPhoto), /integrity/);
+await assert.rejects(() => readBackupZip(created.blob, {onFile: async () => { throw new Error('staging failed'); }}),
+  /staging failed/, 'a staging failure stops the read');
 
 await assert.rejects(() => createBackupZip([
   {path: '../escape', blob: state, mimeType: 'application/json'}
