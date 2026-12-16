@@ -93,6 +93,28 @@ async function main() {
     assert.equal(mp.Storage.getVerifiedAuthority().data.weightRecords[0].id, visit.result.weightRecordId);
     assert.deepEqual(Array.from(visit.result.attachmentIds), [staged.id]);
     assert.equal(await (await mp.Storage.attachments.read(staged.id)).blob.text(), '%PDF-fictional');
+
+    const waitFor = async (check, label) => {
+      const deadline = Date.now() + 10000;
+      while (!check()) {
+        if (Date.now() > deadline) throw new Error('Timed out waiting for ' + label);
+        await new Promise(resolve => setTimeout(resolve, 5));
+      }
+    };
+    const beforeClear = mp.Storage.getVerifiedAuthority().commitId;
+    first.document.getElementById('clearAllDataBtn').click();
+    first.document.getElementById('confirmOkBtn').click();
+    await waitFor(() => mp.Storage.getVerifiedAuthority().commitId !== beforeClear && mp.Storage.canMutate(),
+      'clear all data to commit');
+    const cleared = mp.Storage.getVerifiedAuthority().data;
+    assert.deepEqual([cleared.items.length, cleared.cats.length, cleared.weightRecords.length,
+      cleared.medicalRecords.length], [0, 0, 0, 0], 'clearing all data also clears cat profiles');
+    const undone = await call(mp.Storage.restorePreRestoreSnapshot);
+    assert.equal(undone.ok, true, 'the recovery snapshot brings the cleared profiles back');
+    assert.equal(mp.state.cats[0].id, cat.result.id);
+    assert.equal(mp.state.medicalRecords[0].id, visit.result.id);
+    assert.equal(mp.state.weightRecords[0].id, visit.result.weightRecordId);
+    assert.equal(await (await mp.Storage.attachments.read(staged.id)).blob.text(), '%PDF-fictional');
     first.close();
     first = null;
 

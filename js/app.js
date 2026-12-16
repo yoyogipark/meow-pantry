@@ -3637,7 +3637,7 @@
 
     document.getElementById('clearAllDataBtn').addEventListener('click', function () {
       var confirmation = Storage.captureConfirmation();
-      UI.openConfirm('清空全部本地数据？', '此操作仅在你确认后清空库存、每日记录与流水（清空前会自动保留一份本地恢复快照，也建议先导出 JSON 备份）。', '确认清空', function () {
+      UI.openConfirm('清空全部本地数据？', '此操作仅在你确认后清空库存、每日记录、流水，以及猫咪档案、体重和就医记录（清空前会自动保留一份本地恢复快照，也建议先导出完整备份）。', '确认清空', function () {
         if (!Storage.confirmationStillCurrent(confirmation)) {
           UI.showToast('数据已变化，请重新确认清空。');
           return;
@@ -3647,6 +3647,10 @@
           st.items = [];
           st.logs = [];
           st.stockHistory = [];
+          // Cat profiles and their weight and medical records are local data too; the snapshot keeps them for undo.
+          st.cats = [];
+          st.weightRecords = [];
+          st.medicalRecords = [];
           Storage.saveToStorage(false, function (saved) {
             if (saved) UI.showToast('本地数据已清空（如需找回可在设置页点撤回快照）');
           }, { requireComplete: true, recoveryPoint: snapshot });
