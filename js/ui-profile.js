@@ -45,6 +45,7 @@
   var medicalAttachmentUrls = [];
   var medicalAttachmentPending = false;
   var medicalAttachmentGeneration = 0;
+  var medicalEditAnchor = '';
 
   function esc(value) { return Utils.escapeHtml(String(value == null ? '' : value)); }
   function today() { return Utils.getLocalTodayStr(); }
@@ -63,7 +64,9 @@
       home: '<path d="m3 10 9-7 9 7M5 9v11h14V9M9 20v-6h6v6"/>',
       plus: '<path d="M12 5v14M5 12h14"/>',
       palette: '<path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.5-3.3 1.8 1.8 0 0 1 1.5-3h.8A4 4 0 0 0 21 10.6C20.3 6.2 16.5 3 12 3Z"/><circle cx="7.5" cy="11" r=".8"/><circle cx="10" cy="7.5" r=".8"/><circle cx="14.5" cy="7.5" r=".8"/>',
-      paw: '<ellipse cx="6.8" cy="8" rx="2" ry="2.7" transform="rotate(-25 6.8 8)"/><ellipse cx="12" cy="5.7" rx="2" ry="2.7"/><ellipse cx="17.2" cy="8" rx="2" ry="2.7" transform="rotate(25 17.2 8)"/><path d="M12 10.5c-2.9 0-3.2 2.1-5.3 3.8-2.1 1.8-1.3 5.2 1.5 5.2 1.4 0 2.2-.6 3.8-.6s2.4.6 3.8.6c2.8 0 3.6-3.4 1.5-5.2-2.1-1.7-2.4-3.8-5.3-3.8Z"/>',
+      'gender-male': '<path d="M16 3h5v5"/><path d="m21 3-6.75 6.75"/><circle cx="10" cy="14" r="6"/>',
+      'gender-female': '<path d="M12 15v7"/><path d="M9 19h6"/><circle cx="12" cy="9" r="6"/>',
+      paw: '<ellipse cx="6.8" cy="8" cy="8" rx="2" ry="2.7" transform="rotate(-25 6.8 8)"/><ellipse cx="12" cy="5.7" rx="2" ry="2.7"/><ellipse cx="17.2" cy="8" rx="2" ry="2.7" transform="rotate(25 17.2 8)"/><path d="M12 10.5c-2.9 0-3.2 2.1-5.3 3.8-2.1 1.8-1.3 5.2 1.5 5.2 1.4 0 2.2-.6 3.8-.6s2.4.6 3.8.6c2.8 0 3.6-3.4 1.5-5.2-2.1-1.7-2.4-3.8-5.3-3.8Z"/>',
       scale: '<path d="M12 3v18M5 7h14M5 7l-3 6h6L5 7Zm14 0-3 6h6l-3-6ZM8 21h8"/>',
       cake: '<path d="M4 13h16v7H4zM4 13c0-2 2-3 4-3s4 1 4 3c0-2 2-3 4-3s4 1 4 3M8 10V6m8 4V6"/><path d="M7 4h2m6 0h2M7 20v1m5-1v1m5-1v1"/>',
       star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -83,7 +86,11 @@
       coin: '<circle cx="12" cy="12" r="9"/><path d="M14.8 9.3c-.5-.9-1.6-1.5-2.8-1.5-1.6 0-2.8.9-2.8 2.1 0 2.9 5.6 1.4 5.6 4.3 0 1.2-1.2 2.1-2.8 2.1-1.3 0-2.4-.6-2.9-1.5M12 6v1.8m0 8.4V18"/>',
       stethoscope: '<path d="M4 3h2M4 3v6a5 5 0 0 0 10 0V3h-2M9 14v2a5 5 0 0 0 10 0v-2"/><circle cx="19" cy="12" r="2"/>',
       edit: '<path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z"/>',
-      file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8m-8 4h8"/>'
+      file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8m-8 4h8"/>',
+      hospital: '<path d="M4 21V8l8-5 8 5v13"/><path d="M2 21h20M12 8v6m-3-3h6M10 21v-3.5h4V21"/>',
+      selector: '<path d="m7 15 5 5 5-5M7 9l5-5 5 5"/>',
+      check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+      clipboard: '<rect x="8" y="2.5" width="8" height="4" rx="1"/><path d="M16 4.5h2a2 2 0 0 1 2 2V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2h2M9 12h6m-6 4h4"/>'
     };
     return '<svg class="profile-line-icon profile-line-icon--' + name + '" width="' + (size || 18) +
       '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
@@ -472,6 +479,11 @@
     var middle = plotted.length >= 3 ? Math.floor(last / 2) : -1;
     var pawColors = ['#F2B58C', '#EA8F55', '#D9662F'];
     var pawScales = passport ? [2.1, 2.5, 3.1] : [0.98, 1.19, 1.54];
+    // 冰箱贴趋势图：只有最新点用大脚印（3.1，配气泡）；其他点的脚印缩到约 50%；横向间距小于小脚印宽度的点改画小圆点
+    var fridgeChart = variant === 'fridge';
+    var smallPawScale = pawScales[2] / 2;
+    var smallPawWidth = 14.4 * smallPawScale; // PAW_SHAPE 实际宽约 14.4 个单位
+    var dotRadius = 6.5;                      // 直径约 6pt（图宽约 340pt / 720 单位）
     var blend = function (list, t, hex) {
       var at = Math.min(list.length - 1, t * (list.length - 1));
       var i = Math.min(list.length - 2, Math.floor(at));
@@ -491,18 +503,28 @@
       var valueLabel = '';
       if (passport) {
         var k = blend(pawScales, t);
-        shape = '<g class="profile-chart-point-dot" style="fill:' + blend(pawColors, t, true) +
+        var tinyDot = false;
+        if (fridgeChart) {
+          k = isLast ? pawScales[2] : smallPawScale;
+          tinyDot = !isLast && ((index > 0 && point.x - plotted[index - 1].x < smallPawWidth) ||
+            (index < last && plotted[index + 1].x - point.x < smallPawWidth));
+        }
+        var fill = blend(pawColors, t, true);
+        shape = tinyDot ? '<circle class="profile-chart-point-dot" style="fill:' + fill + '" r="' + dotRadius + '"/>' :
+          '<g class="profile-chart-point-dot" style="fill:' + fill +
           '" transform="scale(' + k.toFixed(2) + ') translate(-12 -11.6)">' + PAW_SHAPE + '</g>';
+        var tipOf = tinyDot ? -dotRadius - 8 : -(8.6 * k) - 8;
         if (isLast) {
           var bubbleText = weightText(point.row.weightKg) + ' kg';
           var bubbleWidth = Math.max(112, bubbleText.length * 17 + 44);
-          var tip = -(8.6 * k) - 8;
+          var tip = tipOf;
           valueLabel = '<g class="profile-chart-bubble"><rect x="' + (-bubbleWidth / 2).toFixed(1) + '" y="' +
             (tip - 71).toFixed(1) + '" width="' + bubbleWidth + '" height="57" rx="28.5"/><path d="M-13 ' +
             (tip - 14).toFixed(1) + ' L0 ' + tip.toFixed(1) + ' L13 ' + (tip - 14).toFixed(1) + ' Z"/>' +
             '<text y="' + (tip - 33).toFixed(1) + '" text-anchor="middle">' + esc(bubbleText) + '</text></g>';
-        } else if (index === middle) {
-          valueLabel = '<text class="profile-chart-value" y="' + (-(8.6 * k) - 8).toFixed(1) +
+        } else if (fridgeChart ? (index === 0 && last > 0 && plotted[last].x - point.x > 90) : index === middle) {
+          // 冰箱贴：数值标签只标第一个点和最新点；第一个点离气泡太近时不标
+          valueLabel = '<text class="profile-chart-value" y="' + tipOf.toFixed(1) +
             '" text-anchor="middle">' + esc(weightText(point.row.weightKg)) + '</text>';
         }
       } else {
@@ -520,14 +542,24 @@
         '" aria-label="' + esc(label) + '"><title>' + esc(point.row.date + ' · ' + point.row.weightKg + 'kg') +
         '</title><circle class="profile-chart-point-hit" r="48"/>' + shape + valueLabel + '</g>';
     }).join('');
-    var dateLabels = plotted.map(function (point, index) {
-      if (index !== 0 && index !== last && index !== middle) return '';
-      var text = chartDateLabel(point.row.date, crossesYear);
-      if (index === middle && (text === chartDateLabel(plotted[0].row.date, crossesYear) ||
-        text === chartDateLabel(plotted[last].row.date, crossesYear))) return '';
-      var x = Math.max(50, Math.min(width - 50, point.x));
-      return '<text x="' + x.toFixed(1) + '" y="' + labelY + '" text-anchor="middle" class="profile-chart-label">' +
-        esc(text) + '</text>';
+    // X 轴最多 3 个标签（起点、中间刻度、终点）。按估算宽度放在图内，彼此太近时只留一个：先放中间刻度，再放终点、起点
+    var labelFont = 26; // 各主题标签字号在 viewBox 单位里的上限（20–26）
+    var labelWidth = function (text) { return text.length * labelFont * 0.62; };
+    var placed = [];
+    [middle, last, 0].forEach(function (index) {
+      if (index < 0 || !plotted[index]) return;
+      var text = chartDateLabel(plotted[index].row.date, crossesYear);
+      var half = labelWidth(text) / 2;
+      // 大图右下角有折角装饰（冰箱贴纸 .fh-fold，约 44 个 viewBox 单位），终点标签停在它左边
+      var x = Math.max(half + 4, Math.min(width - half - (passport ? 48 : 4), plotted[index].x));
+      var clash = placed.some(function (other) {
+        return other.text === text || Math.abs(other.x - x) < half + other.half + labelFont * 0.6;
+      });
+      if (!clash) placed.push({x: x, half: half, text: text});
+    });
+    var dateLabels = placed.sort(function (a, b) { return a.x - b.x; }).map(function (label) {
+      return '<text x="' + label.x.toFixed(1) + '" y="' + labelY + '" text-anchor="middle" class="profile-chart-label">' +
+        esc(label.text) + '</text>';
     }).join('');
     return (single ? '<div class="profile-chart-single">' : '') +
       '<svg class="profile-chart profile-chart--' + variant + (single ? ' profile-chart--single' : '') +
@@ -594,18 +626,21 @@
     return '<span class="fh-tape fh-tape--' + tone + '" aria-hidden="true"></span><span class="fh-pin fh-pin--' + tone + '" aria-hidden="true"></span>';
   }
 
+  /* 品种小彩旗（方案 B：系在体重圆章上）。这里只输出容器（拍立得的子元素，绝对定位铺满拍立得，层级在圆章下面），
+     具体几何由 drawFridgeBunting 按圆章的实际位置画：左端挂钩在白边左下（离左缘 12），右端系在圆章左下 8 点钟方向（被圆章盖住一点，不画挂钩点），
+     二次曲线自然下垂、左低右高；旗子沿绳子居中排列，按切线角度旋转，旗间 2.5；放不下才缩小（最小 75%）。 */
+  function breedBunting(breed) {
+    var text = String(breed || '').trim();
+    if (!text) return '';
+    return '<div class="fh-bunting" data-breed="' + esc(text) + '" aria-label="品种：' + esc(text) + '"><svg aria-hidden="true"></svg></div>';
+  }
+
   function renderFridgeHome(cat, weights) {
     var age = cat.birthDate ? Core.ageAt(cat.birthDate, today()) : null;
     var birthday = nextBirthday(cat);
     var progress = birthdayProgress(cat, birthday);
-    var gender = cat.sex === 'male' ? '♂' : cat.sex === 'female' ? '♀' : '';
-    var breedChars = Array.from(String(cat.breed || '').trim()).slice(0, 7);
-    var bunting = breedChars.length ? '<div class="fh-bunting" aria-label="品种：' + esc(cat.breed) + '"><svg viewBox="0 0 119 10" aria-hidden="true">' +
-      '<path d="M1 2 C 30 10, 90 10, 118 2" stroke="#C99A72" stroke-width="1.4" fill="none"/></svg><div class="fh-flags">' +
-      breedChars.map(function (ch, i) {
-        return '<svg width="17" height="28" viewBox="0 0 17 28" aria-hidden="true"><polygon points="0,0 17,0 17,15.4 8.5,28 0,15.4" fill="' +
-          BUNTING_COLORS[i % BUNTING_COLORS.length] + '"/><text x="8.5" y="12" text-anchor="middle" font-size="10" font-weight="800" fill="#6B3E21">' + esc(ch) + '</text></svg>';
-      }).join('') + '</div></div>' : '';
+    var gender = cat.sex === 'male' ? lineIcon('gender-male', 16) : cat.sex === 'female' ? lineIcon('gender-female', 16) : '';
+    var bunting = breedBunting(cat.breed);
     var filled = Math.round(progress / 10);
     var paws = '';
     for (var i = 0; i < 10; i++) paws += pawSvg(i < filled ? '#E59AB0' : '#F3D5DC', 12, i < filled ? 'is-on' : '');
@@ -613,14 +648,14 @@
       '<section class="profile-fridge-board"><span class="fh-heartpin" aria-hidden="true"></span><div class="profile-fridge-layout">' +
       '<div class="fh-left"><article class="profile-fridge-polaroid"><span class="fh-tape fh-tape--yellow" aria-hidden="true"></span>' +
       '<span class="fh-tape fh-tape--blue fh-tape--small" aria-hidden="true"></span><div class="profile-fridge-photo">' + profilePhoto(cat, false) +
-      '</div><strong>' + pawSvg('#F2B58C', 14) + '<span class="profile-fridge-name">' + esc(cat.name) + '</span>' +
-      (gender ? '<span class="profile-fridge-gender" aria-label="' +
-      (cat.sex === 'male' ? '公猫' : '母猫') + '">' + gender + '</span>' : '') +
-      '</strong>' + (weights[0] ? '<button type="button" class="cp-magnet" data-action="weight-add" aria-label="记体重，当前 ' +
+      '</div>' + (weights[0] ? '<span class="fh-magnet-anchor"><button type="button" class="cp-magnet" data-action="weight-add" aria-label="记体重，当前 ' +
         esc(weightText(weights[0].weightKg)) + ' 千克"><b>' + esc(weightText(weights[0].weightKg)) +
-        '</b><small>kg</small></button>' : '') +
+        '</b><small>kg</small></button></span>' : '') + '<strong>' + pawSvg('#F2B58C', 14) + '<span class="profile-fridge-name">' + esc(cat.name) + '</span>' +
+      (gender ? '<span class="profile-fridge-gender" role="img" aria-label="' +
+      (cat.sex === 'male' ? '公猫' : '母猫') + '">' + gender + '</span>' : '') +
+      '</strong>' + bunting +
       (cat.sterilized === true ? '<span class="fh-heart"><svg viewBox="0 0 54 46" aria-hidden="true"><path d="M27 43 C 6 29, 2 17, 9 9 C 15 3, 24 5, 27 12 C 30 5, 39 3, 45 9 C 52 17, 48 29, 27 43 Z"/><path class="fh-heart-shine" d="M12 12 C14 9 18 9 20 11"/></svg><b>已绝育</b></span>' : '') +
-      '</article>' + bunting + '</div>' +
+      '</article></div>' +
       '<div class="profile-sticky-stack">' +
       '<div class="profile-sticky profile-sticky--age">' +
       '<span class="profile-magnet profile-magnet--age" aria-hidden="true"></span>' +
@@ -1359,6 +1394,137 @@
       '</article>' + passportPagination(pageCount) + '</div>';
   }
 
+  /* 体重圆章右缘 = 右侧生日日历卡左缘 − 4：拍立得和日历卡都有微小旋转，CSS 只能给一个近似值，
+     这里按两者的实际几何量一次间距，再微调 right（只在冰箱贴首页有圆章时运行；窗口变化时重算） */
+  var FRIDGE_MAGNET_GAP = 4;
+  function fridgeCardLeftAt(card, y) {
+    var rect = card.getBoundingClientRect();
+    var matrix = global.getComputedStyle(card).transform;
+    var m = matrix && matrix !== 'none' ? /matrix\(([^)]+)\)/.exec(matrix) : null;
+    if (!m) return rect.left;
+    var parts = m[1].split(',').map(Number), cos = parts[0], sin = parts[1];
+    var w = card.offsetWidth, h = card.offsetHeight;
+    var cx = (rect.left + rect.right) / 2, cy = (rect.top + rect.bottom) / 2;
+    var t = ((y - cy) + (w / 2) * sin) / cos;
+    t = Math.max(-h / 2, Math.min(h / 2, t));
+    return cx + (-w / 2) * cos - t * sin;
+  }
+  function syncFridgeMagnet(root) {
+    var magnet = root && root.querySelector('.cp-magnet');
+    var card = root && root.querySelector('.profile-sticky-stack > :last-child');
+    if (!magnet || !card || !global.getComputedStyle) return;
+    magnet.style.right = '';
+    var rect = magnet.getBoundingClientRect();
+    var cardRect = card.getBoundingClientRect();
+    if (!rect.width || rect.bottom < cardRect.top || rect.top > cardRect.bottom) return;
+    var gap = fridgeCardLeftAt(card, (rect.top + rect.bottom) / 2) - rect.right;
+    var right = parseFloat(global.getComputedStyle(magnet).right) || 0;
+    magnet.style.right = (right - (gap - FRIDGE_MAGNET_GAP)).toFixed(2) + 'px';
+  }
+  /* 画品种小彩旗（见 breedBunting）。坐标都是拍立得自己的版面坐标（未旋转），SVG 的 viewBox = 拍立得宽高，所以 1 单位 = 1px，并跟着拍立得一起旋转 */
+  var BUNTING_COLORS_N = BUNTING_COLORS.length;
+  var BUNTING = {flagW: 17, minScale: 0.75, gap: 2.5, hookX: 12, sag: 11, hookXNear: 8, tuck: 3, clearance: 4, tipGap: 8, rowPad: 6};
+  function drawFridgeBunting(root) {
+    var box = root && root.querySelector('.fh-bunting');
+    if (!box) return;
+    var pol = box.parentElement, svg = box.querySelector('svg');
+    var W = pol.offsetWidth, H = pol.offsetHeight;
+    var left = pol.closest('.fh-left');
+    if (left) left.style.marginBottom = '';
+    if (!W || !H || !svg) return;
+    var chars = Array.from(box.dataset.breed || '');
+    var n = chars.length;
+    // 圆章（拍立得版面坐标）和绳子两端
+    var magnet = pol.querySelector('.cp-magnet');
+    var mc = null;
+    if (magnet && magnet.offsetWidth) {
+      var anchor = magnet.offsetParent;
+      var r = magnet.offsetWidth / 2;
+      mc = {x: anchor.offsetLeft + magnet.offsetLeft + r, y: anchor.offsetTop + magnet.offsetTop + r, r: r};
+    }
+    var ex, ey;
+    if (mc) {
+      ex = mc.x - 0.866 * (mc.r - BUNTING.tuck); ey = mc.y + 0.5 * (mc.r - BUNTING.tuck);
+    } else { ex = W - BUNTING.hookX; ey = H - 14; }
+    var lx = BUNTING.hookX;
+    // 拍立得整体旋转了（约 −3°），版面里同一个 y 在屏幕上左端会比右端低 ≈ 弦长 × tan3°：
+    // 左挂钩的 y 按「右端系点」的屏幕高度反推，这样两端在屏幕上同高
+    var tilt = 0;
+    var tm = global.getComputedStyle ? /matrix\(([^)]+)\)/.exec(global.getComputedStyle(pol).transform || '') : null;
+    if (tm) { var tp = tm[1].split(',').map(Number); tilt = Math.atan2(tp[1], tp[0]); }
+    var ly = ey + (ex - lx) * Math.tan(tilt);
+    var paw = pol.querySelector(':scope > strong > svg');
+    if (paw && paw.getBoundingClientRect().width) {
+      var strongEl = paw.parentElement;
+      var pawLeft = strongEl.offsetLeft + paw.offsetLeft;
+      var pawTop = strongEl.offsetTop + paw.offsetTop;
+      // 挂钩不能压到名字左边的爪印图标：会碰到就往左移到离拍立得左缘 8
+      if (Math.abs(lx - (pawLeft + paw.offsetWidth / 2)) < paw.offsetWidth / 2 + 4 && ly < pawTop + paw.offsetHeight + 4) lx = BUNTING.hookXNear;
+    }
+    var cxc = (lx + ex) / 2, cyc = (ly + ey) / 2 + BUNTING.sag * 2; // 二次曲线控制点：弦中点往下 2 × sag，最低点下垂 sag
+    var chord = ex - lx;
+    var fw = BUNTING.flagW;
+    var rowLen = function (w) { return n * w + (n - 1) * BUNTING.gap; };
+    if (rowLen(fw) > chord - BUNTING.rowPad * 2) {
+      fw = Math.max(BUNTING.flagW * BUNTING.minScale, (chord - BUNTING.rowPad * 2 - (n - 1) * BUNTING.gap) / n);
+    }
+    var fh = fw * 1.65;
+    var curve = function (x) {
+      var t = Math.max(0, Math.min(1, (x - lx) / chord));
+      var y = (1 - t) * (1 - t) * ly + 2 * t * (1 - t) * cyc + t * t * ey;
+      var dy = 2 * (1 - t) * (cyc - ly) + 2 * t * (ey - cyc);
+      return {x: x, y: y, angle: Math.atan2(dy, chord)};
+    };
+    var shape = function (cx0, i) {
+      var c = curve(cx0), cos = Math.cos(c.angle), sin = Math.sin(c.angle);
+      var local = [[-fw / 2, 0], [fw / 2, 0], [fw / 2, fh * 0.55], [0, fh], [-fw / 2, fh * 0.55]];
+      return {c: c, points: local.map(function (p) { return {x: c.x + p[0] * cos - p[1] * sin, y: c.y + p[0] * sin + p[1] * cos}; }), i: i};
+    };
+    var flagsAt = function (start) {
+      return chars.map(function (ch, i) { return shape(start + i * (fw + BUNTING.gap) + fw / 2, i); });
+    };
+    var tooClose = function (flags) {
+      if (!mc) return false;
+      return flags.some(function (f) {
+        return f.points.some(function (p) { return Math.hypot(p.x - mc.x, p.y - mc.y) - mc.r < BUNTING.clearance; });
+      });
+    };
+    // 居中；最右边的旗子离圆章不足 4 时，旗子在绳子上整体往左挪（不缩小）
+    var start = W / 2 - rowLen(fw) / 2; // 旗子行以名字（拍立得中线）为中心
+    var flags = flagsAt(start);
+    while (tooClose(flags) && start > lx + BUNTING.rowPad) { start -= 0.5; flags = flagsAt(start); }
+    var out = '<path d="M' + lx.toFixed(1) + ' ' + ly.toFixed(1) + ' Q' + cxc.toFixed(1) + ' ' + cyc.toFixed(1) + ' ' + ex.toFixed(1) + ' ' + ey.toFixed(1) +
+      '" stroke="#C99A72" stroke-width="1.4" fill="none"/><circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="2.2" fill="#C99A72"/>';
+    flags.forEach(function (f) {
+      out += '<g transform="translate(' + f.c.x.toFixed(1) + ' ' + f.c.y.toFixed(1) + ') rotate(' + (f.c.angle * 180 / Math.PI).toFixed(1) + ')">' +
+        '<polygon points="' + (-fw / 2).toFixed(1) + ',0 ' + (fw / 2).toFixed(1) + ',0 ' + (fw / 2).toFixed(1) + ',' + (fh * 0.55).toFixed(1) + ' 0,' + fh.toFixed(1) + ' ' +
+        (-fw / 2).toFixed(1) + ',' + (fh * 0.55).toFixed(1) + '" fill="' + BUNTING_COLORS[f.i % BUNTING_COLORS_N] + '"/>' +
+        '<text x="0" y="' + (fh * 0.38).toFixed(1) + '" text-anchor="middle" font-size="' + (fw * 0.59).toFixed(1) + '" font-weight="800" fill="#6B3E21">' + esc(chars[f.i]) + '</text></g>';
+    });
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.innerHTML = out;
+    // 旗子最下面的尖角离卡片底边至少 8：不够时给左列加底部空间（不压到下一张卡）
+    var board = root.querySelector('.profile-fridge-board');
+    if (board && left) {
+      var tip = -Infinity;
+      Array.prototype.forEach.call(svg.querySelectorAll('g'), function (g) { tip = Math.max(tip, g.getBoundingClientRect().bottom); });
+      var room = board.getBoundingClientRect().bottom - tip;
+      if (room < BUNTING.tipGap) left.style.marginBottom = (16 + Math.ceil(BUNTING.tipGap - room)) + 'px';
+    }
+  }
+  var fridgeMagnetBound = false;
+  function bindFridgeMagnet(root) {
+    if (!root || !(root.querySelector('.cp-magnet') || root.querySelector('.fh-bunting'))) return;
+    syncFridgeMagnet(root); drawFridgeBunting(root);
+    if (global.requestAnimationFrame) global.requestAnimationFrame(function () { syncFridgeMagnet(root); drawFridgeBunting(root); });
+    if (fridgeMagnetBound || !global.addEventListener) return;
+    fridgeMagnetBound = true;
+    global.addEventListener('resize', function () {
+      var content = document.getElementById('profileContent');
+      syncFridgeMagnet(content); drawFridgeBunting(content);
+    });
+  }
+
   function syncPassportDimensions(book) {
     if (!book) return;
     var spread = book.querySelector('.growth-passport-spread');
@@ -1623,16 +1789,16 @@
       '</span><span class="profile-photo-polaroid-caption"' + (!editingCatId ? ' data-profile-name-caption' : '') +
       ' aria-hidden="true">' + (!editingCatId ? esc(source.name || '给它起个名字') : '') + '</span></button>' +
       '<span class="profile-photo-paw" aria-hidden="true">' + lineIcon('paw', 16) + '</span>' +
-      '<button type="button" class="profile-photo-camera" data-action="profile-photo-options" ' +
-      'aria-label="照片选项" aria-expanded="false" aria-controls="profilePhotoOptions">' +
+      // No photo yet: the Polaroid and the camera badge both open the picker, no action row below.
+      (hasPhoto ? '<button type="button" class="profile-photo-camera" data-action="profile-photo-options" ' +
+        'aria-label="照片选项" aria-expanded="false" aria-controls="profilePhotoOptions">'
+        : '<button type="button" class="profile-photo-camera" data-action="profile-photo-select" aria-label="添加照片">') +
       icon('camera', 15) + '</button></div>' +
-      '<div id="profilePhotoOptions" class="profile-photo-options' +
-      (hasPhoto ? ' profile-photo-options--with-remove' : '') +
-      '" role="group" aria-label="照片操作" hidden>' +
-      '<button type="button" data-action="profile-photo-select">' + icon('camera', 16) +
-      '<span>' + (hasPhoto ? '更换照片' : '添加照片') + '</span></button>' +
-      (hasPhoto ? '<button type="button" data-action="profile-photo-remove">' + icon('trash-2', 16) +
-        '<span>移除照片</span></button>' : '') + '</div>' +
+      (hasPhoto ? '<div id="profilePhotoOptions" class="profile-photo-options profile-photo-options--with-remove" ' +
+        'role="group" aria-label="照片操作" hidden>' +
+        '<button type="button" data-action="profile-photo-select">' + icon('camera', 16) + '<span>更换照片</span></button>' +
+        '<button type="button" data-action="profile-photo-remove">' + icon('trash-2', 16) +
+        '<span>移除照片</span></button></div>' : '') +
       '<input id="catPhotoInput" type="file" accept="image/*" class="visually-hidden" ' +
       'tabindex="-1" aria-hidden="true"></div></section>' +
       '<section class="profile-editor-section profile-editor-basic-card compact-card fm-card" aria-labelledby="profileBasicTitle">' +
@@ -1697,10 +1863,10 @@
     '记录就医': '先填基本信息，其余按需展开', '编辑就医': '修改后点底部按钮保存', '就医详情': '这一次就诊的完整记录',
     '记录体重': '记下今天的体重', '编辑体重': '修改后点底部按钮保存'
   };
-  function formTitle(kicker, title, subtitle) {
+  function formTitle(kicker, title, subtitle, actionHtml) {
     return '<header class="page-header page-hero-card page-hero-header hang-tag form-hang-tag"><div class="page-header__copy page-hero-copy">' +
       '<h3 class="page-title" id="profileFormTitle">' + esc(title) + '</h3><p class="daily-support">' + esc(subtitle || FORM_TAG_SUBTITLES[title] || '') + '</p></div>' +
-      heroCat() + '</header>';
+      heroCat() + (actionHtml ? '<div class="page-header__actions">' + actionHtml + '</div>' : '') + '</header>';
   }
   /* 吊牌卡右侧的小猫（整页表单和列表子页共用） */
   function heroCat() {
@@ -1710,12 +1876,13 @@
   }
 
   /* 有未保存内容时先弹「放弃这次修改？」；没有 UI.openConfirm 的环境（测试桩）退回浏览器 confirm */
-  function confirmDiscard(message, onDiscard) {
+  function confirmDiscard(message, onDiscard, options) {
+    options = options || {};
     var onStay = popStay;
     popStay = null;
     if (MP.UI && typeof MP.UI.openConfirm === 'function') {
-      MP.UI.openConfirm('放弃这次修改？', message, '继续编辑', function () { if (onStay) onStay(); }, {
-        confirmTone: 'accent', unsaved: true, alternativeLabel: '放弃修改', onAlternative: onDiscard
+      MP.UI.openConfirm(options.title || '放弃这次修改？', message, '继续编辑', function () { if (onStay) onStay(); }, {
+        confirmTone: 'accent', unsaved: true, alternativeLabel: options.discardLabel || '放弃修改', onAlternative: onDiscard
       });
       return;
     }
@@ -1804,14 +1971,34 @@
   var legacyVisitTypes = {'绝育手术': '手术', '其他手术': '手术', '牙科护理': '其他'};
   function displayVisitType(value) { return legacyVisitTypes[value] || value || ''; }
   function visitTypeOptions(selected) {
-    return '<option value="">请选择</option>' + medicalTypes.map(function (label) {
+    return medicalPlaceholderOption(Boolean(selected)) + medicalTypes.map(function (label) {
       var stored = label === '手术' ? (selected === '绝育手术' ? selected : '其他手术')
         : label === '其他' && selected === '牙科护理' ? selected : label;
       return '<option value="' + esc(stored) + '"' + (selected && stored === selected ? ' selected' : '') + '>' + esc(label) + '</option>';
     }).join('');
   }
   var recoveryStatuses = ['治疗中', '观察中', '已康复', '不适用'];
-  var insuranceStatuses = ['未申请', '审核中', '已赔付', '部分赔付', '未获赔付', '不适用'];
+  // 理赔状态（2026-12）：未申请 / 已申请 / 审核中 / 已到账 / 未通过；旧值和空值由 MP.Medical 统一换算
+  var insuranceStatuses = ['未申请', '已申请', '审核中', '已到账', '未通过'];
+  var legacyInsuranceStatuses = {'已赔付': '已到账', '部分赔付': '已到账', '未获赔付': '未通过', '不适用': '未申请'};
+  function insuranceStatusOf(value) {
+    if (MP.Medical && typeof MP.Medical.normalizeInsuranceStatus === 'function') return MP.Medical.normalizeInsuranceStatus(value);
+    var text = typeof value === 'string' ? value.trim() : '';
+    return legacyInsuranceStatuses[text] || text || '未申请';
+  }
+  // 状态胶囊配色（css/controls.css 第 19 组 .pill--*）
+  var insurancePillTone = {'未申请': 'neutral', '已申请': 'accent', '审核中': 'accent', '已到账': 'ok', '未通过': 'danger'};
+  var recoveryPillTone = {'治疗中': 'warn', '观察中': 'warn', '已康复': 'ok'};
+  function medicalSelfPaid(row) {
+    if (MP.Medical && typeof MP.Medical.selfPaid === 'function') return MP.Medical.selfPaid(row);
+    var total = medicalAmount(row.totalCost);
+    var paid = medicalAmount(row.paidAmount);
+    return total === null || paid === null ? null : Math.max(0, Number((total - paid).toPrecision(15)));
+  }
+  function medicalDaysUntil(date) {
+    var days = Math.round((Date.parse(date + 'T00:00:00Z') - Date.parse(today() + 'T00:00:00Z')) / 86400000);
+    return Number.isFinite(days) ? days : null;
+  }
 
   function medicalRows(cat) {
     return (MP.state.medicalRecords || []).filter(function (row) { return row.catId === cat.id; })
@@ -1831,6 +2018,18 @@
       Date.parse(today() + 'T00:00:00Z')) / 86400000);
     if (!Number.isFinite(days) || (days >= 0 && (row.reminderDays == null || days > Number(row.reminderDays)))) return '';
     return days < 0 ? '复诊已逾期 ' + (-days) + ' 天' : days === 0 ? '今天复诊' : days + ' 天后复诊';
+  }
+
+  // 就医记录列表标签（猫咪档案卡 + 就医历史列表共用）：有未完成的复诊 →「待复诊 MM-DD」（跨年显示完整日期）；
+  // 否则有康复状态（治疗中 / 观察中 / 已康复）→ 显示状态；「不适用」或没有 → 不显示。
+  function medicalListTag(row) {
+    if (row.followUpDate && !row.reminderCompleted) {
+      var sameYear = String(row.followUpDate).slice(0, 4) === String(today()).slice(0, 4);
+      return {text: '待复诊 ' + (sameYear ? String(row.followUpDate).slice(5) : row.followUpDate), tone: 'treating', pill: 'reminder'};
+    }
+    var status = row.recoveryStatus;
+    if (!status || status === '不适用') return null;
+    return {text: status, tone: recoveryTone[status] || 'none', pill: status === '已康复' ? 'paid' : 'pending'};
   }
 
   var recoveryTone = {'治疗中': 'treating', '观察中': 'treating', '已康复': 'done', '不适用': 'none'};
@@ -1853,13 +2052,13 @@
     var last = rows[0];
     var note = '';
     if (last) {
-      var status = last.recoveryStatus;
+      var tag = medicalListTag(last);
       note = '<button type="button" class="cp-note" data-action="medical-detail" data-id="' + esc(last.id) +
         '" title="' + esc(last.title + ' · ' + last.visitDate) + '"><span class="cp-note-tape" aria-hidden="true"></span>' +
         '<span class="cp-note-fold" aria-hidden="true"></span><span class="cp-note-text"><strong>' + esc(last.title) +
         '</strong><span class="cp-note-meta"><span><time datetime="' + esc(last.visitDate) + '">' + esc(last.visitDate) +
-        '</time> · 最近就诊</span>' + (status ? '<span class="cp-state cp-state--' + (recoveryTone[status] || 'none') + '">' +
-        esc(status) + '</span>' : '') + '</span></span>' + icon('chevron-right', 14) + '</button>';
+        '</time> · 最近就诊</span>' + (tag ? '<span class="cp-state cp-state--' + tag.tone + '">' +
+        esc(tag.text) + '</span>' : '') + '</span></span>' + icon('chevron-right', 14) + '</button>';
     }
     return '<section class="cp-card cp-card--passport cp-medical' + (hasRows ? '' : ' cp-medical--empty') +
       '" aria-label="就医记录">' + paperHoles(6) +
@@ -1895,7 +2094,7 @@
         '</strong><span>' + label + '</span></div>';
     };
     var last = rows[0];
-    var tone = last ? recoveryTone[last.recoveryStatus || '不适用'] || 'none' : '';
+    var lastTag = last ? medicalListTag(last) : null;
     return '<section class="cp-card cp-card--fridge cp-medical' + (hasRows ? '' : ' cp-medical--empty') + '" aria-label="就医记录">' +
       fridgeDecor('green') +
       '<div class="cp-head"><div class="cp-title"><svg width="22" height="17" viewBox="0 0 24 18" aria-hidden="true"><g transform="rotate(-28 12 9)">' +
@@ -1914,7 +2113,7 @@
         '<span class="fh-note-icon" aria-hidden="true">' + pawSvg('#8FA84A', 19) + '</span>' +
         '<span class="cp-recent-text"><span class="cp-recent-title"><strong>' + esc(last.title) + '</strong></span>' +
         '<span class="cp-recent-date"><time datetime="' + esc(last.visitDate) + '">' + esc(last.visitDate) + '</time> 最近就诊' +
-        '<span class="cp-state cp-state--' + tone + '">' + esc(last.recoveryStatus || '不适用') + '</span></span></span>' +
+        (lastTag ? '<span class="cp-state cp-state--' + lastTag.tone + '">' + esc(lastTag.text) + '</span>' : '') + '</span></span>' +
         icon('chevron-right', 16) + '</button></div>' +
         '<div class="cp-medical-foot"><button type="button" class="cp-link" data-action="medical-history">就医历史 ' +
         icon('chevron-right', 16) + '</button></div>' : '') + '</section>';
@@ -1930,11 +2129,18 @@
       heroCat() + '</header></div>';
   }
 
+  // 下拉框：「请选择」只做没选时的占位提示，不出现在选项列表里（disabled + hidden）
+  function medicalPlaceholderOption(hasValue, label) {
+    return '<option value="" disabled hidden' + (hasValue ? '' : ' selected') + '>' + esc(label || '请选择') + '</option>';
+  }
+
   function medicalOptions(values, selected, placeholder) {
-    return (placeholder ? '<option value="">' + esc(placeholder) + '</option>' : '') +
+    var known = values.some(function (value) { return String(selected) === String(value); });
+    return (placeholder ? medicalPlaceholderOption(known, placeholder) : '') +
       values.map(function (value) {
-        return '<option value="' + esc(value) + '"' + (String(selected) === String(value) ? ' selected' : '') +
-          '>' + esc(value) + '</option>';
+        var item = Array.isArray(value) ? value : [value, value];
+        return '<option value="' + esc(item[0]) + '"' + (String(selected) === String(item[0]) ? ' selected' : '') +
+          '>' + esc(item[1]) + '</option>';
       }).join('');
   }
 
@@ -1943,10 +2149,10 @@
       back + '">‹ 返回</button><h3>' + esc(title) + '</h3>';
   }
 
+  // 金额、体重允许带千分位（输入框失焦后自动加逗号），统一由 Utils.parseAmount 解析
   function medicalAmount(value) {
-    if (value == null || (typeof value === 'string' && !value.trim())) return null;
-    var number = Number(value);
-    return Number.isFinite(number) && number >= 0 ? number : null;
+    var number = Utils.parseAmount(value);
+    return number !== null && number >= 0 ? number : null;
   }
 
   function medicalMismatch(total, expenses) {
@@ -1975,7 +2181,7 @@
         return medicalAmount(row.querySelector('[name="expenseAmount"]').value);
       });
       total.value = amounts.length && amounts.every(function (amount) { return amount !== null; })
-        ? String(Number(amounts.reduce(function (sum, amount) { return sum + amount; }, 0).toPrecision(15))) : '';
+        ? Utils.formatCurrency(Number(amounts.reduce(function (sum, amount) { return sum + amount; }, 0).toPrecision(15)), '', {plain: true}) : '';
     }
     updateMedicalMismatch(form);
   }
@@ -1989,17 +2195,81 @@
     warning.hidden = !(visit && claim && claim < visit);
   }
 
+  function medicalFieldFilled(form, name) {
+    var control = form.elements.namedItem(name);
+    if (!control || control.length > 1 && !control.type) return false;
+    if (control.type === 'checkbox') return control.checked;
+    var value = String(control.value || '').trim();
+    return Boolean(value) && !(name === 'recoveryStatus' && value === '不适用') &&
+      !(name === 'insuranceStatus' && value === '未申请') && !(name === 'reminderDays' && !form.elements.namedItem('followUpDate').value);
+  }
+
   function updateMedicalGroupCounts(form) {
     form.querySelectorAll('[data-medical-count]').forEach(function (badge) {
       var filled = badge.dataset.medicalCount.split(',').filter(function (name) {
-        var control = form.elements.namedItem(name);
-        if (!control) return false;
-        if (control.type === 'checkbox') return control.checked;
-        var value = String(control.value || '').trim();
-        return Boolean(value) && !(name === 'recoveryStatus' && value === '不适用');
+        return medicalFieldFilled(form, name);
       }).length;
+      if (badge.dataset.medicalCount.indexOf('totalCost') >= 0) filled += form.querySelectorAll('.medical-expense').length ? 1 : 0;
       badge.textContent = filled ? '已填 ' + filled + ' 项' : '未填写';
     });
+    updateMedicalGroupSummaries(form);
+  }
+
+  // 收起的卡片标题下显示一行摘要（「¥7,315 · 理赔审核中」「7 张」）；没有内容时显示卡片的说明
+  function updateMedicalGroupSummaries(form) {
+    var value = function (name) {
+      var control = form.elements.namedItem(name);
+      return control && control.type !== 'checkbox' && control.value != null ? String(control.value).trim() : '';
+    };
+    var optionText = function (name) {
+      var control = form.elements.namedItem(name);
+      var option = control && control.value && control.selectedOptions && control.selectedOptions[0];
+      return option ? option.textContent : '';
+    };
+    var currency = value('currency');
+    var status = insuranceStatusOf(value('insuranceStatus'));
+    var total = Utils.formatCurrency(value('totalCost'), currency);
+    var recovery = value('recoveryStatus');
+    var summaries = {
+      basic: [value('visitDate'), optionText('visitType'), value('hospital') || value('title')],
+      exam: [value('diagnosis').split('\n')[0], value('treatment').split('\n')[0], value('weightKg') ? value('weightKg') + ' kg' : ''],
+      fee: [total, status !== '未申请' ? '理赔' + status : total ? '未申请理赔' : ''],
+      followup: [value('followUpDate') ? '复诊 ' + value('followUpDate') : '', recovery && recovery !== '不适用' ? recovery : '']
+    };
+    Object.keys(summaries).forEach(function (key) {
+      var target = form.querySelector('[data-medical-summary="' + key + '"]');
+      if (target) target.textContent = summaries[key].filter(Boolean).join(' · ') || target.dataset.hint || '';
+    });
+  }
+
+  function syncMedicalClaimFields(form) {
+    var control = form.elements.namedItem('insuranceStatus');
+    var status = insuranceStatusOf(control && control.value);
+    form.querySelectorAll('[data-claim-field]').forEach(function (element) { element.hidden = status === '未申请'; });
+    form.querySelectorAll('[data-paid-field]').forEach(function (element) { element.hidden = status !== '已到账'; });
+    var hint = form.querySelector('[data-claim-hint]');
+    if (hint) hint.hidden = status === '已到账';
+  }
+
+  function syncMedicalFollowUpFields(form) {
+    var control = form.elements.namedItem('followUpDate');
+    var hasDate = Boolean(control && control.value);
+    form.querySelectorAll('[data-followup-field]').forEach(function (element) { element.hidden = !hasDate; });
+    var hint = form.querySelector('[data-followup-hint]');
+    if (hint) hint.hidden = hasDate;
+  }
+
+  function syncMedicalCurrency(form) {
+    var control = form.elements.namedItem('currency');
+    var symbol = Utils.currencySymbol(control ? control.value : '');
+    form.querySelectorAll('[data-currency-symbol]').forEach(function (element) { element.textContent = symbol; });
+  }
+
+  function syncMedicalForm(form) {
+    syncMedicalCurrency(form);
+    syncMedicalClaimFields(form);
+    syncMedicalFollowUpFields(form);
+    updateMedicalGroupCounts(form);
   }
 
   function resizeMedicalTextarea(textarea) {
@@ -2026,7 +2296,7 @@
     var filtered = rows.filter(function (row) {
       return (!medicalFilter.year || String(row.visitDate || '').slice(0, 4) === medicalFilter.year) &&
         (!medicalFilter.type || displayVisitType(row.visitType) === medicalFilter.type) &&
-        (!medicalFilter.status || row.recoveryStatus === medicalFilter.status || row.insuranceStatus === medicalFilter.status) &&
+        (!medicalFilter.status || row.recoveryStatus === medicalFilter.status || insuranceStatusOf(row.insuranceStatus) === medicalFilter.status) &&
         (!keyword || [row.title, row.hospital, row.reason, row.examItems, row.examResults, row.diagnosis,
           row.treatment, row.prescriptions, row.advice, row.notes].join(' ').toLowerCase().includes(keyword));
     });
@@ -2039,10 +2309,9 @@
       if (total !== null) { bucket.total += total; bucket.totalCount++; }
       else bucket.unknown++;
       var self = null;
-      if (total !== null && ['不适用', '未获赔付'].includes(row.insuranceStatus)) self = total;
-      else if (total !== null && ['审核中', '已赔付', '部分赔付'].includes(row.insuranceStatus) && paid !== null && paid <= total) {
-        self = total - paid;
-      }
+      var claim = insuranceStatusOf(row.insuranceStatus);
+      if (total !== null && ['未申请', '未通过'].includes(claim)) self = total;
+      else if (total !== null && claim === '已到账' && paid !== null && paid <= total) self = total - paid;
       if (self === null) bucket.excluded++;
       else { bucket.self += self; bucket.selfCount++; }
     });
@@ -2093,16 +2362,16 @@
       if (!month || month.key !== key) months.push(month = {key: key, rows: []});
       month.rows.push(row);
     });
-    var insuranceTone = {'审核中': 'pending', '已赔付': 'paid', '部分赔付': 'paid', '未获赔付': 'denied'};
+    var insuranceTone = {'已申请': 'pending', '审核中': 'pending', '已到账': 'paid', '未通过': 'denied'};
     var typeTone = {'疾病就诊': 'illness', '手术': 'surgery', '疫苗接种': 'vaccine', '健康体检': 'checkup', '复诊': 'followup'};
     var pawColors = ['#E8683A', '#EA8F55', '#F2B58C'];
     var rowIndex = 0;
     function medicalCard(row) {
       var position = rowIndex++;
       var amount = medicalAmount(row.totalCost);
-      var reminder = medicalReminder(row);
-      var status = row.insuranceStatus || '不适用';
-      var meta = [row.hospital, amount !== null ? (row.currency || '未标明币种') + ' ' + amount : ''].filter(Boolean).join(' · ');
+      var listTag = medicalListTag(row);
+      var status = insuranceStatusOf(row.insuranceStatus);
+      var meta = [row.hospital, amount !== null ? Utils.formatCurrency(amount, row.currency) : ''].filter(Boolean).join(' · ');
       var visitType = displayVisitType(row.visitType);
       return '<li class="medical-timeline-item">' + pawDot(pawColors[Math.min(position, 2)]) +
         '<button type="button" class="medical-record-card' + (position === 0 ? ' medical-record-card--note' : '') +
@@ -2112,8 +2381,8 @@
         '</strong><time datetime="' + esc(row.visitDate) + '">' + esc(String(row.visitDate || '').slice(5)) + '</time></span>' +
         '<span class="medical-record-pills">' + (row.visitType ? '<span class="medical-type-pill medical-type-pill--' +
           (typeTone[visitType] || 'other') + '">' + esc(visitType) + '</span>' : '') +
-        (status === '不适用' ? '' : '<span class="medical-status-pill medical-status-pill--' + (insuranceTone[status] || 'none') + '">' + esc(status) + '</span>') +
-        (reminder ? '<span class="medical-status-pill medical-status-pill--reminder">' + esc(reminder) + '</span>' : '') + '</span>' +
+        (status === '未申请' ? '' : '<span class="medical-status-pill medical-status-pill--' + (insuranceTone[status] || 'none') + '">' + esc(status) + '</span>') +
+        (listTag ? '<span class="medical-status-pill medical-status-pill--' + listTag.pill + '">' + esc(listTag.text) + '</span>' : '') + '</span>' +
         (meta ? '<span class="medical-record-meta">' + esc(meta) + '</span>' : '') + '</span>' +
         lineIcon('chevron-right', 16) + '</button></li>';
     }
@@ -2153,27 +2422,41 @@
       (rows.length ? '没有符合条件的就医记录。' : '还没有就医记录') + '</p>' + addButton() + '</div>') + '</div>';
   }
 
+  // options: type / required / hint（占位例子）/ textarea（默认单行高，输入多了自动变高）/ values|optionsHtml（下拉框，右侧上下箭头）
+  //          decimal（数字键盘）/ money（失焦后加千分位）/ prefix（框内左侧货币符号）/ suffix（框内右侧单位）/ attrs（加在整个字段上）
   function medicalField(name, label, value, options) {
     options = options || {};
     var attrs = ' name="' + name + '"' + (options.required ? ' required' : '');
+    var placeholder = options.hint ? ' placeholder="' + esc(options.hint) + '"' : '';
     var control;
     if (options.type === 'date') control = profileDateControl(name, value, options.required, true);
     else if (options.optionsHtml || options.values) {
-      control = '<select class="ios-input"' + attrs + '>' +
-        (options.optionsHtml || medicalOptions(options.values, value, options.placeholder)) + '</select>';
+      control = '<span class="medical-select"><select class="ios-input"' + attrs + '>' +
+        (options.optionsHtml || medicalOptions(options.values, value, options.placeholder)) + '</select>' +
+        lineIcon('selector', 16) + '</span>';
     }
-    else if (options.textarea) control = '<textarea class="ios-input"' + attrs + (options.hint ? ' placeholder="' + esc(options.hint) + '"' : '') + ' rows="' + (options.singleLine ? '1' : '2') + '">' + esc(value) + '</textarea>';
-    else control = '<input class="ios-input"' + attrs + (options.hint ? ' placeholder="' + esc(options.hint) + '"' : '') + ' type="' + (options.type || 'text') + '"' +
-      (options.type === 'number' ? ' min="0" step="any"' : '') +
-      (options.list ? ' list="' + options.list + '"' : '') + ' value="' + esc(value) + '">';
-    return '<label class="profile-field medical-field"><span>' + esc(label) +
+    else if (options.textarea) control = '<textarea class="ios-input"' + attrs + placeholder + ' rows="1">' + esc(value) + '</textarea>';
+    else {
+      var affix = options.prefix != null || Boolean(options.suffix);
+      var shown = value == null ? '' : options.money ? (Utils.formatCurrency(value, '', {plain: true}) || String(value)) : String(value);
+      control = '<input class="' + (affix ? 'medical-affix-input' : 'ios-input') + '"' + attrs + placeholder + ' type="' + (options.decimal ? 'text' : (options.type || 'text')) + '"' +
+        (options.decimal ? ' inputmode="decimal" autocomplete="off"' : '') + (options.money ? ' data-medical-money' : '') +
+        (options.list ? ' list="' + options.list + '"' : '') + ' value="' + esc(shown) + '">';
+      if (affix) {
+        // 共通单位框 .fm-unit：符号 / 单位放在输入框里面
+        control = '<span class="fm-unit medical-affix' + (options.prefix != null ? ' has-prefix' : '') + (options.suffix ? ' has-suffix' : '') + '">' +
+          (options.prefix != null ? '<span class="medical-affix-text" data-currency-symbol aria-hidden="true">' + esc(options.prefix) + '</span>' : '') +
+          control + (options.suffix ? '<span class="medical-affix-text" aria-hidden="true">' + esc(options.suffix) + '</span>' : '') + '</span>';
+      }
+    }
+    return '<label class="profile-field medical-field"' + (options.attrs || '') + '><span>' + esc(label) +
       (options.required ? ' <b>*</b>' : '') + '</span>' + control +
       (options.required ? '<span class="medical-field-error" id="medical-error-' + name + '" hidden></span>' : '') + '</label>';
   }
 
-  function medicalExpense(row) {
-    return '<div class="medical-expense">' + medicalField('expenseName', '费用项目', row.name) +
-      medicalField('expenseAmount', '金额', row.amount, {type: 'number'}) +
+  function medicalExpense(row, currency) {
+    return '<div class="medical-expense">' + medicalField('expenseName', '费用项目', row.name, {hint: '例如：检查费'}) +
+      medicalField('expenseAmount', '金额', row.amount, {decimal: true, money: true, prefix: Utils.currencySymbol(currency), hint: '0'}) +
       '<button type="button" class="medical-expense-remove" data-action="medical-expense-remove" aria-label="删除费用项目">' +
       icon('trash-2', 17) + '</button></div>';
   }
@@ -2200,34 +2483,35 @@
     };
   }
 
-  function medicalAttachmentEditor() {
-    return '<details class="medical-group profile-editor-disclosure compact-card fm-card">' +
-      '<summary><span class="medical-group-title"><span class="fm-gic">' + lineIcon('camera', 17) + '</span>' +
-      '<span class="disclosure-copy"><span>照片与单据</span><small class="disclosure-hint">病历、发票、检查报告</small></span></span><span class="medical-group-end medical-attachment-summary">' +
-      '<span class="medical-group-count disclosure-pill" data-medical-photo-count>未填写</span><span class="profile-editor-summary-arrow">' +
-      icon('chevron-right', 18) + '</span></span></summary><div class="profile-editor-disclosure-content">' +
-      '<div class="medical-attachment-grid"><div class="medical-attachment-grid-list" data-medical-attachment-list></div>' +
-      '<label class="medical-attachment-picker">' + lineIcon('plus', 22) + '<span>添加图片</span>' +
+  // 编辑页「照片与单据」：一个上传区，所有图片同一个网格（每行 4 张、正方形、不显示文件名），最后一格是虚线「+ 添加」
+  function medicalAttachmentEditorBody() {
+    return '<div class="medical-attachment-grid"><div class="medical-attachment-grid-list" data-medical-attachment-list></div>' +
+      '<label class="medical-attachment-picker">' + lineIcon('plus', 20) + '<span>添加</span>' +
       '<input type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif" ' +
       'data-medical-file="photo" aria-label="添加就医照片"></label></div>' +
       '<div class="fm-orig-row"><label class="medical-attachment-original"><input type="checkbox" data-medical-original> 保留原图 <span>（含位置信息）</span></label>' +
       '<p class="medical-attachment-hint">默认压缩 · 上限 100 MB</p></div>' +
-      '<p class="medical-note" data-medical-attachment-progress role="status"></p>' +
-      '</div></details>';
+      '<p class="medical-note" data-medical-attachment-progress role="status"></p>';
   }
+
+  var medicalPhotoList = [];
+  var medicalPhotoIndex = 0;
 
   function renderMedicalAttachments(root, row, editable) {
     var list = root.querySelector('[data-medical-attachment-list]');
     if (!list) return;
     revokeMedicalAttachmentUrls();
+    medicalPhotoList = [];
     var generation = ++medicalAttachmentGeneration;
     var ids = editable ? medicalAttachmentDraft.attachmentIds : row.attachmentIds || [];
     var groups = editable ? medicalAttachmentDraft.groups : row.attachmentGroups || [];
     var kinds = {photo: '就诊照片', report: '检查报告', receipt: '诊疗明细及收据'};
     list.innerHTML = '';
     if (editable) {
-      var photoCount = groups.filter(function (entry) { return entry.kind === 'photo'; }).length;
+      var photoCount = ids.length;
       root.querySelector('[data-medical-photo-count]').textContent = photoCount ? '已填 ' + photoCount + ' 项' : '未填写';
+      var summary = root.querySelector('[data-medical-summary="photos"]');
+      if (summary) summary.textContent = photoCount ? photoCount + ' 张' : summary.dataset.hint || '';
     }
     if (!ids.length) return;
     Promise.resolve().then(function () {
@@ -2236,137 +2520,125 @@
       if (generation !== medicalAttachmentGeneration) return;
       var missingIds = new Set(missing.filter(function (entry) { return entry.recordId === row.id; })
         .map(function (entry) { return entry.attachmentId; }));
-      ids.forEach(function (id) {
+      ids.forEach(function (id, index) {
         var group = groups.find(function (entry) { return entry.attachmentIds[0] === id; });
-        if (!editable) {
-          renderMedicalPhotoTile(list, id, group ? kinds[group.kind] : '既有附件', missingIds.has(id), generation);
-          return;
-        }
         var kindLabel = group ? kinds[group.kind] : '既有附件';
-        var line = global.document.createElement('div');
-        line.className = 'medical-attachment-item medical-attachment-tile';
-        var label = global.document.createElement('span');
-        label.className = 'medical-attachment-frame';
-        label.textContent = '正在核验…';
-        var caption = global.document.createElement('span');
-        caption.className = 'medical-photo-name';
-        caption.textContent = kindLabel;
-        var remove = global.document.createElement('button');
-        remove.type = 'button';
-        remove.dataset.action = 'medical-attachment-remove';
-        remove.dataset.id = id;
-        remove.setAttribute('aria-label', '移除' + kindLabel);
-        remove.innerHTML = '<span aria-hidden="true">' + lineIcon('close', 14) + '</span>';
-        line.append(label, caption, remove);
-        list.appendChild(line);
-        var staged = medicalAttachmentStaged.get(id);
-        var read = staged ? Promise.resolve(staged) : MP.Storage.attachments.read(id);
-        read.then(function (attachment) {
-          if (generation !== medicalAttachmentGeneration) return;
-          caption.textContent = attachment.fileName || kindLabel;
-          caption.title = caption.textContent;
-          if (!['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif',
-            'application/pdf'].includes(attachment.mimeType)) {
-            label.textContent = '不支持的附件类型';
-            return;
-          }
-          var link = global.document.createElement('a');
-          var url = global.URL.createObjectURL(attachment.blob);
-          medicalAttachmentUrls.push(url);
-          link.href = url;
-          link.target = '_blank';
-          link.rel = 'noopener noreferrer';
-          link.setAttribute('aria-label', '查看' + kindLabel + ' ' + attachment.fileName);
-          if (attachment.mimeType.indexOf('image/') === 0) {
-            link.dataset.action = 'medical-photo-view';
-            link.dataset.src = url;
-            link.dataset.name = attachment.fileName;
-            var preview = global.document.createElement('img');
-            preview.src = url;
-            preview.alt = '';
-            preview.className = 'medical-attachment-thumbnail';
-            link.appendChild(preview);
-          } else {
-            link.innerHTML = lineIcon('file', 28);
-          }
-          label.textContent = '';
-          label.appendChild(link);
-        }).catch(function (error) {
-          if (generation !== medicalAttachmentGeneration) return;
-          line.classList.add('is-error');
-          label.textContent = error && error.code === 'not-found' && missingIds.has(id) ? '附件未恢复' : '无法读取';
-        });
+        renderMedicalPhotoTile(list, id, kindLabel, missingIds.has(id), generation, index, editable);
       });
     }).catch(function () {
       if (generation === medicalAttachmentGeneration) list.textContent = '附件状态无法核验，请稍后重试。';
     });
   }
 
-  function renderMedicalPhotoTile(list, id, kindLabel, missing, generation) {
+  // 一格照片：正方形、正放、不显示文件名；图片单击打开大图（可左右滑动），PDF 在新窗口打开
+  function renderMedicalPhotoTile(list, id, kindLabel, missing, generation, index, editable) {
     var doc = global.document;
-    var tile = doc.createElement('figure');
+    var tile = doc.createElement('div');
     tile.className = 'medical-photo-tile is-loading';
-    var frame = doc.createElement('div');
+    var frame = doc.createElement('span');
     frame.className = 'medical-photo-thumb';
-    var caption = doc.createElement('figcaption');
-    caption.className = 'medical-photo-name';
-    caption.textContent = '正在核验…';
-    tile.append(frame, caption);
+    frame.textContent = '核验中';
+    tile.appendChild(frame);
+    if (editable) {
+      var remove = doc.createElement('button');
+      remove.type = 'button';
+      remove.className = 'medical-attachment-remove';
+      remove.dataset.action = 'medical-attachment-remove';
+      remove.dataset.id = id;
+      remove.setAttribute('aria-label', '移除' + kindLabel + ' ' + (index + 1));
+      remove.innerHTML = lineIcon('close', 12);
+      tile.appendChild(remove);
+    }
     list.appendChild(tile);
-    MP.Storage.attachments.read(id).then(function (attachment) {
+    var staged = editable && medicalAttachmentStaged.get(id);
+    var read = staged ? Promise.resolve(staged) : MP.Storage.attachments.read(id);
+    read.then(function (attachment) {
       if (generation !== medicalAttachmentGeneration) return;
       var name = attachment.fileName || kindLabel;
-      caption.textContent = name;
-      caption.title = name;
       tile.classList.remove('is-loading');
       if (!['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif',
         'application/pdf'].includes(attachment.mimeType)) {
         tile.classList.add('is-error');
-        caption.textContent = '不支持的附件类型';
+        frame.textContent = '不支持的类型';
         return;
       }
       var url = global.URL.createObjectURL(attachment.blob);
       medicalAttachmentUrls.push(url);
       var control;
       if (attachment.mimeType.indexOf('image/') === 0) {
+        medicalPhotoList[index] = {src: url, name: name};
         control = doc.createElement('button');
         control.type = 'button';
         control.dataset.action = 'medical-photo-view';
+        control.dataset.index = String(index);
         control.dataset.src = url;
-        control.dataset.name = name;
         var image = doc.createElement('img');
         image.src = url;
         image.alt = '';
+        image.className = 'medical-attachment-thumbnail';
         control.appendChild(image);
       } else {
         control = doc.createElement('a');
         control.href = url;
         control.target = '_blank';
         control.rel = 'noopener noreferrer';
-        control.innerHTML = lineIcon('file', 28);
+        control.innerHTML = lineIcon('file', 24) + '<span>PDF</span>';
       }
       control.className = 'medical-photo-thumb';
-      control.setAttribute('aria-label', '查看' + kindLabel + ' ' + name);
+      control.setAttribute('aria-label', '查看' + kindLabel + ' ' + (index + 1));
+      control.title = name;
       frame.replaceWith(control);
     }).catch(function (error) {
       if (generation !== medicalAttachmentGeneration) return;
       tile.classList.remove('is-loading');
       tile.classList.add('is-error');
-      caption.textContent = error && error.code === 'not-found' && missing ? '附件未恢复' : '附件损坏或无法读取';
+      frame.textContent = error && error.code === 'not-found' && missing ? '附件未恢复' : '无法读取';
     });
   }
 
-  function openMedicalPhoto(src, name) {
+  // 大图查看器：按上传顺序在已载入的图片之间切换（左右滑动、方向键或两侧按钮）
+  function openMedicalPhoto(index) {
     var backdrop = global.document.getElementById('medicalPhotoBackdrop');
-    if (!backdrop || !src) return;
-    global.document.getElementById('medicalPhotoImage').src = src;
-    global.document.getElementById('medicalPhotoTitle').textContent = name || '就医照片';
+    var entries = medicalPhotoList.map(function (entry, position) {
+      return entry ? {src: entry.src, name: entry.name, position: position} : null;
+    }).filter(Boolean);
+    if (!backdrop || !entries.length) return;
+    medicalPhotoIndex = Math.max(0, entries.findIndex(function (entry) { return entry.position === index; }));
+    backdrop.medicalEntries = entries;
+    showMedicalPhoto();
     MP.UI.showModal('medicalPhotoBackdrop', 'closeMedicalPhotoBtn');
   }
 
+  function showMedicalPhoto() {
+    var backdrop = global.document.getElementById('medicalPhotoBackdrop');
+    var entries = backdrop && backdrop.medicalEntries || [];
+    var entry = entries[medicalPhotoIndex];
+    if (!entry) return;
+    var image = global.document.getElementById('medicalPhotoImage');
+    image.src = entry.src;
+    image.alt = '就医照片 ' + (medicalPhotoIndex + 1) + ' / ' + entries.length;
+    global.document.getElementById('medicalPhotoTitle').textContent = entries.length > 1
+      ? '照片 ' + (medicalPhotoIndex + 1) + ' / ' + entries.length : '就医照片';
+    var prev = global.document.getElementById('medicalPhotoPrev');
+    var next = global.document.getElementById('medicalPhotoNext');
+    if (prev) { prev.hidden = entries.length < 2; prev.disabled = medicalPhotoIndex === 0; }
+    if (next) { next.hidden = entries.length < 2; next.disabled = medicalPhotoIndex >= entries.length - 1; }
+  }
+
+  UI.stepMedicalPhoto = function (delta) {
+    var backdrop = global.document.getElementById('medicalPhotoBackdrop');
+    var entries = backdrop && backdrop.medicalEntries || [];
+    var target = medicalPhotoIndex + delta;
+    if (target < 0 || target >= entries.length) return;
+    medicalPhotoIndex = target;
+    showMedicalPhoto();
+  };
+
   UI.closeMedicalPhoto = function () {
     var image = global.document.getElementById('medicalPhotoImage');
+    var backdrop = global.document.getElementById('medicalPhotoBackdrop');
     MP.UI.hideModal('medicalPhotoBackdrop');
+    if (backdrop) backdrop.medicalEntries = [];
     if (image) image.removeAttribute('src');
   };
 
@@ -2429,155 +2701,345 @@
 
   function renderMedicalEditor(cat) {
     var row = medicalDraftSource || {};
-    var insured = cat.insuranceCompany || cat.insurancePercent != null || cat.insuranceContractNumber;
     var currency = row.currency || (MP.state.settings || {}).defaultCurrency || 'JPY';
     if (!['JPY', 'CNY'].includes(currency)) currency = 'JPY';
+    var symbol = Utils.currencySymbol(currency);
+    var status = insuranceStatusOf(row.insuranceStatus);
+    var hasFollowUp = Boolean(row.followUpDate);
     var hospitals = Array.from(new Set(medicalRows(cat).map(function (item) { return item.hospital; }).filter(Boolean)));
+    var filled = function (names) {
+      return names.some(function (name) {
+        var value = row[name];
+        if (name === 'recoveryStatus') return Boolean(value) && value !== '不适用';
+        if (name === 'insuranceStatus') return insuranceStatusOf(value) !== '未申请';
+        if (name === 'reminderCompleted') return Boolean(value);
+        if (name === 'expenses') return Array.isArray(value) && value.length > 0;
+        if (name === 'attachmentIds') return Array.isArray(value) && value.length > 0;
+        return value != null && String(value).trim() !== '';
+      });
+    };
     var groupIndex = 0;
-    var group = function (title, body, iconName, countFields, tone, hint) {
+    // 进入页面时展开「基本信息」和还没填的卡片；从详情页带锚点进来时展开对应卡片
+    var group = function (key, title, body, iconName, countFields, hint, contentFields) {
       var first = groupIndex++ === 0;
-      return '<details class="medical-group profile-editor-disclosure compact-card fm-card"' + (first ? ' open' : '') + '>' +
-        (first ? '<span class="fm-tape fm-tape--' + (tone || 'yellow') + '" aria-hidden="true"></span>' : '') +
+      var open = key === 'basic' || !filled(contentFields) || medicalEditAnchor === key;
+      return '<details class="medical-group profile-editor-disclosure compact-card fm-card" data-medical-group="' + key + '"' + (open ? ' open' : '') + '>' +
+        (first ? '<span class="fm-tape fm-tape--apricot" aria-hidden="true"></span>' : '') +
         '<summary><span class="medical-group-title"><span class="fm-gic">' + lineIcon(iconName, 17) + '</span><span class="disclosure-copy"><span>' + esc(title) +
-        '</span>' + (hint ? '<small class="disclosure-hint">' + esc(hint) + '</small>' : '') + '</span></span><span class="medical-group-end">' +
-        (countFields ? '<span class="medical-group-count disclosure-pill" data-medical-count="' + countFields + '">未填写</span>' : '') +
-        '<span class="profile-editor-summary-arrow">' + icon('chevron-right', 18) + '</span></span></summary>' +
+        '</span><small class="disclosure-hint medical-group-summary" data-medical-summary="' + key + '" data-hint="' + esc(hint) + '">' + esc(hint) +
+        '</small></span></span><span class="medical-group-end">' +
+        '<span class="medical-group-count disclosure-pill"' + (countFields ? ' data-medical-count="' + countFields + '"' : ' data-medical-photo-count') + '>未填写</span>' +
+        '<span class="medical-group-arrow" aria-hidden="true">' + lineIcon('chevron-down', 16) + '</span></span></summary>' +
         '<div class="profile-editor-disclosure-content">' + body + '</div></details>';
     };
-    var optional = function (name, label) {
+    var optional = function (name, label, hint) {
       return '<div class="medical-optional" data-medical-optional="' + name + '"' + (row[name] ? '' : ' hidden') + '>' +
-        medicalField(name, label, row[name], {textarea: true}) + '</div>';
+        medicalField(name, label, row[name], {textarea: true, hint: hint}) + '</div>';
     };
     var capsule = function (name, label) {
       return '<button type="button" class="medical-capsule" data-action="medical-reveal" data-field="' + name + '"' +
         (row[name] ? ' hidden' : '') + '>＋ ' + label + '</button>';
     };
+    var subtitle = row.id ? [row.visitDate, row.hospital].filter(Boolean).join(' · ') : '';
     return '<div class="profile-subpage medical-page medical-editor compact-editor fm-page">' +
       formBackRow(row.id ? 'medical-back-detail' : 'medical-back-history', '返回档案') +
-      formTitle('MEDICAL RECORD', row.id ? '编辑就医' : '记录就医') +
+      formTitle('MEDICAL RECORD', row.id ? '编辑就医' : '记录就医', subtitle || undefined) +
       '<form id="medicalForm" class="compact-form fm-form">' +
-      group('基本信息', '<div class="medical-grid">' +
+      group('basic', '基本信息', '<div class="medical-grid">' +
         medicalField('visitDate', '就诊日期', row.visitDate || today(), {type: 'date', required: true}) +
         medicalField('visitType', '就诊类型', row.visitType || '', {optionsHtml: visitTypeOptions(row.visitType || ''), required: true}) +
         '</div>' +
-        medicalField('hospital', '就诊医院', row.hospital, {list: 'medicalHospitals', hint: '医院名称'}) +
+        medicalField('hospital', '就诊医院', row.hospital, {list: 'medicalHospitals', hint: '例如：○○动物医院'}) +
         '<datalist id="medicalHospitals">' + hospitals.map(function (name) { return '<option value="' + esc(name) + '">'; }).join('') +
         '</datalist>' + medicalField('title', '就诊原因', row.title, {required: true, hint: '例如：脚趾发红'}) +
-        medicalField('reason', '详细说明', row.reason, {textarea: true, singleLine: true}) +
-        (cat.allergies ? '<p class="medical-note">档案过敏与慢性病：' + esc(cat.allergies) + '</p>' : ''), 'file', null, 'apricot') +
-      group('检查与治疗', medicalField('diagnosis', '诊断', row.diagnosis, {textarea: true}) +
-        medicalField('treatment', '治疗', row.treatment, {textarea: true}) +
-        '<div class="medical-grid">' +
-        medicalField('weightKg', '体重（kg）', row.weightKg, {type: 'number'}) +
-        medicalField('prescriptions', '处方', row.prescriptions, {textarea: true, singleLine: true}) + '</div>' +
-        optional('examItems', '检查项目') + optional('examResults', '检查结果') + optional('advice', '医嘱') +
+        medicalField('reason', '详细说明', row.reason, {textarea: true, hint: '例如：左前脚第二趾，舔了两天'}) +
+        (cat.allergies ? '<p class="medical-note">档案过敏与慢性病：' + esc(cat.allergies) + '</p>' : ''), 'file',
+        'visitDate,visitType,hospital,title,reason', '日期 · 类型 · 医院 · 原因', ['title']) +
+      group('exam', '检查与治疗', '<div class="medical-grid">' +
+        medicalField('diagnosis', '诊断', row.diagnosis, {textarea: true, hint: '例如：趾间炎'}) +
+        medicalField('weightKg', '体重', row.weightKg, {decimal: true, suffix: 'kg', hint: '例如：5.6'}) + '</div>' +
+        medicalField('treatment', '治疗', row.treatment, {textarea: true, hint: '例如：消毒、戴伊丽莎白圈'}) +
+        medicalField('prescriptions', '处方', row.prescriptions, {textarea: true, hint: '药名、用量、天数'}) +
+        optional('examItems', '检查项目', '例如：皮肤镜检') + optional('examResults', '检查结果', '例如：发现球菌，细菌感染') +
+        optional('advice', '医嘱', '例如：每天消毒两次') +
         '<div class="medical-capsules">' + capsule('examItems', '检查项目') +
         capsule('examResults', '检查结果') + capsule('advice', '医嘱') + '</div>', 'heart',
-        'diagnosis,treatment,weightKg,prescriptions,examItems,examResults,advice', 'green', '诊断 · 治疗 · 体重 · 处方 · 检查项目') +
-      group('费用与理赔', '<div class="medical-grid">' +
+        'diagnosis,treatment,weightKg,prescriptions,examItems,examResults,advice', '诊断 · 治疗 · 体重 · 处方',
+        ['diagnosis', 'treatment', 'weightKg', 'prescriptions', 'examItems', 'examResults', 'advice']) +
+      group('fee', '费用与理赔', '<div class="medical-grid">' +
         medicalField('currency', '币种', currency, {values: ['JPY', 'CNY']}) +
-        medicalField('totalCost', '总费用', row.totalCost, {type: 'number'}) + '</div>' +
-        '<div id="medicalExpenses">' + (row.expenses || []).map(medicalExpense).join('') + '</div>' +
+        medicalField('totalCost', '总费用', row.totalCost, {decimal: true, money: true, prefix: symbol, hint: '例如：7,315'}) + '</div>' +
+        '<div id="medicalExpenses">' + (row.expenses || []).map(function (item) { return medicalExpense(item, currency); }).join('') + '</div>' +
         '<p id="medicalExpenseWarning" class="medical-expense-warning" role="status" hidden>费用明细合计与总费用不一致，可核对后继续保存。</p>' +
-        '<div><button type="button" class="ios-btn ios-btn-tint ios-btn-s" data-action="medical-expense-add">＋ 添加费用项目</button></div>' +
-        '<p class="medical-claim-title">' + (insured ? '保险理赔' : '保险理赔（不适用时可不填）') + '</p><div class="medical-grid">' +
-        medicalField('insuranceStatus', '理赔状态', row.insuranceStatus || (insured ? '未申请' : '不适用'), {values: insuranceStatuses}) +
-        medicalField('claimDate', '申请日期', row.claimDate, {type: 'date'}) + '</div>' +
-        '<p id="medicalClaimDateWarning" class="medical-field-warning" role="status" hidden>理赔申请日期早于就诊日期，请核对（仍可保存）。</p>' +
+        '<div><button type="button" class="ios-btn ios-btn-tint ios-btn-s" data-action="medical-expense-add">＋ 费用明细</button></div>' +
+        '<hr class="medical-divider">' +
         '<div class="medical-grid">' +
-        medicalField('paidAmount', '赔付金额', row.paidAmount, {type: 'number', hint: '0.00'}) +
-        medicalField('claimNumber', '理赔编号', row.claimNumber, {hint: '选填'}) + '</div>', 'coin', 'totalCost,claimDate,paidAmount,claimNumber', 'blue', '总费用 · 费用明细 · 保险理赔') +
-      medicalAttachmentEditor() +
-      group('复诊与康复', '<div class="medical-grid">' +
+        medicalField('insuranceStatus', '理赔状态', status, {values: insuranceStatuses}) +
+        medicalField('claimDate', '申请日期', row.claimDate, {type: 'date', attrs: ' data-claim-field' + (status === '未申请' ? ' hidden' : '')}) + '</div>' +
+        '<p id="medicalClaimDateWarning" class="medical-field-warning" role="status" hidden>理赔申请日期早于就诊日期，请核对（仍可保存）。</p>' +
+        medicalField('claimNumber', '理赔编号', row.claimNumber, {hint: '例如：保险公司给的受理号',
+          attrs: ' data-claim-field' + (status === '未申请' ? ' hidden' : '')}) +
+        '<div class="medical-grid" data-paid-field' + (status === '已到账' ? '' : ' hidden') + '>' +
+        medicalField('paidAmount', '赔付金额', row.paidAmount, {decimal: true, money: true, prefix: symbol, hint: '例如：5,120'}) +
+        medicalField('paidDate', '到账日期', row.paidDate, {type: 'date'}) + '</div>' +
+        '<p class="medical-field-hint" data-claim-hint' + (status === '已到账' ? ' hidden' : '') + '>选「已到账」后会出现赔付金额和到账日期</p>',
+        'coin', 'totalCost,insuranceStatus,claimDate,claimNumber,paidAmount,paidDate', '总费用 · 费用明细 · 保险理赔',
+        ['totalCost', 'expenses', 'insuranceStatus', 'claimDate', 'claimNumber', 'paidAmount', 'paidDate']) +
+      group('photos', '照片与单据', medicalAttachmentEditorBody(), 'camera', '', '病历、发票、检查报告', ['attachmentIds']) +
+      group('followup', '复诊与康复', '<div class="medical-grid">' +
         medicalField('recoveryStatus', '康复状态', row.recoveryStatus || '不适用', {values: recoveryStatuses}) +
-        medicalField('followUpDate', '复诊日期', row.followUpDate, {type: 'date'}) + '</div><div class="medical-grid">' +
-        '<label class="profile-field medical-field"><span>应用内提醒</span><select class="ios-input" name="reminderDays">' +
-        [['', '不提醒'], ['0', '当天'], ['1', '提前 1 天'], ['3', '提前 3 天'], ['7', '提前 7 天']].map(function (item) {
-          return '<option value="' + item[0] + '"' + (String(row.reminderDays == null ? '' : row.reminderDays) === item[0] ? ' selected' : '') +
-            '>' + item[1] + '</option>';
-        }).join('') + '</select></label>' +
+        medicalField('followUpDate', '复诊日期', row.followUpDate, {type: 'date'}) + '</div>' +
+        '<div class="medical-followup-extra" data-followup-field' + (hasFollowUp ? '' : ' hidden') + '><div class="medical-grid">' +
+        medicalField('reminderDays', '应用内提醒', row.reminderDays == null ? '' : String(row.reminderDays), {
+          values: [['', '不提醒'], ['0', '当天'], ['1', '提前 1 天'], ['3', '提前 3 天'], ['7', '提前 7 天']]}) +
         '<label class="medical-checkbox"><input type="checkbox" name="reminderCompleted"' +
         (row.reminderCompleted ? ' checked' : '') + '> 已完成复诊</label></div>' +
-        '<p class="medical-reminder-note">应用内提醒仅在 App 内显示，不发送系统通知。</p>' +
+        '<p class="medical-reminder-note">应用内提醒仅在 App 内显示，不发送系统通知。</p></div>' +
+        '<p class="medical-field-hint" data-followup-hint' + (hasFollowUp ? ' hidden' : '') + '>填了复诊日期后，可以设置提醒</p>' +
         medicalField('notes', '备注', row.notes, {textarea: true, hint: '例如：恢复情况、医生建议'}), 'calendar',
-        'recoveryStatus,followUpDate,reminderDays,reminderCompleted,notes', 'lilac', '康复状态 · 复诊日期 · 提醒') +
+        'recoveryStatus,followUpDate,reminderDays,reminderCompleted,notes', '康复状态 · 复诊日期 · 提醒',
+        ['recoveryStatus', 'followUpDate', 'reminderCompleted', 'notes']) +
+      (row.id ? '<button type="button" class="medical-delete-entry" data-action="medical-delete">' + Utils.iconTile('trash-2', 'danger') +
+        '<span class="medical-delete-copy"><strong>删除这条就医记录</strong><small>照片和单据会一起删除</small></span></button>' : '') +
       '<div class="medical-save-bar compact-footer fm-bar">' +
       '<button type="submit" class="ios-btn ios-btn-primary medical-save">保存就医</button></div></form></div>';
   }
 
+  // 理赔进度：已申请 → 审核中 → 到账（未通过时最后一步是「未通过」）
+  function medicalClaimProgress(row, status) {
+    var failed = status === '未通过';
+    var reached = {'已申请': 0, '审核中': 1, '已到账': 3, '未通过': 2}[status];
+    var steps = [['已申请', row.claimDate], ['审核中', ''], [failed ? '未通过' : '到账', status === '已到账' ? row.paidDate : '']];
+    return '<ol class="medical-claim-steps' + (status === '已到账' ? ' is-success' : failed ? ' is-danger' : '') + '" aria-label="理赔进度">' +
+      steps.map(function (step, index) {
+        var state = index < reached ? 'done' : index === reached ? (failed ? 'failed' : 'current') : 'todo';
+        var mark = state === 'done' ? lineIcon('check', 12) : state === 'current' ? '<span class="medical-step-paw"></span>' :
+          state === 'failed' ? lineIcon('close', 12) : '';
+        return '<li class="medical-claim-step is-' + state + '"' + (state === 'current' || state === 'failed' ? ' aria-current="step"' : '') + '>' +
+          '<span class="medical-step-dot" aria-hidden="true">' + mark + '</span><span class="medical-step-label">' + esc(step[0]) + '</span>' +
+          (step[1] ? '<time class="medical-step-date" datetime="' + esc(step[1]) + '">' + esc(step[1]) + '</time>' : '') + '</li>';
+      }).join('') + '</ol>';
+  }
+
+  function medicalPill(text, tone, extra) {
+    return '<span class="pill pill--m pill--' + tone + (extra ? ' ' + extra : '') + '">' + esc(text) + '</span>';
+  }
+
+  function medicalDetailCard(key, title, iconName, body, end) {
+    return '<section class="medical-detail-group medical-detail-card fm-card" data-medical-card="' + key + '" aria-label="' + esc(title) + '">' +
+      '<header class="medical-card-head"><span class="fm-gic">' + lineIcon(iconName, 17) + '</span><h4 class="medical-group-title">' +
+      esc(title) + '</h4>' + (end || '') + '</header>' + body + '</section>';
+  }
+
+  // 详情页「复诊与康复」卡：没有复诊日期时折叠成一行，「+」弹出「添加复诊」底部面板；有日期时显示日历块
+  function medicalFollowUpCard(row) {
+    var pill = medicalPill;
+    var card = medicalDetailCard;
+    var recovery = row.recoveryStatus && row.recoveryStatus !== '不适用' ? row.recoveryStatus : '';
+    var recoveryPill = recovery ? pill(recovery, recoveryPillTone[recovery] || 'neutral') : '';
+    var notes = row.notes != null && String(row.notes).trim() ? '<p class="medical-followup-notes">' + esc(row.notes) + '</p>' : '';
+    var followUp;
+    if (!row.followUpDate) {
+      followUp = '<section class="medical-detail-group medical-detail-card medical-followup-compact fm-card" data-medical-card="followup" aria-label="复诊与康复">' +
+        '<div class="medical-card-head"><span class="fm-gic">' + lineIcon('calendar', 17) + '</span><h4 class="medical-group-title">复诊</h4>' +
+        '<span class="medical-followup-none">不需要复诊</span>' + recoveryPill +
+        '<button type="button" class="medical-followup-add" data-action="medical-follow-up-add" data-id="' + esc(row.id) + '" aria-label="添加复诊">' +
+        lineIcon('plus', 18) + '</button></div>' + notes + '</section>';
+    } else {
+      var date = row.followUpDate;
+      var days = medicalDaysUntil(date);
+      var done = Boolean(row.reminderCompleted);
+      var headline = done ? '已复诊 ' + date.slice(5) : days === null ? '复诊' : days > 0 ? '复诊 · 还有 ' + days + ' 天' :
+        days === 0 ? '复诊 · 就是今天' : '复诊 · 已逾期 ' + (-days) + ' 天';
+      var reminder = row.reminderDays == null ? '不提醒' : row.reminderDays === 0 ? '当天提醒' :
+        row.reminderDays === 1 ? '前一天提醒' : '提前 ' + row.reminderDays + ' 天提醒';
+      followUp = card('followup', '复诊与康复', 'calendar',
+        '<div class="medical-followup' + (done ? ' is-done' : !done && days !== null && days < 0 ? ' is-overdue' : '') + '">' +
+        '<span class="medical-cal" aria-hidden="true"><small>' + Number(date.slice(5, 7)) + '月</small><strong>' + Number(date.slice(8, 10)) + '</strong></span>' +
+        '<div class="medical-followup-copy"><strong>' + esc(headline) + '</strong><small><time datetime="' + esc(date) + '">' +
+        esc(Utils.getWeekdayName(date) || date) + '</time>' + (done ? '' : ' · ' + esc(reminder)) + '</small></div>' +
+        (done ? '' : '<button type="button" class="ios-btn medical-complete-btn" data-action="medical-complete" data-id="' + esc(row.id) + '">标记已复诊</button>') +
+        '</div>' + notes, recoveryPill);
+    }
+
+    return followUp;
+  }
+
+  // 「添加复诊」底部面板（index.html #followUpSheetBackdrop，与「确认开封」同一种面板 .date-sheet）。
+  // 保存后只替换详情页的复诊卡，不重绘整页。
+  var followUpSheetId = '';
+  function medicalAddDays(date, days) {
+    var parsed = Date.parse(date + 'T00:00:00Z');
+    return Number.isFinite(parsed) ? new Date(parsed + days * 86400000).toISOString().slice(0, 10) : '';
+  }
+  function followUpSheetRow() {
+    return (MP.state.medicalRecords || []).find(function (entry) { return entry.id === followUpSheetId; });
+  }
+  function syncFollowUpSheet() {
+    var doc = global.document;
+    var input = doc.getElementById('followUpSheetDate');
+    var row = followUpSheetRow();
+    var date = Utils.normalizeDateStr(input.value);
+    var error = !date ? '请选择复诊日期' : row && row.visitDate && date < row.visitDate ? '复诊日期不能早于就诊日期' : '';
+    input.setAttribute('aria-invalid', String(Boolean(error)));
+    doc.getElementById('followUpSheetError').textContent = error;
+    doc.querySelectorAll('#followUpSheetBackdrop [data-follow-up-offset]').forEach(function (button) {
+      var active = Boolean(date) && date === medicalAddDays(today(), Number(button.dataset.followUpOffset));
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+    doc.getElementById('followUpSheetSave').disabled = Boolean(error) || medicalBusy;
+    return {date: date, error: error};
+  }
+  function bindFollowUpSheet(backdrop) {
+    if (backdrop.dataset.bound) return;
+    backdrop.dataset.bound = 'true';
+    var input = backdrop.querySelector('#followUpSheetDate');
+    input.addEventListener('change', syncFollowUpSheet);
+    input.addEventListener('input', syncFollowUpSheet);
+    // 整行都能打开系统日期选择（同确认开封）
+    backdrop.querySelector('.open-date-field').addEventListener('click', function (event) {
+      if (event.target === input || typeof input.showPicker !== 'function') return;
+      try { input.showPicker(); } catch (error) { input.focus(); }
+    });
+    backdrop.querySelector('.open-date-presets').addEventListener('click', function (event) {
+      var button = event.target.closest('[data-follow-up-offset]');
+      if (!button) return;
+      input.value = medicalAddDays(today(), Number(button.dataset.followUpOffset));
+      syncFollowUpSheet();
+    });
+    backdrop.querySelector('#followUpSheetCancel').addEventListener('click', function () { UI.closeFollowUpSheet(); });
+    backdrop.querySelector('#followUpSheetSave').addEventListener('click', saveFollowUpSheet);
+    backdrop.addEventListener('click', function (event) { if (event.target === backdrop) UI.closeFollowUpSheet(); });
+  }
+  function openFollowUpSheet(row) {
+    var doc = global.document;
+    var backdrop = doc.getElementById('followUpSheetBackdrop');
+    if (!row || !backdrop || !MP.UI || typeof MP.UI.showModal !== 'function') return false;
+    bindFollowUpSheet(backdrop);
+    followUpSheetId = row.id;
+    doc.getElementById('followUpSheetSubtitle').textContent = [row.title, row.visitDate].filter(Boolean).join(' · ');
+    var input = doc.getElementById('followUpSheetDate');
+    input.min = row.visitDate || '';
+    input.value = medicalAddDays(today(), 7);
+    doc.getElementById('followUpSheetRemind').checked = true;
+    syncFollowUpSheet();
+    MP.UI.showModal('followUpSheetBackdrop', 'followUpSheetSave');
+    return true;
+  }
+  UI.closeFollowUpSheet = function () {
+    followUpSheetId = '';
+    if (MP.UI && typeof MP.UI.hideModal === 'function') MP.UI.hideModal('followUpSheetBackdrop');
+  };
+  function saveFollowUpSheet() {
+    var result = syncFollowUpSheet();
+    var doc = global.document;
+    if (result.error) { doc.getElementById('followUpSheetDate').focus(); return; }
+    var row = followUpSheetRow();
+    if (!row || !medicalApi('save')) return;
+    var saveButton = doc.getElementById('followUpSheetSave');
+    medicalBusy = true;
+    saveButton.disabled = true;
+    saveButton.setAttribute('aria-busy', 'true');
+    MP.Medical.save(Object.assign({}, row, {
+      followUpDate: result.date, reminderDays: doc.getElementById('followUpSheetRemind').checked ? 1 : null, reminderCompleted: false
+    }), {weightAction: 'keep'}, function (ok, error, saved) {
+      medicalBusy = false;
+      saveButton.removeAttribute('aria-busy');
+      if (!ok) { MP.UI.showToast(error || '复诊未能保存。'); syncFollowUpSheet(); return; }
+      UI.closeFollowUpSheet();
+      var root = doc.getElementById('profileContent');
+      var section = root && root.querySelector('.medical-detail-page [data-medical-card="followup"]');
+      if (section && mode === 'medical-detail' && saved && medicalId === saved.id) section.outerHTML = medicalFollowUpCard(saved);
+      else UI.render();
+      MP.UI.showToast('复诊已添加');
+    });
+  }
+
+  // 就医详情：没填的字段不显示那一行，一个字段都没有的卡片不显示；就诊日期只在头卡出现一次
   function renderMedicalDetail(cat) {
     var row = medicalRecord(cat);
     if (!row) return medicalHeader('就医详情', 'medical-back-history') + '<p>记录不存在。</p></div>';
+    var has = function (value) { return value != null && String(value).trim() !== ''; };
+    var currency = row.currency;
+    var money = function (value) { return Utils.formatCurrency(value, currency); };
     var total = medicalAmount(row.totalCost);
-    var percent = medicalAmount(row.insurancePercentSnapshot);
-    var estimate = total !== null && percent !== null && percent <= 100
-      ? (row.currency || '未标明币种') + ' ' + Number((total * percent / 100).toFixed(2)) + '（实际以保险审核为准）' : '';
-    var feeText = row.totalCost == null ? '' : row.currency + ' ' + row.totalCost;
-    var present = function (item) { return item[1] != null && String(item[1]).trim(); };
-    // Vaccinations rarely need a recovery or claim status; both stay editable in the editor.
-    var hideStatuses = displayVisitType(row.visitType) === '疫苗接种' &&
-      (row.recoveryStatus || '不适用') === '不适用' && (row.insuranceStatus || '不适用') === '不适用';
-    var statusTone = {'审核中': 'pending', '治疗中': 'pending', '观察中': 'pending', '已赔付': 'done', '部分赔付': 'done', '已康复': 'done',
-      '未获赔付': 'denied'};
-    var statusTag = function (value) {
-      return {html: '<span class="medical-status-tag medical-status-tag--' + (statusTone[value] || 'none') + '">' + esc(value) + '</span>'};
+    var weight = medicalAmount(row.weightKg);
+    var status = insuranceStatusOf(row.insuranceStatus);
+    var pill = medicalPill;
+    var card = medicalDetailCard;
+    var detailRow = function (label, content, strong) {
+      return '<div class="medical-row"><dt>' + esc(label) + '</dt><dd' + (strong ? ' class="is-strong"' : '') + '>' + content + '</dd></div>';
     };
-    var recovery = row.recoveryStatus || '不适用';
-    var insurance = row.insuranceStatus || '不适用';
-    var groups = [
-      ['基本信息', 'file', 'apricot', [['详细说明', row.reason]].filter(present)],
-      ['检查与治疗', 'heart', 'green', [['检查项目', row.examItems], ['检查结果', row.examResults], ['诊断', row.diagnosis],
-        ['治疗', row.treatment], ['处方', row.prescriptions], ['体重', row.weightKg == null ? '' : row.weightKg + ' kg'],
-        ['医嘱', row.advice]].filter(present)],
-      ['费用与理赔', 'coin', 'blue', [['总费用', feeText],
-        ['费用明细', (row.expenses || []).map(function (item) { return item.name + ' ' + (item.amount == null ? '' : item.amount); }).join('；')],
-        ['理赔状态', hideStatuses ? '' : statusTag(insurance)],
-        ['申请日期', row.claimDate], ['赔付金额', row.paidAmount == null ? '' : row.currency + ' ' + row.paidAmount],
-        ['理赔编号', row.claimNumber], ['保险比例快照', row.insurancePercentSnapshot == null ? '' : row.insurancePercentSnapshot + '%'],
-        ['预计赔付', estimate],
-        ['费用提示', medicalMismatch(row.totalCost, row.expenses || []) ? '费用明细合计与总费用不一致。' : '']].filter(function (item) {
-        return item[1] && (item[1].html || present(item));
-      })]
-    ];
-    var followUp = [['康复状态', hideStatuses ? '' : statusTag(recovery)], ['复诊日期', row.followUpDate],
-      ['复诊提醒', row.followUpDate ? (row.reminderCompleted ? '已完成' :
-        row.reminderDays == null ? '不提醒' : row.reminderDays === 0 ? '当天提醒' : '提前 ' + row.reminderDays + ' 天提醒') : ''],
-      ['复诊状态', medicalReminder(row)], ['备注', row.notes]].filter(function (item) {
-      return item[1] && (item[1].html || present(item));
-    });
-    var taped = false;
-    var card = function (title, iconName, tone, rows, extra) {
-      var tape = taped ? '' : '<span class="fm-tape fm-tape--' + tone + '" aria-hidden="true"></span>';
-      taped = true;
-      return '<section class="medical-detail-group fm-card">' + tape +
-        '<h4 class="medical-group-title"><span class="fm-gic">' + lineIcon(iconName, 17) + '</span><span>' + esc(title) + '</span></h4>' +
-        (rows && rows.length ? '<dl class="medical-details">' + rows.map(function (item) {
-          return '<div class="profile-detail-row"><dt>' + esc(item[0]) + '</dt><dd>' +
-            (item[1].html ? item[1].html : esc(item[1])) + '</dd></div>';
-        }).join('') + '</dl>' : '') + (extra || '') + '</section>';
-    };
-    var hasPhotos = Array.isArray(row.attachmentIds) && row.attachmentIds.length;
-    var photoBody = '<section class="medical-photos" aria-label="照片与单据"><div class="medical-photo-grid" data-medical-attachment-list></div>' +
-      (hasPhotos ? '<p class="medical-note" data-medical-attachment-status>正在核验附件状态…</p>'
-        : '<p class="medical-photo-empty">暂无照片，点击「编辑」添加</p>') + '</section>';
+
+    // 1. 头卡：类型 + 日期星期、就诊原因、医院、详细说明、体重 / 总费用小格
+    var stats = [];
+    if (weight !== null) stats.push('<div class="medical-hero-stat"><span>当天体重</span><strong>' + esc(weight) + '<small>kg</small></strong></div>');
+    if (total !== null) stats.push('<div class="medical-hero-stat"><span>总费用</span><strong>' + esc(money(total)) + '</strong></div>');
+    var hero = '<section class="medical-hero medical-detail-summary fm-card" aria-label="就诊概要"><span class="medical-hero-tape" aria-hidden="true"></span>' +
+      '<div class="medical-hero-meta">' + (row.visitType ? pill(displayVisitType(row.visitType), 'accent', 'medical-hero-type') : '') +
+      (row.visitDate ? '<time class="medical-hero-date" datetime="' + esc(row.visitDate) + '">' + esc(Utils.formatDateWeekday(row.visitDate)) + '</time>' : '') + '</div>' +
+      '<h3 class="medical-hero-title">' + esc(row.title || '就医记录') + '</h3>' +
+      (has(row.hospital) ? '<p class="medical-hero-clinic">' + lineIcon('hospital', 16) + '<span>' + esc(row.hospital) + '</span></p>' : '') +
+      (has(row.reason) ? '<p class="medical-hero-desc">' + esc(row.reason) + '</p>' : '') +
+      (stats.length ? '<div class="medical-hero-stats">' + stats.join('') + '</div>' : '') + '</section>';
+
+    // 2. 检查与治疗：诊断（加粗）→ 检查（下跟结果）→ 治疗 → 处方；医嘱放卡片底部
+    var examRows = [];
+    if (has(row.diagnosis)) examRows.push(detailRow('诊断', esc(row.diagnosis), true));
+    if (has(row.examItems) || has(row.examResults)) {
+      examRows.push(detailRow('检查', (has(row.examItems) ? '<span>' + esc(row.examItems) + '</span>' : '') +
+        (has(row.examResults) ? '<span class="medical-row-sub">结果：' + esc(row.examResults) + '</span>' : '')));
+    }
+    if (has(row.treatment)) examRows.push(detailRow('治疗', esc(row.treatment)));
+    if (has(row.prescriptions)) examRows.push(detailRow('处方', esc(row.prescriptions)));
+    var advice = has(row.advice) ? '<div class="medical-advice">' + lineIcon('clipboard', 16) +
+      '<p><strong>医嘱</strong><span>' + esc(row.advice) + '</span></p></div>' : '';
+    var exam = examRows.length || advice ? card('exam', '检查与治疗', 'heart',
+      (examRows.length ? '<dl class="medical-rows">' + examRows.join('') + '</dl>' : '') + advice) : '';
+
+    // 3. 费用与理赔
+    var expenses = (row.expenses || []).filter(function (item) { return item && (has(item.name) || item.amount != null); });
+    var feeBody = '';
+    if (expenses.length) {
+      var sum = expenses.reduce(function (result, item) { return result + (medicalAmount(item.amount) || 0); }, 0);
+      feeBody += '<ul class="medical-expense-list">' + expenses.map(function (item) {
+        return '<li><span>' + esc(item.name) + '</span><span>' + esc(money(item.amount)) + '</span></li>';
+      }).join('') + '</ul><div class="medical-expense-total"><span>合计</span><strong>' +
+        esc(money(total !== null ? total : Number(sum.toPrecision(15)))) + '</strong></div>' +
+        (medicalMismatch(row.totalCost, row.expenses || []) ? '<p class="medical-expense-warning">费用明细合计与总费用不一致。</p>' : '');
+    }
+    if (status === '未申请') feeBody += '<p class="medical-claim-none">未申请理赔</p>';
+    else {
+      var resultParts = [];
+      if (status === '已到账') {
+        var paid = medicalAmount(row.paidAmount);
+        var self = medicalSelfPaid(row);
+        if (paid !== null) resultParts.push('赔付 ' + money(paid));
+        if (self !== null) resultParts.push('自付 ' + money(self));
+      }
+      feeBody += '<div class="medical-claim">' + medicalClaimProgress(row, status) +
+        (resultParts.length || has(row.claimNumber) ? '<div class="medical-claim-result"><span>' + esc(resultParts.join(' · ')) + '</span>' +
+          (has(row.claimNumber) ? '<small>理赔编号 ' + esc(row.claimNumber) + '</small>' : '') + '</div>' : '') + '</div>';
+    }
+    var fee = expenses.length || total !== null || status !== '未申请'
+      ? card('fee', '费用与理赔', 'coin', feeBody, pill(status, insurancePillTone[status] || 'neutral', 'medical-claim-pill')) : '';
+
+    // 4. 照片与单据：一个网格，每行 4 张，按上传顺序
+    var photoCount = Array.isArray(row.attachmentIds) ? row.attachmentIds.length : 0;
+    var photos = photoCount ? card('photos', '照片与单据', 'camera',
+      '<div class="medical-photo-grid" data-medical-attachment-list></div>' +
+      '<p class="medical-note" data-medical-attachment-status>正在核验附件状态…</p>',
+      '<span class="medical-card-count">' + photoCount + ' 张</span>') : '';
+
+    var followUp = medicalFollowUpCard(row);
+
     return '<div class="profile-subpage medical-page medical-detail-page fm-page">' +
-      formBackRow('medical-back-history', '返回档案') + formTitle('MEDICAL RECORD', row.title || '就医详情', '就医详情' + (row.visitDate ? ' · ' + row.visitDate : '')) +
-      '<div class="medical-detail-stack">' +
-      '<section class="medical-detail-card medical-detail-summary fm-card">' +
-      '<header class="medical-detail-head"><h4>' + esc(row.hospital || '就诊医院未填写') + '</h4>' +
-      '<div class="medical-detail-meta">' + (row.visitType ? '<span class="medical-type-pill">' + esc(displayVisitType(row.visitType)) + '</span>' : '') +
-      (row.visitDate ? '<span class="medical-detail-date">' + lineIcon('calendar', 16) + '<time datetime="' + esc(row.visitDate) +
-        '">' + esc(row.visitDate) + '</time></span>' : '') + '</div></header></section>' +
-      groups.filter(function (g) { return g[3].length; }).map(function (g) { return card(g[0], g[1], g[2], g[3]); }).join('') +
-      card('照片与单据', 'camera', 'yellow', null, photoBody) +
-      (followUp.length || (row.followUpDate && !row.reminderCompleted)
-        ? card('复诊与康复', 'calendar', 'lilac', followUp, row.followUpDate && !row.reminderCompleted
-          ? '<button type="button" class="ios-btn-text medical-complete-btn" data-action="medical-complete" data-id="' + esc(row.id) + '">标记复诊完成</button>' : '')
-        : '') + '</div>' +
-      '<div class="profile-danger-zone"><button type="button" class="profile-delete-link medical-detail-delete" data-action="medical-delete">' +
-      icon('trash-2', 17) + '<span>删除这条就医记录</span></button></div>' +
-      '<div class="medical-detail-actions fm-bar">' +
-      '<button type="button" class="ios-btn ios-btn-primary medical-detail-edit" data-action="medical-edit">编辑</button></div></div>';
+      formBackRow('medical-back-history', '返回档案') +
+      formTitle('MEDICAL RECORD', '就医详情', (cat.name || '猫咪') + '的就医记录',
+        '<button type="button" class="ios-btn page-hero-action page-hero-action--soft medical-detail-edit" data-action="medical-edit" aria-label="编辑就医记录">' +
+        lineIcon('edit', 20) + '</button>') +
+      '<div class="medical-detail-stack">' + hero + exam + fee + photos + followUp + '</div></div>';
   }
 
   function medicalApi(method) {
@@ -2629,13 +3091,14 @@
       var attachmentsChanged = medicalAttachmentDraft &&
         JSON.stringify(medicalAttachmentDraft.attachmentIds) !== JSON.stringify(medicalAttachmentDraft.initialIds);
       if (!skipGuard && form && (attachmentsChanged || medicalInitialSnapshot !== JSON.stringify(Array.from(new FormData(form).entries())))) {
-        confirmDiscard('有未保存的就医记录，放弃后无法找回。', function () { handleMedicalAction(action, button, root, true); });
+        confirmDiscard('刚才改的内容不会保存', function () { handleMedicalAction(action, button, root, true); },
+          {title: '放弃修改？', discardLabel: '放弃'});
         return;
       }
       discardMedicalAttachmentDraft();
     }
     if (action === 'medical-photo-view') {
-      openMedicalPhoto(button.dataset.src, button.dataset.name);
+      openMedicalPhoto(Number(button.dataset.index));
       return;
     }
     if (action === 'medical-filter-toggle') {
@@ -2671,6 +3134,7 @@
       if (!source) return;
       medicalDraftSource = global.structuredClone(source);
       openMedicalAttachmentDraft(medicalDraftSource);
+      medicalEditAnchor = button.dataset.anchor || '';
       mode = 'medical-edit';
     }
     else if (action === 'medical-attachment-remove') {
@@ -2701,28 +3165,47 @@
       return;
     }
     else if (action === 'medical-expense-add') {
-      root.querySelector('#medicalExpenses').insertAdjacentHTML('beforeend', medicalExpense({}));
-      updateMedicalExpenseTotal(root.querySelector('#medicalForm'), true);
+      var expenseForm = root.querySelector('#medicalForm');
+      root.querySelector('#medicalExpenses').insertAdjacentHTML('beforeend',
+        medicalExpense({}, expenseForm.elements.namedItem('currency').value));
+      updateMedicalExpenseTotal(expenseForm, true);
+      updateMedicalGroupCounts(expenseForm);
       return;
     } else if (action === 'medical-expense-remove') {
       button.closest('.medical-expense').remove();
       updateMedicalExpenseTotal(root.querySelector('#medicalForm'), true);
+      updateMedicalGroupCounts(root.querySelector('#medicalForm'));
+      return;
+    } else if (action === 'medical-follow-up-add') {
+      // 优先弹出底部面板；没有面板的环境退回编辑页并定位到复诊卡
+      if (!openFollowUpSheet(medicalRecord(cat))) {
+        handleMedicalAction('medical-edit', {dataset: {anchor: 'followup'}}, root, skipGuard);
+      }
       return;
     } else if (action === 'medical-complete') {
       changeMedicalStatus(button.dataset.id, 'reminderCompleted', true);
       return;
     } else if (action === 'medical-delete') {
+      // 删除入口在编辑页底部（保存按钮上方），保留二次确认
       var row = medicalRecord(cat);
-      if (!row || !medicalApi('remove') || !global.confirm('确定删除这条就医记录吗？关联体重可选择同时删除或保留；附件仅解除引用，不保证释放空间。建议删除前导出备份。此操作不可撤销。')) return;
-      var deleteWeight = Boolean(row.weightRecordId && global.confirm('同时删除关联的体重记录吗？选择取消将保留体重记录。'));
-      medicalBusy = true;
-      MP.Medical.remove(row.id, {deleteWeight: deleteWeight}, function (ok, error) {
-        medicalBusy = false;
-        if (!ok) { MP.UI.showToast(error || '删除失败。'); return; }
-        mode = 'medical-history';
-        UI.render();
-        MP.UI.showToast('就医记录已删除');
-      });
+      if (!row || !medicalApi('remove')) return;
+      var deleteMessage = '照片和单据会一起删除（附件仅解除引用，不保证释放空间）。关联体重可选择同时删除或保留。建议删除前导出备份，此操作不可撤销。';
+      var proceed = function () {
+        var deleteWeight = Boolean(row.weightRecordId && global.confirm('同时删除关联的体重记录吗？选择取消将保留体重记录。'));
+        medicalBusy = true;
+        MP.Medical.remove(row.id, {deleteWeight: deleteWeight}, function (ok, error) {
+          medicalBusy = false;
+          if (!ok) { MP.UI.showToast(error || '删除失败。'); return; }
+          discardMedicalAttachmentDraft();
+          medicalDraftSource = null;
+          medicalId = '';
+          mode = 'medical-history';
+          UI.render();
+          MP.UI.showToast('就医记录已删除');
+        });
+      };
+      if (MP.UI && typeof MP.UI.openConfirm === 'function') MP.UI.openConfirm('删除这条就医记录？', deleteMessage, '删除', proceed);
+      else if (global.confirm(deleteMessage)) proceed();
       return;
     } else return;
     UI.render();
@@ -2737,16 +3220,19 @@
     var values = new FormData(form);
     var record = Object.assign({}, previous, {catId: cat.id});
     ['visitDate', 'visitType', 'title', 'hospital', 'reason', 'examItems', 'examResults', 'diagnosis', 'treatment',
-      'prescriptions', 'advice', 'currency', 'insuranceStatus', 'claimDate', 'claimNumber', 'followUpDate',
+      'prescriptions', 'advice', 'currency', 'insuranceStatus', 'claimDate', 'claimNumber', 'paidDate', 'followUpDate',
       'recoveryStatus', 'notes'].forEach(function (field) { record[field] = String(values.get(field) || '').trim(); });
-    ['weightKg', 'totalCost', 'paidAmount'].forEach(function (field) {
-      var value = values.get(field);
-      record[field] = value === '' || value == null ? null : Number(value);
-    });
+    var number = function (value) {
+      var text = String(value == null ? '' : value).trim();
+      if (!text) return null;
+      var parsed = Utils.parseAmount(text);
+      return parsed === null ? NaN : parsed;
+    };
+    ['weightKg', 'totalCost', 'paidAmount'].forEach(function (field) { record[field] = number(values.get(field)); });
+    record.insuranceStatus = insuranceStatusOf(record.insuranceStatus);
     record.expenses = Array.from(form.querySelectorAll('.medical-expense')).map(function (item) {
       var name = item.querySelector('[name="expenseName"]').value.trim();
-      var amount = item.querySelector('[name="expenseAmount"]').value;
-      return {name: name, amount: amount === '' ? null : Number(amount)};
+      return {name: name, amount: number(item.querySelector('[name="expenseAmount"]').value)};
     }).filter(function (item) { return item.name || item.amount != null; });
     record.reminderDays = !record.followUpDate || values.get('reminderDays') === '' ? null : Number(values.get('reminderDays'));
     record.reminderCompleted = values.has('reminderCompleted');
@@ -2818,7 +3304,7 @@
       var medicalForm = root.querySelector('#medicalForm');
       medicalInitialSnapshot = JSON.stringify(Array.from(new FormData(medicalForm).entries()));
       updateMedicalExpenseTotal(medicalForm, false);
-      updateMedicalGroupCounts(medicalForm);
+      syncMedicalForm(medicalForm);
       updateMedicalClaimWarning(medicalForm);
       medicalForm.querySelectorAll('textarea').forEach(resizeMedicalTextarea);
       renderMedicalAttachments(root, medicalDraftSource || {}, true);
@@ -2843,7 +3329,23 @@
     }
     var passportBook = root.querySelector('.growth-passport-book');
     if (passportBook) syncPassportDimensions(passportBook);
+    bindFridgeMagnet(root);
     mountProfileFormShell(root);
+    if (mode === 'medical-edit' && medicalEditAnchor) {
+      var anchorTarget = root.querySelector('[data-medical-group="' + medicalEditAnchor + '"]');
+      medicalEditAnchor = '';
+      if (anchorTarget) {
+        anchorTarget.open = true;
+        if (typeof anchorTarget.scrollIntoView === 'function') {
+          // 等这一轮渲染和页面切换的滚动复位结束后再滚过去；同一轮里发起的平滑滚动会被浏览器丢掉
+          var reduce = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          var scrollToAnchor = function () {
+            if (anchorTarget.isConnected) anchorTarget.scrollIntoView({block: 'start', behavior: reduce ? 'auto' : 'smooth'});
+          };
+          if (typeof global.setTimeout === 'function') global.setTimeout(scrollToAnchor, 50); else scrollToAnchor();
+        }
+      }
+    }
   }
 
   /* 整页表单：悬浮返回按钮（吊牌卡滚出后淡入）、页面路由（pushState / 系统返回 / 恢复滚动）、弹窗滚动分隔线；复用 modal.js 的共通实现（DESIGN-SYSTEM.md §22） */
@@ -2856,7 +3358,7 @@
     var weightSheet = root.querySelector('.weight-sheet');
     if (weightSheet) MP.UI.bindScrollDivider(weightSheet, weightSheet.querySelector('.profile-editor-title-row'));
     if (PAGE_MODES.indexOf(mode) < 0) { MP.UI.leavePage(); return; }
-    var tag = root.querySelector('.form-hang-tag');
+    var tag = root.querySelector('.form-hang-tag, .medical-hero');
     var back = root.querySelector('.form-page-bar [data-action]');
     if (!tag || !back) return;
     MP.UI.enterPage('profile', function (ctl) {
@@ -2865,6 +3367,7 @@
       if (current) current.click();
       popStay = null;
     });
+    if (mode === 'medical-detail') return; /* 详情页只保留页内「‹ 返回档案」，不要悬浮圆形返回 */
     var float = document.createElement('button');
     float.type = 'button';
     float.className = 'form-float-back';
@@ -2874,7 +3377,7 @@
     float.innerHTML = lineIcon('chevron-left', 20);
     root.appendChild(float);
     profileFloatObserver = MP.UI.mountFormFloatBack({
-      button: float, tag: tag,
+      button: float, tag: tag, anchor: back,
       onBack: function () { var current = root.querySelector('.form-page-bar [data-action]'); if (current) current.click(); }
     });
   }
@@ -2922,13 +3425,7 @@
     photoSelectionPending = false;
     mode = 'edit';
     render();
-    if (!cat) {
-      var nameInput = document.querySelector('#catProfileForm [name="name"]');
-      if (nameInput) nameInput.focus({preventScroll: true});
-    } else {
-      var editorName = document.querySelector('#catProfileForm [name="name"]');
-      if (editorName) editorName.focus({preventScroll: true});
-    }
+    /* 进入编辑 / 创建页不自动聚焦、不自动滚动到输入框（DESIGN-SYSTEM.md §21） */
   }
 
   function blobFromDataUrl(dataUrl) {
@@ -3051,9 +3548,40 @@
     var photoBackdrop = document.getElementById('medicalPhotoBackdrop');
     if (photoBackdrop) {
       photoBackdrop.addEventListener('click', function (event) {
+        if (event.target.closest('#medicalPhotoPrev')) { UI.stepMedicalPhoto(-1); return; }
+        if (event.target.closest('#medicalPhotoNext')) { UI.stepMedicalPhoto(1); return; }
         if (event.target === photoBackdrop || event.target.closest('#closeMedicalPhotoBtn')) UI.closeMedicalPhoto();
       });
+      // 左右滑动切换照片
+      var swipeStart = null;
+      photoBackdrop.addEventListener('touchstart', function (event) {
+        var touch = event.touches && event.touches[0];
+        swipeStart = touch && event.touches.length === 1 ? {x: touch.clientX, y: touch.clientY} : null;
+      }, {passive: true});
+      photoBackdrop.addEventListener('touchend', function (event) {
+        var touch = event.changedTouches && event.changedTouches[0];
+        if (!swipeStart || !touch) return;
+        var dx = touch.clientX - swipeStart.x;
+        var dy = touch.clientY - swipeStart.y;
+        swipeStart = null;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) UI.stepMedicalPhoto(dx < 0 ? 1 : -1);
+      });
+      photoBackdrop.addEventListener('keydown', function (event) {
+        if (event.key === 'ArrowLeft') { event.preventDefault(); UI.stepMedicalPhoto(-1); }
+        else if (event.key === 'ArrowRight') { event.preventDefault(); UI.stepMedicalPhoto(1); }
+      });
     }
+    // 金额输入框：聚焦时去掉千分位方便修改，失焦后自动加千分位
+    root.addEventListener('focusin', function (event) {
+      if (!event.target.matches('#medicalForm [data-medical-money]') || event.target.readOnly) return;
+      var raw = String(event.target.value || '').replace(/,/g, '');
+      if (raw !== event.target.value) event.target.value = raw;
+    });
+    root.addEventListener('focusout', function (event) {
+      if (!event.target.matches('#medicalForm [data-medical-money]')) return;
+      var formatted = Utils.formatCurrency(event.target.value, '', {plain: true});
+      if (formatted && formatted !== event.target.value) event.target.value = formatted;
+    });
     if (global.addEventListener) {
       global.addEventListener('resize', function () {
         if (passportTurnState) return;
@@ -3343,7 +3871,7 @@
       root.addEventListener(type, function (event) {
         var form = event.target.form;
         if (form && form.id === 'medicalForm') {
-          updateMedicalGroupCounts(form);
+          syncMedicalForm(form);
           updateMedicalClaimWarning(form);
         }
       });

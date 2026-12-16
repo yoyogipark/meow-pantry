@@ -25,7 +25,7 @@ html { scrollbar-gutter: stable; }
   max-width: 680px;
   margin: 0 auto;
   min-height: 100vh;
-  padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+  padding-top: var(--page-top-pad);
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
   padding-inline: var(--page-gutter);
 }
@@ -723,19 +723,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 }
 .detail-card .card-overflow-trigger svg { position: absolute; top: 10px; right: 4px; }
 .detail-card .card-overflow-menu { inset: 40px 8px auto auto; }
-.card-overflow-menu {
-  position: absolute; inset: 36px -12px auto auto; width: 176px; overflow: hidden;
-  padding: 4px; border: 1px solid var(--border-warm); border-radius: 14px;
-  background: var(--card-bg); box-shadow: 0 10px 28px rgba(70, 50, 35, .18);
-}
-.card-overflow-menu button {
-  display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px;
-  padding: 0 12px; border: 0; border-radius: 10px; background: transparent;
-  color: var(--text-main); font-size: var(--fs-emph); text-align: start; cursor: pointer;
-}
-.card-overflow-menu button:active { background: var(--control-bg); }
-.card-overflow-menu hr { height: .5px; margin: 3px 8px; border: 0; background: var(--control-border); }
-.card-overflow-menu .card-overflow-delete { color: var(--status-danger-text); }
+.card-overflow-menu { position: absolute; inset: 36px -12px auto auto; } /* 外观见 css/controls.css 第 32 组 */
 
 .confirm-open-action #confirmOkBtn { background: var(--accent) !important; }
 .restore-mode-choices { margin: 0 0 14px; padding: 0; border: 0; }
@@ -771,24 +759,6 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .flavor-open-option small { flex: none; color: var(--text-muted); font-size: var(--fs-support); }
 .flavor-open-confirm { width: 100%; min-height: 44px; }
 .flavor-open-confirm:disabled { opacity: .45; }
-.open-date-picker { display: grid; gap: 8px; margin: 0 0 14px; }
-.open-date-picker label { display: grid; gap: 6px; color: var(--text-muted); font-size: var(--fs-body); }
-.open-date-picker input[type="date"] {
-  appearance: none; -webkit-appearance: none; width: 100%; min-width: 0; height: 46px;
-  box-sizing: border-box; padding: 0 12px; border: 1px solid var(--control-border);
-  border-radius: 12px; background: var(--card-bg); color: var(--text-main); font: inherit;
-}
-.open-date-picker input[aria-invalid="true"] { border-color: var(--status-danger-text); }
-.open-date-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.open-date-presets button {
-  min-width: 0; height: 36px; padding: 0 4px; border: 0; border-radius: 10px;
-  background: var(--control-bg); color: var(--text-main); font-size: var(--fs-support); white-space: nowrap; cursor: pointer;
-}
-.open-date-presets button.active { background: var(--accent-soft); color: var(--accent-strong); font-weight: var(--fw-semibold); }
-.open-date-message { margin: 0; color: var(--text-muted); font-size: var(--fs-body); line-height: 1.5; }
-.open-date-error { min-height: 0; margin: 0; color: var(--status-danger-text); font-size: var(--fs-support); }
-.open-date-error:empty { display: none; }
-.open-date-warning { margin: 0; padding: 8px 10px; border-radius: 10px; background: var(--warn-soft); color: var(--status-warning-text); font-size: var(--fs-support); }
 .stock-form-opening-warning { margin: 0; color: var(--status-warning-text); font-size: var(--fs-support); }
 .stock-form-opening-warning:empty { display: none; }
 
@@ -1906,7 +1876,7 @@ summary.feeding-care-heading { cursor: pointer; }
   overflow: hidden;
 }
 
-:is(#itemForm, #feedForm) {
+:is(#itemForm, #feedForm, .date-sheet) {
   --stock-control-height: 40px;
   --stock-field-font-size: var(--fs-emph);
   --stock-unit-font-size: var(--fs-emph);
@@ -2090,17 +2060,17 @@ summary.feeding-care-heading { cursor: pointer; }
   color: var(--text-main); font-size: var(--fs-body); cursor: pointer;
 }
 .purchase-packaging-toggle > span { display: flex; align-items: center; gap: 6px; }
-#itemForm .purchase-packaging-toggle input, #feedForm #feedDeductStock {
+#itemForm .purchase-packaging-toggle input, #feedForm #feedDeductStock, .date-sheet .date-sheet-switch input {
   appearance: none; position: relative; width: 36px; height: 22px; margin: 0;
   flex: none; border: 1px solid var(--border-warm); border-radius: 999px;
   background: var(--stock-switch-off); cursor: pointer;
 }
-#itemForm .purchase-packaging-toggle input::after, #feedForm #feedDeductStock::after {
+#itemForm .purchase-packaging-toggle input::after, #feedForm #feedDeductStock::after, .date-sheet .date-sheet-switch input::after {
   content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
   border-radius: 50%; background: var(--stock-switch-thumb);
 }
-#itemForm .purchase-packaging-toggle input:checked, #feedForm #feedDeductStock:checked { background: var(--accent-fill); border-color: var(--accent); }
-#itemForm .purchase-packaging-toggle input:checked::after, #feedForm #feedDeductStock:checked::after { left: auto; right: 2px; background: var(--text-on-accent); }
+#itemForm .purchase-packaging-toggle input:checked, #feedForm #feedDeductStock:checked, .date-sheet .date-sheet-switch input:checked { background: var(--accent-fill); border-color: var(--accent); }
+#itemForm .purchase-packaging-toggle input:checked::after, #feedForm #feedDeductStock:checked::after, .date-sheet .date-sheet-switch input:checked::after { left: auto; right: 2px; background: var(--text-on-accent); }
 #itemForm .purchase-packaging-toggle input:disabled, #feedForm #feedDeductStock:disabled { opacity: .55; cursor: default; }
 #stockPackGrid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3705,7 +3675,6 @@ summary.feeding-care-heading { cursor: pointer; }
 }
 .supply-detail-card .detail-card-line { color: var(--text-muted); font-size: var(--fs-support); line-height: 17px; }
 .supply-detail-location { margin-top: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.supply-detail-location svg { vertical-align: -2px; margin-inline-end: 3px; }
 .supply-detail-fresh,
 .supply-detail-estimate { margin-top: 8px; color: var(--text-muted); font-size: var(--fs-support); }
 .supply-detail-fresh { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--control-bg); }
@@ -5166,20 +5135,17 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   --open-text: #3F7048;
   --open-fill: #8FB591;
   --open-track: #DEE5D8;
-  --open-paw: #6A9870;
 }
 .detail-card-open-progress--warning {
   --open-text: #805C22;
   --open-fill: #D8B875;
   --open-track: #EEE4CC;
-  --open-paw: #B88B42;
 }
 .detail-card-open-progress--urgent,
 .detail-card-open-progress--expired {
   --open-text: #924C43;
   --open-fill: #D8988C;
   --open-track: #F1D9D3;
-  --open-paw: #B96D61;
 }
 .detail-card-open-progress-label { color: var(--palette-6b5e54); }
 .detail-card-open-progress-label strong { color: var(--open-text); }
@@ -5199,13 +5165,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   inset: -5px 0;
 }
 .detail-card-open-progress [data-open-progress] .progress-bar { background: var(--open-fill); }
-.detail-card-open-paw {
-  position: absolute;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  fill: var(--open-paw);
-  pointer-events: none;
-}
 
 /* ===== 喂养分析 · UI 规范落地（图标块 / 胶带 / 托盘 / Tabs）===== */
 #viewStats .analysis-card-heading { justify-content: flex-start; gap: var(--space-8); min-height: 26px; margin-bottom: var(--space-10); }

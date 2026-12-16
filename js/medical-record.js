@@ -6,7 +6,15 @@
   var Medical = MP.Medical = {};
   var types = ['疾病就诊', '健康体检', '疫苗接种', '绝育手术', '其他手术', '复诊', '牙科护理', '其他'];
   var recovery = ['治疗中', '观察中', '已康复', '不适用'];
-  var insurance = ['未申请', '审核中', '已赔付', '部分赔付', '未获赔付', '不适用'];
+  // 理赔状态（2026-12 改版）：未申请 / 已申请 / 审核中 / 已到账 / 未通过。
+  // 旧数据的值读取和保存时统一换成新值；空值按「未申请」处理。
+  var insurance = ['未申请', '已申请', '审核中', '已到账', '未通过'];
+  var legacyInsurance = {'已赔付': '已到账', '部分赔付': '已到账', '未获赔付': '未通过', '不适用': '未申请'};
+  function insuranceStatus(value) {
+    var text = typeof value === 'string' ? value.trim() : '';
+    if (Object.hasOwn(legacyInsurance, text)) return legacyInsurance[text];
+    return insurance.includes(text) ? text : (text ? text : '未申请');
+  }
 
   function id() { return MP.Storage.attachments.createId(); }
   function optionalNumber(value) {
@@ -22,6 +30,7 @@
   }
   function normalized(input) {
     var row = Object.assign({}, input);
+    row.insuranceStatus = insuranceStatus(row.insuranceStatus);
     ['weightKg', 'totalCost', 'paidAmount'].forEach(function (key) { row[key] = optionalNumber(row[key]); });
     row.expenses = Array.isArray(row.expenses) ? row.expenses.map(function (entry) {
       return {name: String(entry.name || '').trim(), amount: optionalNumber(entry.amount)};
@@ -32,6 +41,14 @@
   Medical.visitTypes = types.slice();
   Medical.recoveryStatuses = recovery.slice();
   Medical.insuranceStatuses = insurance.slice();
+  Medical.normalizeInsuranceStatus = insuranceStatus;
+  // 自付 = 总费用 − 赔付金额，不单独保存；任一项缺失时为 null
+  Medical.selfPaid = function (row) {
+    var total = optionalNumber(row && row.totalCost);
+    var paid = optionalNumber(row && row.paidAmount);
+    if (total === null || paid === null || !Number.isFinite(total) || !Number.isFinite(paid)) return null;
+    return Math.max(0, Number((total - paid).toPrecision(15)));
+  };
   Medical.validate = function (input) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) return '就医记录无效。';
     if (input.expenses != null && (!Array.isArray(input.expenses) || input.expenses.some(function (entry) {
@@ -39,7 +56,7 @@
         typeof entry.name !== 'string';
     }))) return '费用明细格式无效。';
     if (['hospital', 'reason', 'examItems', 'examResults', 'diagnosis', 'treatment', 'prescriptions',
-      'advice', 'claimNumber', 'notes'].some(function (key) {
+      'advice', 'claimNumber', 'notes', 'paidDate'].some(function (key) {
       return input[key] != null && typeof input[key] !== 'string';
     })) return '就医记录文字格式无效。';
     if (input.reminderCompleted != null && typeof input.reminderCompleted !== 'boolean') return '复诊提醒状态无效。';
@@ -54,6 +71,7 @@
       return '复诊日期不能早于就诊日期。';
     }
     if (!validOptionalDate(row.claimDate)) return '理赔申请日期无效。';
+    if (!validOptionalDate(row.paidDate)) return '到账日期无效。';
     if (!validAmount(row.totalCost) || !validAmount(row.paidAmount)) return '金额不能为负数或无效。';
     if (row.paidAmount !== null && (row.totalCost === null || row.paidAmount > row.totalCost)) {
       return '实际赔付不能超过就医总费用，填写赔付时请先填写总费用。';

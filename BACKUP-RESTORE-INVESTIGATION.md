@@ -57,6 +57,13 @@
 
 主要入口见 [js/storage.js](./js/storage.js)：`exportZipBackup`、`exportLightweightJsonBackup`、`exportJsonBackup`、`validateAndParseArchive`、`validateAndParseBackup`、`applyBackupData`。设置页状态和就医照片门控见 [js/ui-settings.js](./js/ui-settings.js) 的 `renderSettingsView`；ZIP 结构和清单校验见 [js/backup-archive.mjs](./js/backup-archive.mjs)。
 
+## iOS Safari：ZIP 恢复后照片错乱、进入只读（2026-12-15 已修复，PWA v670）
+
+- **现象**：在 iPhone Safari 用完整 ZIP 恢复后，照片先正常、几秒后（或下次打开时）全部错乱；随后启动时照片校验失败，进入只读保护（`integrity-error`「无法确认协议 2 权威数据」）。
+- **原因**：恢复时直接把「用户所选 ZIP 文件的切片」（`File.slice()`）写入 IndexedDB。WebKit 持久化这种以文件为后备的切片时会丢失偏移，实际存下整个 ZIP。iOS 模拟器实测：101 张已存照片读回后全部是 24,089,563 字节、以 `PK\x03\x04` 开头的完整 ZIP。Chrome 不受影响，所以桌面无法复现。
+- **修复**：`readBackupZip` 在校验哈希的同时保留已校验的字节，为每个文件重建独立的内存 Blob（类型取自清单）；`prepareArchiveImport` 直接使用这些 Blob，不再切片。模拟器中恢复、重载并完全退出 Safari 后，108 张照片逐字节与备份一致。
+- **已受影响的设备**：旧照片 Blob 已损坏，需用修复后的版本重新「全量覆盖」导入同一个 ZIP；若因照片校验失败无法写入，只能清除该站点数据后再导入（会丢失备份之后的本机修改）。
+
 ## 实际隔离验证
 
 ### 用户提供的 JSON v4 文件

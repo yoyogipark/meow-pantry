@@ -500,7 +500,7 @@
     return Math.min(100, Math.max(0, days) / limit * 100);
   }
 
-  function detailedOpenedProgress(item, days, flavorDetail) {
+  function detailedOpenedProgress(item, days) {
     var percent = openedRemainingPercentage(item, days);
     if (percent === null) return '';
     var limit = Number(item.openDaysLimit);
@@ -510,10 +510,7 @@
       '<div class="detail-card-open-progress-label"><strong>' + label + '</strong><span>共 ' + Utils.formatQuantity(limit, '天') + '</span></div>' +
       '<button type="button" class="progress-track" data-open-progress aria-label="开封保鲜期剩余 ' + Utils.formatPercent(percent) + '">' +
       '<span class="progress-bar" style="width:' + percent + '%;" aria-hidden="true"></span>' +
-      (!flavorDetail && percent > 0 ? '<svg class="detail-card-open-paw" aria-hidden="true" viewBox="0 0 18 14" width="18" height="14" style="left:clamp(9px,' + percent + '%,calc(100% - 9px))">' +
-        '<ellipse cx="9" cy="10.5" rx="4.3" ry="3.1"/><ellipse cx="2.3" cy="5.2" rx="1.8" ry="2.2"/>' +
-        '<ellipse cx="6.4" cy="2.8" rx="1.8" ry="2.2"/><ellipse cx="11.6" cy="2.8" rx="1.8" ry="2.2"/>' +
-        '<ellipse cx="15.7" cy="5.2" rx="1.8" ry="2.2"/></svg>' : '') + '</button>' +
+      '</button>' +
       '<span class="detail-card-shelf-tip hidden-view" role="status"></span></div>';
   }
 
@@ -530,7 +527,7 @@
           '<div class="detail-card-open-flavor-stock"><strong>' + Utils.escapeHtml(flavor.name) +
             '</strong> <span>开封余 ' + Utils.escapeHtml(fraction ? fraction.slice(1) : '未记录') + '</span></div>' +
           '<span class="detail-card-open-date">开封日期 ' + Utils.escapeHtml(flavor.openedDate) + '</span>' +
-        '</div>' + detailedOpenedProgress(item, days, true) + '</div>';
+        '</div>' + detailedOpenedProgress(item, days) + '</div>';
     }).join('');
     return '<div class="detail-card-open-stock detail-card-open-stock--' +
       Utils.formatDays(evaluated.openRemaining).tone + (role === 'secondary' ? ' is-secondary' : ' is-primary') + '"' +
@@ -539,19 +536,34 @@
 
   function cardOverflowMenu(item, showHistory) {
     var id = Utils.escapeHtml(item.id);
-    var canOpen = Number(item.quantity) > 0 && (item.flavors
+    var stocked = Number(item.quantity) > 0;
+    // 记开封 only while something is still unopened; otherwise the menu starts at 编辑.
+    var canOpen = stocked && (item.flavors
       ? item.flavors.some(function (flavor) {
           return Number(flavor.quantity) > 0 && (Domain.hasSharedSeal(item) ? !item.isOpened : !flavor.openedDate);
         })
       : !item.isOpened && (MP.isFoodCategory(item.category) || item.category === 'med' || item.category === 'supplies'));
+    var openUnit = Domain.hasSharedSeal(item) && item.purchasePackaging.outerUnit ? item.purchasePackaging.outerUnit : item.unit || '件';
+    function row(action, tone, icon, title, subtitle) {
+      return '<button type="button" class="card-overflow-item card-overflow-item--' + tone + '" data-action="' + action +
+        '" data-menu-action data-id="' + id + '" role="menuitem">' + Utils.iconTile(icon, tone) +
+        '<span class="card-overflow-copy"><span class="card-overflow-title">' + title + '</span>' +
+        (subtitle ? '<span class="card-overflow-subtitle">' + Utils.escapeHtml(subtitle) + '</span>' : '') + '</span></button>';
+    }
     return '<div class="card-overflow">' +
       '<button type="button" class="card-overflow-trigger" data-action="card-menu" data-id="' + id + '" aria-label="更多操作" aria-expanded="false">' + Utils.uiIcon('more-vertical', 20) + '</button>' +
       '<div class="card-overflow-menu hidden-view" role="menu">' +
-        (canOpen ? '<button type="button" data-action="toggle-open" data-menu-action data-id="' + id + '" role="menuitem">' + Utils.uiIcon('lock-open') + '<span>' + (item.category === 'supplies' ? '开封' : '记开封') + '</span></button>' : '') +
-        '<button type="button" data-action="edit" data-menu-action data-id="' + id + '" role="menuitem">' + Utils.uiIcon('pencil') + '<span>编辑</span></button>' +
-        (showHistory ? '<button type="button" data-action="item-history" data-menu-action data-id="' + id + '" role="menuitem">' + Utils.uiIcon('refresh-cw') + '<span>历史记录</span></button>' : '') +
-        '<hr><button type="button" class="card-overflow-delete" data-action="delete" data-menu-action data-id="' + id + '" role="menuitem">' + Utils.uiIcon('trash-2') + '<span>删除</span></button>' +
+        (canOpen ? row('toggle-open', 'accent', MP.ICON_OPEN, item.category === 'supplies' ? '开封' : '记开封', '从在库拆 1 ' + openUnit) : '') +
+        row('edit', 'neutral', 'pencil', '编辑') +
+        (showHistory ? row('item-history', 'neutral', 'refresh-cw', '历史记录') : '') +
+        '<hr>' + row('delete', 'danger', 'trash-2', '删除') +
       '</div></div>';
+  }
+
+  // Location / channel on the card: icon + text, the field name kept for screen readers.
+  function cardMetaItem(icon, label, text) {
+    return '<span class="detail-card-meta-item">' + Utils.uiIcon(icon) +
+      '<span class="visually-hidden">' + label + ' </span>' + Utils.escapeHtml(text) + '</span>';
   }
 
   function renderSupplyInventoryCard(group, historyIcon, productQuantity) {
@@ -567,8 +579,8 @@
     var unitPrice = Utils.formatMoney(item.price, item.currency, group.unit);
     var specPrice = [spec ? spec + '/' + group.unit : '', unitPrice].filter(Boolean).join(' · ');
     var purchased = Number(item.lastQuantity) || (Number(item.quantity) || 0) + (Number(item.eatenCount) || 0);
-    var locationPurchase = [item.location ? Utils.uiIcon('map-pin', 14) + Utils.escapeHtml(item.location) : '',
-      item.batchCode ? '购入渠道 ' + Utils.escapeHtml(item.batchCode) : '',
+    var locationPurchase = [item.location ? cardMetaItem('map-pin', '存放位置', item.location) : '',
+      item.batchCode ? cardMetaItem('shopping-bag', '购入渠道', item.batchCode) : '',
       purchased > 0 ? '购入 ' + Utils.escapeHtml(Utils.formatNumber(purchased) + group.unit) : ''].filter(Boolean).join(' · ');
     var ev = evaluate(item);
     var datePanel = renderDetailedDatePanel(item, ev, opened);
@@ -1043,11 +1055,11 @@
         if (bItem.discardedCount && bFin) {
           openFinishLine = '<div class="archive-batch-note">核销日期 ' + Utils.escapeHtml(bFin) + ' · 含丢弃 ' + Utils.escapeHtml(Utils.formatQuantity(bItem.discardedCount, bItem.unit || '件')) + '</div>';
         } else if (bOpen && bFin) {
-          openFinishLine = '<div class="archive-batch-note archive-batch-note--strong">' + Utils.uiIcon('lock-open') + '开封日期 ' + Utils.escapeHtml(bOpen) + ' → ' + Utils.uiIcon('circle-check') + '核销日期 ' + Utils.escapeHtml(bFin) + '</div>';
+          openFinishLine = '<div class="archive-batch-note archive-batch-note--strong">' + Utils.uiIcon(MP.ICON_OPEN) + '开封日期 ' + Utils.escapeHtml(bOpen) + ' → ' + Utils.uiIcon('circle-check') + '核销日期 ' + Utils.escapeHtml(bFin) + '</div>';
         } else if (bFin) {
           openFinishLine = '<div class="archive-batch-note">✓ 核销日期 ' + Utils.escapeHtml(bFin) + '</div>';
         } else if (bOpen) {
-          openFinishLine = '<div class="archive-batch-note">' + Utils.uiIcon('lock-open') + '开封日期 ' + Utils.escapeHtml(bOpen) + '</div>';
+          openFinishLine = '<div class="archive-batch-note">' + Utils.uiIcon(MP.ICON_OPEN) + '开封日期 ' + Utils.escapeHtml(bOpen) + '</div>';
         }
 
         return (
@@ -1214,8 +1226,8 @@
         priceLine = Utils.escapeHtml(price) + (per100 ? '（' + per100 + '）' : '');
       }
       var locationParts = [];
-      if (it.location) locationParts.push(Utils.iconLabel('map-pin', it.location));
-      if (it.batchCode) locationParts.push('购入渠道 ' + Utils.escapeHtml(it.batchCode));
+      if (it.location) locationParts.push(cardMetaItem('map-pin', '存放位置', it.location));
+      if (it.batchCode) locationParts.push(cardMetaItem('shopping-bag', '购入渠道', it.batchCode));
       if (it.purchasePackaging) locationParts.push(purchasePackagingText(it));
 
       var datePanel = renderDetailedDatePanel(it, ev, stock.opened, shelfRole);

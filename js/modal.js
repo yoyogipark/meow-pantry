@@ -63,7 +63,8 @@
           feedModalBackdrop: UI.requestCloseFeedModal,
           historyModalBackdrop: UI.closeStockHistoryModal,
           photoPreviewBackdrop: UI.closeLightbox,
-          medicalPhotoBackdrop: MP.CatProfileUI && MP.CatProfileUI.closeMedicalPhoto
+          medicalPhotoBackdrop: MP.CatProfileUI && MP.CatProfileUI.closeMedicalPhoto,
+          followUpSheetBackdrop: MP.CatProfileUI && MP.CatProfileUI.closeFollowUpSheet
         };
         if (closers[modal.id]) closers[modal.id]();
         return;
@@ -108,12 +109,25 @@
       button.tabIndex = visible ? 0 : -1;
       button.setAttribute('aria-hidden', String(!visible));
     }
+    var tagGone = false, anchorVisible = false;
+    function update() { show(tagGone && !anchorVisible); }
     var observer = new global.IntersectionObserver(function (entries) {
       var entry = entries[entries.length - 1];
       var top = entry.rootBounds ? entry.rootBounds.top : 0;
-      show(!entry.isIntersecting && entry.boundingClientRect.bottom <= top + 1);
+      tagGone = !entry.isIntersecting && entry.boundingClientRect.bottom <= top + 1;
+      update();
     }, { root: opts.root || null, threshold: 0 });
     observer.observe(tag);
+    /* 页内「‹ 返回」还看得见时，悬浮返回不显示：避免两个 ‹ 叠在左上角 */
+    if (opts.anchor) {
+      var anchorObserver = new global.IntersectionObserver(function (entries) {
+        anchorVisible = entries[entries.length - 1].isIntersecting;
+        update();
+      }, { root: opts.root || null, threshold: 0 });
+      anchorObserver.observe(opts.anchor);
+      var disconnectTag = observer.disconnect.bind(observer);
+      observer.disconnect = function () { disconnectTag(); anchorObserver.disconnect(); };
+    }
     button.addEventListener('click', function () { if (opts.onBack) opts.onBack(); });
     return observer;
   };
@@ -318,7 +332,14 @@
     restoreWrap.classList.toggle('hidden-view', !(extraOpt && extraOpt.restoreMode));
     if (extraOpt && extraOpt.restoreMode) restoreWrap.querySelector('[value="merge"]').checked = true;
     var openDateWrap = document.getElementById('confirmOpenDateWrap');
-    if (extraOpt && extraOpt.openDateItem) {
+    var openDateItem = extraOpt && extraOpt.openDateItem;
+    confirmBackdrop.classList.toggle('confirm-open-date', Boolean(openDateItem));
+    if (openDateItem) {
+      // Header: the same open tile as the card menu's 记开封 + the product being opened (DESIGN-SYSTEM.md §5.1).
+      if (confirmIcon) confirmIcon.innerHTML = MP.Utils.iconTile(MP.ICON_OPEN, 'accent');
+      var openCategory = MP.CATEGORIES[openDateItem.category];
+      if (subtitle) subtitle.textContent = [[openDateItem.name, MP.Utils.formatInventoryItemSpec(openDateItem)].filter(Boolean).join(' '),
+        openCategory && openCategory.label].filter(Boolean).join(' · ');
       openDateWrap.classList.remove('hidden-view');
       UI.prepareOpenDatePicker(openDateWrap, extraOpt.openDateItem, extraOpt.openDate || MP.Utils.getTodayStr());
     } else {

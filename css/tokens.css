@@ -75,6 +75,8 @@
   --font-date-number: 18px;
   --inline-icon-size: 14px;
   --menu-icon-size: 20px;
+  --icon-tile-size: 28px;      /* 圆角方块图标：基本资料卡片标题、卡片 ⋮ 菜单、确认开封面板共用 */
+  --icon-tile-radius: 9px;
   --scroll-fade-width: 24px;
 
   /* Shared app brand bar; intentionally independent from page-level sizing overrides. */
@@ -381,6 +383,16 @@ html:has(#viewSettings:not(.hidden-view)) {
   --status-card-border: rgba(201, 165, 127, .25);
   --status-used-bg: #F4EEE6;
   --status-used-text: #7A6656;
+  /* 共通输入框（米色底 + 浅描边）：录入商品弹窗内另有同值定义，开封日期选择等弹窗外控件用这里 */
+  --field-bg: #FBF6EC;
+  --field-border: #F1E4D3;
+  /* 弹出菜单外框（猫咪档案 ⋯、库存卡片 ⋮ 共用）：近白奶油底、浅描边、圆角 20、暖色阴影 */
+  --popover-bg: #FFFDF8;
+  --popover-border: #F1E4D3;
+  --popover-radius: 20px;
+  --popover-shadow: 0 14px 30px rgba(90, 51, 25, .22);
+  /* 菜单里主要操作行（记开封）的浅桃高亮底 */
+  --menu-primary-row-bg: #FEF1E4;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -393,6 +405,12 @@ html:has(#viewSettings:not(.hidden-view)) {
     --status-card-border: rgba(255, 255, 255, .1);
     --status-used-bg: rgba(255, 255, 255, .08);
     --status-used-text: #D9C7B5;
+    --field-bg: #241F1B;
+    --field-border: #3A302A;
+    --popover-bg: var(--card-bg);
+    --popover-border: var(--border-warm);
+    --popover-shadow: 0 14px 30px rgba(0, 0, 0, .5);
+    --menu-primary-row-bg: rgba(243, 145, 80, .1);
   }
 }
 
@@ -501,6 +519,9 @@ html:has(#viewSettings:not(.hidden-view)) {
   --space-20: 20px;
   --space-24: 24px;
   /* page level */
+  --page-top-pad: calc(env(safe-area-inset-top, 0px) + 12px); /* 所有页面（一级 / 子页）内容起点：齿轮行或「‹ 返回」行的顶部 */
+  --page-bar-h: 38px;                  /* 一级页的齿轮行 = 子页的「‹ 返回」行，同一个高度 */
+  --subpage-gap: var(--space-8);       /* 子页「‹ 返回」行 → 标题卡 */
   --module-gap: var(--space-12);       /* between any two page modules, incl. tag -> first module */
   --module-gap-tight: var(--space-8);  /* a strip that belongs to the module above (list -> pagination) */
   --module-label-gap: var(--space-6);  /* section label (快捷投喂) -> its content */
@@ -799,6 +820,29 @@ html:has(#viewSettings:not(.hidden-view)) {
 /* 就医详情：第一张概要卡（医院 / 类型 / 日期）的暖黄底（设计稿 MedDetail） */
 :root { --detail-summary-bg: #FFF6E6; }
 @media (prefers-color-scheme: dark) { :root { --detail-summary-bg: #332A1F; } }
+
+/* 全 App 唯一的猫爪素材：库存页进度条末端（css/pantry.css）、就医详情的理赔进度和头卡装饰共用（DESIGN-SYSTEM.md §6.1、§24） */
+:root { --paw-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -9 16 16'%3E%3Cg%3E%3Cellipse cx='0' cy='2' rx='5' ry='4'/%3E%3Ccircle cx='-5' cy='-3' r='1.9'/%3E%3Ccircle cx='-2' cy='-6' r='1.9'/%3E%3Ccircle cx='2' cy='-6' r='1.9'/%3E%3Ccircle cx='5' cy='-3' r='1.9'/%3E%3C/g%3E%3C/svg%3E"); }
+
+/* 就医详情 / 编辑（DESIGN-SYSTEM.md §24）：照片框（白边 + 细描边 + 圆角）、表单控件、理赔步骤、整页底栏 */
+:root {
+  --photo-frame-pad: 3px; --photo-frame-radius: 14px; --photo-frame-border: var(--card-border-warm);
+  --photo-frame-bg: var(--page-card-bg); --photo-frame-shadow: 0 2px 6px rgba(120, 80, 40, .14);
+  --medical-field-h: 44px; --medical-field-radius: 12px;
+  --medical-step-dot: 22px; --medical-step-line: 2px;
+  --medical-cal-w: 48px;
+  --fm-bar-height: 76px;
+  /* 理赔进度圆点上的对勾 / 猫爪：深浅模式都用白色（圆点是主题橙 / 成功绿 / 危险红实心） */
+  --step-dot-ink: #FFFFFF;
+  /* 「猫咪档案 › 就医记录」卡的浅绿点点纸（冰箱贴主题的 --fh-gcard / --fh-gdot / --fh-gborder 引用这里） */
+  --medical-card-bg: #F3F6DF; --medical-card-dot: #DDE6B8; --medical-card-border: #DDE6B8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --photo-frame-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+    --medical-card-bg: #292E24; --medical-card-dot: rgba(190, 215, 130, .08); --medical-card-border: #3C4533;
+  }
+}
 
 /* ---------- 固定色板（2026-12 从组件样式里收拢的写死色值；不随深色模式变化，值与迁移前完全一致） ----------
    组件里不要再写 #hex：有语义的颜色用上面的语义变量，新颜色先在这里或语义区加变量。 */

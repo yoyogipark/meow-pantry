@@ -1038,12 +1038,10 @@
 #itemModalBackdrop { align-items: stretch; background: var(--sheet-bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
 #itemModalBackdrop .stock-form-sheet {
   max-width: 580px; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none; animation: none;
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: var(--page-top-pad);
 }
-#itemModalBackdrop .form-page-bar { display: flex; align-items: center; padding: var(--space-8) var(--page-gutter) 0; }
-html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin: var(--space-14) var(--page-gutter) 0; }
-html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag::before { left: auto; right: 33px; }
-html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag::after { left: auto; right: 29.5px; }
+#itemModalBackdrop .form-page-bar { padding: 0 var(--page-gutter); }
+html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin: var(--subpage-gap) var(--page-gutter) 0; }
 #itemModalBackdrop [data-form-mode="edit"] .form-tag-create { display: none; }
 #itemModalBackdrop .form-hang-tag .stock-edit-head { grid-column: 1 / -1; margin: 0; }
 #itemModalBackdrop .form-hang-tag .stock-edit-copy { flex: 1; min-width: 0; }

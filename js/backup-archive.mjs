@@ -1,6 +1,9 @@
 import {createIncrementalSha256, digestHex, SHA256_CHUNK_BYTES} from './sha256.mjs';
 
 const FORMAT = 'meow-pantry-backup';
+// Bump when the reader's output contract changes; storage.js refuses (or re-fetches) an older cached copy.
+// 2: verified files are standalone Blobs, never slices of the picked file (iOS Safari IndexedDB bug).
+export const BACKUP_ARCHIVE_REVISION = 2;
 const FORMAT_VERSION = 1;
 const MAX_ARCHIVE_BYTES = 1024 * 1024 * 1024;
 const MAX_DIRECTORY_BYTES = 16 * 1024 * 1024;
@@ -19,13 +22,17 @@ function assert(condition, message) {
   if (!condition) throw new TypeError(message);
 }
 
+// Indexed loop: iterating a Uint8Array with for…of is several times slower in JavaScriptCore.
 function crcUpdate(crc, bytes) {
   let value = crc;
-  for (const byte of bytes) value = CRC_TABLE[(value ^ byte) & 0xff] ^ value >>> 8;
+  for (let index = 0, length = bytes.length; index < length; index++) {
+    value = CRC_TABLE[(value ^ bytes[index]) & 0xff] ^ value >>> 8;
+  }
   return value >>> 0;
 }
 
-async function inspectBlob(blob) {
+// keep: collect the bytes that were verified so the caller can build a standalone Blob from them.
+async function inspectBlob(blob, onBytes, keep = false) {
   assert(blob && typeof blob.slice === 'function' && Number.isSafeInteger(blob.size), 'Invalid backup file');
   const subtle = globalThis.crypto?.subtle;
   if (typeof subtle?.digest === 'function' && blob.size <= CHUNK_BYTES) {
@@ -33,17 +40,21 @@ async function inspectBlob(blob) {
     return {
       size: blob.size,
       sha256: await digestHex(bytes, {subtle}),
-      crc32: (crcUpdate(0xffffffff, bytes) ^ 0xffffffff) >>> 0
+      crc32: (crcUpdate(0xffffffff, bytes) ^ 0xffffffff) >>> 0,
+      chunks: keep ? [bytes] : null
     };
   }
   const hash = createIncrementalSha256();
   let crc = 0xffffffff;
+  const chunks = keep ? [] : null;
   for (let offset = 0; offset < blob.size; offset += CHUNK_BYTES) {
     const bytes = new Uint8Array(await blob.slice(offset, offset + CHUNK_BYTES).arrayBuffer());
     hash.update(bytes);
     crc = crcUpdate(crc, bytes);
+    if (chunks) chunks.push(bytes);
+    if (onBytes) onBytes(bytes.length);
   }
-  return {size: blob.size, sha256: hash.hex(), crc32: (crc ^ 0xffffffff) >>> 0};
+  return {size: blob.size, sha256: hash.hex(), crc32: (crc ^ 0xffffffff) >>> 0, chunks};
 }
 
 function isPayloadPath(path) {
@@ -318,14 +329,29 @@ export async function readBackupZip(file, options = {}) {
   assert(declared.has('data/state.json') && declared.size === entries.length - 1,
     'Backup state or declared file is missing');
   const files = new Map();
+  // Progress: payload bytes verified so far, out of every declared file's size.
+  const onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
+  const totalPayload = entries.reduce((sum, entry) => sum + (entry.path === 'manifest.json' ? 0 : entry.size), 0);
+  let verified = 0;
+  let verifiedFiles = 0;
+  const report = () => onProgress && onProgress({done: verified, total: totalPayload, files: verifiedFiles, fileCount: entries.length - 1});
+  report();
   for (const entry of entries) {
     if (entry.path === 'manifest.json') continue;
     const item = declared.get(entry.path);
     assert(item && item.size === entry.size, 'Archive contains an undeclared or size-mismatched file');
-    const info = await inspectBlob(entry.blob);
+    const before = verified;
+    const info = await inspectBlob(entry.blob, onProgress && (bytes => { verified += bytes; report(); }), true);
+    verified = before + entry.size;
+    verifiedFiles += 1;
+    report();
     assert(info.sha256 === item.sha256 && info.crc32 === entry.crc32,
       'Backup file integrity check failed: ' + entry.path);
-    files.set(entry.path, {blob: entry.blob, size: info.size, sha256: info.sha256, mimeType: item.mimeType, metadata: item});
+    // Never hand out slices of the picked file: iOS Safari's IndexedDB stores a slice of a file-backed Blob as the
+    // whole file (every restored photo became the entire ZIP). Rebuild each file from the bytes just verified.
+    const standalone = new Blob(info.chunks, {type: item.mimeType});
+    assert(standalone.size === entry.size, 'Backup file copy size mismatch: ' + entry.path);
+    files.set(entry.path, {blob: standalone, size: info.size, sha256: info.sha256, mimeType: item.mimeType, metadata: item});
   }
   return {manifest, files, archiveBytes: file.size, payloadBytes: totalSize};
 }

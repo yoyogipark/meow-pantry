@@ -1274,6 +1274,7 @@ async function run() {
   ui.openAddModal();
   const visibleUnits = () => Array.from(el('fieldUnit').options, option => option.value);
   for (const [category, subtype, units, selected] of [
+    ['dry', '', ['袋', '罐', '包', '盒'], '袋'],
     ['treat', '猫条', ['支'], '支'],
     ['treat', '肉干', ['袋', '包'], '袋'],
     ['treat', '饼干', ['袋', '包'], '袋'],
@@ -1906,8 +1907,15 @@ async function run() {
   let openCard = card(confirmOpenItem.id);
   assert.equal(openCard.querySelector('[data-action="card-menu"] use').getAttribute('href'), '#ui-more-vertical');
   openCard.querySelector('[data-action="card-menu"]').click();
-  assert.deepEqual(Array.from(openCard.querySelectorAll('.card-overflow-menu [role="menuitem"]'), button => button.textContent),
+  assert.deepEqual(Array.from(openCard.querySelectorAll('.card-overflow-menu .card-overflow-title'), node => node.textContent),
     ['记开封', '编辑', '删除']);
+  const menuOpenRow = openCard.querySelector('.card-overflow-menu [data-action="toggle-open"]');
+  assert.equal(menuOpenRow.querySelector('.card-overflow-subtitle').textContent, '从在库拆 1 ' + confirmOpenItem.unit);
+  assert.deepEqual(Array.from(openCard.querySelectorAll('.card-overflow-menu .icon-tile'), tile => tile.className),
+    ['icon-tile icon-tile--accent', 'icon-tile icon-tile--neutral', 'icon-tile icon-tile--danger']);
+  assert.equal(menuOpenRow.querySelector('.icon-tile use').getAttribute('href'), '#ui-' + w.MeowPantry.ICON_OPEN);
+  assert.equal(w.MeowPantry.ICON_OPEN, 'scissors');
+  const menuOpenTile = menuOpenRow.querySelector('.icon-tile').outerHTML;
   const firstOpenButton = openCard.querySelector('[data-action="toggle-open"]');
   assert.ok(openCard.isConnected && firstOpenButton.isConnected, 'opening action must use the current rendered card');
   firstOpenButton.click();
@@ -1915,6 +1923,14 @@ async function run() {
   assert.match(el('confirmMessage').textContent, new RegExp(utils.formatCnDateText(today)));
   assert.equal(el('confirmOkBtn').textContent, '确认开封');
   assert.ok(el('confirmModalBackdrop').classList.contains('confirm-open-action'));
+  assert.ok(el('confirmModalBackdrop').classList.contains('confirm-open-date'));
+  assert.match(el('confirmModalBackdrop').querySelector('.delete-log-subtitle').textContent, new RegExp(confirmOpenItem.name));
+  assert.equal(el('confirmModalBackdrop').querySelector('.delete-log-icon .icon-tile').outerHTML, menuOpenTile,
+    'the confirm panel and the menu 记开封 share one icon tile');
+  assert.ok(el('confirmMessage').querySelector('strong'), 'the opening date is emphasised in the message');
+  assert.equal(el('confirmOpenDateWrap').querySelector('.open-date-field-label').textContent, '开封日期');
+  assert.equal(el('confirmOpenDateWrap').querySelector('[data-open-date-offset="0"]').getAttribute('aria-pressed'), 'true');
+  assert.ok(el('confirmOpenDateWrap').querySelector('[data-open-date-offset="-1"]').classList.contains('pill-chip'));
   el('confirmModalBackdrop').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
   assert.equal(confirmOpenItem.isOpened, false);
   openCard = card(confirmOpenItem.id);
@@ -1940,6 +1956,13 @@ async function run() {
   el('confirmOkBtn').click();
   assert.equal(confirmOpenItem.isOpened, true);
   assert.equal(confirmOpenItem.openedDate, yesterday);
+  state.pantryDisplayMode = 'card';
+  ui.renderPantryList();
+  const openedMenu = card(confirmOpenItem.id).querySelector('.card-overflow-menu');
+  assert.equal(openedMenu.querySelector('[data-action="toggle-open"]'), null, 'nothing unopened: no 记开封 row');
+  assert.deepEqual(Array.from(openedMenu.children, node => node.tagName === 'HR' ? 'hr' : node.dataset.action),
+    ['edit', 'hr', 'delete'], 'the menu starts at 编辑 with the divider kept');
+  assert.equal(w.document.body.textContent.includes('没有未开封的了'), false);
   assert.match(await waitForToast(openedToastStart, new RegExp(utils.formatCnDateText(yesterday))),
     new RegExp(utils.formatCnDateText(yesterday)));
 
@@ -1978,7 +2001,11 @@ async function run() {
   checkProgress(openedCardItem.id, '开封保鲜期剩 1 天', 'urgent', '25%');
   const flavorGroups = card(multiCardItem.id).querySelectorAll('.detail-card-open-flavor');
   assert.equal(flavorGroups.length, 2);
-  assert.equal(card(multiCardItem.id).querySelector('.detail-card-open-paw'), null);
+  assert.equal(card(multiCardItem.id).querySelectorAll('.detail-card-open-paw').length, 0,
+    'the paw is drawn by the shared CSS ::after, not an extra SVG');
+  const pantryCss = require('fs').readFileSync(require('path').join(__dirname, '..', 'css', 'pantry.css'), 'utf8');
+  assert.match(pantryCss, /:is\(\.detail-card-shelf, \.detail-card-open-stock\)\.is-primary \.progress-bar::after \{[^}]*-webkit-mask-image: var\(--paw-mask\)[^}]*[^-]mask-image: var\(--paw-mask\)/,
+    'shelf and opened primary bars share one paw');
   assert.deepEqual(Array.from(flavorGroups, group => group.querySelector('.detail-card-open-summary').textContent),
     ['鸡 开封余 1/2杯开封日期 ' + multiCardItem.flavors[0].openedDate,
       '鱼 开封余 1/4杯开封日期 ' + multiCardItem.flavors[1].openedDate]);
@@ -1989,7 +2016,6 @@ async function run() {
   assert.equal(flavorGroups[1].querySelector('.detail-card-shelf-tip').textContent, '开封保鲜期剩余 25.0%');
   assert.equal(card(multiCardItem.id).querySelector('.flavor-stock'), null);
   assert.equal(card(sharedMixed.id).querySelectorAll('.detail-card-open-progress').length, 1);
-  assert.equal(card(sharedMixed.id).querySelector('.detail-card-open-paw').getAttribute('aria-hidden'), 'true');
   assert.equal(card(sharedMixed.id).querySelector('.detail-card-open-flavor'), null);
   assert.equal(card(sharedMixed.id).querySelector('.detail-card-open-date').textContent, '开封日期 ' + today);
   assert.equal(card(sharedMixed.id).querySelector('.detail-card-open-progress strong').textContent, '开封保鲜期剩 4 天');
@@ -2026,9 +2052,6 @@ async function run() {
   ui.renderPantryList();
   checkProgress(twoDayItem.id, '开封保鲜期剩 1 天', 'urgent', '50%', 2);
   const activeCard = card(openedCardItem.id);
-  const activePaw = activeCard.querySelector('.detail-card-open-paw');
-  assert.equal(activePaw.getAttribute('aria-hidden'), 'true');
-  assert.match(activePaw.getAttribute('style'), /25%/);
   const banner = activeCard.querySelector('.detail-card-open-stock');
   const summary = banner.firstElementChild;
   assert.ok(summary.matches('.detail-card-open-summary'));
@@ -2216,14 +2239,13 @@ async function run() {
     assert.ok(detailed.classList.contains('detail-card-open-progress--' + tone));
     assert.ok(row.classList.contains('compact-tone--' + (tone === 'fresh' ? 'ok' : tone === 'urgent' ? 'danger' : tone)));
   }
-  for (const [remaining, hasPaw] of [[-1, false], [0, false], [1, true], [20, true]]) {
+  for (const remaining of [-1, 0, 1, 20]) {
     const item = make('paw-boundary', 1, '罐', {
       isOpened: true, openedDate: utils.shiftDaysFromToday(remaining - 20), openDaysLimit: 20
     });
     reset(item);
     const holder = w.document.createElement('div');
     holder.innerHTML = ui.renderPantryDetail(item.id);
-    assert.equal(Boolean(holder.querySelector('.detail-card-open-paw')), hasPaw);
     assert.equal(Number.parseFloat(holder.querySelector('[data-open-progress] .progress-bar').style.width),
       Math.max(0, remaining) / 20 * 100);
   }
@@ -5556,7 +5578,7 @@ async function run() {
   assert.equal(cleanerUsage.querySelector('.btn-feed'), null);
   assert.ok(cleanerUsage.querySelector('[data-action="item-history"]'));
   cleanerUsage.querySelector('[data-action="card-menu"]').click();
-  assert.equal(cleanerUsage.querySelector('[data-action="toggle-open"]').textContent, '开封');
+  assert.equal(cleanerUsage.querySelector('[data-action="toggle-open"] .card-overflow-title').textContent, '开封');
   assert.match(cleanerUsage.querySelector('.cat-stock-column--stock').textContent, /^在库 1$/);
   state.pantryDisplayMode = 'compact';
   ui.renderPantryList();

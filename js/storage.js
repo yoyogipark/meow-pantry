@@ -6,6 +6,7 @@
   var Domain = MP.Domain;
   var Storage = MP.Storage = {};
   var MAX_BACKUP_STATE_BYTES = 64 * 1024 * 1024;
+  var PHOTO_DECODE_CONCURRENCY = 4;
 
   var dbInstance = null;
   var dbOpeningCallbacks = null;
@@ -400,7 +401,7 @@
         !validMedicalAttachmentGroups(record.attachmentGroups, record.attachmentIds || []) ||
         (Object.hasOwn(record, 'visitType') && !['疾病就诊', '健康体检', '疫苗接种', '绝育手术', '其他手术', '复诊', '牙科护理', '其他'].includes(record.visitType)) ||
         (Object.hasOwn(record, 'recoveryStatus') && !['治疗中', '观察中', '已康复', '不适用'].includes(record.recoveryStatus)) ||
-        (Object.hasOwn(record, 'insuranceStatus') && !['未申请', '审核中', '已赔付', '部分赔付', '未获赔付', '不适用'].includes(record.insuranceStatus)) ||
+        (Object.hasOwn(record, 'insuranceStatus') && !['', '未申请', '已申请', '审核中', '已到账', '未通过', '已赔付', '部分赔付', '未获赔付', '不适用'].includes(record.insuranceStatus)) ||
         (Object.hasOwn(record, 'currency') && !['JPY', 'CNY'].includes(record.currency)) ||
         (record.reminderDays != null && ![0, 1, 3, 7].includes(record.reminderDays)) ||
         (Object.hasOwn(record, 'reminderCompleted') && typeof record.reminderCompleted !== 'boolean') ||
@@ -409,7 +410,7 @@
           return value != null && (typeof value !== 'number' || !Number.isFinite(value) || value < 0 ||
             (key === 'insurancePercentSnapshot' && value > 100));
         }) ||
-        ['visitDate', 'claimDate', 'followUpDate'].some(function (key) {
+        ['visitDate', 'claimDate', 'paidDate', 'followUpDate'].some(function (key) {
           return record[key] != null && record[key] !== '' && Utils.normalizeDateStr(record[key]) !== record[key];
         });
     })) return '存在无效的就医记录或孤立的猫咪、体重引用。';
@@ -598,6 +599,16 @@
 
   var nativeBlob = global.Blob && global.Blob.prototype;
   var stagedAttachmentRecords = new Map();
+  // Restore progress listener (UI progress sheet). Phases: read → stage (validate) and photos → commit (apply).
+  var restoreProgressListener = null;
+  Storage.setRestoreProgressListener = function (listener) {
+    restoreProgressListener = typeof listener === 'function' ? listener : null;
+  };
+  function reportRestoreProgress(phase, done, total) {
+    if (!restoreProgressListener) return;
+    try { restoreProgressListener({ phase: phase, done: done, total: total }); }
+    catch (error) { /* A progress view must never break the restore. */ }
+  }
   var sha256ModulePromise;
 
   function loadSha256Module() {
@@ -3615,7 +3626,8 @@
       }
       if (!photoReadOnly) {
         showStorageWriteWarning(snapshotUnsafe ? '快照不可读取或已损坏，恢复及覆盖快照的操作已暂停。' :
-          referenceMirrorMissing ? 'IndexedDB 主库完整，本地精简备用副本尚未更新。' : '');
+          // Without Web Locks (e.g. the http LAN preview) the optional mirror is skipped by design; not worth a banner.
+          referenceMirrorMissing && hasWebLocks() ? 'IndexedDB 主库完整，本地精简备用副本尚未更新。' : '');
       }
       externalState = '';
       recoveryRequiresConfirmation = false;
@@ -4735,8 +4747,12 @@
     var batches = [];
     for (var start = 0; start < entries.length; start += 32) batches.push(entries.slice(start, start + 32));
     var partNo = 0;
+    var storedBatches = 0;
+    reportRestoreProgress('stage', 0, batches.length);
     return batches.reduce(function (chain, batch) {
       return chain.then(function () {
+        if (storedBatches) reportRestoreProgress('stage', storedBatches, batches.length);
+        storedBatches += 1;
         return restoreTransaction('readwrite', function (tx, setResult, abort) {
           var jobs = tx.objectStore(MP.IDB_CONFIG.RESTORE_JOBS);
           var lookup = jobs.get(jobId);
@@ -4775,9 +4791,18 @@
     return module.digestHex(bytes, { subtle: global.crypto && global.crypto.subtle || null });
   }
 
-  function loadBackupArchiveModule() {
-    return typeof global.loadBackupArchiveModule === 'function'
-      ? global.loadBackupArchiveModule() : import('./backup-archive.mjs');
+  // The ZIP reader is a separate module; without a service worker (LAN http preview) Safari may serve a stale
+  // cached copy next to a newer storage.js. An old reader stores photo slices that iOS Safari persists as the whole
+  // ZIP, so never restore with one: refresh the cached file and refuse until the page is reloaded.
+  var BACKUP_ARCHIVE_REVISION = 2;
+  async function loadBackupArchiveModule() {
+    if (typeof global.loadBackupArchiveModule === 'function') return global.loadBackupArchiveModule();
+    var module = await import('./backup-archive.mjs');
+    if (module.BACKUP_ARCHIVE_REVISION === BACKUP_ARCHIVE_REVISION) return module;
+    // A page keeps the module it already loaded, so refresh the cached file and ask for a reload.
+    try { await global.fetch('./js/backup-archive.mjs', { cache: 'reload' }); }
+    catch (error) { /* The message below still stops the import. */ }
+    throw new Error('导入模块已更新，请刷新页面后重新导入（未写入任何数据）。');
   }
 
   function beginRestoreJob(jobId) {
@@ -5088,7 +5113,9 @@
       await beginRestoreJob(jobId);
       jobCreated = true;
       var archiveModule = await loadBackupArchiveModule();
-      var archive = await archiveModule.readBackupZip(file);
+      var archive = await archiveModule.readBackupZip(file, {
+        onProgress: function (progress) { reportRestoreProgress('read', progress.done, progress.total); }
+      });
       var stateFile = archive.files.get('data/state.json');
       if (!stateFile || stateFile.mimeType !== 'application/json' || stateFile.size > MAX_BACKUP_STATE_BYTES) {
         throw new Error('备份缺少有效的业务数据文件或其大小超出预算。');
@@ -5184,6 +5211,7 @@
       validated.restoreJobId = jobId;
       validated.restoreJobDigest = await digestBackupPlan(archive.manifest);
       await persistRestoreArchive(jobId, archive);
+      reportRestoreProgress('stage', 1, 1);
       await completeRestoreJob(jobId, archive.manifest, validated.restoreJobDigest, archive.files.size);
       var receipt = backupReceipts.get(validated);
       receipt.archiveFiles = archive.files;
@@ -5641,6 +5669,12 @@
     });
   }
 
+  // Archive blobs are already standalone copies with the declared type (backup-archive.mjs); store them as-is.
+  // Only re-type when needed: iOS Safari IndexedDB can persist a slice as its whole backing blob.
+  function archiveBlob(file) {
+    return file.blob.type === file.mimeType ? file.blob : new global.Blob([file.blob], { type: file.mimeType });
+  }
+
   async function prepareArchiveImport(validated, receipt) {
     var photoBlobs = new Map();
     var items = JSON.parse(JSON.stringify(validated.items));
@@ -5655,7 +5689,7 @@
       if (!avatarFile || avatarFile.mimeType !== 'image/jpeg' || avatarFile.size > 5 * 1024 * 1024) {
         throw new Error('头像文件缺失或超出大小限制。');
       }
-      var avatarBlob = avatarFile.blob.slice(0, avatarFile.blob.size, avatarFile.mimeType);
+      var avatarBlob = archiveBlob(avatarFile);
       settings.profileAvatar = await photoDataUrl(avatarBlob);
       await decodePhoto(settings.profileAvatar);
     }
@@ -5672,8 +5706,7 @@
       var digestKey = file.mimeType + ':' + file.sha256;
       var photoId = photoIdsByDigest.get(digestKey);
       if (!photoId) {
-        var photo = file.blob.slice(0, file.blob.size, file.mimeType);
-        await decodePhotoBlob(photo);
+        var photo = archiveBlob(file);
         photoId = newCommitId() + ':' + photo.size;
         photoIdsByDigest.set(digestKey, photoId);
         photoBlobs.set(photoId, photo);
@@ -5681,6 +5714,20 @@
       list[reference.index] = photoId;
       photoLists.set(reference.itemId, list);
     }
+    // Every unique photo must still decode; a few at a time instead of one by one (any failure rejects the import).
+    var pendingPhotos = Array.from(photoBlobs.values());
+    var decodedPhotos = 0;
+    reportRestoreProgress('photos', 0, pendingPhotos.length);
+    async function decodeWorker() {
+      while (pendingPhotos.length) {
+        await decodePhotoBlob(pendingPhotos.shift());
+        decodedPhotos += 1;
+        reportRestoreProgress('photos', decodedPhotos, photoBlobs.size);
+      }
+    }
+    var workers = [];
+    for (var worker = 0; worker < Math.min(PHOTO_DECODE_CONCURRENCY, pendingPhotos.length); worker++) workers.push(decodeWorker());
+    await Promise.all(workers);
     photoLists.forEach(function (blobs, itemId) {
       var ids = blobs.map(function (id) {
         if (!id || !photoBlobs.has(id)) throw new Error('ZIP 照片数据缺失。');
@@ -5701,7 +5748,7 @@
       var file = entry[1];
       var metadata = file.metadata;
       var originalId = metadata.id;
-      var blob = file.blob.slice(0, file.blob.size, file.mimeType);
+      var blob = archiveBlob(file);
       if (!validAttachmentId(originalId) || !file.fileName && !metadata.fileName ||
           file.size <= 0 || blob.size !== file.size || blob.type !== file.mimeType ||
           !validAttachmentDigest(file.sha256)) {
@@ -5835,6 +5882,7 @@
       try {
         archiveAssets = await prepareArchiveImport(validated, receipt);
         working = Object.assign({}, validated, archiveAssets);
+        reportRestoreProgress('commit', 0, 1);
       } catch (error) {
         complete(false, 'ZIP 附件或照片无法安全准备：' + (error && error.message || '未知错误'));
         return;

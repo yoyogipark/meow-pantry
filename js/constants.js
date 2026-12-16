@@ -11,6 +11,9 @@
     return typeof id === 'string' && /^[0-9a-z-]+:[1-9][0-9]*$/.test(id);
   };
   MP.MAX_ITEM_IMAGES = 6;
+  // 「开封」动作的唯一图标（剪刀）：卡片菜单「记开封」、确认开封面板、开封记录都引用它。
+  // 「冻干」分类的立方体图标表示分类，不是开封，不用这个。
+  MP.ICON_OPEN = 'scissors';
   MP.FEEDING_DAY_START_HOUR = 3;
   MP.FEED_DUPLICATE_WINDOW_MINUTES = 5;
   MP.FEED_RECENT_PORTION_SAMPLE_SIZE = 10;
@@ -96,6 +99,8 @@
   };
   MP.FEED_USAGE_UNITS = ['支', '粒', '个', '块', '勺', '片', '滴', 'g', 'ml', '份'];
   MP.ITEM_FORM_DEFAULTS = { units: ['袋', '罐', '包', '盒', '支', '粒', '片', '瓶', '杯'], netWeightUnit: '克' };
+  // 类别没有按形态细分规则时的可选包装单位（猫粮不按支 / 粒 / 片 / 瓶 / 杯入库）。
+  MP.ITEM_FORM_CATEGORY_UNITS = { dry: ['袋', '罐', '包', '盒'] };
   MP.ITEM_FORM_RULES = {
     can: {
       '罐头': { units: ['罐'], defaultUnit: '罐', conversionLayout: 'none' },
@@ -212,7 +217,7 @@
   MP.STOCK_ACTION_META = {
     create:  { label: '新增入库', icon: 'package-plus', bg: 'var(--ok-soft)', text: 'var(--ok)', group: 'in' },
     restock: { label: '同款复购', icon: 'shopping-cart', bg: 'var(--ok-soft)', text: 'var(--ok)', group: 'in' },
-    open:    { label: '拆封启用', icon: 'lock-open', bg: 'var(--accent-soft)', text: 'var(--accent-strong)', group: 'consume' },
+    open:    { label: '拆封启用', icon: MP.ICON_OPEN, bg: 'var(--accent-soft)', text: 'var(--accent-strong)', group: 'consume' },
     unopen:  { label: '取消拆封', icon: 'lock', bg: 'var(--status-neutral-bg)', text: 'var(--text-muted)', group: 'adjust' },
     partial: { label: '分顿投喂', icon: 'utensils', bg: 'var(--warn-soft)', text: 'var(--status-warning-text)', group: 'consume' },
     consume: { label: '库存核销', icon: 'circle-check', bg: 'var(--ok-soft)', text: 'var(--ok)', group: 'consume' },
