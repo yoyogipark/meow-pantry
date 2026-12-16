@@ -1119,7 +1119,7 @@
           var amountTitle = amount.missing ? '有记录无法准确换算克数，未计入' : '近30天累计投喂量';
           var percent = (counts[key] / total * 100).toLocaleString('zh-CN', { maximumFractionDigits: 1 });
           return '<section class="pref-card pref-cat-' + key + '"><header class="pref-card-head">' +
-            '<span class="pref-icon">' + Utils.getCategoryIcon(key, 16) + '</span>' +
+            '<span class="analysis-card-icon pref-icon" data-tone="' + key + '" aria-hidden="true">' + Utils.getCategoryIcon(key, 20) + '</span>' +
             '<span class="pref-cat-name">' + labels[key] + '</span>' +
             '<span class="pref-pill">' + Utils.formatQuantity(counts[key], countUnit) + '·' + percent + '%</span>' +
             '<span class="pref-summary" title="' + amountTitle + '">' + amountText + '</span></header>' +

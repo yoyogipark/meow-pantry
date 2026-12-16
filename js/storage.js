@@ -4843,8 +4843,57 @@
     });
   }
 
+  // The page that stages a restore holds a Web Lock named after its job until the job is published or discarded,
+  // so a later page can tell a live job (lock held) from one left behind by a closed or crashed page.
+  var restoreJobOwners = new Map();
+  function restoreJobLockName(jobId) { return 'meow-pantry-restore-job:' + jobId; }
+
+  function holdRestoreJobLock(jobId) {
+    if (!hasWebLocks()) return Promise.resolve();
+    return new Promise(function (acquired, failed) {
+      try {
+        Promise.resolve(global.navigator.locks.request(restoreJobLockName(jobId), { mode: 'exclusive' }, function () {
+          return new Promise(function (release) {
+            restoreJobOwners.set(jobId, release);
+            acquired();
+          });
+        })).catch(failed);
+      } catch (error) { failed(error); }
+    });
+  }
+
+  function releaseRestoreJobLock(jobId) {
+    var release = restoreJobOwners.get(jobId);
+    restoreJobOwners.delete(jobId);
+    if (release) release();
+  }
+
   Storage.discardRestoreJob = function (jobId) {
     if (!validAttachmentId(jobId)) return Promise.reject(new Error('恢复任务 ID 无效。'));
+    return discardRestoreJobRecord(jobId).then(function (removed) {
+      releaseRestoreJobLock(jobId);
+      return removed;
+    });
+  };
+
+  // Removes unpublished jobs whose owning page is gone. Without Web Locks a live owner cannot be told apart,
+  // so nothing is removed automatically and the manual clear in Settings remains the way out.
+  Storage.sweepOrphanRestoreJobs = function () {
+    if (!hasWebLocks()) return Promise.resolve(0);
+    return Storage.getPreparedRestoreJobs().then(function (jobs) {
+      return Promise.all(jobs.map(function (job) {
+        if (restoreJobOwners.has(job.jobId)) return false;
+        return Promise.resolve(global.navigator.locks.request(restoreJobLockName(job.jobId),
+          { mode: 'exclusive', ifAvailable: true }, function (lock) {
+            return lock ? discardRestoreJobRecord(job.jobId) : false;
+          }));
+      }));
+    }).then(function (results) {
+      return results.filter(Boolean).length;
+    });
+  };
+
+  function discardRestoreJobRecord(jobId) {
     return restoreTransaction('readwrite', function (tx, setResult, abort) {
       var jobs = tx.objectStore(MP.IDB_CONFIG.RESTORE_JOBS);
       var lookup = jobs.get(jobId);
@@ -4864,7 +4913,7 @@
       };
       lookup.onerror = function () { abort(lookup.error || new Error('恢复任务查找失败。')); };
     });
-  };
+  }
 
   Storage.getPreparedRestoreJobs = function () {
     return restoreTransaction('readonly', function (tx, setResult, abort) {
@@ -4928,6 +4977,13 @@
         return {ok: false, error: '轻量备份的附件引用或缺失声明无效，已拒绝导入。'};
       }
     }
+    // The confirmation sheet shows how many photos and attachments a lightweight backup leaves out.
+    var omittedContent = lightweight ? {
+      photos: (Array.isArray(parsed.omittedContent.photos) ? parsed.omittedContent.photos : [])
+        .filter(function (entry) { return entry && Number.isSafeInteger(entry.count) && entry.count > 0; })
+        .map(function (entry) { return { itemId: entry.itemId, count: entry.count }; }),
+      attachments: parsed.omittedContent.attachments.slice()
+    } : undefined;
     var canRestore = report.status === 'complete';
     var restoreError = lightweight && canRestore ? '轻量备份不包含照片或附件文件，只能用于智能合并。' : canRestore ? '' : report.reason === 'photos'
       ? '备份照片无效或只含本机照片引用，不能恢复。'
@@ -5049,7 +5105,7 @@
         (report.status === 'unsafe' && report.reason !== 'partial') || problem) {
       return rememberBackup({
         ok: true, canRestore: false, error: restoreError,
-        canMerge: false, isLightweight: lightweight,
+        canMerge: false, isLightweight: lightweight, omittedContent: omittedContent,
         version: Array.isArray(parsed) ? 1 : parsed.version,
         unstableIds: unstableIds, missingIdCount: 0,
         items: rawItems, logs: parsed.logs, stockHistory: parsed.stockHistory, settings: rawSettings,
@@ -5084,6 +5140,7 @@
       canRestore: canRestore && !lightweight,
       canMerge: canRestore,
       isLightweight: lightweight,
+      omittedContent: omittedContent,
       error: restoreError,
       version: Array.isArray(parsed) ? 1 : parsed.version,
       unstableIds: unstableIds,
@@ -5110,6 +5167,7 @@
         throw new Error('当前数据不是可写的协议 2 权威状态，拒绝暂存 ZIP 恢复。');
       }
       jobId = Storage.attachments.createId();
+      await holdRestoreJobLock(jobId);
       await beginRestoreJob(jobId);
       jobCreated = true;
       var archiveModule = await loadBackupArchiveModule();
@@ -5223,9 +5281,11 @@
       if (jobCreated) {
         try { await Storage.discardRestoreJob(jobId); }
         catch (cleanupError) {
+          // Let a later page sweep the job instead of keeping it owned by this page forever.
+          releaseRestoreJobLock(jobId);
           return {ok: false, error: 'ZIP 备份验证失败，且所属暂存任务清理失败：' + cleanupError.message};
         }
-      }
+      } else if (jobId) releaseRestoreJobLock(jobId);
       return {ok: false, error: 'ZIP 备份校验失败：' + (error && error.message || '未知错误')};
     }
   };
@@ -5833,6 +5893,8 @@
     var restoreJobId = validated && validated.restoreJobId;
     function complete(ok, error) {
       if (restoreJobId) clearStagedAttachmentsForJob(restoreJobId);
+      // A published job is finished; a failed one stays owned so the page can retry or discard it.
+      if (ok && restoreJobId) releaseRestoreJobLock(restoreJobId);
       if (typeof onDone === 'function') onDone(ok, error);
       else if (!ok && error && MP.UI && MP.UI.showToast) MP.UI.showToast(error);
     }
@@ -6110,6 +6172,21 @@
       }
       backupItems.push(row);
     }
+    // Import decodes every photo and rejects the whole archive on one failure, so never write a ZIP that
+    // could not be restored: check the same thing here before the file is offered for download.
+    var pendingPhotos = payloads.map(function (payload) { return payload.blob; });
+    async function decodeWorker() {
+      while (pendingPhotos.length) await decodePhotoBlob(pendingPhotos.shift());
+    }
+    var workers = [];
+    for (var worker = 0; worker < Math.min(PHOTO_DECODE_CONCURRENCY, pendingPhotos.length); worker++) {
+      workers.push(decodeWorker());
+    }
+    try { await Promise.all(workers); }
+    catch (error) {
+      reportPhotoError('照片缺失或无法解码，已取消导出完整备份。');
+      throw new Error('有照片无法解码，已取消生成 ZIP 完整备份；请更换损坏的照片后重试。');
+    }
     backup.items = backupItems;
     backup.photoFiles = photoRefs;
     backup.backupType = 'complete-zip';
@@ -6120,6 +6197,8 @@
       if (avatar.type !== 'image/jpeg' || avatar.size > 5 * 1024 * 1024) {
         throw new Error('头像文件格式或大小超出 ZIP 备份预算。');
       }
+      try { await decodePhoto(backup.settings.profileAvatar); }
+      catch (error) { throw new Error('头像无法解码，已取消生成 ZIP 完整备份；请重新设置头像。'); }
       backup.profileAvatarFile = 'files/photos/profile-avatar.bin';
       payloads.push({
         path: backup.profileAvatarFile,

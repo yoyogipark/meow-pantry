@@ -5468,7 +5468,8 @@ html body #viewStats #statsSubViewStock > .feeding-attention.hidden-view + .feed
 #viewStats .pref-cards { display: flex; flex-direction: column; gap: var(--space-8); margin-top: var(--space-10); }
 #viewStats .pref-card { overflow: hidden; border: 1px solid var(--card-border-warm); border-radius: 14px; background: var(--page-card-bg); }
 #viewStats .pref-card-head { display: flex; align-items: center; gap: var(--space-6); padding: 8px 10px 6px; white-space: nowrap; }
-#viewStats .pref-icon { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: var(--pref-bg); color: var(--pref-ink); }
+#viewStats .analysis-card-icon.pref-icon { width: 24px; height: 24px; border-radius: 8px; }
+#viewStats .analysis-card-icon.pref-icon[data-tone="other"] { background: var(--pref-bg); color: var(--pref-ink); }
 #viewStats .pref-icon svg { width: 16px; height: 16px; color: inherit; }
 #viewStats .pref-cat-name { color: var(--pref-ink); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
 #viewStats .pref-pill { display: inline-flex; flex: none; align-items: center; height: 20px; padding: 0 7px; border-radius: 10px; background: var(--pref-bg); color: var(--pref-ink); font-size: var(--fs-caption); font-weight: var(--fw-heavy); }

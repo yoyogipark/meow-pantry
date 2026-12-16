@@ -133,9 +133,20 @@ async function boot(env, available, observeSaves = false, beforeLoad) {
   Object.defineProperty(window.navigator, 'locks', {
     configurable: true,
     value: {
-      request(_name, _options, run) {
-        const result = env.writeLock.then(() => run({ mode: 'exclusive' }));
-        env.writeLock = result.catch(() => {});
+      request(name, options, run) {
+        // The shared storage lock keeps one queue; any other name (restore job ownership) gets its own.
+        if (name === 'meow-pantry-storage') {
+          const result = env.writeLock.then(() => run({ mode: 'exclusive' }));
+          env.writeLock = result.catch(() => {});
+          return result;
+        }
+        env.namedLocks = env.namedLocks || new Map();
+        const held = env.namedLocks.get(name);
+        if (held && options && options.ifAvailable) return Promise.resolve(run(null));
+        const result = (held || Promise.resolve()).then(() => run({ name, mode: 'exclusive' }));
+        const settled = result.catch(() => {});
+        env.namedLocks.set(name, settled);
+        settled.then(() => { if (env.namedLocks.get(name) === settled) env.namedLocks.delete(name); });
         return result;
       }
     }

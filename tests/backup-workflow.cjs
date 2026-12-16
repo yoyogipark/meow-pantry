@@ -126,6 +126,17 @@ async function run() {
     assert.equal(legacyJsonExported, false);
     assert.match(legacyJsonError, /此兼容 JSON 格式不含附件文件/);
     assert.equal(download, undefined, 'legacy JSON export must not silently omit linked attachments');
+    const decode = window.HTMLImageElement.prototype.decode;
+    window.HTMLImageElement.prototype.decode = async function () { throw new Error('injected decode failure'); };
+    let undecodableZip;
+    try {
+      undecodableZip = await runCallback(done => storage.exportZipBackup(done));
+    } finally {
+      window.HTMLImageElement.prototype.decode = decode;
+    }
+    assert.equal(undecodableZip[0], false, 'a ZIP whose photos cannot decode would be rejected on import');
+    assert.match(undecodableZip[1], /照片无法解码/);
+    assert.equal(download, undefined, 'an unrestorable ZIP must not be offered for download');
     const [zipHandedOff, zipToken, zipError] = await runCallback(done => storage.exportZipBackup(done));
     assert.equal(zipHandedOff, true, zipError);
     assert.match(download.name, /\.zip$/);
@@ -289,6 +300,12 @@ async function run() {
     assert.deepEqual(lightJson.medicalRecords, [medicalRecord]);
     const lightweight = storage.validateAndParseBackup(JSON.stringify(lightJson));
     assert.equal(lightweight.isLightweight, true);
+    assert.deepEqual(Array.from(lightweight.omittedContent.photos, entry => entry.count),
+      lightJson.omittedContent.photos.map(entry => entry.count),
+      'the confirmation sheet can count the photos a lightweight backup leaves out');
+    assert.ok(lightweight.omittedContent.photos.length > 0);
+    assert.deepEqual(Array.from(lightweight.omittedContent.attachments).sort(),
+      lightJson.omittedContent.attachments.slice().sort());
     assert.equal(lightweight.canRestore, false);
     assert.equal(lightweight.canMerge, true);
     const unsupportedLight = {...lightJson, backupFormatVersion: 2};
@@ -657,6 +674,26 @@ async function run() {
       .every(part => part.jobId === interruptedJobs[1]), true,
     "discarding one interrupted task must not remove another task's parts");
     await storage.discardRestoreJob(interruptedJobs[1]);
+
+    const ownedStaging = await storage.validateAndParseArchive(exportedZip);
+    assert.equal(ownedStaging.ok, true, ownedStaging.error);
+    await new Promise((resolve, reject) => {
+      const tx = env.db.transaction(['restoreJobs', 'restoreParts'], 'readwrite');
+      tx.objectStore('restoreJobs').add({jobId: 'orphan_restore', state: 'ready', createdAt: 'test'});
+      tx.objectStore('restoreParts').add({
+        jobId: 'orphan_restore', partNo: 0, path: 'data/state.json',
+        blob: new window.Blob(['orphaned test part']), byteSize: 18
+      });
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+    });
+    assert.equal(await storage.sweepOrphanRestoreJobs(), 1, 'only the job with no live owner is swept');
+    assert.deepEqual(Array.from(await storage.getPreparedRestoreJobs(), job => job.jobId), [ownedStaging.restoreJobId],
+      "a page's own staged restore survives the sweep");
+    assert.equal((await requestValue(env.db, 'restoreParts', 'readonly', store => store.getAll()))
+      .some(part => part.jobId === 'orphan_restore'), false);
+    assert.equal(await storage.discardRestoreJob(ownedStaging.restoreJobId), true);
+    assert.equal((await storage.getPreparedRestoreJobs()).length, 0);
 
     const usage = await storage.getStorageUsage();
     assert.ok(usage.photoBytes >= restoredPhoto.size);

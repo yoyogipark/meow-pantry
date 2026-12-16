@@ -3549,6 +3549,8 @@
           Storage.applyBackupData(check, isLightweight ? true : useSmartMerge, function (ok, error) {
             if (showsProgress) hideRestoreProgress();
             if (!ok) {
+              // The checked backup is gone with this sheet; a retry starts from the file again.
+              discardStaging();
               if (error) UI.openConfirm('无法恢复备份', error, '知道了', function () {});
               return;
             }
@@ -3579,7 +3581,11 @@
         showRestoreProgress('read');
         Storage.validateAndParseArchive(file).then(function (check) {
           hideRestoreProgress();
-          if (!Storage.canMutate()) { ev.target.value = ''; return; }
+          if (!Storage.canMutate()) {
+            if (check.restoreJobId) Storage.discardRestoreJob(check.restoreJobId).catch(function () {});
+            ev.target.value = '';
+            return;
+          }
           showBackupRestoreConfirmation(check, file.name);
           ev.target.value = '';
         }).catch(function (error) {
@@ -3767,6 +3773,10 @@
     UI.refreshPhotoViews = function () { UI.renderAll(); };
     Storage.loadFromStorage(function () {
       UI.renderAll();
+      // Unpublished restore staging left by a closed page holds a full copy of photos and attachments.
+      if (Storage.sweepOrphanRestoreJobs) Storage.sweepOrphanRestoreJobs().then(function (removed) {
+        if (removed) UI.renderSettingsView();
+      }).catch(function () { /* The Settings notice still offers a manual clear. */ });
       if (Storage.canMutate() && !st.settings.pantryHistoryHintSeen && st.activeTab === 'pantry') {
         showPantryHistoryHint();
         st.settings.pantryHistoryHintSeen = true;
