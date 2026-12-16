@@ -421,8 +421,8 @@
 }
 
 /* ---------- 已核销 filter (画布「已核销 + 示例横幅 + 筛选结果」, 汇总放法 C, 底部只显示在库) ---------- */
-/* category row: collapsed under 已核销 renders nothing (no zero-height masked layer, which iOS paints black) */
-#viewPantry #categoryBar.is-collapsed { display: none; -webkit-mask-image: none; mask-image: none; }
+/* category row: collapsed under 已核销 renders nothing */
+#viewPantry #categoryBar.is-collapsed { display: none; }
 
 /* filter result: its own dashed strip under the search card */
 #viewPantry .pantry-filter-result {
@@ -696,7 +696,6 @@
 .archive-card .archive-batch-dates { margin-top: 2px; color: var(--text-muted); font-size: var(--fs-caption); }
 .archive-card .archive-batch-line > .archive-text-small { color: var(--text-muted); font-size: var(--fs-caption); }
 
-.stock-history-empty { padding: 28px 12px; border-radius: 14px; background: var(--control-bg); color: var(--text-muted); font-size: var(--fs-body); text-align: center; }
 .stock-history-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--control-bg); border: 1px solid var(--border-warm); }
 .stock-history-row .stock-history-main { min-width: 0; flex: 1; }
 .stock-history-row .stock-history-head { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 3px; }

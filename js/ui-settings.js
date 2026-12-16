@@ -6,9 +6,6 @@
   var UI = MP.UI = MP.UI || {};
   var medicalStatusRequest = 0;
   var lastStorageDiagnostic = '';
-  var confirmCallbackDepth = 0;
-  var openConfirm = UI.openConfirm;
-  var applyBackupData = MP.Storage && MP.Storage.applyBackupData;
   var backupEstimateCacheKey = '';
   var backupEstimateCacheBytes = null;
   var backupEstimateFailureKey = '';
@@ -120,14 +117,15 @@
   }
 
   function estimateBackupBytes(input) {
+    // photoSources already ends with the avatar (buildBackupEstimateInput), so it is counted once here.
     var assets = input.photoSources.map(estimatePhotoBytes);
-    if (input.avatarSource) assets.push(estimatePhotoBytes(input.avatarSource));
     input.attachmentIds.forEach(function (id) {
-      assets.push(MP.Storage.attachments.read(id).then(function (row) {
-        if (!row || !row.blob || !Number.isSafeInteger(row.blob.size) || row.blob.size < 0) {
+      // Size only: reading metadata avoids re-hashing every attachment each time the estimate refreshes.
+      assets.push(MP.Storage.attachments.readMeta(id).then(function (row) {
+        if (!row || !Number.isSafeInteger(row.byteSize) || row.byteSize < 0) {
           throw new Error('附件大小无法核对。');
         }
-        return row.blob.size;
+        return row.byteSize;
       }));
     });
     return Promise.all(assets).then(function (sizes) {
@@ -138,6 +136,25 @@
     });
   }
 
+  // Every save moves the data stamp (commit and revision); the counts and photo references also catch in-memory
+  // changes that have not been saved yet. Inline Base64 photos are keyed by prefix and length, not copied whole.
+  function backupEstimateKey(st) {
+    function sourceKey(source) {
+      return source.length > 96 ? source.slice(0, 48) + '#' + source.length : source;
+    }
+    var photos = [];
+    (st.items || []).forEach(function (item) {
+      MP.getItemImages(item).forEach(function (source) { photos.push(sourceKey(source)); });
+    });
+    return [
+      MP.Storage.dataStamp(),
+      (st.items || []).length, (st.logs || []).length, (st.stockHistory || []).length,
+      (st.cats || []).length, (st.weightRecords || []).length, (st.medicalRecords || []).length,
+      sourceKey(st.settings && st.settings.profileAvatar || ''),
+      photos.join(',')
+    ].join('|');
+  }
+
   function renderBackupFileEstimate(st, preview, writable) {
     var estimate = document.getElementById('backupFileEstimate');
     if (!estimate) return;
@@ -145,20 +162,10 @@
     estimate.classList.add('hidden-view');
     if (preview || !writable) return;
 
-    var confirmation = MP.Storage.captureConfirmation();
-    var input;
-    try { input = buildBackupEstimateInput(st); }
-    catch (error) {
-      if (global.console && typeof global.console.warn === 'function') {
-        global.console.warn('[Meow Pantry] backup size estimate unavailable', error);
-      }
-      return;
-    }
-    var key = input.stateText + '\u0000' + input.photoSources.join('\u0000') +
-      '\u0000' + input.avatarSource;
+    // The settings view re-renders often; serialize the whole backup only when this cheap key changes.
+    var key = backupEstimateKey(st);
     function show(bytes) {
-      if (request !== backupEstimateRenderRequest ||
-          !MP.Storage.confirmationStillCurrent(confirmation)) return;
+      if (request !== backupEstimateRenderRequest || backupEstimateKey(MP.state) !== key) return;
       var megabytes = bytes / (1024 * 1024);
       estimate.textContent = megabytes < 1
         ? '备份文件约 ' + Math.round(bytes / 1024) + ' KB'
@@ -172,6 +179,15 @@
     if (backupEstimateFailureKey === key) return;
     var pending = backupEstimateInFlightKey === key ? backupEstimateInFlight : null;
     if (!pending) {
+      var input;
+      try { input = buildBackupEstimateInput(st); }
+      catch (error) {
+        backupEstimateFailureKey = key;
+        if (global.console && typeof global.console.warn === 'function') {
+          global.console.warn('[Meow Pantry] backup size estimate unavailable', error);
+        }
+        return;
+      }
       backupEstimateInFlightKey = key;
       backupEstimateInFlight = estimateBackupBytes(input);
       pending = backupEstimateInFlight;
@@ -194,118 +210,112 @@
     });
   }
 
-  if (typeof openConfirm === 'function' && typeof applyBackupData === 'function') {
-    UI.openConfirm = function (title, message, label, callback, options) {
-      return openConfirm.call(UI, title, message, label, typeof callback === 'function' ? function () {
-        confirmCallbackDepth++;
-        try { return callback.apply(this, arguments); }
-        finally { confirmCallbackDepth--; }
-      } : callback, options);
-    };
-
-    MP.Storage.applyBackupData = function (validated, merge, done, confirmation, decision) {
-      if (!confirmCallbackDepth || !merge || decision) {
-        return applyBackupData.call(MP.Storage, validated, merge, done, confirmation, decision);
-      }
-      var inspection = MP.Storage.inspectMedicalMerge(validated, confirmation);
-      if (inspection.error) {
-        if (typeof done === 'function') done(false, inspection.error);
+  // Restore entry used by the restore sheet (app.js). A smart merge first asks the user to pick a version for
+  // every medical record that differs, then applies with those explicit choices; Storage.applyBackupData itself
+  // never opens any UI.
+  UI.applyBackupWithMedicalChoices = function (validated, merge, done, confirmation) {
+    function applyBackupData() {
+      return MP.Storage.applyBackupData.apply(MP.Storage, arguments);
+    }
+    if (!merge) return applyBackupData(validated, merge, done, confirmation);
+    var inspection = MP.Storage.inspectMedicalMerge(validated, confirmation);
+    if (inspection.error) {
+      if (typeof done === 'function') done(false, inspection.error);
+      return;
+    }
+    if (!inspection.conflicts.length) {
+      return applyBackupData(validated, merge, done, confirmation);
+    }
+    var choices = [];
+    var index = 0;
+    var content;
+    function removeContent() {
+      if (content) content.remove();
+      content = null;
+    }
+    function cancel() {
+      removeContent();
+      if (typeof done === 'function') done(false, '');
+    }
+    function next() {
+      if (!MP.Storage.confirmationStillCurrent(confirmation)) {
+        if (typeof done === 'function') done(false, '本地数据已变化，请重新选择并确认备份。');
         return;
       }
-      if (!inspection.conflicts.length) {
-        return applyBackupData.call(MP.Storage, validated, merge, done, confirmation);
-      }
-      var choices = [];
-      var index = 0;
-      var content;
-      function removeContent() {
-        if (content) content.remove();
-        content = null;
-      }
-      function cancel() {
-        removeContent();
-        if (typeof done === 'function') done(false, '');
-      }
-      function next() {
-        if (!MP.Storage.confirmationStillCurrent(confirmation)) {
-          if (typeof done === 'function') done(false, '本地数据已变化，请重新选择并确认备份。');
-          return;
-        }
-        if (index === inspection.conflicts.length) {
-          applyBackupData.call(MP.Storage, validated, true, done, confirmation, {
-            token: inspection.token, choices: choices
-          });
-          return;
-        }
-        var conflict = inspection.conflicts[index];
-        UI.openConfirm('就医记录冲突（' + (index + 1) + '/' + inspection.conflicts.length + '）',
-          '同一记录的本地和备份内容不同。请核对两版后明确选择；取消不会更改业务数据。', '确认选择',
-          function () {
-            var selected = content.querySelector('input:checked');
-            if (!selected) return;
-            choices.push({id: conflict.id, choice: selected.value});
-            removeContent();
-            index++;
-            next();
-          }, {onCancel: cancel, onAlternative: cancel});
-        content = document.createElement('section');
-        content.setAttribute('aria-label', '就医记录两版比较');
-        content.className = 'merge-compare';
-        var localAttachmentDetails;
-        var choiceRadios = [];
-        ['local', 'incoming'].forEach(function (side) {
-          var label = document.createElement('label');
-          label.className = 'merge-compare-option';
-          var radio = document.createElement('input');
-          radio.type = 'radio';
-          radio.name = 'medicalMergeChoice';
-          radio.value = side;
-          radio.disabled = Boolean(conflict.incomingAttachments);
-          choiceRadios.push(radio);
-          radio.addEventListener('change', function () {
-            document.getElementById('confirmOkBtn').disabled = false;
-          });
-          var heading = document.createElement('strong');
-          heading.textContent = side === 'local' ? ' 选择本地版本' : ' 选择备份版本';
-          var value = document.createElement('pre');
-          value.className = 'merge-compare-json';
-          value.textContent = JSON.stringify(conflict[side], null, 2);
-          label.append(radio, heading, value);
-          if (conflict.incomingAttachments) {
-            var attachments = document.createElement('pre');
-            attachments.className = 'merge-compare-json merge-compare-json--flush';
-            if (side === 'incoming') {
-              attachments.textContent = 'ZIP 附件清单（冲突时引用 ID 可能重分配）：\n' +
-                JSON.stringify(conflict.incomingAttachments, null, 2);
-            } else {
-              attachments.textContent = '正在核验本地附件……';
-              localAttachmentDetails = attachments;
-            }
-            label.appendChild(attachments);
-          }
-          content.appendChild(label);
+      if (index === inspection.conflicts.length) {
+        applyBackupData(validated, true, done, confirmation, {
+          token: inspection.token, choices: choices
         });
-        var message = document.getElementById('confirmMessage');
-        message.parentNode.insertBefore(content, message.nextSibling);
-        document.getElementById('confirmOkBtn').disabled = true;
-        if (conflict.incomingAttachments) {
-          Promise.all((conflict.local.attachmentIds || []).map(function (id) {
-            return MP.Storage.attachments.read(id).then(function (row) {
-              return {id: id, fileName: row.fileName, mimeType: row.mimeType,
-                byteSize: row.byteSize, sha256: row.sha256};
-            }, function (error) {
-              return {id: id, error: error && error.code === 'not-found' ? '附件缺失' : '附件损坏或无法核验'};
-            });
-          })).then(function (rows) {
-            localAttachmentDetails.textContent = '本地附件核验结果：\n' + JSON.stringify(rows, null, 2);
-            choiceRadios.forEach(function (radio) { radio.disabled = false; });
-          });
-        }
-        global.setTimeout(function () { document.getElementById('confirmCancelBtn').focus(); }, 0);
+        return;
       }
-      next();
-    };
-  }
+      var conflict = inspection.conflicts[index];
+      UI.openConfirm('就医记录冲突（' + (index + 1) + '/' + inspection.conflicts.length + '）',
+        '同一记录的本地和备份内容不同。请核对两版后明确选择；取消不会更改业务数据。', '确认选择',
+        function () {
+          var selected = content.querySelector('input:checked');
+          if (!selected) return;
+          choices.push({id: conflict.id, choice: selected.value});
+          removeContent();
+          index++;
+          next();
+        }, {onCancel: cancel, onAlternative: cancel});
+      content = document.createElement('section');
+      content.setAttribute('aria-label', '就医记录两版比较');
+      content.className = 'merge-compare';
+      var localAttachmentDetails;
+      var choiceRadios = [];
+      ['local', 'incoming'].forEach(function (side) {
+        var label = document.createElement('label');
+        label.className = 'merge-compare-option';
+        var radio = document.createElement('input');
+        radio.type = 'radio';
+        radio.name = 'medicalMergeChoice';
+        radio.value = side;
+        radio.disabled = Boolean(conflict.incomingAttachments);
+        choiceRadios.push(radio);
+        radio.addEventListener('change', function () {
+          document.getElementById('confirmOkBtn').disabled = false;
+        });
+        var heading = document.createElement('strong');
+        heading.textContent = side === 'local' ? ' 选择本地版本' : ' 选择备份版本';
+        var value = document.createElement('pre');
+        value.className = 'merge-compare-json';
+        value.textContent = JSON.stringify(conflict[side], null, 2);
+        label.append(radio, heading, value);
+        if (conflict.incomingAttachments) {
+          var attachments = document.createElement('pre');
+          attachments.className = 'merge-compare-json merge-compare-json--flush';
+          if (side === 'incoming') {
+            attachments.textContent = 'ZIP 附件清单（冲突时引用 ID 可能重分配）：\n' +
+              JSON.stringify(conflict.incomingAttachments, null, 2);
+          } else {
+            attachments.textContent = '正在核验本地附件……';
+            localAttachmentDetails = attachments;
+          }
+          label.appendChild(attachments);
+        }
+        content.appendChild(label);
+      });
+      var message = document.getElementById('confirmMessage');
+      message.parentNode.insertBefore(content, message.nextSibling);
+      document.getElementById('confirmOkBtn').disabled = true;
+      if (conflict.incomingAttachments) {
+        Promise.all((conflict.local.attachmentIds || []).map(function (id) {
+          return MP.Storage.attachments.read(id).then(function (row) {
+            return {id: id, fileName: row.fileName, mimeType: row.mimeType,
+              byteSize: row.byteSize, sha256: row.sha256};
+          }, function (error) {
+            return {id: id, error: error && error.code === 'not-found' ? '附件缺失' : '附件损坏或无法核验'};
+          });
+        })).then(function (rows) {
+          localAttachmentDetails.textContent = '本地附件核验结果：\n' + JSON.stringify(rows, null, 2);
+          choiceRadios.forEach(function (radio) { radio.disabled = false; });
+        });
+      }
+      global.setTimeout(function () { document.getElementById('confirmCancelBtn').focus(); }, 0);
+    }
+    next();
+  };
 
   function logEnvironmentDiagnostics(preview, health, writable) {
     var diagnostic = {
@@ -497,6 +507,22 @@
         }
       });
     } else medicalStatusRequest++;
+
+    var pendingExport = UI.pendingBackupExport;
+    if (pendingExport && !MP.Storage.backupExportTokenCurrent(pendingExport.token)) {
+      // Data changed after the export: that file no longer matches, so it cannot be confirmed any more.
+      pendingExport = UI.pendingBackupExport = null;
+    }
+    var pendingNotice = document.getElementById('pendingBackupNotice');
+    var pendingText = document.getElementById('pendingBackupText');
+    if (pendingNotice && pendingText) {
+      var showPending = Boolean(pendingExport) && writable && !preview;
+      pendingNotice.classList.toggle('hidden-view', !showPending);
+      pendingText.textContent = showPending
+        ? formatSnapshotTime(Utils.getNowDateTimeStr(new Date(pendingExport.token.generatedAt))) +
+          ' 生成的 ' + pendingExport.name + '。确认文件已保存到电脑或云盘后再点确认。'
+        : '';
+    }
 
     MP.Storage.getPreparedRestoreJobs().then(function (jobs) {
       if (!global.document) return;

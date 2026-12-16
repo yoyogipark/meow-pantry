@@ -43,8 +43,8 @@ async function run() {
       const archive = await import('../js/backup-archive.mjs');
       return {
         ...archive,
-        readBackupZip: async blob => {
-          const parsed = await archive.readBackupZip(blob);
+        readBackupZip: async (blob, options) => {
+          const parsed = await archive.readBackupZip(blob, options);
           return {...parsed, files: new window.Map(parsed.files)};
         }
       };
@@ -126,6 +126,17 @@ async function run() {
     assert.equal(legacyJsonExported, false);
     assert.match(legacyJsonError, /此兼容 JSON 格式不含附件文件/);
     assert.equal(download, undefined, 'legacy JSON export must not silently omit linked attachments');
+    const decode = window.HTMLImageElement.prototype.decode;
+    window.HTMLImageElement.prototype.decode = async function () { throw new Error('injected decode failure'); };
+    let undecodableZip;
+    try {
+      undecodableZip = await runCallback(done => storage.exportZipBackup(done));
+    } finally {
+      window.HTMLImageElement.prototype.decode = decode;
+    }
+    assert.equal(undecodableZip[0], false, 'a ZIP whose photos cannot decode would be rejected on import');
+    assert.match(undecodableZip[1], /照片无法解码/);
+    assert.equal(download, undefined, 'an unrestorable ZIP must not be offered for download');
     const [zipHandedOff, zipToken, zipError] = await runCallback(done => storage.exportZipBackup(done));
     assert.equal(zipHandedOff, true, zipError);
     assert.match(download.name, /\.zip$/);
@@ -154,9 +165,53 @@ async function run() {
       download.blob.slice(0, download.blob.size - 1));
     assert.equal(rejectedArchive.ok, false);
     assert.match(rejectedArchive.error, /ZIP 备份校验失败/);
+    assert.match(rejectedArchive.error, /没有下载完整/);
+    assert.doesNotMatch(rejectedArchive.error, /[A-Za-z]{4,}/, 'archive reader messages are shown in Chinese');
     assert.equal(storage.getVerifiedAuthority().commitId, beforeInvalidCommit);
     assert.equal((await storage.getPreparedRestoreJobs()).length, 0,
       'invalid archives do not leave an owned restore task behind');
+    assert.equal((await requestValue(env.db, 'restoreParts', 'readonly', store => store.getAll())).length, 0);
+
+    // Restore reads photos and attachments back from staging and re-hashes them before use.
+    const tamperedCheck = await storage.validateAndParseArchive(download.blob);
+    assert.equal(tamperedCheck.ok, true, tamperedCheck.error);
+    let tamperedParts = 0;
+    await new Promise((resolve, reject) => {
+      const tx = env.db.transaction('restoreParts', 'readwrite');
+      const request = tx.objectStore('restoreParts').openCursor();
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) return;
+        const part = cursor.value;
+        if (part.jobId === tamperedCheck.restoreJobId && part.path.startsWith('files/photos/')) {
+          tamperedParts += 1;
+          cursor.update({...part, blob: new window.Blob([new Uint8Array(part.byteSize)], {type: part.mimeType})});
+        }
+        cursor.continue();
+      };
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+    });
+    assert.ok(tamperedParts > 0);
+    const beforeTamperedRestore = storage.getVerifiedAuthority().commitId;
+    const [tamperedRestored, tamperedError] = await runCallback(done =>
+      storage.applyBackupData(tamperedCheck, false, done, storage.captureConfirmation()));
+    assert.equal(tamperedRestored, false, 'a staged copy that no longer matches its hash is never published');
+    assert.match(tamperedError, /暂存的备份文件已损坏/);
+    assert.equal(storage.getVerifiedAuthority().commitId, beforeTamperedRestore);
+    assert.equal(await storage.discardRestoreJob(tamperedCheck.restoreJobId), true);
+
+    const addPart = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (...args) {
+      if (this.name === 'restoreParts') throw new window.DOMException('Injected quota failure', 'QuotaExceededError');
+      return addPart.apply(this, args);
+    };
+    let quotaCheck;
+    try { quotaCheck = await storage.validateAndParseArchive(download.blob); }
+    finally { IDBObjectStore.prototype.add = addPart; }
+    assert.equal(quotaCheck.ok, false);
+    assert.match(quotaCheck.error, /存储空间不足/);
+    assert.equal((await storage.getPreparedRestoreJobs()).length, 0, 'a staging failure leaves no restore task');
     assert.equal((await requestValue(env.db, 'restoreParts', 'readonly', store => store.getAll())).length, 0);
 
     const [confirmed, confirmationError] = await runCallback(done =>
@@ -203,10 +258,44 @@ async function run() {
     assert.equal((await requestValue(env.db, 'restoreParts', 'readonly', store => store.getAll())).length,
       parsedZip.files.size, 'failed restore keeps only its owned staging parts for retry');
 
-    const [restored, restoreError] = await runCallback(done =>
-      storage.applyBackupData(validated, false, done, storage.captureConfirmation()));
+    const photoReadCounts = new Map();
+    const attachmentReadCounts = new Map();
+    const readPhotoForCount = storage.readPhoto;
+    const readAttachmentForCount = storage.attachments.read;
+    storage.readPhoto = id => {
+      photoReadCounts.set(id, (photoReadCounts.get(id) || 0) + 1);
+      return readPhotoForCount(id);
+    };
+    storage.attachments.read = id => {
+      attachmentReadCounts.set(id, (attachmentReadCounts.get(id) || 0) + 1);
+      return readAttachmentForCount(id);
+    };
+    let restored, restoreError;
+    try {
+      [restored, restoreError] = await runCallback(done =>
+        storage.applyBackupData(validated, false, done, storage.captureConfirmation()));
+    } finally {
+      storage.readPhoto = readPhotoForCount;
+      storage.attachments.read = readAttachmentForCount;
+    }
+    // One restore checks each current photo once, and each attachment at most three times: the comparison with
+    // an existing copy, the pre-restore safety check (snapshot and current data together) and the final commit check.
+    assert.ok(photoReadCounts.size > 0);
+    assert.ok([...photoReadCounts.values()].every(count => count === 1),
+      'each photo is read once per restore: ' + JSON.stringify([...photoReadCounts]));
+    assert.ok(attachmentReadCounts.size > 0);
+    assert.ok([...attachmentReadCounts.values()].every(count => count <= 3),
+      'attachments are not re-hashed by every step: ' + JSON.stringify([...attachmentReadCounts]));
     assert.equal(restored, true, restoreError);
     assert.equal(storage.getVerifiedAuthority().status, 'protocol2-ready');
+    const restoredSettings = window.MeowPantry.state.settings;
+    assert.equal(restoredSettings.lastCompleteBackupAt, new Date(zipState.exportedAt).toISOString(),
+      'after a restore the last backup is the restored file itself');
+    assert.equal(restoredSettings.lastJsonExportAt, '', 'the replaced data\'s export time is not kept');
+    assert.equal(restoredSettings.lastBackupDate,
+      window.MeowPantry.Utils.getNowDateTimeStr(new Date(zipState.exportedAt)).slice(0, 10));
+    assert.equal(storage.getVerifiedAuthority().operationalSettings.lastCompleteBackupAt,
+      restoredSettings.lastCompleteBackupAt, 'the restored backup time is committed, not only in memory');
     const restoredItem = window.MeowPantry.state.items.find(row => row.id === backupItem.id);
     assert.ok(restoredItem && restoredItem.photoIds.length === 2);
     assert.equal(restoredItem.photoIds[0], restoredItem.photoIds[1],
@@ -289,6 +378,12 @@ async function run() {
     assert.deepEqual(lightJson.medicalRecords, [medicalRecord]);
     const lightweight = storage.validateAndParseBackup(JSON.stringify(lightJson));
     assert.equal(lightweight.isLightweight, true);
+    assert.deepEqual(Array.from(lightweight.omittedContent.photos, entry => entry.count),
+      lightJson.omittedContent.photos.map(entry => entry.count),
+      'the confirmation sheet can count the photos a lightweight backup leaves out');
+    assert.ok(lightweight.omittedContent.photos.length > 0);
+    assert.deepEqual(Array.from(lightweight.omittedContent.attachments).sort(),
+      lightJson.omittedContent.attachments.slice().sort());
     assert.equal(lightweight.canRestore, false);
     assert.equal(lightweight.canMerge, true);
     const unsupportedLight = {...lightJson, backupFormatVersion: 2};
@@ -445,11 +540,21 @@ async function run() {
     function askThroughRestoreUI(confirmation) {
       return new Promise(resolve => {
         UI.openConfirm('测试恢复', '请选择合并', '确认', function () {
-          storage.applyBackupData(conflictBackup, true, (...result) => resolve(result), confirmation);
+          UI.applyBackupWithMedicalChoices(conflictBackup, true, (...result) => resolve(result), confirmation);
         });
         UI.consumePendingConfirm();
       });
     }
+    // Storage never opens UI, even when called from inside a confirmation callback: without explicit choices a
+    // conflicting merge is refused.
+    const directMerge = new Promise(resolve => {
+      UI.openConfirm('测试恢复', '请选择合并', '确认', function () {
+        storage.applyBackupData(conflictBackup, true, (...result) => resolve(result), storage.captureConfirmation());
+      });
+      UI.consumePendingConfirm();
+    });
+    assert.equal(window.document.querySelector('section[aria-label="就医记录两版比较"]'), null);
+    assert.equal((await directMerge)[0], false);
     const cancelConfirmation = storage.captureConfirmation();
     const cancelled = askThroughRestoreUI(cancelConfirmation);
     const comparison = window.document.querySelector('section[aria-label="就医记录两版比较"]');
@@ -537,7 +642,7 @@ async function run() {
     assert.equal(duplicateChoices, false);
     const multiResult = new Promise(resolve => {
       UI.openConfirm('测试恢复', '请选择合并', '确认', function () {
-        storage.applyBackupData(multiValidated, true, (...result) => resolve(result), multiConfirmation);
+        UI.applyBackupWithMedicalChoices(multiValidated, true, (...result) => resolve(result), multiConfirmation);
       });
       UI.consumePendingConfirm();
     });
@@ -569,7 +674,7 @@ async function run() {
     assert.equal(zipInspection.conflicts[0].incomingAttachments[0].id, profileAttachmentId);
     const zipChoice = new Promise(resolve => {
       UI.openConfirm('测试 ZIP 恢复', '请选择合并', '确认', function () {
-        storage.applyBackupData(zipMerge, true, (...result) => resolve(result), zipConfirmation);
+        UI.applyBackupWithMedicalChoices(zipMerge, true, (...result) => resolve(result), zipConfirmation);
       });
       UI.consumePendingConfirm();
     });
@@ -657,6 +762,82 @@ async function run() {
       .every(part => part.jobId === interruptedJobs[1]), true,
     "discarding one interrupted task must not remove another task's parts");
     await storage.discardRestoreJob(interruptedJobs[1]);
+
+    const ownedStaging = await storage.validateAndParseArchive(exportedZip);
+    assert.equal(ownedStaging.ok, true, ownedStaging.error);
+    await new Promise((resolve, reject) => {
+      const tx = env.db.transaction(['restoreJobs', 'restoreParts'], 'readwrite');
+      tx.objectStore('restoreJobs').add({jobId: 'orphan_restore', state: 'ready', createdAt: 'test'});
+      tx.objectStore('restoreParts').add({
+        jobId: 'orphan_restore', partNo: 0, path: 'data/state.json',
+        blob: new window.Blob(['orphaned test part']), byteSize: 18
+      });
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+    });
+    assert.equal(await storage.sweepOrphanRestoreJobs(), 1, 'only the job with no live owner is swept');
+    assert.deepEqual(Array.from(await storage.getPreparedRestoreJobs(), job => job.jobId), [ownedStaging.restoreJobId],
+      "a page's own staged restore survives the sweep");
+    assert.equal((await requestValue(env.db, 'restoreParts', 'readonly', store => store.getAll()))
+      .some(part => part.jobId === 'orphan_restore'), false);
+    assert.equal(await storage.discardRestoreJob(ownedStaging.restoreJobId), true);
+    assert.equal((await storage.getPreparedRestoreJobs()).length, 0);
+
+    // ZIP export from the Settings button: progress sheet, then "稍后确认" leaves a confirm entry in the card.
+    const waitUntil = async (check, label) => {
+      const deadline = Date.now() + 10000;
+      while (!check()) {
+        if (Date.now() > deadline) throw new Error('Timed out waiting for ' + label);
+        await new Promise(resolve => setTimeout(resolve, 5));
+      }
+    };
+    const doc = window.document;
+    const exportPhases = new Set();
+    const setListener = storage.setRestoreProgressListener;
+    storage.setRestoreProgressListener = listener => setListener(listener && (progress => {
+      exportPhases.add(progress.phase);
+      listener(progress);
+    }));
+    window.MeowPantry.UI.switchTab('settings');
+    const zipConfirmOpen = () => !doc.getElementById('confirmModalBackdrop').classList.contains('hidden-view') &&
+      doc.getElementById('confirmTitle').textContent === '请确认备份文件已保存';
+    try {
+      doc.getElementById('settingsZipBackupBtn').click();
+      assert.equal(doc.getElementById('restoreProgressTitle').textContent, '正在生成备份');
+      await waitUntil(zipConfirmOpen, 'ZIP export confirmation');
+    } finally {
+      storage.setRestoreProgressListener = setListener;
+    }
+    assert.ok(exportPhases.has('export-check') && exportPhases.has('export-pack'),
+      'ZIP export reports photo checks and packing');
+    assert.ok(doc.getElementById('restoreProgressBackdrop').classList.contains('hidden-view'));
+    const backupAtBeforeLater = window.MeowPantry.state.settings.lastCompleteBackupAt;
+    doc.getElementById('confirmCancelBtn').click();
+    assert.equal(window.MeowPantry.state.settings.lastCompleteBackupAt, backupAtBeforeLater);
+    assert.ok(!doc.getElementById('pendingBackupNotice').classList.contains('hidden-view'),
+      'choosing later keeps a confirm entry in the backup card');
+    assert.match(doc.getElementById('pendingBackupText').textContent, /ZIP 完整备份/);
+    doc.getElementById('confirmPendingBackupBtn').click();
+    await waitUntil(() => doc.getElementById('pendingBackupNotice').classList.contains('hidden-view'),
+      'late backup confirmation');
+    assert.notEqual(window.MeowPantry.state.settings.lastCompleteBackupAt, backupAtBeforeLater,
+      'the late confirmation records the backup');
+
+    doc.getElementById('settingsZipBackupBtn').click();
+    await waitUntil(zipConfirmOpen, 'second ZIP export confirmation');
+    doc.getElementById('confirmCancelBtn').click();
+    assert.ok(!doc.getElementById('pendingBackupNotice').classList.contains('hidden-view'));
+    window.MeowPantry.state.settings.warnDays = window.MeowPantry.state.settings.warnDays === 30 ? 60 : 30;
+    assert.equal((await runCallback(done => storage.saveToStorage(false, done)))[0], true);
+    window.MeowPantry.UI.renderSettingsView();
+    assert.ok(doc.getElementById('pendingBackupNotice').classList.contains('hidden-view'),
+      'an export taken before later changes can no longer be confirmed');
+    assert.equal(window.MeowPantry.UI.pendingBackupExport, null);
+
+    const attachmentMeta = await storage.attachments.readMeta(attachmentId);
+    assert.equal(attachmentMeta.blob, undefined, 'metadata reads do not hand out the file');
+    assert.equal(attachmentMeta.byteSize, attachmentBlob.size);
+    await assert.rejects(storage.attachments.readMeta('missing-attachment-id'), {code: 'not-found'});
 
     const usage = await storage.getStorageUsage();
     assert.ok(usage.photoBytes >= restoredPhoto.size);

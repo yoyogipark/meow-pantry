@@ -86,7 +86,7 @@
 #itemModalBackdrop .stock-form-body > :first-child:is(input) + input + div { margin-top: 12px; }
 
 /* Category tabs: 4 + 3 grid */
-#itemModalBackdrop .stock-form-category-strip { margin-top: 12px; overflow: visible; mask-image: none; -webkit-mask-image: none; }
+#itemModalBackdrop .stock-form-category-strip { margin-top: 12px; overflow: visible; }
 #itemModalBackdrop #itemForm #modalCatSelector {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1017,15 +1017,18 @@
 }
 
 /* QuickPickRow：品牌 / 常用规格 / 常用保质期 / 存放位置 / 购入渠道共用的单行横滑快捷选项，一进页面就显示 */
-#itemModalBackdrop #itemForm .quick-pick { --quick-pick-bleed: 13px; position: relative; height: 32px; margin: var(--space-8) calc(var(--quick-pick-bleed) * -1) 0 0; }
-#itemModalBackdrop #itemForm .quick-pick.has-more::after {
-  content: ""; position: absolute; inset: 0 0 0 auto; width: 24px; background: linear-gradient(to right, transparent, var(--page-card-bg)); pointer-events: none;
+#itemModalBackdrop #itemForm .quick-pick { --quick-pick-bleed: 13px; position: relative; height: 32px; margin: var(--space-8) 0 0; }
+#itemModalBackdrop #itemForm .quick-pick--labeled { display: flex; align-items: center; gap: var(--space-8); }
+/* 公共 .hscroll 三层组件（controls.css 16b）：外层负 margin 抵消卡片内边距（--quick-pick-bleed = 卡片内边距），内容首尾占位元素等宽放回，
+   第一个选项和输入框左对齐，右边缘延伸到卡片边缘并渐隐。带标签的行（常用规格 / 常用保质期）标签在外层左侧不参与滚动，
+   左侧不出血（左占位 0、左遮罩从选项区起点开始），右侧照样出血。 */
+#itemModalBackdrop #itemForm .quick-pick .hscroll, #itemModalBackdrop #itemForm .quick-pick.hscroll {
+  --hscroll-gap: var(--space-8); --hscroll-inset: var(--quick-pick-bleed); --fade-bg: var(--page-card-bg);
+  height: 32px; margin-inline: calc(var(--quick-pick-bleed) * -1);
 }
-#itemModalBackdrop #itemForm .quick-pick-row {
-  display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-8); box-sizing: border-box; height: 32px; margin: 0; padding: 0 var(--quick-pick-bleed) 0 0;
-  overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-left: 0; scroll-padding-right: var(--quick-pick-bleed); -webkit-overflow-scrolling: touch; scrollbar-width: none;
-}
-#itemModalBackdrop #itemForm .quick-pick-row::-webkit-scrollbar { display: none; }
+#itemModalBackdrop #itemForm .quick-pick--labeled .hscroll { flex: 1; margin-inline: 0 calc(var(--quick-pick-bleed) * -1); }
+#itemModalBackdrop #itemForm .quick-pick--labeled .hscroll .hscroll-spacer[data-spacer="start"] { width: 0; }
+#itemModalBackdrop #itemForm .quick-pick-row { box-sizing: border-box; height: 32px; }
 #itemModalBackdrop #itemForm .quick-pick-options { display: contents; }
 #itemModalBackdrop #itemForm .quick-pick-label { flex: none; color: var(--text-muted); font-size: var(--fs-support); white-space: nowrap; scroll-snap-align: start; }
 #itemModalBackdrop #itemForm .quick-pick-chip {

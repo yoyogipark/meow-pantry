@@ -184,8 +184,8 @@
 ### 5.3 备份导入进度（`css/controls.css` 第 33 组）
 
 - 选择 ZIP 备份后立即弹出不可关闭的底部弹窗（圆角 28、白底），完成或失败后自动收起；不放按钮。
-- 结构：`accent` 圆角方块图标（§5.2，`inbox`）+ 标题 18px / 800（「正在读取备份」→ 确认后「正在恢复数据」）+ 步骤说明 12px `--text-muted`（「正在校验文件 12.3 / 22.9 MB」「正在暂存照片与附件…」「正在检查照片 30 / 101」「正在写入数据…」），右侧百分比 16px / 800 `--color-primary-text`。
-- 进度条：共通 `.progress-track` / `.progress-bar`，高 `--bar-primary-h`，底槽 `--secondary-bg`，填充 `--color-primary`；百分比只增不减。读取：校验字节 0–85%，暂存 85–100%。恢复：检查照片 0–85%，写入固定 92% 直到完成。
+- 结构：`accent` 圆角方块图标（§5.2，`inbox`）+ 标题 18px / 800（「正在读取备份」→ 确认后「正在恢复数据」；生成 ZIP 时「正在生成备份」）+ 步骤说明 12px `--text-muted`（「正在校验并暂存文件 12.3 / 22.9 MB」「正在检查照片与附件 30 / 101」「正在写入数据…」；导出：「正在检查照片 30 / 101」「正在打包文件 12.3 / 22.9 MB」），右侧百分比 16px / 800 `--color-primary-text`。
+- 进度条：共通 `.progress-track` / `.progress-bar`，高 `--bar-primary-h`，底槽 `--secondary-bg`，填充 `--color-primary`；百分比只增不减。读取：逐个文件校验并写入暂存，按字节 0–95%。恢复：复核暂存的照片与附件 0–85%，写入固定 92% 直到完成。导出：检查照片 0–40%，打包 40–95%，下载交给浏览器后关闭。
 - 底部提示「请保持此页面打开，不要切换 App 或锁屏。」（iPhone 切到后台会中断本地数据库写入）。
 
 ## 6. 进度条与日期
@@ -482,12 +482,14 @@
 | 项目 | 规则 |
 | --- | --- |
 | 宽度 | 和卡片同宽：左右都停在页面边距线上（卡片里的横滑行停在卡片内边距线上），**不伸出到屏幕边** |
-| 右端 | 最后 `--scroll-row-fade`（28px）渐隐，表示还能往右滑；**不允许硬切**（文字被直接切断）或用色块盖住 |
-| 结尾留白 | 行尾留同样 28px，滑到底时最后一个 chip 完整停在渐隐区左边，不会一直是半透明 |
-| 左端 | 不渐隐，第一个 chip 贴着对齐线 |
+| 两端渐隐 | 左右各一条 `--scroll-row-fade`（24px）的渐隐，用容器的 `::before` / `::after`（sticky 贴在可见边缘，`pointer-events: none`），**不用 `mask-image`**（iOS Safari 截长图会变黑块）。颜色渐变到 `--fade-bg`：放在页面上用页面背景色（`--page-bg`），放在卡片里用卡片背景色，按这一行实际所在背景在容器上赋值 |
+| 显示逻辑 | 默认隐藏，由 `UI.bindScrollFade`（`js/modal.js`）加 `.fade-left` / `.fade-right` 控制。容器首尾各放一个 1px 哨兵（`.scroll-sentinel`），`IntersectionObserver`（root 为该容器，threshold 1）判断两端是否完全可见；不监听 scroll，不算 scrollLeft / scrollWidth。内容不需要滚动时两侧都没有渐隐；重新渲染会清掉哨兵，由 MutationObserver 补回 |
+| 结尾留白 | 右侧 `::after` 本身占 24px 位置，就是结尾留白：滑到底时最后一个 chip 完整停在渐隐区左边 |
+| 左端 | 滑动后才出现左渐隐；在最左端时第一个 chip 贴着对齐线 |
 | 间距 | chip 之间 `--scroll-row-gap`（6px） |
 | 滚动条 | 隐藏 |
 
+- **`.hscroll` 三层组件**（`css/controls.css` 第 16b 组，`UI.bindHScroll`，`js/modal.js`）：外层 `.hscroll`（relative、不滚动、负 margin 出血，左右渐隐 `::before` / `::after` 挂在这一层）、中层 `.hscroll-track`（`overflow-x: auto` 的 flex 行）、内容首尾各一个宽 `--hscroll-inset` 的占位元素（不用 padding-right，iOS Safari 的 flex 滚动容器会忽略它），首尾哨兵在占位元素外侧；`IntersectionObserver`（root 为 track，threshold 0.99）切换外层 `.fade-left` / `.fade-right`。录入商品里的品牌、常用规格、常用保质期、存放位置、购入渠道都用它（`--fade-bg` 为 `--page-card-bg`，出血量 = 卡片内边距）；带标签的行（`.quick-pick--labeled`）标签在外层左侧不参与滚动，左侧不出血。其余横滑行（`.filter-chips` 等）暂用上面的 `::before` / `::after` 方式。
 - 目前适用：库存页分类 Tab（`#categoryBar`）、每日记录的快捷投喂、全部历史的筛选、录入弹窗的最近品牌、记录弹窗的份量 chip（以及所有 `.filter-chips`）。新加横滑行时把选择器加进共通规则。
 - 会**换行**而不是横滑的 chip 组（录入弹窗的口味建议、护理模式的份量 chip）不属于横滑行：不渐隐、不留结尾空白。
 - 一行内能放下时也保持同样规则（结尾 28px 留白落在空白处，看不出区别）。
@@ -622,6 +624,11 @@
 - 常用规格、常用保质期：左边的标签文字（`.quick-pick-label`，`flex:none`）是这一行的第一个元素，选项容器 `.quick-pick-options` 是 `display: contents`。
 - 存放位置和购入渠道上下排列，各占一整行，各带一行 QuickPickRow，结构和品牌字段一致。
 
+### 20.9 公共空状态 `.empty-note`（`css/controls.css`，生成函数 `Utils.emptyNote(message, iconHtml, variant)`）
+
+- 固定 `min-height: 64px`（`--small` 40px），字号 `--fs-body`（`--small` / `--card` 用 `--fs-support`），行高 `--lh-ui`；图标区 `.empty-note-icon` 固定 24×24，emoji 和 SVG 都放进同一个容器（`object-fit: contain`），所以适口性档案切换食品 / 营养品 / 药品时空状态高度完全一致、卡片不跳动。
+- 变体：无（纯文字）、`--small`（卡片内一行提示）、`--card`（`--control-bg` 灰底圆角块）。用在评价一览、近 30 天喂食、品牌列表、接下来先喂、库存流水等；新增空状态一律用它，不再单独写 padding / 字号。
+
 ## 21. 整页表单与未保存确认（2026-12，先落地「录入 / 编辑商品」）
 
 - **页面 vs 弹窗**：长表单（创建 / 编辑档案、录入 / 编辑商品、记录 / 编辑就医、就医详情）是整页：左上「‹ 返回」胶囊是唯一关闭入口，底栏只放 1 个全宽主按钮，不放取消。快速记录（喂食 / 用药 / 营养品 / 护理 / 体重）是弹窗：右上 ✕ 或下滑关闭，底栏 1 个全宽主按钮，不叠第二层弹窗。新建和编辑用同一种容器。
@@ -652,7 +659,7 @@
 **页面（长表单 / 详情）**
 - **底栏固定**：录入商品里 `position: sticky; bottom: 0`（整页由 `.stock-form-sheet` 滚动）；档案侧整页沿用 `.fm-bar` 的固定底栏。底色 `--bottom-bar-bg`（#FFFBF5），顶部 1px `--bottom-bar-line`（#EFE4D4），下方 `env(safe-area-inset-bottom)`。里面只放 1 个全宽主按钮；录入商品的「还差 N 项 · 去填写 ›」也在底栏里一起固定，点击后平滑滚动（`prefers-reduced-motion` 时不平滑）到第一个未填项并让它获得焦点。
 - **键盘**：触屏设备上文本框聚焦时 `body.has-keyboard`，隐藏页面底栏；失焦或 `visualViewport` 恢复后恢复（`UI.bindFormKeyboard`）。聚焦后 300ms 把当前输入框 `scrollIntoView({block:'center'})`。
-- **顶部吊牌卡不固定**，随内容滚走，不出现任何标题栏。吊牌卡完全离开视口后（`IntersectionObserver`），左上角淡入悬浮返回按钮（`.form-float-back`：40 圆形、白底、1px `--card-border-warm`、阴影 `--float-back-shadow`、「‹」用 `--text-link`，`top: calc(env(safe-area-inset-top) + 8px); left: 12px`，点按区 44，不显示标题）；吊牌卡回到视口时淡出，150ms，`prefers-reduced-motion` 不做动画（`UI.mountFormFloatBack`）。
+- **顶部吊牌卡不固定**，随内容滚走，不出现任何标题栏。吊牌卡完全离开视口后（`IntersectionObserver`），左上角淡入悬浮返回按钮（往下滚时收起、往上滑时再出现，`UI.mountFormFloatBack` 内置，不压住正在读的标题和输入框；`.form-float-back`：40 圆形、白底、1px `--card-border-warm`、阴影 `--float-back-shadow`、「‹」用 `--text-link`，`top: calc(env(safe-area-inset-top) + 8px); left: 12px`，点按区 44，不显示标题）；吊牌卡回到视口时淡出，150ms，`prefers-reduced-motion` 不做动画（`UI.mountFormFloatBack`）。
 - 内容区底部不会被底栏遮住：录入商品的底栏在文档流末尾（sticky），档案侧页面自带底部留白。
 
 **弹窗**

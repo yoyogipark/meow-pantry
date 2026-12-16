@@ -1316,6 +1316,8 @@
     UI.bindSheetSwipeClose(document.querySelector('.feed-form-sheet'), UI.requestCloseFeedModal);
     UI.bindScrollDivider(document.querySelector('#feedForm .feed-form-fields'), document.querySelector('.feed-form-header'));
     UI.bindFormKeyboard();
+    UI.bindScrollFades();
+    UI.bindHScrolls();
     UI.initPageRoutes();
     UI.mountFormFloatBack({
       button: document.getElementById('itemFloatBack'), tag: document.querySelector('#itemModalBackdrop .form-hang-tag'), root: document.querySelector('#itemModalBackdrop .stock-form-sheet'),
@@ -2354,10 +2356,20 @@
     });
 
     document.getElementById('palTierCardsList').addEventListener('click', function (ev) {
+      var toggle = ev.target.closest('[data-pal-toggle]');
+      if (toggle) {
+        var open = toggle.getAttribute('aria-expanded') !== 'true';
+        var key = toggle.getAttribute('data-pal-toggle');
+        st.palExpandedGroups = st.palExpandedGroups || new Set();
+        if (open) st.palExpandedGroups.add(key); else st.palExpandedGroups.delete(key);
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.closest('.pal-record-group').querySelector('.pal-batch-list').hidden = !open;
+        return;
+      }
       var btn = ev.target.closest('[data-tier-restock]');
       if (!btn) return;
       var target = st.items.find(function (x) { return x.id === btn.getAttribute('data-tier-restock'); });
-      if (target) UI.openRestockModal(target);
+      if (target) UI.openRestockModal(target, { blankDates: btn.hasAttribute('data-tier-multi') });
     });
 
     function handlePriorityFeed(ev) {
@@ -2488,12 +2500,6 @@
     });
     document.getElementById('fieldLocation').addEventListener('input', UI.syncLocationSuggestion);
     document.getElementById('fieldBatch').addEventListener('input', UI.renderQuickChannelChips);
-    Array.from(document.querySelectorAll('.quick-pick-row')).forEach(function (row) {
-      var sync = function () { UI.syncQuickPickFade(row); };
-      row.addEventListener('scroll', sync);
-      if (global.ResizeObserver) new global.ResizeObserver(sync).observe(row);
-      if (global.MutationObserver) new global.MutationObserver(sync).observe(row, { childList: true, subtree: true });
-    });
     document.getElementById('quickBatchChips').addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-pick-channel]');
       if (!btn) return;
@@ -3373,27 +3379,43 @@
       UI.renderAll();
     });
 
+    function recordBackupConfirmation(token, name) {
+      Storage.confirmBackupExport(token, function (saved, error) {
+        if (UI.pendingBackupExport && UI.pendingBackupExport.token === token) UI.pendingBackupExport = null;
+        UI.renderSettingsView();
+        if (saved) UI.showToast('已记录你确认保存' + name);
+        else UI.showToast(error || '未能记录备份确认，完整备份提醒仍保留');
+      });
+    }
+
     function confirmBackupExport(handedOff, token, name) {
       if (!handedOff) {
         UI.showToast(typeof token === 'string' && token
           ? token : '未能发起' + name + '导出，请重试');
         return;
       }
+      // A newer export replaces any earlier one that is still waiting for confirmation.
+      UI.pendingBackupExport = null;
+      function later() {
+        // Kept for this page only: the Settings backup card offers to confirm it while the data is unchanged.
+        UI.pendingBackupExport = {token: token, name: name};
+        UI.renderSettingsView();
+      }
       UI.openConfirm(
         '请确认备份文件已保存',
         '应用只能确认文件生成并发起下载，无法获知浏览器是否完成保存。请先在浏览器下载列表中确认；未保存时可选择稍后处理。',
         '已确认保存',
-        function () {
-          Storage.confirmBackupExport(token, function (saved, error) {
-            if (saved) {
-              UI.renderSettingsView();
-              UI.showToast('已记录你确认保存' + name);
-            } else UI.showToast(error || '未能记录备份确认，完整备份提醒仍保留');
-          });
-        },
-        {alternativeLabel: '稍后确认', backupConfirm: true, footnote: '选「稍后确认」时，状态条仍显示待备份。'}
+        function () { recordBackupConfirmation(token, name); },
+        {alternativeLabel: '稍后确认', backupConfirm: true, onAlternative: later, onCancel: later,
+          footnote: '选「稍后确认」后，保存好文件可在备份卡片里补确认。'}
       );
     }
+
+    document.getElementById('confirmPendingBackupBtn').addEventListener('click', function () {
+      var pending = UI.pendingBackupExport;
+      if (!pending) return;
+      recordBackupConfirmation(pending.token, pending.name);
+    });
 
     function prepareBackupExport() {
       var activeFeedInput = document.activeElement.closest('[data-daily-feed]');
@@ -3410,7 +3432,9 @@
     });
     document.getElementById('settingsZipBackupBtn').addEventListener('click', function () {
       prepareBackupExport();
+      showRestoreProgress('export');
       Storage.exportZipBackup(function (handedOff, token) {
+        hideRestoreProgress();
         confirmBackupExport(handedOff, token, 'ZIP 完整备份');
       });
     });
@@ -3449,7 +3473,8 @@
     document.getElementById('openBackupRestoreBtn').addEventListener('click', function () {
       document.getElementById('importJsonInput').click();
     });
-    // ZIP import progress sheet: 'read' covers validation + staging, 'apply' covers photo checks + the commit.
+    // ZIP import progress sheet: 'read' verifies each file and stages it as it goes; 'apply' re-checks the staged
+    // photos and attachments, then commits.
     var restoreProgress = { kind: '', percent: 0, frame: 0, latest: null };
     function formatMegabytes(bytes) { return (bytes / 1048576).toFixed(1); }
     function renderRestoreProgress() {
@@ -3457,12 +3482,13 @@
       var p = restoreProgress.latest;
       if (!p) return;
       var ratio = p.total > 0 ? Math.min(1, p.done / p.total) : 0;
-      var percent = restoreProgress.kind === 'read'
-        ? (p.phase === 'read' ? ratio * 85 : 85 + ratio * 15)
+      var percent = restoreProgress.kind === 'read' ? ratio * 95
+        : restoreProgress.kind === 'export' ? (p.phase === 'export-check' ? ratio * 40 : 40 + ratio * 55)
         : (p.phase === 'photos' ? ratio * 85 : 92);
-      var step = p.phase === 'read' ? '正在校验文件 ' + formatMegabytes(p.done) + ' / ' + formatMegabytes(p.total) + ' MB'
-        : p.phase === 'stage' ? '正在暂存照片与附件…'
-        : p.phase === 'photos' ? '正在检查照片 ' + p.done + ' / ' + p.total
+      var step = p.phase === 'read' ? '正在校验并暂存文件 ' + formatMegabytes(p.done) + ' / ' + formatMegabytes(p.total) + ' MB'
+        : p.phase === 'photos' ? '正在检查照片与附件 ' + p.done + ' / ' + p.total
+        : p.phase === 'export-check' ? '正在检查照片 ' + p.done + ' / ' + p.total
+        : p.phase === 'export-pack' ? '正在打包文件 ' + formatMegabytes(p.done) + ' / ' + formatMegabytes(p.total) + ' MB'
         : '正在写入数据…';
       restoreProgress.percent = Math.max(restoreProgress.percent, Math.round(percent));
       document.getElementById('restoreProgressBar').style.width = restoreProgress.percent + '%';
@@ -3474,7 +3500,8 @@
       restoreProgress.kind = kind;
       restoreProgress.percent = 0;
       restoreProgress.latest = null;
-      document.getElementById('restoreProgressTitle').textContent = kind === 'read' ? '正在读取备份' : '正在恢复数据';
+      document.getElementById('restoreProgressTitle').textContent = kind === 'read' ? '正在读取备份'
+        : kind === 'export' ? '正在生成备份' : '正在恢复数据';
       document.getElementById('restoreProgressStep').textContent = '准备中…';
       document.getElementById('restoreProgressBar').style.width = '0%';
       document.getElementById('restoreProgressTrack').setAttribute('aria-valuenow', '0');
@@ -3540,9 +3567,11 @@
         function (useSmartMerge) {
           var showsProgress = check.archiveType === 'complete-zip';
           if (showsProgress) showRestoreProgress('apply');
-          Storage.applyBackupData(check, isLightweight ? true : useSmartMerge, function (ok, error) {
+          UI.applyBackupWithMedicalChoices(check, isLightweight ? true : useSmartMerge, function (ok, error) {
             if (showsProgress) hideRestoreProgress();
             if (!ok) {
+              // The checked backup is gone with this sheet; a retry starts from the file again.
+              discardStaging();
               if (error) UI.openConfirm('无法恢复备份', error, '知道了', function () {});
               return;
             }
@@ -3573,7 +3602,11 @@
         showRestoreProgress('read');
         Storage.validateAndParseArchive(file).then(function (check) {
           hideRestoreProgress();
-          if (!Storage.canMutate()) { ev.target.value = ''; return; }
+          if (!Storage.canMutate()) {
+            if (check.restoreJobId) Storage.discardRestoreJob(check.restoreJobId).catch(function () {});
+            ev.target.value = '';
+            return;
+          }
           showBackupRestoreConfirmation(check, file.name);
           ev.target.value = '';
         }).catch(function (error) {
@@ -3623,20 +3656,74 @@
       );
     });
 
+    // Busy state for the clear-all row (DESIGN-SYSTEM.md §3.3): spinner, 「清空中…」, no second click.
+    function setClearAllBusy(busy) {
+      var button = document.getElementById('clearAllDataBtn');
+      var title = button.querySelector('.settings-danger-copy strong');
+      var hint = button.querySelector('.settings-danger-copy small');
+      var chevron = button.querySelector('.settings-danger-chevron');
+      var spinner = button.querySelector('.ios-btn-spinner');
+      if (busy) {
+        button.dataset.idleTitle = title.textContent;
+        button.dataset.idleHint = hint.textContent;
+        title.textContent = '清空中…';
+        hint.textContent = '正在保存恢复快照并清空，请勿关闭页面';
+        if (!spinner) {
+          spinner = document.createElement('span');
+          spinner.className = 'ios-btn-spinner';
+          spinner.setAttribute('aria-hidden', 'true');
+          chevron.after(spinner);
+        }
+        chevron.classList.add('hidden-view');
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+      } else {
+        if (button.dataset.idleTitle) title.textContent = button.dataset.idleTitle;
+        if (button.dataset.idleHint) hint.textContent = button.dataset.idleHint;
+        if (spinner) spinner.remove();
+        chevron.classList.remove('hidden-view');
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+      }
+    }
+
     document.getElementById('clearAllDataBtn').addEventListener('click', function () {
       var confirmation = Storage.captureConfirmation();
-      UI.openConfirm('清空全部本地数据？', '此操作仅在你确认后清空库存、每日记录与流水（清空前会自动保留一份本地恢复快照，也建议先导出 JSON 备份）。', '确认清空', function () {
+      UI.openConfirm('清空全部本地数据？',
+        '将清空库存、每日记录、流水，以及猫咪档案、体重和就医记录；提醒天数、币种、每日喂食量等偏好设置会保留。' +
+        '清空前会自动保留一份本地恢复快照，可在设置页撤销；也建议先导出完整备份。', '确认清空', function () {
         if (!Storage.confirmationStillCurrent(confirmation)) {
           UI.showToast('数据已变化，请重新确认清空。');
           return;
         }
-        Storage.savePreRestoreSnapshot(function (ok, snapshot) {
-          if (!ok || !Storage.canMutate()) return;
+        setClearAllBusy(true);
+        Storage.savePreRestoreSnapshot(function (ok, snapshot, error) {
+          if (!ok || !Storage.canMutate()) {
+            setClearAllBusy(false);
+            UI.showToast(error || '恢复快照未能保存，已取消清空。');
+            return;
+          }
           st.items = [];
           st.logs = [];
           st.stockHistory = [];
-          Storage.saveToStorage(false, function (saved) {
-            if (saved) UI.showToast('本地数据已清空（如需找回可在设置页点撤回快照）');
+          // Cat profiles and their weight and medical records are local data too; the snapshot keeps them for undo.
+          st.cats = [];
+          st.weightRecords = [];
+          st.medicalRecords = [];
+          // Backup records describe the cleared data, so they go too (the undo snapshot restores them).
+          // Preferences such as warning days, currency and daily feed amounts are kept.
+          st.settings.lastBackupDate = '';
+          st.settings.lastCompleteBackupAt = '';
+          st.settings.lastJsonExportAt = '';
+          st.settings.lastLightweightBackupAt = '';
+          st.settings.unsavedChangesCount = 0;
+          UI.pendingBackupExport = null;
+          // Silent: an empty data set is not a change waiting for a backup; this flow reports its own result.
+          Storage.saveToStorage(true, function (saved) {
+            setClearAllBusy(false);
+            UI.renderAll();
+            // A failed save puts storage into session protection, which shows its own warning and keeps this draft.
+            if (saved) UI.showToast('本地数据已清空（如需找回可在设置页点撤销上次操作）');
           }, { requireComplete: true, recoveryPoint: snapshot });
           UI.renderAll();
         });
@@ -3761,6 +3848,10 @@
     UI.refreshPhotoViews = function () { UI.renderAll(); };
     Storage.loadFromStorage(function () {
       UI.renderAll();
+      // Unpublished restore staging left by a closed page holds a full copy of photos and attachments.
+      if (Storage.sweepOrphanRestoreJobs) Storage.sweepOrphanRestoreJobs().then(function (removed) {
+        if (removed) UI.renderSettingsView();
+      }).catch(function () { /* The Settings notice still offers a manual clear. */ });
       if (Storage.canMutate() && !st.settings.pantryHistoryHintSeen && st.activeTab === 'pantry') {
         showPantryHistoryHint();
         st.settings.pantryHistoryHintSeen = true;

@@ -3445,6 +3445,19 @@ async function run() {
   ui.syncModalCurrencyUI('CNY');
   assert.equal(el('priceCurrencyUnit').value, 'CNY');
   assert.equal(el('fieldPrice').step, '0.01');
+  assert.equal(el('fieldPrice').placeholder, '0.00');
+  ui.syncModalCurrencyUI('JPY');
+  assert.equal(el('fieldPrice').placeholder, '0');
+  // 新增商品表单取设置里的默认币种；复购沿用原批次币种
+  state.settings.defaultCurrency = 'JPY';
+  ui.openAddModal();
+  assert.equal(el('priceCurrencyUnit').value, 'JPY');
+  assert.equal(el('fieldPrice').placeholder, '0');
+  ui.closeItemModal();
+  state.settings.defaultCurrency = 'CNY';
+  ui.openAddModal();
+  assert.equal(el('priceCurrencyUnit').value, 'CNY');
+  ui.closeItemModal();
   reset();
   state.logs = [];
   renderEveryTab();
@@ -3452,7 +3465,7 @@ async function run() {
   assert.match(el('recent30PrefBox').textContent, /暂无喂食记录/);
   assert.deepEqual(Array.from(el('recent30CareBox').querySelectorAll('.feeding-care-count'), node => node.textContent),
     ['0次', '0次', '0次']);
-  assert.equal(el('recent30CareBox').querySelectorAll('details, .feeding-care-arrow').length, 0);
+  assert.equal(el('recent30CareBox').querySelectorAll('details').length, 0);
 
   const longCareName = '很长的药品名称'.repeat(12);
   state.logs = [
@@ -4937,6 +4950,7 @@ async function run() {
   state.settings.unsavedChangesCount = 0;
   state.settings.lastBackupDate = '';
   state.settings.lastJsonExportAt = '';
+  state.settings.lastCompleteBackupAt = '';
   ui.renderSettingsView();
   assert.equal(w.document.querySelector('#viewSettings .page-title').textContent, '设置');
   assert.equal(el('settingsZipBackupBtn').classList.contains('ios-btn-primary'), true);
@@ -5030,7 +5044,7 @@ async function run() {
     profileAvatar: state.settings.profileAvatar
   };
   const originalReadPhoto = storage.readPhoto;
-  const originalReadAttachment = storage.attachments.read;
+  const originalReadAttachment = storage.attachments.readMeta;
   const photoReads = [];
   const attachmentReads = [];
   state.items = [
@@ -5048,10 +5062,10 @@ async function run() {
     photoReads.push(id);
     return new w.Blob([new Uint8Array(512 * 1024)], {type: 'image/jpeg'});
   };
-  storage.attachments.read = async id => {
+  storage.attachments.readMeta = async id => {
     attachmentReads.push(id);
     const size = id === 'fixture-attachment-a' ? 256 * 1024 : 128 * 1024;
-    return {id, byteSize: size, blob: new w.Blob([new Uint8Array(size)], {type: 'image/jpeg'})};
+    return {id, byteSize: size, mimeType: 'image/jpeg', sha256: 'f'.repeat(64)};
   };
   ui.renderSettingsView();
   const estimateDeadline = Date.now() + 5000;
@@ -5063,6 +5077,13 @@ async function run() {
   assert.ok(Number(el('backupFileEstimate').textContent.match(/(\d+) KB$/)[1]) < 1024);
   assert.deepEqual(photoReads, ['fixture-photo:524288']);
   assert.deepEqual(attachmentReads.sort(), ['fixture-attachment-a', 'fixture-attachment-b']);
+  const shownEstimate = el('backupFileEstimate').textContent;
+  ui.renderSettingsView();
+  ui.renderSettingsView();
+  assert.equal(el('backupFileEstimate').textContent, shownEstimate);
+  assert.ok(!el('backupFileEstimate').classList.contains('hidden-view'));
+  assert.equal(photoReads.length, 1, 'unchanged data reuses the estimate instead of re-reading every file');
+  assert.equal(attachmentReads.length, 2);
   const largePhotoReads = [];
   state.items = state.items.map(item => ({...item, photoIds: ['fixture-large-photo:2097152']}));
   storage.readPhoto = async id => {
@@ -5075,13 +5096,23 @@ async function run() {
       !/ MB$/.test(el('backupFileEstimate').textContent)) await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(el('backupFileEstimate').textContent, '备份文件约 2.4 MB');
   assert.deepEqual(largePhotoReads, ['fixture-large-photo:2097152']);
+  state.items = state.items.map(item => ({...item, photoIds: []}));
+  state.cats = [];
+  state.medicalRecords = [];
+  state.settings.profileAvatar = 'data:image/jpeg;base64,' + Buffer.alloc(768 * 1024).toString('base64');
+  ui.renderSettingsView();
+  const avatarEstimateDeadline = Date.now() + 5000;
+  while (Date.now() < avatarEstimateDeadline &&
+      !/ KB$/.test(el('backupFileEstimate').textContent)) await new Promise(resolve => setTimeout(resolve, 0));
+  const avatarKb = Number(el('backupFileEstimate').textContent.match(/(\d+) KB$/)[1]);
+  assert.ok(avatarKb >= 768 && avatarKb < 900, 'the profile avatar is counted once in the backup estimate');
   state.items = state.items.map(item => ({...item, photoIds: ['missing-photo:64']}));
   storage.readPhoto = async () => { throw new Error('fixture photo unavailable'); };
   ui.renderSettingsView();
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.ok(el('backupFileEstimate').classList.contains('hidden-view'));
   storage.readPhoto = originalReadPhoto;
-  storage.attachments.read = originalReadAttachment;
+  storage.attachments.readMeta = originalReadAttachment;
   state.items = savedEstimateState.items;
   state.cats = savedEstimateState.cats;
   state.medicalRecords = savedEstimateState.medicalRecords;
@@ -6245,7 +6276,19 @@ async function run() {
   assert.equal(el('palTierCardsList').querySelectorAll('.palatability-label').length, 2);
   el('palTierTabBar').querySelector('[data-tier-tab="meh"]').click();
   assert.equal(state.statsTierTab, 'all');
-  assert.equal(el('palTierCardsList').children.length, 4);
+  // 同名商品按批次合并：两个批次、两种口味 → 2 行，每行一个「+ 复购」，计数仍按评价条数
+  assert.equal(el('palTierCardsList').children.length, 2);
+  assert.equal(el('palTierCardsList').querySelectorAll('[data-tier-restock]').length, 2);
+  assert.equal(el('palReviewCount').textContent, '4 条');
+  assert.ok(el('palTierCardsList').querySelector('[data-pal-toggle][aria-expanded="false"]'));
+  assert.match(el('palTierCardsList').textContent, /2 批次/);
+  assert.equal(el('palTierCardsList').querySelectorAll('.pal-batch-row').length, 4);
+  el('palTierCardsList').querySelector('[data-pal-toggle]').click();
+  assert.equal(el('palTierCardsList').querySelector('[data-pal-toggle]').getAttribute('aria-expanded'), 'true');
+  assert.equal(el('palTierCardsList').querySelector('.pal-batch-list').hidden, false);
+  assert.match(el('palTierCardsList').querySelector('.pal-batch-dates').textContent, /^(生产 \d{4}-\d{2}-\d{2} · )?到期 \d{4}-\d{2}-\d{2}/);
+  assert.ok(el('palTierCardsList').querySelector('.palatability-label--prev'));
+  assert.ok(el('palTierCardsList').querySelector('.pal-batch-trend'));
   assert.ok(el('statsSubViewPal').querySelector('.pal-filter-summary').classList.contains('hidden-view'));
   state.items.push(make('rated-med', 1, '支', { category: 'med', brand: '大宠爱', name: '外驱', palatability: 'love' }));
   el('palTierTabBar').querySelector('[data-tier-tab="love"]').click();

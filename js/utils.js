@@ -65,6 +65,14 @@
     return Utils.uiIcon(name, size) + Utils.escapeHtml(label);
   };
 
+  // 公共空状态（DESIGN-SYSTEM.md §20.9）：固定 min-height、固定 24×24 图标区；icon 是已转义的 SVG / emoji span 的 HTML，可为空。
+  // variant: 'card'（灰底圆角块）| 'small'（小号文字，用于卡片内一行提示）| ''（无底色）
+  Utils.emptyNote = function (message, iconHtml, variant) {
+    return '<div class="empty-note' + (variant ? ' empty-note--' + variant : '') + '">' +
+      (iconHtml ? '<span class="empty-note-icon" aria-hidden="true">' + iconHtml + '</span>' : '') +
+      '<span class="empty-note-text">' + Utils.escapeHtml(message) + '</span></div>';
+  };
+
   Utils.getPalatabilityIcon = function (key, size) {
     var pixels = size === 32 ? 32 : 16;
     return '<span class="palatability-emoji" aria-hidden="true" style="font-size:' + pixels + 'px">' +

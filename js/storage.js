@@ -599,7 +599,9 @@
 
   var nativeBlob = global.Blob && global.Blob.prototype;
   var stagedAttachmentRecords = new Map();
-  // Restore progress listener (UI progress sheet). Phases: read → stage (validate) and photos → commit (apply).
+  // Restore progress listener (UI progress sheet). Phases: read (verify and stage each file), then photos (re-check
+  // staged photos and attachments) and commit (apply). ZIP export reuses it: export-check (photos decode), then
+  // export-pack (hash and pack every file).
   var restoreProgressListener = null;
   Storage.setRestoreProgressListener = function (listener) {
     restoreProgressListener = typeof listener === 'function' ? listener : null;
@@ -776,16 +778,22 @@
     var ids = collectAttachmentIds(Object.assign({}, source, {medicalRecords: []}),
       supplemental && Object.assign({}, supplemental, {medicalRecords: []}));
     var rows = [];
-    await Promise.all(Array.from(ids, async function (id) {
+    // One pass per attachment for this commit, shared by profile and medical references.
+    var verified = new Map();
+    var direct = [];
+    ids.forEach(function (id) {
       var staged = stagedAttachmentRecords.get(id);
-      if (staged) {
-        rows.push(staged);
-        return;
-      }
-      await Storage.attachments.read(id);
-    }));
+      if (staged) rows.push(staged);
+      else direct.push(id);
+    });
+    var directResults = await readAttachmentsForCheck(direct, verified);
+    direct.forEach(function (id) {
+      var result = directResults.get(id);
+      if (result.error) throw result.error;
+    });
     var evidenceCache = new Map();
     var missingIds = new Set();
+    var medicalChecks = [];
     for (var state of [source, supplemental].filter(Boolean)) {
       for (var record of state.medicalRecords || []) {
         var omissions = await verifyMedicalAttachmentRecord(record, pendingEvidence, evidenceCache);
@@ -801,19 +809,15 @@
             if (!rows.includes(staged)) rows.push(staged);
             continue;
           }
-          try {
-            var attachment = await Storage.attachments.read(id);
-            if (sizes.has(id) && sizes.get(id) !== attachment.byteSize) {
-              throw attachmentError('invalid-reference', '就医附件大小与记录不一致。');
-            }
-          }
-          catch (error) {
-            if (!error || error.code !== 'not-found' || !omissions.has(id)) throw error;
-            missingIds.add(id);
-          }
+          medicalChecks.push({id: id, hasSize: sizes.has(id), size: sizes.get(id), omitted: omissions.has(id)});
         }
       }
     }
+    // The state and its recovery snapshot usually reference the same files: each is read (and hashed) once.
+    var results = await readAttachmentsForCheck(medicalChecks.map(function (check) { return check.id; }), verified);
+    medicalChecks.forEach(function (check) {
+      if (applyAttachmentCheck(check, results.get(check.id))) missingIds.add(check.id);
+    });
     rows.missingIds = Array.from(missingIds);
     rows.evidenceBytes = new Map();
     for (var entry of evidenceCache) {
@@ -822,25 +826,62 @@
     return rows;
   }
 
-  async function verifyMedicalAttachments(records) {
+  // Reads each attachment once (a full SHA-256 check), a few at a time, and records the outcome per ID.
+  // `checked` (optional, Map id → byteSize) carries IDs already verified earlier in the same operation.
+  var ATTACHMENT_CHECK_CONCURRENCY = 4;
+  async function readAttachmentsForCheck(ids, checked) {
+    var results = new Map();
+    var pending = Array.from(new Set(ids)).filter(function (id) {
+      if (checked && checked.has(id)) {
+        results.set(id, {byteSize: checked.get(id)});
+        return false;
+      }
+      return true;
+    });
+    async function worker() {
+      while (pending.length) {
+        var id = pending.shift();
+        try {
+          var row = await Storage.attachments.read(id);
+          results.set(id, {byteSize: row.byteSize});
+          if (checked) checked.set(id, row.byteSize);
+        } catch (error) {
+          results.set(id, {error: error});
+        }
+      }
+    }
+    var workers = [];
+    for (var index = 0; index < Math.min(ATTACHMENT_CHECK_CONCURRENCY, pending.length); index++) workers.push(worker());
+    await Promise.all(workers);
+    return results;
+  }
+
+  // Returns true when the attachment is missing but declared omitted by a lightweight backup; throws otherwise.
+  function applyAttachmentCheck(check, result) {
+    if (result.error) {
+      if (!result.error || result.error.code !== 'not-found' || !check.omitted) throw result.error;
+      return true;
+    }
+    if (check.hasSize && check.size !== result.byteSize) {
+      throw attachmentError('invalid-reference', '就医附件大小与记录不一致。');
+    }
+    return false;
+  }
+
+  async function verifyMedicalAttachments(records, checked) {
     var evidenceCache = new Map();
+    var checks = [];
     for (var record of records || []) {
       var omissions = await verifyMedicalAttachmentRecord(record, null, evidenceCache);
       var sizes = new Map((record.attachmentGroups || []).map(function (entry) {
         return [entry.attachmentIds[0], entry.byteSize];
       }));
       for (var id of record.attachmentIds || []) {
-        try {
-          var attachment = await Storage.attachments.read(id);
-          if (sizes.has(id) && sizes.get(id) !== attachment.byteSize) {
-            throw attachmentError('invalid-reference', '就医附件大小与记录不一致。');
-          }
-        }
-        catch (error) {
-          if (!error || error.code !== 'not-found' || !omissions.has(id)) throw error;
-        }
+        checks.push({id: id, hasSize: sizes.has(id), size: sizes.get(id), omitted: omissions.has(id)});
       }
     }
+    var results = await readAttachmentsForCheck(checks.map(function (check) { return check.id; }), checked);
+    checks.forEach(function (check) { applyAttachmentCheck(check, results.get(check.id)); });
   }
 
   Storage.getUnrestoredMedicalAttachments = async function () {
@@ -984,6 +1025,19 @@
       if (row === undefined) throw attachmentError('not-found', '附件不存在。');
       return verifyAttachment(row);
     },
+    // Metadata only (no SHA-256 pass over the content): for size estimates and listings, never for trust.
+    readMeta: async function (id) {
+      if (!validAttachmentId(id)) throw attachmentError('invalid-attachment', '附件 ID 无效。');
+      var row = await attachmentTransaction('readonly', function (store, done) {
+        var request = store.get(id);
+        request.onsuccess = function () { done(request.result); };
+      });
+      if (row === undefined) throw attachmentError('not-found', '附件不存在。');
+      if (!row.blob || !Number.isSafeInteger(row.byteSize) || row.byteSize <= 0 || row.blob.size !== row.byteSize) {
+        throw attachmentError('invalid-attachment', '附件元数据与文件内容不符。');
+      }
+      return attachmentReference(row);
+    },
     findCandidateIds: async function (sha256, byteSize) {
       if (!validAttachmentDigest(sha256) || !Number.isSafeInteger(byteSize) || byteSize <= 0) {
         throw attachmentError('invalid-attachment', '附件摘要或字节大小无效。');
@@ -1047,14 +1101,42 @@
   }
 
   async function decodePhotoBlob(blob) {
+    // Decode straight from the Blob; only an environment without object URLs pays for a Base64 copy.
+    if (!global.URL || typeof global.URL.createObjectURL !== 'function') {
+      await decodePhoto(await photoDataUrl(blob));
+      return;
+    }
     var url = global.URL.createObjectURL(blob);
     try { await decodePhoto(url); }
     finally { global.URL.revokeObjectURL(url); }
   }
 
-  async function validatePhotos(items) {
-    var sources = new Set(items.flatMap(MP.getItemImages));
-    for (var src of sources) await validatedPhotoData(src);
+  // Every referenced photo must exist and decode. Stored photos decode from their Blob (no Base64 copy), a few at
+  // a time. `checked` (optional) collects sources already verified during one operation, such as a restore, so
+  // the same photo is not decoded again by a later step of that operation.
+  function newIntegrityChecks() {
+    return {photos: new Set(), attachments: new Map()};
+  }
+
+  async function validatePhotos(items, checked) {
+    var pending = Array.from(new Set(items.flatMap(MP.getItemImages))).filter(function (src) {
+      return !checked || !checked.has(src);
+    });
+    async function worker() {
+      while (pending.length) {
+        var src = pending.shift();
+        if (src.startsWith(MP.PHOTO_REF_PREFIX)) {
+          await decodePhotoBlob(await Storage.readPhoto(src.slice(MP.PHOTO_REF_PREFIX.length)));
+        } else {
+          photoBlob(src);
+          await decodePhoto(src);
+        }
+        if (checked) checked.add(src);
+      }
+    }
+    var workers = [];
+    for (var index = 0; index < Math.min(PHOTO_DECODE_CONCURRENCY, pending.length); index++) workers.push(worker());
+    await Promise.all(workers);
   }
 
   function reportPhotoError(message) {
@@ -4350,7 +4432,8 @@
   };
 
   // ==================== SAFETY SNAPSHOT BEFORE FULL OVERWRITE RESTORE ====================
-  function verifySnapshotSafety(callback) {
+  // `checks` ({photos: Set, attachments: Map}, optional) is shared by the steps of one operation.
+  function verifySnapshotSafety(callback, checks) {
     var local = checkSnapshotRecord(readLocalValue(MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT, 'object'), true);
     if (local.status === 'error' || local.status === 'invalid') {
       snapshotUnsafe = true;
@@ -4369,7 +4452,8 @@
             Boolean(result.status === 'absent' && local.value && local.value.referenceOnly);
           var snapshot = newestRestoreSnapshot(result.value, local.value);
           if (snapshotUnsafe || !snapshot) { callback(!snapshotUnsafe, result.value, local.value); return; }
-          Promise.all([validatePhotos(snapshot.items), verifyMedicalAttachments(snapshot.medicalRecords)]).then(function () {
+          Promise.all([validatePhotos(snapshot.items, checks && checks.photos),
+            verifyMedicalAttachments(snapshot.medicalRecords, checks && checks.attachments)]).then(function () {
             callback(true, result.value, local.value);
           }, function () {
             snapshotUnsafe = true;
@@ -4410,6 +4494,11 @@
 
   var snapshotBaseline;
 
+  // A cheap identity of the current data: it changes whenever a save starts or a commit lands.
+  Storage.dataStamp = function () {
+    return String(committedCommitId) + ':' + String(memoryRevision);
+  };
+
   Storage.captureConfirmation = function () {
     return { commit: committedCommitId, revision: memoryRevision, content: memoryContent(), snapshot: snapshotBaseline };
   };
@@ -4419,7 +4508,9 @@
       confirmation.content === memoryContent() && confirmation.snapshot === snapshotBaseline;
   };
 
-  function savePreRestoreSnapshot(callback, locked, defer, duringRestore) {
+  function savePreRestoreSnapshot(callback, locked, defer, duringRestore, checks) {
+    // The existing snapshot and the current data mostly share photos and attachments: check each one once.
+    checks = checks || newIntegrityChecks();
     var blocked = writeBlockMessage(false, duringRestore);
     if (blocked) {
       if (typeof callback === 'function') callback(false, null, blocked);
@@ -4465,7 +4556,8 @@
     var snapshotContent = memoryContent();
     var blobs = new Map();
     try {
-      await Promise.all([validatePhotos(snapObj.items), verifyMedicalAttachments(snapObj.medicalRecords)]);
+      await Promise.all([validatePhotos(snapObj.items, checks.photos),
+        verifyMedicalAttachments(snapObj.medicalRecords, checks.attachments)]);
       snapObj.items = preparePhotos(snapObj.items, blobs, new Map(), true);
     }
     catch (error) {
@@ -4546,7 +4638,7 @@
       }
       });
     }, duringRestore);
-    });
+    }, checks);
   }
 
   Storage.restorePreRestoreSnapshot = function (callback, confirmation) {
@@ -4742,47 +4834,91 @@
     };
   }
 
-  function persistRestoreArchive(jobId, parsedArchive) {
-    var entries = Array.from(parsedArchive.files.entries());
-    var batches = [];
-    for (var start = 0; start < entries.length; start += 32) batches.push(entries.slice(start, start + 32));
+  // Verified ZIP files are written to restore staging as they are read, so the page never holds the whole archive:
+  // at most one batch (RESTORE_STAGE_BATCH_FILES files or RESTORE_STAGE_BATCH_BYTES) plus the file being checked.
+  var RESTORE_STAGE_BATCH_FILES = 32;
+  var RESTORE_STAGE_BATCH_BYTES = 8 * 1024 * 1024;
+  function createRestoreStager(jobId) {
+    var pending = [];
+    var pendingBytes = 0;
     var partNo = 0;
-    var storedBatches = 0;
-    reportRestoreProgress('stage', 0, batches.length);
-    return batches.reduce(function (chain, batch) {
-      return chain.then(function () {
-        if (storedBatches) reportRestoreProgress('stage', storedBatches, batches.length);
-        storedBatches += 1;
-        return restoreTransaction('readwrite', function (tx, setResult, abort) {
-          var jobs = tx.objectStore(MP.IDB_CONFIG.RESTORE_JOBS);
-          var lookup = jobs.get(jobId);
-          lookup.onsuccess = function () {
-            if (!lookup.result || lookup.result.state !== 'validating') {
-              abort(new Error('恢复暂存任务已失去所有权。'));
-              return;
-            }
+    function flush() {
+      if (!pending.length) return Promise.resolve();
+      var batch = pending;
+      pending = [];
+      pendingBytes = 0;
+      return restoreTransaction('readwrite', function (tx, setResult, abort) {
+        var lookup = tx.objectStore(MP.IDB_CONFIG.RESTORE_JOBS).get(jobId);
+        lookup.onsuccess = function () {
+          if (!lookup.result || lookup.result.state !== 'validating') {
+            abort(new Error('恢复暂存任务已失去所有权。'));
+            return;
+          }
           var store = tx.objectStore(MP.IDB_CONFIG.RESTORE_PARTS);
           try {
-            batch.forEach(function (entry) {
-              var file = entry[1];
-              store.add({
-                jobId: jobId,
-                partNo: partNo++,
-                path: entry[0],
-                blob: file.blob,
-                mimeType: file.mimeType,
-                byteSize: file.size,
-                sha256: file.sha256,
-                metadata: file.metadata
-              });
-            });
+            batch.forEach(function (row) { store.add(row); });
             setResult(true);
           } catch (error) { abort(error); }
-          };
-          lookup.onerror = function () { abort(lookup.error || new Error('恢复任务所有权读取失败。')); };
-        });
+        };
+        lookup.onerror = function () { abort(lookup.error || new Error('恢复任务所有权读取失败。')); };
       });
-    }, Promise.resolve());
+    }
+    return {
+      add: function (path, file) {
+        pending.push({
+          jobId: jobId,
+          partNo: partNo++,
+          path: path,
+          blob: file.blob,
+          mimeType: file.mimeType,
+          byteSize: file.size,
+          sha256: file.sha256,
+          metadata: file.metadata
+        });
+        pendingBytes += file.size;
+        return pending.length >= RESTORE_STAGE_BATCH_FILES || pendingBytes >= RESTORE_STAGE_BATCH_BYTES
+          ? flush() : Promise.resolve();
+      },
+      flush: flush,
+      count: function () { return partNo; }
+    };
+  }
+
+  function stagingError(error) {
+    var quota = error && (error.name === 'QuotaExceededError' ||
+      (error.inner && error.inner.name === 'QuotaExceededError'));
+    var translated = new Error(quota ? '本机存储空间不足，无法暂存备份文件。请清理空间后重试。'
+      : '备份文件暂存失败：' + (error && error.message || '未知错误'));
+    translated.cause = error;
+    return translated;
+  }
+
+  // Reads the staged copy of a prepared job. The Blobs come back from IndexedDB, so their bytes stay on disk
+  // until each one is read; the caller re-verifies every file it uses (verifyBackupFile).
+  function readStagedArchive(jobId, planDigest) {
+    return restoreTransaction('readonly', function (tx, setResult, abort) {
+      var lookup = tx.objectStore(MP.IDB_CONFIG.RESTORE_JOBS).get(jobId);
+      var parts;
+      try { parts = tx.objectStore(MP.IDB_CONFIG.RESTORE_PARTS).getAll(restorePartsRange(jobId)); }
+      catch (error) { abort(error); return; }
+      parts.onsuccess = function () {
+        var job = lookup.result;
+        if (!job || job.state !== 'ready' || job.planDigest !== planDigest ||
+            parts.result.length !== job.partCount) {
+          abort(new Error('恢复暂存任务已失效或不完整，请重新选择备份文件。'));
+          return;
+        }
+        var files = new Map();
+        parts.result.forEach(function (part) {
+          files.set(part.path, {
+            blob: part.blob, size: part.byteSize, sha256: part.sha256,
+            mimeType: part.mimeType, metadata: part.metadata
+          });
+        });
+        setResult(files);
+      };
+      parts.onerror = function () { abort(parts.error || new Error('恢复暂存数据读取失败。')); };
+    });
   }
 
   async function digestBackupPlan(manifest) {
@@ -4791,16 +4927,44 @@
     return module.digestHex(bytes, { subtle: global.crypto && global.crypto.subtle || null });
   }
 
-  // The ZIP reader is a separate module; without a service worker (LAN http preview) Safari may serve a stale
-  // cached copy next to a newer storage.js. An old reader stores photo slices that iOS Safari persists as the whole
-  // ZIP, so never restore with one: refresh the cached file and refuse until the page is reloaded.
-  var BACKUP_ARCHIVE_REVISION = 2;
+  // backup-archive.mjs reports technical English messages; the user sees a Chinese explanation of the kind of
+  // problem, and the original text stays in the console for diagnosis.
+  function archiveError(error, action) {
+    var detail = String(error && error.message || '');
+    if (global.console && typeof global.console.warn === 'function') {
+      global.console.warn('[Meow Pantry] backup archive ' + action + ' failed', error);
+    }
+    var message;
+    if (error && (error.name === 'NotReadableError' || error.name === 'NotFoundError')) {
+      message = '无法读取所选文件，请重新选择备份文件。';
+    } else if (/size limit|too large|ZIP format limits|Too many|expands beyond/i.test(detail)) {
+      message = '备份文件超出支持的大小或文件数量上限。';
+    } else if (action === 'create') {
+      message = 'ZIP 备份打包失败，请重试。';
+    } else if (/integrity|CRC|size mismatch|size-mismatched/i.test(detail)) {
+      message = '备份文件内容校验失败，文件可能已损坏或没有下载完整。';
+    } else if (/manifest|format or file list|declared file|undeclared|state file is missing/i.test(detail)) {
+      message = '备份清单缺失或与文件内容不一致，可能不是本应用生成的完整备份。';
+    } else {
+      message = '这不是本应用生成的 ZIP 备份，或文件已损坏、没有下载完整。';
+    }
+    var translated = new Error(message);
+    translated.cause = error;
+    return translated;
+  }
+
+  // The ZIP reader is a separate module; without a service worker (LAN http preview) Safari can serve a stale
+  // HTTP-cached copy next to a newer storage.js. The import URL therefore carries the reader revision, so a new
+  // revision is always fetched fresh. Keep the literal in step with BACKUP_ARCHIVE_REVISION and with the
+  // Service Worker precache entry (tests/pwa-consistency.cjs checks both). The revision check below remains as a
+  // last guard: an old reader stores photo slices that iOS Safari persists as the whole ZIP.
+  var BACKUP_ARCHIVE_REVISION = 3;
   async function loadBackupArchiveModule() {
     if (typeof global.loadBackupArchiveModule === 'function') return global.loadBackupArchiveModule();
-    var module = await import('./backup-archive.mjs');
+    var module = await import('./backup-archive.mjs?rev=3');
     if (module.BACKUP_ARCHIVE_REVISION === BACKUP_ARCHIVE_REVISION) return module;
     // A page keeps the module it already loaded, so refresh the cached file and ask for a reload.
-    try { await global.fetch('./js/backup-archive.mjs', { cache: 'reload' }); }
+    try { await global.fetch('./js/backup-archive.mjs?rev=3', { cache: 'reload' }); }
     catch (error) { /* The message below still stops the import. */ }
     throw new Error('导入模块已更新，请刷新页面后重新导入（未写入任何数据）。');
   }
@@ -4843,8 +5007,57 @@
     });
   }
 
+  // The page that stages a restore holds a Web Lock named after its job until the job is published or discarded,
+  // so a later page can tell a live job (lock held) from one left behind by a closed or crashed page.
+  var restoreJobOwners = new Map();
+  function restoreJobLockName(jobId) { return 'meow-pantry-restore-job:' + jobId; }
+
+  function holdRestoreJobLock(jobId) {
+    if (!hasWebLocks()) return Promise.resolve();
+    return new Promise(function (acquired, failed) {
+      try {
+        Promise.resolve(global.navigator.locks.request(restoreJobLockName(jobId), { mode: 'exclusive' }, function () {
+          return new Promise(function (release) {
+            restoreJobOwners.set(jobId, release);
+            acquired();
+          });
+        })).catch(failed);
+      } catch (error) { failed(error); }
+    });
+  }
+
+  function releaseRestoreJobLock(jobId) {
+    var release = restoreJobOwners.get(jobId);
+    restoreJobOwners.delete(jobId);
+    if (release) release();
+  }
+
   Storage.discardRestoreJob = function (jobId) {
     if (!validAttachmentId(jobId)) return Promise.reject(new Error('恢复任务 ID 无效。'));
+    return discardRestoreJobRecord(jobId).then(function (removed) {
+      releaseRestoreJobLock(jobId);
+      return removed;
+    });
+  };
+
+  // Removes unpublished jobs whose owning page is gone. Without Web Locks a live owner cannot be told apart,
+  // so nothing is removed automatically and the manual clear in Settings remains the way out.
+  Storage.sweepOrphanRestoreJobs = function () {
+    if (!hasWebLocks()) return Promise.resolve(0);
+    return Storage.getPreparedRestoreJobs().then(function (jobs) {
+      return Promise.all(jobs.map(function (job) {
+        if (restoreJobOwners.has(job.jobId)) return false;
+        return Promise.resolve(global.navigator.locks.request(restoreJobLockName(job.jobId),
+          { mode: 'exclusive', ifAvailable: true }, function (lock) {
+            return lock ? discardRestoreJobRecord(job.jobId) : false;
+          }));
+      }));
+    }).then(function (results) {
+      return results.filter(Boolean).length;
+    });
+  };
+
+  function discardRestoreJobRecord(jobId) {
     return restoreTransaction('readwrite', function (tx, setResult, abort) {
       var jobs = tx.objectStore(MP.IDB_CONFIG.RESTORE_JOBS);
       var lookup = jobs.get(jobId);
@@ -4864,7 +5077,7 @@
       };
       lookup.onerror = function () { abort(lookup.error || new Error('恢复任务查找失败。')); };
     });
-  };
+  }
 
   Storage.getPreparedRestoreJobs = function () {
     return restoreTransaction('readonly', function (tx, setResult, abort) {
@@ -4928,6 +5141,13 @@
         return {ok: false, error: '轻量备份的附件引用或缺失声明无效，已拒绝导入。'};
       }
     }
+    // The confirmation sheet shows how many photos and attachments a lightweight backup leaves out.
+    var omittedContent = lightweight ? {
+      photos: (Array.isArray(parsed.omittedContent.photos) ? parsed.omittedContent.photos : [])
+        .filter(function (entry) { return entry && Number.isSafeInteger(entry.count) && entry.count > 0; })
+        .map(function (entry) { return { itemId: entry.itemId, count: entry.count }; }),
+      attachments: parsed.omittedContent.attachments.slice()
+    } : undefined;
     var canRestore = report.status === 'complete';
     var restoreError = lightweight && canRestore ? '轻量备份不包含照片或附件文件，只能用于智能合并。' : canRestore ? '' : report.reason === 'photos'
       ? '备份照片无效或只含本机照片引用，不能恢复。'
@@ -5049,7 +5269,7 @@
         (report.status === 'unsafe' && report.reason !== 'partial') || problem) {
       return rememberBackup({
         ok: true, canRestore: false, error: restoreError,
-        canMerge: false, isLightweight: lightweight,
+        canMerge: false, isLightweight: lightweight, omittedContent: omittedContent,
         version: Array.isArray(parsed) ? 1 : parsed.version,
         unstableIds: unstableIds, missingIdCount: 0,
         items: rawItems, logs: parsed.logs, stockHistory: parsed.stockHistory, settings: rawSettings,
@@ -5084,6 +5304,7 @@
       canRestore: canRestore && !lightweight,
       canMerge: canRestore,
       isLightweight: lightweight,
+      omittedContent: omittedContent,
       error: restoreError,
       version: Array.isArray(parsed) ? 1 : parsed.version,
       unstableIds: unstableIds,
@@ -5110,17 +5331,39 @@
         throw new Error('当前数据不是可写的协议 2 权威状态，拒绝暂存 ZIP 恢复。');
       }
       jobId = Storage.attachments.createId();
+      await holdRestoreJobLock(jobId);
       await beginRestoreJob(jobId);
       jobCreated = true;
       var archiveModule = await loadBackupArchiveModule();
-      var archive = await archiveModule.readBackupZip(file, {
-        onProgress: function (progress) { reportRestoreProgress('read', progress.done, progress.total); }
-      });
+      var stager = createRestoreStager(jobId);
+      var stagingFailure = null;
+      var stateBlob = null;
+      var archive;
+      try {
+        archive = await archiveModule.readBackupZip(file, {
+          onProgress: function (progress) { reportRestoreProgress('read', progress.done, progress.total); },
+          onFile: async function (path, verified) {
+            if (path === 'data/state.json') stateBlob = verified.blob;
+            try { await stager.add(path, verified); }
+            catch (error) {
+              stagingFailure = error;
+              throw error;
+            }
+          }
+        });
+        await stager.flush();
+      } catch (error) {
+        if (stagingFailure) throw stagingError(stagingFailure);
+        if (archive) throw stagingError(error);
+        throw archiveError(error, 'read');
+      }
       var stateFile = archive.files.get('data/state.json');
-      if (!stateFile || stateFile.mimeType !== 'application/json' || stateFile.size > MAX_BACKUP_STATE_BYTES) {
+      if (!stateFile || !stateBlob || stateFile.mimeType !== 'application/json' ||
+          stateFile.size > MAX_BACKUP_STATE_BYTES) {
         throw new Error('备份缺少有效的业务数据文件或其大小超出预算。');
       }
-      var stateText = await stateFile.blob.text();
+      var stateText = await stateBlob.text();
+      stateBlob = null;
       var archiveState = safeJsonParse(stateText);
       if (!archiveState || archiveState.backupType !== 'complete-zip' ||
           ![1, 2].includes(archiveState.backupFormatVersion) || !Array.isArray(archiveState.photoFiles)) {
@@ -5144,7 +5387,9 @@
         throw new Error('ZIP 数据、头像文件或清单身份不一致。');
       }
 
+      if (!Array.isArray(archiveState.items)) throw new Error('ZIP 业务数据缺少商品列表。');
       var itemIds = new Set(archiveState.items.map(function (item) { return item && item.id; }).filter(Boolean));
+      var manifestByPath = new Map(archive.manifest.files.map(function (record) { return [record.path, record]; }));
       var photoPaths = new Set();
       var photoSlots = new Set();
       var photosByItem = new Map();
@@ -5155,7 +5400,7 @@
             photoSlots.has(reference.itemId + '\u0000' + reference.index)) {
           throw new Error('ZIP 中存在无效或重复的照片位置引用。');
         }
-        var entry = archive.manifest.files.find(function (record) { return record.path === reference.path; });
+        var entry = manifestByPath.get(reference.path);
         if (!entry || entry.role !== 'photo' || !/^image\//i.test(entry.mimeType)) {
           throw new Error('ZIP 照片引用与可信清单不一致。');
         }
@@ -5210,9 +5455,8 @@
       validated.archiveAttachments = attachmentRecords.length;
       validated.restoreJobId = jobId;
       validated.restoreJobDigest = await digestBackupPlan(archive.manifest);
-      await persistRestoreArchive(jobId, archive);
-      reportRestoreProgress('stage', 1, 1);
-      await completeRestoreJob(jobId, archive.manifest, validated.restoreJobDigest, archive.files.size);
+      if (stager.count() !== archive.files.size) throw new Error('暂存文件数量与备份清单不一致。');
+      await completeRestoreJob(jobId, archive.manifest, validated.restoreJobDigest, stager.count());
       var receipt = backupReceipts.get(validated);
       receipt.archiveFiles = archive.files;
       receipt.restoreJobId = jobId;
@@ -5223,9 +5467,11 @@
       if (jobCreated) {
         try { await Storage.discardRestoreJob(jobId); }
         catch (cleanupError) {
+          // Let a later page sweep the job instead of keeping it owned by this page forever.
+          releaseRestoreJobLock(jobId);
           return {ok: false, error: 'ZIP 备份验证失败，且所属暂存任务清理失败：' + cleanupError.message};
         }
-      }
+      } else if (jobId) releaseRestoreJobLock(jobId);
       return {ok: false, error: 'ZIP 备份校验失败：' + (error && error.message || '未知错误')};
     }
   };
@@ -5513,7 +5759,7 @@
           photoIds: item.photoIds.filter(function (id) { return !importedPhotoIds.has(id); })
         });
       });
-      validatePhotos(existingPhotoItems).then(write, function () {
+      validatePhotos(existingPhotoItems, plan.photoChecks).then(write, function () {
         pendingRestore = false;
         flushExternalCheck();
         done(false, '本地照片缺失或无法解码，已取消合并。');
@@ -5684,8 +5930,33 @@
     var weightRecords = JSON.parse(JSON.stringify(validated.weightRecords || []));
     var medicalRecords = JSON.parse(JSON.stringify(validated.medicalRecords || []));
     var settings = JSON.parse(JSON.stringify(validated.settings || {}));
+    // Contents come from restore staging (written while the ZIP was read); the receipt keeps only the verified
+    // plan. Every staged copy must match that plan, and each one is re-hashed before it is used.
+    var staged = await readStagedArchive(validated.restoreJobId, validated.restoreJobDigest);
+    if (staged.size !== receipt.archiveFiles.size) throw new Error('暂存文件与已验证计划不一致。');
+    receipt.archiveFiles.forEach(function (planned, path) {
+      var copy = staged.get(path);
+      if (!copy || copy.size !== planned.size || copy.sha256 !== planned.sha256 ||
+          copy.mimeType !== planned.mimeType || !copy.blob) {
+        throw new Error('暂存文件与已验证计划不一致。');
+      }
+    });
+    var archiveModule = await loadBackupArchiveModule();
+    var totalChecks = 0;
+    var doneChecks = 0;
+    async function verifiedStagedFile(path) {
+      var copy = staged.get(path);
+      try { await archiveModule.verifyBackupFile(copy.blob, copy); }
+      catch (error) { throw new Error('暂存的备份文件已损坏或不完整，请重新选择备份文件。'); }
+      return copy;
+    }
+    function checked() {
+      doneChecks += 1;
+      reportRestoreProgress('photos', doneChecks, totalChecks);
+    }
     if (validated.archiveAvatarPath) {
-      var avatarFile = receipt.archiveFiles.get(validated.archiveAvatarPath);
+      var avatarFile = staged.get(validated.archiveAvatarPath);
+      if (avatarFile) avatarFile = await verifiedStagedFile(validated.archiveAvatarPath);
       if (!avatarFile || avatarFile.mimeType !== 'image/jpeg' || avatarFile.size > 5 * 1024 * 1024) {
         throw new Error('头像文件缺失或超出大小限制。');
       }
@@ -5696,8 +5967,9 @@
     var itemsById = new Map(items.map(function (item) { return [item.id, item]; }));
     var photoLists = new Map();
     var photoIdsByDigest = new Map();
+    var photoPaths = new Map();
     for (var reference of validated.archivePhotoRefs || []) {
-      var file = receipt.archiveFiles.get(reference.path);
+      var file = staged.get(reference.path);
       var item = itemsById.get(reference.itemId);
       if (!file || !item || !/^image\//i.test(file.mimeType) || file.size <= 0) {
         throw new Error('暂存照片与已验证计划不一致。');
@@ -5710,19 +5982,24 @@
         photoId = newCommitId() + ':' + photo.size;
         photoIdsByDigest.set(digestKey, photoId);
         photoBlobs.set(photoId, photo);
+        photoPaths.set(photoId, reference.path);
       }
       list[reference.index] = photoId;
       photoLists.set(reference.itemId, list);
     }
-    // Every unique photo must still decode; a few at a time instead of one by one (any failure rejects the import).
-    var pendingPhotos = Array.from(photoBlobs.values());
-    var decodedPhotos = 0;
-    reportRestoreProgress('photos', 0, pendingPhotos.length);
+    var attachmentFiles = Array.from(staged.entries()).filter(function (entry) {
+      return entry[1].metadata && entry[1].metadata.role === 'attachment';
+    });
+    // Every unique photo must still match its hash and decode; a few at a time (any failure rejects the import).
+    var pendingPhotos = Array.from(photoPaths.entries());
+    totalChecks = pendingPhotos.length + attachmentFiles.length;
+    reportRestoreProgress('photos', 0, totalChecks);
     async function decodeWorker() {
       while (pendingPhotos.length) {
-        await decodePhotoBlob(pendingPhotos.shift());
-        decodedPhotos += 1;
-        reportRestoreProgress('photos', decodedPhotos, photoBlobs.size);
+        var next = pendingPhotos.shift();
+        await verifiedStagedFile(next[1]);
+        await decodePhotoBlob(photoBlobs.get(next[0]));
+        checked();
       }
     }
     var workers = [];
@@ -5741,11 +6018,9 @@
     });
 
     var idMap = new Map();
-    var attachmentFiles = Array.from(receipt.archiveFiles.entries()).filter(function (entry) {
-      return entry[1].metadata && entry[1].metadata.role === 'attachment';
-    });
     for (var entry of attachmentFiles) {
-      var file = entry[1];
+      var file = await verifiedStagedFile(entry[0]);
+      checked();
       var metadata = file.metadata;
       var originalId = metadata.id;
       var blob = archiveBlob(file);
@@ -5833,6 +6108,8 @@
     var restoreJobId = validated && validated.restoreJobId;
     function complete(ok, error) {
       if (restoreJobId) clearStagedAttachmentsForJob(restoreJobId);
+      // A published job is finished; a failed one stays owned so the page can retry or discard it.
+      if (ok && restoreJobId) releaseRestoreJobLock(restoreJobId);
       if (typeof onDone === 'function') onDone(ok, error);
       else if (!ok && error && MP.UI && MP.UI.showToast) MP.UI.showToast(error);
     }
@@ -5868,9 +6145,11 @@
       complete(false, errorMessage);
       return;
     }
+    // Photos and attachments checked by one step of this restore are not checked again by the next.
+    var integrityChecks = newIntegrityChecks();
     try {
       var rawBackup = JSON.parse(receipt.raw);
-      await validatePhotos(Array.isArray(rawBackup) ? rawBackup : rawBackup.items);
+      await validatePhotos(Array.isArray(rawBackup) ? rawBackup : rawBackup.items, integrityChecks.photos);
       if (receipt.fingerprint !== stableJson(validated)) throw new Error('备份校验结果已改变。');
     } catch (error) {
       complete(false, '备份照片缺失、照片无法解码或校验结果已改变，已取消导入。');
@@ -5937,6 +6216,7 @@
             return;
           }
           plan.validateExistingPhotos = true;
+          plan.photoChecks = integrityChecks.photos;
           plan.snapshot = snapshot;
           if (plan.error) { complete(false, plan.error); return; }
           try { await prepareMedicalOmissionEvidence(plan, working, validated, receipt); }
@@ -5959,7 +6239,7 @@
           }
           commitBackupState(plan, complete, locked);
         }, function () { complete(false, '无法核对商品照片，已取消合并。'); });
-      }, locked, true, true);
+      }, locked, true, true, integrityChecks);
     } else {
       var beforeSnapshotContent = memoryContent();
       // Save automatic pre-restore snapshot before full overwrite so user never loses local data accidentally!
@@ -5974,7 +6254,16 @@
         }
         var settings = { settings: Object.assign({}, st.settings) };
         Storage.applyLoadedSettings(working.settings, settings);
-        settings.settings.lastBackupDate = Utils.getTodayStr();
+        // The restored data is exactly what the file captured, so "last backup" is the file's export time.
+        // The file's own backup fields describe the backup before it, and the local ones describe replaced data.
+        // lastJsonExportAt is cleared rather than set: an undo does not reload it, so a value written here would
+        // outlive the undo, while lastCompleteBackupAt is restored with the snapshot.
+        var exportedAt = rawBackup && !Array.isArray(rawBackup) && typeof rawBackup.exportedAt === 'string' &&
+          Number.isFinite(Date.parse(rawBackup.exportedAt)) ? new Date(rawBackup.exportedAt) : null;
+        settings.settings.lastCompleteBackupAt = exportedAt ? exportedAt.toISOString() : '';
+        settings.settings.lastJsonExportAt = '';
+        settings.settings.lastBackupDate = exportedAt
+          ? Utils.getNowDateTimeStr(exportedAt).slice(0, 10) : Utils.getTodayStr();
         settings.settings.unsavedChangesCount = 0;
         if (working.missingIdCount) {
           var usedIds = new Set();
@@ -6019,7 +6308,7 @@
           restoreJobId: archiveAssets && validated.restoreJobId,
           restoreJobDigest: archiveAssets && validated.restoreJobDigest
         }, complete, locked);
-      }, locked, true, true);
+      }, locked, true, true, integrityChecks);
     }
     }, true);
   }
@@ -6110,6 +6399,28 @@
       }
       backupItems.push(row);
     }
+    // Import decodes every photo and rejects the whole archive on one failure, so never write a ZIP that
+    // could not be restored: check the same thing here before the file is offered for download.
+    var pendingPhotos = payloads.map(function (payload) { return payload.blob; });
+    var photoCount = pendingPhotos.length;
+    var decodedPhotos = 0;
+    reportRestoreProgress('export-check', 0, photoCount);
+    async function decodeWorker() {
+      while (pendingPhotos.length) {
+        await decodePhotoBlob(pendingPhotos.shift());
+        decodedPhotos += 1;
+        reportRestoreProgress('export-check', decodedPhotos, photoCount);
+      }
+    }
+    var workers = [];
+    for (var worker = 0; worker < Math.min(PHOTO_DECODE_CONCURRENCY, pendingPhotos.length); worker++) {
+      workers.push(decodeWorker());
+    }
+    try { await Promise.all(workers); }
+    catch (error) {
+      reportPhotoError('照片缺失或无法解码，已取消导出完整备份。');
+      throw new Error('有照片无法解码，已取消生成 ZIP 完整备份；请更换损坏的照片后重试。');
+    }
     backup.items = backupItems;
     backup.photoFiles = photoRefs;
     backup.backupType = 'complete-zip';
@@ -6120,6 +6431,8 @@
       if (avatar.type !== 'image/jpeg' || avatar.size > 5 * 1024 * 1024) {
         throw new Error('头像文件格式或大小超出 ZIP 备份预算。');
       }
+      try { await decodePhoto(backup.settings.profileAvatar); }
+      catch (error) { throw new Error('头像无法解码，已取消生成 ZIP 完整备份；请重新设置头像。'); }
       backup.profileAvatarFile = 'files/photos/profile-avatar.bin';
       payloads.push({
         path: backup.profileAvatarFile,
@@ -6160,10 +6473,13 @@
       role: 'state'
     });
     var archiveModule = await loadBackupArchiveModule();
-    return archiveModule.createBackupZip(payloads, {
-      exportedAt: backup.exportedAt,
-      schemaVersion: backup.schemaVersion
-    });
+    try {
+      return await archiveModule.createBackupZip(payloads, {
+        exportedAt: backup.exportedAt,
+        schemaVersion: backup.schemaVersion,
+        onProgress: function (progress) { reportRestoreProgress('export-pack', progress.done, progress.total); }
+      });
+    } catch (error) { throw archiveError(error, 'create'); }
   }
 
   function buildLightweightBackupObject(date, sourceBackup) {
@@ -6510,13 +6826,20 @@
       return Boolean(clickEvent && !clickEvent.defaultPrevented);
     } finally {
       a.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
+      // Large ZIP files can take a while to start saving (notably on iOS), so keep the URL alive for a minute.
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
     }
   };
 
   function backupExportToken(kind, generatedAt, revision, commit, content) {
     return {kind: kind, generatedAt: generatedAt, revision: revision, commit: commit, content: content};
   }
+
+  // Cheap check for the settings view: is this export still about the data as it is now? (confirmBackupExport
+  // re-checks the full content before recording anything.)
+  Storage.backupExportTokenCurrent = function (token) {
+    return Boolean(token && token.revision === memoryRevision && token.commit === committedCommitId);
+  };
 
   Storage.confirmBackupExport = function (token, callback) {
     if (!token || !['complete', 'lightweight'].includes(token.kind) ||

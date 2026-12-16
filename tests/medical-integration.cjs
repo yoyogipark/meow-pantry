@@ -93,6 +93,46 @@ async function main() {
     assert.equal(mp.Storage.getVerifiedAuthority().data.weightRecords[0].id, visit.result.weightRecordId);
     assert.deepEqual(Array.from(visit.result.attachmentIds), [staged.id]);
     assert.equal(await (await mp.Storage.attachments.read(staged.id)).blob.text(), '%PDF-fictional');
+
+    const waitFor = async (check, label) => {
+      const deadline = Date.now() + 10000;
+      while (!check()) {
+        if (Date.now() > deadline) throw new Error('Timed out waiting for ' + label);
+        await new Promise(resolve => setTimeout(resolve, 5));
+      }
+    };
+    const beforeClear = mp.Storage.getVerifiedAuthority().commitId;
+    mp.state.settings.lastCompleteBackupAt = '2026-12-01T00:00:00.000Z';
+    mp.state.settings.lastBackupDate = '2026-12-01';
+    mp.state.settings.defaultCurrency = 'JPY';
+    const clearButton = first.document.getElementById('clearAllDataBtn');
+    clearButton.click();
+    assert.match(first.document.getElementById('confirmMessage').textContent, /偏好设置会保留/);
+    first.document.getElementById('confirmOkBtn').click();
+    assert.equal(clearButton.getAttribute('aria-busy'), 'true', 'clearing shows a busy state');
+    assert.equal(clearButton.disabled, true);
+    assert.equal(clearButton.querySelector('.settings-danger-copy strong').textContent, '清空中…');
+    assert.ok(clearButton.querySelector('.ios-btn-spinner'));
+    await waitFor(() => mp.Storage.getVerifiedAuthority().commitId !== beforeClear && mp.Storage.canMutate() &&
+      !clearButton.hasAttribute('aria-busy'), 'clear all data to commit');
+    assert.equal(clearButton.disabled, false);
+    assert.equal(clearButton.querySelector('.settings-danger-copy strong').textContent, '清空全部数据');
+    assert.equal(clearButton.querySelector('.ios-btn-spinner'), null);
+    const cleared = mp.Storage.getVerifiedAuthority().data;
+    assert.deepEqual([cleared.items.length, cleared.cats.length, cleared.weightRecords.length,
+      cleared.medicalRecords.length], [0, 0, 0, 0], 'clearing all data also clears cat profiles');
+    const clearedOps = mp.Storage.getVerifiedAuthority().operationalSettings;
+    assert.deepEqual([clearedOps.lastCompleteBackupAt, clearedOps.lastBackupDate, clearedOps.unsavedChangesCount],
+      ['', '', 0], 'backup records of the cleared data are reset');
+    assert.equal(mp.state.settings.defaultCurrency, 'JPY', 'preferences are kept');
+    const undone = await call(mp.Storage.restorePreRestoreSnapshot);
+    assert.equal(undone.ok, true, 'the recovery snapshot brings the cleared profiles back');
+    assert.equal(mp.state.cats[0].id, cat.result.id);
+    assert.equal(mp.state.settings.lastCompleteBackupAt, '2026-12-01T00:00:00.000Z',
+      'undo brings the backup records back with the data');
+    assert.equal(mp.state.medicalRecords[0].id, visit.result.id);
+    assert.equal(mp.state.weightRecords[0].id, visit.result.weightRecordId);
+    assert.equal(await (await mp.Storage.attachments.read(staged.id)).blob.text(), '%PDF-fictional');
     first.close();
     first = null;
 

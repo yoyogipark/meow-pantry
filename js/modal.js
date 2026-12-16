@@ -109,8 +109,20 @@
       button.tabIndex = visible ? 0 : -1;
       button.setAttribute('aria-hidden', String(!visible));
     }
-    var tagGone = false, anchorVisible = false;
-    function update() { show(tagGone && !anchorVisible); }
+    var tagGone = false, anchorVisible = false, scrolledDown = false;
+    function update() { show(tagGone && !anchorVisible && !scrolledDown); }
+    /* 往下滚时收起、往上滑时再出现：悬浮钮不压住正在读的卡片标题和输入框 */
+    var scroller = opts.root || global;
+    var lastTop = null;
+    function onScroll() {
+      var top = opts.root ? opts.root.scrollTop : (global.scrollY || 0);
+      if (lastTop !== null && Math.abs(top - lastTop) > 4) {
+        scrolledDown = top > lastTop;
+        update();
+      }
+      if (lastTop === null || Math.abs(top - lastTop) > 4) lastTop = top;
+    }
+    scroller.addEventListener('scroll', onScroll, { passive: true });
     var observer = new global.IntersectionObserver(function (entries) {
       var entry = entries[entries.length - 1];
       var top = entry.rootBounds ? entry.rootBounds.top : 0;
@@ -128,6 +140,8 @@
       var disconnectTag = observer.disconnect.bind(observer);
       observer.disconnect = function () { disconnectTag(); anchorObserver.disconnect(); };
     }
+    var disconnectBase = observer.disconnect.bind(observer);
+    observer.disconnect = function () { disconnectBase(); scroller.removeEventListener('scroll', onScroll); };
     button.addEventListener('click', function () { if (opts.onBack) opts.onBack(); });
     return observer;
   };
@@ -221,6 +235,113 @@
   };
 
   /* 底部弹窗下滑关闭：在抓手 / 标题区按下后向下拖过 90px（且竖向为主）就触发 onClose */
+  /* Scroll-row edge fades (DESIGN-SYSTEM.md §16): no scroll listener, no scrollLeft maths. Two 1px sentinels sit at the ends of the
+     row; an IntersectionObserver rooted at the row (threshold 1) says whether each end is fully visible, and the row gets
+     .fade-left / .fade-right accordingly. Re-render (innerHTML) drops the sentinels, so a MutationObserver puts them back. */
+  var scrollFades = new WeakMap();
+  UI.bindScrollFade = function (row) {
+    if (!row || scrollFades.has(row) || typeof IntersectionObserver === 'undefined' || typeof MutationObserver === 'undefined') return;
+    var start = document.createElement('span');
+    var end = document.createElement('span');
+    [[start, 'start'], [end, 'end']].forEach(function (pair) {
+      pair[0].className = 'scroll-sentinel';
+      pair[0].setAttribute('data-sentinel', pair[1]);
+      pair[0].setAttribute('aria-hidden', 'true');
+    });
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        var visible = entry.isIntersecting && entry.intersectionRatio >= 0.99;
+        row.classList.toggle(entry.target === start ? 'fade-left' : 'fade-right', !visible);
+      });
+    }, { root: row, threshold: [0.99, 1] });
+    var mo;
+    function attach() {
+      if (mo) mo.disconnect();
+      if (row.firstChild !== start) row.insertBefore(start, row.firstChild);
+      if (row.lastChild !== end) row.appendChild(end);
+      io.disconnect();
+      io.observe(start);
+      io.observe(end);
+      if (mo) mo.observe(row, { childList: true });
+    }
+    mo = new MutationObserver(function () {
+      if (row.firstChild !== start || row.lastChild !== end) attach();
+    });
+    attach();
+    scrollFades.set(row, { io: io, mo: mo, start: start, end: end });
+  };
+  UI.unbindScrollFade = function (row) {
+    var entry = scrollFades.get(row);
+    if (!entry) return;
+    entry.io.disconnect();
+    entry.mo.disconnect();
+    entry.start.remove();
+    entry.end.remove();
+    row.classList.remove('fade-left', 'fade-right');
+    scrollFades.delete(row);
+  };
+  UI.bindScrollFades = function () {
+    document.querySelectorAll('.filter-chips, #dailyQuickFeedTrack, #feedPortionChips').forEach(UI.bindScrollFade);
+  };
+
+  /* .hscroll 三层横向滚动组件（controls.css 16b）：track 内容首尾放占位元素（宽 --hscroll-inset）和 1px 哨兵；
+     IntersectionObserver（root 为 track，threshold 0.99，rootMargin 0）判断两端是否可见，给外层 .hscroll 加减 .fade-left / .fade-right。
+     innerHTML 重绘会清掉首尾元素，MutationObserver 补回。没有 scroll 监听，不算 scrollLeft。 */
+  var hscrolls = new WeakMap();
+  UI.bindHScroll = function (outer) {
+    var track = outer && outer.querySelector('.hscroll-track');
+    if (!track || hscrolls.has(outer) || typeof IntersectionObserver === 'undefined' || typeof MutationObserver === 'undefined') return;
+    function make(className, attr, value) {
+      var node = document.createElement('span');
+      node.className = className;
+      node.setAttribute(attr, value);
+      node.setAttribute('aria-hidden', 'true');
+      return node;
+    }
+    var nodes = {
+      sentinelStart: make('hscroll-sentinel', 'data-sentinel', 'start'),
+      spacerStart: make('hscroll-spacer', 'data-spacer', 'start'),
+      spacerEnd: make('hscroll-spacer', 'data-spacer', 'end'),
+      sentinelEnd: make('hscroll-sentinel', 'data-sentinel', 'end')
+    };
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        var visible = entry.isIntersecting && entry.intersectionRatio >= 0.99;
+        outer.classList.toggle(entry.target === nodes.sentinelStart ? 'fade-left' : 'fade-right', !visible);
+      });
+    }, { root: track, rootMargin: '0px', threshold: [0.99] });
+    var mo;
+    function intact() {
+      return track.firstChild === nodes.sentinelStart && track.firstChild.nextSibling === nodes.spacerStart &&
+        track.lastChild === nodes.sentinelEnd && track.lastChild.previousSibling === nodes.spacerEnd;
+    }
+    function attach() {
+      mo.disconnect();
+      [nodes.sentinelStart, nodes.spacerStart].reverse().forEach(function (node) { track.insertBefore(node, track.firstChild); });
+      track.appendChild(nodes.spacerEnd);
+      track.appendChild(nodes.sentinelEnd);
+      io.disconnect();
+      io.observe(nodes.sentinelStart);
+      io.observe(nodes.sentinelEnd);
+      mo.observe(track, { childList: true });
+    }
+    mo = new MutationObserver(function () { if (!intact()) attach(); });
+    attach();
+    hscrolls.set(outer, { io: io, mo: mo, nodes: nodes, track: track });
+  };
+  UI.unbindHScroll = function (outer) {
+    var entry = hscrolls.get(outer);
+    if (!entry) return;
+    entry.io.disconnect();
+    entry.mo.disconnect();
+    Object.keys(entry.nodes).forEach(function (key) { entry.nodes[key].remove(); });
+    outer.classList.remove('fade-left', 'fade-right');
+    hscrolls.delete(outer);
+  };
+  UI.bindHScrolls = function () {
+    document.querySelectorAll('.hscroll').forEach(UI.bindHScroll);
+  };
+
   UI.bindSheetSwipeClose = function (sheet, onClose) {
     if (!sheet) return;
     var startX = 0, startY = 0, tracking = false;
