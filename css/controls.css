@@ -255,19 +255,71 @@ html body :is(.filter-chips, #dailyQuickFeedTrack, #flavorSuggestions, #feedPort
   gap: var(--scroll-row-gap);
   max-width: 100%;
   margin-inline: 0;
-  padding-inline: 0 var(--scroll-row-fade);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(90deg, var(--palette-000000) calc(100% - var(--scroll-row-fade)), transparent);
-  mask-image: linear-gradient(90deg, var(--palette-000000) calc(100% - var(--scroll-row-fade)), transparent);
 }
 html body :is(.filter-chips, #dailyQuickFeedTrack, #flavorSuggestions, #feedPortionChips)::-webkit-scrollbar { display: none; }
 html body :is(.filter-chips, #dailyQuickFeedTrack, #flavorSuggestions, #feedPortionChips) > * { flex: none; }
+/* Edge fades: ::before (left) / ::after (right), sticky to the visible edge of the scroller, --scroll-row-fade wide, never mask-image
+   (iOS Safari paints masked scroll rows as black blocks in long screenshots). Hidden by default; UI.bindScrollFade (js/modal.js)
+   toggles .fade-left / .fade-right from two 1px sentinels via IntersectionObserver. The fade colour is --fade-bg: set it where
+   the row sits (page background on the page, card background in a card). The right pseudo also takes real space, so it is the
+   end padding: the last chip scrolls fully clear of the fade. Left pseudo takes no net space. */
+html body :is(.filter-chips, #dailyQuickFeedTrack, #feedPortionChips)::before,
+html body :is(.filter-chips, #dailyQuickFeedTrack, #feedPortionChips)::after {
+  content: ""; position: sticky; z-index: 1; flex: none; align-self: stretch; width: var(--scroll-row-fade);
+  pointer-events: none; opacity: 0; transition: opacity .15s ease;
+}
+html body :is(.filter-chips, #dailyQuickFeedTrack, #feedPortionChips)::before {
+  left: 0; margin-inline-end: calc(-1 * (var(--scroll-row-fade) + var(--scroll-row-gap)));
+  background: linear-gradient(270deg, transparent, var(--fade-bg, var(--card-bg)));
+}
+html body :is(.filter-chips, #dailyQuickFeedTrack, #feedPortionChips)::after {
+  right: 0; background: linear-gradient(90deg, transparent, var(--fade-bg, var(--card-bg)));
+}
+html body :is(.filter-chips, #dailyQuickFeedTrack, #feedPortionChips).fade-left::before,
+html body :is(.filter-chips, #dailyQuickFeedTrack, #feedPortionChips).fade-right::after { opacity: 1; }
+.scroll-sentinel { flex: none; align-self: stretch; width: 1px; pointer-events: none; visibility: hidden; }
+.scroll-sentinel[data-sentinel="start"] { margin-inline-end: calc(-1px - var(--scroll-row-gap)); }
+.scroll-sentinel[data-sentinel="end"] { margin-inline-start: calc(-1px - var(--scroll-row-gap)); }
+#viewStats .filter-chips { --fade-bg: var(--feeding-card); }
+#viewPantry #categoryBar { --fade-bg: var(--page-bg); }
 /* rows that wrap instead of scrolling are not scroll rows: no fade, no end padding */
 html body :is(#itemModalBackdrop #flavorSuggestions, #feedForm.feed-care-mode #feedPortionChips) {
-  padding-inline: 0; overflow: visible; -webkit-mask-image: none; mask-image: none;
+  padding-inline: 0; overflow: visible;
 }
+html body #feedForm.feed-care-mode #feedPortionChips::before,
+html body #feedForm.feed-care-mode #feedPortionChips::after { content: none; }
+html body #feedForm.feed-care-mode #feedPortionChips .scroll-sentinel { display: none; }
+
+/* ---------- 16b · .hscroll：三层横向滚动组件（js/modal.js UI.bindHScroll） ----------
+   外层 .hscroll：relative、不滚动，负责出血（左右负 margin）；左右渐隐 ::before / ::after 挂在这一层，贴着外层左右边缘，
+   --scroll-row-fade 宽、pointer-events: none、z-index 高于内容，不用 mask-image（iOS Safari 截长图会变黑块）。
+   中层 .hscroll-track：overflow-x: auto 的 flex 行。内容首尾各一个占位元素（宽 --hscroll-inset，等于卡片内边距），不依赖 padding-right
+   （iOS Safari 的 flex 滚动容器会忽略它）；首尾哨兵在占位元素外侧（track 的第一个 / 最后一个子元素）。
+   渐隐色 --fade-bg 按所在背景传值；哨兵可见性由 IntersectionObserver（root 为 track，threshold 0.99）切换外层的 .fade-left / .fade-right。 */
+.hscroll { --hscroll-gap: var(--space-6); position: relative; min-width: 0; }
+.hscroll-track {
+  display: flex; flex-wrap: nowrap; align-items: center; gap: var(--hscroll-gap);
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.hscroll-track::-webkit-scrollbar { display: none; }
+.hscroll-track > * { flex: none; }
+.hscroll-spacer { align-self: stretch; width: var(--hscroll-inset, 0px); pointer-events: none; }
+.hscroll-spacer[data-spacer="start"] { margin-inline-end: calc(-1 * var(--hscroll-gap)); }
+.hscroll-spacer[data-spacer="end"] { margin-inline-start: calc(-1 * var(--hscroll-gap)); }
+.hscroll-sentinel { align-self: stretch; width: 1px; pointer-events: none; visibility: hidden; }
+.hscroll-sentinel[data-sentinel="start"] { margin-inline-end: calc(-1px - var(--hscroll-gap)); }
+/* 末尾哨兵比内容末端早 1px：最大滚动量有小数时（iOS / 缩放），滚到底仍判定为完全可见 */
+.hscroll-sentinel[data-sentinel="end"] { margin-inline-start: calc(-2px - var(--hscroll-gap)); }
+.hscroll::before, .hscroll::after {
+  content: ""; position: absolute; top: 0; bottom: 0; z-index: 2; width: var(--scroll-row-fade);
+  pointer-events: none; opacity: 0; transition: opacity .15s ease;
+}
+.hscroll::before { left: 0; background: linear-gradient(270deg, transparent, var(--fade-bg, var(--card-bg))); }
+.hscroll::after { right: 0; background: linear-gradient(90deg, transparent, var(--fade-bg, var(--card-bg))); }
+.hscroll.fade-left::before, .hscroll.fade-right::after { opacity: 1; }
 
 /* ---------- 17 · Cat face (UI.catFace, DESIGN-SYSTEM.md §17) ----------
    One component everywhere; colour comes from the face's own kind, the sad mood always uses the 已用 grey. */
@@ -282,6 +334,12 @@ html body :is(#itemModalBackdrop #flavorSuggestions, #feedForm.feed-care-mode #f
 .cat-stock-icon.cat-face--sad .cat-face-tear { fill: var(--cat-face-tear); }
 /* the sad face already says "none left": no extra fade on a zero in-stock column */
 :is(.cat-stock-column, .archive-live-stock) .cat-stock-icon.cat-face--sad { opacity: 1; }
+
+/* ---------- count figure: bold number + small muted unit (「105次」). Used by 近 30 天喂食 rows and 健康与护理 rows ---------- */
+.count-figure { flex: none; color: var(--text-title); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.count-figure b { font-size: var(--fs-body); font-weight: var(--fw-heavy); }
+.count-figure small { margin-inline-start: 1px; color: var(--text-muted); font-size: var(--fs-micro); font-weight: var(--fw-regular); }
+.count-figure.is-empty b { color: var(--text-weak); }
 
 /* ---------- 18 · Pill (DESIGN-SYSTEM.md §18) ----------
    Every status capsule in the app: fixed height, text centred both ways, no vertical padding.

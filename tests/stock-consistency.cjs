@@ -3445,6 +3445,19 @@ async function run() {
   ui.syncModalCurrencyUI('CNY');
   assert.equal(el('priceCurrencyUnit').value, 'CNY');
   assert.equal(el('fieldPrice').step, '0.01');
+  assert.equal(el('fieldPrice').placeholder, '0.00');
+  ui.syncModalCurrencyUI('JPY');
+  assert.equal(el('fieldPrice').placeholder, '0');
+  // 新增商品表单取设置里的默认币种；复购沿用原批次币种
+  state.settings.defaultCurrency = 'JPY';
+  ui.openAddModal();
+  assert.equal(el('priceCurrencyUnit').value, 'JPY');
+  assert.equal(el('fieldPrice').placeholder, '0');
+  ui.closeItemModal();
+  state.settings.defaultCurrency = 'CNY';
+  ui.openAddModal();
+  assert.equal(el('priceCurrencyUnit').value, 'CNY');
+  ui.closeItemModal();
   reset();
   state.logs = [];
   renderEveryTab();
@@ -3452,7 +3465,7 @@ async function run() {
   assert.match(el('recent30PrefBox').textContent, /暂无喂食记录/);
   assert.deepEqual(Array.from(el('recent30CareBox').querySelectorAll('.feeding-care-count'), node => node.textContent),
     ['0次', '0次', '0次']);
-  assert.equal(el('recent30CareBox').querySelectorAll('details, .feeding-care-arrow').length, 0);
+  assert.equal(el('recent30CareBox').querySelectorAll('details').length, 0);
 
   const longCareName = '很长的药品名称'.repeat(12);
   state.logs = [
@@ -6245,7 +6258,19 @@ async function run() {
   assert.equal(el('palTierCardsList').querySelectorAll('.palatability-label').length, 2);
   el('palTierTabBar').querySelector('[data-tier-tab="meh"]').click();
   assert.equal(state.statsTierTab, 'all');
-  assert.equal(el('palTierCardsList').children.length, 4);
+  // 同名商品按批次合并：两个批次、两种口味 → 2 行，每行一个「+ 复购」，计数仍按评价条数
+  assert.equal(el('palTierCardsList').children.length, 2);
+  assert.equal(el('palTierCardsList').querySelectorAll('[data-tier-restock]').length, 2);
+  assert.equal(el('palReviewCount').textContent, '4 条');
+  assert.ok(el('palTierCardsList').querySelector('[data-pal-toggle][aria-expanded="false"]'));
+  assert.match(el('palTierCardsList').textContent, /2 批次/);
+  assert.equal(el('palTierCardsList').querySelectorAll('.pal-batch-row').length, 4);
+  el('palTierCardsList').querySelector('[data-pal-toggle]').click();
+  assert.equal(el('palTierCardsList').querySelector('[data-pal-toggle]').getAttribute('aria-expanded'), 'true');
+  assert.equal(el('palTierCardsList').querySelector('.pal-batch-list').hidden, false);
+  assert.match(el('palTierCardsList').querySelector('.pal-batch-dates').textContent, /^(生产 \d{4}-\d{2}-\d{2} · )?到期 \d{4}-\d{2}-\d{2}/);
+  assert.ok(el('palTierCardsList').querySelector('.palatability-label--prev'));
+  assert.ok(el('palTierCardsList').querySelector('.pal-batch-trend'));
   assert.ok(el('statsSubViewPal').querySelector('.pal-filter-summary').classList.contains('hidden-view'));
   state.items.push(make('rated-med', 1, '支', { category: 'med', brand: '大宠爱', name: '外驱', palatability: 'love' }));
   el('palTierTabBar').querySelector('[data-tier-tab="love"]').click();

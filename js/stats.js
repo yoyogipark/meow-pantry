@@ -281,6 +281,35 @@
     return list;
   };
 
+  /* 评价一览：同名商品（品牌 + 品名 + 口味）的批次合并成一行，批次从旧到新编号，batches 新批次在前。只改展示，不动数据。 */
+  Stats.groupRatingRecords = function (records, tierOrder) {
+    var groups = new Map();
+    records.forEach(function (record) {
+      var key = JSON.stringify([record.brand.toLowerCase(), record.name.toLowerCase(), record.flavor ? String(record.flavor.name || '') : '']);
+      var group = groups.get(key);
+      if (!group) { group = { key: key, batches: [] }; groups.set(key, group); }
+      group.batches.push(record);
+    });
+    return Array.from(groups.values()).map(function (group) {
+      // 入库日期早的在前；日期缺失或相同时，items 里靠后的是更早录入的
+      var oldestFirst = group.batches.slice().sort(function (a, b) {
+        return (a.entryDate || '').localeCompare(b.entryDate || '') || (b.seq || 0) - (a.seq || 0);
+      });
+      oldestFirst.forEach(function (record, index) { record.batchNo = index + 1; });
+      group.batches = oldestFirst.reverse();
+      group.latest = group.batches[0];
+      group.previous = group.batches[1] || null;
+      group.inStockQty = Utils.round2(group.batches.reduce(function (sum, record) { return sum + record.inStockQty; }, 0));
+      group.changed = Boolean(group.previous) && group.latest.palatability !== group.previous.palatability;
+      group.batches.forEach(function (record, index) {
+        var older = group.batches[index + 1];
+        record.trend = group.changed && older && record.palatability !== older.palatability
+          ? (tierOrder.indexOf(record.palatability) > tierOrder.indexOf(older.palatability) ? 'down' : 'up') : '';
+      });
+      return group;
+    });
+  };
+
   Stats.ratingRecords = function (items, includeIndependentArchives) {
     var batches = new Map();
     var originals = new Map(items.filter(function (item) { return !item.sourceBatchId; })
@@ -295,6 +324,13 @@
       batches.set(key, group);
     });
     var records = [];
+    var seqById = new Map(items.map(function (item, index) { return [item.id, index]; }));
+    var entryDates = new Map();
+    (MP.state.stockHistory || []).forEach(function (entry) {
+      if (entry.action !== 'create' && entry.action !== 'restock') return;
+      if (!entry.date || (entryDates.has(entry.itemId) && entryDates.get(entry.itemId) <= entry.date)) return;
+      entryDates.set(entry.itemId, entry.date);
+    });
     batches.forEach(function (group) {
       group.forEach(function (item, index) {
         var flavors = item.flavors && item.flavors.length ? item.flavors : [null];
@@ -309,7 +345,9 @@
             spec: Utils.formatItemSpec(item), unit: item.unit || '件',
             inStockQty: flavor ? Number(flavor.quantity) || 0 : Number(item.quantity) || 0,
             eatenQty: Number(item.quantity) > 0 ? Number(item.eatenCount) || 0 : Number(item.consumedCount) || Number(item.lastQuantity) || 0,
-            batchLabel: group.length > 1 ? '批次 ' + (index + 1) : ''
+            batchLabel: group.length > 1 ? '批次 ' + (index + 1) : '',
+            entryDate: entryDates.get(item.sourceBatchId || item.id) || '',
+            seq: seqById.get(item.id)
           });
         });
       });
@@ -910,16 +948,17 @@
       tierListEl.innerHTML = '<div class="pal-record-empty">' + emptyIcon + '<span>' +
         Utils.escapeHtml(emptyMessage) + '</span></div>';
     } else {
+      var tierGroups = Stats.groupRatingRecords(tierMatched, foodTiers);
       var tPageSize = Number(st.tierPageSize) || 20;
-      var tTotalPages = Math.max(1, Math.ceil(tierMatched.length / tPageSize));
+      var tTotalPages = Math.max(1, Math.ceil(tierGroups.length / tPageSize));
       if (st.tierPage > tTotalPages) st.tierPage = tTotalPages;
       if (st.tierPage < 1) st.tierPage = 1;
-      var pagedTierItems = tierMatched.slice((st.tierPage - 1) * tPageSize, st.tierPage * tPageSize);
+      var pagedTierGroups = tierGroups.slice((st.tierPage - 1) * tPageSize, st.tierPage * tPageSize);
 
-      if (tierMatched.length > tPageSize) {
+      if (tierGroups.length > tPageSize) {
         tierPagerEl.classList.remove('hidden-view');
         document.getElementById('tierPageInfoText').textContent =
-          '第 ' + Utils.formatNumber(st.tierPage) + ' / ' + Utils.formatQuantity(tTotalPages, '页') + ' (共 ' + Utils.formatQuantity(tierMatched.length, '条') + ')';
+          '第 ' + Utils.formatNumber(st.tierPage) + ' / ' + Utils.formatQuantity(tTotalPages, '页') + ' (共 ' + Utils.formatQuantity(tierGroups.length, '个商品') + ')';
         var tpPrev = document.getElementById('prevTierPageBtn');
         var tpNext = document.getElementById('nextTierPageBtn');
         tpPrev.disabled = (st.tierPage <= 1);
@@ -930,24 +969,60 @@
         tierPagerEl.classList.add('hidden-view');
       }
 
-      tierListEl.innerHTML = pagedTierItems.map(function (prod) {
-        var palBadge = prod.badge;
-        var stockText = prod.inStockQty > 0
-          ? '<span class="pal-record-stock">' + MP.UI.catFace('stock', MP.UI.stockMood(prod.inStockQty, prod.unit)) + '在库 ' + Utils.escapeHtml(Utils.formatQuantity(prod.inStockQty, prod.unit)) + '</span>'
-          : '<span class="pal-record-stock is-empty">' + MP.UI.catFace('stock', 'sad') + (prod.rep.discardedCount ? '已核销/断货' : '暂无库存') + '</span>';
+      var emojiOf = function (badge) { return Utils.escapeHtml(badge.emoji || MP.getPalatabilityEmoji(badge.key)); };
+      var warnDays = Number(st.settings.warnDays) || 60;
+      // 生产 / 到期日期行：临期 / 过期判断复用 Domain.evaluateItem（库存页同一个函数）；已无库存的批次不提示
+      var batchDatesHtml = function (record) {
+        var prodDate = Utils.normalizeDateStr(record.rep.prodDate);
+        var expDate = Utils.normalizeDateStr(record.rep.expDate);
+        if (!prodDate && !expDate) return '';
+        var tone = '', suffix = '';
+        if (expDate && record.inStockQty > 0) {
+          var evaluated = Domain.evaluateItem(record.rep);
+          if (evaluated.expDays !== null && evaluated.expDays < 0) { tone = ' is-expired'; suffix = ' 已过期'; }
+          else if (evaluated.status === 'expiring' && evaluated.expDays !== null && evaluated.expDays <= warnDays) tone = ' is-soon';
+        }
+        return '<span class="pal-batch-dates">' + (prodDate ? '生产 ' + Utils.escapeHtml(prodDate) : '') +
+          (prodDate && expDate ? ' · ' : '') +
+          (expDate ? '<span class="pal-batch-exp' + tone + '">到期 ' + Utils.escapeHtml(expDate) + suffix + '</span>' : '') + '</span>';
+      };
+      var stockOf = function (qty, unit, record) {
+        return qty > 0
+          ? '<span class="pal-record-stock">' + MP.UI.catFace('stock', MP.UI.stockMood(qty, unit)) + '在库 ' + Utils.escapeHtml(Utils.formatQuantity(qty, unit)) + '</span>'
+          : '<span class="pal-record-stock is-empty">' + MP.UI.catFace('stock', 'sad') + (record.rep.discardedCount ? '已核销/断货' : '暂无库存') + '</span>';
+      };
+      tierListEl.innerHTML = pagedTierGroups.map(function (group) {
+        var prod = group.latest;
+        var multi = group.batches.length > 1;
         var title = prod.name + (prod.flavor ? ' · ' + prod.flavor.name : '');
-        return '<div class="pal-record-row">' +
+        var expanded = Boolean(multi && st.palExpandedGroups && st.palExpandedGroups.has(group.key));
+        var tag = multi
+          ? '<span class="pal-record-batchtag"><button type="button" class="pill pill--m pal-batch-toggle ' + (group.changed ? 'pill--accent' : 'pill--neutral') +
+            '" data-pal-toggle="' + Utils.escapeHtml(group.key) + '" aria-expanded="' + expanded + '">' + group.batches.length + ' 批次' +
+            '<svg class="ui-icon" width="12" height="12" aria-hidden="true"><use href="#ui-chevron-down"></use></svg></button></span>'
+          : (prod.batchLabel ? '<span>' + Utils.escapeHtml(prod.batchLabel) + '</span>' : '');
+        var detail = multi ? '<ul class="pal-batch-list"' + (expanded ? '' : ' hidden') + '>' + group.batches.map(function (record) {
+          return '<li class="pal-batch-row">' +
+            '<span class="pal-batch-dot' + (record.inStockQty > 0 ? ' is-stock' : '') + '" aria-hidden="true"></span>' +
+            '<span class="palatability-emoji pal-batch-emoji" role="img" aria-label="' + Utils.escapeHtml(record.badge.label) + '">' + emojiOf(record.badge) + '</span>' +
+            (record.trend ? '<span class="pal-batch-trend" aria-label="' + (record.trend === 'down' ? '评价变差' : '评价变好') + '">' + (record.trend === 'down' ? '↓' : '↑') + '</span>' : '') +
+            '<span class="pal-batch-main"><span class="pal-batch-name">批次 ' + record.batchNo + '</span>' + batchDatesHtml(record) + '</span>' +
+            '<span class="pal-batch-stock">' + stockOf(record.inStockQty, record.unit, record) + '</span></li>';
+        }).join('') + '</ul>' : '';
+        return '<div class="pal-record-group">' +
+          '<div class="pal-record-row">' +
             '<span class="pal-record-thumb"><img class="pal-record-cover" ' +
               Utils.photoAttributes(MP.getItemCoverSrc(prod.rep), prod.rep) + ' alt="">' +
-              '<span class="palatability-label" role="img" aria-label="' + Utils.escapeHtml(palBadge.label) + '" title="' + Utils.escapeHtml(palBadge.label) + '">' +
-              Utils.escapeHtml(palBadge.emoji || MP.getPalatabilityEmoji(palBadge.key)) + '</span></span>' +
+              (group.changed ? '<span class="palatability-label palatability-label--prev" aria-hidden="true">' + emojiOf(group.previous.badge) + '</span>' : '') +
+              '<span class="palatability-label" role="img" aria-label="' + Utils.escapeHtml(prod.badge.label) + '" title="' + Utils.escapeHtml(prod.badge.label) + '">' +
+              emojiOf(prod.badge) + '</span></span>' +
             '<div class="pal-record-main">' +
               '<div class="pal-record-title" title="' + Utils.escapeHtml(title + (prod.spec ? ' (' + prod.spec + ')' : '')) + '">' + Utils.escapeHtml(title) + '</div>' +
-              '<div class="pal-record-meta"><span>' + Utils.escapeHtml(prod.brand) + '</span>' + stockText +
-                (prod.batchLabel ? '<span>' + Utils.escapeHtml(prod.batchLabel) + '</span>' : '') + '</div>' +
+              '<div class="pal-record-meta' + (multi ? ' pal-record-meta--multi' : '') + '"><span>' + Utils.escapeHtml(prod.brand) + '</span>' +
+                stockOf(group.inStockQty, prod.unit, prod) + tag + '</div>' +
             '</div>' +
-            '<button type="button" class="pal-record-restock' + (prod.inStockQty > 0 ? '' : ' is-primary') + '" data-tier-restock="' + Utils.escapeHtml(prod.rep.id) + '">+ 复购</button>' +
-          '</div>';
+            '<button type="button" class="pal-record-restock' + (group.inStockQty > 0 ? '' : ' is-primary') + '" data-tier-restock="' + Utils.escapeHtml(prod.rep.id) + '"' + (multi ? ' data-tier-multi="1"' : '') + '>+ 复购</button>' +
+          '</div>' + detail + '</div>';
       }).join('');
     }
 
@@ -1015,7 +1090,7 @@
               (brand ? '<span class="pref-brand">' + Utils.escapeHtml(brand) + '</span>' : '') +
               '<strong class="pref-product">' + Utils.escapeHtml(food.name) + '</strong>' +
               (food.spec ? '<span class="pref-spec">' + Utils.escapeHtml(food.spec) + '</span>' : '') +
-              '</span><span class="pref-count"><b>' + Utils.formatNumber(food.count) + '</b><small>' + Utils.escapeHtml(countUnit) + '</small></span></div>';
+              '</span><span class="pref-count count-figure"><b>' + Utils.formatNumber(food.count) + '</b><small>' + Utils.escapeHtml(countUnit) + '</small></span></div>';
           }
           var amount = feedingAmounts[key];
           var categoryAverage = ['dry', 'can', 'freeze'].includes(key);
@@ -1096,10 +1171,8 @@
         summary + '</span><span class="feeding-care-preview-rest"></span></span><span class="feeding-care-extra"></span>' +
         '</span>' + (count ? '<span class="feeding-care-measure" aria-hidden="true"><span class="feeding-care-measure-text"></span>' + measurements + '</span>' : '') +
         (count ? '<span class="feeding-care-items" role="list">' + rows + '</span>' : '') +
-        '</span><span class="feeding-care-meta"><span class="feeding-care-count">' + Utils.formatQuantity(count, '次') + '</span>' +
-        '<span class="feeding-care-face" aria-hidden="true">' + MP.UI.catFace('stock', count ? 'happy' : 'sad') + '</span>' +
-        '<span class="' + (count ? 'feeding-care-arrow' : 'feeding-care-arrow-space') + '" aria-hidden="true"></span></span>';
-      var className = 'feeding-care-row feeding-care-' + kind;
+        '</span><span class="feeding-care-meta"><span class="feeding-care-count count-figure' + (count ? '' : ' is-empty') + '"><b>' + Utils.formatNumber(count) + '</b><small>次</small></span></span>';
+      var className = 'feeding-care-row feeding-care-' + kind + (count ? '' : ' is-empty');
       if (!count) return '<div class="' + className + '"><div class="feeding-care-heading">' + heading + '</div></div>';
       return '<details class="' + className + '" data-care-entries><summary class="feeding-care-heading">' + heading +
         '</summary></details>';

@@ -1316,6 +1316,8 @@
     UI.bindSheetSwipeClose(document.querySelector('.feed-form-sheet'), UI.requestCloseFeedModal);
     UI.bindScrollDivider(document.querySelector('#feedForm .feed-form-fields'), document.querySelector('.feed-form-header'));
     UI.bindFormKeyboard();
+    UI.bindScrollFades();
+    UI.bindHScrolls();
     UI.initPageRoutes();
     UI.mountFormFloatBack({
       button: document.getElementById('itemFloatBack'), tag: document.querySelector('#itemModalBackdrop .form-hang-tag'), root: document.querySelector('#itemModalBackdrop .stock-form-sheet'),
@@ -2354,10 +2356,20 @@
     });
 
     document.getElementById('palTierCardsList').addEventListener('click', function (ev) {
+      var toggle = ev.target.closest('[data-pal-toggle]');
+      if (toggle) {
+        var open = toggle.getAttribute('aria-expanded') !== 'true';
+        var key = toggle.getAttribute('data-pal-toggle');
+        st.palExpandedGroups = st.palExpandedGroups || new Set();
+        if (open) st.palExpandedGroups.add(key); else st.palExpandedGroups.delete(key);
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.closest('.pal-record-group').querySelector('.pal-batch-list').hidden = !open;
+        return;
+      }
       var btn = ev.target.closest('[data-tier-restock]');
       if (!btn) return;
       var target = st.items.find(function (x) { return x.id === btn.getAttribute('data-tier-restock'); });
-      if (target) UI.openRestockModal(target);
+      if (target) UI.openRestockModal(target, { blankDates: btn.hasAttribute('data-tier-multi') });
     });
 
     function handlePriorityFeed(ev) {
@@ -2488,12 +2500,6 @@
     });
     document.getElementById('fieldLocation').addEventListener('input', UI.syncLocationSuggestion);
     document.getElementById('fieldBatch').addEventListener('input', UI.renderQuickChannelChips);
-    Array.from(document.querySelectorAll('.quick-pick-row')).forEach(function (row) {
-      var sync = function () { UI.syncQuickPickFade(row); };
-      row.addEventListener('scroll', sync);
-      if (global.ResizeObserver) new global.ResizeObserver(sync).observe(row);
-      if (global.MutationObserver) new global.MutationObserver(sync).observe(row, { childList: true, subtree: true });
-    });
     document.getElementById('quickBatchChips').addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-pick-channel]');
       if (!btn) return;

@@ -421,8 +421,8 @@
 }
 
 /* ---------- 已核销 filter (画布「已核销 + 示例横幅 + 筛选结果」, 汇总放法 C, 底部只显示在库) ---------- */
-/* category row: collapsed under 已核销 renders nothing (no zero-height masked layer, which iOS paints black) */
-#viewPantry #categoryBar.is-collapsed { display: none; -webkit-mask-image: none; mask-image: none; }
+/* category row: collapsed under 已核销 renders nothing */
+#viewPantry #categoryBar.is-collapsed { display: none; }
 
 /* filter result: its own dashed strip under the search card */
 #viewPantry .pantry-filter-result {

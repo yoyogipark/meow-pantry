@@ -1762,16 +1762,12 @@
 
   // ==================== ITEM ADD / EDIT / RESTOCK MODAL ====================
   /* QuickPickRow：品牌、常用规格、常用保质期、存放位置、购入渠道共用的单行横滑快捷选项；一进页面就显示 */
-  UI.syncQuickPickFade = function (box) {
-    box.parentElement.classList.toggle('has-more', box.scrollWidth - box.clientWidth - box.scrollLeft > 1);
-  };
   UI.renderQuickPickRow = function (box, values, current, attr) {
     var list = values.slice(0, 12);
     box.innerHTML = list.map(function (value) {
       return '<button type="button" class="quick-pick-chip" ' + attr + '="' + Utils.escapeHtml(value) + '" aria-pressed="' + String(value === current) + '">' + Utils.escapeHtml(value) + '</button>';
     }).join('');
     box.parentElement.classList.toggle('hidden-view', !list.length);
-    UI.syncQuickPickFade(box);
   };
   UI.renderQuickLocationChips = function () {
     var current = document.getElementById('fieldLocation').value.trim();
@@ -1787,9 +1783,6 @@
     var current = document.getElementById('fieldBatch').value.trim();
     var channels = Array.from(new Set(MP.state.items.map(function (item) { return (item.batchCode || '').trim(); }))).filter(Boolean);
     UI.renderQuickPickRow(document.getElementById('quickBatchChips'), channels, current, 'data-pick-channel');
-  };
-  UI.syncQuickLocationFade = function () {
-    UI.syncQuickPickFade(document.getElementById('quickLocationChips'));
   };
 
   UI.renderQuickBrandChips = function () {
@@ -1813,9 +1806,6 @@
     UI.renderQuickPickRow(document.getElementById('quickBrandChips'), merged, current, 'data-pick-brand');
   };
 
-  UI.syncQuickBrandFade = function () {
-    UI.syncQuickPickFade(document.getElementById('quickBrandChips'));
-  };
 
   UI.scrollModalCategoryIntoView = function () {
     var strip = document.getElementById('modalCatSelector');
@@ -2997,19 +2987,20 @@
     var priceInput = document.getElementById('fieldPrice');
     var basis = UI.itemPriceQuantity(pack, qty.value);
     var total = price * basis;
-    priceInput.value = price ? String(item.currency === 'JPY' ? Math.round(total) : Utils.round2(total)) : '';
+    priceInput.value = price ? String(Number(total.toFixed((MP.CURRENCIES[item.currency] || MP.CURRENCIES.CNY).decimals))) : '';
     priceInput.dataset.initialTotal = priceInput.value;
     priceInput.dataset.initialBasis = basis;
     UI.syncPurchasePackaging();
   }
 
   UI.syncModalCurrencyUI = function (curCode) {
-    var cur = curCode === 'JPY' ? 'JPY' : 'CNY';
+    var cur = MP.CURRENCIES[curCode] ? curCode : 'CNY';
+    var cfg = MP.CURRENCIES[cur];
     MP.state.formCurrency = cur;
     document.getElementById('priceCurrencyUnit').value = cur;
     var priceInput = document.getElementById('fieldPrice');
-    priceInput.step = cur === 'JPY' ? '1' : '0.01';
-    priceInput.placeholder = cur === 'JPY' ? '380' : '0.00';
+    priceInput.step = cfg.step;
+    priceInput.placeholder = cfg.placeholder;
     UI.syncModalUnitPriceHint();
   };
 
@@ -3406,7 +3397,7 @@
     setPurchasePackagingForm();
     UI.syncItemUsageConfig();
     UI.autoComputeExpDate();
-    UI.syncModalCurrencyUI('CNY');
+    UI.syncModalCurrencyUI(MP.state.settings.defaultCurrency);
     UI.syncModalPalatabilityUI('');
     UI.syncOpenedFieldsVisibility();
     UI.renderQuickBrandChips();
@@ -3416,9 +3407,7 @@
     UI.enterPage('item', function (ctl) { UI.requestCloseItemModal(ctl.stay); });
     UI.scrollModalCategoryIntoView();
     UI.syncStockRequiredProgress();
-    UI.syncQuickBrandFade();
     document.querySelector('#itemForm .stock-form-body').scrollTop = 0;
-    UI.syncQuickLocationFade();
   };
 
   UI.openEditModal = function (id, focusId) {
@@ -3488,12 +3477,11 @@
     UI.showModal('itemModalBackdrop', focusId || 'closeItemModalBtn');
     UI.scrollModalCategoryIntoView();
     UI.syncStockRequiredProgress();
-    UI.syncQuickBrandFade();
     if (legacySupplySpecUnit) UI.showToast('旧规格单位不再适用，请选择容量单位');
-    UI.syncQuickLocationFade();
   };
 
-  UI.openRestockModal = function (item) {
+  UI.openRestockModal = function (item, options) {
+    var blankDates = Boolean(options && options.blankDates);
     if (!item) return;
     document.getElementById('fieldUsageUnit').value = item.feedUsageUnit || '';
     document.getElementById('fieldUsagePerItem').value = item.feedUsagePerItem || '';
@@ -3513,14 +3501,15 @@
     var sVal = item.shelfLifeValue ? Number(item.shelfLifeValue) :
       (item.category === 'supplies' ? '' : ((MP.CATEGORIES[item.category] || MP.CATEGORIES.dry).defaultShelfMonths || 18));
     var sUnit = item.shelfLifeUnit || 'months';
-    resetFormProductionDate(item.prodDate);
-    UI.setProductionDatePending(Boolean(item.prodDate));
+    var carriedProdDate = blankDates ? '' : item.prodDate;
+    resetFormProductionDate(carriedProdDate);
+    UI.setProductionDatePending(Boolean(carriedProdDate));
     document.getElementById('fieldShelfValue').value = String(sVal);
     document.getElementById('fieldShelfUnit').value = sUnit;
     document.getElementById('fieldExpDate').value = '';
     document.getElementById('fieldExpDate').dataset.lastValid = '';
     UI.autoComputeExpDate();
-    document.getElementById('dateCalcHint').textContent = item.prodDate ? '请核对新批次的生产日期与到期日期' : '';
+    document.getElementById('dateCalcHint').textContent = carriedProdDate ? '请核对新批次的生产日期与到期日期' : '';
 
     document.getElementById('fieldIsOpened').checked = false;
     document.getElementById('fieldOpenedDate').value = '';
@@ -3559,10 +3548,8 @@
     UI.enterPage('item', function (ctl) { UI.requestCloseItemModal(ctl.stay); });
     UI.scrollModalCategoryIntoView();
     UI.syncStockRequiredProgress();
-    UI.syncQuickBrandFade();
     if (legacyRestockSpecUnit) UI.showToast('旧规格单位不再适用，请选择容量单位');
     document.querySelector('#itemForm .stock-form-body').scrollTop = 0;
-    UI.syncQuickLocationFade();
     UI.showToast('已带入同款资料，请确认新批次日期与数量');
   };
 

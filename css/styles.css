@@ -1725,29 +1725,22 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 .pal-record-title { color: var(--text-main); font-size: var(--fs-emph); font-weight: var(--fw-heavy); overflow-wrap: anywhere; }
 #brandScopeBar { flex-wrap: nowrap; gap: 4px; padding: 0; margin: 0; scroll-snap-type: x proximity; }
 #brandScopeBar > button {
-  display: grid; align-items: center; min-height: 28px; padding: 0;
-  border: 0; background: transparent; font-size: var(--fs-support); scroll-snap-align: start;
+  display: grid; align-items: center; min-height: 32px; padding: 0;
+  border: 0; background: transparent; font-size: var(--fs-body); font-weight: var(--fw-heavy); scroll-snap-align: start;
 }
 #brandScopeBar > button > span {
-  display: flex; align-items: center; justify-content: center; gap: 3px; height: 28px; padding-inline: 8px;
+  display: flex; align-items: center; justify-content: center; gap: var(--space-4); height: 32px; padding-inline: 11px;
   border: var(--border-default-width) solid var(--border-warm);
   border-radius: var(--radius-pill); background: var(--card-bg);
 }
-#brandScopeBar > button.active > span { background: var(--accent-fill); border-color: var(--accent); }
+#brandScopeBar > button.active > span { background: var(--color-primary); border-color: var(--color-primary); color: var(--text-on-accent); }
 #brandScopeBar > button.is-empty { opacity: .5; }
-#brandScopeBar small { color: var(--text-weak); font-size: var(--fs-caption); font-weight: var(--fw-regular); }
+#brandScopeBar small { color: var(--text-weak); font-size: var(--fs-caption); font-weight: var(--fw-bold); }
 #brandScopeBar .active small { color: inherit; opacity: .75; }
 .brand-archive-panel { padding-inline: 13.5px; }
 .brand-scope-wrap { margin-bottom: 12px; }
 .brand-controls-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; color: var(--text-muted); font-size: var(--fs-support); }
-.brand-currency-bar { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--secondary-bg); }
-.brand-currency-bar button { position: relative; height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-support); cursor: pointer; white-space: nowrap; }
-.brand-currency-bar button[aria-pressed="true"] { background: var(--card-bg); color: var(--accent-strong); }
-#brandSortBtn {
-  position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px;
-  border: 0; border-radius: var(--radius-pill); background: var(--bg-cream); color: var(--text-muted);
-  font: inherit; cursor: pointer; white-space: nowrap;
-}
+.brand-currency-bar { min-width: 148px; }
 .brand-currency-note { margin: 6px 0 8px; color: var(--text-weak); font-size: var(--fs-caption); }
 .brand-list {
   border: 0.5px solid var(--border-warm);
@@ -1832,7 +1825,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 .feeding-care-med { --care-bg: var(--care-med-bg); --care-icon: var(--care-med-icon); }
 .feeding-care-nursing { --care-bg: var(--care-nursing-bg); --care-icon: var(--care-nursing-icon); }
 .feeding-care-supp { --care-bg: var(--care-supp-bg); --care-icon: var(--care-supp-icon); }
-.feeding-care-heading { display: flex; align-items: flex-start; gap: 8px; min-height: 44px; padding: 7px 12px; list-style: none; }
+.feeding-care-heading { display: flex; align-items: flex-start; gap: 8px; min-height: 44px; padding: 7px var(--space-10) 7px 12px; list-style: none; }
 summary.feeding-care-heading { cursor: pointer; }
 .feeding-care-icon { flex: none; align-self: flex-start; color: var(--care-icon); }
 .feeding-care-icon .ui-icon { display: block; margin: 2px 0 0; }
@@ -1846,11 +1839,10 @@ summary.feeding-care-heading { cursor: pointer; }
 .feeding-care-preview-rest { flex: none; }
 .feeding-care-extra { flex: none; white-space: pre; }
 .feeding-care-meta { display: flex; flex: none; align-items: center; gap: 8px; height: 38.5px; }
-.feeding-care-count { flex: none; white-space: nowrap; }
-.feeding-care-arrow { flex: none; width: 7px; height: 7px; margin: 0 2px 3px; border-right: 1.5px solid var(--recent-muted); border-bottom: 1.5px solid var(--recent-muted); transform: rotate(45deg); transition: transform 150ms ease; }
-.feeding-care-arrow-space { flex: none; width: 7px; height: 7px; margin: 0 2px 3px; }
-.feeding-care-row.is-static .feeding-care-arrow { visibility: hidden; }
-.feeding-care-row[open] .feeding-care-arrow { transform: rotate(225deg); }
+.feeding-care-count { min-width: 48px; text-align: right; }
+.feeding-care-row.is-empty .feeding-care-summary-line { color: var(--text-weak); }
+/* 可展开的护理行：整行可点，副标题末尾的 › 提示 */
+details.feeding-care-row .feeding-care-summary-line::after { content: "›"; flex: none; margin-inline-start: var(--space-4); font-weight: var(--fw-heavy); }
 .feeding-care-measure { position: absolute; width: max-content; height: 1px; overflow: hidden; visibility: hidden; white-space: pre; }
 .feeding-care-measure [data-care-count] { display: none; }
 .feeding-care-items { display: none; gap: 6px; margin-top: 2px; overflow-wrap: anywhere; }
@@ -1864,7 +1856,6 @@ summary.feeding-care-heading { cursor: pointer; }
     --care-supp-bg: #303D29; --care-supp-icon: #B9D99B;
   }
 }
-@media (prefers-reduced-motion: reduce) { .feeding-care-arrow { transition: none; } }
 
 /* Stock entry sheet */
 #itemModalBackdrop .stock-form-sheet {
@@ -2207,8 +2198,11 @@ summary.feeding-care-heading { cursor: pointer; }
 #stockWeightPresets button { padding-inline: 6px; }
 @media (max-width: 374px) {
   #stockWeightPresets {
-    padding-inline-end: 16px;
-    mask-image: linear-gradient(to right, black calc(100% - 16px), transparent);
+    position: relative; padding-inline-end: 16px;
+  }
+  #stockWeightPresets::after {
+    content: ""; position: absolute; inset: 0 0 0 auto; width: 16px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, var(--card-bg));
   }
 }
 
@@ -5044,7 +5038,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #palTierCardsList.pal-record-list { gap: 0; overflow: hidden; border: .5px solid var(--border-warm); border-radius: var(--radius-card); background: var(--card-bg); }
 #palTierCardsList .pal-record-empty { border-radius: 0; }
 .pal-record-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 9px 12px; }
-.pal-record-row + .pal-record-row { border-top: .5px solid var(--border-warm); }
+.pal-record-group + .pal-record-group { border-top: .5px solid var(--border-warm); }
 .pal-record-thumb { position: relative; flex: none; width: 48px; height: 48px; }
 .pal-record-thumb .pal-record-cover { display: block; width: 48px; height: 48px; border: 0; }
 .pal-record-thumb .palatability-label {
@@ -5274,7 +5268,8 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewStats .pal-filter-summary { min-height: 32px; padding: 0 var(--space-6) 0 var(--space-14); border: 1px dashed var(--ghost-border); border-radius: 16px; background: var(--note-surface); font-size: var(--fs-support); }
 #statsSubViewPal #palTierCardsList.pal-record-list { border: 0; border-radius: 0; background: transparent; }
 #viewStats .pal-record-row { padding-inline: 0; }
-#viewStats .pal-record-row + .pal-record-row { border-top: 1px dashed var(--ghost-border); }
+.pal-record-group { padding-block: var(--space-4); }
+#viewStats .pal-record-group + .pal-record-group { border-top: 1px dashed var(--ghost-border); }
 #viewStats .pal-record-thumb, #viewStats .pal-record-thumb .pal-record-cover { width: 46px; height: 46px; }
 #viewStats .pal-record-thumb .pal-record-cover { border-radius: 14px; }
 #viewStats .pal-record-row .pal-record-title { font-size: var(--fs-emph); font-weight: var(--fw-heavy); color: var(--text-title); }
@@ -5286,17 +5281,38 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewStats .pal-record-restock { height: 28px; border-radius: 14px; background: var(--secondary-bg); color: var(--secondary-text); font-size: var(--fs-support); font-weight: var(--fw-heavy); }
 #viewStats .pal-record-restock.is-primary { background: var(--color-primary); color: var(--text-on-accent); }
 
+/* 评价一览：同名商品按批次合并（展开明细、上一批表情、批次标签、趋势箭头） */
+#viewStats .pal-record-thumb .palatability-label--prev { right: 14px; font-size: var(--fs-title); opacity: .55; filter: none; }
+#viewStats .pal-record-meta--multi { flex-wrap: wrap; overflow: visible; white-space: normal; }
+#viewStats .pal-record-meta--multi > .pal-record-stock, #viewStats .pal-record-meta--multi > .pal-record-batchtag { flex-shrink: 0; }
+.pal-record-batchtag { flex: none; display: inline-flex; align-items: center; }
+#viewStats .pal-record-meta > .pal-record-batchtag::before { content: none; }
+.pal-batch-toggle { position: relative; gap: var(--space-2); border: 0; font-family: inherit; cursor: pointer; }
+.pal-batch-toggle::after { content: ""; position: absolute; top: 50%; left: 0; right: 0; height: 44px; transform: translateY(-50%); }
+.pal-batch-toggle .ui-icon { transition: transform .15s; }
+.pal-batch-toggle[aria-expanded="true"] .ui-icon { transform: rotate(180deg); }
+.pal-batch-list { list-style: none; margin: var(--space-4) 0 var(--space-4) 23px; padding: 0; border-left: 2px solid var(--border-warm); }
+.pal-batch-list[hidden] { display: none; }
+.pal-batch-row { position: relative; display: flex; align-items: center; gap: var(--space-6); min-width: 0; min-height: 40px; padding-block: var(--space-4); padding-left: var(--space-12); color: var(--text-muted); font-size: var(--fs-support); }
+.pal-batch-dot { position: absolute; left: -5px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--text-faint); }
+.pal-batch-dot.is-stock { background: var(--color-primary); }
+.pal-batch-emoji { font-size: var(--fs-emph); }
+.pal-batch-trend { margin-inline-start: calc(var(--space-2) * -1); color: var(--color-primary); font-size: var(--fs-support); font-weight: var(--fw-heavy); }
+.pal-batch-name { color: var(--text-title); font-weight: var(--fw-bold); white-space: nowrap; }
+.pal-batch-main { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.pal-batch-dates { color: var(--text-muted); font-size: var(--fs-caption); font-variant-numeric: tabular-nums; }
+.pal-batch-exp.is-soon { color: var(--tone-soon-text); }
+.pal-batch-exp.is-expired { color: var(--tone-expired-text); }
+.pal-batch-stock { margin-inline-start: auto; }
+.pal-batch-stock .pal-record-stock { display: inline-flex; align-items: center; gap: var(--space-4); white-space: nowrap; font-size: var(--fs-caption); }
+.pal-batch-stock .pal-record-stock svg { width: 17px; height: 13px; flex: none; }
+
 /* 品牌与偏好 */
 
 #viewStats .feeding-care-row { border-radius: 15px; }
 #viewStats .feeding-care-icon { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-top: 2px; border-radius: 9px; background: var(--page-card-bg); }
 #viewStats .feeding-care-label { font-weight: var(--fw-heavy); }
-#viewStats .feeding-care-face { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--page-card-bg); }
-#viewStats .feeding-care-face svg { width: 20px; height: 15px; }
 
-#viewStats .brand-currency-bar { padding: 3px; border-radius: 12px; background: var(--secondary-bg); }
-#viewStats .brand-currency-bar button { border-radius: 9px; }
-#viewStats .brand-currency-bar button[aria-pressed="true"] { background: var(--page-card-bg); color: var(--text-title); box-shadow: 0 1px 3px rgba(90, 51, 25, .12); }
 #viewStats .brand-list-summary { grid-template-columns: 36px minmax(0, 1fr) 64px 8px; }
 #viewStats .brand-list-entry + .brand-list-entry { border-top: 1px dashed var(--ghost-border); }
 #viewStats .brand-avatar-wrap { position: relative; display: block; width: 36px; height: 29px; }
@@ -5464,9 +5480,6 @@ html body #viewStats #statsSubViewStock > .feeding-attention.hidden-view + .feed
 #viewStats .pref-brand { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-medium); text-overflow: ellipsis; }
 #viewStats .pref-product { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--text-title); font-size: var(--fs-label); font-weight: var(--fw-bold); text-overflow: ellipsis; }
 #viewStats .pref-spec { flex: none; color: var(--text-tab-idle); font-size: var(--fs-micro); font-weight: var(--fw-medium); }
-#viewStats .pref-count { flex: none; color: var(--text-title); }
-#viewStats .pref-count b { font-size: var(--fs-body); font-weight: var(--fw-heavy); }
-#viewStats .pref-count small { margin-inline-start: 1px; color: var(--text-muted); font-size: var(--fs-micro); }
 
 /* ===== 功效（DESIGN-SYSTEM.md §20.8）：功效储备徽章网格、表单里的功效一行、选择功效弹层 ===== */
 .effect-badge-cell {

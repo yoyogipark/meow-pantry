@@ -59,8 +59,8 @@
   };
 
   MP.CURRENCIES = {
-    CNY: { code: 'CNY', label: '人民币', prefix: 'CN¥', unitWord: '元' },
-    JPY: { code: 'JPY', label: '日元',   prefix: 'JP¥', unitWord: '円' }
+    CNY: { code: 'CNY', label: '人民币', prefix: 'CN¥', unitWord: '元', decimals: 2, step: '0.01', placeholder: '0.00' },
+    JPY: { code: 'JPY', label: '日元',   prefix: 'JP¥', unitWord: '円', decimals: 0, step: '1', placeholder: '0' }
   };
 
   MP.FOOD_SUBTYPES = {

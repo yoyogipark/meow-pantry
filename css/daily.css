@@ -167,7 +167,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 }
 #viewDaily #dailyHome #dailyQuickFeedBox .daily-quick-feed-strip {
   margin-inline: 0; /* the row stays inside the card edges; fade comes from the shared scroll-row rule (controls.css §16) */
-  -webkit-mask-image: none; mask-image: none;
 }
 #viewDaily #dailyHome #dailyQuickFeedBox .daily-quick-feed-strip::after,
 #viewDaily #dailyHome #dailyQuickFeedBox .daily-quick-feed-strip.has-more::after { content: none; display: none; }
