@@ -518,6 +518,35 @@
     return amount + (yen ? '円' : '元') + (perUnit ? '/' + perUnit : '');
   };
 
+  // 金额显示（就医详情 / 编辑共用）：货币符号 + 千分位。JPY「¥7,315」，CNY「CN¥1,234.5」（小数只在有时显示，最多 2 位）。
+  // 0 是有效金额（例如赔付 ¥0），空值和无效值返回空字符串。options.plain 只返回数字部分（输入框里的值）。
+  var currencySymbols = { JPY: '¥', CNY: 'CN¥' };
+  Utils.currencySymbol = function (currency) {
+    return Object.hasOwn(currencySymbols, currency) ? currencySymbols[currency] : (currency ? String(currency) + ' ' : '');
+  };
+  Utils.parseAmount = function (value) {
+    if (value === null || value === undefined) return null;
+    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+    var text = String(value).replace(/[,，\s]/g, '');
+    if (!text || !/^-?\d*\.?\d+$|^-?\d+\.$/.test(text)) return null;
+    var num = Number(text);
+    return Number.isFinite(num) ? num : null;
+  };
+  Utils.formatCurrency = function (value, currency, options) {
+    var num = Utils.parseAmount(value);
+    if (num === null) return '';
+    // 不按币种四舍五入：小数照实显示（最多 2 位），整数不带小数点
+    var text = Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    if (options && options.plain) return (num < 0 ? '-' : '') + text;
+    return (num < 0 ? '-' : '') + Utils.currencySymbol(currency) + text;
+  };
+
+  // 日期 + 星期：「2026-12-04 · 周五」
+  Utils.formatDateWeekday = function (dateStr) {
+    var weekday = Utils.getWeekdayName(dateStr);
+    return weekday ? dateStr + ' · ' + weekday : String(dateStr || '');
+  };
+
   Utils.parsePortionSpec = function (specStr) {
     return /^(\d+(?:\.\d+)?)\s*(g|克|kg|千克|ml|毫升)(?:\s*\/\s*(.+))?$/i.exec(
       String(specStr || '').trim()

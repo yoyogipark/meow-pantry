@@ -3485,7 +3485,7 @@
     if (focusId && document.getElementById(focusId)?.closest('#stockFormMore')) {
       document.getElementById('stockFormMore').open = true;
     }
-    UI.showModal('itemModalBackdrop', focusId || 'fieldBrand');
+    UI.showModal('itemModalBackdrop', focusId || 'closeItemModalBtn');
     UI.scrollModalCategoryIntoView();
     UI.syncStockRequiredProgress();
     UI.syncQuickBrandFade();

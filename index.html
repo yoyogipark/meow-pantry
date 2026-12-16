@@ -7,20 +7,20 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="喵喵粮仓">
   <meta name="color-scheme" content="light dark">
-  <meta name="application-version" content="672">
+  <meta name="application-version" content="702">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EE">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1E1B18">
-  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v672</title>
+  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v702</title>
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
-  <link rel="stylesheet" href="./css/tokens.css?v=672">
-  <link rel="stylesheet" href="./css/styles.css?v=672">
-  <link rel="stylesheet" href="./css/profile.css?v=672">
-  <link rel="stylesheet" href="./css/controls.css?v=672">
-  <link rel="stylesheet" href="./css/pantry.css?v=672">
-  <link rel="stylesheet" href="./css/stock-form.css?v=672">
-  <link rel="stylesheet" href="./css/daily.css?v=672">
+  <link rel="stylesheet" href="./css/tokens.css?v=702">
+  <link rel="stylesheet" href="./css/styles.css?v=702">
+  <link rel="stylesheet" href="./css/profile.css?v=702">
+  <link rel="stylesheet" href="./css/controls.css?v=702">
+  <link rel="stylesheet" href="./css/pantry.css?v=702">
+  <link rel="stylesheet" href="./css/stock-form.css?v=702">
+  <link rel="stylesheet" href="./css/daily.css?v=702">
 </head>
 <body>
   <section id="releaseStartupPanel" class="ios-card release-panel release-panel--lg" hidden role="status" aria-live="polite"
@@ -1588,6 +1588,30 @@
     </div>
   </div>
 
+  <!-- ==================== 添加复诊（就医详情）：和「确认开封」同一种底部面板（.date-sheet，css/controls.css 第 30 组） ==================== -->
+  <div id="followUpSheetBackdrop" class="modal-backdrop date-sheet hidden-view" role="dialog" aria-modal="true" aria-labelledby="followUpSheetTitle">
+    <div class="modal-sheet confirm-sheet">
+      <div class="delete-log-handle" aria-hidden="true"></div>
+      <div class="confirm-heading">
+        <span class="delete-log-icon" aria-hidden="true"><span class="icon-tile icon-tile--accent"><svg class="ui-icon" width="20" height="20" aria-hidden="true"><use href="#ui-calendar"></use></svg></span></span>
+        <div>
+          <h3 id="followUpSheetTitle" class="confirm-sheet-title">添加复诊</h3>
+          <p id="followUpSheetSubtitle" class="delete-log-subtitle"></p>
+        </div>
+      </div>
+      <div class="open-date-picker">
+        <label class="open-date-field"><svg class="ui-icon" width="18" height="18" aria-hidden="true"><use href="#ui-calendar"></use></svg><span class="open-date-field-label">复诊日期</span><input id="followUpSheetDate" type="date" aria-describedby="followUpSheetError"><svg class="ui-icon open-date-field-chevron" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></label>
+        <div class="open-date-presets" role="group" aria-label="复诊日期快捷选择"><button type="button" class="pill-chip" data-follow-up-offset="3" aria-pressed="false">3天后</button><button type="button" class="pill-chip" data-follow-up-offset="7" aria-pressed="false">1周后</button><button type="button" class="pill-chip" data-follow-up-offset="14" aria-pressed="false">2周后</button></div>
+        <p id="followUpSheetError" class="open-date-error" role="alert"></p>
+      </div>
+      <label class="date-sheet-switch"><span>前一天提醒<small>只在 App 内提醒，不发送系统通知</small></span><input id="followUpSheetRemind" type="checkbox" role="switch"></label>
+      <div class="confirm-actions confirm-actions--row">
+        <button id="followUpSheetCancel" type="button" class="ios-btn ios-btn-ghost ios-btn-cancel">取消</button>
+        <button id="followUpSheetSave" type="button" class="ios-btn ios-btn-primary btn-grow">保存复诊</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== PHOTO LIGHTBOX MODAL ==================== -->
   <div id="photoPreviewBackdrop" class="modal-backdrop hidden-view lightbox-backdrop" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">
     <div class="ios-card lightbox-card">
@@ -1611,25 +1635,31 @@
       </button>
     </div>
     <img id="medicalPhotoImage" class="medical-photo-viewer-image" alt="就医照片大图">
+    <button id="medicalPhotoPrev" class="medical-photo-viewer-nav medical-photo-viewer-nav--prev" type="button" aria-label="上一张" hidden>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+    <button id="medicalPhotoNext" class="medical-photo-viewer-nav medical-photo-viewer-nav--next" type="button" aria-label="下一张" hidden>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
   </div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=672"></script>
-  <script src="./js/constants.js?v=672"></script>
-  <script src="./js/utils.js?v=672"></script>
-  <script src="./js/forecast.js?v=672"></script>
-  <script src="./js/domain.js?v=672"></script>
-  <script src="./js/authority-budget.js?v=672"></script>
-  <script src="./js/storage.js?v=672"></script>
-  <script src="./js/stats.js?v=672"></script>
-  <script src="./js/modal.js?v=672"></script>
-  <script src="./js/ui.js?v=672"></script>
-  <script src="./js/ui-pantry.js?v=672"></script>
-  <script src="./js/ui-daily.js?v=672"></script>
-  <script src="./js/ui-settings.js?v=672"></script>
-  <script src="./js/cat-profile.js?v=672"></script>
-  <script src="./js/medical-record.js?v=672"></script>
-  <script src="./js/ui-profile.js?v=672"></script>
-  <script src="./js/app.js?v=672"></script>
+  <script src="./js/covers.js?v=702"></script>
+  <script src="./js/constants.js?v=702"></script>
+  <script src="./js/utils.js?v=702"></script>
+  <script src="./js/forecast.js?v=702"></script>
+  <script src="./js/domain.js?v=702"></script>
+  <script src="./js/authority-budget.js?v=702"></script>
+  <script src="./js/storage.js?v=702"></script>
+  <script src="./js/stats.js?v=702"></script>
+  <script src="./js/modal.js?v=702"></script>
+  <script src="./js/ui.js?v=702"></script>
+  <script src="./js/ui-pantry.js?v=702"></script>
+  <script src="./js/ui-daily.js?v=702"></script>
+  <script src="./js/ui-settings.js?v=702"></script>
+  <script src="./js/cat-profile.js?v=702"></script>
+  <script src="./js/medical-record.js?v=702"></script>
+  <script src="./js/ui-profile.js?v=702"></script>
+  <script src="./js/app.js?v=702"></script>
 </body>
 </html>

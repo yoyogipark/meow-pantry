@@ -401,7 +401,7 @@
         !validMedicalAttachmentGroups(record.attachmentGroups, record.attachmentIds || []) ||
         (Object.hasOwn(record, 'visitType') && !['疾病就诊', '健康体检', '疫苗接种', '绝育手术', '其他手术', '复诊', '牙科护理', '其他'].includes(record.visitType)) ||
         (Object.hasOwn(record, 'recoveryStatus') && !['治疗中', '观察中', '已康复', '不适用'].includes(record.recoveryStatus)) ||
-        (Object.hasOwn(record, 'insuranceStatus') && !['未申请', '审核中', '已赔付', '部分赔付', '未获赔付', '不适用'].includes(record.insuranceStatus)) ||
+        (Object.hasOwn(record, 'insuranceStatus') && !['', '未申请', '已申请', '审核中', '已到账', '未通过', '已赔付', '部分赔付', '未获赔付', '不适用'].includes(record.insuranceStatus)) ||
         (Object.hasOwn(record, 'currency') && !['JPY', 'CNY'].includes(record.currency)) ||
         (record.reminderDays != null && ![0, 1, 3, 7].includes(record.reminderDays)) ||
         (Object.hasOwn(record, 'reminderCompleted') && typeof record.reminderCompleted !== 'boolean') ||
@@ -410,7 +410,7 @@
           return value != null && (typeof value !== 'number' || !Number.isFinite(value) || value < 0 ||
             (key === 'insurancePercentSnapshot' && value > 100));
         }) ||
-        ['visitDate', 'claimDate', 'followUpDate'].some(function (key) {
+        ['visitDate', 'claimDate', 'paidDate', 'followUpDate'].some(function (key) {
           return record[key] != null && record[key] !== '' && Utils.normalizeDateStr(record[key]) !== record[key];
         });
     })) return '存在无效的就医记录或孤立的猫咪、体重引用。';

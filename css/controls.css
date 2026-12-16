@@ -302,6 +302,7 @@ html body :is(#itemModalBackdrop #flavorSuggestions, #feedForm.feed-care-mode #f
 .pill--warn { background: var(--tone-soon-bg); color: var(--tone-soon-text); }
 .pill--danger { background: var(--tone-expired-bg); color: var(--tone-expired-text); }
 .pill--neutral { background: var(--secondary-bg); color: var(--text-muted); }
+.pill--accent { background: var(--color-primary-soft); color: var(--text-link); }   /* 进行中（就医理赔：已申请 / 审核中、就诊类型） */
 
 .stepper { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-pill); background: var(--secondary-bg); }
 .stepper-btn {
@@ -520,7 +521,7 @@ html body :is(#itemModalBackdrop #flavorSuggestions, #feedForm.feed-care-mode #f
 /* 「放弃这次修改？」：主按钮「继续编辑」，描边危险按钮「放弃修改」 */
 #confirmModalBackdrop.confirm-unsaved #confirmCancelBtn { border: 1.5px solid var(--danger-border); background: var(--page-card-bg); color: var(--danger); }
 #confirmModalBackdrop.confirm-unsaved #confirmCancelBtn:active { background: var(--danger-soft); }
-.form-page-bar { display: flex; align-items: center; }
+.form-page-bar { display: flex; align-items: center; box-sizing: border-box; height: var(--page-bar-h); }
 
 /* ---------- 27 · 滚动与固定（DESIGN-SYSTEM.md §22）：页面底栏、顶部细栏、键盘、弹窗滚动分隔线 ---------- */
 /* 悬浮返回按钮：吊牌卡完全离开视口后淡入（40 圆形、白底、1px 描边、阴影，点按区 44），不显示标题 */
@@ -560,13 +561,20 @@ html body :is(#itemModalBackdrop, #viewProfile) .form-hang-tag.form-hang-tag.for
 
 /* ---------- 29 · 列表子页头部（历史记录 / 就医历史 / 体重历史；DESIGN-SYSTEM.md §23） ---------- */
 /* 与整页表单同一结构：上方「‹ 返回…」胶囊，下方吊牌卡（标题 + 一行概要 + 右侧小猫，细绳在右上，圆角 20 6 20 20） */
-.subpage-header { display: grid; gap: var(--space-14); margin: var(--space-4) 0 var(--space-14); }
+.subpage-header { display: grid; gap: var(--subpage-gap); margin: 0 0 var(--space-14); }
 html body :is(#viewProfile, #viewDaily) .subpage-header .form-page-bar { padding: 0; }
 html body :is(#viewProfile, #viewDaily) .subpage-header .subpage-tag.hang-tag.hang-tag.hang-tag {
   display: flex; align-items: center; gap: var(--space-8); margin: 0; border-radius: 20px 6px 20px 20px;
 }
-html body :is(#viewProfile, #viewDaily) .subpage-header .subpage-tag.hang-tag.hang-tag.hang-tag::before { left: auto; right: 33px; }
-html body :is(#viewProfile, #viewDaily) .subpage-header .subpage-tag.hang-tag.hang-tag.hang-tag::after { left: auto; right: 29.5px; }
+/* 子页面页头（共通）：设置齿轮只在一级页面；子页面最上面一行是「‹ 返回」（高度 = 一级页齿轮行 --page-bar-h），标题卡紧跟其后（--subpage-gap）。
+   参数：showSettings = false 即页面根节点是 .profile-subpage / #dailyHistory / 整页表单；一级页面不带这些节点，齿轮照常显示。 */
+body:has(#viewProfile:not(.hidden-view) .profile-subpage:not(.we-page)) .app-header,
+body:has(#viewDaily:not(.hidden-view) #dailyHistory:not(.hidden-view)) .app-header { display: none; }
+/* 吊绳：子页在标题卡右侧（避开左边的返回按钮），从页面最顶部一直连到标题卡；一级页的吊绳在左侧，规则不变 */
+html body :is(#viewProfile, #viewDaily, #itemModalBackdrop) :is(.form-hang-tag, .subpage-tag).hang-tag.hang-tag.hang-tag::before {
+  left: auto; right: 33px; top: calc(-1px - var(--page-bar-h) - var(--subpage-gap)); height: calc(var(--page-bar-h) + var(--subpage-gap) + 1px);
+}
+html body :is(#viewProfile, #viewDaily, #itemModalBackdrop) :is(.form-hang-tag, .subpage-tag).hang-tag.hang-tag.hang-tag::after { left: auto; right: 29.5px; }
 html body #viewProfile .subpage-header .subpage-tag.hang-tag.hang-tag.hang-tag { --tag-stripe: var(--tag-stripe-profile); }
 .subpage-header .subpage-tag .page-hero-copy { flex: 1; min-width: 0; margin: 0; text-align: left; }
 html body .subpage-header .subpage-tag .page-hero-copy .page-title { font-size: var(--fs-page); font-weight: var(--fw-heavy); line-height: 1.25; }
@@ -601,14 +609,23 @@ html body .subpage-header .subpage-tag .page-hero-copy .page-title { font-size: 
 .open-date-message strong, .confirm-open-date #confirmMessage strong { color: var(--text-title); font-weight: var(--fw-bold); }
 .open-date-error { margin: 0; color: var(--status-danger-text); font-size: var(--fs-support); }
 .open-date-error:empty { display: none; }
+/* 面板里的开关行：和日期行同一种框（高 46、圆角 14、--field-bg），开关本身沿用记喂食「扣减库存」开关 */
+.date-sheet-switch {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); box-sizing: border-box; min-height: 46px;
+  margin: 0 0 var(--space-16); padding: var(--space-6) var(--space-12) var(--space-6) var(--space-14);
+  border: 1px solid var(--field-border); border-radius: 14px; background: var(--field-bg); cursor: pointer;
+}
+.date-sheet-switch > span { display: grid; gap: var(--space-2); min-width: 0; color: var(--text-title); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
+.date-sheet-switch small { color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); }
 .open-date-warning { margin: 0; padding: var(--space-8) var(--space-10); border-radius: 10px; background: var(--warn-soft); color: var(--status-warning-text); font-size: var(--fs-support); }
-/* 确认开封弹窗：拖动条 + 圆角方块图标（ICON_OPEN，淡橙底）+ 标题 / 商品名，和备份、丢弃确认弹窗同一结构 */
-#confirmModalBackdrop.confirm-open-date .modal-sheet { padding-top: var(--space-10); }
-#confirmModalBackdrop.confirm-open-date .delete-log-handle { display: block; width: 36px; height: 4px; margin: 0 auto var(--space-16); border-radius: 2px; background: var(--ghost-border); }
-#confirmModalBackdrop.confirm-open-date .confirm-heading { display: flex; align-items: center; gap: var(--space-12); margin-bottom: var(--space-12); }
-#confirmModalBackdrop.confirm-open-date .delete-log-icon { display: flex; flex: none; } /* 内容是共通 .icon-tile--accent（第 31 组），与卡片菜单「记开封」同一块 */
-#confirmModalBackdrop.confirm-open-date #confirmTitle { margin: 0; color: var(--text-title); }
-#confirmModalBackdrop.confirm-open-date .delete-log-subtitle { display: block; margin: var(--space-2) 0 0; color: var(--text-muted); font-size: var(--fs-support); overflow-wrap: anywhere; }
+/* 确认开封弹窗：拖动条 + 圆角方块图标（ICON_OPEN，淡橙底）+ 标题 / 商品名，和备份、丢弃确认弹窗同一结构。
+   同一套外观也给其他「选日期」底部面板用：容器加 .date-sheet（就医详情「添加复诊」） */
+:is(#confirmModalBackdrop.confirm-open-date, .date-sheet) .modal-sheet { padding-top: var(--space-10); }
+:is(#confirmModalBackdrop.confirm-open-date, .date-sheet) .delete-log-handle { display: block; width: 36px; height: 4px; margin: 0 auto var(--space-16); border-radius: 2px; background: var(--ghost-border); }
+:is(#confirmModalBackdrop.confirm-open-date, .date-sheet) .confirm-heading { display: flex; align-items: center; gap: var(--space-12); margin-bottom: var(--space-12); }
+:is(#confirmModalBackdrop.confirm-open-date, .date-sheet) .delete-log-icon { display: flex; flex: none; } /* 内容是共通 .icon-tile--accent（第 31 组），与卡片菜单「记开封」同一块 */
+:is(#confirmModalBackdrop.confirm-open-date #confirmTitle, .date-sheet .confirm-sheet-title) { margin: 0; color: var(--text-title); }
+:is(#confirmModalBackdrop.confirm-open-date, .date-sheet) .delete-log-subtitle { display: block; margin: var(--space-2) 0 0; color: var(--text-muted); font-size: var(--fs-support); overflow-wrap: anywhere; }
 #confirmModalBackdrop.confirm-open-date #confirmMessage { margin-bottom: var(--space-14); line-height: 1.6; }
 
 /* ---------- 31 · 圆角方块图标 Icon tile（DESIGN-SYSTEM.md §5.2；与「基本资料」卡片标题图标同尺寸同圆角） ---------- */
@@ -720,3 +737,9 @@ html body .subpage-header .subpage-tag .page-hero-copy .page-title { font-size: 
 .merge-compare-option { display: block; margin: 6px 0; padding: 8px; border: 1px solid var(--border-color); }
 .merge-compare-json { margin: 6px 0; font-size: var(--fs-support); white-space: pre-wrap; overflow-wrap: anywhere; }
 .merge-compare-json.merge-compare-json--flush { margin: 1em 0; }
+
+/* 吊牌卡右侧的圆形「浅底」操作按钮（就医详情页的编辑铅笔）：尺寸和位置同 .page-hero-action（＋），浅底 + 主题橙图标，不用实心橙 */
+:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-action.page-hero-action--soft {
+  background: var(--color-primary-soft); color: var(--color-primary-text); box-shadow: none;
+}
+:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-action.page-hero-action--soft:active { background: var(--ghost-pressed); }

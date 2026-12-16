@@ -63,7 +63,8 @@
           feedModalBackdrop: UI.requestCloseFeedModal,
           historyModalBackdrop: UI.closeStockHistoryModal,
           photoPreviewBackdrop: UI.closeLightbox,
-          medicalPhotoBackdrop: MP.CatProfileUI && MP.CatProfileUI.closeMedicalPhoto
+          medicalPhotoBackdrop: MP.CatProfileUI && MP.CatProfileUI.closeMedicalPhoto,
+          followUpSheetBackdrop: MP.CatProfileUI && MP.CatProfileUI.closeFollowUpSheet
         };
         if (closers[modal.id]) closers[modal.id]();
         return;
@@ -108,12 +109,25 @@
       button.tabIndex = visible ? 0 : -1;
       button.setAttribute('aria-hidden', String(!visible));
     }
+    var tagGone = false, anchorVisible = false;
+    function update() { show(tagGone && !anchorVisible); }
     var observer = new global.IntersectionObserver(function (entries) {
       var entry = entries[entries.length - 1];
       var top = entry.rootBounds ? entry.rootBounds.top : 0;
-      show(!entry.isIntersecting && entry.boundingClientRect.bottom <= top + 1);
+      tagGone = !entry.isIntersecting && entry.boundingClientRect.bottom <= top + 1;
+      update();
     }, { root: opts.root || null, threshold: 0 });
     observer.observe(tag);
+    /* 页内「‹ 返回」还看得见时，悬浮返回不显示：避免两个 ‹ 叠在左上角 */
+    if (opts.anchor) {
+      var anchorObserver = new global.IntersectionObserver(function (entries) {
+        anchorVisible = entries[entries.length - 1].isIntersecting;
+        update();
+      }, { root: opts.root || null, threshold: 0 });
+      anchorObserver.observe(opts.anchor);
+      var disconnectTag = observer.disconnect.bind(observer);
+      observer.disconnect = function () { disconnectTag(); anchorObserver.disconnect(); };
+    }
     button.addEventListener('click', function () { if (opts.onBack) opts.onBack(); });
     return observer;
   };

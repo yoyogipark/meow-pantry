@@ -51,9 +51,8 @@
 .medical-details dd { white-space: pre-wrap; }
 body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) { background: var(--palette-f6f2ec); }
 body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .app-shell {
-  padding: env(safe-area-inset-top, 0px) 12px calc(68px + env(safe-area-inset-bottom, 8px));
+  padding: var(--page-top-pad) 12px calc(68px + env(safe-area-inset-bottom, 8px));
 }
-body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .app-header { height: 46px; min-height: 46px; }
 body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bottom-nav-inner { height: 56px; }
 .medical-editor {
   --medical-card: #FFFDFA; --medical-field: #FFF; --medical-border: #E8E1D6;
@@ -1153,9 +1152,8 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 /* Shared compact editor components, scoped to the profile and medical forms. */
 body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) { background: var(--bg-cream); }
 body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell {
-  padding: env(safe-area-inset-top, 0px) 12px 0;
+  padding: var(--page-top-pad) 12px 0;
 }
-body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-header { height: 46px; min-height: 46px; }
 body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .bottom-nav-inner { height: 56px; }
 .compact-editor {
   --compact-background: var(--bg-cream); --compact-card: var(--card-bg); --compact-border: var(--border-warm);
@@ -1468,45 +1466,20 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   display: flex; align-items: center; justify-content: center; width: 104px; height: 104px; padding: 0; overflow: hidden;
   border: 0; border-radius: 14px; background: var(--md-field-bg); color: var(--md-muted); cursor: zoom-in;
 }
-.medical-photo-thumb img, .medical-attachment-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.medical-photo-thumb:focus-visible, .medical-attachment-frame a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.medical-photo-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.medical-photo-thumb:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .medical-photo-tile.is-loading .medical-photo-thumb, .medical-photo-tile.is-error .medical-photo-thumb { cursor: default; }
 .medical-photo-name {
   min-width: 0; overflow: hidden; color: var(--md-muted); font-size: var(--fs-support); line-height: 1.4; text-overflow: ellipsis; white-space: nowrap;
 }
-.medical-photo-tile.is-error .medical-photo-name, .medical-attachment-tile.is-error .medical-attachment-frame { color: var(--md-danger-text); }
+.medical-photo-tile.is-error .medical-photo-name { color: var(--md-danger-text); }
 /* Editor photo tiles share the detail grid sizing; the remove control keeps a 44px hit area around a 24px circle. */
 .medical-attachment-grid { gap: 12px; }
-.medical-attachment-tile { position: relative; display: grid; gap: 8px; width: 96px; }
-.medical-attachment-frame {
-  display: flex; align-items: center; justify-content: center; width: 96px; height: 96px; overflow: hidden;
-  border-radius: 14px; background: var(--md-field-bg); color: var(--md-muted); font-size: var(--fs-support); text-align: center;
-}
-.medical-attachment-frame a { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: inherit; cursor: zoom-in; }
-.medical-attachment-tile > button {
-  position: absolute; top: -12px; right: -12px; display: grid; width: 44px; height: 44px; place-items: center;
-  padding: 0; border: 0; background: transparent; cursor: pointer;
-}
-.medical-attachment-tile > button > span {
-  display: grid; width: 24px; height: 24px; place-items: center; border: 2px solid var(--card-bg); border-radius: 50%;
-  background: var(--text-main); color: var(--card-bg);
-}
-.medical-attachment-tile > button svg { width: 14px; height: 14px; }
 #medicalForm .medical-attachment-picker {
   width: 96px; height: 96px; flex-basis: 96px; gap: 4px; border: 1.5px dashed var(--md-add-border); border-radius: 14px;
   background: var(--md-add-bg); color: var(--md-accent-text); font-size: var(--fs-body);
 }
 #medicalForm .medical-attachment-picker svg { color: var(--md-accent); }
-.medical-detail-actions {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
-  padding-top: var(--md-pad); border-top: 1px solid var(--md-divider);
-}
-.medical-detail-actions button {
-  height: 44px; margin: 0; border-radius: 12px; font: inherit; font-size: var(--fs-emph); font-weight: var(--fw-bold); cursor: pointer;
-}
-.medical-detail-edit { border: 1.5px solid var(--md-accent); background: var(--card-bg); color: var(--md-accent-text); }
-.medical-detail-delete { border: 0; background: var(--md-danger-bg); color: var(--md-danger-text); }
-.medical-detail-actions button:active { opacity: .8; }
 
 /* Medical history: search, summary card, month groups and the shared paw timeline. */
 .medical-search-row { display: flex; gap: 8px; margin: 0 0 var(--md-gap); }
@@ -3791,7 +3764,7 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 
 /* ===== Fridge-magnet theme home: polaroid with bunting, sticky notes and taped cards ===== */
 #viewProfile[data-profile-theme="fridge"] {
-  --fh-card: #FDF5EA; --fh-dot: #F6DFC4; --fh-border: #EFE2D0; --fh-gcard: #F3F6DF; --fh-gdot: #DDE6B8; --fh-gborder: #DDE6B8;
+  --fh-card: #FDF5EA; --fh-dot: #F6DFC4; --fh-border: #EFE2D0; --fh-gcard: var(--medical-card-bg); --fh-gdot: var(--medical-card-dot); --fh-gborder: var(--medical-card-border);
   --fh-paper: #FFFFFF; --fh-sticky: #FBF0BF; --fh-sticky-ink: #6B5320; --fh-note: #FFF6DA;
   --fh-chip-w-bg: #FFE3D0; --fh-chip-w-ink: #8F4F2A; --fh-chip-m-bg: #FBF0BF; --fh-chip-m-ink: #6E5A1B;
   --fh-text: #5A3319; --fh-muted: #7D5F4C; --fh-green-ink: #5A6A38; --fh-delta-bg: #F8DCE3; --fh-delta-ink: #8A4A5E;
@@ -3799,8 +3772,8 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 }
 @media (prefers-color-scheme: dark) {
   #viewProfile[data-profile-theme="fridge"] {
-    --fh-card: #2E2924; --fh-dot: rgba(255, 255, 255, .05); --fh-border: var(--border-warm); --fh-gcard: #292E24; --fh-gdot: rgba(190, 215, 130, .08);
-    --fh-gborder: #3C4533; --fh-paper: #3A332D; --fh-sticky: #4A3F25; --fh-sticky-ink: #F1E3B0; --fh-note: #4A3F25;
+    --fh-card: #2E2924; --fh-dot: rgba(255, 255, 255, .05); --fh-border: var(--border-warm); --fh-gcard: var(--medical-card-bg); --fh-gdot: var(--medical-card-dot);
+    --fh-gborder: var(--medical-card-border); --fh-paper: #3A332D; --fh-sticky: #4A3F25; --fh-sticky-ink: #F1E3B0; --fh-note: #4A3F25;
     --fh-chip-w-bg: rgba(240, 154, 107, .22); --fh-chip-w-ink: #F5B48E; --fh-chip-m-bg: #4A3F25; --fh-chip-m-ink: #F1E3B0;
     --fh-text: var(--text-main); --fh-muted: var(--text-muted); --fh-green-ink: #B9D08A; --fh-delta-bg: #4A2A35; --fh-delta-ink: #FFB9CB;
     --fh-fold: #4A423A; --fh-pill-y: #4A3F25; --fh-pill-y-ink: #F1E3B0; --fh-pill-b: #26364A; --fh-pill-b-ink: #A9CBEF;
@@ -3811,7 +3784,7 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 }
 #viewProfile[data-profile-theme="fridge"] .fh-tape--yellow { background: repeating-linear-gradient(135deg, var(--palette-f3dc96) 0 7px, var(--palette-fbf0ca) 7px 14px); }
 #viewProfile[data-profile-theme="fridge"] .fh-tape--blue { background: repeating-linear-gradient(135deg, var(--palette-bfd8ec) 0 7px, var(--palette-e3f0fa) 7px 14px); }
-#viewProfile[data-profile-theme="fridge"] .fh-tape--green { background: repeating-linear-gradient(135deg, var(--palette-c0d58f) 0 7px, var(--palette-f0f5dd) 7px 14px); }
+#viewProfile[data-profile-theme="fridge"] .fh-tape--green { background: var(--tape-green); }
 #viewProfile[data-profile-theme="fridge"] .cp-card--fridge > .fh-tape { top: -9px; left: 30px; width: 58px; height: 18px; transform: rotate(-4deg); }
 #viewProfile[data-profile-theme="fridge"] .fh-pin {
   position: absolute; z-index: 3; top: -10px; right: 18px; width: 24px; height: 24px; border-radius: 12px; pointer-events: none;
@@ -3834,7 +3807,7 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   position: absolute; right: 14px; top: -8px; width: 22px; height: 22px; transform: rotate(12deg); pointer-events: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21C4 14 3 9 7 6.5 9.5 5 11.5 6.5 12 8 12.500 6.500 14.500 5 17 6.500 21 9 20 14 12 21Z' fill='%23F4A0B5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-#viewProfile[data-profile-theme="fridge"] .profile-fridge-layout { display: flex; align-items: flex-start; gap: 12px; }
+#viewProfile[data-profile-theme="fridge"] .profile-fridge-layout { --fh-col-gap: 12px; --fh-tilt-shift: 7.1px; display: flex; align-items: flex-start; gap: var(--fh-col-gap); }
 #viewProfile[data-profile-theme="fridge"] .fh-left { position: relative; width: min(186px, 56%); flex: none; }
 #viewProfile[data-profile-theme="fridge"] .profile-fridge-polaroid {
   position: relative; width: auto; padding: 12px 10px 10px; border-radius: 14px; background: var(--fh-paper);
@@ -3850,7 +3823,12 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 0; padding-top: 10px;
   color: var(--fh-text); font-size: var(--fs-heading); font-weight: var(--fw-heavy);
 }
-#viewProfile[data-profile-theme="fridge"] .profile-fridge-gender { color: var(--palette-b34a15); font-size: var(--fs-title); font-weight: var(--fw-heavy); }
+/* ♂ / ♀ 是 SVG 图标（不是文字字符：文字字形重心偏低），固定宽高 0.85em，display: block，由名字行 strong 的 align-items: center 对齐 */
+#viewProfile[data-profile-theme="fridge"] .profile-fridge-gender {
+  display: block; flex: none; width: .85em; height: .85em; margin: 0; padding: 0; color: var(--palette-b34a15);
+  font-size: var(--fs-heading); line-height: 1; vertical-align: baseline;
+}
+#viewProfile[data-profile-theme="fridge"] .profile-fridge-gender svg { display: block; width: 100%; height: 100%; stroke-width: 2.4; }
 #viewProfile[data-profile-theme="fridge"] .cp-magnet {
   position: absolute; z-index: 4; right: -6px; bottom: -26px; left: auto; top: auto; display: flex; width: 56px; height: 56px; padding: 0;
   flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; border: 3px solid var(--fh-card);
@@ -3867,9 +3845,14 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 #viewProfile[data-profile-theme="fridge"] .fh-heart b {
   position: absolute; top: 12px; right: 0; left: 0; color: var(--palette-ffffff); font-size: var(--fs-micro); font-weight: var(--fw-heavy); text-align: center;
 }
-#viewProfile[data-profile-theme="fridge"] .fh-bunting { position: relative; width: 119px; margin: 6px auto 0; padding-top: 6px; }
-#viewProfile[data-profile-theme="fridge"] .fh-bunting > svg { position: absolute; top: 0; left: 0; width: 119px; height: 10px; }
-#viewProfile[data-profile-theme="fridge"] .fh-flags { display: flex; margin-top: 3px; }
+/* 品种彩旗：拍立得的子元素（跟着拍立得一起旋转），绝对定位不占卡片高度；挂钩在拍立得的底边（白边最下沿），旗子从底边垂下，大部分露在外面。层级：拍立得 < 彩旗 (3) < 体重圆章 (4) */
+/* 彩旗垂到拍立得底边之外 ≈ 23px：给左列留出同样的底部空间，整串都在卡片范围内，不压到下一张卡 */
+#viewProfile[data-profile-theme="fridge"] .fh-left { margin-bottom: 16px; }
+#viewProfile[data-profile-theme="fridge"] .fh-bunting { position: absolute; z-index: 3; inset: 0; margin: 0; pointer-events: none; }
+#viewProfile[data-profile-theme="fridge"] .fh-bunting > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* 体重圆章：顶部对齐照片区域的底边，右缘 = 日历卡左缘 − 4px（用列间距 --fh-col-gap 和拍立得倾斜造成的右移 --fh-tilt-shift 算），和右侧生日日历卡之间留 ≥ 4px。圆章放在照片后面的零高度锚点里：锚点正好在照片底边，top: 0 = 圆章顶部对齐照片底边（不写死像素，照片高度变化时跟着走）；锚点右缘比拍立得右缘内缩 10（左右内边距），所以 right: -10px = 和拍立得右缘对齐 */
+#viewProfile[data-profile-theme="fridge"] .fh-magnet-anchor { position: relative; display: block; width: 100%; height: 0; }
+#viewProfile[data-profile-theme="fridge"] .cp-magnet { right: calc(-10px - (var(--fh-col-gap) - 4px - var(--fh-tilt-shift))); top: 0; bottom: auto; width: 52px; height: 52px; border-radius: 26px; }
 
 /* Sticky notes */
 #viewProfile[data-profile-theme="fridge"] .profile-sticky-stack { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 12px; margin: 0; }
@@ -4030,7 +4013,6 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 /* Fridge home: tighter header gap, bunting hangs from the polaroid, glossy highlights */
 #viewProfile[data-profile-theme="fridge"] .profile-home--fridge .profile-home-header-wrap { margin-bottom: 0; }
 #viewProfile[data-profile-theme="fridge"] .profile-fridge-board { margin-top: 8px; }
-#viewProfile[data-profile-theme="fridge"] .fh-bunting { margin-top: -8px; }
 #viewProfile[data-profile-theme="fridge"] .cp-magnet::before {
   content: ""; position: absolute; left: 9px; top: 5px; width: 16px; height: 9px; border-radius: 50%;
   background: rgba(255, 255, 255, .55); transform: rotate(-25deg); pointer-events: none;
@@ -4157,8 +4139,9 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 
 /* ===== Revision: fridge home small details ===== */
 #viewProfile[data-profile-theme="fridge"] { --fh-chip-m-ink: #7A6320; }
-#viewProfile[data-profile-theme="fridge"] .profile-sticky-calendar-top { background: var(--palette-f4b58c); }
-#viewProfile[data-profile-theme="fridge"] .profile-sticky-calendar-top small { color: var(--palette-6b3417); }
+/* 生日日历顶部色带：粉色，复用「较上次」标签的浅粉底 / 深粉字（--fh-delta-bg / --fh-delta-ink，深色模式已有对应值） */
+#viewProfile[data-profile-theme="fridge"] .profile-sticky-calendar-top { background: var(--fh-delta-bg); }
+#viewProfile[data-profile-theme="fridge"] .profile-sticky-calendar-top small { color: var(--fh-delta-ink); }
 #viewProfile[data-profile-theme="fridge"] .profile-sticky-birthday-count { color: var(--palette-b8602e); }
 @media (prefers-color-scheme: dark) {
   #viewProfile[data-profile-theme="fridge"] { --fh-chip-m-ink: #F1E3B0; }
@@ -4225,7 +4208,7 @@ body:has(#viewProfile[data-profile-mode="weight"]:not(.hidden-view)) .bottom-nav
 #viewProfile .fm-delete { justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--danger); font-size: var(--fs-body); font-weight: var(--fw-semibold); }
 #viewProfile .fm-bar, #viewProfile .compact-editor .fm-bar.compact-footer, #viewProfile #medicalForm.compact-form .medical-save-bar.fm-bar {
   position: fixed; z-index: 39; right: auto; bottom: 0; left: 50%; display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 12px;
-  box-sizing: border-box; width: min(680px, 100%); height: 76px; margin: 0; padding: 0 16px max(0px, env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box; width: min(680px, 100%); height: calc(var(--fm-bar-height) + env(safe-area-inset-bottom, 0px)); margin: 0; padding: 0 16px max(0px, env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--fm-bar-line); background: var(--fm-bar); transform: translateX(-50%);
 }
 #viewProfile .fm-bar .ios-btn, #viewProfile #medicalForm.compact-form .medical-save-bar.fm-bar .ios-btn {
@@ -4472,7 +4455,6 @@ body:has(#viewProfile[data-profile-mode="medical-detail"]:not(.hidden-view)) .ap
 @media (prefers-color-scheme: dark) {
   body:has(#viewProfile[data-profile-mode="medical-detail"]:not(.hidden-view)) { background: var(--bg-cream); }
 }
-#viewProfile .medical-detail-page { padding-bottom: 104px; }
 
 #viewProfile .medical-detail-stack { display: grid; gap: 14px; margin: 0 16px; }
 #viewProfile .medical-detail-stack > .fm-card { display: block; padding: 20px 16px 16px; border-radius: 24px; background: var(--fm-card); box-shadow: 0 3px 9px rgba(120, 80, 40, .07); }
@@ -4504,8 +4486,6 @@ body:has(#viewProfile[data-profile-mode="medical-detail"]:not(.hidden-view)) .ap
 #viewProfile .medical-detail-group .medical-photo-empty {
   padding: 12px; border: 1.5px dashed var(--palette-e3c9a6); border-radius: 14px; background: var(--palette-ffffff); color: var(--palette-8a7261); font-size: var(--fs-body); text-align: center;
 }
-#viewProfile .medical-detail-actions.fm-bar .ios-btn-danger.medical-detail-delete { border: 1.5px solid var(--danger-border); background: var(--card-bg); color: var(--danger); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
-#viewProfile .medical-detail-actions.fm-bar .ios-btn-primary.medical-detail-edit { background: var(--color-primary); box-shadow: 0 4px 10px rgba(200, 100, 40, .3); font-weight: var(--fw-heavy); }
 @media (prefers-color-scheme: dark) {
   #viewProfile .medical-detail-summary .medical-type-pill { background: rgba(240, 154, 107, .2); color: var(--palette-f5b48e); }
   #viewProfile .medical-detail-summary .medical-detail-date, #viewProfile .medical-detail-group .medical-details dt,
@@ -4516,8 +4496,7 @@ body:has(#viewProfile[data-profile-mode="medical-detail"]:not(.hidden-view)) .ap
   #viewProfile .medical-status-tag--pending { background: rgba(251, 240, 191, .2); color: var(--palette-ebd98a); }
   #viewProfile .medical-status-tag--done { background: rgba(170, 200, 120, .22); color: var(--palette-c5da9a); }
   #viewProfile .medical-status-tag--denied { background: rgba(240, 130, 150, .22); color: var(--palette-f2a9b5); }
-  #viewProfile .medical-detail-actions.fm-bar .ios-btn-danger.medical-detail-delete { background: var(--card-bg); border-color: var(--danger-border); color: var(--danger); }
-}
+  }
 
 /* passport: the MEOW PASSPORT row carries the same wave texture as the page below */
 #viewProfile[data-profile-theme="passport"] .profile-passport-band {
@@ -5527,10 +5506,9 @@ body .app-header .header-settings-btn { color: var(--palette-9a7b64); }
 #viewDaily .page-hero-copy :is(#dailyDateLabel, #dailyHistoryCount, .daily-support) { color: var(--text-muted); }
 
 /* ===== 整页表单共通（DESIGN-SYSTEM.md §21）：档案侧的创建 / 编辑资料、记录 / 编辑就医、就医详情 ===== */
-html body #viewProfile .form-hang-tag.form-hang-tag.form-hang-tag { --tag-stripe: var(--tag-stripe-profile); height: auto; margin: var(--space-14) var(--space-16) var(--module-gap); }
-html body #viewProfile .form-hang-tag.form-hang-tag.form-hang-tag::before { left: auto; right: 33px; }
-html body #viewProfile .form-hang-tag.form-hang-tag.form-hang-tag::after { left: auto; right: 29.5px; }
-#viewProfile .form-page-bar { padding: var(--space-8) var(--space-16) 0; }
+html body #viewProfile .form-hang-tag.form-hang-tag.form-hang-tag { --tag-stripe: var(--tag-stripe-profile); height: auto; margin: var(--subpage-gap) var(--space-16) var(--module-gap); }
+/* 吊绳位置和长度：controls.css 第 29 组（所有子页共用） */
+#viewProfile .form-page-bar { padding: 0 var(--space-16); }
 /* 卡片标题 = 28px 方形图标（--card-icon-bg 底，圆角 9）+ 标题文字，所有卡片同一个底色 */
 #viewProfile .fm-gic, #viewProfile .profile-editor-basic-card .fm-gic, #viewProfile .profile-editor-more-card .fm-gic, #viewProfile .profile-editor-insurance-card .fm-gic {
   width: var(--icon-tile-size); height: var(--icon-tile-size); border-radius: var(--icon-tile-radius); background: var(--card-icon-bg); box-shadow: none;
@@ -5592,3 +5570,300 @@ html body #viewProfile :is(.profile-editor-form > .fm-card, #medicalForm .medica
   border: var(--page-card-border); border-radius: var(--page-card-radius); background: var(--page-card-bg); box-shadow: var(--page-card-shadow);
 }
 html body #viewProfile #profileContent .medical-detail-stack > .medical-detail-summary.fm-card { background: var(--detail-summary-bg); }
+
+/* ===== 就医详情 / 编辑改版（2026-12，DESIGN-SYSTEM.md §24）===== */
+/* 共通：隐藏的字段不占位（.profile-field 自带 display:grid，会盖过 [hidden]） */
+html body #viewProfile :is(#medicalForm, .medical-detail-page) [hidden] { display: none !important; }
+
+/* --- 编辑页：卡片折叠（⌄ 已收起 / ⌃ 展开中）、收起时标题下一行摘要 --- */
+html body #viewProfile #medicalForm .medical-group > summary { gap: var(--space-10); }
+html body #viewProfile #medicalForm .medical-group-title { flex: 1; min-width: 0; }
+html body #viewProfile #medicalForm .medical-group-title .disclosure-copy { display: grid; gap: var(--space-2); min-width: 0; }
+html body #viewProfile #medicalForm .medical-group-summary {
+  overflow: hidden; color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); line-height: 16px;
+  text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+html body #viewProfile #medicalForm .medical-group[open] .medical-group-summary { display: none; }
+html body #viewProfile #medicalForm .medical-group-arrow {
+  display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--sheet-bg); color: var(--text-muted);
+}
+html body #viewProfile #medicalForm .medical-group-arrow svg { transition: transform 150ms ease; }
+html body #viewProfile #medicalForm .medical-group[open] .medical-group-arrow svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { html body #viewProfile #medicalForm .medical-group-arrow svg { transition: none; } }
+html body #viewProfile #medicalForm .medical-group { scroll-margin-top: var(--space-16); }
+
+/* --- 编辑页：字段（短字段两列、长字段整行；下拉框右侧上下箭头；单位 / 货币符号在框内）--- */
+html body #viewProfile #medicalForm .medical-grid { align-items: start; gap: var(--space-12) var(--space-10); }
+html body #viewProfile #medicalForm .medical-field :is(input.ios-input, select, textarea, .profile-date-control),
+html body #viewProfile #medicalForm .medical-affix {
+  box-sizing: border-box; min-height: var(--medical-field-h); border: 1px solid var(--md-field-border); border-radius: var(--medical-field-radius);
+  background-color: var(--md-field-bg); color: var(--text-title); font-size: var(--fs-emph);
+}
+html body #viewProfile #medicalForm .medical-field :is(input.ios-input, select, .profile-date-control) { height: var(--medical-field-h); }
+html body #viewProfile #medicalForm .medical-field textarea.ios-input,
+html body #viewProfile #medicalForm .medical-field textarea.ios-input[rows="1"] {
+  height: auto; min-height: var(--medical-field-h); padding: var(--space-10) var(--space-14); line-height: 22px; overflow: hidden; resize: none; white-space: pre-wrap;
+}
+html body #viewProfile #medicalForm .medical-select { position: relative; display: block; min-width: 0; }
+html body #viewProfile #medicalForm .medical-select select {
+  width: 100%; padding: 0 var(--space-16) 0 var(--space-14); padding-right: calc(var(--space-14) + 22px);
+  -webkit-appearance: none; appearance: none; background-image: none; text-overflow: ellipsis;
+}
+html body #viewProfile #medicalForm .medical-select > svg {
+  position: absolute; top: 50%; right: var(--space-12); color: var(--text-muted); pointer-events: none; transform: translateY(-50%);
+}
+html body #viewProfile #medicalForm .medical-select select:invalid,
+html body #viewProfile #medicalForm .medical-select select:has(option[value=""]:checked) { color: var(--text-faint); }
+html body #viewProfile #medicalForm .medical-select select option { color: var(--text-title); }
+html body #viewProfile #medicalForm .medical-affix { display: flex; align-items: center; gap: var(--space-6); height: var(--medical-field-h); padding: 0 var(--space-14); }
+html body #viewProfile #medicalForm .medical-affix:focus-within { border-color: var(--md-accent); }
+html body #viewProfile #medicalForm .medical-affix input {
+  flex: 1; width: 100%; min-width: 0; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none; color: var(--text-title); font: inherit; font-size: var(--fs-emph); font-variant-numeric: tabular-nums; outline: 0;
+}
+html body #viewProfile #medicalForm .medical-affix input::placeholder { color: var(--text-faint); }
+html body #viewProfile #medicalForm .medical-affix input[readonly] { color: var(--text-muted); }
+html body #viewProfile #medicalForm .medical-affix-text { flex: none; color: var(--text-muted); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
+html body #viewProfile #medicalForm .medical-divider { margin: var(--space-2) 0; border: 0; border-top: 1px dashed var(--ghost-border); }
+html body #viewProfile #medicalForm .medical-field-hint { margin: 0; color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); line-height: 1.45; }
+html body #viewProfile #medicalForm .medical-followup-extra { display: grid; gap: var(--space-8); }
+html body #viewProfile #medicalForm .medical-followup-extra .medical-reminder-note { margin: 0; color: var(--text-muted); font-size: var(--fs-support); }
+html body #viewProfile #medicalForm .medical-grid > .medical-checkbox { align-self: end; height: var(--medical-field-h); min-height: var(--medical-field-h); border-radius: var(--medical-field-radius); }
+
+/* --- 编辑页：照片与单据（每行 4 张、正方形、不显示文件名，最后一格虚线「+ 添加」）--- */
+html body #viewProfile #medicalForm .medical-attachment-grid,
+html body #viewProfile .medical-detail-page .medical-photo-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-8); width: 100%;
+}
+html body #viewProfile #medicalForm .medical-attachment-grid-list { display: contents; }
+html body #viewProfile :is(#medicalForm, .medical-detail-page) .medical-photo-tile {
+  position: relative; display: block; width: auto; min-width: 0; aspect-ratio: 1; margin: 0;
+}
+html body #viewProfile :is(#medicalForm, .medical-detail-page) .medical-photo-thumb {
+  display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; height: 100%; margin: 0;
+  padding: var(--photo-frame-pad); overflow: hidden; border: 1px solid var(--photo-frame-border); border-radius: var(--photo-frame-radius);
+  background: var(--photo-frame-bg); box-shadow: var(--photo-frame-shadow); color: var(--text-muted); font: inherit; font-size: var(--fs-micro);
+  text-align: center; text-decoration: none; cursor: pointer;
+}
+html body #viewProfile :is(#medicalForm, .medical-detail-page) .medical-photo-thumb img {
+  display: block; width: 100%; height: 100%; border-radius: calc(var(--photo-frame-radius) - var(--photo-frame-pad)); object-fit: cover; transform: none;
+}
+html body #viewProfile :is(#medicalForm, .medical-detail-page) a.medical-photo-thumb { flex-direction: column; gap: var(--space-2); color: var(--text-link); font-weight: var(--fw-bold); }
+html body #viewProfile :is(#medicalForm, .medical-detail-page) .medical-photo-tile:is(.is-loading, .is-error) .medical-photo-thumb { cursor: default; }
+html body #viewProfile :is(#medicalForm, .medical-detail-page) .medical-photo-tile.is-error .medical-photo-thumb { color: var(--text-danger); }
+html body #viewProfile :is(#medicalForm, .medical-detail-page) .medical-photo-thumb:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+html body #viewProfile #medicalForm .medical-attachment-remove {
+  position: absolute; z-index: 1; top: calc(var(--space-6) * -1); right: calc(var(--space-6) * -1); display: grid; place-items: center;
+  width: 24px; height: 24px; padding: 0; border: 2px solid var(--page-card-bg); border-radius: 50%;
+  background: var(--text-title); color: var(--page-card-bg); cursor: pointer;
+}
+html body #viewProfile #medicalForm .medical-attachment-remove::after { content: ""; position: absolute; inset: calc(var(--space-8) * -1); }
+html body #viewProfile #medicalForm .medical-attachment-remove svg { width: 12px; height: 12px; stroke-width: 2.6; }
+html body #viewProfile #medicalForm .medical-attachment-picker {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2);
+  box-sizing: border-box; width: auto; height: auto; min-width: 0; min-height: 0; aspect-ratio: 1; margin: 0; padding: 0;
+  border: 1.5px dashed var(--color-primary-border); border-radius: var(--photo-frame-radius); background: var(--color-primary-soft);
+  color: var(--color-primary-text); font-size: var(--fs-support); font-weight: var(--fw-heavy); cursor: pointer;
+}
+html body #viewProfile #medicalForm .medical-attachment-picker svg { color: var(--color-primary-text); }
+
+/* --- 编辑页：删除入口（保存按钮上方；危险色浅底 + 虚线边框 + 垃圾桶图标块）--- */
+html body #viewProfile #medicalForm .medical-delete-entry {
+  display: flex; align-items: center; gap: var(--space-12); box-sizing: border-box; width: 100%; min-height: 60px; margin: 0;
+  padding: var(--space-12) var(--space-14); border: 1.5px dashed var(--danger-border); border-radius: var(--page-card-radius);
+  background: var(--danger-soft); color: var(--text-danger); font: inherit; text-align: start; cursor: pointer;
+}
+html body #viewProfile #medicalForm .medical-delete-entry:active { opacity: .8; }
+html body #viewProfile #medicalForm .medical-delete-entry:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+html body #viewProfile #medicalForm .medical-delete-copy { display: grid; gap: var(--space-2); min-width: 0; }
+html body #viewProfile #medicalForm .medical-delete-copy strong { color: var(--text-danger); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
+html body #viewProfile #medicalForm .medical-delete-copy small { color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); }
+
+/* --- 详情页：卡片外框与标题行 --- */
+/* 编辑页底部留白 = 固定底栏高度 + 安全区（详情页没有底栏，沿用 .profile-subpage 的 16px；底栏本身 = --fm-bar-height + 安全区），滚到底时最后一张卡正好停在底栏上方；外层 .app-shell 不再另加底部留白 */
+html body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .app-shell.app-shell { padding-bottom: 0; }
+html body #viewProfile .medical-editor.fm-page { padding-bottom: calc(var(--fm-bar-height) + env(safe-area-inset-bottom, 0px)); }
+html body #viewProfile[data-profile-mode="medical-edit"],
+html body #viewProfile[data-profile-mode="medical-edit"] #profileContent { padding-bottom: 0; }
+/* 页头（共通吊牌卡）→ 头卡：和其他页面「页头 → 第一张卡」一样，只靠吊牌的 margin-bottom（--module-gap） */
+html body #viewProfile .medical-detail-page .medical-detail-stack { gap: var(--module-gap); margin-top: 0; }
+html body #viewProfile .medical-detail-page .medical-detail-stack > .fm-card { padding: var(--space-16); }
+html body #viewProfile .medical-detail-page .medical-card-head { display: flex; align-items: center; gap: var(--space-10); min-width: 0; margin: 0 0 var(--space-12); }
+html body #viewProfile .medical-detail-page .medical-card-head .medical-group-title {
+  flex: 1; min-width: 0; margin: 0; color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); line-height: 22px;
+}
+html body #viewProfile .medical-detail-page .medical-card-count { flex: none; color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; }
+
+/* --- 详情页：头卡 --- */
+html body #viewProfile .medical-detail-page .medical-hero { position: relative; display: grid; gap: var(--space-8); overflow: visible; }
+/* 头卡背景 = 「每日记录」日历板的奶油点点纸（同一组 --note-* 变量），左上角一条暖黄胶带，不加图钉和猫爪 */
+html body #viewProfile #profileContent .medical-detail-stack > .medical-hero.fm-card {
+  border: 1px solid var(--note-border);
+  background: radial-gradient(circle, var(--note-dot) 1.4px, transparent 1.6px) 0 0 / 16px 16px, var(--note-surface);
+}
+html body #viewProfile .medical-detail-page .medical-hero-tape {
+  position: absolute; z-index: 2; top: -8px; left: 26px; width: 54px; height: 16px; background: var(--tape-yellow); opacity: .92; transform: rotate(-4deg); pointer-events: none;
+}
+html body #viewProfile .medical-detail-page .medical-hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+html body #viewProfile .medical-detail-page .medical-hero-date { color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+html body #viewProfile .medical-detail-page .medical-hero-title {
+  margin: 0; padding-right: 40px; color: var(--text-title); font-size: var(--fs-page); font-weight: var(--fw-heavy); line-height: 1.3; overflow-wrap: anywhere;
+}
+html body #viewProfile .medical-detail-page .medical-hero-clinic {
+  display: flex; align-items: center; gap: var(--space-6); margin: 0; color: var(--text-body); font-size: var(--fs-body); font-weight: var(--fw-semibold); overflow-wrap: anywhere;
+}
+html body #viewProfile .medical-detail-page .medical-hero-clinic svg { flex: none; color: var(--color-primary-text); }
+html body #viewProfile .medical-detail-page .medical-hero-desc {
+  margin: 0; color: var(--text-muted); font-size: var(--fs-body); font-weight: var(--fw-regular); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+html body #viewProfile .medical-detail-page .medical-hero-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); margin-top: var(--space-4); }
+html body #viewProfile .medical-detail-page .medical-hero-stat {
+  display: grid; gap: var(--space-2); min-width: 0; padding: var(--space-10) var(--space-12);
+  border: 1px solid var(--card-border-warm); border-radius: var(--radius-card); background: var(--page-card-bg);
+}
+html body #viewProfile .medical-detail-page .medical-hero-stat span { color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-bold); }
+html body #viewProfile .medical-detail-page .medical-hero-stat strong {
+  overflow: hidden; color: var(--text-title); font-size: var(--fs-heading); font-weight: var(--fw-heavy); line-height: 1.2;
+  text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+html body #viewProfile .medical-detail-page .medical-hero-stat small { margin-left: var(--space-2); color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-bold); }
+
+/* --- 详情页：检查与治疗（灰色小字段名 + 内容，虚线分隔；医嘱浅底框）--- */
+html body #viewProfile .medical-detail-page .medical-rows { margin: 0; }
+html body #viewProfile .medical-detail-page .medical-row {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: var(--space-12); padding: var(--space-10) 0; border-bottom: 1px dashed var(--ghost-border);
+}
+html body #viewProfile .medical-detail-page .medical-row:first-child { padding-top: 0; }
+html body #viewProfile .medical-detail-page .medical-row:last-child { padding-bottom: 0; border-bottom: 0; }
+html body #viewProfile .medical-detail-page .medical-row dt { color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); line-height: 21px; }
+html body #viewProfile .medical-detail-page .medical-row dd {
+  display: grid; gap: var(--space-2); min-width: 0; margin: 0; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-medium);
+  line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+html body #viewProfile .medical-detail-page .medical-row dd.is-strong { font-weight: var(--fw-heavy); }
+html body #viewProfile .medical-detail-page .medical-row-sub { color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-regular); }
+html body #viewProfile .medical-detail-page .medical-advice {
+  display: flex; align-items: flex-start; gap: var(--space-8); padding: var(--space-10) var(--space-12);
+  border-radius: var(--radius-card); background: var(--color-primary-soft); color: var(--text-body);
+}
+html body #viewProfile .medical-detail-page .medical-rows + .medical-advice { margin-top: var(--space-12); }
+html body #viewProfile .medical-detail-page .medical-advice svg { flex: none; margin-top: var(--space-2); color: var(--color-primary-text); }
+html body #viewProfile .medical-detail-page .medical-advice p { display: grid; gap: var(--space-2); min-width: 0; margin: 0; }
+html body #viewProfile .medical-detail-page .medical-advice strong { color: var(--text-link); font-size: var(--fs-support); font-weight: var(--fw-heavy); }
+html body #viewProfile .medical-detail-page .medical-advice span { font-size: var(--fs-body); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* --- 详情页：费用明细与理赔进度 --- */
+html body #viewProfile .medical-detail-page .medical-expense-list { display: grid; gap: var(--space-6); margin: 0; padding: 0; list-style: none; }
+html body #viewProfile .medical-detail-page .medical-expense-list li {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-12); color: var(--text-body); font-size: var(--fs-body);
+}
+html body #viewProfile .medical-detail-page .medical-expense-list li span:first-child { min-width: 0; overflow-wrap: anywhere; }
+html body #viewProfile .medical-detail-page .medical-expense-list li span:last-child { flex: none; color: var(--text-title); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+html body #viewProfile .medical-detail-page .medical-expense-total {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-12); margin-top: var(--space-8); padding-top: var(--space-8);
+  border-top: 1px dashed var(--ghost-border); color: var(--text-title); font-size: var(--fs-body); font-weight: var(--fw-heavy);
+}
+html body #viewProfile .medical-detail-page .medical-expense-total strong { font-size: var(--fs-emph); font-variant-numeric: tabular-nums; }
+html body #viewProfile .medical-detail-page .medical-expense-warning { margin: var(--space-6) 0 0; color: var(--text-danger); font-size: var(--fs-support); }
+html body #viewProfile .medical-detail-page :is(.medical-expense-total, .medical-expense-warning) + :is(.medical-claim, .medical-claim-none) {
+  margin-top: var(--space-14); padding-top: var(--space-12); border-top: 1px dashed var(--ghost-border);
+}
+html body #viewProfile .medical-detail-page .medical-claim-none { margin: 0; color: var(--text-muted); font-size: var(--fs-body); font-weight: var(--fw-medium); }
+html body #viewProfile .medical-detail-page .medical-claim-steps {
+  --step-color: var(--color-primary); --step-soft: var(--color-primary-soft); --step-text: var(--text-title);
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: var(--space-4) 0 0; list-style: none;
+}
+html body #viewProfile .medical-detail-page .medical-claim-steps.is-success { --step-color: var(--status-normal-progress); --step-soft: var(--tone-fresh-bg); --step-text: var(--tone-fresh-text); }
+html body #viewProfile .medical-detail-page .medical-claim-step { position: relative; display: grid; justify-items: center; align-content: start; gap: var(--space-4); min-width: 0; text-align: center; }
+html body #viewProfile .medical-detail-page .medical-claim-step + .medical-claim-step::before {
+  content: ""; position: absolute; top: calc(var(--medical-step-dot) / 2 - var(--medical-step-line) / 2);
+  right: calc(50% + var(--medical-step-dot) / 2 + var(--space-4)); left: calc(-50% + var(--medical-step-dot) / 2 + var(--space-4));
+  border-top: var(--medical-step-line) solid var(--step-color);
+}
+html body #viewProfile .medical-detail-page .medical-claim-step.is-todo::before { border-top-style: dashed; border-top-color: var(--text-faint); }
+html body #viewProfile .medical-detail-page .medical-claim-step.is-failed::before { border-top-color: var(--danger); }
+html body #viewProfile .medical-detail-page .medical-step-dot {
+  display: grid; place-items: center; box-sizing: border-box; width: var(--medical-step-dot); height: var(--medical-step-dot);
+  border-radius: 50%; background: var(--step-color); color: var(--step-dot-ink);
+}
+/* 当前步骤：橙色实心圆点 + 白色脚印（和已完成的白色对勾同一个 --step-dot-ink），圆点外不加浅色光圈 */
+html body #viewProfile .medical-detail-page .medical-claim-step.is-current .medical-step-dot { box-shadow: none; }
+html body #viewProfile .medical-detail-page .medical-claim-step.is-todo .medical-step-dot { border: 1.5px dashed var(--text-faint); background: transparent; }
+html body #viewProfile .medical-detail-page .medical-claim-step.is-failed .medical-step-dot { background: var(--danger); box-shadow: 0 0 0 4px var(--danger-soft); }
+html body #viewProfile .medical-detail-page .medical-step-dot svg { width: 12px; height: 12px; stroke: var(--step-dot-ink); stroke-width: 3; }
+html body #viewProfile .medical-detail-page .medical-step-paw {
+  width: 13px; height: 13px; background-color: var(--step-dot-ink);
+  -webkit-mask-image: var(--paw-mask); -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; -webkit-mask-position: center;
+  mask-image: var(--paw-mask); mask-size: contain; mask-repeat: no-repeat; mask-position: center;
+}
+html body #viewProfile .medical-detail-page .medical-step-label { color: var(--step-text); font-size: var(--fs-support); font-weight: var(--fw-heavy); }
+html body #viewProfile .medical-detail-page .medical-claim-step.is-todo .medical-step-label { color: var(--text-muted); font-weight: var(--fw-medium); }
+html body #viewProfile .medical-detail-page .medical-claim-step.is-failed .medical-step-label { color: var(--text-danger); }
+html body #viewProfile .medical-detail-page .medical-step-date { color: var(--text-muted); font-size: var(--fs-micro); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; }
+html body #viewProfile .medical-detail-page .medical-claim-result {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-4) var(--space-8); margin-top: var(--space-12);
+  padding: var(--space-10) var(--space-12); border-radius: var(--radius-card); background: var(--field-bg);
+}
+html body #viewProfile .medical-detail-page .medical-claim-result span { color: var(--text-title); font-size: var(--fs-body); font-weight: var(--fw-heavy); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html body #viewProfile .medical-detail-page .medical-claim-result span:empty { display: none; }
+html body #viewProfile .medical-detail-page .medical-claim-result small { margin-left: auto; color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-medium); text-align: end; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+html body #viewProfile .medical-detail-page .medical-claim-steps.is-success + .medical-claim-result { background: var(--tone-fresh-bg); }
+html body #viewProfile .medical-detail-page .medical-claim-steps.is-success + .medical-claim-result span { color: var(--tone-fresh-text); }
+
+/* --- 详情页：照片（单击打开大图）--- */
+html body #viewProfile .medical-detail-page .medical-photo-grid:empty { display: none; }
+html body #viewProfile .medical-detail-page [data-medical-card="photos"] .medical-note { margin: var(--space-8) 0 0; color: var(--text-muted); font-size: var(--fs-support); }
+
+/* --- 详情页：复诊与康复 --- */
+html body #viewProfile .medical-detail-page .medical-followup { display: flex; align-items: center; gap: var(--space-12); }
+html body #viewProfile .medical-detail-page .medical-cal {
+  display: grid; flex: none; width: var(--medical-cal-w); overflow: hidden; border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-card); background: var(--page-card-bg); text-align: center;
+}
+html body #viewProfile .medical-detail-page .medical-cal small {
+  padding: var(--space-2) 0; background: var(--color-primary); color: var(--text-on-accent); font-size: var(--fs-micro); font-weight: var(--fw-heavy);
+}
+html body #viewProfile .medical-detail-page .medical-cal strong {
+  padding: var(--space-4) 0 var(--space-6); color: var(--text-title); font-size: var(--fs-heading); font-weight: var(--fw-heavy); line-height: 1.1; font-variant-numeric: tabular-nums;
+}
+html body #viewProfile .medical-detail-page .medical-followup.is-done .medical-cal { border-color: var(--ghost-border); }
+html body #viewProfile .medical-detail-page .medical-followup.is-done .medical-cal small { background: var(--secondary-bg); color: var(--text-muted); }
+html body #viewProfile .medical-detail-page .medical-followup.is-done .medical-cal strong { color: var(--text-faint); }
+html body #viewProfile .medical-detail-page .medical-followup-copy { display: grid; flex: 1; gap: var(--space-2); min-width: 0; }
+html body #viewProfile .medical-detail-page .medical-followup-copy strong { color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); font-variant-numeric: tabular-nums; }
+html body #viewProfile .medical-detail-page .medical-followup.is-overdue .medical-followup-copy strong { color: var(--text-danger); }
+html body #viewProfile .medical-detail-page .medical-followup-copy small { color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; }
+/* 「标记已复诊」：和「记喂食」同一个 36px 胶囊小按钮，浅底（--color-primary-soft）+ 主题橙字，不用实心橙 */
+html body #viewProfile .medical-detail-page .medical-followup .medical-complete-btn {
+  position: relative; flex: none; align-self: center; height: 36px; min-height: 36px; margin: 0; padding: 0 14px; border: 0; border-radius: 18px;
+  background: var(--color-primary-soft); color: var(--color-primary-text); font-size: var(--fs-body); font-weight: var(--fw-heavy);
+}
+html body #viewProfile .medical-detail-page .medical-followup .medical-complete-btn::after { content: ""; position: absolute; inset: -4px; }
+html body #viewProfile .medical-detail-page .medical-followup .medical-complete-btn:active { background: var(--ghost-pressed); }
+html body #viewProfile .medical-detail-page .medical-followup-notes {
+  margin: var(--space-12) 0 0; padding-top: var(--space-10); border-top: 1px dashed var(--ghost-border);
+  color: var(--text-body); font-size: var(--fs-body); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+html body #viewProfile .medical-detail-page .medical-detail-stack > .medical-followup-compact { padding: var(--space-10) var(--space-12) var(--space-10) var(--space-14); }
+html body #viewProfile .medical-detail-page .medical-followup-compact .medical-card-head { margin: 0; }
+html body #viewProfile .medical-detail-page .medical-followup-compact .medical-group-title { flex: none; }
+html body #viewProfile .medical-detail-page .medical-followup-none { flex: 1; min-width: 0; color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); }
+html body #viewProfile .medical-detail-page .medical-followup-add {
+  position: relative; display: grid; flex: none; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--color-primary-soft); color: var(--color-primary-text); cursor: pointer;
+}
+html body #viewProfile .medical-detail-page .medical-followup-add::after { content: ""; position: absolute; inset: calc(var(--space-6) * -1); }
+html body #viewProfile .medical-detail-page .medical-followup-add:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+html body #viewProfile .medical-detail-page .medical-followup-compact .medical-followup-notes { margin-top: var(--space-10); }
+
+/* --- 大图查看器：左右切换按钮（滑动也可以切换）--- */
+.medical-photo-viewer.modal-backdrop { position: fixed; }
+.medical-photo-viewer-nav {
+  position: absolute; top: 50%; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0;
+  border: 0; border-radius: 50%; background: rgba(255, 255, 255, .14); color: var(--palette-ffffff); cursor: pointer; transform: translateY(-50%);
+}
+.medical-photo-viewer-nav--prev { left: var(--space-8); }
+.medical-photo-viewer-nav--next { right: var(--space-8); }
+.medical-photo-viewer-nav:disabled { opacity: .3; cursor: default; }
+.medical-photo-viewer-nav[hidden] { display: none; }
+.medical-photo-viewer-image { touch-action: pan-y pinch-zoom; }

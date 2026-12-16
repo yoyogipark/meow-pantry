@@ -54,8 +54,13 @@ async function main() {
     input.dispatchEvent(new window.Event('change', {bubbles: true}));
     await waitFor(() => root.querySelector('[data-medical-attachment-progress]').textContent.includes('已暂存'), 'staging');
     assert.equal(staged.length, 1);
-    await waitFor(() => root.querySelector('[data-medical-attachment-list] a'), 'attachment link');
+    await waitFor(() => root.querySelector('[data-medical-attachment-list] [data-action="medical-photo-view"]'), 'attachment thumbnail');
     assert.equal(form.querySelector('[data-medical-photo-count]').textContent, '已填 1 项');
+    assert.equal(form.querySelector('[data-medical-summary="photos"]').textContent, '1 张');
+    assert.equal(root.querySelector('.medical-photo-name'), null, 'the editor grid shows no file names');
+    assert.equal(form.querySelector('.medical-attachment-grid').lastElementChild, form.querySelector('.medical-attachment-picker'),
+      'the dashed add tile is the last cell of the single grid');
+    assert.ok(form.querySelector('[data-medical-original]'), 'keep-original checkbox stays');
     assert.ok(root.querySelector('.medical-attachment-thumbnail'));
     assert.match(root.querySelector('[data-action="medical-attachment-remove"]').getAttribute('aria-label'), /移除/);
     await assert.rejects(mp.Storage.attachments.read(staged[0]), {code: 'not-found'});
@@ -81,22 +86,24 @@ async function main() {
     } finally { IDBObjectStore.prototype.add = add; }
     assert.equal(staged.length, 1, 'a new selection cannot race with an in-flight save');
     assert.equal(root.querySelector('[name="title"]').value, '虚构记录');
-    assert.ok(root.querySelector('[data-medical-attachment-list] a'), 'failed save retains attachment draft');
+    assert.ok(root.querySelector('[data-medical-attachment-list] [data-action="medical-photo-view"]'), 'failed save retains attachment draft');
     await assert.rejects(mp.Storage.attachments.read(staged[0]), {code: 'not-found'});
     if (!mp.Storage.canMutate()) assert.equal((await call(mp.Storage.retryFullSave)).ok, true);
     form.dispatchEvent(new window.Event('submit', {bubbles: true, cancelable: true}));
-    await waitFor(() => mp.state.medicalRecords.length === 1 && root.textContent.includes('就医详情'), 'retry');
+    await waitFor(() => mp.state.medicalRecords.length === 1 && root.querySelector('.medical-hero'), 'retry');
     assert.equal((await mp.Storage.attachments.read(staged[0])).fileName, 'fictional.jpg');
     assert.equal(mp.state.medicalRecords[0].attachmentGroups[0].kind, 'photo');
     await waitFor(() => root.querySelector('[data-action="medical-photo-view"]'), 'detail thumbnail');
     const thumb = root.querySelector('[data-action="medical-photo-view"]');
     assert.equal(root.querySelector('.medical-photo-grid a'), null, 'detail photos do not link to the original file');
-    assert.equal(root.querySelector('.medical-photo-name').textContent, 'fictional.jpg');
+    assert.equal(root.querySelector('.medical-photo-name'), null, 'detail photos show no file names');
+    assert.equal(root.querySelector('[data-medical-card="photos"] .medical-card-count').textContent, '1 张');
     assert.equal(root.querySelector('[data-action="medical-add-photo"]'), null, 'adding photos happens in the editor');
     thumb.click();
     const viewer = window.document.getElementById('medicalPhotoBackdrop');
     assert.equal(viewer.classList.contains('hidden-view'), false);
     assert.equal(window.document.getElementById('medicalPhotoImage').getAttribute('src'), thumb.dataset.src);
+    assert.equal(window.document.getElementById('medicalPhotoNext').hidden, true, 'a single photo has no paging buttons');
     window.document.getElementById('closeMedicalPhotoBtn').click();
     assert.equal(viewer.classList.contains('hidden-view'), true);
 
@@ -115,7 +122,7 @@ async function main() {
     await waitFor(() => root.querySelector('[data-action="medical-attachment-remove"]'), 'edit attachment again');
     root.querySelector('[data-action="medical-attachment-remove"]').click();
     root.querySelector('#medicalForm').dispatchEvent(new window.Event('submit', {bubbles: true, cancelable: true}));
-    await waitFor(() => mp.state.medicalRecords[0].attachmentIds.length === 0 && root.textContent.includes('就医详情'), 'unlink');
+    await waitFor(() => mp.state.medicalRecords[0].attachmentIds.length === 0 && root.querySelector('.medical-hero'), 'unlink');
     assert.equal((await mp.Storage.attachments.read(staged[0])).fileName, 'fictional.jpg');
     console.log('Medical attachment UI staging, failed save, retry, cancellation and unlink passed');
   } finally {

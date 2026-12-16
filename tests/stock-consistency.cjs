@@ -2004,7 +2004,7 @@ async function run() {
   assert.equal(card(multiCardItem.id).querySelectorAll('.detail-card-open-paw').length, 0,
     'the paw is drawn by the shared CSS ::after, not an extra SVG');
   const pantryCss = require('fs').readFileSync(require('path').join(__dirname, '..', 'css', 'pantry.css'), 'utf8');
-  assert.match(pantryCss, /:is\(\.detail-card-shelf, \.detail-card-open-stock\)\.is-primary \.progress-bar::after \{[^}]*mask:/,
+  assert.match(pantryCss, /:is\(\.detail-card-shelf, \.detail-card-open-stock\)\.is-primary \.progress-bar::after \{[^}]*-webkit-mask-image: var\(--paw-mask\)[^}]*[^-]mask-image: var\(--paw-mask\)/,
     'shelf and opened primary bars share one paw');
   assert.deepEqual(Array.from(flavorGroups, group => group.querySelector('.detail-card-open-summary').textContent),
     ['鸡 开封余 1/2杯开封日期 ' + multiCardItem.flavors[0].openedDate,

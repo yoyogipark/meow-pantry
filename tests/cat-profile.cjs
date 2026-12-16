@@ -404,8 +404,8 @@ assert.equal(polaroidButton.dataset.action, 'profile-photo-select');
 assert.match(polaroidButton.getAttribute('aria-label'), /点击添加猫咪照片/);
 assert.equal(profileForm.querySelector('.profile-photo-add-copy').textContent, '点击添加照片');
 assert.equal(profileForm.querySelector('[data-profile-name-caption]').textContent, '给它起个名字');
-assert.equal(dom.window.document.activeElement, profileForm.elements.namedItem('name'),
-  'creating a profile automatically focuses the required name');
+assert.notEqual(dom.window.document.activeElement, profileForm.elements.namedItem('name'),
+  'creating a profile does not auto-focus the name field');
 const profileName = profileForm.elements.namedItem('name');
 const profileSaveButton = profileForm.querySelector('.profile-save-button');
 profileName.value = '团子';
@@ -657,14 +657,14 @@ assert.equal(profileRoot.querySelectorAll('.profile-fridge-polaroid').length, 1)
 assert.equal(profileRoot.querySelector('.profile-birthday-card'), null,
   'the birthday teaser is integrated into the fridge note instead of duplicating a card');
 assert.equal(profileRoot.querySelector('.profile-fridge-gender').getAttribute('aria-label'), '母猫');
-assert.equal(profileRoot.querySelector('.profile-fridge-gender').textContent, '♀');
+assert.ok(profileRoot.querySelector('.profile-fridge-gender svg.profile-line-icon--gender-female'), 'the sex marker is an SVG icon, not a text glyph');
 for (const sex of ['male', 'unknown', '']) {
   uiState.cats[0].sex = sex;
   uiContext.MeowPantry.CatProfileUI.render();
   const gender = profileRoot.querySelector('.profile-fridge-gender');
   if (sex === 'male') {
     assert.equal(gender.getAttribute('aria-label'), '公猫');
-    assert.equal(gender.textContent, '♂');
+    assert.ok(gender.querySelector('svg.profile-line-icon--gender-male'));
   } else {
     assert.equal(gender, null, 'an unfilled sex does not reserve space for a marker');
   }
@@ -701,7 +701,32 @@ assert.equal(profileRoot.querySelectorAll('.cp-range button').length, 3);
 uiState.weightRecords.forEach((row, index) => { row.date = originalWeightDates[index]; });
 uiContext.MeowPantry.CatProfileUI.render();
 assert.deepEqual([...profileRoot.querySelectorAll('.profile-chart-label')].map(label => label.textContent),
-  ['01.01', '02.21', '02.28'], 'same-year chart labels retain month and day');
+  ['01.01', '02.21'], 'same-year chart labels retain month and day; an end label crowding the tick is dropped');
+{
+  // Start / tick / end labels never overlap (estimated width at the largest theme size), at most 3 labels.
+  const noOverlap = () => {
+    const labels = [...profileRoot.querySelectorAll('.profile-chart-label')].map(label =>
+      ({x: Number(label.getAttribute('x')), half: label.textContent.length * 26 * 0.62 / 2}));
+    assert.ok(labels.length >= 1 && labels.length <= 3);
+    labels.sort((a, b) => a.x - b.x).forEach((label, index) => {
+      assert.ok(label.x - label.half >= 0 && label.x + label.half <= 720, 'label stays inside the chart');
+      if (index) assert.ok(label.x - label.half > labels[index - 1].x + labels[index - 1].half, 'labels do not overlap');
+    });
+  };
+  noOverlap();
+  const dates = ['2024-09-20', '2024-10-02', '2025-06-01'];
+  const saved = uiState.weightRecords.map(row => row.date);
+  uiState.weightRecords.slice().sort((a, b) => a.date.localeCompare(b.date)).forEach((row, index) => {
+    row.date = dates[Math.min(index, dates.length - 1)];
+  });
+  uiContext.MeowPantry.CatProfileUI.render();
+  const texts = [...profileRoot.querySelectorAll('.profile-chart-label')].map(label => label.textContent);
+  assert.ok(texts.includes('2024.10'), 'the tick wins over a crowding start label: ' + texts.join(','));
+  assert.ok(!texts.includes('2024.09'), 'the crowding start label is hidden');
+  noOverlap();
+  uiState.weightRecords.forEach((row, index) => { row.date = saved[index]; });
+  uiContext.MeowPantry.CatProfileUI.render();
+}
 uiState.weightRecords.forEach(row => {
   row.date = row.id === 'weight-old' ? '2025-12-09' : '2026-12-09';
 });
