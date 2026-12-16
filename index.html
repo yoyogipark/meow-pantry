@@ -7,20 +7,20 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="喵喵粮仓">
   <meta name="color-scheme" content="light dark">
-  <meta name="application-version" content="714">
+  <meta name="application-version" content="715">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EE">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1E1B18">
-  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v714</title>
+  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v715</title>
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
-  <link rel="stylesheet" href="./css/tokens.css?v=714">
-  <link rel="stylesheet" href="./css/styles.css?v=714">
-  <link rel="stylesheet" href="./css/profile.css?v=714">
-  <link rel="stylesheet" href="./css/controls.css?v=714">
-  <link rel="stylesheet" href="./css/pantry.css?v=714">
-  <link rel="stylesheet" href="./css/stock-form.css?v=714">
-  <link rel="stylesheet" href="./css/daily.css?v=714">
+  <link rel="stylesheet" href="./css/tokens.css?v=715">
+  <link rel="stylesheet" href="./css/styles.css?v=715">
+  <link rel="stylesheet" href="./css/profile.css?v=715">
+  <link rel="stylesheet" href="./css/controls.css?v=715">
+  <link rel="stylesheet" href="./css/pantry.css?v=715">
+  <link rel="stylesheet" href="./css/stock-form.css?v=715">
+  <link rel="stylesheet" href="./css/daily.css?v=715">
 </head>
 <body>
   <section id="releaseStartupPanel" class="ios-card release-panel release-panel--lg" hidden role="status" aria-live="polite"
@@ -462,7 +462,7 @@
           </details>
         </section>
 
-        <section class="ios-card feeding-extra feeding-priority">
+        <section class="ios-card feeding-extra feeding-priority tape-card tape-card--green">
           <div class="feeding-section-heading analysis-card-heading"><span class="analysis-card-icon" data-tone="dry" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="11" r="1.7"/><circle cx="10" cy="6.5" r="1.7"/><circle cx="14" cy="6.5" r="1.7"/><circle cx="17.5" cy="11" r="1.7"/><path d="M12 12c-3 0-5 3-5 5 0 1.6 1.4 2.4 3 2 .8-.2 1.4-.4 2-.4s1.2.2 2 .4c1.6.4 3-.4 3-2 0-2-2-5-5-5z"/></svg></span><h2 class="analysis-card-title">接下来先喂</h2><span class="analysis-card-meta">开封优先 · 早到期优先</span></div>
           <div id="priorityFeedList"></div>
         </section>
@@ -476,7 +476,7 @@
           <div id="categoryStatsGrid" class="tray forecast-tray"></div>
         </div>
 
-        <section class="ios-card stats-panel effect-reserve" aria-labelledby="effectReserveTitle">
+        <section class="ios-card stats-panel effect-reserve tape-card tape-card--pink" aria-labelledby="effectReserveTitle">
           <div class="effect-reserve-heading analysis-card-heading">
             <span class="analysis-card-icon" data-tone="supp" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg></span><h2 id="effectReserveTitle" class="stats-panel-title analysis-card-title">功效储备</h2>
             <span id="effectReserveCount" class="analysis-card-meta"></span>
@@ -519,7 +519,7 @@
           </div>
         </section>
 
-        <section class="ios-card stats-panel pal-review-card" aria-labelledby="palReviewTitle">
+        <section class="ios-card stats-panel pal-review-card tape-card tape-card--green" aria-labelledby="palReviewTitle">
           <div class="pal-review-heading analysis-card-heading">
             <span class="analysis-card-icon" data-tone="treat" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="3"/></svg></span><h2 id="palReviewTitle" class="stats-panel-title analysis-card-title">评价一览<span id="palReviewFilter" class="pal-review-filter"></span></h2>
             <span id="palReviewCount" class="analysis-card-badge">0 条</span>
@@ -558,7 +558,7 @@
         </section>
 
         <!-- Brand Deep Archive Directory -->
-        <div class="ios-card stats-panel brand-archive-panel">
+        <div class="ios-card stats-panel brand-archive-panel tape-card tape-card--green">
           <div class="analysis-card-heading">
             <span class="analysis-card-icon" data-tone="freeze" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1"/></svg></span><h2 class="stats-panel-title analysis-card-title">品牌囤货档案</h2>
             <span id="brandTotalCountBadge" class="analysis-card-badge">共 0 个品牌</span>
@@ -1643,22 +1643,22 @@
   </div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=714"></script>
-  <script src="./js/constants.js?v=714"></script>
-  <script src="./js/utils.js?v=714"></script>
-  <script src="./js/forecast.js?v=714"></script>
-  <script src="./js/domain.js?v=714"></script>
-  <script src="./js/authority-budget.js?v=714"></script>
-  <script src="./js/storage.js?v=714"></script>
-  <script src="./js/stats.js?v=714"></script>
-  <script src="./js/modal.js?v=714"></script>
-  <script src="./js/ui.js?v=714"></script>
-  <script src="./js/ui-pantry.js?v=714"></script>
-  <script src="./js/ui-daily.js?v=714"></script>
-  <script src="./js/ui-settings.js?v=714"></script>
-  <script src="./js/cat-profile.js?v=714"></script>
-  <script src="./js/medical-record.js?v=714"></script>
-  <script src="./js/ui-profile.js?v=714"></script>
-  <script src="./js/app.js?v=714"></script>
+  <script src="./js/covers.js?v=715"></script>
+  <script src="./js/constants.js?v=715"></script>
+  <script src="./js/utils.js?v=715"></script>
+  <script src="./js/forecast.js?v=715"></script>
+  <script src="./js/domain.js?v=715"></script>
+  <script src="./js/authority-budget.js?v=715"></script>
+  <script src="./js/storage.js?v=715"></script>
+  <script src="./js/stats.js?v=715"></script>
+  <script src="./js/modal.js?v=715"></script>
+  <script src="./js/ui.js?v=715"></script>
+  <script src="./js/ui-pantry.js?v=715"></script>
+  <script src="./js/ui-daily.js?v=715"></script>
+  <script src="./js/ui-settings.js?v=715"></script>
+  <script src="./js/cat-profile.js?v=715"></script>
+  <script src="./js/medical-record.js?v=715"></script>
+  <script src="./js/ui-profile.js?v=715"></script>
+  <script src="./js/app.js?v=715"></script>
 </body>
 </html>

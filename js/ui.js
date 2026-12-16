@@ -1714,9 +1714,7 @@
     if (matched.length === 0) {
       if (pagerEl) pagerEl.classList.add('hidden-view');
       listEl.innerHTML =
-        '<div class="stock-history-empty">' +
-          Utils.uiIcon('inbox', 20) + '暂无匹配的库存变动流水（后续入库、拆封、分顿投喂、核销吃完或撤回退库都会自动记录在这里）' +
-        '</div>';
+        Utils.emptyNote('暂无匹配的库存变动流水（后续入库、拆封、分顿投喂、核销吃完或撤回退库都会自动记录在这里）', Utils.uiIcon('inbox', 20), 'card');
       return;
     }
 

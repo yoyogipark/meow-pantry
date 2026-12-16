@@ -1577,7 +1577,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 .priority-name, .daily-record-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--feeding-muted); font-size: var(--fs-support); }
 .priority-name strong, .daily-record-name strong { color: var(--feeding-ink); font-size: var(--fs-emph); font-weight: var(--fw-medium); }
 .priority-row .priority-name { white-space: normal; overflow-wrap: anywhere; }
-.priority-reason, .priority-empty { color: var(--feeding-muted); font-size: var(--fs-caption); }
+.priority-reason { color: var(--feeding-muted); font-size: var(--fs-caption); }
 .priority-row--opened .priority-reason { color: var(--status-warning-text); }
 .priority-row .forecast-result--urgent { color: var(--state-text); }
 .feeding-timeline > summary { min-height: 25px; }
@@ -1671,11 +1671,6 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   gap: 8px; margin: 4px 0; color: var(--text-muted); font-size: var(--fs-body);
 }
 #clearPalFilterBtn { min-width: 44px; min-height: 44px; }
-.pal-record-empty {
-  display: flex; align-items: center; justify-content: center; gap: 6px;
-  padding: 16px 8px; background: var(--control-bg); border-radius: var(--radius-card);
-  text-align: center; color: var(--text-muted); font-size: var(--fs-support);
-}
 #statsSubViewPal #tierPaginationBar button { min-width: 44px; min-height: 44px !important; }
 .palatability-emoji {
   display: inline-block;
@@ -1748,7 +1743,6 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   overflow: hidden;
   background: var(--card-bg);
 }
-.brand-list-empty { padding: 18px 12px; color: var(--text-muted); font-size: var(--fs-body); text-align: center; }
 .brand-list-entry + .brand-list-entry { border-top: 0.5px solid var(--border-warm); }
 .brand-list-summary {
   display: grid; grid-template-columns: 36px minmax(0, 1fr) 84px 7px;
@@ -5036,7 +5030,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #statsSubViewPal .pal-filter-summary { min-height: 36px; margin: 0 0 4px; }
 #palTierTabBar { margin-bottom: 3px; }
 #palTierCardsList.pal-record-list { gap: 0; overflow: hidden; border: .5px solid var(--border-warm); border-radius: var(--radius-card); background: var(--card-bg); }
-#palTierCardsList .pal-record-empty { border-radius: 0; }
+#palTierCardsList .empty-note { border-radius: 0; }
 .pal-record-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 9px 12px; }
 .pal-record-group + .pal-record-group { border-top: .5px solid var(--border-warm); }
 .pal-record-thumb { position: relative; flex: none; width: 48px; height: 48px; }
@@ -5177,15 +5171,21 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewStats .analysis-card-badge { height: 20px; padding: 0 var(--space-8); font-size: var(--fs-caption); font-weight: var(--fw-heavy); background: var(--secondary-bg); color: var(--text-muted); }
 #viewStats .analysis-card-badge--danger { background: var(--tone-expired-bg); color: var(--tone-expired-text); }
 
-/* 胶带：44×14，压在卡片上沿，颜色按卡片区分 */
+/* 胶带公共组件 .tape-card（DESIGN-SYSTEM.md §20）：挂在所属卡片内部，卡片 relative，胶带 absolute 用负 top 探出；
+   颜色/位置/角度只用 --tape-bg / --tape-x / --tape-rotate 三个变量，不按页面位置或第 N 张卡定位。 */
 #viewStats :is(#statsSubViewStock, #statsSubViewPal, #statsSubViewBrand) > .ios-card { position: relative; border: var(--page-card-border); border-radius: var(--page-card-radius); box-shadow: var(--page-card-shadow); }
-#viewStats .analysis-tape::before, #viewStats :is(.feeding-priority, .effect-reserve, .brand-archive-panel, .pal-review-card)::before {
-  content: ""; position: absolute; top: -7px; width: 44px; height: 14px; opacity: .92; pointer-events: none; z-index: 1;
+#viewStats .tape-card { position: relative; }
+#viewStats .tape-card::before {
+  content: ""; position: absolute; top: -7px; right: var(--tape-right, auto); left: var(--tape-left, auto);
+  width: 44px; height: 14px; background: var(--tape-bg, var(--tape-green)); opacity: .92;
+  transform: rotate(var(--tape-rotate, 3deg)); pointer-events: none; z-index: 1;
 }
-#viewStats .feeding-priority::before { right: 22px; background: var(--tape-green); transform: rotate(3deg); }
-#viewStats .effect-reserve::before { left: 18px; background: var(--tape-pink); transform: rotate(-3deg); }
-#viewStats .brand-archive-panel::before { right: 22px; background: var(--tape-green); transform: rotate(3deg); }
-#viewStats .pal-review-card::before { right: 22px; background: var(--tape-green); transform: rotate(3deg); }
+#viewStats .tape-card--green { --tape-bg: var(--tape-green); --tape-right: 22px; --tape-rotate: 3deg; }
+#viewStats .tape-card--pink { --tape-bg: var(--tape-pink); --tape-left: 18px; --tape-rotate: -3deg; }
+/* 标签页内容区第一张可见卡（紧贴索引签）不显示胶带：前面的卡被 hidden 时，后一张成为第一张 */
+#viewStats :is(#statsSubViewStock, #statsSubViewPal, #statsSubViewBrand) > .tape-card:first-child::before,
+#viewStats :is(#statsSubViewStock, #statsSubViewPal, #statsSubViewBrand) > :is(.hidden-view, [hidden]):first-child + .tape-card::before,
+#viewStats :is(#statsSubViewStock, #statsSubViewPal, #statsSubViewBrand) > :is(.hidden-view, [hidden]):first-child + :is(.hidden-view, [hidden]) + .tape-card::before { display: none; }
 
 #viewStats .feeding-attention #feedingTaskList { gap: 0; overflow: hidden; border: 1px solid var(--card-border-warm); border-radius: 16px; background: var(--page-card-bg); }
 #viewStats .feeding-attention .feeding-warning-row { position: relative; padding: 9px 10px 9px 14px; border: 0; border-radius: 0; background: none; }

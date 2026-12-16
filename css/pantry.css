@@ -696,7 +696,6 @@
 .archive-card .archive-batch-dates { margin-top: 2px; color: var(--text-muted); font-size: var(--fs-caption); }
 .archive-card .archive-batch-line > .archive-text-small { color: var(--text-muted); font-size: var(--fs-caption); }
 
-.stock-history-empty { padding: 28px 12px; border-radius: 14px; background: var(--control-bg); color: var(--text-muted); font-size: var(--fs-body); text-align: center; }
 .stock-history-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--control-bg); border: 1px solid var(--border-warm); }
 .stock-history-row .stock-history-main { min-width: 0; flex: 1; }
 .stock-history-row .stock-history-head { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 3px; }

@@ -624,6 +624,11 @@
 - 常用规格、常用保质期：左边的标签文字（`.quick-pick-label`，`flex:none`）是这一行的第一个元素，选项容器 `.quick-pick-options` 是 `display: contents`。
 - 存放位置和购入渠道上下排列，各占一整行，各带一行 QuickPickRow，结构和品牌字段一致。
 
+### 20.9 公共空状态 `.empty-note`（`css/controls.css`，生成函数 `Utils.emptyNote(message, iconHtml, variant)`）
+
+- 固定 `min-height: 64px`（`--small` 40px），字号 `--fs-body`（`--small` / `--card` 用 `--fs-support`），行高 `--lh-ui`；图标区 `.empty-note-icon` 固定 24×24，emoji 和 SVG 都放进同一个容器（`object-fit: contain`），所以适口性档案切换食品 / 营养品 / 药品时空状态高度完全一致、卡片不跳动。
+- 变体：无（纯文字）、`--small`（卡片内一行提示）、`--card`（`--control-bg` 灰底圆角块）。用在评价一览、近 30 天喂食、品牌列表、接下来先喂、库存流水等；新增空状态一律用它，不再单独写 padding / 字号。
+
 ## 21. 整页表单与未保存确认（2026-12，先落地「录入 / 编辑商品」）
 
 - **页面 vs 弹窗**：长表单（创建 / 编辑档案、录入 / 编辑商品、记录 / 编辑就医、就医详情）是整页：左上「‹ 返回」胶囊是唯一关闭入口，底栏只放 1 个全宽主按钮，不放取消。快速记录（喂食 / 用药 / 营养品 / 护理 / 体重）是弹窗：右上 ✕ 或下滑关闭，底栏 1 个全宽主按钮，不叠第二层弹窗。新建和编辑用同一种容器。

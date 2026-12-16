@@ -460,7 +460,7 @@ html body #feedForm.feed-care-mode #feedPortionChips .scroll-sentinel { display:
 
 /* ---------- 21 · 索引签（档案夹 Tab）：选中签压住下方内容的上边框 ---------- */
 .index-tabs {
-  position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 4px;
+  position: relative; z-index: 4; display: flex; align-items: flex-end; gap: 4px; /* 高于所有装饰胶带（兜底） */
   margin-bottom: calc(var(--index-tab-overlap) * -1); padding: 0 12px;
 }
 .index-tab {
@@ -789,8 +789,18 @@ html body .subpage-header .subpage-tag .page-hero-copy .page-title { font-size: 
 #feedModalBackdrop #feedForm .ios-input.ios-input--card.ios-input--card { background-color: var(--card-bg); }
 #feedModalBackdrop #feedForm #feedManualDeductLabelWrap.feed-deduct-row { gap: 8px; justify-content: space-between; }
 #feedModalBackdrop #saveFeedBtn.btn-grow { flex: 1; }
-.stats-empty-note { padding: 8px 0; color: var(--text-muted); font-size: var(--fs-body); }
-.stats-empty-note.stats-empty-note--small { margin-bottom: 8px; padding: 0; font-size: var(--fs-support); }
+/* ---------- 公共空状态 .empty-note（DESIGN-SYSTEM.md §20.9）：固定 min-height / 固定 24×24 图标区 / 固定字号行高，切换分类时不跳动 ---------- */
+.empty-note {
+  display: flex; align-items: center; justify-content: center; gap: var(--space-6); box-sizing: border-box;
+  min-height: 64px; padding: var(--space-8) var(--space-12); color: var(--text-muted);
+  font-size: var(--fs-body); line-height: var(--lh-ui); text-align: center;
+}
+.empty-note--small { min-height: 40px; font-size: var(--fs-support); }
+.empty-note--card { background: var(--control-bg); border-radius: var(--radius-card); font-size: var(--fs-support); }
+.empty-note-icon { display: grid; flex: none; place-items: center; width: 24px; height: 24px; overflow: hidden; }
+.empty-note-icon > svg, .empty-note-icon > img { width: 100%; height: 100%; margin: 0; object-fit: contain; }
+.empty-note-icon > .palatability-emoji { font-size: var(--fs-title); line-height: 1; }
+.empty-note-text { min-width: 0; }
 .merge-compare { max-height: 45vh; overflow: auto; margin-bottom: 12px; }
 .merge-compare-option { display: block; margin: 6px 0; padding: 8px; border: 1px solid var(--border-color); }
 .merge-compare-json { margin: 6px 0; font-size: var(--fs-support); white-space: pre-wrap; overflow-wrap: anywhere; }

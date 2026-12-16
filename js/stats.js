@@ -800,7 +800,7 @@
           (entry.flavor ? ' data-priority-flavor="' + Utils.escapeHtml(entry.flavor.id) + '"' : '') +
           '><span class="btn-feed__content">' + MP.UI.feedButtonContent() + '</span></button>' +
         '</div>';
-    }).join('') || '<div class="priority-empty">暂无在库食品或营养品</div>';
+    }).join('') || Utils.emptyNote('暂无在库食品或营养品', '', 'small');
 
     // 1D. Future Expiry Month Timeline (all stock)
     var scopedActive = st.items.filter(function (it) {
@@ -868,7 +868,7 @@
       ? '<ol class="feeding-month-track">' + monthsHtml + '</ol>' +
         (sortedMonths.length > 5 ? '<button type="button" class="feeding-timeline-toggle" data-toggle-timeline aria-expanded="' +
           String(timelineExpanded) + '">' + (timelineExpanded ? '收起' : '展开全部（共 ' + Utils.formatQuantity(sortedMonths.length, '条') + '）') + '</button>' : '')
-      : '<div class="priority-empty">暂无标注到期日期的未过期批次</div>';
+      : Utils.emptyNote('暂无标注到期日期的未过期批次', '', 'small');
 
     // ==================== SUB-VIEW 2: PALATABILITY & TOLERANCE ARCHIVE (Food vs Supp vs Med Separated!) ====================
     var ratingRecords = Stats.ratingRecords(Domain.archiveViewItems(st.items), true);
@@ -942,11 +942,10 @@
     var tierPagerEl = document.getElementById('tierPaginationBar');
     if (tierMatched.length === 0) {
       if (tierPagerEl) tierPagerEl.classList.add('hidden-view');
-      var emptyIcon = filterLabel ? '<span class="palatability-emoji" aria-hidden="true">' + Utils.escapeHtml(tierInfo[st.statsTierTab].emoji) + '</span>'
-        : (palGroup === 'food' ? Utils.getPalatabilityIcon('ok') : Utils.getCategoryIcon(palGroup, 20));
+      var emptyIcon = filterLabel ? '<span class="palatability-emoji">' + Utils.escapeHtml(tierInfo[st.statsTierTab].emoji) + '</span>'
+        : (palGroup === 'food' ? '<span class="palatability-emoji">' + Utils.escapeHtml(MP.getPalatabilityEmoji('ok')) + '</span>' : Utils.getCategoryIcon(palGroup, 20));
       var emptyMessage = filterLabel ? '还没有「' + filterLabel + '」的记录' : '还没有' + groupLabels[palGroup] + '评价记录';
-      tierListEl.innerHTML = '<div class="pal-record-empty">' + emptyIcon + '<span>' +
-        Utils.escapeHtml(emptyMessage) + '</span></div>';
+      tierListEl.innerHTML = Utils.emptyNote(emptyMessage, emptyIcon, 'card');
     } else {
       var tierGroups = Stats.groupRatingRecords(tierMatched, foodTiers);
       var tPageSize = Number(st.tierPageSize) || 20;
@@ -1034,10 +1033,10 @@
     var prefBox = document.getElementById('recent30PrefBox');
     var foodHtml;
     if (r30.all.length === 0) {
-      foodHtml = '<div class="stats-empty-note">近期暂无喂食记录，去底部「每日记录」记几笔就能看到主子的饮食分析啦</div>';
+      foodHtml = Utils.emptyNote('暂无喂食记录，去「每日记录」添加。');
     } else {
       if (r30.food.length === 0) {
-        foodHtml = '<div class="stats-empty-note stats-empty-note--small">近 30 天暂无普通食品记录</div>';
+        foodHtml = Utils.emptyNote('近 30 天暂无普通食品记录', '', 'small');
       } else {
         var foods = new Map();
         var counts = { dry: 0, can: 0, freeze: 0, treat: 0, other: 0 };
@@ -1284,8 +1283,7 @@
         (currency === 'JPY' ? '円' : '元');
     }
     if (brandNames.length === 0) {
-      brandEl.innerHTML = '<div class="brand-list-empty">' +
-        (scopeBrands.all.size ? '这个分类还没有品牌' : '这个币种还没有品牌') + '</div>';
+      brandEl.innerHTML = Utils.emptyNote(scopeBrands.all.size ? '这个分类还没有品牌' : '这个币种还没有品牌');
     } else {
       brandEl.innerHTML = visibleBrands.map(function (brand) {
         var rank = brandNames.indexOf(brand);
