@@ -3064,7 +3064,10 @@
       question = {title: '删除关联的体重记录？', message: '这次就医已不再填写体重。选择「保留」则关联的体重记录仍然保留。',
         ok: '同时删除', keep: '保留', yes: 'delete', danger: true};
     }
-    if (!question) { done('keep'); return; }
+    /* 只有体重值改了才询问；没改体重就直接保存，不同步 */
+    var before = previous.weightKg == null ? null : Number(previous.weightKg);
+    var after = record.weightKg == null ? null : Number(record.weightKg);
+    if (!question || before === after) { done('keep'); return; }
     var settled = false;
     function finish(value) { if (settled) return; settled = true; done(value); }
     if (MP.UI && typeof MP.UI.openConfirm === 'function') {
@@ -3155,19 +3158,25 @@
     }
     else if (action === 'medical-attachment-remove') {
       if (medicalAttachmentPending || !medicalAttachmentDraft) return;
-      if (!global.confirm('移除这张照片吗？保存后生效。')) return;
-      var attachmentId = button.dataset.id;
-      if (medicalAttachmentStaged.has(attachmentId)) {
-        MP.Storage.attachments.discardStage(attachmentId);
-        medicalAttachmentStaged.delete(attachmentId);
-      }
-      medicalAttachmentDraft.attachmentIds = medicalAttachmentDraft.attachmentIds.filter(function (id) {
-        return id !== attachmentId;
-      });
-      medicalAttachmentDraft.groups = medicalAttachmentDraft.groups.filter(function (entry) {
-        return entry.attachmentIds[0] !== attachmentId;
-      });
-      renderMedicalAttachments(root, medicalDraftSource || {}, true);
+      var removeAttachmentId = button.dataset.id;
+      var removeAttachment = function () {
+        if (!medicalAttachmentDraft) return;
+        var attachmentId = removeAttachmentId;
+        if (medicalAttachmentStaged.has(attachmentId)) {
+          MP.Storage.attachments.discardStage(attachmentId);
+          medicalAttachmentStaged.delete(attachmentId);
+        }
+        medicalAttachmentDraft.attachmentIds = medicalAttachmentDraft.attachmentIds.filter(function (id) {
+          return id !== attachmentId;
+        });
+        medicalAttachmentDraft.groups = medicalAttachmentDraft.groups.filter(function (entry) {
+          return entry.attachmentIds[0] !== attachmentId;
+        });
+        renderMedicalAttachments(root, medicalDraftSource || {}, true);
+      };
+      if (MP.UI && typeof MP.UI.openConfirm === 'function') {
+        MP.UI.openConfirm('移除这张照片？', '点「保存就医」后才会真正移除。', '移除', removeAttachment, {confirmTone: 'accent'});
+      } else if (global.confirm('移除这张照片吗？保存后生效。')) removeAttachment();
       return;
     }
     else if (action === 'medical-reveal') {
