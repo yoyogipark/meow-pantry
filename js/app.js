@@ -2702,6 +2702,7 @@
       delete this.dataset.computed;
       document.getElementById('dateCalcHint').textContent = '';
       if (!acceptSupplyDateOrder(this)) return;
+      if (document.getElementById('fieldId').value) delete document.getElementById('fieldExpDate').dataset.manual;
       UI.confirmProductionDate();
       UI.selectStockDateMode('production');
       UI.autoComputeExpDate();
@@ -2714,10 +2715,8 @@
       delete this.dataset.computed;
       if (this.value) this.dataset.manual = '1';
       else delete this.dataset.manual;
-      if (!document.getElementById('fieldId').value) {
-        UI.selectStockDateMode('expiry');
-        UI.autoComputeExpDate();
-      }
+      UI.selectStockDateMode('expiry');
+      UI.autoComputeExpDate();
       UI.renderStockDateEstimate();
       UI.syncAllDateDisplays();
       UI.syncStockRequiredProgress();

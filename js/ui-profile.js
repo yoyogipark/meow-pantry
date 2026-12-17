@@ -3051,16 +3051,30 @@
     return true;
   }
 
-  function medicalWeightAction(record, previous) {
+  /* 体重同步确认：用共通确认弹窗（UI.openConfirm）；取消按钮 = 保留原体重记录，选择结果经 done 回调 */
+  function medicalWeightAction(record, previous, done) {
+    var question = null;
     if (record.weightKg != null) {
-      return global.confirm(previous.weightRecordId
-        ? '同时同步关联的体重记录吗？选择取消将保留原体重记录。'
-        : '将这次体重同步到体重记录吗？') ? 'sync' : 'keep';
+      question = previous.weightRecordId
+        ? {title: '同步关联的体重记录？', message: '这次的体重会同时更新到关联的体重记录。选择「保留原记录」则只保存就医，不改体重记录。',
+          ok: '同步更新', keep: '保留原记录', yes: 'sync'}
+        : {title: '同步到体重记录？', message: '将这次就医的体重加入体重记录，之后可在体重历史里查看。',
+          ok: '同步体重', keep: '不同步', yes: 'sync'};
+    } else if (previous.weightRecordId) {
+      question = {title: '删除关联的体重记录？', message: '这次就医已不再填写体重。选择「保留」则关联的体重记录仍然保留。',
+        ok: '同时删除', keep: '保留', yes: 'delete', danger: true};
     }
-    if (previous.weightRecordId) {
-      return global.confirm('同时删除关联的体重记录吗？选择取消将保留体重记录。') ? 'delete' : 'keep';
+    if (!question) { done('keep'); return; }
+    var settled = false;
+    function finish(value) { if (settled) return; settled = true; done(value); }
+    if (MP.UI && typeof MP.UI.openConfirm === 'function') {
+      MP.UI.openConfirm(question.title, question.message, question.ok, function () { finish(question.yes); }, {
+        confirmTone: question.danger ? undefined : 'accent', alternativeLabel: question.keep,
+        onAlternative: function () { finish('keep'); }, onCancel: function () { finish('keep'); }
+      });
+      return;
     }
-    return 'keep';
+    finish(global.confirm(question.title + ' ' + question.message) ? question.yes : 'keep');
   }
 
   function changeMedicalStatus(id, field, value) {
@@ -3071,15 +3085,17 @@
     var patch = {};
     patch[field] = value;
     var updated = Object.assign({}, row, patch);
-    var weightAction = row.weightRecordId ? medicalWeightAction(updated, row) : 'keep';
-    medicalBusy = true;
-    var callback = function (ok, error) {
-      medicalBusy = false;
-      if (!ok) MP.UI.showToast(error || '状态更新失败。');
-      UI.render();
+    var run = function (weightAction) {
+      medicalBusy = true;
+      var callback = function (ok, error) {
+        medicalBusy = false;
+        if (!ok) MP.UI.showToast(error || '状态更新失败。');
+        UI.render();
+      };
+      if (method === 'save') MP.Medical.save(updated, {weightAction: weightAction}, callback);
+      else MP.Medical.changeStatus(id, patch, callback);
     };
-    if (method === 'save') MP.Medical.save(updated, {weightAction: weightAction}, callback);
-    else MP.Medical.changeStatus(id, patch, callback);
+    if (row.weightRecordId) medicalWeightAction(updated, row, run); else run('keep');
   }
 
   function handleMedicalAction(action, button, root, skipGuard) {
@@ -3191,7 +3207,10 @@
       if (!row || !medicalApi('remove')) return;
       var deleteMessage = '照片和单据会一起删除（附件仅解除引用，不保证释放空间）。关联体重可选择同时删除或保留。建议删除前导出备份，此操作不可撤销。';
       var proceed = function () {
-        var deleteWeight = Boolean(row.weightRecordId && global.confirm('同时删除关联的体重记录吗？选择取消将保留体重记录。'));
+        if (!row.weightRecordId) { removeRow(false); return; }
+        medicalWeightAction({weightKg: null}, row, function (action) { removeRow(action === 'delete'); });
+      };
+      var removeRow = function (deleteWeight) {
         medicalBusy = true;
         MP.Medical.remove(row.id, {deleteWeight: deleteWeight}, function (ok, error) {
           medicalBusy = false;
@@ -3242,7 +3261,7 @@
       var validationError = MP.Medical.validate(record);
       if (validationError) { MP.UI.showToast(validationError); return; }
     }
-    var weightAction = medicalWeightAction(record, previous);
+    medicalWeightAction(record, previous, function (weightAction) {
     medicalBusy = true;
     MP.Medical.save(record, {
       weightAction: weightAction, attachmentIds: medicalAttachmentDraft.attachmentIds,
@@ -3261,6 +3280,7 @@
       mode = medicalId ? 'medical-detail' : 'medical-history';
       UI.render();
       MP.UI.showToast('就医记录已保存');
+    });
     });
   }
 
