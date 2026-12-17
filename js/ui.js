@@ -3273,35 +3273,31 @@
     });
   };
 
+  /* 新增与编辑共用：生产日期 + 保质期 → 到期日期；到期日期 + 保质期 → 生产日期（由最近改的那一端决定方向） */
   UI.autoComputeExpDate = function () {
-    var prod = document.getElementById('fieldProdDate').value;
+    var production = document.getElementById('fieldProdDate');
+    var expiry = document.getElementById('fieldExpDate');
     var val = document.getElementById('fieldShelfValue').value;
     var unit = document.getElementById('fieldShelfUnit').value;
-    if (!document.getElementById('fieldId').value) {
-      var production = document.getElementById('fieldProdDate');
-      var expiry = document.getElementById('fieldExpDate');
-      var byExpiry = document.getElementById('stockDateMode').dataset.mode === 'expiry';
-      var target = byExpiry ? production : expiry;
-      if (byExpiry || !expiry.dataset.manual) {
-        var computedDate = byExpiry ? Utils.calculateProductionDate(expiry.value, val, unit) : Utils.calculateExpiryDate(prod, val, unit);
+    var editing = Boolean(document.getElementById('fieldId').value);
+    var byExpiry = document.getElementById('stockDateMode').dataset.mode === 'expiry';
+    var target = byExpiry ? production : expiry;
+    if (byExpiry || !expiry.dataset.manual) {
+      var computedDate = byExpiry ? Utils.calculateProductionDate(expiry.value, val, unit) : Utils.calculateExpiryDate(production.value, val, unit);
+      // 编辑旧商品时，算不出来就保留原日期，不清空
+      if (computedDate || !editing) {
         target.value = computedDate || '';
         target.dataset.computed = target.value;
+        if (editing) {
+          target.dataset.lastValid = target.value;
+          if (computedDate) document.getElementById('dateCalcHint').textContent = byExpiry
+            ? '已根据到期日期和保质期算出生产日期' : '已根据生产日期和保质期算出到期日期';
+        }
       }
-      UI.renderStockDateEstimate();
-      UI.syncOpenedFieldsVisibility();
-      return;
     }
-    var expiry = document.getElementById('fieldExpDate');
-    if (!expiry.dataset.manual) {
-      var computed = Utils.calculateExpiryDate(prod, val, unit);
-      expiry.value = computed;
-      expiry.dataset.computed = computed;
-      if (computed) {
-        document.getElementById('dateCalcHint').textContent = '已根据生产日期和保质期算出到期日期';
-      }
-      UI.renderStockDateEstimate();
-      UI.syncAllDateDisplays();
-    }
+    UI.renderStockDateEstimate();
+    UI.syncOpenedFieldsVisibility();
+    if (editing) UI.syncAllDateDisplays();
   };
 
   function resetFormProductionDate(value) {
@@ -3431,7 +3427,7 @@
     document.getElementById('fieldShelfUnit').value = item.shelfLifeUnit || 'months';
     document.getElementById('fieldExpDate').value = item.expDate || '';
     document.getElementById('fieldExpDate').dataset.lastValid = document.getElementById('fieldExpDate').value;
-    if (item.expDate) document.getElementById('fieldExpDate').dataset.manual = '1';
+    UI.selectStockDateMode(item.prodDate || !item.expDate ? 'production' : 'expiry');
     document.getElementById('fieldIsOpened').checked = Boolean(item.isOpened);
     document.getElementById('fieldOpenedDate').value = (item.quantity > 0 ? item.openedDate : item.archivedOpenedDate || item.openedDate) || '';
     document.getElementById('fieldFinishedDate').value = item.finishedDate || '';
