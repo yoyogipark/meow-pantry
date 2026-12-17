@@ -3306,7 +3306,17 @@
       return;
     }
     if (mode === 'edit') {
+      /* 切到后台再回来会触发整页重画；先把表单里刚填的内容存进草稿，以及保留各折叠区的展开状态 */
+      var liveForm = root.querySelector('#catProfileForm');
+      var openPanels = [];
+      if (liveForm) {
+        syncEditorDraft(liveForm);
+        liveForm.querySelectorAll('details').forEach(function (d, index) { if (d.open) openPanels.push(index); });
+      }
       root.innerHTML = renderEditor(cat);
+      if (openPanels.length) root.querySelectorAll('#catProfileForm details').forEach(function (d, index) {
+        if (openPanels.indexOf(index) >= 0) d.open = true;
+      });
       var profileForm = root.querySelector('#catProfileForm');
       syncProfileNameControls(profileForm);
       syncEditorDisclosureSummaries(profileForm);
