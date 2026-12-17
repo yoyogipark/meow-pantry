@@ -109,11 +109,12 @@ async function main() {
 
     root.querySelector('[data-action="medical-edit"]').click();
     await waitFor(() => root.querySelector('[data-action="medical-attachment-remove"]'), 'edit attachment');
-    window.confirm = () => false;
     root.querySelector('[data-action="medical-attachment-remove"]').click();
+    assert.equal(window.document.getElementById('confirmTitle').textContent, '移除这张照片？', 'uses the shared confirm sheet');
+    window.document.getElementById('confirmCancelBtn').click();
     assert.equal(root.querySelector('[data-medical-photo-count]').textContent, '已填 1 项', 'declining keeps the photo');
-    window.confirm = () => true;
     root.querySelector('[data-action="medical-attachment-remove"]').click();
+    window.document.getElementById('confirmOkBtn').click();
     assert.equal(root.querySelector('[data-medical-photo-count]').textContent, '未填写');
     root.querySelector('[data-action="medical-back-detail"]').click();
     window.document.getElementById('confirmCancelBtn').click();
@@ -121,6 +122,7 @@ async function main() {
     root.querySelector('[data-action="medical-edit"]').click();
     await waitFor(() => root.querySelector('[data-action="medical-attachment-remove"]'), 'edit attachment again');
     root.querySelector('[data-action="medical-attachment-remove"]').click();
+    window.document.getElementById('confirmOkBtn').click();
     root.querySelector('#medicalForm').dispatchEvent(new window.Event('submit', {bubbles: true, cancelable: true}));
     await waitFor(() => mp.state.medicalRecords[0].attachmentIds.length === 0 && root.querySelector('.medical-hero'), 'unlink');
     assert.equal((await mp.Storage.attachments.read(staged[0])).fileName, 'fictional.jpg');
