@@ -543,6 +543,8 @@
           return Number(flavor.quantity) > 0 && (Domain.hasSharedSeal(item) ? !item.isOpened : !flavor.openedDate);
         })
       : !item.isOpened && (MP.isFoodCategory(item.category) || item.category === 'med' || item.category === 'supplies'));
+    // 没记喂食就已经吃完 / 用完：直接核销（走原有「确认库存核销」流程，可选补记喂食）；日用品有自己的「记用完」按钮
+    var canFinish = stocked && item.category !== 'supplies';
     var openUnit = Domain.hasSharedSeal(item) && item.purchasePackaging.outerUnit ? item.purchasePackaging.outerUnit : item.unit || '件';
     function row(action, tone, icon, title, subtitle) {
       return '<button type="button" class="card-overflow-item card-overflow-item--' + tone + '" data-action="' + action +
@@ -554,6 +556,7 @@
       '<button type="button" class="card-overflow-trigger" data-action="card-menu" data-id="' + id + '" aria-label="更多操作" aria-expanded="false">' + Utils.uiIcon('more-vertical', 20) + '</button>' +
       '<div class="card-overflow-menu hidden-view" role="menu">' +
         (canOpen ? row('toggle-open', 'accent', MP.ICON_OPEN, item.category === 'supplies' ? '开封' : '记开封', '从在库拆 1 ' + openUnit) : '') +
+        (canFinish ? row('mark-empty', 'neutral', 'circle-check', '标记已吃完') : '') +
         row('edit', 'neutral', 'pencil', '编辑') +
         (showHistory ? row('item-history', 'neutral', 'refresh-cw', '历史记录') : '') +
         '<hr>' + row('delete', 'danger', 'trash-2', '删除') +

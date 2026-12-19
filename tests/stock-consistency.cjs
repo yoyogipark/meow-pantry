@@ -1908,11 +1908,11 @@ async function run() {
   assert.equal(openCard.querySelector('[data-action="card-menu"] use').getAttribute('href'), '#ui-more-vertical');
   openCard.querySelector('[data-action="card-menu"]').click();
   assert.deepEqual(Array.from(openCard.querySelectorAll('.card-overflow-menu .card-overflow-title'), node => node.textContent),
-    ['记开封', '编辑', '删除']);
+    ['记开封', '标记已吃完', '编辑', '删除']);
   const menuOpenRow = openCard.querySelector('.card-overflow-menu [data-action="toggle-open"]');
   assert.equal(menuOpenRow.querySelector('.card-overflow-subtitle').textContent, '从在库拆 1 ' + confirmOpenItem.unit);
   assert.deepEqual(Array.from(openCard.querySelectorAll('.card-overflow-menu .icon-tile'), tile => tile.className),
-    ['icon-tile icon-tile--accent', 'icon-tile icon-tile--neutral', 'icon-tile icon-tile--danger']);
+    ['icon-tile icon-tile--accent', 'icon-tile icon-tile--neutral', 'icon-tile icon-tile--neutral', 'icon-tile icon-tile--danger']);
   assert.equal(menuOpenRow.querySelector('.icon-tile use').getAttribute('href'), '#ui-' + w.MeowPantry.ICON_OPEN);
   assert.equal(w.MeowPantry.ICON_OPEN, 'scissors');
   const menuOpenTile = menuOpenRow.querySelector('.icon-tile').outerHTML;
@@ -1961,7 +1961,7 @@ async function run() {
   const openedMenu = card(confirmOpenItem.id).querySelector('.card-overflow-menu');
   assert.equal(openedMenu.querySelector('[data-action="toggle-open"]'), null, 'nothing unopened: no 记开封 row');
   assert.deepEqual(Array.from(openedMenu.children, node => node.tagName === 'HR' ? 'hr' : node.dataset.action),
-    ['edit', 'hr', 'delete'], 'the menu starts at 编辑 with the divider kept');
+    ['mark-empty', 'edit', 'hr', 'delete'], 'no 记开封 row; 标记已吃完 then 编辑, divider kept');
   assert.equal(w.document.body.textContent.includes('没有未开封的了'), false);
   assert.match(await waitForToast(openedToastStart, new RegExp(utils.formatCnDateText(yesterday))),
     new RegExp(utils.formatCnDateText(yesterday)));
