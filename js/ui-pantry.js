@@ -1247,7 +1247,7 @@
       var coverSrc = MP.getItemCoverSrc(it);
       var thumbHtml =
         '<button type="button" data-action="preview-img" data-id="' + Utils.escapeHtml(it.id) + '" aria-label="查看口粮图片" class="detail-card-photo">' +
-          '<img ' + Utils.photoAttributes(coverSrc, it) + ' alt="' + Utils.escapeHtml(it.name) + '" style="width:100%;height:100%;object-fit:cover;display:block;">' +
+          '<img ' + Utils.photoAttributes(coverSrc, it) + ' alt="' + Utils.escapeHtml(it.name) + '">' +
           lastFedHtml + UI.itemPhotoCountBadge(it) +
         '</button>';
 

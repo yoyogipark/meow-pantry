@@ -74,8 +74,7 @@
   };
 
   Utils.getPalatabilityIcon = function (key, size) {
-    var pixels = size === 32 ? 32 : 16;
-    return '<span class="palatability-emoji" aria-hidden="true" style="font-size:' + pixels + 'px">' +
+    return '<span class="palatability-emoji' + (size === 32 ? ' palatability-emoji--xl' : '') + '" aria-hidden="true">' +
       Utils.escapeHtml(MP.getPalatabilityEmoji(key)) + '</span>';
   };
 
@@ -665,6 +664,41 @@
     if (Math.abs(r - 0.75) <= 0.005) return '余3/4' + u;
     if (Math.abs(r - 0.25) <= 0.005) return '余1/4' + u;
     return '余' + (display ? Utils.formatPercent(r * 100) : (r < 0.0001 ? '不足0.01' : Utils.round2(r * 100)) + '%') + u;
+  };
+
+  // Display-only rounding: the stored fraction keeps full precision.
+  var COMMON_FRACTIONS = [[1 / 4, '1/4'], [1 / 3, '1/3'], [1 / 2, '1/2'], [2 / 3, '2/3'], [3 / 4, '3/4']];
+  Utils.formatPortionNumber = function (value) {
+    var v = Number(value);
+    if (!Number.isFinite(v) || v <= 0) return '0';
+    if (v < 1) {
+      var common = COMMON_FRACTIONS.find(function (entry) { return Math.abs(entry[0] - v) <= 0.005; });
+      if (common) return common[1];
+    }
+    return Utils.formatNumber(Utils.round2(v), 2);
+  };
+
+  Utils.formatPortionGrams = function (fraction, unitGrams) {
+    var grams = Number(fraction) * Number(unitGrams);
+    return Number.isFinite(grams) && grams > 0 ? Math.round(grams) + 'g' : '';
+  };
+
+  // e.g. 2/3罐（约57g）
+  Utils.formatPortionText = function (fraction, unit, unitGrams) {
+    var grams = Utils.formatPortionGrams(fraction, unitGrams);
+    return Utils.formatPortionNumber(fraction) + (unit || '') + (grams ? '（约' + grams + '）' : '');
+  };
+
+  // Opened + sealed balance, e.g. 余 5罐 + 2/3罐（约482g）
+  Utils.formatStockBalance = function (item) {
+    var unit = item.unit || '';
+    var frac = Number(item.openRemainFraction);
+    var qty = Number(item.quantity) || 0;
+    if (!(item.isOpened && qty >= 1 && frac > 0 && frac < 1) || item.flavors) return '余' + Utils.formatQuantity(qty, unit);
+    var whole = qty - 1;
+    var weight = Number(item.unit_net_weight_g) || Utils.legacyUnitWeight(item.spec, unit);
+    var grams = weight > 0 ? '（约' + Math.round((whole + frac) * weight) + 'g）' : '';
+    return '余 ' + (whole > 0 ? Utils.formatNumber(whole) + unit + ' + ' : '') + Utils.formatPortionNumber(frac) + unit + grams;
   };
 
   Utils.computePortionGramLabel = function (baseLabel, frac, specStr) {

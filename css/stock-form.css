@@ -1,7 +1,7 @@
 /* 录入 / 编辑商品 sheet — follows the form spec (DESIGN-SYSTEM.md §10).
    Colours come from the sheet-scoped palette in css/tokens.css. */
 
-#itemModalBackdrop { background: var(--overlay, rgba(60, 35, 15, .5)); }
+#itemModalBackdrop { background: var(--overlay-sheet); }
 #itemModalBackdrop .stock-form-sheet {
   position: relative;
   border-radius: 28px 28px 0 0;
@@ -446,7 +446,7 @@
   height: 22px;
   border-radius: 50%;
   background: var(--palette-ffffff);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+  box-shadow: var(--shadow-small-neutral);
   transition: transform .15s ease;
 }
 #itemModalBackdrop #itemForm .purchase-packaging-toggle input[role="switch"]:checked { background: var(--orange); }
@@ -561,7 +561,7 @@
 }
 #itemModalBackdrop #itemForm #stockPackSealMode button[aria-pressed="true"] {
   background: var(--palette-ffffff);
-  box-shadow: 0 1px 4px rgba(120, 80, 40, .15);
+  box-shadow: var(--shadow-small);
   color: var(--ink);
   font-weight: var(--fw-heavy);
 }
@@ -703,7 +703,7 @@
 }
 #itemModalBackdrop #itemForm :is(#stockDateMode, #stockUsageMode) button[aria-pressed="true"] {
   background: var(--palette-ffffff);
-  box-shadow: 0 1px 4px rgba(120, 80, 40, .15);
+  box-shadow: var(--shadow-small);
   color: var(--ink);
   font-weight: var(--fw-heavy);
 }
@@ -792,7 +792,7 @@
   height: 22px;
   border-radius: 50%;
   background: var(--palette-ffffff);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+  box-shadow: var(--shadow-small-neutral);
   transition: transform .15s ease;
 }
 #itemModalBackdrop #itemForm #fieldIsOpened[role="switch"]:checked { background: var(--orange); }
@@ -1080,3 +1080,13 @@ html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag .stock-e
   color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-heavy); line-height: 1;
 }
 #itemModalBackdrop #itemForm #stockFormMore[open] > summary .stock-form-more-hint { display: none; }
+
+/* 编辑组合包装时，总数变动后「剩余数量」短暂高亮 */
+#itemModalBackdrop #itemForm .stock-form-suffix.is-flash { animation: stock-qty-flash 0.9s ease-out; }
+@keyframes stock-qty-flash {
+  0% { background: var(--accent-soft); border-color: var(--orange); }
+  100% { background: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #itemModalBackdrop #itemForm .stock-form-suffix.is-flash { animation: none; background: var(--accent-soft); }
+}

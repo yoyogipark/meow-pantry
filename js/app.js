@@ -1653,6 +1653,11 @@
     feedAmount.addEventListener('input', function () {
       delete feedAmount.dataset.doseChoice;
       delete feedAmount.dataset.automaticPortion;
+      var gramTarget = selectedFeedItem();
+      if (gramTarget && UI.feedUnitSwitchable(gramTarget) && UI.feedUnitMode(gramTarget) === 'g') {
+        var clamped = UI.sanitizeFeedGrams(gramTarget);
+        if (clamped) UI.showToast(clamped);
+      }
       refreshFeedPortion(feedAmount.value !== feedAmount.dataset.lastDeductionAmount);
     });
     document.getElementById('feedDateInput').addEventListener('change', function () {
@@ -1708,10 +1713,31 @@
       var flavor = UI.getFeedFlavor(item);
       var portion = btn.dataset.portion;
       var previousAmount = feedAmount.value;
-      feedAmount.value = btn.hasAttribute('data-package-portion') && item && document.getElementById('feedForm').classList.contains('feed-care-mode')
-        ? UI.portionLabel(portion, btn.dataset.frac === '0.34' ? 1 / 3 : Number(btn.dataset.frac), item, flavor)
-        : portion;
+      var careMode = document.getElementById('feedForm').classList.contains('feed-care-mode');
+      var gramMode = item && UI.feedUnitSwitchable(item) && UI.feedUnitMode(item) === 'g';
+      var packageFraction = btn.dataset.frac === '0.34' ? 1 / 3 : Number(btn.dataset.frac);
+      if (gramMode) {
+        // 克模式输入框只放整数克；「上次」是按罐记的，按每件净含量换算。
+        feedAmount.value = /^\d+g$/.test(portion) ? portion.slice(0, -1) : UI.feedGramsText(portion, item);
+        var limit = UI.sanitizeFeedGrams(item);
+        if (limit) UI.showToast(limit);
+      } else if (btn.hasAttribute('data-package-portion') && item && (careMode || item.category === 'can')) {
+        feedAmount.value = UI.portionLabel(portion, packageFraction, item, flavor);
+      } else {
+        feedAmount.value = portion;
+      }
       refreshFeedPortion(feedAmount.value !== previousAmount);
+      UI.fitFeedAmount();
+    });
+
+    document.getElementById('feedAmountUnitSwitch').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-feed-unit]');
+      var item = selectedFeedItem();
+      if (!btn || !item || !UI.switchFeedUnit(item, btn.dataset.feedUnit)) return;
+      var limit = btn.dataset.feedUnit === 'g' ? UI.sanitizeFeedGrams(item) : '';
+      if (limit) UI.showToast(limit);
+      refreshFeedPortion(true);
+      UI.fitFeedAmount();
     });
 
     function closeSavedFeed() {
@@ -2651,7 +2677,24 @@
       document.getElementById(id).addEventListener('change', UI.syncModalUnitPriceHint);
     });
     ['fieldPackCount', 'fieldPackSize'].forEach(function (id) {
-      document.getElementById(id).addEventListener('input', UI.syncModalUnitPriceHint);
+      document.getElementById(id).addEventListener('input', function () {
+        UI.recomputePackRemaining();
+        UI.syncModalUnitPriceHint();
+      });
+    });
+    ['fieldPackCount', 'fieldPackSize', 'fieldPackOuterUnit', 'fieldUnit'].forEach(function (id) {
+      document.getElementById(id).addEventListener('blur', UI.touchPackaging);
+      document.getElementById(id).addEventListener('change', UI.touchPackaging);
+    });
+    document.getElementById('fieldQty').addEventListener('change', function () {
+      var max = Number(this.max);
+      if (this.max !== '' && Number.isFinite(max) && Number(this.value) > max) {
+        this.value = String(max);
+        UI.showToast('剩余数量不能超过总数 ' + max);
+      } else if (this.max !== '' && Number(this.value) < 0) {
+        this.value = '0';
+      }
+      UI.syncModalUnitPriceHint();
     });
     document.getElementById('fieldPrice').addEventListener('input', UI.syncModalUnitPriceHint);
     document.getElementById('fieldSpec').addEventListener('input', function () {
@@ -2831,6 +2874,7 @@
       saveItemForm();
     });
 
+    var packShrinkConfirmed = false;
     function saveItemForm(confirmedLocation, unitConfirmed, unitSnapshotReady) {
       if (!Storage.canMutate()) return;
       if (st.photoUploadPending) {
@@ -2898,6 +2942,18 @@
         return;
       }
       var purchasedQty = packaging ? packaging.count * packaging.size : 0;
+      var packOriginal = id && st.items.find(function (item) { return item.id === id; });
+      var packShrink = packOriginal && packaging && UI.packTotalEditable(packOriginal)
+        ? UI.packConsumed(packOriginal) - purchasedQty : 0;
+      if (packShrink > 0 && !packShrinkConfirmed) {
+        UI.openConfirm('新总数少于已消耗数量',
+          '已消耗 ' + Utils.formatNumber(UI.packConsumed(packOriginal)) + ' ' + packOriginal.unit + '，新总数只有 ' +
+          purchasedQty + ' ' + packOriginal.unit + '，剩余将记为 0。确认保存吗？', '确认保存', function () {
+            packShrinkConfirmed = true;
+            try { saveItemForm(confirmedLocation, unitConfirmed, unitSnapshotReady); } finally { packShrinkConfirmed = false; }
+          });
+        return;
+      }
       var newQty = packaging && !id
         ? purchasedQty
         : Math.max(0, Utils.round2(Number(document.getElementById('fieldQty').value) || 0));

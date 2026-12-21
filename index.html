@@ -7,20 +7,20 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="喵喵粮仓">
   <meta name="color-scheme" content="light dark">
-  <meta name="application-version" content="734">
+  <meta name="application-version" content="741">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EE">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1E1B18">
-  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v734</title>
+  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v741</title>
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
-  <link rel="stylesheet" href="./css/tokens.css?v=734">
-  <link rel="stylesheet" href="./css/styles.css?v=734">
-  <link rel="stylesheet" href="./css/profile.css?v=734">
-  <link rel="stylesheet" href="./css/controls.css?v=734">
-  <link rel="stylesheet" href="./css/pantry.css?v=734">
-  <link rel="stylesheet" href="./css/stock-form.css?v=734">
-  <link rel="stylesheet" href="./css/daily.css?v=734">
+  <link rel="stylesheet" href="./css/tokens.css?v=741">
+  <link rel="stylesheet" href="./css/styles.css?v=741">
+  <link rel="stylesheet" href="./css/profile.css?v=741">
+  <link rel="stylesheet" href="./css/controls.css?v=741">
+  <link rel="stylesheet" href="./css/pantry.css?v=741">
+  <link rel="stylesheet" href="./css/stock-form.css?v=741">
+  <link rel="stylesheet" href="./css/daily.css?v=741">
 </head>
 <body>
   <section id="releaseStartupPanel" class="ios-card release-panel release-panel--lg" hidden role="status" aria-live="polite"
@@ -1357,9 +1357,15 @@
             <label for="feedAmountInput"><span id="feedAmountLabel">投喂份量</span> <span class="required-mark">*</span></label>
             <span id="feedSplitHintTag" class="feed-remaining-hint"></span>
           </div>
-          <div class="feed-amount-input-wrap">
-            <input id="feedAmountInput" type="text" required placeholder="如：1/2、1/3、40g" class="ios-input" aria-describedby="feedAmountDefaultUnit feedAmountError feedAmountHint">
-            <span id="feedAmountDefaultUnit" class="feed-amount-default-unit hidden-view"></span>
+          <div class="feed-amount-row">
+            <div class="feed-amount-input-wrap">
+              <input id="feedAmountInput" type="text" required placeholder="如：1/2、1/3、40g" class="ios-input" aria-describedby="feedAmountDefaultUnit feedAmountError feedAmountHint">
+              <span id="feedAmountDefaultUnit" class="feed-amount-default-unit hidden-view"></span>
+            </div>
+            <div id="feedAmountUnitSwitch" class="seg feed-unit-switch hidden-view" role="group" aria-label="份量单位">
+              <button type="button" data-feed-unit="can" aria-pressed="true">罐</button>
+              <button type="button" data-feed-unit="g" aria-pressed="false">克</button>
+            </div>
           </div>
           <p id="feedAmountError" class="feed-amount-error hidden-view" role="status"></p>
           <p id="feedAmountHint" class="feed-amount-hint hidden-view" role="status"></p>
@@ -1655,22 +1661,22 @@
   </div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=734"></script>
-  <script src="./js/constants.js?v=734"></script>
-  <script src="./js/utils.js?v=734"></script>
-  <script src="./js/forecast.js?v=734"></script>
-  <script src="./js/domain.js?v=734"></script>
-  <script src="./js/authority-budget.js?v=734"></script>
-  <script src="./js/storage.js?v=734"></script>
-  <script src="./js/stats.js?v=734"></script>
-  <script src="./js/modal.js?v=734"></script>
-  <script src="./js/ui.js?v=734"></script>
-  <script src="./js/ui-pantry.js?v=734"></script>
-  <script src="./js/ui-daily.js?v=734"></script>
-  <script src="./js/ui-settings.js?v=734"></script>
-  <script src="./js/cat-profile.js?v=734"></script>
-  <script src="./js/medical-record.js?v=734"></script>
-  <script src="./js/ui-profile.js?v=734"></script>
-  <script src="./js/app.js?v=734"></script>
+  <script src="./js/covers.js?v=741"></script>
+  <script src="./js/constants.js?v=741"></script>
+  <script src="./js/utils.js?v=741"></script>
+  <script src="./js/forecast.js?v=741"></script>
+  <script src="./js/domain.js?v=741"></script>
+  <script src="./js/authority-budget.js?v=741"></script>
+  <script src="./js/storage.js?v=741"></script>
+  <script src="./js/stats.js?v=741"></script>
+  <script src="./js/modal.js?v=741"></script>
+  <script src="./js/ui.js?v=741"></script>
+  <script src="./js/ui-pantry.js?v=741"></script>
+  <script src="./js/ui-daily.js?v=741"></script>
+  <script src="./js/ui-settings.js?v=741"></script>
+  <script src="./js/cat-profile.js?v=741"></script>
+  <script src="./js/medical-record.js?v=741"></script>
+  <script src="./js/ui-profile.js?v=741"></script>
+  <script src="./js/app.js?v=741"></script>
 </body>
 </html>

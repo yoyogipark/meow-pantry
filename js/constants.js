@@ -64,7 +64,7 @@
   };
 
   MP.FOOD_SUBTYPES = {
-    can: { label: '包装类型', options: ['罐头', '餐盒', '餐包'], innerUnits: { '罐头': '罐', '餐盒': '杯', '餐包': '包' } },
+    can: { label: '包装类型', options: ['罐头', '餐盒', '餐包'], innerUnits: { '罐头': '罐', '餐盒': '盒', '餐包': '包' }, defaultInnerUnit: '罐' },
     freeze: { label: '冻干类型', options: ['主食冻干', '零食冻干', '冻干粉末'] },
     dry: { label: '商品形态', options: [], optional: true, hidden: true },
     treat: { label: '商品形态', options: ['猫条', '肉干', '饼干', '洁齿', '奶制品', '其他'], optional: true },
@@ -104,7 +104,7 @@
   MP.ITEM_FORM_RULES = {
     can: {
       '罐头': { units: ['罐'], defaultUnit: '罐', conversionLayout: 'none' },
-      '餐盒': { units: ['杯'], defaultUnit: '杯', conversionLayout: 'none' },
+      '餐盒': { units: ['盒', '杯'], defaultUnit: '盒', conversionLayout: 'none' },
       '餐包': { units: ['包'], defaultUnit: '包', conversionLayout: 'none' }
     },
     freeze: {

@@ -114,6 +114,73 @@
     });
   }
 
+  // 零食 / 营养品 / 药品 / 日用品四张小卡的数量行：一行显示，不换行、不出现「…」截断
+  var miniQuantityObserver = null;
+
+  function miniQuantityHtml(texts, shown, mode) {
+    var parts = texts.slice(0, shown).map(function (text) {
+      return '<span class="fnote-mini-part">' + Utils.escapeHtml(text) + '</span>';
+    });
+    if (shown < texts.length) parts.push('<span class="fnote-mini-part fnote-mini-more">+' + (texts.length - shown) + '</span>');
+    return '<span class="fnote-mini-line fnote-mini-line--' + mode + '">' + parts.join('') + '</span>';
+  }
+
+  // 小卡数量按「单位数」分级显示，第一个一行放得下的就用（实际挑选在 fitMiniQuantities 里按宽度量）：
+  //   ≤2 项：原字号，项间「 · 」；  3 项：按数量从多到少，去掉「·」两侧空格并缩一级字号；
+  //   更多项或最窄屏放不下：保留数量最多的前几项，其余合并成「+N」（整张小卡可点，进入该分类列表看完整明细）。
+  function miniStockLabel(stock) {
+    var units = Object.keys(stock.stockByUnit);
+    var entries = units.map(function (unit) {
+      return { text: Utils.formatQuantity(stock.stockByUnit[unit], unit), quantity: stock.stockByUnit[unit] };
+    });
+    if (entries.length > 2) {
+      entries.sort(function (a, b) { return b.quantity - a.quantity; });
+    }
+    var texts = entries.map(function (entry) { return entry.text; });
+    return { html: miniQuantityHtml(texts, Math.min(texts.length, 3), entries.length <= 2 ? 'normal' : 'compact'), texts: texts };
+  }
+
+  function miniQuantityElement(stock) {
+    if (!stock.skus) return '<strong class="fnote-mini-qty">0</strong>';
+    var label = miniStockLabel(stock);
+    return '<strong class="fnote-mini-qty" data-quantities="' + Utils.escapeHtml(JSON.stringify(label.texts)) +
+      '" aria-label="' + Utils.escapeHtml(label.texts.join('、')) + '">' + label.html + '</strong>';
+  }
+
+  // 候选顺序：≤2 项先用原样式；然后全部项紧凑样式（≤3 项）；再依次保留更少的项并把其余合并成「+N」
+  function miniQuantityCandidates(count) {
+    var candidates = [];
+    if (count <= 2) candidates.push({ shown: count, mode: 'normal' });
+    // 紧凑样式缩一级字号（--fs-support），还放不下再缩到 --fs-caption（11px，不再往下）
+    for (var shown = Math.min(3, count); shown >= 1; shown -= 1) {
+      candidates.push({ shown: shown, mode: 'compact' }, { shown: shown, mode: 'tight' });
+    }
+    return candidates;
+  }
+
+  function fitMiniQuantities() {
+    var grid = document.getElementById('categoryStatsGrid');
+    if (!grid) return;
+    if (!miniQuantityObserver && global.ResizeObserver) {
+      miniQuantityObserver = new global.ResizeObserver(fitMiniQuantities);
+      miniQuantityObserver.observe(grid);
+    }
+    grid.querySelectorAll('.fnote-mini-qty[data-quantities]').forEach(function (box) {
+      if (!box.clientWidth) return; // 页面还没显示时量不出来，等显示后 ResizeObserver 会再调一次
+      var texts = JSON.parse(box.dataset.quantities);
+      var candidates = miniQuantityCandidates(texts.length);
+      for (var i = 0; i < candidates.length; i += 1) {
+        var key = candidates[i].shown + candidates[i].mode;
+        if (box.dataset.fit !== key) {
+          box.innerHTML = miniQuantityHtml(texts, candidates[i].shown, candidates[i].mode);
+          box.dataset.fit = key;
+        }
+        var line = box.firstElementChild;
+        if (line.getBoundingClientRect().width <= box.clientWidth + 0.5 || i === candidates.length - 1) break;
+      }
+    });
+  }
+
   Stats.toggleTimeline = function () {
     timelineExpanded = !timelineExpanded;
     Stats.renderStatsView();
@@ -639,15 +706,6 @@
         '</button>' + (prediction ? '<div class="forecast-notices">' + prediction + '</div>' : '') + '</article>';
     }
 
-    // 小卡数量最多显示两项，其余用省略号，按整项截断
-    function miniStockLabel(stock) {
-      var units = Object.keys(stock.stockByUnit);
-      var parts = units.slice(0, 2).map(function (unit) { return Utils.formatQuantity(stock.stockByUnit[unit], unit); });
-      if (units.length > 2) parts.push('…');
-      // 每一项单独成块：一行放不下的整项一起藏起来，不会截成半个单位
-      return parts.map(function (part) { return '<span class="fnote-mini-part">' + Utils.escapeHtml(part) + '</span>'; }).join('');
-    }
-
     function miniNote(key) {
       var category = MP.CATEGORIES[key];
       var stock = catStats[key];
@@ -669,12 +727,13 @@
       return '<button type="button" class="note note--mini note--' + miniPaper[key] + ' forecast-tile forecast-tile--' + key +
         '" data-jump-cat="' + key + '"' + (detail ? ' title="' + Utils.escapeHtml(detail) + '"' : '') + '><i class="magnet" aria-hidden="true"></i><i class="note-fold" aria-hidden="true"></i>' +
         '<span class="fnote-mini-name">' + category.label + '</span>' +
-        '<strong class="fnote-mini-qty">' + (stock.skus ? miniStockLabel(stock) : '0') + '</strong></button>';
+        miniQuantityElement(stock) + '</button>';
     }
 
     var catGridHtml = '<div class="forecast-notes forecast-notes--main">' + mainKeys.map(mainNote).join('') + '</div>' +
       '<div class="forecast-notes forecast-notes--mini">' + miniKeys.map(miniNote).join('') + '</div>';
     document.getElementById('categoryStatsGrid').innerHTML = catGridHtml;
+    fitMiniQuantities();
     renderEffectReserve(st.items);
 
     var activeItems = st.items.filter(function (item) { return item.quantity > 0; });

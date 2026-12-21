@@ -144,7 +144,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewDaily #dailyHome #dailyMedReminders .med-reminder-group > .daily-care-reminder-summary { padding: 9px 14px; gap: 10px; }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary .med-reminder-icon {
   display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%;
-  background: var(--palette-ffffff); box-shadow: 0 2px 5px rgba(120, 80, 40, .12); color: var(--remind-icon);
+  background: var(--palette-ffffff); box-shadow: var(--shadow-float); color: var(--remind-icon);
 }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary .med-reminder-icon svg { width: 20px; height: 20px; color: var(--remind-icon); }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-heading { gap: 8px; white-space: nowrap; }
