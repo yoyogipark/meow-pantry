@@ -679,7 +679,7 @@
 }
 
 /* ---------- 日期与保鲜 ---------- */
-#itemModalBackdrop #itemForm #stockDateMode {
+#itemModalBackdrop #itemForm :is(#stockDateMode, #stockUsageMode) {
   display: flex;
   gap: 0;
   height: auto;
@@ -688,8 +688,8 @@
   border-radius: 11px;
   background: var(--beige);
 }
-#itemModalBackdrop #itemForm #stockDateMode.hidden-view { display: none; }
-#itemModalBackdrop #itemForm #stockDateMode button {
+#itemModalBackdrop #itemForm :is(#stockDateMode, #stockUsageMode).hidden-view { display: none; }
+#itemModalBackdrop #itemForm :is(#stockDateMode, #stockUsageMode) button {
   height: 24px;
   min-height: 24px;
   padding: 0 9px;
@@ -701,7 +701,7 @@
   font-weight: var(--fw-semibold);
   white-space: nowrap;
 }
-#itemModalBackdrop #itemForm #stockDateMode button[aria-pressed="true"] {
+#itemModalBackdrop #itemForm :is(#stockDateMode, #stockUsageMode) button[aria-pressed="true"] {
   background: var(--palette-ffffff);
   box-shadow: 0 1px 4px rgba(120, 80, 40, .15);
   color: var(--ink);

@@ -2277,7 +2277,7 @@
       document.getElementById('stockWeightPresetOptions').replaceChildren();
       return;
     }
-    var weights = MP.STOCK_WEIGHT_PRESETS[category] || [];
+    var weights = MP.STOCK_WEIGHT_PRESETS[category === 'can' ? 'can_' + UI.formUsage() : category] || [];
     document.getElementById('stockWeightPresets').classList.toggle('hidden-view', !weights.length);
     document.getElementById('stockWeightPresetOptions').innerHTML = weights.map(function (grams) {
       return '<button type="button" data-preset-grams="' + grams + '" class="quick-pick-chip">' +
@@ -2285,8 +2285,29 @@
     }).join('');
   }
 
+  /* 湿粮用途（主食 | 零食）：只在湿粮分类显示，只换常用规格，不动已填内容、不影响必填进度 */
+  UI.formUsage = function () {
+    return document.getElementById('stockUsageMode').dataset.usage === 'snack' ? 'snack' : 'main';
+  };
+
+  UI.setFormUsage = function (usage) {
+    var picker = document.getElementById('stockUsageMode');
+    picker.dataset.usage = usage === 'snack' ? 'snack' : 'main';
+    picker.querySelectorAll('button').forEach(function (button) {
+      button.setAttribute('aria-pressed', String(button.dataset.stockUsage === picker.dataset.usage));
+    });
+  };
+
+  UI.syncFormUsageVisibility = function () {
+    var wet = MP.state.formCat === 'can';
+    document.getElementById('stockUsageMode').classList.toggle('hidden-view', !wet);
+    // 开关占据标题行右侧，湿粮时不再显示「类别：湿粮」文字
+    document.getElementById('stockFormCategoryNote').classList.toggle('hidden-view', wet);
+  };
+
   UI.refreshNetWeightPresets = function () {
     renderStockWeightPresets(MP.state.formCat);
+    syncStockWeightPresets();
   };
 
   UI.syncNetWeightUnitOptions = function () {
@@ -2444,6 +2465,7 @@
     if (editIcon) editIcon.innerHTML = Utils.getCategoryIcon(catKey, 24);
     var categoryNote = document.getElementById('stockFormCategoryNote');
     if (categoryNote) categoryNote.textContent = '类别：' + catInfo.label;
+    UI.syncFormUsageVisibility();
     var form = document.getElementById('itemForm');
     form.classList.toggle('stock-form-supplies', supplies);
     var dates = document.getElementById('stockFormDates');
@@ -2495,7 +2517,7 @@
     }
     var nameExamples = { dry: '鸡肉无谷配方', can: '鸡肉主食罐', freeze: '冻干鸡胸肉', treat: '金枪鱼猫条', supp: '益生菌', med: '大宠爱外驱', supplies: '豆腐猫砂 / 宠物湿巾' };
     document.getElementById('fieldName').placeholder = '如：' + (nameExamples[catKey] || nameExamples.dry);
-    var presetMonths = catKey === 'dry' ? [12, 18, 21, 24] : catKey === 'can' ? [24, 36] : [12, 24, 36];
+    var presetMonths = catKey === 'dry' ? [12, 18, 21, 24] : catKey === 'can' ? [18, 24, 36] : [12, 24, 36];
     document.getElementById('stockShelfPresetOptions').innerHTML = presetMonths.map(function (months) {
       return '<button type="button" data-preset-months="' + months + '" class="quick-pick-chip">' + months + '个月</button>';
     }).join('');
@@ -3357,6 +3379,7 @@
     document.getElementById('fieldSubtypeCustom').value = '';
     document.getElementById('stockUsageConfig').open = false;
     document.getElementById('modalTitle').textContent = '录入商品';
+    UI.setFormUsage('main');
     setItemFormMode('add');
     document.getElementById('fieldId').value = '';
     document.getElementById('fieldIsRestockMode').value = '';
@@ -3440,6 +3463,7 @@
     UI.resetFormPhotos(MP.getItemImages(item));
     document.getElementById('fieldPhotoInput').value = '';
     resetSubtypeForm(item, Boolean(document.getElementById('fieldId').value));
+    UI.setFormUsage(item.usage);
     UI.syncModalCategoryUI(item.category || 'dry', false);
     setPurchasePackagingForm(item);
     UI.syncItemUsageConfig();
@@ -3516,6 +3540,7 @@
     UI.resetFormPhotos(MP.getItemImages(item));
     document.getElementById('fieldPhotoInput').value = '';
     resetSubtypeForm(item, Boolean(document.getElementById('fieldId').value));
+    UI.setFormUsage(item.usage);
     UI.syncModalCategoryUI(item.category || 'dry', false);
     setPurchasePackagingForm(item);
     UI.syncItemUsageConfig();

@@ -114,6 +114,7 @@
     items.forEach(function (item) {
       var category = result[item.category];
       if (!category || !positive(item.quantity)) return;
+      if (!Utils.countsAsMeal(item)) return; // 零食罐只计入库存，不计入口粮预测
       if (item.isSample) { category.samples++; return; }
       category.realStock++;
       var stock = Forecast.batchStock(item, expiryToday || today);

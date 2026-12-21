@@ -484,6 +484,7 @@
     st.statusFilter = 'in_stock';
     st.pantryHealthFilter = '';
     st.catFilter = 'all';
+    st.snackCanFilter = false;
     st.brandFilter = 'all';
     st.searchQuery = '';
     st.pantryPage = 1;
@@ -2217,6 +2218,12 @@
       UI.showToast('已筛选分类：' + (MP.CATEGORIES[catKey] ? MP.CATEGORIES[catKey].label : catKey));
     });
 
+    document.getElementById('snackCanFilterBtn').addEventListener('click', function () {
+      st.snackCanFilter = !st.snackCanFilter;
+      st.pantryPage = 1;
+      UI.renderAll();
+    });
+
     function openExpiredDiscard(btn) {
       var id = btn.dataset.discardItem;
       var flavorId = btn.dataset.discardFlavor || '';
@@ -2680,6 +2687,12 @@
       UI.syncModalUnitPriceHint();
       UI.syncStockRequiredProgress();
     });
+    document.getElementById('stockUsageMode').addEventListener('click', function (ev) {
+      var button = ev.target.closest('[data-stock-usage]');
+      if (!button) return;
+      UI.setFormUsage(button.dataset.stockUsage);
+      UI.refreshNetWeightPresets();
+    });
     document.getElementById('stockDateMode').addEventListener('click', function (ev) {
       var button = ev.target.closest('[data-stock-date]');
       if (button) UI.selectStockDateMode(button.dataset.stockDate);
@@ -3062,6 +3075,7 @@
         unit_spec_value: st.formCat === 'supplies' || isVolumeSpec || isMilligramSpec ? netWeight : null,
         unit_spec_unit: st.formCat === 'supplies' || isVolumeSpec || isMilligramSpec ? document.getElementById('fieldNetWeightUnit').value : '',
         subtype: subtype,
+        usage: st.formCat === 'can' ? UI.formUsage() : undefined,
         feedUsageUnit: usageUnit,
         feedUsagePerItem: usagePerItem,
         brand: brand,
@@ -3106,7 +3120,7 @@
         var prevIt = st.items.find(function (x) { return x.id === id; });
         if (prevIt) {
           var editableOptionalFields = new Set(['photoIds', 'imageData', 'image', 'flavors', 'purchasePackaging',
-            'subtype', 'unit_spec_value', 'unit_spec_unit', 'palatability', 'medicationUsageEvents', 'portionRevision']);
+            'subtype', 'usage', 'unit_spec_value', 'unit_spec_unit', 'palatability', 'medicationUsageEvents', 'portionRevision']);
           Object.keys(prevIt).forEach(function (key) {
             if (!Object.hasOwn(record, key) && !editableOptionalFields.has(key)) {
               Object.defineProperty(record, key, { value: prevIt[key], enumerable: true, writable: true, configurable: true });

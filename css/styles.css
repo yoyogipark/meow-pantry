@@ -2168,12 +2168,12 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 #itemForm #flavorSummary.is-invalid { outline: 1px solid var(--status-danger-text); }
 
 .stock-form-date-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-#stockDateMode { box-sizing: border-box; display: flex; gap: 3px; height: 40px; padding: 2px; border-radius: 10px; background: var(--status-neutral-bg); margin-bottom: 8px; }
-#itemForm #stockDateMode button {
+#stockDateMode, #stockUsageMode { box-sizing: border-box; display: flex; gap: 3px; height: 40px; padding: 2px; border-radius: 10px; background: var(--status-neutral-bg); margin-bottom: 8px; }
+#itemForm :is(#stockDateMode, #stockUsageMode) button {
   box-sizing: border-box; flex: 1; height: 36px; min-height: 36px; padding: 0; border: 1px solid transparent; border-radius: 8px;
   background: transparent; color: var(--text-muted); font-size: var(--fs-body); cursor: pointer;
 }
-#itemForm #stockDateMode button[aria-pressed="true"] {
+#itemForm :is(#stockDateMode, #stockUsageMode) button[aria-pressed="true"] {
   border-color: var(--border-warm); background: var(--card-bg); color: var(--text-main); font-weight: var(--fw-semibold);
 }
 
@@ -5414,8 +5414,8 @@ html body #viewStats #statsSubViewStock > .feeding-attention.hidden-view + .feed
 }
 #viewStats #categoryStatsGrid .forecast-category::after { content: none; }
 #viewStats #categoryStatsGrid .forecast-category:focus-visible { outline: 2px solid var(--color-primary-text); outline-offset: 2px; border-radius: 6px; }
-#viewStats .fnote-name { display: inline-flex; align-items: center; gap: 3px; color: var(--cat-ink, var(--text-title)); font-size: var(--fs-label); font-weight: var(--fw-heavy); white-space: nowrap; }
-#viewStats .fnote-name svg { flex: none; width: 12px; height: 12px; padding: 0; border-radius: 0; background: none; color: var(--cat-ink, currentColor); }
+#viewStats .fnote-name { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--cat-ink, var(--text-title)); font-size: var(--fs-label); font-weight: var(--fw-heavy); white-space: nowrap; }
+#viewStats .fnote-name svg { flex: none; margin: 0; width: 12px; height: 12px; padding: 0; border-radius: 0; background: none; color: var(--cat-ink, currentColor); }
 #viewStats .fnote-days { display: inline-flex; align-items: baseline; justify-content: center; min-height: 32px; }
 #viewStats #categoryStatsGrid .forecast-days { display: inline-flex; align-items: baseline; gap: var(--space-2); padding: 0; border-radius: 0; background: none; color: var(--text-title); }
 #viewStats #categoryStatsGrid .forecast-days b, #viewStats #categoryStatsGrid .forecast-quantity { color: inherit; font-size: var(--fs-display); font-weight: var(--fw-heavy); line-height: 1.2; }
@@ -5424,10 +5424,14 @@ html body #viewStats #statsSubViewStock > .feeding-attention.hidden-view + .feed
 #viewStats #categoryStatsGrid .forecast-days--soon { color: var(--tone-soon-text); }
 #viewStats #categoryStatsGrid .forecast-days--urgent { color: var(--tone-expired-text); }
 #viewStats .fnote-total { color: var(--text-title); font-size: var(--fs-label-sm); font-weight: var(--fw-heavy); }
+#viewStats .fnote-mini-qty:has(.fnote-mini-part) { display: flex; flex-wrap: wrap; justify-content: center; width: 100%; height: 1lh; overflow: hidden; text-overflow: clip; }
+#viewStats .fnote-mini-part { white-space: nowrap; }
+#viewStats .fnote-mini-part + .fnote-mini-part::before { content: "\00a0·\00a0"; }
+#viewStats .fnote-name .fnote-sub { color: var(--text-muted); font-size: var(--fs-micro); font-weight: inherit; white-space: nowrap; }
 #viewStats .fnote-usage { max-width: 100%; color: var(--text-muted); font-size: var(--fs-micro); white-space: nowrap; }
 /* 开封 / 临期小标签：右上角歪着贴 */
 #viewStats #categoryStatsGrid .forecast-package-status {
-  position: absolute; z-index: 3; top: 3px; right: -8px; align-self: auto; margin: 0; padding: 2px var(--space-6); overflow: visible;
+  position: absolute; z-index: 3; top: calc(3px - var(--space-8)); right: -8px; align-self: auto; margin: 0; padding: 2px var(--space-6); overflow: visible;
   border: 0; border-radius: 4px; background: var(--page-card-bg); box-shadow: 0 1px 3px rgba(120, 80, 40, .18);
   color: var(--danger-text); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 1.3; text-overflow: clip; transform: rotate(-8deg);
 }

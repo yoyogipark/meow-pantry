@@ -169,6 +169,9 @@
     return Utils.formatSentenceDate(date) + ' ' + Utils.getWeekdayName(date);
   }
 
+  // 零食用途的湿粮归到「零食」合计，不计入湿粮口粮
+  function mealCategory(log) { return Domain.logCountsAsMeal(log) ? log.category : 'treat'; }
+
   function isFood(log) { return MP.getCategoryGroup(log.category) === 'food' && !Domain.getCareType(log); }
 
   function weekTitle(start, end) {
@@ -347,10 +350,11 @@
     var totals = { dry: 0, freeze: 0, can: 0, treat: 0 };
     var unknown = 0;
     rows.forEach(function (row) {
-      if (!isFood(row.log) || !countedCategories.includes(row.log.category)) return;
+      var bucket = mealCategory(row.log);
+      if (!isFood(row.log) || !countedCategories.includes(bucket)) return;
       var amount = UI.getFeedingAmount(row.log);
       if (amount.grams === null) unknown++;
-      else totals[row.log.category] += amount.grams;
+      else totals[bucket] += amount.grams;
     });
     var selectedDate = MP.state.selectedLogDate;
     var isYesterday = !isToday && selectedDate === Utils.shiftDaysFromDate(Utils.getTodayStr(), -1);
@@ -619,7 +623,7 @@
     var seen = {};
     for (var i = 0; i < foods.length; i++) {
       var log = foods[i];
-      if (log.category === 'treat') continue;
+      if (mealCategory(log) === 'treat') continue;
       var amount = UI.getFeedingAmount(log);
       if (amount.grams === null || amount.estimated) return null;
       eaten += amount.grams;
@@ -638,7 +642,7 @@
     var mixed = Boolean(MP.Storage.getPreviewSources() && MP.Storage.getPreviewSources().mixed);
     if (mixed) return '数据来源不一致，合计暂不可用';
     return categories.concat('treat').map(function (category) {
-      var matches = foods.filter(function (log) { return log.category === category; });
+      var matches = foods.filter(function (log) { return mealCategory(log) === category; });
       if (!matches.length) return '';
       var amounts = matches.map(UI.getFeedingAmount);
       var known = amounts.filter(function (amount) { return amount.grams !== null; });
