@@ -3023,6 +3023,22 @@ async function run() {
   assert.equal(wetTile().querySelector('.forecast-snack-link'), null, 'wet card has no extra snack line');
   assert.match(el('categoryStatsGrid').querySelector('.forecast-tile--treat .fnote-mini-qty').textContent, /3罐/);
   assert.notEqual(el('categoryStatsGrid').querySelector('.forecast-tile--treat .fnote-mini-qty').textContent, snackBefore);
+  {
+    // 小卡数量：≥3 项按数量从多到少排；超过 3 项先显示前三项 + 「+N」（宽度不够时由浏览器端 fitMiniQuantities 再收缩）
+    const extras = [make('mini-a', 13, '支', { category: 'treat' }), make('mini-b', 1, '袋', { category: 'treat' }), make('mini-c', 1, '瓶', { category: 'treat' })];
+    state.items.push(...extras);
+    ui.renderAll();
+    const qty = el('categoryStatsGrid').querySelector('.forecast-tile--treat .fnote-mini-qty');
+    const quantities = JSON.parse(qty.dataset.quantities);
+    assert.ok(quantities.length >= 4, 'treat card lists every unit');
+    assert.equal(quantities[0], '13支', 'largest quantity first');
+    assert.match(quantities[1], /3罐/);
+    assert.equal(qty.querySelectorAll('.fnote-mini-part:not(.fnote-mini-more)').length, 3, 'top three units shown');
+    assert.equal(qty.querySelector('.fnote-mini-more').textContent, '+' + (quantities.length - 3), 'rest merged into +N');
+    assert.equal(qty.getAttribute('aria-label'), quantities.join('、'), 'full detail stays available to assistive tech');
+    state.items = state.items.filter(item => !extras.includes(item));
+    ui.renderAll();
+  }
   assert.equal(el('priorityFeedList').querySelector('[data-priority-feed="snack-can"]'), null, 'snack cans stay out of the feed queue');
   state.catFilter = 'treat'; state.snackCanFilter = true; ui.renderAll(); ui.switchTab('pantry');
   assert.ok(el('pantryList').textContent.includes('零食罐甲'));
