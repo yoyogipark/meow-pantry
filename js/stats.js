@@ -96,7 +96,7 @@
 
   function missingWetRemainder(items, today) {
     return items.find(function (item) {
-      if (item.category !== 'can' || item.isSample || !(Number(item.quantity) > 0) ||
+      if (item.category !== 'can' || !Utils.countsAsMeal(item) || item.isSample || !(Number(item.quantity) > 0) ||
           !MP.Forecast.unitGrams(item) || Utils.diffDaysFromToday(item.expDate, today) < 0) return false;
       var shared = Domain.hasSharedSeal(item);
       if (shared && item.isOpened && Utils.openShelfDaysRemaining(item.openedDate, item.openDaysLimit, today) < 0) return false;
@@ -377,6 +377,17 @@
     Domain.archiveStatisticsItems(items).forEach(function (it) {
       var q = Number(it.quantity) || 0;
       var ck = catStats[it.category] ? it.category : 'dry';
+      if (Utils.isSnackCan(it) && q > 0) {
+        // 零食罐：库存并入零食小卡（按包装单位累加），不进湿粮大卡
+        catStats.treat.skus += 1;
+        addUnitQuantity(catStats.treat.stockByUnit, it.unit || '罐', q);
+        if (it.price) {
+          if (it.currency === 'JPY') groupTotals.food.jpy += q * Number(it.price);
+          else groupTotals.food.cny += q * Number(it.price);
+        }
+        groupTotals.food.batches += 1;
+        return;
+      }
       var grp = MP.getCategoryGroup(ck);
       var category = catStats[ck];
       var unit = it.unit || '件';
@@ -551,7 +562,7 @@
     var urgent = Object.keys(forecasts).filter(function (key) { return forecasts[key].low; })
       .sort(function (a, b) { return forecasts[a].days - forecasts[b].days; })[0];
 
-    var mainKeys = ['can', 'dry', 'freeze'];
+    var mainKeys = ['dry', 'can', 'freeze'];
     var miniKeys = ['treat', 'supp', 'med', 'supplies'];
     var mainPaper = { can: 'yellow', dry: 'orange', freeze: 'blue' };
     var miniPaper = { treat: 'pink', supp: 'green', med: 'lilac', supplies: 'beige' };
@@ -563,7 +574,7 @@
       var data = forecasts[key];
       var stockLabel = stockLabelOf(stock);
       var packageStatus = packageStatusActions(key, st.items.filter(function (item) {
-        return item.category === key;
+        return item.category === key && !Utils.isSnackCan(item);
       }));
       var tone = forecastTone(data && data.days);
       var hasDays = Boolean(data && data.days !== null);
@@ -620,11 +631,21 @@
       return '<article class="note note--' + mainPaper[key] + ' forecast-tile forecast-tile--' + key +
         (tone === 'urgent' ? ' forecast-tile--urgent' : '') + '">' + catHeadMagnet() + '<i class="note-fold" aria-hidden="true"></i>' + packageStatus +
         '<button type="button" class="forecast-category" data-jump-cat="' + key + '">' +
-          '<span class="fnote-name">' + Utils.getCategoryIcon(key, 16) + category.label + '</span>' +
+          '<span class="fnote-name">' + Utils.getCategoryIcon(key, 16) + category.label +
+            (key === 'can' ? '<small class="fnote-sub">· 主食</small>' : '') + '</span>' +
           '<span class="fnote-days">' + daysHtml + '</span>' +
           '<span class="fnote-total">' + Utils.escapeHtml(totalText) + '</span>' +
           '<span class="fnote-usage"' + (average ? ' title="' + Utils.escapeHtml(average) + '"' : '') + '>' + usage + '</span>' +
         '</button>' + (prediction ? '<div class="forecast-notices">' + prediction + '</div>' : '') + '</article>';
+    }
+
+    // 小卡数量最多显示两项，其余用省略号，按整项截断
+    function miniStockLabel(stock) {
+      var units = Object.keys(stock.stockByUnit);
+      var parts = units.slice(0, 2).map(function (unit) { return Utils.formatQuantity(stock.stockByUnit[unit], unit); });
+      if (units.length > 2) parts.push('…');
+      // 每一项单独成块：一行放不下的整项一起藏起来，不会截成半个单位
+      return parts.map(function (part) { return '<span class="fnote-mini-part">' + Utils.escapeHtml(part) + '</span>'; }).join('');
     }
 
     function miniNote(key) {
@@ -648,7 +669,7 @@
       return '<button type="button" class="note note--mini note--' + miniPaper[key] + ' forecast-tile forecast-tile--' + key +
         '" data-jump-cat="' + key + '"' + (detail ? ' title="' + Utils.escapeHtml(detail) + '"' : '') + '><i class="magnet" aria-hidden="true"></i><i class="note-fold" aria-hidden="true"></i>' +
         '<span class="fnote-mini-name">' + category.label + '</span>' +
-        '<strong class="fnote-mini-qty">' + Utils.escapeHtml(stock.skus ? stockLabelOf(stock) : '0') + '</strong></button>';
+        '<strong class="fnote-mini-qty">' + (stock.skus ? miniStockLabel(stock) : '0') + '</strong></button>';
     }
 
     var catGridHtml = '<div class="forecast-notes forecast-notes--main">' + mainKeys.map(mainNote).join('') + '</div>' +
@@ -714,7 +735,7 @@
     var warningTasks = activeItems.map(function (item) {
       var forecast = forecasts[item.category];
       var stock = MP.Forecast.batchStock(item, expiryToday);
-      if (!forecast || !forecast.dailyGrams || !stock || !stock.grams) return null;
+      if (!forecast || !forecast.dailyGrams || !stock || !stock.grams || !Utils.countsAsMeal(item)) return null;
       var entries = displayEntries(item);
       var available = entries.filter(function (entry) { return entry.evaluation.status !== 'expired'; });
       var risk = MP.Forecast.expiryRisk(item, forecast.dailyGrams, expiryToday);
@@ -732,7 +753,7 @@
     });
     var activeFoodAndSupp = st.items.filter(function (it) {
       var group = MP.getCategoryGroup(it.category);
-      return (Number(it.quantity) || 0) > 0 && (group === 'food' || group === 'supp');
+      return (Number(it.quantity) || 0) > 0 && (group === 'food' || group === 'supp') && Utils.countsAsMeal(it);
     }).flatMap(function (item) {
       var entries = displayEntries(item);
       return entries.filter(function (entry) {

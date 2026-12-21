@@ -315,7 +315,8 @@
     pantryEntries(matched).forEach(function (entry) {
       var item = entry.item || entry.archive.latestItem;
       counts.all += 1;
-      if (counts[item.category] !== undefined) counts[item.category] += 1;
+      var pantryCat = Utils.pantryCategory(item);
+      if (counts[pantryCat] !== undefined) counts[pantryCat] += 1;
     });
 
     if (resetMissingCategory && st.catFilter !== 'all' && !counts[st.catFilter]) st.catFilter = 'all';
@@ -647,12 +648,19 @@
         : ['finished_desc', 'supply_days_asc', 'supply_arrival_desc'].includes(option.value);
     });
     sort.value = archiveMode ? st.archiveSortBy || 'finished_desc' : supplyMode ? st.supplySortBy || 'supply_days_asc' : st.sortBy;
+    var snackBar = document.getElementById('snackCanBar');
+    var snackCanCount = archiveMode ? 0 : st.items.filter(function (item) { return Utils.isSnackCan(item) && Number(item.quantity) > 0; }).length;
+    if (!snackCanCount) st.snackCanFilter = false;
+    snackBar.classList.toggle('hidden-view', st.catFilter !== 'treat' || !snackCanCount);
+    document.getElementById('snackCanFilterBtn').classList.toggle('active', st.snackCanFilter);
+    document.getElementById('snackCanFilterBtn').setAttribute('aria-pressed', String(st.snackCanFilter));
     var q = st.searchQuery.trim().toLowerCase();
     var filtered = Domain.archiveViewItems(st.items).filter(function (it) {
       var ev = evaluate(it);
       if (!itemMatchesStatus(it, ev)) return false;
       if (st.catFilter === 'food' ? ev.group !== 'food' :
-        st.catFilter !== 'all' && it.category !== st.catFilter) return false;
+        st.catFilter !== 'all' && Utils.pantryCategory(it) !== st.catFilter) return false;
+      if (st.catFilter === 'treat' && st.snackCanFilter && !Utils.isSnackCan(it)) return false;
       if (st.brandFilter !== 'all' && (it.brand || '').trim() !== st.brandFilter) return false;
       if (q) {
         var hay = [it.brand, it.name, it.spec, Utils.formatItemSpec(it), Utils.formatInventoryItemSpec(it), it.location, it.batchCode, it.notes]
@@ -1129,7 +1137,8 @@
         if (entry.archive) return renderCompactArchive(entry.archive);
         var it = entry.item;
         var ev = evaluate(it);
-        var catInfo = MP.CATEGORIES[it.category] || MP.CATEGORIES.dry;
+        var catInfo = MP.CATEGORIES[Utils.pantryCategory(it)] || MP.CATEGORIES.dry;
+        var snackCanTag = Utils.isSnackCan(it) ? '罐头' : '';
         var expiryDays = ev.expDays;
         var expiryLabel = expiryDays === null ? '未填写到期日期' : Utils.formatExpiryShort(expiryDays, false);
         var opened = it.category === 'supplies' ? Boolean(it.isOpened && it.openedDate) : Domain.isStockOpened(it);
@@ -1164,7 +1173,7 @@
             Utils.escapeHtml([it.brand, catInfo.label, it.name, displaySpec, statusLabel, stockText].filter(Boolean).join('，') +
               (catInfo.group !== 'supplies' || opened ? '。左滑或按左方向键显示' + actionLabel : '')) + '">' +
             '<span class="compact-thumb">' + thumb + '</span><span class="compact-summary">' +
-              '<span class="compact-summary-top"><span class="compact-summary-brand">' + Utils.escapeHtml([it.brand, catInfo.label].filter(Boolean).join(' · ')) +
+              '<span class="compact-summary-top"><span class="compact-summary-brand">' + Utils.escapeHtml([it.brand, catInfo.label, snackCanTag].filter(Boolean).join(' · ')) +
                 '</span>' + (statusLabel ? '<span class="compact-summary-status">' + Utils.escapeHtml(statusLabel) + '</span>' : '') + '</span>' +
               '<span class="compact-summary-title"><span class="compact-summary-name">' + Utils.escapeHtml(it.name) + '</span>' +
                 (displaySpec ? '<span class="compact-summary-spec">' + Utils.escapeHtml(displaySpec) + '</span>' : '') + '</span>' +
@@ -1187,11 +1196,11 @@
         return renderSupplyInventoryCard(supplyBatchEstimate(it), historyIcon, productQuantity);
       }
       var ev = evaluate(it);
-      var catInfo = MP.CATEGORIES[it.category] || MP.CATEGORIES.dry;
+      var catInfo = MP.CATEGORIES[Utils.pantryCategory(it)] || MP.CATEGORIES.dry;
       var unit = it.unit || '件';
       var stock = detailedOpenStock(it, unit);
 
-      var subtypeLabel = it.subtype || '';
+      var subtypeLabel = Utils.isSnackCan(it) ? '罐头' : it.subtype || '';
       if (subtypeLabel.includes(catInfo.label)) {
         subtypeLabel = subtypeLabel.split(catInfo.label).join('')
           .replace(/^[\s·・\/、_-]+|[\s·・\/、_-]+$/g, '');

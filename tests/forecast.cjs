@@ -38,6 +38,16 @@ for (const emptyDailyAmount of [null, 0, '']) {
   assert.equal(noRate.low, false);
 }
 
+// 零食用途的湿粮只计入库存，不计入口粮预测
+const snackWet = { ...wet, id: 'snack-wet', usage: 'snack', quantity: 4 };
+assert.equal(Forecast.compute([wet, snackWet], [], defaults, today).can.grams, 100);
+assert.equal(Forecast.compute([wet, snackWet], [], defaults, today).can.days, 4);
+assert.equal(Forecast.compute([snackWet], [], defaults, today).can.realStock, 0);
+assert.equal(Forecast.compute([{ ...wet, usage: 'main' }], [], defaults, today).can.grams, 100);
+assert.equal(globalThis.MeowPantry.Utils.countsAsMeal({ category: 'can', usage: 'snack' }), false);
+assert.equal(globalThis.MeowPantry.Utils.countsAsMeal({ category: 'can' }), true);
+assert.equal(globalThis.MeowPantry.Utils.countsAsMeal({ category: 'treat', usage: 'snack' }), true);
+
 const openedWet = { ...wet, isOpened: true, openRemainFraction: 0.25 };
 assert.equal(Forecast.compute([openedWet], [], defaults, today).can.grams, 62.5);
 assert.equal(Forecast.compute([{ ...openedWet, openRemainFraction: 0 }], [], defaults, today).can.estimated, true);

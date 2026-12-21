@@ -455,6 +455,20 @@
   };
 
   /* Five expiry tiers from the design spec: fresh · soon · week (4–7) · urgent (0–3) · expired. */
+  /* 派生字段 countAsMeal：湿粮 usage == 'main' 才计入口粮消耗和剩余天数；零食罐只计库存。其他分类不受影响。 */
+  Utils.countsAsMeal = function (item) {
+    if (!item || item.category !== 'can') return true;
+    return item.usage !== 'snack';
+  };
+
+  /* 湿粮零食罐在库存里归「零食」：分类筛选、药丸计数、零食小卡都按这个归类 */
+  Utils.isSnackCan = function (item) {
+    return Boolean(item) && item.category === 'can' && item.usage === 'snack';
+  };
+  Utils.pantryCategory = function (item) {
+    return Utils.isSnackCan(item) ? 'treat' : (item && item.category);
+  };
+
   Utils.expiryTier = function (days, threshold) {
     if (!Number.isFinite(days)) return 'unknown';
     var rounded = Math.round(days);

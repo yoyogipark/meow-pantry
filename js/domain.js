@@ -45,6 +45,7 @@
     statusFilter: 'in_stock', // 'all' | 'in_stock' | 'expiring' | 'expired' | 'empty'
     pantryHealthFilter: '',   // Temporary constraint from the analysis page.
     catFilter: 'all',
+    snackCanFilter: false,    // 零食列表里只看「罐头」（湿粮零食罐）
     brandFilter: 'all',
     sortBy: 'exp_asc',
     supplySortBy: 'supply_days_asc',
@@ -278,6 +279,13 @@
     };
   };
 
+  /* 喂食记录是否计入口粮合计：对应的湿粮商品是零食用途时不计入（找不到商品按计入处理） */
+  Domain.logCountsAsMeal = function (log) {
+    if (!log || log.category !== 'can' || !log.itemId) return true;
+    var item = (MP.state.items || []).find(function (entry) { return entry.id === log.itemId; });
+    return item ? Utils.countsAsMeal(item) : true;
+  };
+
   Domain.sanitizeItem = function (raw, fallbackIdx) {
     if (!raw || typeof raw !== 'object') return null;
     var cat = (raw.category && MP.CATEGORIES[raw.category]) ? raw.category : 'dry';
@@ -317,6 +325,9 @@
       delete clean.unit_spec_value;
       delete clean.unit_spec_unit;
     }
+    // 湿粮用途：main 主食（默认，旧数据迁移也是 main）/ snack 零食；其他分类没有用途
+    if (cat === 'can') clean.usage = raw.usage === 'snack' ? 'snack' : 'main';
+    else delete clean.usage;
     if (MP.FOOD_SUBTYPES[clean.category] && typeof raw.subtype === 'string' && raw.subtype.trim()) {
       clean.subtype = raw.subtype.trim();
     } else delete clean.subtype;
@@ -669,6 +680,8 @@
     else delete archiveItem.medicationUsageEvents;
     if (activeItem.subtype) archiveItem.subtype = activeItem.subtype;
     else delete archiveItem.subtype;
+    if (activeItem.usage) archiveItem.usage = activeItem.usage;
+    else delete archiveItem.usage;
     archiveItem.unit = activeItem.unit;
     archiveItem.price = activeItem.price;
     if (activeItem.flavors) archiveItem.flavors = Domain.validateFlavors(activeItem.flavors, activeItem.purchasePackaging, 0, true);

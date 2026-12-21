@@ -7,20 +7,20 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="喵喵粮仓">
   <meta name="color-scheme" content="light dark">
-  <meta name="application-version" content="727">
+  <meta name="application-version" content="734">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EE">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1E1B18">
-  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v727</title>
+  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v734</title>
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
-  <link rel="stylesheet" href="./css/tokens.css?v=727">
-  <link rel="stylesheet" href="./css/styles.css?v=727">
-  <link rel="stylesheet" href="./css/profile.css?v=727">
-  <link rel="stylesheet" href="./css/controls.css?v=727">
-  <link rel="stylesheet" href="./css/pantry.css?v=727">
-  <link rel="stylesheet" href="./css/stock-form.css?v=727">
-  <link rel="stylesheet" href="./css/daily.css?v=727">
+  <link rel="stylesheet" href="./css/tokens.css?v=734">
+  <link rel="stylesheet" href="./css/styles.css?v=734">
+  <link rel="stylesheet" href="./css/profile.css?v=734">
+  <link rel="stylesheet" href="./css/controls.css?v=734">
+  <link rel="stylesheet" href="./css/pantry.css?v=734">
+  <link rel="stylesheet" href="./css/stock-form.css?v=734">
+  <link rel="stylesheet" href="./css/daily.css?v=734">
 </head>
 <body>
   <section id="releaseStartupPanel" class="ios-card release-panel release-panel--lg" hidden role="status" aria-live="polite"
@@ -266,6 +266,10 @@
         <button type="button" data-cat="supp" class="pill-chip"><span data-category-icon="supp"></span> 营养品</button>
         <button type="button" data-cat="med" class="pill-chip"><span data-category-icon="med"></span> 药品</button>
         <button type="button" data-cat="supplies" class="pill-chip"><span data-category-icon="supplies"></span> 日用品</button>
+      </section>
+
+      <section id="snackCanBar" class="filter-chips no-scrollbar hidden-view">
+        <button type="button" id="snackCanFilterBtn" class="pill-chip" aria-pressed="false">只看罐头</button>
       </section>
 
       <section class="ios-card pantry-filters">
@@ -846,6 +850,10 @@
           <div class="stock-form-card-head">
             <h3 id="stockSectionInfoTitle" class="stock-form-section-title">商品信息</h3>
             <span id="stockFormCategoryNote" class="stock-form-card-aside"></span>
+            <div id="stockUsageMode" class="hidden-view" role="group" aria-label="湿粮用途" data-usage="main">
+              <button type="button" data-stock-usage="main" aria-pressed="true">主食</button>
+              <button type="button" data-stock-usage="snack" aria-pressed="false">零食</button>
+            </div>
           </div>
         <div class="stock-form-photo">
           <img id="formPhotoPreview" src="./icon-192.png" alt="商品配图预览">
@@ -1647,22 +1655,22 @@
   </div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=727"></script>
-  <script src="./js/constants.js?v=727"></script>
-  <script src="./js/utils.js?v=727"></script>
-  <script src="./js/forecast.js?v=727"></script>
-  <script src="./js/domain.js?v=727"></script>
-  <script src="./js/authority-budget.js?v=727"></script>
-  <script src="./js/storage.js?v=727"></script>
-  <script src="./js/stats.js?v=727"></script>
-  <script src="./js/modal.js?v=727"></script>
-  <script src="./js/ui.js?v=727"></script>
-  <script src="./js/ui-pantry.js?v=727"></script>
-  <script src="./js/ui-daily.js?v=727"></script>
-  <script src="./js/ui-settings.js?v=727"></script>
-  <script src="./js/cat-profile.js?v=727"></script>
-  <script src="./js/medical-record.js?v=727"></script>
-  <script src="./js/ui-profile.js?v=727"></script>
-  <script src="./js/app.js?v=727"></script>
+  <script src="./js/covers.js?v=734"></script>
+  <script src="./js/constants.js?v=734"></script>
+  <script src="./js/utils.js?v=734"></script>
+  <script src="./js/forecast.js?v=734"></script>
+  <script src="./js/domain.js?v=734"></script>
+  <script src="./js/authority-budget.js?v=734"></script>
+  <script src="./js/storage.js?v=734"></script>
+  <script src="./js/stats.js?v=734"></script>
+  <script src="./js/modal.js?v=734"></script>
+  <script src="./js/ui.js?v=734"></script>
+  <script src="./js/ui-pantry.js?v=734"></script>
+  <script src="./js/ui-daily.js?v=734"></script>
+  <script src="./js/ui-settings.js?v=734"></script>
+  <script src="./js/cat-profile.js?v=734"></script>
+  <script src="./js/medical-record.js?v=734"></script>
+  <script src="./js/ui-profile.js?v=734"></script>
+  <script src="./js/app.js?v=734"></script>
 </body>
 </html>
