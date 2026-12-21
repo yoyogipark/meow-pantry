@@ -9,6 +9,9 @@ const allowedWeights = new Set(['400', '500', '600', '700', '800', 'inherit', 'n
 const legacyFontVars = /^var\(--(font-(page-title|section-title|number|date-number)|stock-(field|unit)-font-size|brand-title-size|hang-tag-(title|sub)-size)\)$/;
 const legacyWeightVars = /^var\(--(weight-heading|brand-title-weight)\)$/;
 const problems = [];
+const baselinePath = path.join(__dirname, 'color-baseline.json');
+const colorFunctions = {};
+const colorFunctionLines = [];
 
 for (const file of files) {
   const lines = fs.readFileSync(path.join(root, file), 'utf8').split('\n');
@@ -26,12 +29,34 @@ for (const file of files) {
       if (match[1].startsWith('--')) continue;
       problems.push(file + ':' + (index + 1) + '  ' + match[1] + ': ' + match[2].trim() + '（颜色只能用 tokens.css 的变量）');
     }
+    // 颜色函数：rgba()/rgb()/hsl() 同样不许写在组件声明里（阴影、遮罩也一样），要用 tokens.css 的变量；
+    // 历史存量按文件记在 scripts/color-baseline.json，只许减少不许增加
+    if (!/^\s*--[\w-]+\s*:/.test(code) && /\b(?:rgba?|hsla?)\(/i.test(code)) {
+      colorFunctions[file] = (colorFunctions[file] || 0) + 1;
+      colorFunctionLines.push(file + ':' + (index + 1));
+    }
     for (const match of code.matchAll(/font-weight\s*:\s*([^;}]+)/g)) {
       const value = match[1].trim().replace(/\s*!important$/, '');
       if (/^var\(--fw-[a-z]+\)$/.test(value) || legacyWeightVars.test(value) || allowedWeights.has(value)) continue;
       problems.push(file + ':' + (index + 1) + '  font-weight: ' + value + '（只能用 var(--fw-*)，最大 800）');
     }
   });
+}
+
+const baseline = fs.existsSync(baselinePath) ? JSON.parse(fs.readFileSync(baselinePath, 'utf8')) : {};
+if (process.argv.includes('--update-baseline')) {
+  fs.writeFileSync(baselinePath, JSON.stringify(colorFunctions, null, 2) + '\n');
+  console.log('Color baseline written: ' + JSON.stringify(colorFunctions));
+  process.exit(0);
+}
+for (const file of files) {
+  const now = colorFunctions[file] || 0;
+  const allowed = baseline[file] || 0;
+  if (now > allowed) {
+    problems.push(file + '  新增了 ' + (now - allowed) + ' 处 rgba()/rgb()/hsl() 死色值（阴影、遮罩也要用 tokens.css 的变量；现 ' + now + '，基线 ' + allowed + '）');
+  } else if (now < allowed) {
+    problems.push(file + '  死色值已减少到 ' + now + '，请运行 npm run check:typography -- --update-baseline 收紧基线（原 ' + allowed + '）');
+  }
 }
 
 if (problems.length) {

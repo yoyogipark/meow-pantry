@@ -22,6 +22,8 @@
 所有颜色都用 CSS 变量，组件样式里不写死色值。深色模式下变量名不变，只换色值。
 
 - `npm run check:typography` 同时检查颜色：组件样式里出现 `#hex` 就失败。主题变量的定义（如 `--fh-text: #…`）可以写色值。
+- 同一个检查也拦组件声明里的 `rgba()` / `rgb()` / `hsl()`（阴影、遮罩也算）。历史存量按文件记在 `scripts/color-baseline.json`，只许减少不许增加：新增会失败；清理后数量变少也会提示运行 `npm run check:typography -- --update-baseline` 收紧基线。新写的阴影、遮罩一律先在 `css/tokens.css` 定义变量再引用。
+- **阴影 / 遮罩 token**（`css/tokens.css` 末尾，含深色值）：`--shadow-hairline / -chip / -pressed / -raised / -soft / -small / -small-neutral / -float / -faint / -photo / -nav / -accent / -sheet / -popup / -toast`、`--magnet-bevel`、`--drop-shadow-icon / -magnet`、`--overlay-discard`、`--overlay-sheet`、`--scrim`、`--scrim-strong`、`--on-accent-soft`、`--surface-glass`；卡片阴影用 `--page-card-shadow`。深色模式下这些阴影统一改为黑色基调。6 个样式文件现已全部无死 rgba（基线为 0）。需要「颜色 + 透明度」时写 `color-mix(in srgb, var(--palette-xxxxxx) 18%, transparent)`，`--palette-*` 在 `css/tokens.css` 里定义；阴影优先用上面的 `--shadow-*`。
 - `css/tokens.css` 末尾的「固定色板」`--palette-<hex>` 是 2026-12 从组件样式里收拢的旧色值，值与迁移前一致、**不随深色模式变化**。这些地方在深色模式下仍是浅色写法，以后按页面改成语义变量（如 `--text-title`）时要同时核对深色模式。新代码不要再引用 `--palette-*`，用语义变量。
 
 | 用途 | 变量 | 浅色 | 深色 | 用在哪里 |

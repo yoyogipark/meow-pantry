@@ -128,7 +128,7 @@
   background: var(--seg-thumb);
   color: var(--seg-ink);
   font-weight: var(--fw-heavy);
-  box-shadow: 0 1px 3px rgba(90, 51, 25, .12), 0 1px 1px rgba(90, 51, 25, .06);
+  box-shadow: var(--shadow-raised);
 }
 :is(.seg, #warnDaysGroup, #defaultCurrencyGroup, #feedCareTypeGroup) > button:disabled { color: var(--disabled-text); cursor: not-allowed; }
 #feedCareTypeGroup.hidden-view { display: none; }
@@ -166,7 +166,7 @@
   background: var(--card-bg);
   color: var(--color-primary-text);
   font-weight: var(--fw-heavy);
-  box-shadow: 0 1px 2px rgba(90, 51, 25, .08);
+  box-shadow: var(--shadow-hairline);
 }
 #quickBackupNowBtn.ios-btn { min-height: 28px; padding: 0 12px; color: var(--text-on-accent); font-weight: var(--fw-heavy); }
 #quickBackupNowBtn.ios-btn:hover { text-decoration: none; }
@@ -374,7 +374,7 @@ html body #feedForm.feed-care-mode #feedPortionChips .scroll-sentinel { display:
 .stepper-value input::-webkit-inner-spin-button, .stepper-value input::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
 .stepper-value input:read-only { pointer-events: none; }
 
-#confirmModalBackdrop.confirm-discard { align-items: flex-end; padding: 0; background: rgba(90, 51, 25, .42); }
+#confirmModalBackdrop.confirm-discard { align-items: flex-end; padding: 0; background: var(--overlay-discard); }
 #confirmModalBackdrop.confirm-discard .modal-sheet {
   position: relative; width: 100%; max-width: none !important; padding: var(--space-14) var(--space-14) max(var(--space-16), env(safe-area-inset-bottom)) !important;
   border-radius: 26px 26px 0 0; background: var(--page-card-bg);
@@ -446,7 +446,7 @@ html body #feedForm.feed-care-mode #feedPortionChips .scroll-sentinel { display:
   position: absolute; top: -6px; left: 50%; z-index: 2;
   width: var(--magnet-size, 12px); height: var(--magnet-size, 12px); margin-left: calc(var(--magnet-size, 12px) / -2);
   border-radius: 50%; pointer-events: none; background-color: var(--magnet-main, var(--color-primary));
-  box-shadow: inset -2px -2px 0 rgba(0, 0, 0, .12), var(--magnet-shadow);
+  box-shadow: var(--magnet-bevel), var(--magnet-shadow);
 }
 .note--mini .magnet { --magnet-size: 11px; }
 

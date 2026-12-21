@@ -59,7 +59,7 @@ assert.match(profileStyles, /\.profile-danger-zone \.profile-delete-link\s*\{[^}
 assert.match(profileStyles, /\.profile-editor-title-row h3\s*\{[^}]*font-size:\s*var\(--font-page-title\)/);
 assert.match(profileStyles, /\.profile-editor-section h4\s*\{[^}]*font-size:\s*var\(--font-section-title\)/);
 assert.match(profileStyles, /\.profile-editor-page \.profile-field\s*\{[^}]*font-size:\s*13px; font-weight:\s*500/);
-assert.match(profileStyles, /\.profile-fridge-polaroid::before\s*\{[^}]*background:\s*rgba\([^)]*\.55\)/);
+assert.match(profileStyles, /\.profile-fridge-polaroid::before\s*\{[^}]*background:\s*color-mix\(in srgb, #[0-9A-F]{6} 55%, transparent\)/);
 assert.match(profileStyles, /\.profile-fridge-layout\s*\{[^}]*align-items:\s*stretch/);
 assert.match(profileStyles, /\.profile-chart-empty\s*\{[^}]*min-height:\s*50px/);
 assert.match(profileStyles, /\.profile-editor-photo-card,\s*\.profile-editor-basic-card,\s*\.profile-editor-additional-card\s*\{/);
@@ -155,7 +155,7 @@ assert.match(profileStyles, /\.profile-sticky-stack \{ gap:\s*12px; \}/);
 assert.match(profileStyles, /\.profile-sticky\s*\{[^}]*height:\s*100px;[^}]*min-height:\s*100px;[^}]*flex:\s*0 0 100px/);
 assert.match(profileStyles, /\.profile-sticky--age\s*\{[^}]*transform:\s*rotate\(1\.5deg\)/);
 assert.match(profileStyles, /\.profile-sticky--birthday\s*\{[^}]*transform:\s*rotate\(-1\.5deg\)/);
-assert.match(profileStyles, /\.profile-sticky\s*\{[^}]*box-shadow:\s*0 4px 10px rgba\(90, 60, 30, \.14\)/);
+assert.match(profileStyles, /\.profile-sticky\s*\{[^}]*box-shadow:\s*0 4px 10px color-mix\(in srgb, #5A3C1E 14%, transparent\)/);
 assert.match(profileStyles, /\.profile-magnet--age\s*\{[^}]*width:\s*12px;[^}]*background:\s*radial-gradient/);
 assert.match(profileStyles, /@media \(max-width: 380px\) \{[\s\S]*?\.profile-passport-stamp \{ right:\s*12px; bottom:\s*6px; width:\s*52px; height:\s*52px; \}/);
 assert.match(profileStyles, /@media \(max-width: 380px\) \{[\s\S]*?\.profile-passport-mrz-line \{ padding-right:\s*8px; \}/);

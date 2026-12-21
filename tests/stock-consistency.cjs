@@ -351,7 +351,7 @@ async function run() {
   await settle();
   await persisted(s => assert.ok(Math.abs(s.items[0].openRemainFraction * 50 - 4) < 1e-10));
   pass(10);
-  assert.match(feed(item, '4g'), /扣开封余量4g.*→ 0g/);
+  assert.match(feed(item, '4g'), /扣4g，余4g → 0g/);
   assert.equal(item.quantity, 1);
   assert.match(el('confirmTitle').textContent, /这杯已用完，是否核销/);
   el('confirmOkBtn').click();
@@ -426,7 +426,7 @@ async function run() {
   ui.openFeedModal(automaticBatch.id, today);
   assert.equal(el('feedDeductStock').checked, true);
   set('feedAmountInput', '25g');
-  assert.equal(el('feedSplitAutoInfo').textContent, '将从新开封的这份扣减25g');
+  assert.equal(el('feedSplitAutoInfo').textContent, '开封新杯，扣25g，余200g → 175g');
   el('feedDeductStock').click();
   assert.equal(el('feedSplitAutoInfo').textContent, '仅记录喂食，库存和开封余量保持原样');
   el('feedAmountInput').dispatchEvent(new w.Event('change', { bubbles: true }));
@@ -482,7 +482,7 @@ async function run() {
   assert.equal(el('feedAutoOpen').checked, true);
   set('feedAmountInput', '半杯');
   el('feedDeductStock').click();
-  assert.equal(el('feedSplitAutoInfo').textContent, '将从新开封的这份扣减25g');
+  assert.equal(el('feedSplitAutoInfo').textContent, '开封新杯，【鸡】扣25g，余50g → 25g');
   el('feedForm').requestSubmit();
   await settle();
   assert.equal(openingMix.flavors[0].openedDate, yesterday);
@@ -744,7 +744,7 @@ async function run() {
   assert.equal(el('feedAmountInput').value, '1支');
   set('feedAmountInput', '半支');
   assert.equal(el('feedDeductStock').checked, true);
-  assert.match(el('feedSplitAutoInfo').textContent, /半支（约0\.083盒）/);
+  assert.match(el('feedSplitAutoInfo').textContent, /半支（约0\.08盒）/);
   el('feedForm').requestSubmit();
   await settle();
   assert.ok(Math.abs(strip.openRemainFraction - 11 / 12) < 1e-12);
@@ -1551,7 +1551,7 @@ async function run() {
   ui.openFeedModal(undoMix.id, today);
   set('feedFlavorSelect', 'chicken');
   set('feedAmountInput', '半杯');
-  assert.equal(el('feedSplitAutoInfo').textContent, '【鸡】扣开封余量25g，余38g → 13g');
+  assert.equal(el('feedSplitAutoInfo').textContent, '【鸡】扣25g，余38g → 13g');
   el('feedForm').requestSubmit();
   await settle();
   assert.equal(undoMix.flavors[0].openRemainFraction, 0.25);
@@ -3724,17 +3724,18 @@ async function run() {
   el('saveItemBtn').click();
   assert.equal(w.document.activeElement, el('fieldBrand'));
   el('modalCatSelector').querySelector('[data-form-cat="can"]').click();
-  for (const [subtype, unit] of [['餐盒', '杯'], ['罐头', '罐'], ['餐包', '包']]) {
+  for (const [subtype, unit] of [['餐盒', '盒'], ['罐头', '罐'], ['餐包', '包']]) {
     set('fieldSubtype', subtype);
     assert.equal(el('fieldUnit').value, unit);
   }
   assert.equal(el('fieldNetWeight').placeholder, '40 / 50');
   assert.equal(el('fieldUnit').disabled, false);
   set('fieldSubtype', '餐盒');
-  assert.equal(el('fieldUnit').value, '杯');
+  assert.equal(el('fieldUnit').value, '盒');
   set('fieldSubtype', '');
-  assert.equal(el('stockLockedUnit').value, '—');
-  assert.equal(el('fieldNetWeightLabel').textContent, '每件净含量');
+  assert.equal(el('fieldUnit').value, '罐');
+  assert.equal(el('stockLockedUnit').classList.contains('hidden-view'), true);
+  assert.equal(el('fieldNetWeightLabel').textContent, '每罐净含量');
   set('fieldSubtype', '罐头');
   set('fieldBrand', oldBundle.brand);
   set('fieldName', oldBundle.name);
@@ -7109,7 +7110,7 @@ async function run() {
   assert.equal(el('feedAmountDefaultUnit').textContent, '默认：克');
   set('feedAmountInput', '15');
   assert.equal(el('feedDeductStock').checked, true);
-  assert.match(el('feedSplitAutoInfo').textContent, /扣减15g/);
+  assert.match(el('feedSplitAutoInfo').textContent, /扣15g/);
   el('feedForm').requestSubmit();
   assert.equal(state.logs[0].amount, '15g');
   assert.ok(Math.abs(unitDry.openRemainFraction - 0.985) < 1e-10);
@@ -7135,7 +7136,8 @@ async function run() {
   set('feedAmountInput', '1/4克');
   assert.equal(ui.currentFeedAmount(unitDry), '0.25克');
   set('feedStockSelect', unitWet.id);
-  assert.equal(el('feedAmountDefaultUnit').textContent, '默认：罐');
+  assert.equal(el('feedAmountUnitSwitch').classList.contains('hidden-view'), false);
+  assert.equal(el('feedAmountUnitSwitch').querySelector('[data-feed-unit="can"]').getAttribute('aria-pressed'), 'true');
   assert.equal(el('feedDeductStock').checked, false);
   set('feedAmountInput', '1/2');
   assert.equal(ui.currentFeedAmount(unitWet), '1/2罐');
@@ -7148,7 +7150,7 @@ async function run() {
   assert.equal(ui.currentFeedAmount(unitFreeze), '2g');
   set('feedStockSelect', unitWet.id);
   el('feedPortionChips').querySelector('[data-frac="0.5"]').click();
-  assert.equal(el('feedAmountInput').value, '半罐');
+  assert.equal(el('feedAmountInput').value, '半罐（约50g）');
   assert.equal(ui.currentFeedAmount(unitWet), '半罐');
   ui.closeFeedModal();
 
@@ -7364,6 +7366,139 @@ async function run() {
   assert.equal(state.stockHistory.length, 0);
   assert.equal(el('toastEl').textContent, '已撤销');
   console.log('Opening-only feed undo and compact toast pass');
+
+  // ---- 组合包装内包装 / 编辑总数 ----
+  reset();
+  ui.openAddModal();
+  await settle();
+  el('modalCatSelector').querySelector('[data-form-cat="can"]').click();
+  assert.equal(el('fieldUnit').value, '罐');
+  assert.ok(![...el('fieldUnit').options].some(option => option.value === ''));
+  el('fieldPackagingEnabled').click();
+  assert.equal(el('fieldUnit').value, '罐');
+  assert.equal(el('purchasePackagingPreview').textContent, '');
+  assert.equal(el('fieldQty').value, '8');
+  assert.ok(!/组合包装/.test(el('stockFormMissingList').textContent));
+  set('fieldSubtype', '餐盒');
+  assert.equal(el('fieldPackOuterUnit').value, '盒');
+  assert.notEqual(el('fieldUnit').value, '盒');
+  set('fieldSubtype', '餐包');
+  assert.equal(el('fieldUnit').value, '包');
+  set('fieldPackOuterUnit', '包');
+  assert.notEqual(el('fieldUnit').value, '包');
+  el('stockPackSealMode').querySelector('[data-pack-seal="independent"]').click();
+  ui.closeItemModal?.();
+
+  const packFresh = make('pack-fresh', 8, '罐', { unit_net_weight_g: 85, purchasePackaging: { count: 1, outerUnit: '盒', size: 8, seal: 'independent' } });
+  const packUsed = make('pack-used', 6, '罐', {
+    unit_net_weight_g: 85,
+    purchasePackaging: { count: 1, outerUnit: '盒', size: 8, seal: 'independent' }, eatenCount: 2, consumedCount: 2
+  });
+  reset(packFresh, packUsed);
+  ui.openEditModal(packFresh.id);
+  await settle();
+  assert.equal(el('fieldPackCount').disabled, false);
+  assert.equal(el('fieldPackSize').disabled, false);
+  set('fieldPackCount', '2');
+  el('fieldPackCount').dispatchEvent(new w.Event('input', { bubbles: true }));
+  set('fieldPackSize', '6');
+  el('fieldPackSize').dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(el('fieldQty').value, '12');
+  assert.equal(el('stockQtyFormula').textContent, '2 盒 × 6');
+  set('fieldQty', '20');
+  assert.equal(el('fieldQty').value, '12');
+  set('fieldQty', '9');
+  assert.equal(el('stockQtyFormula').textContent, '2 盒 × 6');
+  set('fieldQty', '12');
+  el('saveItemBtn').click();
+  await settle();
+  const savedFresh = state.items.find(item => item.id === 'pack-fresh');
+  assert.equal(savedFresh.quantity, 12);
+  assert.equal(savedFresh.purchasePackaging.count, 2);
+  assert.equal(savedFresh.purchasePackaging.size, 6);
+
+  ui.openEditModal(packUsed.id);
+  await settle();
+  set('fieldPackCount', '2');
+  el('fieldPackCount').dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(el('fieldPackSize').value, '8');
+  assert.equal(el('fieldQty').value, '14');
+  set('fieldPackCount', '1');
+  set('fieldPackSize', '1');
+  el('fieldPackSize').dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(el('fieldQty').value, '0');
+  assert.match(el('purchasePackagingPreview').textContent, /保存前会再次确认/);
+  ui.closeItemModal?.();
+  console.log('Combined-pack inner unit and editable totals pass');
+
+  // ---- 记录喂食：份量显示、罐/克切换 ----
+  const wet85 = make('wet-85', 6, '罐', { unit_net_weight_g: 85, openDaysLimit: 3 });
+  reset(wet85);
+  w.localStorage.removeItem('mp_feed_amount_unit');
+  ui.openFeedModal(wet85.id, today);
+  await settle();
+  assert.equal(el('feedAmountUnitSwitch').classList.contains('hidden-view'), false);
+  el('feedPortionChips').querySelector('[data-frac="0.34"]').click();
+  assert.equal(el('feedAmountInput').value, '1/3罐（约28g）');
+  assert.equal(el('feedSplitAutoInfo').textContent, '开封新罐，扣28g，余510g → 482g');
+  el('feedForm').requestSubmit();
+  await settle();
+  assert.equal(state.logs[0].amount, '1/3罐');
+  const wetAfter = state.items.find(item => item.id === 'wet-85');
+  assert.ok(Math.abs(wetAfter.openRemainFraction - 2 / 3) < 1e-9);
+  ui.closeFeedModal();
+  await settle();
+  ui.openFeedModal(wet85.id, today, false, true);
+  await settle();
+  assert.match(el('feedProductCard').textContent, /余 5罐 \+ 2\/3罐（约482g）/);
+  assert.equal(el('feedSplitHintTag').textContent, '开封这罐还剩 约57g（2/3）');
+  el('feedAmountUnitSwitch').querySelector('[data-feed-unit="g"]').click();
+  assert.equal(w.localStorage.getItem('mp_feed_amount_unit'), 'g');
+  assert.equal(el('feedAmountDefaultUnit').textContent, '克');
+  assert.deepEqual([...el('feedPortionChips').querySelectorAll('button:not(.hidden-view)')].map(b => b.textContent.trim()),
+    ['上次', '20克', '30克', '50克', '整罐']);
+  set('feedAmountInput', '30');
+  el('feedAmountInput').dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(el('feedSplitAutoInfo').textContent, '扣30g，余482g → 452g');
+  set('feedAmountInput', '9999');
+  el('feedAmountInput').dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(el('feedAmountInput').value, '481');
+  set('feedAmountInput', '12.5');
+  el('feedAmountInput').dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(el('feedAmountInput').value, '125');
+  el('feedPortionChips').querySelector('[data-portion="30g"]').click();
+  assert.equal(el('feedAmountInput').value, '30');
+  el('feedAmountUnitSwitch').querySelector('[data-feed-unit="can"]').click();
+  assert.equal(el('feedAmountInput').value, '0.35罐（约30g）');
+  el('feedAmountUnitSwitch').querySelector('[data-feed-unit="g"]').click();
+  assert.equal(el('feedAmountInput').value, '30');
+  el('feedForm').requestSubmit();
+  await settle();
+  assert.equal(state.logs[0].amount, '30g');
+  const wetFinal = state.items.find(item => item.id === 'wet-85');
+  assert.ok(Math.abs((wetFinal.quantity - 1 + wetFinal.openRemainFraction) * 85 - (481 + 2 / 3 - 30)) < 1e-6);
+  ui.closeFeedModal();
+  w.localStorage.removeItem('mp_feed_amount_unit');
+
+  const wetThirds = make('wet-thirds', 4, '罐', { unit_net_weight_g: 85, openDaysLimit: 3 });
+  reset(wetThirds);
+  for (let i = 0; i < 3; i += 1) {
+    ui.openFeedModal(wetThirds.id, today);
+    await settle();
+    el('feedPortionChips').querySelector('[data-frac="0.34"]').click();
+    el('feedForm').requestSubmit();
+    await settle();
+    for (let guard = 0; guard < 3 && !el('confirmModalBackdrop').classList.contains('hidden-view'); guard += 1) {
+      el('confirmOkBtn').click();
+      await settle();
+    }
+    ui.closeFeedModal();
+    await settle();
+  }
+  const thirdsFinal = state.items.find(item => item.id === 'wet-thirds');
+  assert.equal(thirdsFinal.quantity, 3);
+  assert.equal(thirdsFinal.openRemainFraction, 0);
+  console.log('Feeding portion display, gram unit and rounding pass');
   console.log('Stock consistency suite complete');
   w.close();
 }

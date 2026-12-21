@@ -41,7 +41,7 @@ html { scrollbar-gutter: stable; }
   background: var(--card-bg);
   border: var(--border-default-width) solid var(--border-warm);
   border-radius: var(--radius-card);
-  box-shadow: 0 2px 10px rgba(28, 25, 23, 0.04);
+  box-shadow: var(--shadow-faint);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -381,7 +381,7 @@ input[type="date"].ios-input::-webkit-date-and-time-value {
   overflow-y: auto;
   overflow-x: hidden;
   padding-bottom: calc(env(safe-area-inset-bottom, 16px) + 16px);
-  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-sheet);
   animation: slideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -663,7 +663,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
   font-size: var(--fs-body);
   font-weight: var(--fw-semibold);
   text-align: center;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--shadow-popup);
   pointer-events: none;
   transition: opacity 0.2s ease;
 }
@@ -808,7 +808,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
   border: 1px solid var(--border-warm);
   border-radius: 10px;
   background: var(--card-bg);
-  box-shadow: 0 4px 14px rgba(28, 25, 23, .16);
+  box-shadow: var(--shadow-toast);
   color: var(--text-main);
   font-size: var(--fs-support);
   line-height: 1.5;
@@ -2260,7 +2260,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 }
 #itemForm .stock-photo-remove {
   position: absolute; inset: 3px 3px auto auto; width: 24px; height: 24px; padding: 0;
-  min-height: 24px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .6); color: var(--palette-ffffff); font-size: var(--fs-support); cursor: pointer;
+  min-height: 24px; border: 0; border-radius: 50%; background: var(--scrim-strong); color: var(--palette-ffffff); font-size: var(--fs-support); cursor: pointer;
 }
 .stock-photo-add {
   box-sizing: border-box; flex: 0 0 56px; width: 56px; height: 56px; align-self: center;
@@ -2273,7 +2273,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 .detail-card-photo, .redeemed-thumb { position: relative; }
 .item-photo-count {
   position: absolute; inset: 4px 4px auto auto; display: inline-flex; align-items: center; gap: 3px;
-  padding: 2px 5px; border-radius: 7px; background: rgba(0, 0, 0, .55); color: var(--palette-ffffff);
+  padding: 2px 5px; border-radius: 7px; background: var(--scrim); color: var(--palette-ffffff);
   font-size: var(--fs-caption); line-height: 16px; pointer-events: none;
 }
 .item-photo-count .ui-icon { width: 13px; height: 13px; }
@@ -3636,7 +3636,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   font-weight: var(--fw-semibold);
 }
 .supply-detail-card { padding: 14px; border-radius: var(--radius-card); }
-.supply-detail-card .detail-card-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.detail-card-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .supply-detail-identity { display: flex; align-items: flex-start; gap: 5px; min-width: 0; color: var(--text-muted); font-size: var(--fs-support); line-height: 16px; }
 .supply-detail-identity svg { flex: none; width: 15px; height: 15px; }
 .supply-detail-identity i { font-style: normal; color: var(--text-muted); }
@@ -4016,13 +4016,19 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   border-color: var(--accent-edge); color: var(--text-main);
 }
 #feedAmountInput.is-invalid { border-color: var(--status-danger-text); }
+.feed-amount-row { display: flex; align-items: center; gap: 8px; }
+.feed-amount-row > .feed-amount-input-wrap { flex: 1 1 auto; min-width: 0; }
+.feed-amount-row > .feed-unit-switch { flex: none; }
 .feed-amount-input-wrap { position: relative; }
+.feed-amount-input-wrap.has-fixed-unit #feedAmountInput { padding-right: 40px; }
+.feed-amount-input-wrap #feedAmountInput { min-width: 0; text-overflow: ellipsis; }
+.feed-amount-input-wrap #feedAmountInput.is-long { font-size: var(--fs-body); }
 .feed-amount-input-wrap.has-default-unit #feedAmountInput { padding-right: 92px; }
 .feed-amount-default-unit { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: var(--fs-support); pointer-events: none; }
 .feed-amount-error { margin: 5px 0 0; color: var(--status-danger-text); font-size: var(--fs-support); }
 .feed-amount-hint { margin: 5px 0 0; color: var(--text-muted); font-size: var(--fs-support); }
 
-#feedForm .feed-remaining-hint { white-space: nowrap; }
+#feedForm .feed-remaining-hint { min-width: 0; text-align: right; }
 #feedPortionChips {
   display: flex; gap: 5px; flex-wrap: nowrap; overflow-x: auto; margin-top: 6px;
 }
@@ -4316,7 +4322,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   max-width: calc(100% - 12px);
   padding: 3px 9px;
   border-radius: 11px;
-  background: rgba(255, 255, 255, .94);
+  background: var(--surface-glass);
   color: var(--palette-7a6652);
   font-size: var(--fs-caption);
   font-weight: var(--fw-medium);
@@ -5037,7 +5043,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .pal-record-thumb .pal-record-cover { display: block; width: 48px; height: 48px; border: 0; }
 .pal-record-thumb .palatability-label {
   position: absolute; right: -5px; bottom: -5px; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
-  font-size: var(--fs-heading); line-height: 1; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .15));
+  font-size: var(--fs-heading); line-height: 1; filter: var(--drop-shadow-icon);
 }
 .pal-record-row .pal-record-main { flex: 1; }
 .pal-record-row .pal-record-title { overflow: hidden; font-size: var(--fs-emph); font-weight: var(--fw-semibold); text-overflow: ellipsis; white-space: nowrap; }
@@ -5403,7 +5409,7 @@ html body #viewStats #statsSubViewStock > .feeding-attention.hidden-view + .feed
 #viewStats .fnote-mini-qty { max-width: 100%; overflow: hidden; color: var(--text-title); font-size: var(--fs-body); font-weight: var(--fw-heavy); text-overflow: ellipsis; white-space: nowrap; }
 #viewStats #categoryStatsGrid .note--main { padding-top: 30px; text-align: center; }
 #viewStats #categoryStatsGrid .forecast-tile.note--blue, #viewStats #categoryStatsGrid .forecast-tile.note--orange, #viewStats #categoryStatsGrid .forecast-tile.note--yellow { display: flex; flex-direction: column; align-items: center; }
-#viewStats .cat-magnet { position: absolute; top: -11px; left: 50%; z-index: 2; margin-left: -13px; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(90, 51, 25, .28)); }
+#viewStats .cat-magnet { position: absolute; top: -11px; left: 50%; z-index: 2; margin-left: -13px; pointer-events: none; filter: var(--drop-shadow-magnet); }
 #viewStats .cat-magnet-body { fill: var(--cat-head); }
 #viewStats .cat-magnet-shine { fill: var(--palette-ffffff); opacity: .55; }
 #viewStats .cat-magnet-eye { fill: var(--cat-head-ink); }
@@ -5432,7 +5438,7 @@ html body #viewStats #statsSubViewStock > .feeding-attention.hidden-view + .feed
 /* 开封 / 临期小标签：右上角歪着贴 */
 #viewStats #categoryStatsGrid .forecast-package-status {
   position: absolute; z-index: 3; top: calc(3px - var(--space-8)); right: -8px; align-self: auto; margin: 0; padding: 2px var(--space-6); overflow: visible;
-  border: 0; border-radius: 4px; background: var(--page-card-bg); box-shadow: 0 1px 3px rgba(120, 80, 40, .18);
+  border: 0; border-radius: 4px; background: var(--page-card-bg); box-shadow: var(--shadow-photo);
   color: var(--danger-text); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 1.3; text-overflow: clip; transform: rotate(-8deg);
 }
 #viewStats #categoryStatsGrid .forecast-package-status button { position: relative; color: inherit; font-weight: inherit; }
@@ -5607,3 +5613,5 @@ html body #viewStats .feeding-divider--expired { height: 0; margin: 0 var(--spac
 
 /* 功效储备：标题行右侧说明 */
 #viewStats #effectReserveCount { color: var(--text-tab-idle); font-size: var(--fs-caption); }
+
+.palatability-emoji--xl { font-size: 32px; } /* fs:keep 大号表情，无对应字号档 */

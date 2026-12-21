@@ -1164,3 +1164,98 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-b0868c: #b0868c;
   --palette-a8444e: #a8444e;
 }
+
+/* 共通阴影 / 遮罩 / 蒙层 token（DESIGN-SYSTEM.md §2）：组件样式里不写 rgba()，只引用这里 */
+:root {
+  --shadow-raised: 0 1px 3px rgba(90, 51, 25, .12), 0 1px 1px rgba(90, 51, 25, .06);
+  --shadow-hairline: 0 1px 2px rgba(90, 51, 25, .08);
+  --overlay-discard: rgba(90, 51, 25, .42);
+  --magnet-bevel: inset -2px -2px 0 rgba(0, 0, 0, .12);
+  --shadow-pressed: 0 1px 2px rgba(90, 51, 25, .25);
+  --shadow-soft: 0 2px 6px rgba(120, 80, 40, .07);
+  --on-accent-soft: rgba(255, 255, 255, .85);
+  --shadow-chip: 0 1px 3px rgba(90, 51, 25, .14);
+  --shadow-nav: 0 -4px 14px rgba(120, 80, 40, .07);
+  --shadow-accent: 0 3px 8px rgba(240, 132, 58, .35);
+  --overlay-sheet: rgba(60, 35, 15, .5);
+  --shadow-small-neutral: 0 1px 3px rgba(0, 0, 0, .2);
+  --shadow-small: 0 1px 4px rgba(120, 80, 40, .15);
+  --shadow-float: 0 2px 5px rgba(120, 80, 40, .12);
+  --shadow-faint: 0 2px 10px rgba(28, 25, 23, .04);
+  --shadow-sheet: 0 -8px 30px rgba(0, 0, 0, .15);
+  --shadow-popup: 0 6px 20px rgba(0, 0, 0, .18);
+  --shadow-toast: 0 4px 14px rgba(28, 25, 23, .16);
+  --scrim-strong: rgba(0, 0, 0, .6);
+  --scrim: rgba(0, 0, 0, .55);
+  --surface-glass: rgba(255, 255, 255, .94);
+  --drop-shadow-icon: drop-shadow(0 1px 1px rgba(0, 0, 0, .15));
+  --drop-shadow-magnet: drop-shadow(0 2px 2px rgba(90, 51, 25, .28));
+  --shadow-photo: 0 1px 3px rgba(120, 80, 40, .18);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --shadow-raised: 0 1px 3px rgba(0, 0, 0, .4), 0 1px 1px rgba(0, 0, 0, .25);
+    --shadow-hairline: 0 1px 2px rgba(0, 0, 0, .3);
+    --overlay-discard: rgba(0, 0, 0, .6);
+    --magnet-bevel: inset -2px -2px 0 rgba(0, 0, 0, .3);
+    --shadow-pressed: 0 1px 2px rgba(0, 0, 0, .45);
+    --shadow-soft: 0 2px 6px rgba(0, 0, 0, .3);
+    --shadow-chip: 0 1px 3px rgba(0, 0, 0, .35);
+    --shadow-nav: 0 -4px 14px rgba(0, 0, 0, .35);
+    --overlay-sheet: rgba(0, 0, 0, .6);
+    --shadow-small-neutral: 0 1px 3px rgba(0, 0, 0, .4);
+    --shadow-small: 0 1px 4px rgba(0, 0, 0, .35);
+    --shadow-float: 0 2px 5px rgba(0, 0, 0, .4);
+    --shadow-faint: 0 2px 10px rgba(0, 0, 0, .25);
+    --shadow-sheet: 0 -8px 30px rgba(0, 0, 0, .45);
+    --shadow-popup: 0 6px 20px rgba(0, 0, 0, .5);
+    --shadow-toast: 0 4px 14px rgba(0, 0, 0, .5);
+    --surface-glass: rgba(41, 36, 32, .94);
+    --drop-shadow-icon: drop-shadow(0 1px 1px rgba(0, 0, 0, .4));
+    --drop-shadow-magnet: drop-shadow(0 2px 2px rgba(0, 0, 0, .5));
+    --shadow-photo: 0 1px 3px rgba(0, 0, 0, .45);
+  }
+}
+
+/* profile.css 里 rgba 色值迁移来的调色板（颜色 + 透明度用 color-mix 组合） */
+:root {
+  --palette-0a0806: #0a0806;
+  --palette-201813: #201813;
+  --palette-221811: #221811;
+  --palette-2d1f14: #2d1f14;
+  --palette-39291c: #39291c;
+  --palette-3c230f: #3c230f;
+  --palette-3c281e: #3c281e;
+  --palette-3c2a19: #3c2a19;
+  --palette-3c2a1e: #3c2a1e;
+  --palette-3c6446: #3c6446;
+  --palette-422f1b: #422f1b;
+  --palette-432d1b: #432d1b;
+  --palette-442f1d: #442f1d;
+  --palette-463228: #463228;
+  --palette-47301c: #47301c;
+  --palette-493421: #493421;
+  --palette-4b3520: #4b3520;
+  --palette-4d3a26: #4d3a26;
+  --palette-513c27: #513c27;
+  --palette-533d27: #533d27;
+  --palette-5f462f: #5f462f;
+  --palette-674e30: #674e30;
+  --palette-783c14: #783c14;
+  --palette-78461e: #78461e;
+  --palette-785028: #785028;
+  --palette-785a14: #785a14;
+  --palette-8e7e68: #8e7e68;
+  --palette-9b7e54: #9b7e54;
+  --palette-a0643c: #a0643c;
+  --palette-a07828: #a07828;
+  --palette-a08228: #a08228;
+  --palette-aac878: #aac878;
+  --palette-c3775f: #c3775f;
+  --palette-c86428: #c86428;
+  --palette-d7c7ab: #d7c7ab;
+  --palette-e0c292: #e0c292;
+  --palette-f08296: #f08296;
+  --palette-f09a6b: #f09a6b;
+  --palette-fffdf6: #fffdf6;
+}

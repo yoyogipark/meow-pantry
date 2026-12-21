@@ -220,7 +220,7 @@
       card.innerHTML = '<span class="feed-meal-label">' + label + '</span><div class="feed-locked-product">' +
         (cover ? '<img ' + Utils.photoAttributes(cover, item) + ' alt="">' : Utils.getCategoryIcon(item.category)) +
         '<div class="feed-locked-copy"><strong title="' + esc(name) + '">' + esc(name) + '</strong><small>' +
-        esc(category + ' · 余' + Utils.formatQuantity(item.quantity, item.unit)) + '</small></div>' +
+        esc(category + ' · ' + Utils.formatStockBalance(item)) + '</small></div>' +
         (care ? '<span class="feed-product-selected">已选定</span>' : Utils.uiIcon('lock', 16)) + '</div>';
     }
 
@@ -249,7 +249,7 @@
     }
     function displayName(item) { return [item.brand, item.name].filter(Boolean).join(' '); }
     function balanceLabel(item) {
-      return item.quantity > 0 ? '余' + Utils.formatQuantity(item.quantity, item.unit) : '已核销';
+      return item.quantity > 0 ? Utils.formatStockBalance(item) : '已核销';
     }
     function states(item) {
       if (item.quantity <= 0) return [];
@@ -837,13 +837,13 @@
     if (UI.usesStickPortions(item)) return feedFractionLabel(fraction, item.unit);
     var usageUnit = UI.feedUsageUnit(item);
     if (usageUnit && Number(item.feedUsagePerItem) > 0) {
-      return Utils.formatNumber(Number(item.feedUsagePerItem) * fraction, 3) + usageUnit;
+      return Utils.formatNumber(Number(item.feedUsagePerItem) * fraction, 2) + usageUnit;
     }
     var spec = Utils.parsePortionSpec(Utils.itemPortionSpec(item));
     if (spec && Number(spec[1]) > 0 && (!spec[3] || spec[3] === item.unit)) {
-      return Utils.formatNumber(Number(spec[1]) * fraction, 3) + spec[2];
+      return Utils.formatNumber(Math.round(Number(spec[1]) * fraction), 0) + spec[2];
     }
-    return Utils.formatNumber(fraction, 3) + (item.unit || '件');
+    return Utils.formatPortionNumber(fraction) + (item.unit || '件');
   }
 
   UI.syncFeedSplitCanUI = function (target, amountChanged) {
@@ -863,9 +863,9 @@
       ? '剩余 ' + Utils.formatQuantity(currentFraction, unit) +
         (weight > 0 ? '约' + Utils.formatNumber(weight * currentFraction, 3) + 'g' : '') +
         '（' + Utils.formatNumber(currentFraction * 100, 1) + '%）'
-      : target && currentFraction > 0 && !care
-      ? '剩余约 ' + (weight > 0 ? Math.round(weight * currentFraction) + 'g（' +
-        Utils.formatNumber(currentFraction * 100, 1) + '%）' : feedFractionLabel(currentFraction, unit))
+      : target && currentFraction > 0 && currentFraction < 1 && !care
+      ? '开封这' + unit + '还剩 ' + (weight > 0 ? '约' + Math.round(weight * currentFraction) + 'g（' +
+        Utils.formatPortionNumber(currentFraction) + '）' : Utils.formatPortionNumber(currentFraction) + unit)
       : '';
     var careHelp = document.getElementById('feedCareDeductHelp');
     careHelp.classList.toggle('hidden-view', !care);
@@ -877,9 +877,21 @@
     var dose = normalized.value || '';
     var defaultUnit = care ? '' : UI.defaultFeedUnit(target, document.getElementById('feedCategorySelect').value);
     var defaultLabel = document.getElementById('feedAmountDefaultUnit');
-    defaultLabel.textContent = defaultUnit ? '默认：' + (defaultUnit === 'g' ? '克' : defaultUnit) : '';
-    defaultLabel.classList.toggle('hidden-view', !defaultUnit);
-    defaultLabel.parentElement.classList.toggle('has-default-unit', Boolean(defaultUnit));
+    var switchable = !care && UI.feedUnitSwitchable(target);
+    var gramMode = switchable && UI.feedUnitMode(target) === 'g';
+    UI.syncFeedUnitSwitch(target);
+    if (switchable) {
+      // 单位开关已经表明当前单位：克模式把「克」固定在输入框右侧，罐模式不再显示默认单位。
+      defaultLabel.textContent = gramMode ? '克' : '';
+      defaultLabel.classList.toggle('hidden-view', !gramMode);
+      defaultLabel.parentElement.classList.toggle('has-default-unit', false);
+    } else {
+      defaultLabel.textContent = defaultUnit ? '默认：' + (defaultUnit === 'g' ? '克' : defaultUnit) : '';
+      defaultLabel.classList.toggle('hidden-view', !defaultUnit);
+      defaultLabel.parentElement.classList.toggle('has-default-unit', Boolean(defaultUnit));
+    }
+    defaultLabel.parentElement.classList.toggle('has-fixed-unit', gramMode);
+    amount.inputMode = gramMode ? 'numeric' : 'text';
     var amountHint = document.getElementById('feedAmountHint');
     var warnings = [];
     if (!care && dose) {
@@ -964,22 +976,23 @@
       var opening = openingVisible && !openingToggle.disabled && openingToggle.checked;
       var opened = flavor ? (Domain.hasSharedSeal(target) ? target.isOpened : Boolean(flavor.openedDate)) : target.isOpened;
       var prefix = flavor ? '【' + flavor.name + '】' : '';
-      var usedText = Utils.formatNumber(plan.used, 3) + ' ' + unit;
+      var usedText = Utils.formatNumber(plan.used, 2) + ' ' + unit;
       var usageUnit = UI.feedUsageUnit(target);
       if (usageUnit && usageUnit !== unit && dose.endsWith(usageUnit)) {
-        usedText = dose + '（约' + Utils.formatNumber(plan.used, 3) + unit + '）';
+        usedText = dose + '（约' + Utils.formatNumber(plan.used, 2) + unit + '）';
       }
       var before = (flavor || target).quantity - 1 + (Number((flavor || target).openRemainFraction) || 1);
-      var gramUsed = weight > 0 ? Utils.formatNumber(Math.round(plan.used * weight)) + 'g' : '';
-      var gramBefore = weight > 0 ? Utils.formatNumber(Math.round(before * weight)) + 'g' : '';
-      var gramAfter = weight > 0 ? Utils.formatNumber(Math.round(Math.max(0, before - plan.used) * weight)) + 'g' : '';
-      message = stickPortions && plan.sealedUnits > 1 ? '将从' + prefix + '在库扣 ' + usedText +
-        '（余 ' + Utils.formatNumber(before, 3) + ' ' + unit + ' → ' + Utils.formatNumber(before - plan.used, 3) + ' ' + unit + '）'
-        : opening ? (gramUsed ? '将从新开封的这份扣减' + gramUsed : '将从新开封的这份扣 ' + usedText)
-        : opened && gramUsed ? prefix + '扣开封余量' + gramUsed + '，余' + gramBefore + ' → ' + gramAfter
-        : opened ? '将从' + prefix + '开封余量扣 ' + usedText + '（余 ' + Utils.formatNumber(before, 3) + ' ' + unit +
-          ' → ' + Utils.formatNumber(before - plan.used, 3) + ' ' + unit + '）'
-        : gramUsed ? '将从' + prefix + '在库扣减' + gramUsed : '将从' + prefix + '在库扣 ' + usedText;
+      // 显示统一取整，余量用「取整后的前值 − 取整后的扣量」，保证页面上的数字能互相对上。
+      var gramUsed = weight > 0 ? Math.round(plan.used * weight) : 0;
+      var gramBefore = weight > 0 ? Math.round(before * weight) : 0;
+      var gramAfter = Math.max(0, gramBefore - gramUsed);
+      var remainText = '（余 ' + Utils.formatNumber(before, 2) + ' ' + unit + ' → ' +
+        Utils.formatNumber(Math.max(0, before - plan.used), 2) + ' ' + unit + '）';
+      message = stickPortions && plan.sealedUnits > 1 ? '将从' + prefix + '在库扣 ' + usedText + remainText
+        : gramUsed ? (opening ? '开封新' + unit + '，' : '') + prefix + '扣' + gramUsed + 'g，余' + gramBefore + 'g → ' + gramAfter + 'g'
+        : opening ? '将从新开封的这份扣 ' + usedText
+        : opened ? '将从' + prefix + '开封余量扣 ' + usedText + remainText
+        : '将从' + prefix + '在库扣 ' + usedText;
     }
     info.textContent = message;
     info.title = message;
@@ -989,7 +1002,99 @@
   UI.portionLabel = function (base, fraction, item, flavor) {
     var spec = item && Utils.parsePortionSpec(Utils.itemPortionSpec(item));
     if (!spec || Number(spec[1]) <= 0 || (spec[3] && spec[3] !== item.unit)) return base;
-    return base + ' (约' + Utils.round2(Number(spec[1]) * fraction) + spec[2] + ')';
+    return base + '（约' + Math.round(Number(spec[1]) * fraction) + spec[2] + '）';
+  };
+
+  // ---- 份量单位：罐 | 克（仅湿粮等按「件」计的商品） ----
+  var FEED_UNIT_KEY = 'mp_feed_amount_unit';
+  UI.itemUnitGrams = function (item) {
+    return item ? Number(item.unit_net_weight_g) || Utils.legacyUnitWeight(item.spec, item.unit) || 0 : 0;
+  };
+
+  UI.feedUnitSwitchable = function (item) {
+    var form = document.getElementById('feedForm');
+    return Boolean(item && item.category === 'can' && UI.itemUnitGrams(item) > 0 &&
+      !form.classList.contains('feed-care-mode') && !document.getElementById('feedLogEditId').value);
+  };
+
+  UI.feedUnitMode = function (item) {
+    if (!UI.feedUnitSwitchable(item)) return 'can';
+    try { return global.localStorage.getItem(FEED_UNIT_KEY) === 'g' ? 'g' : 'can'; } catch (error) { return 'can'; }
+  };
+
+  UI.syncFeedUnitSwitch = function (item) {
+    var box = document.getElementById('feedAmountUnitSwitch');
+    var visible = UI.feedUnitSwitchable(item);
+    box.classList.toggle('hidden-view', !visible);
+    if (!visible) return;
+    var mode = UI.feedUnitMode(item);
+    var canButton = box.querySelector('[data-feed-unit="can"]');
+    canButton.textContent = item.unit || '罐';
+    box.querySelectorAll('[data-feed-unit]').forEach(function (button) {
+      button.setAttribute('aria-pressed', String(button.dataset.feedUnit === mode));
+    });
+  };
+
+  UI.feedFractionOf = function (text, item) {
+    var normalized = UI.normalizeFeedAmount(text, item, item && item.category, true);
+    if (!normalized.value) return 0;
+    var parsed = UI.parseFeedPortion(normalized.value, item, UI.getFeedFlavor(item));
+    return parsed.valid && parsed.fraction > 0 ? parsed.fraction : 0;
+  };
+
+  UI.feedGramsText = function (text, item) {
+    var fraction = UI.feedFractionOf(text, item);
+    var grams = Math.round(fraction * UI.itemUnitGrams(item));
+    return grams > 0 ? String(grams) : '';
+  };
+
+  UI.canPortionLabel = function (fraction, item) {
+    return UI.portionLabel(Utils.formatPortionNumber(fraction) + (item.unit || ''), fraction, item);
+  };
+
+  // 克模式只允许整数克，并且不能超过当前总库存。返回被修正时的提示。
+  UI.sanitizeFeedGrams = function (item) {
+    var input = document.getElementById('feedAmountInput');
+    var digits = input.value.replace(/\D/g, '');
+    var message = '';
+    if (digits !== input.value) input.value = digits;
+    var stock = item && (UI.getFeedFlavor(item) || item);
+    var weight = UI.itemUnitGrams(item);
+    if (digits && stock && weight > 0 && Number(stock.quantity) >= 1) {
+      var max = Math.floor((Number(stock.quantity) - 1 + (Number(stock.openRemainFraction) || 1)) * weight + 1e-9);
+      if (Number(digits) > max) {
+        input.value = String(max);
+        message = '最多只能扣 ' + max + 'g（当前总库存）';
+      }
+    }
+    return message;
+  };
+
+  UI.fitFeedAmount = function () {
+    var input = document.getElementById('feedAmountInput');
+    input.classList.remove('is-long');
+    if (!(input.scrollWidth > input.clientWidth)) return;
+    input.classList.add('is-long');
+    if (input.scrollWidth > input.clientWidth) {
+      input.value = input.value.replace(/\s*（约[^）]*）$/, '');
+    }
+  };
+
+  UI.switchFeedUnit = function (item, mode) {
+    if (!UI.feedUnitSwitchable(item) || UI.feedUnitMode(item) === mode) return false;
+    var input = document.getElementById('feedAmountInput');
+    var fraction = UI.feedFractionOf(input.value, item);
+    try { global.localStorage.setItem(FEED_UNIT_KEY, mode); } catch (error) { /* 只影响单位记忆 */ }
+    delete input.dataset.doseChoice;
+    delete input.dataset.automaticPortion;
+    if (fraction > 0) {
+      input.value = mode === 'g' ? String(Math.max(1, Math.round(fraction * UI.itemUnitGrams(item))))
+        : UI.canPortionLabel(fraction, item);
+    } else if (mode === 'g') {
+      input.value = input.value.replace(/\D/g, '');
+    }
+    syncPortionChips(item, false);
+    return true;
   };
 
   UI.feedUsageUnit = function (item) {
@@ -1005,7 +1110,7 @@
     category = item?.category || category;
     if (category === 'dry') return 'g';
     if (!item) return '';
-    if (category === 'can') return item.unit || '';
+    if (category === 'can') return UI.feedUnitMode(item) === 'g' ? 'g' : (item.unit || '');
     if (category === 'freeze') return UI.feedUsageUnit(item) || 'g';
     if (category === 'treat') return UI.feedUsageUnit(item) || item.unit || '';
     return '';
@@ -1033,7 +1138,7 @@
       return { error: '请输入有效的投喂单位' };
     }
     if (/^(g|克|kg|千克|ml|毫升)$/i.test(unit) && (parts || numberText === '半')) numberText = String(value);
-    return { value: numberText.replace(/\s+/g, '').replace(/整$/, '') + unit + (hint ? hint[0] : '') };
+    return { value: numberText.replace(/\s+/g, '').replace(/整$/, '') + unit };
   };
 
   UI.currentFeedAmount = function (item) {
@@ -1099,6 +1204,7 @@
     return { valid: Number.isFinite(fraction) && fraction > 0, fraction: fraction };
   };
 
+  UI.syncPortionChips = syncPortionChips;
   function syncPortionChips(item, care) {
     var unit = item?.unit || (care ? '支' : '');
     var category = item?.category || document.getElementById('feedCategorySelect').value;
@@ -1113,6 +1219,8 @@
     if (stickPortions) configured = ['半支', '1支', '2支'];
     if (category === 'supp') configured = [];
     if (!care && document.getElementById('feedForm').dataset.unstocked === 'true') configured = [];
+    var gramMode = !care && UI.feedUnitSwitchable(item) && UI.feedUnitMode(item) === 'g';
+    if (gramMode) configured = [];
     var natural = care || /^(杯|罐|包|盒|支|粒|瓶|袋)$/.test(unit);
     var medStick = care && category === 'med' && unit === '支';
     var presets = { '0.5': medStick ? '1/2支' : natural ? '半' + unit : '1/2',
@@ -1163,6 +1271,17 @@
       button.textContent = preset;
       quickChips.append(button);
     });
+    if (gramMode) {
+      var wholeGrams = Math.round(UI.itemUnitGrams(item));
+      [['20g', '20克'], ['30g', '30克'], ['50g', '50克'], [wholeGrams + 'g', '整' + unit]].forEach(function (entry) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.configuredPortion = '';
+        button.dataset.portion = entry[0];
+        button.textContent = entry[1];
+        quickChips.append(button);
+      });
+    }
     if (!stickPortions && customChoices && usageUnit && usageUnit !== 'g' && usageUnit !== 'ml') ['半' + usageUnit, '1' + usageUnit].forEach(function (portion) {
       var button = document.createElement('button');
       button.type = 'button';
@@ -1293,7 +1412,7 @@
 
       if (target.category === 'can') {
         if (curRemFrac > 0) {
-          defaultPortion = UI.portionLabel(curRemFrac + target.unit, curRemFrac, target);
+          defaultPortion = UI.canPortionLabel(curRemFrac, target);
         } else if (lastFed && lastFed.amount) {
           defaultPortion = lastFed.amount;
         } else {
@@ -1313,6 +1432,9 @@
       if (UI.usesStickPortions(target)) defaultPortion = feedFractionLabel(curRemFrac || 1, target.unit);
 
       document.getElementById('feedAmountInput').value = defaultPortion;
+      if (UI.feedUnitMode(target) === 'g' && defaultPortion) {
+        document.getElementById('feedAmountInput').value = UI.feedGramsText(defaultPortion, target);
+      }
       document.getElementById('feedAmountInput').placeholder = UI.usesStickPortions(target)
         ? '如 半支、1支、2支' : '如 25g、半' + target.unit + '、1' + target.unit;
       if (target.flavors) {
@@ -1743,14 +1865,14 @@
         '<div class="stock-history-row">' +
           '<div class="stock-history-main">' +
             '<div class="stock-history-head">' +
-              '<span class="stock-history-action" style="background:' + meta.bg + ';color:' + meta.text + ';">' + Utils.iconLabel(meta.icon, meta.label) + '</span>' +
+              '<span class="stock-history-action" data-action="' + Utils.escapeHtml(MP.STOCK_ACTION_META[h.action] ? h.action : 'adjust') + '">' + Utils.iconLabel(meta.icon, meta.label) + '</span>' +
               '<span class="stock-history-time">' + Utils.escapeHtml(timestamp) + '</span>' +
             '</div>' +
             '<div class="stock-history-name">' + Utils.getCategoryIcon(h.category) + ' [' + Utils.escapeHtml(h.brand) + '] ' + Utils.escapeHtml(h.name) + '</div>' +
             (h.note ? '<div class="stock-history-note">' + Utils.escapeHtml(Utils.formatStockHistoryNote(h.action, h.note)) + '</div>' : '') +
           '</div>' +
           '<div class="stock-history-side">' +
-            '<div class="stock-history-delta" style="color:' + meta.text + ';">' + Utils.escapeHtml(h.deltaText || '—') + '</div>' +
+            '<div class="stock-history-delta" data-action="' + Utils.escapeHtml(MP.STOCK_ACTION_META[h.action] ? h.action : 'adjust') + '">' + Utils.escapeHtml(h.deltaText || '—') + '</div>' +
             '<div class="stock-history-qty">' + Utils.formatNumber(h.beforeQty) + ' → ' + Utils.escapeHtml(Utils.formatQuantity(h.afterQty, h.unit)) + '</div>' +
           '</div>' +
         '</div>'
@@ -1873,6 +1995,11 @@
   var usageDrafts = {};
   var usageDraftKey = null;
   var itemFormSource = null;
+  var packagingTouched = false;
+  UI.touchPackaging = function () {
+    packagingTouched = true;
+    UI.syncPurchasePackaging();
+  };
 
   function resetSubtypeForm(item, editing) {
     subtypeDraft = {};
@@ -1880,6 +2007,7 @@
     usageDraftKey = null;
     itemFormSource = item || null;
     manualItemUnit = Boolean(item);
+    packagingTouched = false;
     if (!item || !item.subtype) return;
     if (MP.FOOD_SUBTYPES[item.category]) subtypeDraft[item.category] = item.subtype;
   }
@@ -2174,13 +2302,15 @@
     var editing = Boolean(document.getElementById('fieldId').value);
     var original = itemFormSource && itemFormSource.category === category &&
       (editing || subtype === itemFormSource.subtype) && current === itemFormSource.unit;
-    var selected = resetUnit ? (rule.defaultUnit || MP.CATEGORIES[category].defaultUnit) : current;
+    var fallbackUnit = rule.defaultUnit || (!subtype && MP.FOOD_SUBTYPES[category]?.defaultInnerUnit) || MP.CATEGORIES[category].defaultUnit;
+    var keepManual = resetUnit && manualItemUnit && !editing && Boolean(current);
+    var selected = resetUnit && !keepManual ? fallbackUnit : current;
     var unchangedDuplicate = editing && itemFormSource?.purchasePackaging?.outerUnit === selected;
     var mayKeep = (editing || original) && (!enabled || selected !== outer || unchangedDuplicate);
     if (selected && !units.includes(selected) && mayKeep && !resetUnit) {
       units.push(selected);
     }
-    if (!units.includes(selected)) selected = units[0] || '';
+    if (!units.includes(selected)) selected = units.includes(fallbackUnit) ? fallbackUnit : (units[0] || '');
     field.replaceChildren();
     units.forEach(function (unit) {
       var historical = !allowedUnits.includes(unit) || (enabled && unit === outer);
@@ -2189,7 +2319,6 @@
       field.add(option);
     });
     field.value = selected;
-    if (category === 'can' && !subtype && !itemFormSource) field.value = '';
     if (field.value !== current) {
       document.getElementById('fieldNetWeightLabel').textContent = category === 'supplies'
         ? '每份规格' : (field.value ? '每' + field.value + '净含量' : '每件净含量');
@@ -2898,6 +3027,38 @@
     }, document.getElementById('fieldUnit').value);
   };
 
+  UI.packConsumed = function (item) {
+    return item ? Utils.round2((Number(item.eatenCount) || 0) + (Number(item.discardedCount) || 0)) : 0;
+  };
+
+  // Count and per-pack size stay editable on a plain combined-pack batch; flavor mixes,
+  // shared seals, archives and sold-out batches keep their original allocation.
+  UI.packTotalEditable = function (item) {
+    return Boolean(item && item.purchasePackaging && !item.flavors && !item.sourceBatchId &&
+      item.quantity > 0 && !Domain.hasSharedSeal(item));
+  };
+
+  UI.recomputePackRemaining = function () {
+    var id = document.getElementById('fieldId').value;
+    var item = id && MP.state.items.find(function (entry) { return entry.id === id; });
+    if (!UI.packTotalEditable(item)) return;
+    var pack = UI.readPurchasePackaging();
+    if (!pack) return;
+    var qty = document.getElementById('fieldQty');
+    qty.value = String(Math.max(0, Utils.round2(pack.count * pack.size - UI.packConsumed(item))));
+    UI.flashStockQuantity();
+  };
+
+  UI.flashStockQuantity = function () {
+    var field = document.getElementById('fieldQty').closest('.stock-form-suffix');
+    if (!field) return;
+    field.classList.remove('is-flash');
+    void field.offsetWidth;
+    field.classList.add('is-flash');
+    clearTimeout(UI.flashStockQuantity.timer);
+    UI.flashStockQuantity.timer = setTimeout(function () { field.classList.remove('is-flash'); }, 900);
+  };
+
   UI.syncPurchasePackaging = function () {
     var enabled = document.getElementById('fieldPackagingEnabled').checked;
     var editing = Boolean(document.getElementById('fieldId').value);
@@ -2909,8 +3070,7 @@
     document.getElementById('purchasePackagingFields').classList.toggle('hidden-view', !enabled);
     document.getElementById('stockPackOptions').classList.toggle('hidden-view', !enabled);
     document.getElementById('stockInnerPackageLabel').textContent = enabled ? '内包装' : '包装';
-    var locked = Boolean(MP.FOOD_SUBTYPES[MP.state.formCat]?.innerUnits &&
-      !document.getElementById('fieldSubtype').value && !itemFormSource);
+    var locked = false;
     var unitDisplay = document.getElementById('stockLockedUnit');
     unitDisplay.value = unitField.value || '—';
     unitDisplay.classList.toggle('hidden-view', !locked);
@@ -2929,9 +3089,17 @@
     unitField.disabled = locked || Boolean(item && item.sourceBatchId);
     UI.syncItemUsageConfig();
     UI.syncUnitChangeHints();
-    ['fieldPackCount', 'fieldPackOuterUnit', 'fieldPackSize'].forEach(function (id) {
-      document.getElementById(id).disabled = !enabled || editing;
+    var packEditable = UI.packTotalEditable(item);
+    document.getElementById('fieldPackOuterUnit').disabled = !enabled || editing;
+    ['fieldPackCount', 'fieldPackSize'].forEach(function (id) {
+      document.getElementById(id).disabled = !enabled || (editing && !packEditable);
     });
+    if (editing && enabled && pack) {
+      qty.max = String(total);
+      qty.min = '0';
+    } else {
+      qty.removeAttribute('max');
+    }
     if (qty.readOnly && !editing) {
       if (qty.dataset.manualQuantity === undefined) qty.dataset.manualQuantity = qty.value;
       qty.value = total || '';
@@ -2941,9 +3109,15 @@
     }
     var preview = '';
     if (enabled) {
-      preview = pack ? '' : (document.getElementById('fieldPackSeal').value === 'shared'
-          ? '每个共用密封包装单独录入一批，购买数量填 1。'
-          : '请输入有效的整包装数量，并选择内包装单位。');
+      var attempted = packagingTouched || document.getElementById('itemForm').classList.contains('validation-attempted');
+      if (pack) {
+        var shrink = packEditable ? UI.packConsumed(item) - total : 0;
+        preview = shrink > 0 ? '新总数少于已消耗的 ' + Utils.formatNumber(UI.packConsumed(item)) + ' ' + unitField.value + '，保存前会再次确认。' : '';
+      } else if (document.getElementById('fieldPackSeal').value === 'shared') {
+        preview = '每个共用密封包装单独录入一批，购买数量填 1。';
+      } else if (attempted) {
+        preview = '请输入有效的整包装数量，并选择内包装单位。';
+      }
 
     }
     document.getElementById('purchasePackagingPreview').textContent = preview;
@@ -2993,7 +3167,8 @@
       unit.value = item.unit;
     } else {
       var category = MP.state.formCat;
-      unit.value = MP.FOOD_SUBTYPES[category]?.innerUnits ? configuredInnerUnit(category)
+      unit.value = MP.FOOD_SUBTYPES[category]?.innerUnits
+        ? (configuredInnerUnit(category) || MP.FOOD_SUBTYPES[category].defaultInnerUnit)
         : (MP.CATEGORIES[category] || MP.CATEGORIES.dry).defaultUnit;
     }
     if (item && item.flavors) item.flavors.forEach(function (flavor) {
@@ -3154,9 +3329,18 @@
     var checks = [
       { done: document.getElementById('fieldBrand').value.trim(), label: '品牌', target: 'fieldBrand' },
       { done: document.getElementById('fieldName').value.trim(), label: '品名', target: 'fieldName' },
-      { done: qty.validity.valid && Number(qty.value) > 0 && (!packaging || Boolean(UI.readPurchasePackaging())),
-        label: packaging ? '组合包装' : '入库数量', target: packaging ? 'fieldPackCount' : 'fieldQty' }
     ];
+    if (packaging) {
+      var packCount = Number(document.getElementById('fieldPackCount').value);
+      var packSize = Number(document.getElementById('fieldPackSize').value);
+      var packOuter = document.getElementById('fieldPackOuterUnit').value;
+      checks.push(
+        { done: Number.isSafeInteger(packCount) && packCount >= 1, label: '购买数量', target: 'fieldPackCount' },
+        { done: Number.isSafeInteger(packSize) && packSize >= 1, label: '每' + packOuter + '件数', target: 'fieldPackSize' },
+        { done: Boolean(document.getElementById('fieldUnit').value), label: '内包装单位', target: 'fieldUnit' });
+    } else {
+      checks.push({ done: qty.validity.valid && Number(qty.value) > 0, label: '入库数量', target: 'fieldQty' });
+    }
     var subtypeConfig = MP.FOOD_SUBTYPES[MP.state.formCat];
     var subtype = document.getElementById('fieldSubtype').value;
     if (subtypeConfig && ((!subtypeConfig.optional && !subtypeConfig.hidden) || subtype === '__custom__')) {

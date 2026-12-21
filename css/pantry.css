@@ -34,7 +34,7 @@
   margin-left: -6px;
   border-radius: 50%;
   background: var(--pin-gray);
-  box-shadow: 0 1px 2px rgba(90, 51, 25, .25);
+  box-shadow: var(--shadow-pressed);
   pointer-events: none;
 }
 :is(#viewPantry, #pantryDetailBackdrop) #statCardStock::before { background: var(--pin-orange); }
@@ -44,7 +44,7 @@
 /* ---------- Item card ---------- */
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card {
   border-radius: 24px;
-  box-shadow: 0 3px 9px rgba(120, 80, 40, .07);
+  box-shadow: var(--page-card-shadow);
 }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-note {
   display: flex;
@@ -261,7 +261,7 @@
   padding: 12px 8px 9px 10px;
   border: 1px solid var(--status-card-border);
   border-radius: 16px;
-  box-shadow: 0 2px 6px rgba(120, 80, 40, .07);
+  box-shadow: var(--shadow-soft);
 }
 :is(#viewPantry, #pantryDetailBackdrop) .status-card::before { top: -8px; width: 16px; height: 16px; margin-left: -8px; }
 :is(#viewPantry, #pantryDetailBackdrop) .status-card.selected { border: 1.5px solid var(--color-primary); outline: 0; }
@@ -291,9 +291,9 @@
 :is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip .pill-chip-count { color: var(--text-faint); font-size: var(--fs-caption); font-weight: var(--fw-bold); }
 :is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip.active { border-color: var(--color-primary); background: var(--color-primary); color: var(--text-on-accent); }
 :is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip.active svg { color: var(--text-on-accent); }
-:is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip.active .pill-chip-count { color: rgba(255, 255, 255, .85); }
+:is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip.active .pill-chip-count { color: var(--on-accent-soft); }
 
-:is(#viewPantry, #pantryDetailBackdrop) .pantry-filters { margin-top: 12px; padding: 12px; border-radius: 24px; box-shadow: 0 3px 9px rgba(120, 80, 40, .07); }
+:is(#viewPantry, #pantryDetailBackdrop) .pantry-filters { margin-top: 12px; padding: 12px; border-radius: 24px; box-shadow: var(--page-card-shadow); }
 :is(#viewPantry, #pantryDetailBackdrop) .pantry-search-row { grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; margin-bottom: 10px; }
 :is(#viewPantry, #pantryDetailBackdrop) #searchInput {
   height: 44px;
@@ -320,7 +320,7 @@
 }
 :is(#viewPantry, #pantryDetailBackdrop) #pantryDisplayToggle { gap: 2px; padding: 3px; border-radius: 13px; }
 :is(#viewPantry, #pantryDetailBackdrop) #pantryDisplayToggle button { width: 36px; height: 34px; border-radius: 10px; color: var(--text-warm); }
-:is(#viewPantry, #pantryDetailBackdrop) #pantryDisplayToggle button.active { background: var(--seg-thumb); color: var(--color-primary-text); box-shadow: 0 1px 3px rgba(90, 51, 25, .14); }
+:is(#viewPantry, #pantryDetailBackdrop) #pantryDisplayToggle button.active { background: var(--seg-thumb); color: var(--color-primary-text); box-shadow: var(--shadow-chip); }
 :is(#viewPantry, #pantryDetailBackdrop) .pantry-status-hint {
   display: flex;
   align-items: flex-start;
@@ -379,7 +379,7 @@
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons > .detail-card-history-btn svg { width: 17px; height: 17px; }
 
 /* Bottom navigation: rounded top and soft shadow like the boards */
-.bottom-nav { border-radius: 22px 22px 0 0; box-shadow: 0 -4px 14px rgba(120, 80, 40, .07); }
+.bottom-nav { border-radius: 22px 22px 0 0; box-shadow: var(--shadow-nav); }
 
 /* ---------- Type spec: text colours on the pantry page (DESIGN-SYSTEM.md §11) ---------- */
 :is(#viewPantry, #pantryDetailBackdrop) #pantryStockSummary { color: var(--text-muted); }
@@ -552,7 +552,7 @@
 }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-restock-btn svg { flex: none; width: 14px; height: 14px; }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-restock-btn.is-primary {
-  background: var(--color-primary); color: var(--text-on-accent); box-shadow: 0 3px 8px rgba(240, 132, 58, .35);
+  background: var(--color-primary); color: var(--text-on-accent); box-shadow: var(--shadow-accent);
 }
 
 /* ---------- 已核销 · 极简 C: month header outside, one white card per month, tappable rows ---------- */
@@ -706,3 +706,25 @@
 .stock-history-row .stock-history-side { flex-shrink: 0; text-align: right; }
 .stock-history-row .stock-history-delta { font-size: var(--fs-body); font-weight: var(--fw-heavy); }
 .stock-history-row .stock-history-qty { margin-top: 2px; color: var(--text-muted); font-size: var(--fs-caption); }
+
+/* 库存流水动作配色：由 data-action 决定，取代 JS 行内 style */
+.stock-history-row .stock-history-action[data-action="create"] { background: var(--ok-soft); color: var(--ok); }
+.stock-history-row .stock-history-delta[data-action="create"] { color: var(--ok); }
+.stock-history-row .stock-history-action[data-action="restock"] { background: var(--ok-soft); color: var(--ok); }
+.stock-history-row .stock-history-delta[data-action="restock"] { color: var(--ok); }
+.stock-history-row .stock-history-action[data-action="open"] { background: var(--accent-soft); color: var(--accent-strong); }
+.stock-history-row .stock-history-delta[data-action="open"] { color: var(--accent-strong); }
+.stock-history-row .stock-history-action[data-action="unopen"] { background: var(--status-neutral-bg); color: var(--text-muted); }
+.stock-history-row .stock-history-delta[data-action="unopen"] { color: var(--text-muted); }
+.stock-history-row .stock-history-action[data-action="partial"] { background: var(--warn-soft); color: var(--status-warning-text); }
+.stock-history-row .stock-history-delta[data-action="partial"] { color: var(--status-warning-text); }
+.stock-history-row .stock-history-action[data-action="consume"] { background: var(--ok-soft); color: var(--ok); }
+.stock-history-row .stock-history-delta[data-action="consume"] { color: var(--ok); }
+.stock-history-row .stock-history-action[data-action="discard"] { background: var(--danger-soft); color: var(--status-danger-text); }
+.stock-history-row .stock-history-delta[data-action="discard"] { color: var(--status-danger-text); }
+.stock-history-row .stock-history-action[data-action="revert"] { background: var(--purple-bg); color: var(--purple-text); }
+.stock-history-row .stock-history-delta[data-action="revert"] { color: var(--purple-text); }
+.stock-history-row .stock-history-action[data-action="adjust"] { background: var(--status-neutral-bg); color: var(--text-main); }
+.stock-history-row .stock-history-delta[data-action="adjust"] { color: var(--text-main); }
+.stock-history-row .stock-history-action[data-action="delete"] { background: var(--danger-soft); color: var(--status-danger-text); }
+.stock-history-row .stock-history-delta[data-action="delete"] { color: var(--status-danger-text); }
