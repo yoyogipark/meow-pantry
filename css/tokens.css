@@ -196,7 +196,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   --nav-surface: rgba(255, 255, 255, 0.92);
   --toast-surface: rgba(28, 25, 23, 0.93);
   --toast-ink: #FFFFFF;
-  --overlay-bg: rgba(28, 25, 23, 0.48);
+  --overlay-bg: rgba(60, 35, 15, .45);
   --hero-ink-bg: #3A2A20;
   --danger-fill: #EC4A4A;
   --flavor-orange: #C6633B;
@@ -223,18 +223,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --theme-reminder-card-bg-1: #302620;
   --theme-reminder-text-main-1: #FFF5E9;
   --theme-reminder-text-muted-1: #DDCABE;
-  --theme-delete-neutral-1: #F3F1EE;
-  --theme-delete-neutral-2: #39312B;
-  --theme-delete-checked-edge-1: #E8BC79;
-  --theme-delete-checked-edge-2: #A57A41;
-  --theme-delete-red-1: #EC4A4A;
-  --theme-delete-red-2: #FF9D91;
-  --theme-delete-sheet-1: #2B2520;
-  --theme-delete-checked-1: #49351F;
-  --theme-delete-edge-1: #66574C;
-  --theme-delete-ink-1: #FFF5EB;
-  --theme-delete-muted-1: #D6C4B4;
-  --theme-delete-icon-bg-1: #512C29;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -374,7 +362,8 @@ html:has(#viewSettings:not(.hidden-view)) {
   /* 共通输入框（米色底 + 浅描边）：录入商品弹窗内另有同值定义，开封日期选择等弹窗外控件用这里 */
   --field-bg: #FBF6EC;
   --field-border: #F1E4D3;
-  /* 弹出菜单外框（猫咪档案 ⋯、库存卡片 ⋮ 共用）：近白奶油底、浅描边、圆角 20、暖色阴影 */
+  --note-dash: #DCC9AA;
+  /* 弹出菜单外框（猫咪档案 ⋮、库存卡片 ⋮ 共用）：近白奶油底、浅描边、圆角 20、暖色阴影 */
   --popover-bg: #FFFDF8;
   --popover-border: #F1E4D3;
   --popover-radius: var(--radius-20);
@@ -395,6 +384,7 @@ html:has(#viewSettings:not(.hidden-view)) {
     --status-used-text: #D9C7B5;
     --field-bg: #241F1B;
     --field-border: #3A302A;
+    --note-dash: #5A4A3E;
     --popover-bg: var(--card-bg);
     --popover-border: var(--border-warm);
     --popover-shadow: 0 14px 30px rgba(0, 0, 0, .5);
@@ -633,7 +623,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --dashed: #DCC9AA;
   --dashed-soft: #E6D6C0;
   --dashed-cell: #E3D3C0;
-  --note-plus: var(--text-faint-v2);
   --row-line: #F3EADF;
   --qty-border: #F6CFAE;
   --qty-ink: var(--text-link);
@@ -950,7 +939,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-d9cdbd: #d9cdbd;
   --palette-fffcf8: #fffcf8;
   --palette-e3c9a6: #e3c9a6;
-  --palette-dccbb4: #dccbb4;
   --palette-c6a77d: #c6a77d;
   --palette-d7be9c: #d7be9c;
   --palette-ffd7a0: #ffd7a0;
@@ -968,7 +956,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-ffe9c7: #ffe9c7;
   --palette-e7dccb: #e7dccb;
   --palette-efe6d8: #efe6d8;
-  --palette-e3d3ba: #e3d3ba;
   --palette-f7f0e5: #f7f0e5;
   --palette-f5eee3: #f5eee3;
   --palette-a18b68: #a18b68;
@@ -1046,7 +1033,6 @@ html:has(#viewSettings:not(.hidden-view)) {
 :root {
   --shadow-raised: 0 1px 3px rgba(90, 51, 25, .12), 0 1px 1px rgba(90, 51, 25, .06);
   --shadow-hairline: 0 1px 2px rgba(90, 51, 25, .08);
-  --overlay-discard: rgba(90, 51, 25, .42);
   --magnet-bevel: inset -2px -2px 0 rgba(0, 0, 0, .12);
   --shadow-pressed: 0 1px 2px rgba(90, 51, 25, .25);
   --shadow-soft: 0 2px 6px rgba(120, 80, 40, .07);
@@ -1073,7 +1059,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   :root {
     --shadow-raised: 0 1px 3px rgba(0, 0, 0, .4), 0 1px 1px rgba(0, 0, 0, .25);
     --shadow-hairline: 0 1px 2px rgba(0, 0, 0, .3);
-    --overlay-discard: rgba(0, 0, 0, .6);
     --magnet-bevel: inset -2px -2px 0 rgba(0, 0, 0, .3);
     --shadow-pressed: 0 1px 2px rgba(0, 0, 0, .45);
     --shadow-soft: 0 2px 6px rgba(0, 0, 0, .3);
@@ -1097,7 +1082,6 @@ html:has(#viewSettings:not(.hidden-view)) {
 /* profile.css 里 rgba 色值迁移来的调色板（颜色 + 透明度用 color-mix 组合） */
 :root {
   --palette-0a0806: #0a0806;
-  --palette-201813: #201813;
   --palette-221811: #221811;
   --palette-2d1f14: #2d1f14;
   --palette-39291c: #39291c;
@@ -1106,7 +1090,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-3c6446: #3c6446;
   --palette-422f1b: #422f1b;
   --palette-432d1b: #432d1b;
-  --palette-463228: #463228;
   --palette-493421: #493421;
   --palette-4d3a26: #4d3a26;
   --palette-533d27: #533d27;

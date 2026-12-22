@@ -230,7 +230,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 }
 .profile-insurance-editor summary::-webkit-details-marker { display: none; }
 .profile-insurance-editor p { color: var(--text-muted); font-size: var(--fs-caption); line-height: 1.5; }
-.profile-delete-link { display: block; min-height: 44px; margin: var(--space-4) auto var(--space-20); color: var(--danger); }
 .profile-subpage { padding-bottom: var(--space-16); }
 .profile-back { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; margin-bottom: var(--space-2); }
 .profile-editor-card { padding: 17px; }
@@ -720,18 +719,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   width: 100%; height: var(--passport-sheet-height, 190px) !important; min-height: 0 !important;
 }
 
-.profile-danger-zone {
-  margin-top: var(--space-8); padding: 0; border: 0; border-radius: 0; background: transparent;
-}
-.profile-danger-zone .profile-delete-link {
-  display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: var(--space-6);
-  margin: 0; padding: 0 var(--space-8); border: 0; border-radius: var(--radius-8);
-  background: transparent; color: var(--danger); font: inherit;
-  font-size: var(--fs-support); font-weight: var(--fw-semibold);
-  -webkit-appearance: none; appearance: none; cursor: pointer; text-align: center;
-}
-.profile-danger-zone .profile-delete-link .ui-icon { width: 14px; height: 14px; margin-inline-end: 0; }
-.profile-danger-zone .profile-delete-link:focus-visible { outline: 2px solid var(--danger); outline-offset: 2px; }
 
 @media (max-width: 380px) {
   .profile-empty-card { padding-inline: var(--space-10); }
@@ -791,10 +778,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   .profile-passport-paper .passport-empty, .passport-date-rule, .passport-stamp-caption { color: var(--palette-bcaf9d); }
   .growth-passport-pagination { border-color: var(--palette-75634d); color: var(--palette-d0b88f); }
   .growth-passport-pagination button { color: var(--palette-d0b88f); }
-  .profile-danger-zone {
-    border-color: color-mix(in srgb, var(--danger) 45%, transparent);
-    background: transparent;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .profile-empty-card,
@@ -940,8 +923,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .bottom-nav-i
   font-weight: var(--fw-bold); box-shadow: 0 1px 4px var(--color-primary-shadow);
 }
 .compact-segment button:focus-visible { outline: 2px solid var(--compact-accent); outline-offset: -2px; }
-.compact-editor .profile-danger-zone { margin-top: var(--space-4); text-align: center; }
-.compact-editor .profile-danger-zone .profile-delete-link { min-height: 44px; color: var(--danger); font-size: var(--fs-body); font-weight: var(--fw-semibold); }
 #medicalForm > .medical-group { padding: var(--space-10) var(--space-12) 0; border-color: var(--compact-border); border-radius: var(--radius-16); background: var(--compact-card); }
 #medicalForm > .medical-group:not([open]) { padding-bottom: var(--space-10); }
 #medicalForm .medical-group-title { color: var(--compact-text); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
@@ -969,7 +950,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .bottom-nav-i
   .compact-editor .profile-editor-photo-card, .compact-segment { background: var(--secondary-bg); }
   .compact-editor .profile-editor-additional-card .profile-editor-disclosure + .profile-editor-disclosure { border-color: var(--border-warm); }
   #medicalForm .medical-capsule { color: var(--accent-strong); }
-  .compact-editor .profile-danger-zone .profile-delete-link { color: var(--danger); }
 }
 
 body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .bottom-nav,
@@ -2138,11 +2118,8 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--t2);
-  font-size: 30px /* fs:keep */;
-  font-weight: var(--fw-bold);
-  line-height: 1;
 }
+.profile-home-actions .profile-menu-trigger .ui-icon { margin: 0; }
 .profile-home-actions .profile-menu-trigger:active { background: var(--pl); }
 .profile-theme-menu { width: min(210px, 72vw); padding: var(--space-6); }
 .profile-theme-menu > button { width: 100%; }
@@ -2156,12 +2133,14 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 
 .profile-edit-backdrop {
   position: fixed;
-  z-index: 1000;
+  z-index: 50; /* 和 .modal-backdrop 同层：确认弹窗在 DOM 后面，才能盖在它上面 */
   inset: 0;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: color-mix(in srgb, var(--palette-201813) 42%, transparent);
+  background: var(--overlay-bg);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
   overscroll-behavior: contain;
 }
 .profile-edit-sheet {
@@ -2327,7 +2306,6 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   border-bottom: 0; background: var(--palette-ffffff);
 }
 .profile-edit-sheet .profile-editor-photo-card { margin-top: var(--space-16); }
-.profile-edit-sheet .profile-danger-zone { margin-top: var(--space-24); padding-bottom: var(--space-8); text-align: center; }
 .profile-edit-sheet .profile-form-actions.compact-footer {
   position: sticky; z-index: 5; bottom: 0; left: auto; transform: none;
   width: auto; margin: var(--space-12) -16px 0; padding: var(--space-10) var(--space-16) calc(var(--space-10) + env(safe-area-inset-bottom, 0px));
@@ -2689,6 +2667,12 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 #viewProfile .wh-weight.is-latest { color: var(--cp-cost); }
 #viewProfile .wh-weight small { margin-left: var(--space-2); font-size: var(--fs-support); font-weight: var(--fw-medium); }
 #viewProfile .wh-item button > svg { flex: none; color: var(--cp-muted); }
+/* 有备注的记录：日期行仍是 48 高（爪印和虚线对齐不变），备注在下面占一行，写不下用省略号 */
+#viewProfile .wh-item--note button { flex-wrap: wrap; height: auto; padding-bottom: var(--space-8); row-gap: 0; }
+#viewProfile .wh-item--note .wh-when { line-height: 48px; }
+#viewProfile .wh-item--note .note-view { flex: 0 0 100%; box-sizing: border-box; margin: -12px 0 0; padding-left: 27px; }
+#viewProfile .wh-item--note .note-view > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#viewProfile .wh-list:has(> .wh-item--note:last-child)::before { bottom: 38px; }
 #viewProfile .wh-empty { margin: var(--space-24) 0; color: var(--cp-muted); font-size: var(--fs-emph); }
 #viewProfile .wh-footnote {
   margin: auto 0 0; padding: var(--space-10) var(--space-12); border-radius: var(--radius-14); background: var(--cp-note); box-shadow: var(--cp-note-shadow);
@@ -3164,7 +3148,6 @@ body:has(#viewProfile[data-profile-mode="weight"]:not(.hidden-view)) .bottom-nav
 #viewProfile #medicalForm .medical-field textarea.ios-input[rows="2"] { min-height: 84px; }
 #viewProfile .fm-last { display: flex; align-items: center; gap: var(--space-8); margin: 0; color: var(--fm-muted); font-size: var(--fs-support); }
 #viewProfile .fm-chip { padding: var(--space-2) 9px; border-radius: var(--radius-pill); background: var(--fm-chip-bg); color: var(--fm-chip-ink); font-size: var(--fs-support); font-weight: var(--fw-bold); }
-#viewProfile .fm-delete { justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--danger); font-size: var(--fs-body); font-weight: var(--fw-semibold); }
 #viewProfile .fm-bar, #viewProfile .compact-editor .fm-bar.compact-footer, #viewProfile #medicalForm.compact-form .medical-save-bar.fm-bar {
   position: fixed; z-index: 39; right: auto; bottom: 0; left: 50%; display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: var(--space-12);
   box-sizing: border-box; width: min(680px, 100%); height: calc(var(--fm-bar-height) + env(safe-area-inset-bottom, 0px)); margin: 0; padding: 0 var(--space-16) max(0px, env(safe-area-inset-bottom, 0px));
@@ -3275,7 +3258,7 @@ body .app-header .backup-notice-dot { inset-block-start: 2px; inset-inline-end: 
 .hang-tag .page-hero-action::after { inset: -2px; }
 .hang-tag .page-header__actions { display: contents; }
 /* the daily action sits in the tag directly; its own grid keeps the cat and button 6px apart */
-#viewProfile .hang-tag .profile-menu-trigger { width: 40px; height: 40px; border-radius: var(--radius-20); color: var(--tag-sub); }
+#viewProfile .hang-tag .profile-menu-trigger { width: 40px; height: 40px; margin-inline-end: -10px; /* ⋮ 对准弹窗小尖角 */ border-radius: var(--radius-20); color: var(--text-muted); }
 #sampleBanner { position: relative; z-index: 2; }
 #viewProfile[data-has-cat="true"] > .page-header.hang-tag.hang-tag.hang-tag,
 #viewProfile[data-profile-mode="edit"] > .page-header.hang-tag.hang-tag.hang-tag { display: none; }
@@ -3498,15 +3481,20 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewProfile .profile-editor-form .compact-segment { height: 46px; padding: var(--space-4); border-radius: var(--radius-16); background: var(--palette-f1e4d3); }
 #viewProfile .profile-editor-form .compact-segment button { height: 38px; flex: 1 1 0; border: 1.5px solid transparent; border-radius: var(--radius-12); color: var(--palette-8a7261); font-size: var(--fs-emph); font-weight: var(--fw-semibold); }
 #viewProfile .profile-editor-form .profile-form-hint { margin: 0; color: var(--palette-8a7261); font-size: var(--fs-body); text-align: center; }
-#viewProfile .profile-editor-form .profile-danger-zone { margin: 0; text-align: center; }
 /* action bar */
 #viewProfile .profile-form-actions.fm-bar .ios-btn-ghost { color: var(--palette-6b3e21); border-color: var(--palette-ead9c3); font-size: var(--fs-emph); }
 #viewProfile .profile-form-actions.fm-bar .ios-btn-primary { background: var(--color-primary); box-shadow: 0 4px 10px color-mix(in srgb, var(--palette-c86428) 30%, transparent); font-weight: var(--fw-heavy); }
 #viewProfile .profile-form-actions.fm-bar .ios-btn-primary:disabled { background: var(--palette-f1e4d3); color: var(--palette-b7a290); box-shadow: none; opacity: 1; }
 /* sheet */
-#viewProfile .profile-edit-backdrop { background: color-mix(in srgb, var(--palette-463228) 42%, transparent); }
 #viewProfile .profile-edit-sheet { border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--palette-f7f1e8); }
 #viewProfile .profile-edit-sheet .profile-editor-page.fm-page { padding: 0; }
+/* 记录体重：和其他弹窗同一套（米色底栏、白卡、× 带圆底） */
+#viewProfile .weight-sheet .fm-page { --fm-card: var(--page-card-bg); padding-bottom: calc(var(--fm-bar-height) + var(--space-16) + env(safe-area-inset-bottom, 0px)); }
+#viewProfile .weight-sheet .fm-card { border: 0; box-shadow: none; }
+#viewProfile .weight-sheet #weightRecordForm .fm-bar { border-top-color: transparent; background: var(--sheet-cream); }
+#viewProfile .weight-sheet .profile-editor-close { position: relative; width: 32px; height: 32px; min-width: 32px; min-height: 32px; margin: 0; padding: 0; background: var(--secondary-bg); color: var(--text-title); }
+#viewProfile .weight-sheet .profile-editor-close::after { content: ""; position: absolute; inset: -6px; }
+#viewProfile .weight-sheet .profile-editor-close svg { width: 16px; height: 16px; }
 #viewProfile .profile-edit-sheet .profile-sheet-grab { width: 44px; height: 5px; margin: var(--space-10) auto 9px; border-radius: var(--radius-3); background: var(--palette-d9cdbd); }
 #viewProfile .profile-edit-sheet .profile-editor-title-row { position: static; min-height: 0; margin: 0 0 var(--space-12); padding: 0 var(--space-12) 0 var(--space-20); background: transparent; display: flex; align-items: center; justify-content: space-between; }
 #viewProfile .profile-edit-sheet .profile-editor-title-row h3 { color: var(--palette-5a3319); font-size: var(--fs-heading); font-weight: var(--fw-heavy); }
@@ -3785,7 +3773,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 
 #viewDaily .daily-detail-card .daily-record-card .daily-record-content,
 #viewDaily .daily-detail-card .daily-record-card .daily-record--nursing .daily-record-content {
-  display: grid; grid-template-columns: 38px minmax(0, 1fr) auto 24px; grid-template-rows: auto auto auto; column-gap: var(--space-8); row-gap: 0; align-items: center;
+  display: grid; grid-template-columns: 38px minmax(0, 1fr) auto 24px; grid-template-rows: auto auto auto auto; column-gap: var(--space-8); row-gap: 0; align-items: center;
 }
 #viewDaily .daily-detail-card .daily-record-card .daily-record-copy,
 #viewDaily .daily-detail-card .daily-record-card .daily-record-amount,
@@ -3810,6 +3798,8 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewDaily .daily-detail-card .daily-record-card .daily-record-meta .daily-record-tag { margin-left: 1px; }
 #viewDaily .daily-detail-card .daily-record-card .daily-record-copy .daily-reminder { grid-column: 2; grid-row: 2; justify-self: start; min-width: 0; font-size: var(--fs-support); line-height: 16px; }
 #viewDaily .daily-detail-card .daily-record-card .daily-record--medication .daily-reminder { grid-column: 2 / span 2; grid-row: 3; justify-self: stretch; }
+#viewDaily .daily-detail-card .daily-record-card .daily-record-copy .note-view { grid-column: 2 / span 2; grid-row: 4; margin-top: var(--space-2); line-height: 16px; }
+#viewDaily .daily-detail-card .daily-record-card .note-view > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 #viewDaily .daily-detail-card .daily-record-card .daily-record--medication .daily-record-amount > strong { color: var(--tone-fresh-text); }
 
 /* ===== v7: reminder bar — identical header open/closed, page-scale rows ===== */
@@ -3948,7 +3938,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 }
 
 /* ===== v9: record modal — one orange accent, cards, title type switch ===== */
-#feedModalBackdrop { background: color-mix(in srgb, var(--palette-3c230f) 42%, transparent); }
 #feedModalBackdrop .feed-form-sheet {
   display: flex; flex-direction: column; height: min(92dvh, 780px); max-height: 92dvh; padding: var(--space-8) var(--space-16) 0; overflow: hidden;
   border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--palette-f7f1e8); box-shadow: 0 -8px 30px color-mix(in srgb, var(--palette-3c230f) 18%, transparent);
@@ -3983,7 +3972,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop .feed-type-menu button[aria-checked="true"] .feed-menu-icon { color: var(--color-primary); }
 #feedModalBackdrop .feed-type-menu button[aria-checked="true"] .feed-menu-check { display: block; }
 #feedModalBackdrop .feed-modal-close {
-  display: grid; flex: none; place-items: center; width: 34px; height: 34px; margin-left: auto; border: 1px solid var(--palette-f1e4d3); border-radius: 50%; background: var(--palette-ffffff); color: var(--text-title);
+  display: grid; flex: none; place-items: center; width: 34px; height: 34px; margin-left: auto; border: 0; border-radius: 50%; background: var(--secondary-bg); color: var(--text-title);
 }
 
 /* the old segmented control and the "record type" picker are replaced by the title menu */
@@ -4037,19 +4026,12 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop #feedForm #feedPalatabilityChoices .care-chip { padding: 0 var(--space-4); min-width: 0; }
 
 /* note + footer */
-#feedModalBackdrop #feedAddNursingNote, #feedModalBackdrop #feedNoteField {
-  border: 1.5px dashed var(--palette-e3d3ba); border-radius: var(--radius-16); background: transparent;
-}
-#feedModalBackdrop #feedAddNursingNote { display: flex; align-items: center; justify-content: center; gap: var(--space-6); width: 100%; min-height: 44px; color: var(--text-chip); font-size: var(--fs-body); font-weight: var(--fw-bold); }
-#feedModalBackdrop #feedAddNursingNote.hidden-view { display: none; }
-#feedModalBackdrop #feedNoteField { padding: var(--space-10) var(--space-12) var(--space-12); }
-#feedModalBackdrop #feedNoteField.hidden-view { display: none; }
 #feedModalBackdrop .feed-form-footer {
   display: flex; flex: none; gap: var(--space-10); margin: 0 -16px; padding: var(--space-12) var(--space-16) max(var(--space-14), env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--palette-f1e4d3); background: var(--palette-f7f1e8);
 }
 #feedModalBackdrop #saveFeedBtn {
   flex: 1 1 auto; width: auto !important; height: 48px; min-height: 48px; padding: 0 var(--space-16); border: 0; border-radius: var(--radius-24); background: var(--color-primary); color: var(--palette-ffffff); font-size: var(--fs-title); font-weight: var(--fw-heavy);
-  box-shadow: 0 4px 12px var(--color-primary-shadow);
+  box-shadow: none;
 }
 #feedModalBackdrop #feedForm input[role="switch"]:checked { background-color: var(--color-primary); }
 #feedModalBackdrop #feedForm .feed-reminder-fields > label, #feedModalBackdrop #feedForm #feedReminderTitle, #feedModalBackdrop #feedForm #feedMedicationUsageModeWrap {
@@ -4265,21 +4247,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewSettings .settings-danger-copy small { color: var(--palette-8a7261); font-size: var(--fs-support); line-height: 1.35; }
 #viewSettings .settings-danger-chevron { flex: none; color: var(--palette-c9a59f); }
 
-/* backup confirm sheet */
-#confirmModalBackdrop.confirm-backup { align-items: flex-end; padding: 0; background: color-mix(in srgb, var(--palette-3c230f) 42%, transparent); }
-#confirmModalBackdrop.confirm-backup .modal-sheet { width: 100%; max-width: none !important; padding: var(--space-10) var(--space-20) max(var(--space-20), env(safe-area-inset-bottom)) !important; border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--palette-f7f1e8); }
-#confirmModalBackdrop.confirm-backup .delete-log-handle { display: block; width: 40px; height: 4px; margin: 0 auto 18px; border-radius: var(--radius-2); background: var(--palette-dccbb4); }
-#confirmModalBackdrop.confirm-backup .confirm-heading { display: flex; align-items: center; gap: var(--space-12); margin-bottom: var(--space-12); }
-#confirmModalBackdrop.confirm-backup .delete-log-icon { display: grid; flex: 0 0 44px; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-14); background: var(--color-primary-soft); color: var(--color-primary); }
-#confirmModalBackdrop.confirm-backup #confirmTitle { margin: 0 !important; color: var(--palette-5a3319) !important; font-size: var(--fs-heading) !important; font-weight: var(--fw-heavy) !important; }
-#confirmModalBackdrop.confirm-backup .delete-log-subtitle { display: none; }
-#confirmModalBackdrop.confirm-backup #confirmMessage { margin: 0 0 18px !important; color: var(--palette-8a7261) !important; font-size: var(--fs-body) !important; line-height: 1.7 !important; }
-#confirmModalBackdrop.confirm-backup .confirm-actions { gap: var(--space-12); }
-#confirmModalBackdrop.confirm-backup .confirm-actions button { box-sizing: border-box; height: 48px; min-height: 48px; border: 0; border-radius: var(--button-radius); box-shadow: none; font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
-#confirmModalBackdrop.confirm-backup #confirmCancelBtn { flex: 0 0 120px; width: 120px !important; border: 1.5px solid var(--ghost-border); background: var(--card-bg); color: var(--secondary-text); }
-#confirmModalBackdrop.confirm-backup #confirmOkBtn { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: var(--space-6); width: auto !important; background: var(--color-primary) !important; color: var(--text-on-accent); box-shadow: 0 6px 14px var(--color-primary-shadow); }
-#confirmModalBackdrop .confirm-footnote { margin: var(--space-12) 0 0; color: var(--palette-8a7261); font-size: var(--fs-support); text-align: center; }
-#confirmModalBackdrop .confirm-footnote.hidden-view { display: none; }
 
 /* ===== v14: settings page aligned to the design board and the button spec ===== */
 :root { --button-radius: var(--radius-pill); }
@@ -4386,9 +4353,6 @@ html body #viewProfile .form-hang-tag.form-hang-tag.form-hang-tag { --tag-stripe
 #viewProfile #medicalForm .medical-group-count { display: inline; color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); }
 #viewProfile .profile-editor-summary-end small[data-profile-summary] { display: inline; color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); }
 #viewProfile .profile-editor-summary-end small[data-profile-summary][hidden] { display: inline; }
-/* 删除：页面最底部的红色文字链接 */
-#viewProfile .profile-danger-zone .profile-delete-link { color: var(--text-danger); text-decoration: underline; text-underline-offset: 3px; }
-#viewProfile .medical-detail-stack + .profile-danger-zone { margin: var(--space-8) 0 96px; text-align: center; }
 
 /* 记录弹窗：所选批次已过期的红色提示条（DESIGN-SYSTEM.md §21） */
 #feedModalBackdrop .feed-expired-bar {
@@ -4532,18 +4496,6 @@ html body #viewProfile #medicalForm .medical-attachment-picker {
   color: var(--color-primary-text); font-size: var(--fs-support); font-weight: var(--fw-heavy); cursor: pointer;
 }
 html body #viewProfile #medicalForm .medical-attachment-picker svg { color: var(--color-primary-text); }
-
-/* --- 编辑页：删除入口（保存按钮上方；危险色浅底 + 虚线边框 + 垃圾桶图标块）--- */
-html body #viewProfile #medicalForm .medical-delete-entry {
-  display: flex; align-items: center; gap: var(--space-12); box-sizing: border-box; width: 100%; min-height: 60px; margin: 0;
-  padding: var(--space-12) var(--space-14); border: 1.5px dashed var(--danger-border); border-radius: var(--page-card-radius);
-  background: var(--danger-soft); color: var(--text-danger); font: inherit; text-align: start; cursor: pointer;
-}
-html body #viewProfile #medicalForm .medical-delete-entry:active { opacity: .8; }
-html body #viewProfile #medicalForm .medical-delete-entry:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-html body #viewProfile #medicalForm .medical-delete-copy { display: grid; gap: var(--space-2); min-width: 0; }
-html body #viewProfile #medicalForm .medical-delete-copy strong { color: var(--text-danger); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
-html body #viewProfile #medicalForm .medical-delete-copy small { color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); }
 
 /* --- 详情页：卡片外框与标题行 --- */
 /* 编辑页底部留白 = 固定底栏高度 + 安全区（详情页没有底栏，沿用 .profile-subpage 的 16px；底栏本身 = --fm-bar-height + 安全区），滚到底时最后一张卡正好停在底栏上方；外层 .app-shell 不再另加底部留白 */
@@ -4706,10 +4658,7 @@ html body #viewProfile .medical-detail-page .medical-followup .medical-complete-
 }
 html body #viewProfile .medical-detail-page .medical-followup .medical-complete-btn::after { content: ""; position: absolute; inset: -4px; }
 html body #viewProfile .medical-detail-page .medical-followup .medical-complete-btn:active { background: var(--ghost-pressed); }
-html body #viewProfile .medical-detail-page .medical-followup-notes {
-  margin: var(--space-12) 0 0; padding-top: var(--space-10); border-top: 1px dashed var(--ghost-border);
-  color: var(--text-body); font-size: var(--fs-body); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
-}
+html body #viewProfile .medical-detail-page .note-view { margin-top: var(--space-10); }
 html body #viewProfile .medical-detail-page .medical-detail-stack > .medical-followup-compact { padding: var(--space-10) var(--space-12) var(--space-10) var(--space-14); }
 html body #viewProfile .medical-detail-page .medical-followup-compact .medical-card-head { margin: 0; }
 html body #viewProfile .medical-detail-page .medical-followup-compact .medical-group-title { flex: none; }
@@ -4720,7 +4669,6 @@ html body #viewProfile .medical-detail-page .medical-followup-add {
 }
 html body #viewProfile .medical-detail-page .medical-followup-add::after { content: ""; position: absolute; inset: calc(var(--space-6) * -1); }
 html body #viewProfile .medical-detail-page .medical-followup-add:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-html body #viewProfile .medical-detail-page .medical-followup-compact .medical-followup-notes { margin-top: var(--space-10); }
 
 /* --- 大图查看器：左右切换按钮（滑动也可以切换）--- */
 .medical-photo-viewer.modal-backdrop { position: fixed; }

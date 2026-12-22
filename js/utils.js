@@ -56,6 +56,33 @@
     return '<span class="icon-tile icon-tile--' + (tone || 'neutral') + '" aria-hidden="true">' + Utils.uiIcon(name, 20) + '</span>';
   };
 
+  // Delete entry at the bottom of an edit page (DESIGN-SYSTEM.md §5.2); index.html has the same markup for the item form.
+  Utils.deleteRow = function (attributes, title, note) {
+    return '<button type="button" class="delete-row" ' + attributes + '>' + Utils.iconTile('trash-2', 'danger') +
+      '<span class="delete-row-copy"><strong>' + title + '</strong><small>' + note + '</small></span>' +
+      Utils.uiIcon('chevron-right', 16) + '</button>';
+  };
+
+  // Shared 备注 control (DESIGN-SYSTEM.md §10): dashed add row -> orange editor -> beige box. UI.bindNoteFields drives it;
+  // index.html holds the same markup for the item and feeding forms.
+  Utils.noteField = function (options) {
+    var value = String(options.value == null ? '' : options.value);
+    return '<div class="note-field ' + (value.trim() ? 'is-filled' : 'is-empty') + '" data-note-field>' +
+      '<button type="button" class="note-field-add" data-note-add><span aria-hidden="true">+</span>添加备注</button>' +
+      '<div class="note-field-head"><span>备注</span><button type="button" class="note-field-done" data-note-done>完成</button></div>' +
+      '<div class="note-field-box"><textarea class="note-field-input" name="' + options.name + '" rows="1" aria-label="备注"' +
+      (options.max ? ' maxlength="' + options.max + '"' : '') + ' placeholder="' + Utils.escapeHtml(options.placeholder) + '">' +
+      Utils.escapeHtml(value) + '</textarea><span class="note-field-count" data-note-count></span>' +
+      '<button type="button" class="note-field-edit" data-note-edit aria-label="编辑备注">' + Utils.uiIcon('pencil', 15) + '</button></div></div>';
+  };
+
+  // A saved note: speech-bubble icon + small grey text inside a record row; on a stock card (card = true), a dashed box with a 「备注」 label.
+  Utils.noteView = function (text, card) {
+    var value = String(text == null ? '' : text).trim();
+    if (value && card) return '<p class="note-view note-view--card"><b class="note-view-label">备注</b><span>' + Utils.escapeHtml(value) + '</span></p>';
+    return value ? '<p class="note-view">' + Utils.uiIcon('message-circle', 14) + '<span>' + Utils.escapeHtml(value) + '</span></p>' : '';
+  };
+
   Utils.nursingProjectIcon = function (project) {
     return '<svg class="nursing-project-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#' +
       Utils.escapeHtml(MP.getNursingProjectIcon(project)) + '"></use></svg>';
@@ -120,6 +147,11 @@
     var h = String(now.getHours()).padStart(2, '0');
     var mi = String(now.getMinutes()).padStart(2, '0');
     return y + '-' + mo + '-' + d + ' ' + h + ':' + mi;
+  };
+
+  // 1 MB = 1,000,000 bytes, like the browser's download bar and the iPhone Files app, so the numbers can be compared.
+  Utils.formatFileSize = function (bytes) {
+    return bytes < 1000000 ? Math.max(1, Math.round(bytes / 1000)) + ' KB' : (bytes / 1000000).toFixed(1) + ' MB';
   };
 
   Utils.normalizeFeedingDateTime = function (value) {
@@ -718,12 +750,6 @@
   Utils.formatPortionGrams = function (fraction, unitGrams) {
     var grams = Number(fraction) * Number(unitGrams);
     return Number.isFinite(grams) && grams > 0 ? Math.round(grams) + 'g' : '';
-  };
-
-  // e.g. 2/3罐（约57g）
-  Utils.formatPortionText = function (fraction, unit, unitGrams) {
-    var grams = Utils.formatPortionGrams(fraction, unitGrams);
-    return Utils.formatPortionNumber(fraction) + (unit || '') + (grams ? '（约' + grams + '）' : '');
   };
 
   // Opened + sealed balance, e.g. 余 5罐 + 2/3罐（约482g）

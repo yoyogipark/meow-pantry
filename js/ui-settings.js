@@ -166,10 +166,7 @@
     var key = backupEstimateKey(st);
     function show(bytes) {
       if (request !== backupEstimateRenderRequest || backupEstimateKey(MP.state) !== key) return;
-      var megabytes = bytes / (1024 * 1024);
-      estimate.textContent = megabytes < 1
-        ? '备份文件约 ' + Math.round(bytes / 1024) + ' KB'
-        : '备份文件约 ' + megabytes.toFixed(1) + ' MB';
+      estimate.textContent = '备份文件约 ' + Utils.formatFileSize(bytes);
       estimate.classList.remove('hidden-view');
     }
     if (backupEstimateCacheKey === key && backupEstimateCacheBytes !== null) {
@@ -258,7 +255,7 @@
           removeContent();
           index++;
           next();
-        }, {onCancel: cancel, onAlternative: cancel});
+        }, {confirmTone: 'accent', onCancel: cancel, onAlternative: cancel});
       content = document.createElement('section');
       content.setAttribute('aria-label', '就医记录两版比较');
       content.className = 'merge-compare';
@@ -296,8 +293,7 @@
         }
         content.appendChild(label);
       });
-      var message = document.getElementById('confirmMessage');
-      message.parentNode.insertBefore(content, message.nextSibling);
+      document.querySelector('#confirmModalBackdrop .confirm-heading').after(content);
       document.getElementById('confirmOkBtn').disabled = true;
       if (conflict.incomingAttachments) {
         Promise.all((conflict.local.attachmentIds || []).map(function (id) {

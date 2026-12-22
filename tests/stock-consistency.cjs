@@ -246,7 +246,7 @@ async function run() {
     if (el('feedDeductStock').checked !== (options.deduct !== false)) el('feedDeductStock').click();
     let preview = el('feedSplitAutoInfo').textContent;
     el('feedForm').requestSubmit();
-    if (!el('confirmModalBackdrop').classList.contains('hidden-view') && el('confirmTitle').textContent === '保存前请确认') {
+    if (!el('confirmModalBackdrop').classList.contains('hidden-view') && el('confirmOkBtn').textContent === '仍然保存') {
       el('confirmOkBtn').click();
     }
     return preview;
@@ -1416,7 +1416,7 @@ async function run() {
   ui.openFeedModal(freezePowder.id, today);
   set('feedAmountInput', '5勺');
   el('feedForm').requestSubmit();
-  assert.match(el('confirmMessage').textContent, /超过每日目标/);
+  assert.match(el('confirmFacts').textContent, /当天.*总量.*目标/);
   el('confirmOkBtn').click();
   await settle();
   assert.equal(byId(freezePowder.id).openRemainFraction, 0.75);
@@ -1960,7 +1960,6 @@ async function run() {
     ['icon-tile icon-tile--accent', 'icon-tile icon-tile--neutral', 'icon-tile icon-tile--neutral', 'icon-tile icon-tile--danger']);
   assert.equal(menuOpenRow.querySelector('.icon-tile use').getAttribute('href'), '#ui-' + w.MeowPantry.ICON_OPEN);
   assert.equal(w.MeowPantry.ICON_OPEN, 'scissors');
-  const menuOpenTile = menuOpenRow.querySelector('.icon-tile').outerHTML;
   const firstOpenButton = openCard.querySelector('[data-action="toggle-open"]');
   assert.ok(openCard.isConnected && firstOpenButton.isConnected, 'opening action must use the current rendered card');
   firstOpenButton.click();
@@ -1970,8 +1969,6 @@ async function run() {
   assert.ok(el('confirmModalBackdrop').classList.contains('confirm-open-action'));
   assert.ok(el('confirmModalBackdrop').classList.contains('confirm-open-date'));
   assert.match(el('confirmModalBackdrop').querySelector('.delete-log-subtitle').textContent, new RegExp(confirmOpenItem.name));
-  assert.equal(el('confirmModalBackdrop').querySelector('.delete-log-icon .icon-tile').outerHTML, menuOpenTile,
-    'the confirm panel and the menu 记开封 share one icon tile');
   assert.ok(el('confirmMessage').querySelector('strong'), 'the opening date is emphasised in the message');
   assert.equal(el('confirmOpenDateWrap').querySelector('.open-date-field-label').textContent, '开封日期');
   assert.equal(el('confirmOpenDateWrap').querySelector('[data-open-date-offset="0"]').getAttribute('aria-pressed'), 'true');
@@ -2021,6 +2018,45 @@ async function run() {
   assert.ok(multiOpen);
   multiOpen.click();
   assert.ok(!el('flavorOpenModalBackdrop').classList.contains('hidden-view'));
+  const pullDown = zone => [['touchstart', 'touches', 10], ['touchend', 'changedTouches', 160]].forEach(([type, key, y]) => {
+    const event = new w.Event(type, { bubbles: true });
+    event[key] = [{ clientX: 50, clientY: y }];
+    zone.dispatchEvent(event);
+  });
+  pullDown(el('flavorOpenModalTitle'));
+  assert.ok(el('flavorOpenModalBackdrop').classList.contains('hidden-view'), 'Pulling the header down closes the sheet');
+  ui.openConfirm('确认操作', '说明', '确定', () => {});
+  pullDown(el('confirmTitle'));
+  assert.ok(el('confirmModalBackdrop').classList.contains('hidden-view'), 'A plain confirmation can be pulled down too');
+  ui.openConfirm('说明类', '说明', '确定', () => {}, { confirmTone: 'accent' });
+  assert.ok(el('confirmCard').classList.contains('hidden-view'), 'a text-only confirmation has no empty card');
+  assert.ok(el('confirmFacts').classList.contains('hidden-view'));
+  ui.closeConfirm();
+  ui.openConfirm('对比', '说明', '确定', () => {}, { confirmTone: 'accent', facts: [{ label: '你填的', value: '<i>柜</i>', note: '新' }] });
+  assert.ok(!el('confirmFacts').classList.contains('hidden-view'));
+  assert.equal(el('confirmFacts').textContent, '你填的<i>柜</i>新', 'facts are escaped');
+  ui.closeConfirm();
+  ui.openConfirm('核销', '说明', '确定', () => {}, { label: '记入每日记录', redemption: { quantity: 3, unit: '罐' } });
+  assert.equal(el('confirmStockQuantityWrap').parentElement, el('confirmExtraOptionWrap').parentElement, 'quantity and checkbox share one row');
+  assert.ok(!el('confirmOptionRow').classList.contains('hidden-view'));
+  assert.ok(el('confirmMealQuantityWrap').classList.contains('hidden-view'));
+  el('confirmStockQuantity').value = '3';
+  el('confirmExtraCheckbox').checked = true;
+  el('confirmExtraCheckbox').dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.ok(!el('confirmMealQuantityWrap').classList.contains('hidden-view'));
+  assert.equal(el('confirmMealQuantityLabel').textContent, '实际吃了几罐');
+  ui.closeConfirm();
+  ui.openConfirm('删除', '', '删除', () => {}, { label: '同时退回库存', deleteLog: { category: 'can', item: { category: 'can' }, cover: w.MeowPantry.getItemCoverSrc({ category: 'can' }), name: '<b>罐</b>', meta: '今天', amount: '1 罐', restore: '' } });
+  assert.ok(el('deleteLogCategoryIcon').querySelector('img'), 'the record shows the product picture');
+  assert.equal(el('deleteLogName').textContent, '<b>罐</b>');
+  ui.closeConfirm();
+  let pulledCancel = 0;
+  let pulledConfirm = 0;
+  ui.openConfirm('备份', '说明', '确定', () => { pulledConfirm++; }, { backupConfirm: true, onCancel: () => { pulledCancel++; } });
+  pullDown(el('confirmTitle'));
+  assert.ok(el('confirmModalBackdrop').classList.contains('hidden-view'), 'A confirmation with a grip can be pulled down');
+  assert.deepEqual([pulledCancel, pulledConfirm], [1, 0], 'Pulling down cancels');
+  ui.openFlavorOpenModal(menuFlavorItem);
   assert.deepEqual(Array.from(el('flavorOpenOptions').querySelectorAll('strong'), node => node.textContent), ['鸡', '鱼']);
   assert.equal(el('confirmFlavorOpenBtn').disabled, true);
   el('flavorOpenOptions').querySelector('input[value="chicken"]').click();
@@ -4182,7 +4218,7 @@ async function run() {
   assert.ok(el('openedExtraFields').classList.contains('hidden-view'));
   set('fieldLocation', '蓝色铁皮柜上');
   el('saveItemBtn').click();
-  assert.match(el('confirmMessage').textContent, /已有相似位置：蓝色铁皮柜/);
+  assert.match(el('confirmFacts').textContent, /你填的.*已有的蓝色铁皮柜/);
   assert.equal(byId(currentBatch.id).location, '柜子');
   el('confirmCancelBtn').click();
   await settle();
@@ -5052,6 +5088,8 @@ async function run() {
   assert.ok(nursingRows[0].querySelector('.daily-record-menu').open);
   assert.deepEqual(Array.from(nursingRows[0].querySelectorAll('.daily-record-menu-items button'), button => button.textContent),
     ['编辑', '删除']);
+  assert.deepEqual(Array.from(nursingRows[0].querySelectorAll('.daily-record-menu-items .icon-tile use'), use => use.getAttribute('href')),
+    ['#ui-pencil', '#ui-trash-2'], 'the record menu uses the same icon rows as the pantry card menu');
   assert.deepEqual(nursingRows.map(row => row.querySelector('.daily-record-thumb--nursing use').getAttribute('href')),
     ['#nursing-comb', '#nursing-paw']);
   ui.switchTab('stats');
@@ -5063,7 +5101,7 @@ async function run() {
   assert.equal(w.MeowPantry.Stats.computeOverviewMetrics(state.items, state.logs).recent30.nursing.length, 1);
   ui.openEditFeedModal(nursing.id);
   assert.ok(project('梳毛').checked);
-  assert.ok(!el('feedNoteField').classList.contains('hidden-view'));
+  assert.ok(!el('feedNoteField').classList.contains('is-empty'));
   assert.equal(el('feedNoteInput').value, '状态配合');
   assert.equal(el('feedNursingOther').value, '擦脚');
   assert.equal(el('feedNextReminderDays').value, '3');
@@ -5257,7 +5295,7 @@ async function run() {
   }
   assert.match(el('backupFileEstimate').textContent, /^备份文件约 \d+ KB$/);
   assert.ok(Number(el('backupFileEstimate').textContent.match(/(\d+) KB$/)[1]) >= 896);
-  assert.ok(Number(el('backupFileEstimate').textContent.match(/(\d+) KB$/)[1]) < 1024);
+  assert.ok(Number(el('backupFileEstimate').textContent.match(/(\d+) KB$/)[1]) < 1000);
   assert.deepEqual(photoReads, ['fixture-photo:524288']);
   assert.deepEqual(attachmentReads.sort(), ['fixture-attachment-a', 'fixture-attachment-b']);
   const shownEstimate = el('backupFileEstimate').textContent;
@@ -5277,7 +5315,8 @@ async function run() {
   const largeEstimateDeadline = Date.now() + 5000;
   while (Date.now() < largeEstimateDeadline &&
       !/ MB$/.test(el('backupFileEstimate').textContent)) await new Promise(resolve => setTimeout(resolve, 0));
-  assert.equal(el('backupFileEstimate').textContent, '备份文件约 2.4 MB');
+  assert.equal(el('backupFileEstimate').textContent, '备份文件约 2.5 MB',
+    'sizes use 1 MB = 1,000,000 bytes, like the browser download bar');
   assert.deepEqual(largePhotoReads, ['fixture-large-photo:2097152']);
   state.items = state.items.map(item => ({...item, photoIds: []}));
   state.cats = [];
@@ -5411,7 +5450,7 @@ async function run() {
   assert.equal(state.activeTab, 'settings', 'the backup banner opens the settings card');
   el('settingsZipBackupBtn').click();
   assert.ok(!el('confirmModalBackdrop').classList.contains('hidden-view'));
-  assert.equal(el('confirmTitle').textContent, '请确认备份文件已保存');
+  assert.equal(el('confirmTitle').textContent, '备份文件存好了吗？');
   el('confirmOkBtn').click();
   const backupDeadline = Date.now() + 5000;
   while (Date.now() < backupDeadline && (storage.getSaveState().fullRevision <= backupRevision ||
@@ -5592,14 +5631,18 @@ async function run() {
   assert.equal(byId(ratedMix.id).flavors[0].palatability, 'coax');
   ui.openFeedModal('', today, true);
   assert.equal(el('feedFlavorPal').value, '');
-  assert.ok(el('feedNoteField').classList.contains('hidden-view'));
+  assert.ok(el('feedNoteField').classList.contains('is-empty'), 'an unused note is one add row');
   el('feedAddNursingNote').click();
+  assert.ok(el('feedNoteField').classList.contains('is-editing'));
+  assert.equal(w.document.activeElement, el('feedNoteInput'));
   set('feedNoteInput', '喂食备注');
-  assert.equal(el('feedNoteLabel').textContent, '备注');
-  assert.ok(!el('feedNoteField').classList.contains('hidden-view'));
+  el('feedNoteInput').dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(el('feedNoteField').querySelector('[data-note-count]').textContent, '4 字');
+  el('feedNoteField').querySelector('[data-note-done]').click();
+  assert.ok(el('feedNoteField').classList.contains('is-filled'));
   el('feedMealChoices').querySelector('[data-meal-slot="care"]').click();
   assert.equal(el('feedNoteInput').value, '喂食备注');
-  assert.ok(!el('feedNoteField').classList.contains('hidden-view'));
+  assert.ok(!el('feedNoteField').classList.contains('is-empty'));
   ui.closeFeedModal();
 
   ui.openEditModal(ratedMix.id);
@@ -7530,22 +7573,22 @@ async function run() {
   el('feedForm').requestSubmit();
   assert.equal(state.logs.length, 1, 'double submit while confirming creates no duplicate');
   assert.ok(el('saveFeedBtn').disabled);
-  assert.match(el('confirmMessage').textContent, /间隔不超过5分钟/);
+  assert.match(el('confirmFacts').textContent, /和上一条相同.*5分钟以内/);
   el('confirmCancelBtn').click();
   assert.ok(!el('saveFeedBtn').disabled);
 
   set('feedAmountInput', '30g');
   el('feedForm').requestSubmit();
-  assert.match(el('confirmMessage').textContent, /平均值的2倍/);
+  assert.match(el('confirmFacts').textContent, /这次份量.*平时约/);
   el('confirmCancelBtn').click();
   state.settings.dailyFeedGrams.can = 15;
   set('feedAmountInput', '10g');
   el('feedForm').requestSubmit();
-  assert.match(el('confirmMessage').textContent, /超过每日目标/);
+  assert.match(el('confirmFacts').textContent, /当天.*总量.*目标/);
   el('confirmCancelBtn').click();
   set('feedActualTime', utils.shiftDaysFromDate(today, 1) + 'T12:00');
   el('feedForm').requestSubmit();
-  assert.match(el('confirmMessage').textContent, /晚于当前时间/);
+  assert.match(el('confirmFacts').textContent, /喂食时间.*晚于现在/);
   el('confirmCancelBtn').click();
   ui.closeFeedModal();
   console.log('Feeding risk confirmation and submit lock pass');

@@ -7,10 +7,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="喵喵粮仓">
   <meta name="color-scheme" content="light dark">
-  <meta name="application-version" content="771">
+  <meta name="application-version" content="785">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EE">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1E1B18">
-  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v771</title>
+  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v785</title>
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
@@ -21,13 +21,13 @@
   <link rel="modulepreload" href="./js/business-root.mjs">
   <link rel="modulepreload" href="./js/sha256.mjs">
   <link rel="modulepreload" href="./js/sha256-vendor.mjs">
-  <link rel="stylesheet" href="./css/tokens.css?v=771">
-  <link rel="stylesheet" href="./css/styles.css?v=771">
-  <link rel="stylesheet" href="./css/profile.css?v=771">
-  <link rel="stylesheet" href="./css/controls.css?v=771">
-  <link rel="stylesheet" href="./css/pantry.css?v=771">
-  <link rel="stylesheet" href="./css/stock-form.css?v=771">
-  <link rel="stylesheet" href="./css/daily.css?v=771">
+  <link rel="stylesheet" href="./css/tokens.css?v=785">
+  <link rel="stylesheet" href="./css/styles.css?v=785">
+  <link rel="stylesheet" href="./css/profile.css?v=785">
+  <link rel="stylesheet" href="./css/controls.css?v=785">
+  <link rel="stylesheet" href="./css/pantry.css?v=785">
+  <link rel="stylesheet" href="./css/stock-form.css?v=785">
+  <link rel="stylesheet" href="./css/daily.css?v=785">
 </head>
 <body>
   <section id="releaseStartupPanel" class="ios-card release-panel release-panel--lg" hidden role="status" aria-live="polite"
@@ -1185,11 +1185,11 @@
             </div>
             <div class="note-field is-empty" data-note-field>
               <button type="button" class="note-field-add" data-note-add><span aria-hidden="true">+</span>添加备注</button>
-              <div class="note-field-head"><label for="fieldNotes">备注</label><button type="button" class="note-field-done" data-note-done>完成</button></div>
+              <div class="note-field-head"><span id="fieldNotesLabel">备注</span><button type="button" class="note-field-done" data-note-done>完成</button></div>
               <div class="note-field-box">
-                <textarea id="fieldNotes" rows="1" placeholder="如：需兑温水骗水、换粮7日过渡用..." class="ios-input"></textarea>
+                <textarea id="fieldNotes" rows="1" aria-labelledby="fieldNotesLabel" data-note-max="200" placeholder="如：需兑温水骗水、换粮7日过渡用..." class="note-field-input"></textarea>
                 <span class="note-field-count" data-note-count>0/200</span>
-                <button type="button" class="note-field-edit" data-note-edit aria-label="编辑备注"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></svg></button>
+                <button type="button" class="note-field-edit" data-note-edit aria-label="编辑备注"><svg class="ui-icon" width="15" height="15" aria-hidden="true"><use href="#ui-pencil"></use></svg></button>
               </div>
             </div>
             <div id="stockPackagingSupplementField">
@@ -1201,7 +1201,6 @@
           </div>
         </details>
 
-        <button id="deleteItemFromEditBtn" type="button" class="stock-form-delete hidden-view" data-action="delete"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>删除这批商品</button>
         <div id="cloneBatchFromEditWrap" class="hidden-view">
           <button id="cloneBatchFromEditBtn" type="button">
             <svg class="stock-form-clone-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5V4H6a2 2 0 0 0-2 2v10h1m6-2h6m-3-3v6"/></svg>
@@ -1209,6 +1208,7 @@
             <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
           </button>
         </div>
+        <button id="deleteItemFromEditBtn" type="button" class="delete-row hidden-view" data-action="delete"><span class="icon-tile icon-tile--danger" aria-hidden="true"><svg class="ui-icon" width="20" height="20" aria-hidden="true"><use href="#ui-trash-2"></use></svg></span><span class="delete-row-copy"><strong>删除这批商品</strong><small>删除后不能恢复</small></span><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></button>
 
         </div>
         <div class="stock-form-footer">
@@ -1474,16 +1474,16 @@
           </div>
         </div>
 
-        </section>
-
-        <button id="feedAddNursingNote" class="hidden-view" type="button" aria-controls="feedNoteField" aria-expanded="false">
-          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>添加备注
-        </button>
-        <div id="feedNoteField">
-          <label id="feedNoteLabel" for="feedNoteInput">光盘情况 / 反应备注</label>
-          <input id="feedNoteInput" type="text" placeholder="如：秒光盘、兑了40ml温水、便便正常" class="ios-input">
+        <div id="feedNoteField" class="note-field is-empty" data-note-field>
+          <button id="feedAddNursingNote" type="button" class="note-field-add" data-note-add><span aria-hidden="true">+</span>添加备注</button>
+          <div class="note-field-head"><span id="feedNoteLabel">备注</span><button type="button" class="note-field-done" data-note-done>完成</button></div>
+          <div class="note-field-box">
+            <textarea id="feedNoteInput" rows="1" aria-labelledby="feedNoteLabel" class="note-field-input"></textarea>
+            <span class="note-field-count" data-note-count></span>
+            <button type="button" class="note-field-edit" data-note-edit aria-label="编辑备注"><svg class="ui-icon" width="15" height="15" aria-hidden="true"><use href="#ui-pencil"></use></svg></button>
+          </div>
         </div>
-
+        </section>
         </div>
 
         <div class="feed-form-footer">
@@ -1537,22 +1537,26 @@
     </div>
   </div>
 
-  <div id="flavorOpenModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="flavorOpenModalTitle">
-    <div class="modal-sheet flavor-open-sheet">
-      <div class="modal-handle" aria-hidden="true"></div>
-      <div class="flavor-open-heading">
-        <div><h3 id="flavorOpenModalTitle">选择要开封的口味</h3><p>只会记录所选口味的开封日期</p></div>
-        <button id="closeFlavorOpenModalBtn" type="button" aria-label="关闭">×</button>
+  <div id="flavorOpenModalBackdrop" class="modal-backdrop date-sheet hidden-view" role="dialog" aria-modal="true" aria-labelledby="flavorOpenModalTitle">
+    <div class="modal-sheet confirm-sheet flavor-open-sheet">
+      <div class="delete-log-handle sheet-swipe-zone" aria-hidden="true"></div>
+      <div class="confirm-heading sheet-swipe-zone">
+        <h3 id="flavorOpenModalTitle" class="confirm-sheet-title">选择要开封的口味</h3>
+        <p id="flavorOpenDateMessage" class="confirm-sheet-message"></p>
       </div>
-      <div id="flavorOpenOptions" class="flavor-open-options"></div>
+      <div id="flavorOpenOptions" class="flavor-open-options sheet-card" role="radiogroup" aria-labelledby="flavorOpenModalTitle"></div>
       <div id="flavorOpenDatePicker" class="open-date-picker" data-message-id="flavorOpenDateMessage">
-        <p id="flavorOpenDateMessage" class="open-date-message"></p>
-        <label class="open-date-field"><svg class="ui-icon" width="18" height="18" aria-hidden="true"><use href="#ui-calendar"></use></svg><span class="open-date-field-label">开封日期</span><input type="date" data-open-date-input><svg class="ui-icon open-date-field-chevron" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></label>
-        <div class="open-date-presets" role="group" aria-label="开封日期快捷选择"><button type="button" class="pill-chip" data-open-date-offset="0" aria-pressed="false">今天</button><button type="button" class="pill-chip" data-open-date-offset="-1" aria-pressed="false">昨天</button><button type="button" class="pill-chip" data-open-date-offset="-3" aria-pressed="false">3天前</button><button type="button" class="pill-chip" data-open-date-offset="-7" aria-pressed="false">1周前</button></div>
+        <div class="sheet-card">
+          <label class="open-date-field"><span class="open-date-field-label">开封日期</span><input type="date" data-open-date-input><svg class="ui-icon open-date-field-chevron" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></label>
+          <div class="open-date-presets" role="group" aria-label="开封日期快捷选择"><button type="button" class="pill-chip" data-open-date-offset="0" aria-pressed="false">今天</button><button type="button" class="pill-chip" data-open-date-offset="-1" aria-pressed="false">昨天</button><button type="button" class="pill-chip" data-open-date-offset="-3" aria-pressed="false">3天前</button><button type="button" class="pill-chip" data-open-date-offset="-7" aria-pressed="false">1周前</button></div>
+        </div>
         <p class="open-date-error" data-open-date-error role="alert"></p>
         <p class="open-date-warning hidden-view" data-open-date-warning role="status">按这个日期，开封保鲜期已过期</p>
       </div>
-      <button id="confirmFlavorOpenBtn" type="button" class="ios-btn ios-btn-primary flavor-open-confirm" disabled>确认开封</button>
+      <div class="confirm-actions confirm-actions--row">
+        <button id="closeFlavorOpenModalBtn" type="button" class="ios-btn ios-btn-ghost ios-btn-cancel">取消</button>
+        <button id="confirmFlavorOpenBtn" type="button" class="ios-btn ios-btn-primary btn-grow" disabled>确认开封</button>
+      </div>
     </div>
   </div>
 
@@ -1571,85 +1575,86 @@
   </div>
   <div id="confirmModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
     <div class="modal-sheet confirm-sheet">
-      <div class="delete-log-handle" aria-hidden="true"></div>
-      <div class="confirm-heading">
-        <span class="delete-log-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg></span>
+      <div class="delete-log-handle sheet-swipe-zone" aria-hidden="true"></div>
+      <div class="confirm-heading sheet-swipe-zone">
         <div>
           <h3 id="confirmTitle" class="confirm-sheet-title">确认操作</h3>
-          <p class="delete-log-subtitle">删除后无法恢复</p>
+          <p class="delete-log-subtitle"></p>
+          <p id="confirmMessage" class="confirm-sheet-message"></p>
         </div>
       </div>
-      <div class="delete-log-record">
-        <span id="deleteLogCategoryIcon"></span>
-        <div><strong id="deleteLogName"></strong><p id="deleteLogMeta"></p></div>
-        <span id="deleteLogAmount"></span>
-      </div>
-      <p id="confirmMessage" class="confirm-sheet-message"></p>
       <div id="confirmOpenDateWrap" class="open-date-picker hidden-view" data-message-id="confirmMessage">
-        <label class="open-date-field"><svg class="ui-icon" width="18" height="18" aria-hidden="true"><use href="#ui-calendar"></use></svg><span class="open-date-field-label">开封日期</span><input id="confirmOpenDateInput" type="date" data-open-date-input><svg class="ui-icon open-date-field-chevron" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></label>
-        <div class="open-date-presets" role="group" aria-label="开封日期快捷选择"><button type="button" class="pill-chip" data-open-date-offset="0" aria-pressed="false">今天</button><button type="button" class="pill-chip" data-open-date-offset="-1" aria-pressed="false">昨天</button><button type="button" class="pill-chip" data-open-date-offset="-3" aria-pressed="false">3天前</button><button type="button" class="pill-chip" data-open-date-offset="-7" aria-pressed="false">1周前</button></div>
+        <div class="sheet-card">
+          <label class="open-date-field"><span class="open-date-field-label">开封日期</span><input id="confirmOpenDateInput" type="date" data-open-date-input><svg class="ui-icon open-date-field-chevron" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></label>
+          <div class="open-date-presets" role="group" aria-label="开封日期快捷选择"><button type="button" class="pill-chip" data-open-date-offset="0" aria-pressed="false">今天</button><button type="button" class="pill-chip" data-open-date-offset="-1" aria-pressed="false">昨天</button><button type="button" class="pill-chip" data-open-date-offset="-3" aria-pressed="false">3天前</button><button type="button" class="pill-chip" data-open-date-offset="-7" aria-pressed="false">1周前</button></div>
+        </div>
         <p class="open-date-error" data-open-date-error role="alert"></p>
         <p class="open-date-warning hidden-view" data-open-date-warning role="status">按这个日期，开封保鲜期已过期</p>
       </div>
-      <label id="confirmStockQuantityWrap" class="hidden-view confirm-field">
-        核销数量
-        <select id="confirmStockQuantity" class="ios-input confirm-field-input"></select>
-      </label>
-      <label id="confirmMedicationUsageModeWrap" class="hidden-view confirm-field" for="confirmMedicationUsageMode">
-        用药方式
-        <select id="confirmMedicationUsageMode" class="ios-input">
-          <option value="">请选择</option>
-          <option value="single">单次使用</option>
-          <option value="continuous">连续使用</option>
-        </select>
-      </label>
-      <div id="confirmDiscardNote" class="discard-note hidden-view"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><p>扣减库存并记录丢弃，<strong>不记录喂食</strong>，也不计入消耗预测。</p></div>
-      <div id="confirmDiscardQuantityWrap" class="discard-qty hidden-view">
-        <div class="discard-qty-copy"><label id="confirmDiscardQuantityLabel" for="confirmDiscardQuantity">丢弃数量</label><small id="confirmDiscardMax"></small></div>
-        <div class="stepper" role="group" aria-label="丢弃数量">
-          <button type="button" class="stepper-btn" data-discard-step="-1" aria-label="减少数量">−</button>
-          <span class="stepper-value"><input id="confirmDiscardQuantity" type="number" min="0.01" step="1" inputmode="decimal" aria-describedby="confirmDiscardMax"><span id="confirmDiscardUnit"></span></span>
-          <button type="button" class="stepper-btn" data-discard-step="1" aria-label="增加数量">+</button>
-        </div>
-      </div>
-      <fieldset id="confirmRestoreModeWrap" class="restore-mode-choices hidden-view">
-        <legend>选择恢复方式</legend>
+      <fieldset id="confirmRestoreModeWrap" class="restore-mode-choices sheet-card hidden-view" aria-label="选择恢复方式">
         <label><input type="radio" name="confirmRestoreMode" value="merge" checked><span><strong>智能合并</strong><small>保留本机记录，尝试去重合并；使用备份中的每日喂食量，其他设置保留本机值。遇到冲突会取消。</small></span></label>
         <label><input type="radio" name="confirmRestoreMode" value="replace"><span><strong>全量覆盖</strong><small>替换本机库存和记录；覆盖前会保存本地快照。</small></span></label>
       </fieldset>
-      <label id="confirmExtraOptionWrap" class="hidden-view confirm-extra">
-        <input id="confirmExtraCheckbox" type="checkbox" class="confirm-extra-check">
-        <span class="confirm-extra-copy"><span id="confirmExtraLabel" class="confirm-extra-label">同时记入今天的每日记录</span><span class="delete-log-revert-hint"><span id="deleteLogRestoreAmount"></span><span>只删记录，库存和余量保持不变</span></span></span>
-      </label>
-      <label id="confirmMealQuantityWrap" class="hidden-view confirm-field">
-        实际补记份量（件数，含已开封余量）
-        <input id="confirmMealQuantity" type="number" min="1" step="1" inputmode="numeric" class="ios-input confirm-field-input">
-      </label>
+      <div id="confirmFacts" class="sheet-card hidden-view"></div>
+      <div id="confirmCard" class="sheet-card hidden-view">
+        <div class="delete-log-record sheet-card-row hidden-view">
+          <span id="deleteLogCategoryIcon"></span>
+          <div><strong id="deleteLogName"></strong><p id="deleteLogMeta"></p></div>
+          <span id="deleteLogAmount"></span>
+        </div>
+        <div id="confirmOptionRow" class="confirm-option-row sheet-card-row hidden-view">
+          <label id="confirmStockQuantityWrap" class="hidden-view confirm-field">数量
+            <select id="confirmStockQuantity" class="ios-input confirm-field-input"></select>
+          </label>
+          <label id="confirmExtraOptionWrap" class="hidden-view confirm-extra">
+            <input id="confirmExtraCheckbox" type="checkbox" class="confirm-extra-check">
+            <span class="confirm-extra-copy"><span id="confirmExtraLabel" class="confirm-extra-label">同时记入今天的每日记录</span><span class="delete-log-revert-hint"><span id="deleteLogRestoreAmount"></span><span>只删记录，库存和余量保持不变</span></span></span>
+          </label>
+        </div>
+        <label id="confirmMealQuantityWrap" class="hidden-view confirm-field sheet-card-row"><span><span id="confirmMealQuantityLabel">实际补记几件</span><small>含已开封余量</small></span>
+          <input id="confirmMealQuantity" type="number" min="1" step="1" inputmode="numeric" placeholder="填数量" class="ios-input confirm-field-input">
+        </label>
+        <label id="confirmMedicationUsageModeWrap" class="hidden-view confirm-field sheet-card-row" for="confirmMedicationUsageMode">用药方式
+          <select id="confirmMedicationUsageMode" class="ios-input confirm-field-input">
+            <option value="">请选择</option>
+            <option value="single">单次使用</option>
+            <option value="continuous">连续使用</option>
+          </select>
+        </label>
+        <div id="confirmDiscardQuantityWrap" class="discard-qty sheet-card-row hidden-view">
+          <div class="discard-qty-copy"><label id="confirmDiscardQuantityLabel" for="confirmDiscardQuantity">丢弃数量</label><small id="confirmDiscardMax"></small></div>
+          <div class="stepper" role="group" aria-label="丢弃数量">
+            <button type="button" class="stepper-btn" data-discard-step="-1" aria-label="减少数量">−</button>
+            <span class="stepper-value"><input id="confirmDiscardQuantity" type="number" min="0.01" step="1" inputmode="decimal" aria-describedby="confirmDiscardMax"><span id="confirmDiscardUnit"></span></span>
+            <button type="button" class="stepper-btn" data-discard-step="1" aria-label="增加数量">+</button>
+          </div>
+        </div>
+      </div>
       <div class="confirm-actions confirm-actions--row">
         <button id="confirmCancelBtn" type="button" class="ios-btn ios-btn-ghost ios-btn-cancel">取消</button>
         <button id="confirmOkBtn" type="button" class="ios-btn ios-btn-danger-solid btn-grow">确定</button>
       </div>
-      <p id="confirmFootnote" class="confirm-footnote hidden-view"></p>
     </div>
   </div>
 
   <!-- ==================== 添加复诊（就医详情）：和「确认开封」同一种底部面板（.date-sheet，css/controls.css 第 30 组） ==================== -->
   <div id="followUpSheetBackdrop" class="modal-backdrop date-sheet hidden-view" role="dialog" aria-modal="true" aria-labelledby="followUpSheetTitle">
     <div class="modal-sheet confirm-sheet">
-      <div class="delete-log-handle" aria-hidden="true"></div>
-      <div class="confirm-heading">
-        <span class="delete-log-icon" aria-hidden="true"><span class="icon-tile icon-tile--accent"><svg class="ui-icon" width="20" height="20" aria-hidden="true"><use href="#ui-calendar"></use></svg></span></span>
+      <div class="delete-log-handle sheet-swipe-zone" aria-hidden="true"></div>
+      <div class="confirm-heading sheet-swipe-zone">
         <div>
           <h3 id="followUpSheetTitle" class="confirm-sheet-title">添加复诊</h3>
           <p id="followUpSheetSubtitle" class="delete-log-subtitle"></p>
         </div>
       </div>
       <div class="open-date-picker">
-        <label class="open-date-field"><svg class="ui-icon" width="18" height="18" aria-hidden="true"><use href="#ui-calendar"></use></svg><span class="open-date-field-label">复诊日期</span><input id="followUpSheetDate" type="date" aria-describedby="followUpSheetError"><svg class="ui-icon open-date-field-chevron" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></label>
-        <div class="open-date-presets" role="group" aria-label="复诊日期快捷选择"><button type="button" class="pill-chip" data-follow-up-offset="3" aria-pressed="false">3天后</button><button type="button" class="pill-chip" data-follow-up-offset="7" aria-pressed="false">1周后</button><button type="button" class="pill-chip" data-follow-up-offset="14" aria-pressed="false">2周后</button></div>
+        <div class="sheet-card">
+          <label class="open-date-field"><span class="open-date-field-label">复诊日期</span><input id="followUpSheetDate" type="date" aria-describedby="followUpSheetError"><svg class="ui-icon open-date-field-chevron" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></label>
+          <div class="open-date-presets" role="group" aria-label="复诊日期快捷选择"><button type="button" class="pill-chip" data-follow-up-offset="3" aria-pressed="false">3天后</button><button type="button" class="pill-chip" data-follow-up-offset="7" aria-pressed="false">1周后</button><button type="button" class="pill-chip" data-follow-up-offset="14" aria-pressed="false">2周后</button></div>
+          <label class="date-sheet-switch"><span>前一天提醒<small>只在 App 内提醒，不发送系统通知</small></span><input id="followUpSheetRemind" type="checkbox" role="switch"></label>
+        </div>
         <p id="followUpSheetError" class="open-date-error" role="alert"></p>
       </div>
-      <label class="date-sheet-switch"><span>前一天提醒<small>只在 App 内提醒，不发送系统通知</small></span><input id="followUpSheetRemind" type="checkbox" role="switch"></label>
       <div class="confirm-actions confirm-actions--row">
         <button id="followUpSheetCancel" type="button" class="ios-btn ios-btn-ghost ios-btn-cancel">取消</button>
         <button id="followUpSheetSave" type="button" class="ios-btn ios-btn-primary btn-grow">保存复诊</button>
@@ -1689,22 +1694,22 @@
   </div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=771"></script>
-  <script src="./js/constants.js?v=771"></script>
-  <script src="./js/utils.js?v=771"></script>
-  <script src="./js/forecast.js?v=771"></script>
-  <script src="./js/domain.js?v=771"></script>
-  <script src="./js/authority-budget.js?v=771"></script>
-  <script src="./js/storage.js?v=771"></script>
-  <script src="./js/stats.js?v=771"></script>
-  <script src="./js/modal.js?v=771"></script>
-  <script src="./js/ui.js?v=771"></script>
-  <script src="./js/ui-pantry.js?v=771"></script>
-  <script src="./js/ui-daily.js?v=771"></script>
-  <script src="./js/ui-settings.js?v=771"></script>
-  <script src="./js/cat-profile.js?v=771"></script>
-  <script src="./js/medical-record.js?v=771"></script>
-  <script src="./js/ui-profile.js?v=771"></script>
-  <script src="./js/app.js?v=771"></script>
+  <script src="./js/covers.js?v=785"></script>
+  <script src="./js/constants.js?v=785"></script>
+  <script src="./js/utils.js?v=785"></script>
+  <script src="./js/forecast.js?v=785"></script>
+  <script src="./js/domain.js?v=785"></script>
+  <script src="./js/authority-budget.js?v=785"></script>
+  <script src="./js/storage.js?v=785"></script>
+  <script src="./js/stats.js?v=785"></script>
+  <script src="./js/modal.js?v=785"></script>
+  <script src="./js/ui.js?v=785"></script>
+  <script src="./js/ui-pantry.js?v=785"></script>
+  <script src="./js/ui-daily.js?v=785"></script>
+  <script src="./js/ui-settings.js?v=785"></script>
+  <script src="./js/cat-profile.js?v=785"></script>
+  <script src="./js/medical-record.js?v=785"></script>
+  <script src="./js/ui-profile.js?v=785"></script>
+  <script src="./js/app.js?v=785"></script>
 </body>
 </html>

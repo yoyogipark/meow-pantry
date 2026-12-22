@@ -1187,7 +1187,7 @@
 
           openedBannerHtml +
           (it.flavors && !['can', 'treat'].includes(it.category) ? '<div class="flavor-stock"><strong>剩余：</strong>' + UI.flavorStockText(it, false, true) + '</div>' : '') +
-          (it.notes ? '<div class="detail-card-note">' + Utils.iconLabel('message-circle', it.notes) + '</div>' : '') +
+          Utils.noteView(it.notes, true) +
 
           '<div class="detail-card-footer">' +
             '<div class="detail-card-actions cat-stock-footer">' +

@@ -297,7 +297,7 @@
       '<path d="M42 61h16m-16 4h11" stroke="#C99569" stroke-width="1.2" stroke-linecap="round"/><use href="#header-cat-paws"/></svg></span>' +
       '<div class="profile-home-actions">' +
       '<button type="button" class="profile-menu-trigger" data-action="profile-menu" aria-label="更多选项" aria-expanded="' +
-      themeMenuOpen + '">⋯</button>' +
+      themeMenuOpen + '">' + Utils.uiIcon('more-vertical', 20) + '</button>' +
       '</div></header>' + themeMenu() + '</div>';
   }
 
@@ -1824,8 +1824,8 @@
       editorDisclosureSummary('更多资料', lineIcon('paw', 18), moreSummary, '芯片号码 · 过敏与慢性病 · 备注') +
       '<div class="profile-editor-disclosure-content"><label class="profile-field profile-field--full"><span>芯片号码</span><input class="ios-input" name="chipNumber" maxlength="80" value="' +
       esc(source.chipNumber || '') + '"></label><label class="profile-field profile-field--full"><span>过敏与慢性病</span><textarea class="ios-input" name="allergies" rows="3" maxlength="500">' +
-      esc(source.allergies || '') + '</textarea></label><label class="profile-field profile-field--full"><span>备注</span><textarea class="ios-input" name="notes" rows="3" maxlength="1000">' +
-      esc(source.notes || '') + '</textarea></label></div></details></section>' +
+      esc(source.allergies || '') + '</textarea></label>' +
+      Utils.noteField({name: 'notes', value: source.notes, max: 1000, placeholder: '例如：性格、喜好、要留意的事'}) + '</div></details></section>' +
       '<section class="profile-editor-additional-card profile-editor-insurance-card compact-card fm-card" aria-label="保险资料">' +
       '<details class="profile-editor-disclosure profile-insurance-editor">' +
       editorDisclosureSummary('保险资料', icon('lock', 18), insuranceSummary, '保险公司 · 赔付比例 · 证券编号 · 保险期间') +
@@ -1842,8 +1842,7 @@
       profileDateField('insuranceEndDate', '保险结束日', source.insuranceEndDate, false, true) +
       insurancePhotoTiles(source) +
       '<p class="profile-field--full">实际赔付以保险合同及审核结果为准。</p></div></details></section>' +
-      (editingCatId ? '<div class="profile-danger-zone"><button type="button" class="profile-delete-link" data-action="profile-delete">' +
-        icon('trash-2', 17) + '<span>删除猫咪档案</span></button></div>' : '') +
+      (editingCatId ? Utils.deleteRow('data-action="profile-delete"', '删除猫咪档案', '体重和就医记录会一起删除') : '') +
       (!editingCatId ? '<p class="profile-form-hint">只有名字是必填项，其他资料可以慢慢补充。</p>' : '') +
       '<div class="profile-form-actions compact-footer fm-bar">' +
       '<button type="submit" class="ios-btn ios-btn-primary profile-save-button"' + (!editingCatId ? ' disabled' : '') +
@@ -1912,9 +1911,9 @@
       '<label class="profile-field fm-field"><span>体重（kg） <b>*</b></span><span class="fm-unit"><input name="weightKg" type="number" inputmode="decimal" min="0.1" max="30" step="0.01" required value="' +
       esc(record.weightKg == null ? '' : record.weightKg) + '" placeholder="例如 4.25" aria-label="体重（kg）"><span aria-hidden="true">kg</span></span></label></div>' +
       lastLine +
-      '<label class="profile-field fm-field"><span>备注</span><textarea name="note" maxlength="500" placeholder="例如：饭后称的、刚洗完澡">' + esc(record.note || '') + '</textarea></label>' +
-      (record.id ? '<button type="button" class="fm-delete profile-delete-link" data-action="weight-delete" data-id="' + esc(record.id) + '">删除这条记录</button>' : '') +
-      '</section><div class="fm-bar"><button type="submit" class="ios-btn ios-btn-primary">保存体重</button></div></form></div></section></div>';
+      Utils.noteField({name: 'note', value: record.note, max: 500, placeholder: '例如：饭后称的、刚洗完澡'}) +
+      '</section>' + (record.id ? Utils.deleteRow('data-action="weight-delete" data-id="' + esc(record.id) + '"', '删除这条记录', '删除后不能恢复') : '') +
+      '<div class="fm-bar"><button type="submit" class="ios-btn ios-btn-primary">保存体重</button></div></form></div></section></div>';
   }
 
   function relativeTime(date) {
@@ -1946,12 +1945,13 @@
         '<i>' + (relative || '—') + '</i>') + '</section>';
     var list = rows.map(function (row, index) {
       var first = index === rows.length - 1 && rows.length > 1 ? ' · 首次' : '';
-      return '<li class="wh-item"><button type="button" data-action="weight-edit" data-id="' + esc(row.id) +
-        '" aria-label="' + esc(row.date + '，' + row.weightKg + ' 千克，编辑记录') + '">' + pawDot(pawColorsFor(index)) +
+      var note = Utils.noteView(row.note);
+      return '<li class="wh-item' + (note ? ' wh-item--note' : '') + '"><button type="button" data-action="weight-edit" data-id="' + esc(row.id) +
+        '" aria-label="' + esc(row.date + '，' + row.weightKg + ' 千克，' + (note ? '备注：' + row.note + '，' : '') + '编辑记录') + '">' + pawDot(pawColorsFor(index)) +
         '<span class="wh-when"><b>' + esc(row.date) + '</b><small>' + relativeTime(row.date) + first + '</small></span>' +
         '<span class="wh-leader" aria-hidden="true"></span>' +
         '<span class="wh-weight' + (index === 0 ? ' is-latest' : '') + '">' + esc(weightText(row.weightKg)) +
-        '<small>kg</small></span>' + icon('chevron-right', 14) + '</button></li>';
+        '<small>kg</small></span>' + icon('chevron-right', 14) + note + '</button></li>';
     }).join('');
     return '<div class="profile-subpage wh-page">' + subpageHeader('体重历史', 'profile-back', '返回档案',
       rows.length ? (cat.name || '猫咪') + ' · 从 ' + rows[rows.length - 1].date + ' 开始记录' : (cat.name || '猫咪') + ' · 还没有称重') +
@@ -2796,11 +2796,10 @@
         (row.reminderCompleted ? ' checked' : '') + '> 已完成复诊</label></div>' +
         '<p class="medical-reminder-note">应用内提醒仅在 App 内显示，不发送系统通知。</p></div>' +
         '<p class="medical-field-hint" data-followup-hint' + (hasFollowUp ? ' hidden' : '') + '>填了复诊日期后，可以设置提醒</p>' +
-        medicalField('notes', '备注', row.notes, {textarea: true, hint: '例如：恢复情况、医生建议'}), 'calendar',
+        Utils.noteField({name: 'notes', value: row.notes, placeholder: '例如：恢复情况、医生建议'}), 'calendar',
         'recoveryStatus,followUpDate,reminderDays,reminderCompleted,notes', '康复状态 · 复诊日期 · 提醒',
         ['recoveryStatus', 'followUpDate', 'reminderCompleted', 'notes']) +
-      (row.id ? '<button type="button" class="medical-delete-entry" data-action="medical-delete">' + Utils.iconTile('trash-2', 'danger') +
-        '<span class="medical-delete-copy"><strong>删除这条就医记录</strong><small>照片和单据会一起删除</small></span></button>' : '') +
+      (row.id ? Utils.deleteRow('data-action="medical-delete"', '删除这条就医记录', '照片和单据会一起删除') : '') +
       '<div class="medical-save-bar compact-footer fm-bar">' +
       '<button type="submit" class="ios-btn ios-btn-primary medical-save">保存就医</button></div></form></div>';
   }
@@ -2837,7 +2836,7 @@
     var card = medicalDetailCard;
     var recovery = row.recoveryStatus && row.recoveryStatus !== '不适用' ? row.recoveryStatus : '';
     var recoveryPill = recovery ? pill(recovery, recoveryPillTone[recovery] || 'neutral') : '';
-    var notes = row.notes != null && String(row.notes).trim() ? '<p class="medical-followup-notes">' + esc(row.notes) + '</p>' : '';
+    var notes = Utils.noteView(row.notes);
     var followUp;
     if (!row.followUpDate) {
       followUp = '<section class="medical-detail-group medical-detail-card medical-followup-compact fm-card" data-medical-card="followup" aria-label="复诊与康复">' +
@@ -2891,6 +2890,11 @@
     doc.getElementById('followUpSheetSave').disabled = Boolean(error) || medicalBusy;
     return {date: date, error: error};
   }
+  // 删除前的确认：用 App 的确认弹窗；没有弹窗的环境退回系统确认框
+  function confirmDelete(title, message, onConfirm) {
+    if (MP.UI && typeof MP.UI.openConfirm === 'function') MP.UI.openConfirm(title, message, '删除', onConfirm);
+    else if (global.confirm(title + '\n' + message)) onConfirm();
+  }
   function bindFollowUpSheet(backdrop) {
     if (backdrop.dataset.bound) return;
     backdrop.dataset.bound = 'true';
@@ -2910,6 +2914,7 @@
     });
     backdrop.querySelector('#followUpSheetCancel').addEventListener('click', function () { UI.closeFollowUpSheet(); });
     backdrop.querySelector('#followUpSheetSave').addEventListener('click', saveFollowUpSheet);
+    if (MP.UI.bindSheetSwipeClose) MP.UI.bindSheetSwipeClose(backdrop.querySelector('.modal-sheet'), function () { UI.closeFollowUpSheet(); });
     backdrop.addEventListener('click', function (event) { if (event.target === backdrop) UI.closeFollowUpSheet(); });
   }
   function openFollowUpSheet(row) {
@@ -3054,15 +3059,17 @@
   /* 体重同步确认：用共通确认弹窗（UI.openConfirm）；取消按钮 = 保留原体重记录，选择结果经 done 回调 */
   function medicalWeightAction(record, previous, done) {
     var question = null;
+    var was = {label: '原来的体重', value: weightText(previous.weightKg) + ' kg'};
+    var now = {label: '这次的体重', value: weightText(record.weightKg) + ' kg', accent: true};
     if (record.weightKg != null) {
       question = previous.weightRecordId
-        ? {title: '同步关联的体重记录？', message: '这次的体重会同时更新到关联的体重记录。选择「保留原记录」则只保存就医，不改体重记录。',
-          ok: '同步更新', keep: '保留原记录', yes: 'sync'}
-        : {title: '同步到体重记录？', message: '将这次就医的体重加入体重记录，之后可在体重历史里查看。',
-          ok: '同步体重', keep: '不同步', yes: 'sync'};
+        ? {title: '同步关联的体重记录？', message: '选「保留原记录」只保存就医，不改体重记录。',
+          ok: '同步更新', keep: '保留原记录', yes: 'sync', facts: previous.weightKg == null ? [now] : [was, now]}
+        : {title: '同步到体重记录？', message: '之后可以在体重历史里查看。',
+          ok: '同步体重', keep: '不同步', yes: 'sync', facts: [now, {label: '就医日期', value: record.date}]};
     } else if (previous.weightRecordId) {
-      question = {title: '删除关联的体重记录？', message: '这次就医已不再填写体重。选择「保留」则关联的体重记录仍然保留。',
-        ok: '同时删除', keep: '保留', yes: 'delete', danger: true};
+      question = {title: '删除关联的体重记录？', message: '这次就医已不再填写体重。选「保留」会留下关联的体重记录。',
+        ok: '同时删除', keep: '保留', yes: 'delete', danger: true, facts: previous.weightKg == null ? [] : [was]};
     }
     /* 只有体重值改了才询问；没改体重就直接保存，不同步 */
     var before = previous.weightKg == null ? null : Number(previous.weightKg);
@@ -3072,7 +3079,7 @@
     function finish(value) { if (settled) return; settled = true; done(value); }
     if (MP.UI && typeof MP.UI.openConfirm === 'function') {
       MP.UI.openConfirm(question.title, question.message, question.ok, function () { finish(question.yes); }, {
-        confirmTone: question.danger ? undefined : 'accent', alternativeLabel: question.keep,
+        confirmTone: question.danger ? undefined : 'accent', facts: question.facts, alternativeLabel: question.keep,
         onAlternative: function () { finish('keep'); }, onCancel: function () { finish('keep'); }
       });
       return;
@@ -3232,8 +3239,7 @@
           MP.UI.showToast('就医记录已删除');
         });
       };
-      if (MP.UI && typeof MP.UI.openConfirm === 'function') MP.UI.openConfirm('删除这条就医记录？', deleteMessage, '删除', proceed);
-      else if (global.confirm(deleteMessage)) proceed();
+      confirmDelete('删除这条就医记录？', deleteMessage, proceed);
       return;
     } else return;
     UI.render();
@@ -3394,6 +3400,7 @@
   function mountProfileFormShell(root) {
     if (profileFloatObserver) { profileFloatObserver.disconnect(); profileFloatObserver = null; }
     if (!MP.UI || typeof MP.UI.mountFormFloatBack !== 'function') return;
+    MP.UI.syncNoteFields(root);
     var weightSheet = root.querySelector('.weight-sheet');
     if (weightSheet) MP.UI.bindScrollDivider(weightSheet, weightSheet.querySelector('.profile-editor-title-row'));
     if (PAGE_MODES.indexOf(mode) < 0) { MP.UI.leavePage(); return; }
@@ -3752,18 +3759,19 @@
         if (!cat) return;
         var count = (MP.state.weightRecords || []).filter(function (row) { return row.catId === cat.id; }).length;
         var medicalCount = (MP.state.medicalRecords || []).filter(function (row) { return row.catId === cat.id; }).length;
-        var impact = '删除「' + cat.name + '」档案及其 ' + count + ' 条体重记录、' + medicalCount + ' 条就医记录。已发布照片不会自动物理删除。建议先导出完整备份。此操作不能撤销。';
-        if (!global.confirm(impact)) return;
-        Core.deleteProfile(cat.id, function (ok, error) {
-          if (!ok) { MP.UI.showToast(error); return; }
-          discardStagedPhoto();
-          editorDraft = null;
-          editingCatId = '';
-          removedPhotoIds = [];
-          activeCatId = '';
-          mode = 'home';
-          UI.render();
-          MP.UI.showToast('猫咪档案及关联体重、就医记录已删除');
+        var impact = count + ' 条体重记录、' + medicalCount + ' 条就医记录会一起删除。\n此操作不能撤销，建议先导出完整备份。\n已发布照片不会自动物理删除。';
+        confirmDelete('删除「' + cat.name + '」的档案？', impact, function () {
+          Core.deleteProfile(cat.id, function (ok, error) {
+            if (!ok) { MP.UI.showToast(error); return; }
+            discardStagedPhoto();
+            editorDraft = null;
+            editingCatId = '';
+            removedPhotoIds = [];
+            activeCatId = '';
+            mode = 'home';
+            UI.render();
+            MP.UI.showToast('猫咪档案及关联体重、就医记录已删除');
+          });
         });
       } else if (action === 'weight-add') {
         editingWeightId = '';
@@ -3781,12 +3789,15 @@
         turnPassportTo(targetPage);
       } else if (action === 'weight-delete') {
         var id = button.dataset.id;
-        if (!global.confirm('确定删除这条体重记录吗？')) return;
-        Core.deleteWeight(id, function (ok, error) {
-          if (!ok) { MP.UI.showToast(error); return; }
-          mode = 'home';
-          UI.render();
-          MP.UI.showToast('体重记录已删除');
+        var weightRow = (MP.state.weightRecords || []).find(function (row) { return row.id === id; });
+        var weightDetail = weightRow ? weightRow.date + ' · ' + weightText(weightRow.weightKg) + ' kg\n' : '';
+        confirmDelete('删除这条体重记录？', weightDetail + '删除后无法恢复。', function () {
+          Core.deleteWeight(id, function (ok, error) {
+            if (!ok) { MP.UI.showToast(error); return; }
+            mode = 'home';
+            UI.render();
+            MP.UI.showToast('体重记录已删除');
+          });
         });
       }
     });

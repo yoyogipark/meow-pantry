@@ -621,11 +621,8 @@
   };
 
   UI.syncFeedNote = function () {
-    var form = document.getElementById('feedForm');
-    var collapsed = !form.dataset.feedNoteOpen && !document.getElementById('feedNoteInput').value;
-    document.getElementById('feedAddNursingNote').classList.toggle('hidden-view', !collapsed);
-    document.getElementById('feedAddNursingNote').setAttribute('aria-expanded', String(!collapsed));
-    document.getElementById('feedNoteField').classList.toggle('hidden-view', collapsed);
+    var field = document.getElementById('feedNoteField');
+    if (!field.classList.contains('is-editing')) UI.syncNoteField(field, false);
   };
 
   UI.syncFeedPalatabilityChoices = function () {
@@ -760,7 +757,6 @@
     document.getElementById('feedStockLabel').textContent = '商品批次';
     document.getElementById('saveFeedBtn').textContent = nursing ? '保存护理记录' : supplement ? '保存营养品记录' : care ? '保存用药记录' : '保存喂食记录';
     document.getElementById('feedAmountLabel').textContent = care ? '用量' : '投喂份量';
-    document.getElementById('feedNoteLabel').textContent = '备注';
     document.getElementById('feedNoteInput').placeholder = nursing ? '如：状态是否配合、有无异常' : care ? '如：有无呕吐、精神状态' : '如：秒光盘、兑了40ml温水、便便正常';
     document.getElementById('feedBrandInput').required = !care && !unstocked;
     document.querySelectorAll('[data-care-interval]').forEach(function (option) {
@@ -1535,7 +1531,6 @@
     document.getElementById('feedActualTime').value = nowTime;
     feedForm.dataset.lastActualDate = nowTime.slice(0, 10);
     delete feedForm.dataset.nursingReminderManual;
-    delete feedForm.dataset.feedNoteOpen;
     feedForm.dataset.productEntry = String(Boolean(productEntry));
     feedForm.dataset.dailyEntry = String(Boolean(dailyEntry));
     feedForm.dataset.manualProduct = 'false';
@@ -1651,7 +1646,6 @@
     document.getElementById('feedActualTime').value = Utils.normalizeFeedingDateTime(lg.fedAt);
     feedForm.dataset.lastActualDate = Utils.normalizeFeedingDateTime(lg.fedAt).slice(0, 10);
     feedForm.dataset.nursingReminderManual = 'true';
-    delete feedForm.dataset.feedNoteOpen;
     delete feedForm.dataset.productEntry;
     delete feedForm.dataset.dailyEntry;
     feedForm.dataset.manualProduct = String(!lg.itemId);
@@ -3424,17 +3418,6 @@
     document.querySelectorAll('#itemForm [data-note-field]').forEach(function (field) {
       if (!field.classList.contains('is-editing')) UI.syncNoteField(field, false);
     });
-  };
-
-  UI.syncNoteField = function (field, editing) {
-    var input = field.querySelector('textarea');
-    var value = input.value;
-    field.classList.toggle('is-editing', Boolean(editing));
-    field.classList.toggle('is-empty', !editing && !value.trim());
-    field.classList.toggle('is-filled', !editing && Boolean(value.trim()));
-    field.querySelector('[data-note-count]').textContent = value.length + '/200';
-    input.style.height = 'auto';
-    if (input.scrollHeight) input.style.height = input.scrollHeight + 'px';
   };
 
   UI.selectStockDateMode = function (mode) {

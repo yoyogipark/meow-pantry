@@ -503,11 +503,14 @@
     if (units > 0 && (targetLog.portionChange || targetLog.flavorChange || targetLog.deductedFrac > 0)) {
       restore += '，开封余量一并恢复';
     }
+    var coverItem = st.items.find(function (item) { return item.id === targetLog.itemId; }) || { category: targetLog.category };
     var options = {
       label: canRevert ? '同时退回库存' : '',
       defaultChecked: Boolean(canRevert),
       deleteLog: {
         category: targetLog.category,
+        item: coverItem,
+        cover: MP.CATEGORIES[targetLog.category] ? MP.getItemCoverSrc(coverItem) : '',
         name: [product.brand, product.name].filter(Boolean).join(' '),
         meta: [Utils.formatListDate(targetLog.date), product.subtype || targetLog.subtype || MP.CATEGORIES[targetLog.category]?.label].filter(Boolean).join(' · '),
         amount: String(targetLog.amount || '').replace(/^(\d+(?:[./]\d+)?)\s*(?=[^\d\s])/, '$1 '),
@@ -1272,9 +1275,12 @@
         var unit = target.unit || '件';
         var fraction = target.isOpened && Number(target.openRemainFraction) > 0 ? Number(target.openRemainFraction) : 1;
         var feedingDate = MP.isFoodCategory(target.category) ? Utils.getFeedingDate() : Utils.getTodayStr();
+        var mealUnit = target.category !== 'supplies' && Domain.isSingleServingUnit(target)
+          ? redemptionMealAmount(target, Math.min(1, curQ), fraction) : '';
         UI.openConfirm('确认库存核销？', target.category === 'supplies'
           ? '核销后将减少库存并更新日用品使用周期。'
-          : '核销后将减少库存并更新归档。只有勾选且确认实际份量，才补记喂食；默认归属 ' + feedingDate + '，保存后可在每日记录中修改日期。', '确认核销', function (alsoLogMeal, quantity, mealQuantity, medicationUsageMode) {
+          : '核销后将减少库存并更新归档。' + (mealUnit ? '勾选后会补记到 ' + Utils.formatCnDateText(feedingDate).replace(/^\d+年/, '') +
+            ' 的每日记录（一件记 ' + mealUnit + '）。' : ''), '确认核销', function (alsoLogMeal, quantity, mealQuantity, medicationUsageMode) {
           if (target.category === 'supplies') alsoLogMeal = false;
           if (!st.items.includes(target) || Number(target.quantity) !== curQ) {
             UI.showToast('库存已变化，请重新核销');
@@ -1304,7 +1310,8 @@
           });
           UI.renderAll();
         }, {
-          label: target.category !== 'supplies' && Domain.isSingleServingUnit(target) ? '同时记入今天的每日记录（核销一件时补记 ' + redemptionMealAmount(target, Math.min(1, curQ), fraction) + '）' : '',
+          label: mealUnit ? '记入每日记录' : '',
+          confirmTone: 'accent',
           defaultChecked: false,
           medicationUsageMode: target.category === 'med',
           redemption: { quantity: curQ, unit: unit, all: action === 'mark-empty' }
@@ -1393,6 +1400,7 @@
     UI.bindSheetSwipeClose(document.querySelector('.feed-form-sheet'), UI.requestCloseFeedModal);
     UI.bindScrollDivider(document.querySelector('#feedForm .feed-form-fields'), document.querySelector('.feed-form-header'));
     UI.bindFormKeyboard();
+    UI.bindNoteFields();
     UI.bindScrollFades();
     UI.bindHScrolls();
     UI.initPageRoutes();
@@ -1488,7 +1496,7 @@
       var reasons = [];
       var newTime = feedLogTime({ fedAt: data.fedAt });
       if (data.fedAt && data.fedAt > Utils.getNowDateTimeStr().replace(' ', 'T')) {
-        reasons.push('喂食时间晚于当前时间');
+        reasons.push({ title: '喂食时间还没到', label: '喂食时间', value: data.fedAt.replace('T', ' '), note: '晚于现在' });
       }
       if (data.editLogId || data.isMedication) return reasons;
       var previous = st.logs.find(function (log) { return MP.getCategoryGroup(log.category) === 'food' && !Domain.getCareType(log); });
@@ -1497,7 +1505,7 @@
         var previousTime = feedLogTime(previous);
         var minutes = Math.abs(newTime - previousTime) / 60000;
         if (Number.isFinite(previousTime) && minutes <= MP.FEED_DUPLICATE_WINDOW_MINUTES) {
-          reasons.push('与上一条记录的食品、份量相同，且间隔不超过' + MP.FEED_DUPLICATE_WINDOW_MINUTES + '分钟，可能重复记录');
+          reasons.push({ title: '好像已经记过了', label: '和上一条相同', value: data.amount, note: MP.FEED_DUPLICATE_WINDOW_MINUTES + '分钟以内' });
         }
       }
       var item = selectedFeedItem();
@@ -1513,8 +1521,8 @@
       if (grams !== null && recent.length) {
         var average = recent.reduce(function (sum, log) { return sum + UI.getFeedingAmount(log).grams; }, 0) / recent.length;
         var limit = average * MP.FEED_RECENT_PORTION_LIMIT_MULTIPLIER;
-        if (grams > limit) reasons.push('单次份量' + Utils.formatQuantity(grams, '克') + '超过最近' + recent.length +
-          '次平均值的' + MP.FEED_RECENT_PORTION_LIMIT_MULTIPLIER + '倍（约' + Utils.formatQuantity(limit, '克') + '）');
+        if (grams > limit) reasons.push({ title: '这次比平时多很多', label: '这次份量',
+          value: Utils.formatQuantity(grams, '克'), note: '平时约 ' + Utils.formatQuantity(Math.round(average * 10) / 10, '克') });
       }
       var target = Number(st.settings.dailyFeedGrams && st.settings.dailyFeedGrams[data.category]);
       if (grams !== null && target > 0 && data.date === Utils.getFeedingDate()) {
@@ -1524,8 +1532,8 @@
           return sum + (value === null ? 0 : value);
         }, 0);
         if (current + grams > target) {
-          reasons.push('保存后当天' + MP.CATEGORIES[data.category].label + '总量将达到' +
-            Utils.formatQuantity(current + grams, '克') + '，超过每日目标' + Utils.formatQuantity(target, '克'));
+          reasons.push({ title: '会超过每日目标', label: '当天' + MP.CATEGORIES[data.category].label + '总量',
+            value: Utils.formatQuantity(current + grams, '克'), note: '目标 ' + Utils.formatQuantity(target, '克') });
         }
       }
       return reasons;
@@ -1652,12 +1660,6 @@
       UI.syncFeedReminderInterval();
     });
     document.getElementById('feedNursingOther').addEventListener('input', function () { UI.syncNursingProjects(); });
-    document.getElementById('feedAddNursingNote').addEventListener('click', function () {
-      document.getElementById('feedForm').dataset.feedNoteOpen = 'true';
-      UI.syncFeedNote();
-      document.getElementById('feedNoteInput').focus();
-    });
-
     var outcome = document.getElementById('feedMedicationOutcome');
     document.getElementById('feedMedicationOutcomeChoices').addEventListener('click', function (ev) {
       var choice = ev.target.closest('[data-outcome]');
@@ -1945,11 +1947,11 @@
           delete form.dataset.confirming;
           document.getElementById('saveFeedBtn').disabled = false;
         }
-        UI.openConfirm('保存前请确认', risks.map(function (reason) { return '• ' + reason; }).join('\n'), '仍然保存', function () {
+        UI.openConfirm(risks.length > 1 ? '有 ' + risks.length + ' 处请再确认' : risks[0].title, '确认没填错，再保存。', '仍然保存', function () {
           releaseRiskConfirmation();
           form.dataset.riskConfirmed = riskFingerprint;
           form.requestSubmit();
-        }, { alternativeLabel: '返回修改', onAlternative: releaseRiskConfirmation,
+        }, { facts: risks, alternativeLabel: '返回修改', onAlternative: releaseRiskConfirmation,
           onCancel: releaseRiskConfirmation, confirmTone: 'accent' });
         return;
       }
@@ -2075,7 +2077,7 @@
               UI.openConfirm('本次无法扣减库存', plan.error + ' 可以继续保存' + (isSupplement ? '营养品' : '用药') + '记录。', '仅记录' + (isSupplement ? '营养品' : '用药'), function () {
                 deductionSwitch.checked = false;
                 document.getElementById('feedForm').requestSubmit();
-              });
+              }, { confirmTone: 'accent' });
             } else {
               UI.showToast(plan.error);
             }
@@ -2210,7 +2212,7 @@
           savedFeedLog.consumeHistoryId = finishChange.units > 0 ? st.stockHistory[0].id : undefined;
           Storage.saveToStorage(false, function (ok) { if (ok) showFeedSavedToast(savedFeedLog.id, openingOnlyUndo); });
           UI.renderAll();
-        }, { alternativeLabel: '暂不' });
+        }, { confirmTone: 'accent', alternativeLabel: '暂不' });
       }
     });
 
@@ -2347,13 +2349,13 @@
       var max = shared ? Number(item.quantity) : entry.quantity;
       var unit = item.unit || '件';
       var cardName = (item.brand ? item.brand + ' ' : '') + item.name + (flavor ? ' · ' + flavor.name : '');
-      var cardPills = [{ text: opened ? '已开封' : '未开封', tone: opened ? 'ok' : 'neutral' }];
+      var cardFacts = [opened ? '已开封' : '未开封'];
       if (opened && !shared) {
         var remainder = Utils.formatRemainFractionText(flavor ? flavor.openRemainFraction : item.openRemainFraction, unit, true);
-        cardPills.push({ text: remainder ? '开封' + remainder : '开封余量未记录', tone: 'neutral' });
+        cardFacts.push(remainder ? '开封' + remainder : '开封余量未记录');
       }
       var description = (item.brand ? item.brand + ' · ' : '') + item.name + (flavor ? ' · ' + flavor.name : '') + (opened ? '（已开封）' : '（未开封）') +
-        (cardPills[1] ? '，' + cardPills[1].text : '');
+        (cardFacts[1] ? '，' + cardFacts[1] : '');
       if (shared) {
         description += '。共用密封包装将整盒丢弃，包含：' + (item.flavors
           ? item.flavors.filter(function (row) { return row.quantity > 0; }).map(function (row) {
@@ -2376,7 +2378,7 @@
             UI.showToast(ok ? '已丢弃 ' + Utils.formatQuantity(result.quantity, unit) : '丢弃记录未能保存，请导出备份');
           });
         }, { discard: { quantity: max, unit: unit, fixed: shared || opened,
-          card: { category: item.category, name: cardName, pills: cardPills },
+          card: { category: item.category, item: item, cover: MP.getItemCoverSrc(item), name: cardName, meta: cardFacts.join(' · ') },
           whole: shared || Boolean(flavor) || (Number.isInteger(max) && Boolean(item.purchasePackaging || Domain.isPackageUnit(unit))) } });
     }
     document.getElementById('feedingExpiredList').addEventListener('click', function (ev) {
@@ -2632,21 +2634,6 @@
       if (more) more.open = true;
       (target.closest('.ios-date-wrap, .stock-form-combo, .stock-form-suffix') || target).scrollIntoView({ block: 'center', behavior: global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       if (typeof target.focus === 'function') target.focus({ preventScroll: true });
-    });
-    document.querySelectorAll('#itemForm [data-note-field]').forEach(function (field) {
-      var input = field.querySelector('textarea');
-      var edit = function () {
-        UI.syncNoteField(field, true);
-        input.focus();
-      };
-      field.querySelector('[data-note-add]').addEventListener('click', edit);
-      field.querySelector('[data-note-edit]').addEventListener('click', edit);
-      field.querySelector('[data-note-done]').addEventListener('click', function () { input.blur(); });
-      input.addEventListener('focus', function () { UI.syncNoteField(field, true); });
-      input.addEventListener('input', function () { UI.syncNoteField(field, true); });
-      input.addEventListener('blur', function () {
-        setTimeout(function () { if (document.activeElement !== input) UI.syncNoteField(field, false); }, 0);
-      });
     });
     document.getElementById('pickPhotoBtn').addEventListener('click', function () {
       document.getElementById('fieldPhotoInput').click();
@@ -3020,7 +3007,7 @@
           purchasedQty + ' ' + packOriginal.unit + '，剩余将记为 0。确认保存吗？', '确认保存', function () {
             packShrinkConfirmed = true;
             try { saveItemForm(confirmedLocation, unitConfirmed, unitSnapshotReady); } finally { packShrinkConfirmed = false; }
-          });
+          }, { confirmTone: 'accent' });
         return;
       }
       var newQty = packaging && !id
@@ -3127,10 +3114,10 @@
       var location = locationInput.value.trim();
       var similar = confirmedLocation === location ? '' : UI.findSimilarLocation(location);
       if (similar) {
-        UI.openConfirm('确认存放位置', '已有相似位置：' + similar + '，是否合并？', '合并', function () {
+        UI.openConfirm('是同一个地方吗？', '合并后，筛选时不会分成两个位置。', '合并', function () {
           locationInput.value = similar;
           saveItemForm(similar, unitConfirmed, unitSnapshotReady);
-        }, { alternativeLabel: '保持独立', onAlternative: function () { saveItemForm(location, unitConfirmed, unitSnapshotReady); } });
+        }, { confirmTone: 'accent', facts: [{ label: '你填的', value: location }, { label: '已有的', value: similar, accent: true }], alternativeLabel: '保持独立', onAlternative: function () { saveItemForm(location, unitConfirmed, unitSnapshotReady); } });
         return;
       }
       var unitFormToken = st.photoUploadToken;
@@ -3172,7 +3159,7 @@
             });
             UI.closeItemModal();
             UI.renderAll();
-          });
+          }, { confirmTone: 'accent' });
         return;
       }
       if (unitChanged && !unitConfirmed) {
@@ -3180,7 +3167,7 @@
           '仅更正单位，数量 ' + Utils.formatNumber(Number(original.quantity) || 0) + ' 不变，历史记录里的单位也会一起更新。',
           '确认保存', function () {
             if (unitFormStillCurrent()) saveItemForm(confirmedLocation, true, false);
-          });
+          }, { confirmTone: 'accent' });
         return;
       }
       if (unitChanged && !unitSnapshotReady) {
@@ -3540,12 +3527,15 @@
         UI.renderSettingsView();
       }
       UI.openConfirm(
-        '请确认备份文件已保存',
-        '应用只能确认文件生成并发起下载，无法获知浏览器是否完成保存。请先在浏览器下载列表中确认；未保存时可选择稍后处理。',
-        '已确认保存',
+        '备份文件存好了吗？',
+        '到浏览器的下载列表里看一眼。没找到就选「稍后确认」，之后在备份卡片里补。',
+        '已经存好',
         function () { recordBackupConfirmation(token, name); },
         {alternativeLabel: '稍后确认', backupConfirm: true, onAlternative: later, onCancel: later,
-          footnote: '选「稍后确认」后，保存好文件可在备份卡片里补确认。'}
+          facts: token.filename ? [
+            {label: '文件名', value: token.filename, long: true},
+            {label: '文件大小', value: Utils.formatFileSize(token.size)}
+          ] : []}
       );
     }
 
@@ -3614,7 +3604,7 @@
     // ZIP import progress sheet: 'read' verifies each file and stages it as it goes; 'apply' re-checks the staged
     // photos and attachments, then commits.
     var restoreProgress = { kind: '', percent: 0, frame: 0, latest: null };
-    function formatMegabytes(bytes) { return (bytes / 1048576).toFixed(1); }
+    function formatMegabytes(bytes) { return (bytes / 1000000).toFixed(1); }
     function renderRestoreProgress() {
       restoreProgress.frame = 0;
       var p = restoreProgress.latest;
@@ -3710,7 +3700,7 @@
             if (!ok) {
               // The checked backup is gone with this sheet; a retry starts from the file again.
               discardStaging();
-              if (error) UI.openConfirm('无法恢复备份', error, '知道了', function () {});
+              if (error) UI.openConfirm('无法恢复备份', error, '知道了', function () {}, { confirmTone: 'accent' });
               return;
             }
             UI.renderAll();
@@ -3902,6 +3892,9 @@
       syncOpeningPicker(document.getElementById('flavorOpenDatePicker'));
     });
     document.getElementById('closeFlavorOpenModalBtn').addEventListener('click', UI.closeFlavorOpenModal);
+    UI.bindSheetSwipeClose(document.querySelector('.flavor-open-sheet'), UI.closeFlavorOpenModal);
+    // 确认弹窗下拉关闭等于取消，和点弹窗外面一样
+    UI.bindSheetSwipeClose(document.querySelector('#confirmModalBackdrop .modal-sheet'), UI.closeConfirm);
     document.getElementById('flavorOpenModalBackdrop').addEventListener('click', function (ev) {
       if (ev.target === this) UI.closeFlavorOpenModal();
     });

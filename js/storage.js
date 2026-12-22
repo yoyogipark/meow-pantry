@@ -6940,8 +6940,13 @@
     }
   };
 
-  function backupExportToken(kind, generatedAt, revision, commit, content) {
-    return {kind: kind, generatedAt: generatedAt, revision: revision, commit: commit, content: content};
+  // Local time for backup file names: 20261222-224031
+  function backupFileStamp(now) {
+    return Utils.getNowDateTimeStr(now).replace(/[-:]/g, '').replace(' ', '-') + String(now.getSeconds()).padStart(2, '0');
+  }
+
+  function backupExportToken(kind, generatedAt, revision, commit, content, filename, size) {
+    return {kind: kind, generatedAt: generatedAt, revision: revision, commit: commit, content: content, filename: filename, size: size};
   }
 
   // Cheap check for the settings view: is this export still about the data as it is now? (confirmBackupExport
@@ -7016,7 +7021,7 @@
         var revision = memoryRevision;
         var commit = committedCommitId;
         var content = memoryContent();
-        var filename = 'meow-pantry-light-' + now.toISOString().replace(/[:.]/g, '-') + '.json';
+        var filename = 'meow-pantry-light-' + backupFileStamp(now) + '.json';
         var output;
         try {
           output = buildLightweightBackupObject(now, JSON.parse(JSON.stringify(buildBackupMetadata(now, false))));
@@ -7033,7 +7038,7 @@
         }
         release();
         if (typeof onAfter === 'function') onAfter(true,
-          backupExportToken('lightweight', now.toISOString(), revision, commit, content));
+          backupExportToken('lightweight', now.toISOString(), revision, commit, content, filename));
       }, true);
     }, function () { if (typeof onAfter === 'function') onAfter(false); });
   };
@@ -7054,7 +7059,7 @@
         var revision = memoryRevision;
         var commit = committedCommitId;
         var content = memoryContent();
-        var filename = 'meow-pantry-complete-' + now.toISOString().replace(/[:.]/g, '-') + '.zip';
+        var filename = 'meow-pantry-complete-' + backupFileStamp(now) + '.zip';
         var sourceBackup;
         try { sourceBackup = JSON.parse(JSON.stringify(buildBackupMetadata(now, false))); }
         catch (error) {
@@ -7069,7 +7074,7 @@
             return;
           }
           if (typeof onAfter === 'function') onAfter(true,
-            backupExportToken('complete', now.toISOString(), revision, commit, content));
+            backupExportToken('complete', now.toISOString(), revision, commit, content, filename, archive.blob.size));
         }, function (error) {
           if (typeof onAfter === 'function') onAfter(false, error && error.message || 'ZIP 备份生成失败。');
         });
@@ -7109,8 +7114,7 @@
 
     async function prepareDownload(captured) {
       var localTime = Utils.getNowDateTimeStr(now);
-      var name = 'meow-pantry-backup-' + localTime.replace(/[-:]/g, '').replace(' ', '-') +
-        String(now.getSeconds()).padStart(2, '0');
+      var name = 'meow-pantry-backup-' + backupFileStamp(now);
       if (collectAttachmentIds(captured.backup).size) {
         if (typeof onAfter === 'function') {
           onAfter(false, '当前数据包含附件；此兼容 JSON 格式不含附件文件，请使用完整 ZIP 备份。');
@@ -7136,7 +7140,7 @@
         return;
       }
       if (typeof onAfter === 'function') onAfter(true,
-        backupExportToken('complete', now.toISOString(), captured.revision, captured.commit, captured.content));
+        backupExportToken('complete', now.toISOString(), captured.revision, captured.commit, captured.content, name + '.json'));
     }
   };
 

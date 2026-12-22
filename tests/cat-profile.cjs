@@ -54,7 +54,8 @@ assert.match(profileStyles, /\.profile-photo-picture > img, \.profile-fridge-pho
 assert.match(profileStyles, /\.profile-photo-picture\s*\{[^}]*aspect-ratio:\s*1\s*\/\s*1/);
 assert.match(profileStyles, /#viewProfile\[data-profile-theme="fridge"\] \.profile-fridge-photo\s*\{ height:\s*auto; aspect-ratio:\s*1\.09\s*\/\s*1; \}/);
 assert.doesNotMatch(profileStyles, /\.profile-danger-arrow/);
-assert.match(profileStyles, /\.profile-danger-zone \.profile-delete-link\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*appearance:\s*none/);
+assert.match(profileStyles, /\.profile-edit-backdrop\s*\{[^}]*z-index:\s*50;/,
+  'the weight sheet stays level with other sheets so confirmations open above it');
 assert.match(profileStyles, /\.profile-editor-title-row h3\s*\{[^}]*font-size:\s*var\(--font-page-title\)/);
 assert.match(profileStyles, /\.profile-editor-section h4\s*\{[^}]*font-size:\s*var\(--font-section-title\)/);
 assert.match(profileStyles, /\.profile-editor-page \.profile-field\s*\{[^}]*font-size:\s*13px; font-weight:\s*500/);
@@ -293,6 +294,13 @@ const uiContext = {
       })[character]),
       getLocalTodayStr: () => uiToday,
       uiIcon: name => '<svg class="ui-icon"><use href="#ui-' + name + '"></use></svg>',
+      ...(() => {
+        const sandbox = {console};
+        sandbox.globalThis = sandbox;
+        vm.runInNewContext(fs.readFileSync('js/utils.js', 'utf8'), sandbox, {filename: 'js/utils.js'});
+        const {deleteRow, noteField, noteView} = sandbox.MeowPantry.Utils;
+        return {deleteRow, noteField, noteView};
+      })(),
       compressImageFile: (_file, callback) => callback({
         dataUrl: 'data:image/jpeg;base64,ZmFrZS1waG90bw=='
       })
@@ -557,7 +565,7 @@ assert.match(profileRoot.textContent, /猫咪档案/);
 assert.equal(profileRoot.querySelector('.profile-home-heading-title h3').classList.contains('page-title'), true);
 assert.equal(profileRoot.querySelector('.profile-home-heading-title .daily-support').textContent,
   '虚构猫咪 · 3岁11个月');
-assert.equal(profileRoot.querySelector('.profile-menu-trigger').textContent, '⋯');
+assert.equal(profileRoot.querySelector('.profile-menu-trigger use').getAttribute('href'), '#ui-more-vertical');
 profileRoot.querySelector('.profile-menu-trigger').click();
 assert.match(profileRoot.querySelector('.profile-theme-menu').textContent, /编辑资料/);
 assert.match(profileRoot.querySelector('.profile-theme-menu').textContent, /页面主题/);
@@ -770,14 +778,13 @@ assert.equal(weightForm.elements.namedItem('weightKg').min, '0.1');
 assert.equal(weightForm.elements.namedItem('weightKg').max, '30');
 assert.equal(weightForm.elements.namedItem('weightKg').step, '0.01');
 profileRoot.querySelector('.weight-sheet .profile-editor-close').click();
-assert.equal(profileRoot.querySelector('.profile-delete-link'), null,
+assert.equal(profileRoot.querySelector('.delete-row'), null,
   'profile deletion is not exposed on the home page');
 openProfileEditorFromMenu();
 assert.equal(profileRoot.querySelector('.profile-form-hint'), null, 'edit mode omits the create-only helper text');
-const dangerDisclosure = profileRoot.querySelector('.profile-danger-zone');
 let deletionConfirmation = '';
 uiContext.confirm = message => { deletionConfirmation = message; return false; };
-dangerDisclosure.querySelector('[data-action="profile-delete"]').click();
+profileRoot.querySelector('.delete-row[data-action="profile-delete"]').click();
 assert.match(deletionConfirmation, /4 条体重记录/);
 assert.match(deletionConfirmation, /就医记录/);
 assert.match(deletionConfirmation, /不能撤销/);
@@ -1213,11 +1220,11 @@ assert.equal(uiState.weightRecords.length, 4, 'theme switching preserves weight 
   assert.equal(profileRoot.querySelector('#weightSheetTitle').textContent, '记录体重');
   assert.equal(profileRoot.querySelector('.we-page .fm-card .fm-title'), null, 'the page title sits outside the card');
   assert.equal(profileRoot.querySelector('.fm-bar .ios-btn-primary').textContent, '保存体重');
-  assert.equal(profileRoot.querySelector('.we-page .fm-field textarea').placeholder, '例如：饭后称的、刚洗完澡');
+  assert.equal(profileRoot.querySelector('.we-page .note-field.is-empty textarea').placeholder, '例如：饭后称的、刚洗完澡');
   assert.equal(profileRoot.querySelectorAll('.we-page .fm-field b').length, 2, 'only the required fields carry a star');
   assert.doesNotMatch(profileRoot.textContent, /阳阳|所属档案/);
   assert.ok(profileRoot.querySelector('#weightRecordForm [name="weightKg"]') && profileRoot.querySelector('#weightRecordForm [name="date"]'));
-  assert.equal(profileRoot.querySelector('.fm-card [data-action="weight-delete"]'), null, 'a new record has no delete action');
+  assert.equal(profileRoot.querySelector('[data-action="weight-delete"]'), null, 'a new record has no delete action');
   profileRoot.querySelector('.weight-sheet .profile-editor-close').click();
   assert.ok(profileRoot.querySelector('.cp-weight'));
   uiState.weightRecords.push({id: 'weight-prev-year', catId: 'ui-cat', date: '2023-02-27', weightKg: 4.5, recordedAt: -1});

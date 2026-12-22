@@ -800,7 +800,7 @@ async function run() {
     }));
     window.MeowPantry.UI.switchTab('settings');
     const zipConfirmOpen = () => !doc.getElementById('confirmModalBackdrop').classList.contains('hidden-view') &&
-      doc.getElementById('confirmTitle').textContent === '请确认备份文件已保存';
+      doc.getElementById('confirmTitle').textContent === '备份文件存好了吗？';
     try {
       doc.getElementById('settingsZipBackupBtn').click();
       assert.equal(doc.getElementById('restoreProgressTitle').textContent, '正在生成备份');
@@ -811,6 +811,8 @@ async function run() {
     assert.ok(exportPhases.has('export-check') && exportPhases.has('export-pack'),
       'ZIP export reports photo checks and packing');
     assert.ok(doc.getElementById('restoreProgressBackdrop').classList.contains('hidden-view'));
+    assert.match(doc.getElementById('confirmFacts').textContent, /^文件名meow-pantry-complete-\d{8}-\d{6}\.zip文件大小[\d.]+ [KM]B$/,
+      'the confirmation shows the full file name in local time and the size');
     const backupAtBeforeLater = window.MeowPantry.state.settings.lastCompleteBackupAt;
     doc.getElementById('confirmCancelBtn').click();
     assert.equal(window.MeowPantry.state.settings.lastCompleteBackupAt, backupAtBeforeLater);

@@ -30,6 +30,9 @@ const context = {
       normalizeDateStr: value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? value : '',
       uiIcon: () => '',
       iconTile: () => '',
+      deleteRow: realUtils.deleteRow,
+      noteField: realUtils.noteField,
+      noteView: realUtils.noteView,
       parseAmount: realUtils.parseAmount,
       formatCurrency: realUtils.formatCurrency,
       currencySymbol: realUtils.currencySymbol,
@@ -411,9 +414,9 @@ assert.match(root.querySelector('[data-medical-card="followup"]').textContent, /
 assert.ok(root.querySelector('.medical-followup.is-done'), 'a completed follow-up greys the calendar block');
 confirmMessages = [];
 click('medical-edit');
-assert.match(root.querySelector('.medical-delete-entry').textContent, /删除这条就医记录照片和单据会一起删除/,
+assert.match(root.querySelector('.delete-row').textContent, /删除这条就医记录照片和单据会一起删除/,
   'deletion moved to the editor, above the save button');
-assert.equal(root.querySelector('.medical-delete-entry').nextElementSibling, root.querySelector('.medical-save-bar'));
+assert.equal(root.querySelector('.delete-row').nextElementSibling, root.querySelector('.medical-save-bar'));
 click('medical-delete');
 assert.match(confirmMessages[0], /关联体重可选择同时删除或保留/);
 assert.match(confirmMessages[0], /附件仅解除引用，不保证释放空间/);
@@ -537,6 +540,24 @@ context.confirm = message => { deletionMessage = message; return false; };
 click('profile-delete');
 assert.match(deletionMessage, /3 条体重记录、7 条就医记录/);
 assert.equal(MP.state.cats.length, 1);
+// with the app's dialog available, deleting a profile or a weight record never falls back to the browser's own box
+{
+  const opened = [];
+  deletionMessage = '';
+  MP.UI.openConfirm = (title, message, okLabel, onConfirm) => opened.push({title, message, okLabel, onConfirm});
+  click('profile-delete');
+  root.insertAdjacentHTML('beforeend', '<button data-action="weight-delete" data-id="fictional-weight"></button>');
+  click('weight-delete');
+  delete MP.UI.openConfirm;
+  assert.equal(deletionMessage, '');
+  assert.equal(opened[0].title, '删除「' + cat.name + '」的档案？');
+  assert.match(opened[0].message, /3 条体重记录、7 条就医记录会一起删除/);
+  assert.equal(opened[1].title, '删除这条体重记录？');
+  assert.match(opened[1].message, /^2024-06-01 · 4/);
+  assert.equal(MP.state.cats.length, 1, 'nothing is deleted before confirming');
+  assert.ok(MP.state.weightRecords.some(row => row.id === 'fictional-weight'));
+  root.querySelector('[data-action="weight-delete"][data-id="fictional-weight"]').remove();
+}
 click('profile-back');
 const medicalApi = MP.Medical;
 delete MP.Medical;
@@ -719,6 +740,11 @@ async function attachmentStatusChecks() {
   Object.assign(sheetRecord, {followUpDate: '', reminderDays: null, reminderCompleted: false});
   MP.CatProfileUI.render();
   const heroBefore = root.querySelector('.medical-hero');
+  let swipeClose = null;
+  MP.UI.bindSheetSwipeClose = (node, onClose) => { assert.ok(node.querySelector('.sheet-swipe-zone')); swipeClose = onClose; };
+  root.querySelector('.medical-followup-add').click();
+  swipeClose();
+  assert.equal(sheet.classList.contains('hidden-view'), true, 'pulling the sheet down closes it');
   root.querySelector('.medical-followup-add').click();
   assert.equal(sheet.classList.contains('hidden-view'), false, 'the + opens the bottom sheet');
   assert.ok(root.querySelector('.medical-hero'), 'and stays on the detail page');
