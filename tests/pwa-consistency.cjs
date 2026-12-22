@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { updateVersion } = require('../scripts/bump-pwa-version.cjs');
 
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
@@ -25,7 +26,7 @@ const sandbox = {
   Response
 };
 vm.createContext(sandbox);
-vm.runInContext(swSource + '\nthis.__coreAssets = CORE_ASSETS; this.__cacheName = CACHE_NAME;', sandbox);
+vm.runInContext(swSource + '\nthis.__coreAssets = CORE_ASSETS; this.__cacheName = CACHE_NAME; this.__version = APP_VERSION;', sandbox);
 
 const coreAssets = Array.from(sandbox.__coreAssets);
 const htmlAssets = Array.from(html.matchAll(/(?:src|href)="(\.\/(?:css|js)\/[^"#]+)"/g), match => match[1]);
@@ -34,8 +35,27 @@ const titleVersion = html.match(/<title>[^<]* \u00b7 v(\d+)<\/title>/);
 assert.ok(pageVersion, 'HTML must identify its application version');
 assert.ok(titleVersion, 'Page title must identify the loaded HTML version');
 assert.equal(titleVersion[1], pageVersion[1], 'Page title and metadata versions must match');
+assert.equal(Number(pageVersion[1]), sandbox.__version,
+  'index.html is out of sync with APP_VERSION in sw.js; run: npm run version:pwa');
+assert.doesNotMatch(swSource, /\?v=\d|'v\d/, 'sw.js must derive every version from APP_VERSION');
 assert.equal(sandbox.__cacheName, `meow-pantry-pwa-v${pageVersion[1]}`,
   'Service Worker cache and page versions must match');
+
+// The version script: +1 by default, sync only after a manual APP_VERSION edit, or an explicit version.
+{
+  const current = sandbox.__version;
+  const versionsIn = source => new Set([...source.matchAll(/(?:\?v=|content="|\u00b7 v)(\d+)(?="|<\/title>)/g)].map(match => Number(match[1])));
+  const edited = swSource.replace(/const APP_VERSION = \d+;/, `const APP_VERSION = ${current + 5};`);
+  for (const [worker, requested, expected] of [
+    [swSource, undefined, current + 1], [edited, undefined, current + 5], [swSource, '9001', 9001]
+  ]) {
+    const next = updateVersion({ worker, html }, requested);
+    assert.equal(next.version, expected);
+    assert.ok(next.worker.includes(`const APP_VERSION = ${expected};`));
+    assert.deepEqual(versionsIn(next.html), new Set([expected]), 'every version in index.html follows APP_VERSION');
+  }
+  for (const invalid of ['0', '-1', 'abc', '1.5']) assert.throws(() => updateVersion({ worker: swSource, html }, invalid), /Usage/);
+}
 
 // ESM relative imports resolve without the importing script's query string. The backup archive reader is the
 // exception: storage.js imports it with its revision so a stale HTTP-cached copy (LAN preview, no Service Worker)

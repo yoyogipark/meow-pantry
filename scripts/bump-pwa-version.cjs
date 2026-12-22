@@ -1,27 +1,50 @@
+// 版本号只定义在 sw.js 的 APP_VERSION。index.html 是静态文件，读不到变量，由本脚本按它同步。
+//   npm run version:pwa          版本 +1；如果刚手动改过 APP_VERSION，则只同步，不再 +1
+//   npm run version:pwa -- 749   改成指定版本
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const version = process.argv[2];
-if (!version || !/^\d+$/.test(version) || Number(version) < 1) {
-  console.error('Usage: npm run version:pwa -- <positive integer>');
-  process.exit(1);
-}
+const declaration = /^(const APP_VERSION = )(\d+)(;)/m;
+const metaVersion = /(<meta name="application-version" content=")(\d+)(">)/;
+const titleVersion = /(<title>[^<]* \u00b7 v)(\d+)(<\/title>)/;
+const assetVersion = /("\.\/(?:css|js)\/[^?"\s]+\?v=)(\d+)(")/g;
 
-const root = path.resolve(__dirname, '..');
-const files = ['index.html', 'sw.js'];
-for (const file of files) {
-  const filePath = path.join(root, file);
-  let source = fs.readFileSync(filePath, 'utf8');
-  source = source.replace(/((?:css|js)\/[^?'"\s]+\?v=)\d+/g, `$1${version}`);
-  if (file === 'sw.js') {
-    source = source.replace(/(CACHE_NAME\s*=\s*CACHE_PREFIX\s*\+\s*'v)\d+(';)/, `$1${version}$2`);
-  } else {
-    source = source.replace(/(<meta name="application-version" content=")\d+(">)/, `$1${version}$2`);
-    source = source.replace(/(<title>[^<]* \u00b7 v)\d+(<\/title>)/, `$1${version}$2`);
+function updateVersion({ worker, html }, requested) {
+  for (const [source, pattern, label] of [
+    [worker, declaration, 'sw.js APP_VERSION'], [html, metaVersion, 'index.html application-version'],
+    [html, titleVersion, 'index.html title']
+  ]) if (!pattern.test(source)) throw new Error('Version not found: ' + label);
+  if (requested !== undefined && !/^[1-9]\d*$/.test(requested)) {
+    throw new Error('Usage: npm run version:pwa [-- <positive integer>]');
   }
-  fs.writeFileSync(filePath, source);
+  const defined = Number(worker.match(declaration)[2]);
+  const synced = Number(html.match(metaVersion)[2]) === defined;
+  const version = requested !== undefined ? Number(requested) : synced ? defined + 1 : defined;
+  const set = (source, pattern) => source.replace(pattern, (all, before, old, after) => before + version + after);
+  return {
+    version,
+    worker: set(worker, declaration),
+    html: [metaVersion, titleVersion, assetVersion].reduce(set, html)
+  };
 }
 
-execFileSync(process.execPath, [path.join(root, 'tests', 'pwa-consistency.cjs')], { stdio: 'inherit' });
-console.log(`PWA version updated to ${version}`);
+module.exports = { updateVersion };
+
+if (require.main === module) {
+  const root = path.resolve(__dirname, '..');
+  const file = name => path.join(root, name);
+  let result;
+  try {
+    result = updateVersion({
+      worker: fs.readFileSync(file('sw.js'), 'utf8'), html: fs.readFileSync(file('index.html'), 'utf8')
+    }, process.argv[2]);
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
+  fs.writeFileSync(file('sw.js'), result.worker);
+  fs.writeFileSync(file('index.html'), result.html);
+  execFileSync(process.execPath, [file('tests/pwa-consistency.cjs')], { stdio: 'inherit' });
+  console.log(`PWA version updated to ${result.version}`);
+}

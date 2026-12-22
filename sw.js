@@ -1,25 +1,27 @@
+// 全 App 唯一的版本号。升级用 npm run version:pwa（自动 +1，并同步 index.html），其他地方不要手写版本号。
+const APP_VERSION = 749;
 const CACHE_PREFIX = 'meow-pantry-pwa-';
-const CACHE_NAME = CACHE_PREFIX + 'v748';
+const CACHE_NAME = CACHE_PREFIX + 'v' + APP_VERSION;
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './css/tokens.css?v=748',
-  './css/styles.css?v=748',
-  './css/profile.css?v=748',
-  './css/controls.css?v=748',
-  './css/pantry.css?v=748',
-  './css/stock-form.css?v=748',
-  './css/daily.css?v=748',
-  './js/covers.js?v=748',
-  './js/constants.js?v=748',
-  './js/utils.js?v=748',
-  './js/forecast.js?v=748',
-  './js/domain.js?v=748',
-  './js/storage.js?v=748',
-  './js/authority-budget.js?v=748',
+  `./css/tokens.css?v=${APP_VERSION}`,
+  `./css/styles.css?v=${APP_VERSION}`,
+  `./css/profile.css?v=${APP_VERSION}`,
+  `./css/controls.css?v=${APP_VERSION}`,
+  `./css/pantry.css?v=${APP_VERSION}`,
+  `./css/stock-form.css?v=${APP_VERSION}`,
+  `./css/daily.css?v=${APP_VERSION}`,
+  `./js/covers.js?v=${APP_VERSION}`,
+  `./js/constants.js?v=${APP_VERSION}`,
+  `./js/utils.js?v=${APP_VERSION}`,
+  `./js/forecast.js?v=${APP_VERSION}`,
+  `./js/domain.js?v=${APP_VERSION}`,
+  `./js/storage.js?v=${APP_VERSION}`,
+  `./js/authority-budget.js?v=${APP_VERSION}`,
   './js/authority-budget.js',
   './js/protocol2-authority.mjs',
   './js/backup-archive.mjs?rev=3',
@@ -29,16 +31,16 @@ const CORE_ASSETS = [
   './js/root-canonical.mjs',
   './js/sha256.mjs',
   './js/sha256-vendor.mjs',
-  './js/stats.js?v=748',
-  './js/modal.js?v=748',
-  './js/ui.js?v=748',
-  './js/ui-pantry.js?v=748',
-  './js/ui-daily.js?v=748',
-  './js/ui-settings.js?v=748',
-  './js/cat-profile.js?v=748',
-  './js/medical-record.js?v=748',
-  './js/ui-profile.js?v=748',
-  './js/app.js?v=748'
+  `./js/stats.js?v=${APP_VERSION}`,
+  `./js/modal.js?v=${APP_VERSION}`,
+  `./js/ui.js?v=${APP_VERSION}`,
+  `./js/ui-pantry.js?v=${APP_VERSION}`,
+  `./js/ui-daily.js?v=${APP_VERSION}`,
+  `./js/ui-settings.js?v=${APP_VERSION}`,
+  `./js/cat-profile.js?v=${APP_VERSION}`,
+  `./js/medical-record.js?v=${APP_VERSION}`,
+  `./js/ui-profile.js?v=${APP_VERSION}`,
+  `./js/app.js?v=${APP_VERSION}`
 ];
 
 self.addEventListener('install', (event) => {
@@ -91,7 +93,7 @@ self.addEventListener('fetch', (event) => {
 
   // Code with this release's own ?v= never changes, so the copy cached at install is served without a network round trip.
   // Any other version (a newer page before its worker takes over) still goes to the network below.
-  if (isSameOrigin && /\.(js|css)$/i.test(reqUrl.pathname) && CACHE_NAME === CACHE_PREFIX + 'v' + reqUrl.searchParams.get('v')) {
+  if (isSameOrigin && /\.(js|css)$/i.test(reqUrl.pathname) && reqUrl.searchParams.get('v') === String(APP_VERSION)) {
     event.respondWith(
       caches.open(CACHE_NAME)
         .then((cache) => cache.match(event.request))
