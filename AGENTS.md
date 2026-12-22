@@ -32,7 +32,7 @@
 | 改了什么 | 要跑的检查 |
 | --- | --- |
 | 只改样式（CSS） | `npm run check:typography`、`node tests/cat-profile.cjs`、截图；不用跑全部测试 |
-| JS、HTML 或业务逻辑 | `npm test`；改了样式再加 `npm run check:typography` 和截图 |
+| JS、HTML 或业务逻辑 | `npm test`（已包含 `check:typography`）；改了样式再加截图 |
 | 只改文档 | `npm run check:typography`（会检查 § 引用）；不升版本、不发布 |
 
 - 截图：改了颜色、底色或边框，浅色和深色都要看，包括平时看不到的状态。

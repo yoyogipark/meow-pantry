@@ -2275,14 +2275,14 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 .cp-card--fridge .cp-link { color: var(--palette-a0451f); }
 .cp-card--fridge .cp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .cp-card--fridge .cp-stat { display: flex; flex-direction: column; align-items: center; background: var(--palette-ffffff); }
-.cp-card--fridge .cp-stat strong { color: var(--palette-1f5a33); font-size: var(--fs-page); }
+.cp-card--fridge .cp-stat strong { color: var(--cp-medical-ink); font-size: var(--fs-page); }
 .cp-card--fridge .cp-stat strong.is-zero { color: var(--palette-a9b8ad); }
 .cp-card--fridge .cp-recent { background: var(--palette-ffffff); color: var(--palette-7a8e80); }
-.cp-card--fridge .cp-recent-title { color: var(--palette-1f5a33); }
+.cp-card--fridge .cp-recent-title { color: var(--cp-medical-ink); }
 .cp-card--fridge .cp-recent-date { color: var(--palette-3f6b50); }
 
 .cp-card--fridge .cp-reminder { background: var(--palette-ffffff); color: var(--palette-1f5a33); }
-.cp-card--fridge .cp-empty { color: var(--palette-1f5a33); }
+.cp-card--fridge .cp-empty { color: var(--cp-medical-ink); }
 .cp-card--fridge .cp-empty button { background: var(--palette-ffffff); color: var(--palette-1f5a33); }
 
 .cp-magnet {
@@ -3860,11 +3860,11 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 
 #dailyHistoryFilters { display: flex; flex-wrap: nowrap; gap: var(--space-8); margin: 0; padding: var(--space-2) 0; overflow-x: auto; }
 #dailyHistoryFilters .pill-chip {
-  flex: none; min-height: 32px; padding: var(--space-6) var(--space-14); border: 1px solid var(--palette-f1e4d3); border-radius: var(--radius-16); background: var(--palette-ffffff); color: var(--text-chip);
+  flex: none; min-height: 32px; padding: var(--space-6) var(--space-14); border: 1px solid var(--card-border-warm); border-radius: var(--radius-16); background: var(--page-card-bg); color: var(--text-chip);
   font-size: var(--fs-body); font-weight: var(--fw-bold); line-height: 1.3; box-shadow: none; position: relative;
 }
 #dailyHistoryFilters .pill-chip::after { content: ""; position: absolute; inset: -6px -2px; }
-#dailyHistoryFilters .pill-chip.active { border-color: transparent; background: var(--color-primary); color: var(--palette-ffffff); }
+#dailyHistoryFilters .pill-chip.active { border-color: transparent; background: var(--color-primary); color: var(--text-on-accent); }
 #dailyHistoryFilters .pill-chip[data-daily-history-filter="food"].active { box-shadow: 0 3px 7px color-mix(in srgb, var(--palette-785028) 18%, transparent); }
 #dailyHistoryFilters .pill-chip[data-daily-history-filter="medication"].active { background: var(--palette-7fa03f); box-shadow: 0 3px 7px color-mix(in srgb, var(--palette-785028) 18%, transparent); }
 #dailyHistoryFilters .pill-chip[data-daily-history-filter="nursing"].active { background: var(--palette-6ea3e0); box-shadow: 0 3px 7px color-mix(in srgb, var(--palette-785028) 18%, transparent); }
@@ -3875,19 +3875,19 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #dailyHistory .daily-history-days { display: grid; gap: var(--space-8); }
 
 #dailyHistory .daily-history-day {
-  display: flex; align-items: center; gap: var(--space-10); width: 100%; min-width: 0; padding: 9px var(--space-12) 9px 9px; border: 1px solid var(--palette-f1e4d3); border-radius: var(--radius-20);
-  background: var(--palette-ffffff); box-shadow: 0 3px 9px color-mix(in srgb, var(--palette-785028) 7%, transparent); color: inherit; text-align: left; font: inherit; cursor: pointer;
+  display: flex; align-items: center; gap: var(--space-10); width: 100%; min-width: 0; padding: 9px var(--space-12) 9px 9px; border: 1px solid var(--card-border-warm); border-radius: var(--radius-20);
+  background: var(--page-card-bg); box-shadow: var(--page-card-shadow); color: inherit; text-align: left; font: inherit; cursor: pointer;
 }
 #dailyHistory .daily-history-date {
-  display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 46px; height: 50px; border-radius: var(--radius-14); background: var(--palette-fff7ea); color: var(--text-muted); font-size: var(--fs-caption); line-height: 1.1;
+  display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 46px; height: 50px; border-radius: var(--radius-14); background: var(--history-food-bg); color: var(--text-muted); font-size: var(--fs-caption); line-height: 1.1;
 }
 #dailyHistory .daily-history-date strong { color: var(--text-title); font-size: var(--fs-heading); font-weight: var(--fw-heavy); line-height: 1.1; }
-#dailyHistory .daily-history-day.is-today .daily-history-date { background: var(--palette-fbe3cc); }
+#dailyHistory .daily-history-day.is-today .daily-history-date { background: var(--history-today-bg); }
 #dailyHistory .daily-history-day.is-today .daily-history-date strong { color: var(--text-link); }
-#dailyHistory .daily-history-day--medication .daily-history-date { background: var(--palette-eef4da); }
+#dailyHistory .daily-history-day--medication .daily-history-date { background: var(--history-med-bg); }
 #dailyHistory .daily-history-day--medication .daily-history-date strong { color: var(--tone-fresh-text); }
-#dailyHistory .daily-history-day--nursing .daily-history-date { background: var(--palette-e5effb); }
-#dailyHistory .daily-history-day--nursing .daily-history-date strong { color: var(--palette-3f72b8); }
+#dailyHistory .daily-history-day--nursing .daily-history-date { background: var(--history-nursing-bg); }
+#dailyHistory .daily-history-day--nursing .daily-history-date strong { color: var(--history-nursing-ink); }
 #dailyHistory .daily-history-chevron { flex: none; color: var(--text-faint); font-size: var(--fs-title); line-height: 1; }
 
 #dailyHistory .daily-history-copy { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--space-2); min-width: 0; overflow: visible; }
@@ -3897,14 +3897,14 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #dailyHistory .daily-history-status, #dailyHistory .daily-history-today {
   display: inline-block; flex: none; padding: 1px 7px; border-radius: var(--radius-10); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 14px; white-space: nowrap;
 }
-#dailyHistory .daily-history-status[data-status="ok"] { background: var(--palette-e1f0dd); color: var(--tone-fresh-text); }
-#dailyHistory .daily-history-status[data-status="low"] { background: var(--palette-f6e6d2); color: var(--tone-soon-text); }
-#dailyHistory .daily-history-status[data-status="over"] { background: var(--palette-f7e9c8); color: var(--tone-soon-text); }
-#dailyHistory .daily-history-today { background: var(--palette-fbe3cc); color: var(--text-link); }
+#dailyHistory .daily-history-status[data-status="ok"] { background: var(--history-ok-bg); color: var(--tone-fresh-text); }
+#dailyHistory .daily-history-status[data-status="low"] { background: var(--history-low-bg); color: var(--tone-soon-text); }
+#dailyHistory .daily-history-status[data-status="over"] { background: var(--history-over-bg); color: var(--tone-soon-text); }
+#dailyHistory .daily-history-today { background: var(--history-today-bg); color: var(--text-link); }
 
 #dailyHistory .daily-history-cats { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 #dailyHistory .daily-history-cat { display: flex; align-items: center; min-width: 0; font-size: var(--fs-support); line-height: 16px; }
-#dailyHistory .daily-history-cat-label { display: inline-flex; flex: none; align-items: center; gap: 5px; width: 50px; color: var(--palette-6b4a33); font-weight: var(--fw-bold); }
+#dailyHistory .daily-history-cat-label { display: inline-flex; flex: none; align-items: center; gap: 5px; width: 50px; color: var(--text-body); font-weight: var(--fw-bold); }
 #dailyHistory .daily-history-dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--palette-e8933f); }
 #dailyHistory .daily-history-cat[data-record-type="medication"] .daily-history-dot { background: var(--palette-7fa03f); }
 #dailyHistory .daily-history-cat[data-record-type="nursing"] .daily-history-dot { background: var(--palette-6ea3e0); }
@@ -3929,35 +3929,35 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #dailyHistory .daily-history-block-sub { overflow: hidden; color: var(--text-muted); font-size: var(--fs-support); line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
 #dailyHistory .daily-history-block .daily-reminder { display: flex; align-items: center; gap: var(--space-4); max-height: 16px; margin: 0; overflow: hidden; color: var(--text-muted); font-size: var(--fs-support); line-height: 16px; flex-wrap: wrap; }
 #dailyHistory .daily-history-block .daily-reminder svg { flex: none; width: 12px; height: 12px; color: var(--palette-b0868c); }
-#dailyHistory .daily-history-block .daily-reminder[data-reminder-tone="danger"] { color: var(--palette-a8444e); }
+#dailyHistory .daily-history-block .daily-reminder[data-reminder-tone="danger"] { color: var(--history-danger-ink); }
 #dailyHistory .daily-history-day--nursing .daily-history-block .daily-reminder { padding-left: var(--space-12); }
 
 #dailyHistoryMore {
-  width: calc(100% - 32px); min-height: 44px; margin: var(--space-4) var(--space-16) 0; padding: 0 var(--space-16); border: 1px solid var(--palette-f1e4d3); border-radius: var(--radius-22); background: var(--palette-ffffff); color: var(--text-chip);
+  width: calc(100% - 32px); min-height: 44px; margin: var(--space-4) var(--space-16) 0; padding: 0 var(--space-16); border: 1px solid var(--card-border-warm); border-radius: var(--radius-22); background: var(--page-card-bg); color: var(--text-chip);
   font-size: var(--fs-body); font-weight: var(--fw-heavy); box-shadow: none;
 }
 
 /* ===== v9: record modal — one orange accent, cards, title type switch ===== */
 #feedModalBackdrop .feed-form-sheet {
   display: flex; flex-direction: column; height: min(92dvh, 780px); max-height: 92dvh; padding: var(--space-8) var(--space-16) 0; overflow: hidden;
-  border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--palette-f7f1e8); box-shadow: 0 -8px 30px color-mix(in srgb, var(--palette-3c230f) 18%, transparent);
+  border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--sheet-cream); box-shadow: 0 -8px 30px color-mix(in srgb, var(--palette-3c230f) 18%, transparent);
 }
-#feedModalBackdrop .feed-sheet-grip { display: block; flex: none; width: 40px; height: 4px; margin: 0 auto var(--space-12); border-radius: var(--radius-2); background: var(--palette-e5d6c0); }
+#feedModalBackdrop .feed-sheet-grip { display: block; flex: none; width: 40px; height: 4px; margin: 0 auto var(--space-12); border-radius: var(--radius-2); background: var(--grip-warm); }
 #feedModalBackdrop .feed-form-header {
   position: relative; z-index: 3; display: flex; flex: none; align-items: center; justify-content: flex-start; gap: var(--space-10); margin: 0 0 var(--space-12); padding: 0; border: 0;
 }
 #feedModalBackdrop .feed-title-icon {
-  display: grid; flex: none; place-items: center; width: 40px; height: 40px; border: 1px solid var(--palette-f1e4d3); border-radius: var(--radius-14); background: var(--palette-ffffff); color: var(--color-primary);
+  display: grid; flex: none; place-items: center; width: 40px; height: 40px; border: 1px solid var(--card-border-warm); border-radius: var(--radius-14); background: var(--page-card-bg); color: var(--color-primary);
 }
 #feedModalBackdrop .feed-title-icon .ui-icon { width: 22px; height: 22px; }
 #feedModalBackdrop .feed-type-switch { position: relative; flex: 0 1 auto; min-width: 0; }
 #feedModalBackdrop #feedModalTitle { margin: 0; font-size: var(--fs-heading); font-weight: var(--fw-heavy); line-height: 1; }
 #feedModalBackdrop .feed-type-trigger::after { content: ""; position: absolute; inset: -4px -2px; }
-#feedModalBackdrop .feed-type-trigger { display: inline-flex; align-items: center; gap: var(--space-2); height: 36px; padding: 0 var(--space-8) 0 var(--space-12); border: 1px solid var(--palette-f1e4d3); border-radius: var(--radius-18); background: var(--palette-ffffff); color: var(--text-title); font: inherit; font-size: var(--fs-heading); font-weight: var(--fw-heavy); cursor: pointer; white-space: nowrap; position: relative; }
+#feedModalBackdrop .feed-type-trigger { display: inline-flex; align-items: center; gap: var(--space-2); height: 36px; padding: 0 var(--space-8) 0 var(--space-12); border: 1px solid var(--card-border-warm); border-radius: var(--radius-18); background: var(--page-card-bg); color: var(--text-title); font: inherit; font-size: var(--fs-heading); font-weight: var(--fw-heavy); cursor: pointer; white-space: nowrap; position: relative; }
 #feedModalBackdrop .feed-type-caret { flex: none; color: var(--color-primary-text); }
 #feedModalBackdrop .feed-type-trigger[aria-expanded="true"] .feed-type-caret { transform: rotate(180deg); }
 #feedModalBackdrop .feed-type-menu {
-  position: absolute; top: calc(100% + 8px); left: 0; z-index: 10; display: grid; gap: var(--space-2); width: 190px; padding: var(--space-6); border: 1px solid var(--palette-f1e4d3); border-radius: var(--radius-18); background: var(--palette-ffffff);
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 10; display: grid; gap: var(--space-2); width: 190px; padding: var(--space-6); border: 1px solid var(--card-border-warm); border-radius: var(--radius-18); background: var(--page-card-bg);
   box-shadow: 0 10px 28px color-mix(in srgb, var(--palette-3c230f) 22%, transparent);
 }
 #feedModalBackdrop .feed-type-menu.hidden-view { display: none; }
@@ -3984,7 +3984,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 }
 #feedModalBackdrop #feedForm .feed-form-fields > * { flex: none; min-width: 0; }
 #feedModalBackdrop .feed-card {
-  display: flex; flex-direction: column; gap: var(--space-12); padding: var(--space-14); border: 1px solid var(--palette-f1e4d3); border-radius: var(--radius-20); background: var(--palette-ffffff);
+  display: flex; flex-direction: column; gap: var(--space-12); padding: var(--space-14); border: 1px solid var(--card-border-warm); border-radius: var(--radius-20); background: var(--page-card-bg);
 }
 #feedModalBackdrop .feed-card > * { min-width: 0; margin: 0; }
 #feedModalBackdrop .feed-card.hidden-view, #feedModalBackdrop .feed-care-mode .feed-card--time { display: none; }
@@ -4005,7 +4005,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop #feedForm #feedNursingProjects legend { margin: 0 0 var(--space-6); color: var(--text-title); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
 #feedModalBackdrop #feedForm :is([style*="accent-strong"], .required-mark) { color: var(--text-danger) !important; }
 #feedModalBackdrop #feedForm :is(.ios-input, .ios-date-wrap):not(.feed-card-date *) {
-  height: 46px; min-height: 46px; max-height: 46px; padding-block: 0; border: 1px solid var(--palette-f1e4d3); border-radius: var(--radius-16); background: var(--palette-fbf6ec); color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-medium);
+  height: 46px; min-height: 46px; max-height: 46px; padding-block: 0; border: 1px solid var(--card-border-warm); border-radius: var(--radius-16); background: var(--record-bg); color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-medium);
 }
 #feedModalBackdrop #feedForm .ios-input::placeholder { color: var(--text-faint); }
 #feedModalBackdrop #feedForm .feed-date-meal-row { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--space-10); }
@@ -4013,8 +4013,8 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 
 /* option chips */
 #feedModalBackdrop #feedForm .care-chip, #feedModalBackdrop #feedForm #feedPortionChips > button {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 34px; height: 34px; padding: 0 var(--space-12); border: 1px solid var(--palette-f1e4d3); border-radius: var(--radius-pill);
-  background: var(--palette-fbf6ec); color: var(--text-chip); font-size: var(--fs-body); font-weight: var(--fw-bold); line-height: 1; box-shadow: none;
+  display: inline-flex; align-items: center; justify-content: center; min-height: 34px; height: 34px; padding: 0 var(--space-12); border: 1px solid var(--card-border-warm); border-radius: var(--radius-pill);
+  background: var(--record-bg); color: var(--text-chip); font-size: var(--fs-body); font-weight: var(--fw-bold); line-height: 1; box-shadow: none;
 }
 #feedModalBackdrop #feedForm .care-chip[aria-pressed="true"], #feedModalBackdrop #feedForm #feedPortionChips > button[aria-pressed="true"],
 #feedModalBackdrop #feedForm .care-chip:has(input:checked) {
@@ -4027,10 +4027,10 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 
 /* note + footer */
 #feedModalBackdrop .feed-form-footer {
-  display: flex; flex: none; gap: var(--space-10); margin: 0 -16px; padding: var(--space-12) var(--space-16) max(var(--space-14), env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--palette-f1e4d3); background: var(--palette-f7f1e8);
+  display: flex; flex: none; gap: var(--space-10); margin: 0 -16px; padding: var(--space-12) var(--space-16) max(var(--space-14), env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--card-border-warm); background: var(--sheet-cream);
 }
 #feedModalBackdrop #saveFeedBtn {
-  flex: 1 1 auto; width: auto !important; height: 48px; min-height: 48px; padding: 0 var(--space-16); border: 0; border-radius: var(--radius-24); background: var(--color-primary); color: var(--palette-ffffff); font-size: var(--fs-title); font-weight: var(--fw-heavy);
+  flex: 1 1 auto; width: auto !important; height: 48px; min-height: 48px; padding: 0 var(--space-16); border: 0; border-radius: var(--radius-24); background: var(--color-primary); color: var(--text-on-accent); font-size: var(--fs-title); font-weight: var(--fw-heavy);
   box-shadow: none;
 }
 #feedModalBackdrop #feedForm input[role="switch"]:checked { background-color: var(--color-primary); }
@@ -4054,7 +4054,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop .feed-batch-copy strong { color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); line-height: 20px; }
 #feedModalBackdrop .feed-batch-meta { color: var(--text-muted); font-size: var(--fs-support); line-height: 20px; }
 #feedModalBackdrop .feed-locked-product {
-  display: flex; align-items: center; gap: var(--space-10); min-height: 68px; padding: var(--space-8) var(--space-12) var(--space-8) var(--space-8); border: 1px solid var(--palette-f1e4d3); border-radius: var(--radius-16); background: var(--palette-fbf6ec);
+  display: flex; align-items: center; gap: var(--space-10); min-height: 68px; padding: var(--space-8) var(--space-12) var(--space-8) var(--space-8); border: 1px solid var(--card-border-warm); border-radius: var(--radius-16); background: var(--record-bg);
 }
 #feedModalBackdrop .feed-locked-product img, #feedModalBackdrop .feed-locked-product > svg:first-child { width: 52px; height: 52px; flex: 0 0 52px; border-radius: var(--radius-12); object-fit: cover; }
 #feedModalBackdrop .feed-locked-copy { flex: 1 1 auto; min-width: 0; }
@@ -4069,7 +4069,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 
 /* 3. meal slot menu — six slots, right-aligned under the field */
 #feedModalBackdrop #feedMealChoices {
-  inset: calc(100% + 8px) 0 auto auto; width: 168px; padding: var(--space-6); border: 1px solid var(--palette-f1e4d3); border-radius: var(--radius-18); background: var(--palette-ffffff); box-shadow: 0 10px 28px color-mix(in srgb, var(--palette-3c230f) 22%, transparent);
+  inset: calc(100% + 8px) 0 auto auto; width: 168px; padding: var(--space-6); border: 1px solid var(--card-border-warm); border-radius: var(--radius-18); background: var(--page-card-bg); box-shadow: 0 10px 28px color-mix(in srgb, var(--palette-3c230f) 22%, transparent);
 }
 #feedModalBackdrop #feedMealChoices button[hidden] { display: none !important; }
 #feedModalBackdrop #feedMealChoices button {
@@ -4091,15 +4091,15 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop #feedAutoOpenBox strong, #feedModalBackdrop #feedForm #feedDeductLabel { font-size: var(--fs-body) !important; font-weight: var(--fw-heavy) !important; line-height: 1.3; }
 #feedModalBackdrop #feedAutoOpenBox small, #feedModalBackdrop :is(#feedSplitAutoInfo, #feedCareDeductHelp) { font-size: var(--fs-support); line-height: 1.35; }
 /* green: opening */
-#feedModalBackdrop #feedAutoOpenBox { border-color: var(--palette-d6e5ba); background: var(--palette-eef5e2); color: var(--palette-6b8a2e); }
+#feedModalBackdrop #feedAutoOpenBox { border-color: var(--feed-open-border); background: var(--feed-open-bg); color: var(--feed-open-ink); }
 /* warm orange: deduct stock */
-#feedModalBackdrop #feedDeductBox { padding: 7px var(--space-12); border-color: var(--palette-f5e6cc); background: var(--palette-fff7ea); color: var(--color-primary-text); }
+#feedModalBackdrop #feedDeductBox { padding: 7px var(--space-12); border-color: var(--feed-deduct-border); background: var(--feed-deduct-bg); color: var(--color-primary-text); }
 #feedModalBackdrop :is(#feedSplitAutoInfo, #feedCareDeductHelp) { color: var(--text-muted); }
 #feedModalBackdrop #feedAutoOpenBox + #feedDeductBox, #feedModalBackdrop #feedAutoOpenBox:not(.hidden-view) ~ #feedDeductBox { margin-top: 0; }
 #feedModalBackdrop .feed-card:has(#feedAutoOpenBox) { gap: var(--space-12); }
 /* switches: 46x28, 22px knob inset 3px, no border, centred on the whole row */
 #feedModalBackdrop #feedAutoOpen, #feedModalBackdrop #feedForm #feedDeductStock {
-  appearance: none; -webkit-appearance: none; position: relative; flex: 0 0 46px; width: 46px; height: 28px; margin: 0 0 0 auto; padding: 0; border: 0; border-radius: var(--radius-14); background: var(--palette-e7dccb);
+  appearance: none; -webkit-appearance: none; position: relative; flex: 0 0 46px; width: 46px; height: 28px; margin: 0 0 0 auto; padding: 0; border: 0; border-radius: var(--radius-14); background: var(--feed-switch-off);
 }
 #feedModalBackdrop #feedAutoOpen::after, #feedModalBackdrop #feedForm #feedDeductStock::after {
   content: ""; position: absolute; top: 3px; left: 3px; right: auto; width: 22px; height: 22px; border-radius: 50%; background: var(--palette-ffffff); transform: none; transition: transform .15s ease;
@@ -4111,7 +4111,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 
 /* back-fill notice */
 #feedModalBackdrop .feed-backfill-bar {
-  display: flex; flex: none; align-items: center; gap: var(--space-8); height: 38px; margin: 0 0 var(--space-12); padding: 0 var(--space-12); border: 1px solid var(--palette-f1d9a8); border-radius: var(--radius-14); background: var(--palette-fff3dc); color: var(--tone-soon-text);
+  display: flex; flex: none; align-items: center; gap: var(--space-8); height: 38px; margin: 0 0 var(--space-12); padding: 0 var(--space-12); border: 1px solid var(--backup-due-border); border-radius: var(--radius-14); background: var(--backup-due-bg); color: var(--tone-soon-text);
 }
 #feedModalBackdrop .feed-backfill-bar.hidden-view { display: none; }
 #feedModalBackdrop .feed-backfill-icon { flex: none; }
@@ -4147,7 +4147,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop #feedForm .feed-last-note { position: relative; flex: none; padding-left: 18px; color: var(--text-muted); font-size: var(--fs-support); line-height: 1.4; }
 #feedModalBackdrop #feedForm .feed-last-note.hidden-view { display: none; }
 #feedModalBackdrop #feedForm .feed-last-note::before { top: 1px; }
-#feedModalBackdrop #feedForm #feedNursingOther { height: 42px; min-height: 42px; border: 1px solid var(--palette-f1e4d3); border-radius: var(--radius-14); background: var(--palette-fbf6ec); font-size: var(--fs-emph); }
+#feedModalBackdrop #feedForm #feedNursingOther { height: 42px; min-height: 42px; border: 1px solid var(--card-border-warm); border-radius: var(--radius-14); background: var(--record-bg); font-size: var(--fs-emph); }
 #feedModalBackdrop #feedForm #feedNursingOther::placeholder { color: var(--text-faint); }
 
 /* reminder block, nursing */

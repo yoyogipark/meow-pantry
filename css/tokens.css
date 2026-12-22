@@ -879,7 +879,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-f0a878: #f0a878;
   --palette-ffe3d0: #ffe3d0;
   --palette-f2be9a: #f2be9a;
-  --palette-6b4a33: #6b4a33;
   --palette-fcebdf: #fcebdf;
   --palette-79573f: #79573f;
   --palette-8a7261: #8a7261;
@@ -944,28 +943,21 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-fffaf3: #fffaf3;
   --palette-e9e2d8: #e9e2d8;
   --palette-e9d9c2: #e9d9c2;
-  --palette-e5d6c0: #e5d6c0;
   --palette-f6f2ec: #f6f2ec;
   --palette-f7f3ed: #f7f3ed;
   --palette-f7f1e8: #f7f1e8;
   --palette-fffdfa: #fffdfa;
   --palette-c1a77f: #c1a77f;
   --palette-ffe9c7: #ffe9c7;
-  --palette-e7dccb: #e7dccb;
   --palette-efe6d8: #efe6d8;
   --palette-f7f0e5: #f7f0e5;
   --palette-f5eee3: #f5eee3;
   --palette-a18b68: #a18b68;
   --palette-fffaf2: #fffaf2;
-  --palette-fff7ea: #fff7ea;
   --palette-d0b88f: #d0b88f;
-  --palette-f5e6cc: #f5e6cc;
   --palette-eae6df: #eae6df;
   --palette-b8862b: #b8862b;
-  --palette-fff3dc: #fff3dc;
   --palette-f4f1eb: #f4f1eb;
-  --palette-fbf6ec: #fbf6ec;
-  --palette-f1d9a8: #f1d9a8;
   --palette-f7e9c8: #f7e9c8;
   --palette-8a6a12: #8a6a12;
   --palette-f3dc96: #f3dc96;
@@ -977,15 +969,11 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-cfc9a8: #cfc9a8;
   --palette-eef3d3: #eef3d3;
   --palette-e6edc6: #e6edc6;
-  --palette-eef4da: #eef4da;
   --palette-c9db94: #c9db94;
   --palette-8fa84a: #8fa84a;
   --palette-5e7330: #5e7330;
   --palette-4a5c26: #4a5c26;
-  --palette-6b8a2e: #6b8a2e;
   --palette-7fa03f: #7fa03f;
-  --palette-d6e5ba: #d6e5ba;
-  --palette-eef5e2: #eef5e2;
   --palette-edf2e6: #edf2e6;
   --palette-9aae86: #9aae86;
   --palette-e4f1d9: #e4f1d9;
@@ -1087,6 +1075,26 @@ html:has(#viewSettings:not(.hidden-view)) {
     --backup-stale-bg: var(--tone-expired-bg); --backup-stale-border: var(--tone-expired-border); --backup-stale-text: var(--tone-expired-text);
     --backup-done-bg: var(--tone-fresh-bg); --backup-done-border: var(--tone-fresh-border); --backup-done-text: var(--tone-fresh-text); --backup-done-icon: var(--tone-fresh-text);
     --input-underline: var(--control-border);
+  }
+}
+
+/* 记录弹窗（自动记开封 / 扣减库存 / 开关）、每日记录的历史页（日期块按记录类型、状态胶囊）、档案首页就医卡文字 */
+:root {
+  --feed-open-bg: #EEF5E2; --feed-open-border: #D6E5BA; --feed-open-ink: #6B8A2E;
+  --feed-deduct-bg: #FFF7EA; --feed-deduct-border: #F5E6CC; --feed-switch-off: #E7DCCB;
+  --history-food-bg: #FFF7EA; --history-today-bg: #FBE3CC; --history-med-bg: #EEF4DA;
+  --history-nursing-bg: #E5EFFB; --history-nursing-ink: #3F72B8; --history-danger-ink: #A8444E;
+  --history-ok-bg: #E1F0DD; --history-low-bg: #F6E6D2; --history-over-bg: #F7E9C8;
+  --cp-medical-ink: #1F5A33;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --feed-open-bg: var(--tone-fresh-bg); --feed-open-border: var(--tone-fresh-border); --feed-open-ink: var(--tone-fresh-text);
+    --feed-deduct-bg: #33281E; --feed-deduct-border: #5A3D22; --feed-switch-off: #5A4B3F;
+    --history-food-bg: #33281E; --history-today-bg: #4A3222; --history-med-bg: var(--tone-fresh-bg);
+    --history-nursing-bg: #22303F; --history-nursing-ink: #9CC0EE; --history-danger-ink: var(--tone-expired-text);
+    --history-ok-bg: var(--tone-fresh-bg); --history-low-bg: var(--tone-soon-bg); --history-over-bg: var(--tone-soon-bg);
+    --cp-medical-ink: #B9D08A;
   }
 }
 
