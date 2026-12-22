@@ -712,6 +712,20 @@ html body .subpage-header .subpage-tag .page-hero-copy .page-title { font-size: 
 /* 分隔线：左右缩进与行内容（行内边距 8）对齐 */
 .card-overflow-menu hr { height: 1px; margin: var(--space-2) var(--space-8); border: 0; background: var(--popover-border); }
 
+/* 编辑页底部的删除入口（Utils.deleteRow）：白卡一行，图标方块 + 红色标题 + 说明 + ›；放在保存按钮上方、所有内容最后 */
+html body .delete-row.delete-row.delete-row {
+  display: flex; align-items: center; gap: var(--space-12); box-sizing: border-box; width: 100%; min-height: 60px; margin: 0;
+  padding: var(--space-10) var(--space-14); border: 1px solid var(--card-border-warm); border-radius: var(--radius-20);
+  background: var(--page-card-bg); box-shadow: none; color: var(--danger-text); font: inherit; text-align: start; text-decoration: none; cursor: pointer;
+}
+html body .delete-row.delete-row.delete-row.hidden-view { display: none; }
+html body #medicalForm .delete-row.delete-row.delete-row { margin-bottom: var(--space-14); }
+html body .delete-row.delete-row.delete-row:active { background: var(--ghost-pressed); }
+.delete-row-copy { display: grid; flex: 1; gap: var(--space-2); min-width: 0; }
+.delete-row-copy strong { color: var(--danger-text); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
+.delete-row-copy small { color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-regular); }
+.delete-row > .ui-icon { flex: none; margin: 0; color: var(--text-weak); }
+
 /* ---------- 33 · 备份导入进度（DESIGN-SYSTEM.md §5.3）：底部弹窗 + 方块图标 + 共通进度条 ---------- */
 #restoreProgressBackdrop { align-items: flex-end; padding: 0; }
 .restore-progress-sheet {

@@ -56,6 +56,13 @@
     return '<span class="icon-tile icon-tile--' + (tone || 'neutral') + '" aria-hidden="true">' + Utils.uiIcon(name, 20) + '</span>';
   };
 
+  // Delete entry at the bottom of an edit page (DESIGN-SYSTEM.md §5.2); index.html has the same markup for the item form.
+  Utils.deleteRow = function (attributes, title, note) {
+    return '<button type="button" class="delete-row" ' + attributes + '>' + Utils.iconTile('trash-2', 'danger') +
+      '<span class="delete-row-copy"><strong>' + title + '</strong><small>' + note + '</small></span>' +
+      Utils.uiIcon('chevron-right', 16) + '</button>';
+  };
+
   Utils.nursingProjectIcon = function (project) {
     return '<svg class="nursing-project-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#' +
       Utils.escapeHtml(MP.getNursingProjectIcon(project)) + '"></use></svg>';

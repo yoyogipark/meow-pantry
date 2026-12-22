@@ -5088,6 +5088,8 @@ async function run() {
   assert.ok(nursingRows[0].querySelector('.daily-record-menu').open);
   assert.deepEqual(Array.from(nursingRows[0].querySelectorAll('.daily-record-menu-items button'), button => button.textContent),
     ['编辑', '删除']);
+  assert.deepEqual(Array.from(nursingRows[0].querySelectorAll('.daily-record-menu-items .icon-tile use'), use => use.getAttribute('href')),
+    ['#ui-pencil', '#ui-trash-2'], 'the record menu uses the same icon rows as the pantry card menu');
   assert.deepEqual(nursingRows.map(row => row.querySelector('.daily-record-thumb--nursing use').getAttribute('href')),
     ['#nursing-comb', '#nursing-paw']);
   ui.switchTab('stats');

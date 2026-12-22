@@ -30,6 +30,7 @@ const context = {
       normalizeDateStr: value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? value : '',
       uiIcon: () => '',
       iconTile: () => '',
+      deleteRow: realUtils.deleteRow,
       parseAmount: realUtils.parseAmount,
       formatCurrency: realUtils.formatCurrency,
       currencySymbol: realUtils.currencySymbol,
@@ -411,9 +412,9 @@ assert.match(root.querySelector('[data-medical-card="followup"]').textContent, /
 assert.ok(root.querySelector('.medical-followup.is-done'), 'a completed follow-up greys the calendar block');
 confirmMessages = [];
 click('medical-edit');
-assert.match(root.querySelector('.medical-delete-entry').textContent, /删除这条就医记录照片和单据会一起删除/,
+assert.match(root.querySelector('.delete-row').textContent, /删除这条就医记录照片和单据会一起删除/,
   'deletion moved to the editor, above the save button');
-assert.equal(root.querySelector('.medical-delete-entry').nextElementSibling, root.querySelector('.medical-save-bar'));
+assert.equal(root.querySelector('.delete-row').nextElementSibling, root.querySelector('.medical-save-bar'));
 click('medical-delete');
 assert.match(confirmMessages[0], /关联体重可选择同时删除或保留/);
 assert.match(confirmMessages[0], /附件仅解除引用，不保证释放空间/);

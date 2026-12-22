@@ -912,21 +912,6 @@
 .note-field-edit { display: none; position: absolute; top: 10px; right: 10px; padding: 0; border: 0; background: transparent; color: var(--placeholder); }
 .note-field.is-filled .note-field-edit { display: block; }
 
-/* ---------- Delete (edit) ---------- */
-#itemModalBackdrop #itemForm .stock-form-delete {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-6);
-  height: 40px;
-  min-height: 40px;
-  border: 1.5px solid var(--danger-border);
-  border-radius: var(--radius-20);
-  background: var(--card-bg);
-  color: var(--danger-text);
-  font-size: var(--fs-body);
-  font-weight: var(--fw-heavy);
-}
 
 /* ---------- Footer ---------- */
 #itemModalBackdrop #itemForm .stock-form-footer {
@@ -1051,12 +1036,6 @@ html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin
 #itemModalBackdrop .form-hang-tag .stock-edit-copy p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #itemModalBackdrop #itemForm #saveItemBtn { flex: 1 1 100%; width: 100%; }
 #itemModalBackdrop #itemForm .stock-form-missing { flex: 1 1 100%; }
-/* 删除：页面最底部的红色文字链接 */
-#itemModalBackdrop #itemForm .stock-form-delete {
-  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-4); width: 100%; min-height: 44px; margin-top: var(--space-8);
-  border: 0; background: none; color: var(--text-danger); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-heavy); text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
-}
-#itemModalBackdrop #itemForm .stock-form-delete.hidden-view { display: none; }
 html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { height: auto; min-height: var(--hang-tag-min-height); }
 html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag .stock-edit-copy .page-title { font-size: var(--fs-heading); line-height: 1.3; }
 #itemModalBackdrop .form-page-bar, html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { flex: none; }

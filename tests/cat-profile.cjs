@@ -54,7 +54,6 @@ assert.match(profileStyles, /\.profile-photo-picture > img, \.profile-fridge-pho
 assert.match(profileStyles, /\.profile-photo-picture\s*\{[^}]*aspect-ratio:\s*1\s*\/\s*1/);
 assert.match(profileStyles, /#viewProfile\[data-profile-theme="fridge"\] \.profile-fridge-photo\s*\{ height:\s*auto; aspect-ratio:\s*1\.09\s*\/\s*1; \}/);
 assert.doesNotMatch(profileStyles, /\.profile-danger-arrow/);
-assert.match(profileStyles, /\.profile-danger-zone \.profile-delete-link\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*appearance:\s*none/);
 assert.match(profileStyles, /\.profile-editor-title-row h3\s*\{[^}]*font-size:\s*var\(--font-page-title\)/);
 assert.match(profileStyles, /\.profile-editor-section h4\s*\{[^}]*font-size:\s*var\(--font-section-title\)/);
 assert.match(profileStyles, /\.profile-editor-page \.profile-field\s*\{[^}]*font-size:\s*13px; font-weight:\s*500/);
@@ -293,6 +292,12 @@ const uiContext = {
       })[character]),
       getLocalTodayStr: () => uiToday,
       uiIcon: name => '<svg class="ui-icon"><use href="#ui-' + name + '"></use></svg>',
+      deleteRow: (() => {
+        const sandbox = {console};
+        sandbox.globalThis = sandbox;
+        vm.runInNewContext(fs.readFileSync('js/utils.js', 'utf8'), sandbox, {filename: 'js/utils.js'});
+        return sandbox.MeowPantry.Utils.deleteRow;
+      })(),
       compressImageFile: (_file, callback) => callback({
         dataUrl: 'data:image/jpeg;base64,ZmFrZS1waG90bw=='
       })
@@ -770,14 +775,13 @@ assert.equal(weightForm.elements.namedItem('weightKg').min, '0.1');
 assert.equal(weightForm.elements.namedItem('weightKg').max, '30');
 assert.equal(weightForm.elements.namedItem('weightKg').step, '0.01');
 profileRoot.querySelector('.weight-sheet .profile-editor-close').click();
-assert.equal(profileRoot.querySelector('.profile-delete-link'), null,
+assert.equal(profileRoot.querySelector('.delete-row'), null,
   'profile deletion is not exposed on the home page');
 openProfileEditorFromMenu();
 assert.equal(profileRoot.querySelector('.profile-form-hint'), null, 'edit mode omits the create-only helper text');
-const dangerDisclosure = profileRoot.querySelector('.profile-danger-zone');
 let deletionConfirmation = '';
 uiContext.confirm = message => { deletionConfirmation = message; return false; };
-dangerDisclosure.querySelector('[data-action="profile-delete"]').click();
+profileRoot.querySelector('.delete-row[data-action="profile-delete"]').click();
 assert.match(deletionConfirmation, /4 条体重记录/);
 assert.match(deletionConfirmation, /就医记录/);
 assert.match(deletionConfirmation, /不能撤销/);

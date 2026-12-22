@@ -557,12 +557,18 @@
         '由记录 ID 推算的创建时间；实际喂食时间未知') + '">' +
         (nextDay ? '<span class="daily-record-next-day">次日</span> ' : '') + timeLabel + '</span>' : '') + '</div>';
     var id = esc(log.id);
+    // Same rows as the pantry card's ⋮ menu (DESIGN-SYSTEM.md §5.2)
+    function menuItem(attribute, tone, icon, title) {
+      return '<button type="button" class="card-overflow-item card-overflow-item--' + tone + '" ' + attribute + '>' +
+        Utils.iconTile(icon, tone) + '<span class="card-overflow-title">' + title + '</span></button>';
+    }
     return '<li class="daily-record' + (nursing ? ' daily-record--nursing' : type === 'medication' ? ' daily-record--medication' : '') + '">' +
       '<span class="daily-record-timeline" aria-hidden="true"><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#feed-paw-solid"></use></svg></span>' +
       '<div class="daily-record-content">' + thumb +
       '<div class="daily-record-copy">' + copy + '</div>' + amount +
-      '<details class="daily-record-menu"><summary class="daily-record-more" aria-label="更多操作">' + Utils.uiIcon('more-vertical', 20) + '</summary><div class="daily-record-menu-items">' +
-      '<button type="button" data-edit-log="' + id + '">编辑</button><button type="button" data-del-log="' + id + '">删除</button></div></details></div></li>';
+      '<details class="daily-record-menu"><summary class="daily-record-more" aria-label="更多操作">' + Utils.uiIcon('more-vertical', 20) + '</summary><div class="card-overflow-menu daily-record-menu-items">' +
+      menuItem('data-edit-log="' + id + '"', 'neutral', 'pencil', '编辑') + '<hr>' +
+      menuItem('data-del-log="' + id + '"', 'danger', 'trash-2', '删除') + '</div></details></div></li>';
   }
 
   function nursingDetailReminder(log) {

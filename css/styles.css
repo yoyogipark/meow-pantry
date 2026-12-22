@@ -2706,27 +2706,8 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   margin: 0;
 }
 .daily-record-menu summary::-webkit-details-marker { display: none; }
-.daily-record-menu-items {
-  position: absolute;
-  inset-inline-end: 0;
-  top: calc(100% + 10px);
-  z-index: 2;
-  display: grid;
-  min-width: max-content;
-  border: var(--border-default-width) solid var(--border-warm);
-  border-radius: var(--radius-input);
-  background: var(--card-bg);
-}
-.daily-record-menu-items button {
-  padding: var(--card-gap) var(--card-padding);
-  border: 0;
-  background: transparent;
-  color: var(--text-main);
-  font-size: var(--fs-body);
-  cursor: pointer;
-}
-.daily-record-menu-items [data-del-log] { color: var(--status-danger-text); }
-.daily-record--nursing .daily-record-menu-items { top: calc(100% + 2px); }
+.daily-record-menu .daily-record-menu-items { inset: calc(100% + 10px) 0 auto auto; z-index: 5; width: 148px; }
+.daily-record-menu[open] .daily-record-more { color: var(--text-title); }
 .daily-history-day {
   display: grid;
   grid-template-columns: var(--daily-history-date-width) minmax(0, 1fr) auto;

@@ -1842,8 +1842,7 @@
       profileDateField('insuranceEndDate', '保险结束日', source.insuranceEndDate, false, true) +
       insurancePhotoTiles(source) +
       '<p class="profile-field--full">实际赔付以保险合同及审核结果为准。</p></div></details></section>' +
-      (editingCatId ? '<div class="profile-danger-zone"><button type="button" class="profile-delete-link" data-action="profile-delete">' +
-        icon('trash-2', 17) + '<span>删除猫咪档案</span></button></div>' : '') +
+      (editingCatId ? Utils.deleteRow('data-action="profile-delete"', '删除猫咪档案', '体重和就医记录会一起删除') : '') +
       (!editingCatId ? '<p class="profile-form-hint">只有名字是必填项，其他资料可以慢慢补充。</p>' : '') +
       '<div class="profile-form-actions compact-footer fm-bar">' +
       '<button type="submit" class="ios-btn ios-btn-primary profile-save-button"' + (!editingCatId ? ' disabled' : '') +
@@ -1913,8 +1912,8 @@
       esc(record.weightKg == null ? '' : record.weightKg) + '" placeholder="例如 4.25" aria-label="体重（kg）"><span aria-hidden="true">kg</span></span></label></div>' +
       lastLine +
       '<label class="profile-field fm-field"><span>备注</span><textarea name="note" maxlength="500" placeholder="例如：饭后称的、刚洗完澡">' + esc(record.note || '') + '</textarea></label>' +
-      (record.id ? '<button type="button" class="fm-delete profile-delete-link" data-action="weight-delete" data-id="' + esc(record.id) + '">删除这条记录</button>' : '') +
-      '</section><div class="fm-bar"><button type="submit" class="ios-btn ios-btn-primary">保存体重</button></div></form></div></section></div>';
+      '</section>' + (record.id ? Utils.deleteRow('data-action="weight-delete" data-id="' + esc(record.id) + '"', '删除这条记录', '删除后不能恢复') : '') +
+      '<div class="fm-bar"><button type="submit" class="ios-btn ios-btn-primary">保存体重</button></div></form></div></section></div>';
   }
 
   function relativeTime(date) {
@@ -2799,8 +2798,7 @@
         medicalField('notes', '备注', row.notes, {textarea: true, hint: '例如：恢复情况、医生建议'}), 'calendar',
         'recoveryStatus,followUpDate,reminderDays,reminderCompleted,notes', '康复状态 · 复诊日期 · 提醒',
         ['recoveryStatus', 'followUpDate', 'reminderCompleted', 'notes']) +
-      (row.id ? '<button type="button" class="medical-delete-entry" data-action="medical-delete">' + Utils.iconTile('trash-2', 'danger') +
-        '<span class="medical-delete-copy"><strong>删除这条就医记录</strong><small>照片和单据会一起删除</small></span></button>' : '') +
+      (row.id ? Utils.deleteRow('data-action="medical-delete"', '删除这条就医记录', '照片和单据会一起删除') : '') +
       '<div class="medical-save-bar compact-footer fm-bar">' +
       '<button type="submit" class="ios-btn ios-btn-primary medical-save">保存就医</button></div></form></div>';
   }

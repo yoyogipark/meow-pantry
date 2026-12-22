@@ -230,7 +230,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 }
 .profile-insurance-editor summary::-webkit-details-marker { display: none; }
 .profile-insurance-editor p { color: var(--text-muted); font-size: var(--fs-caption); line-height: 1.5; }
-.profile-delete-link { display: block; min-height: 44px; margin: var(--space-4) auto var(--space-20); color: var(--danger); }
 .profile-subpage { padding-bottom: var(--space-16); }
 .profile-back { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; margin-bottom: var(--space-2); }
 .profile-editor-card { padding: 17px; }
@@ -720,18 +719,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   width: 100%; height: var(--passport-sheet-height, 190px) !important; min-height: 0 !important;
 }
 
-.profile-danger-zone {
-  margin-top: var(--space-8); padding: 0; border: 0; border-radius: 0; background: transparent;
-}
-.profile-danger-zone .profile-delete-link {
-  display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: var(--space-6);
-  margin: 0; padding: 0 var(--space-8); border: 0; border-radius: var(--radius-8);
-  background: transparent; color: var(--danger); font: inherit;
-  font-size: var(--fs-support); font-weight: var(--fw-semibold);
-  -webkit-appearance: none; appearance: none; cursor: pointer; text-align: center;
-}
-.profile-danger-zone .profile-delete-link .ui-icon { width: 14px; height: 14px; margin-inline-end: 0; }
-.profile-danger-zone .profile-delete-link:focus-visible { outline: 2px solid var(--danger); outline-offset: 2px; }
 
 @media (max-width: 380px) {
   .profile-empty-card { padding-inline: var(--space-10); }
@@ -791,10 +778,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   .profile-passport-paper .passport-empty, .passport-date-rule, .passport-stamp-caption { color: var(--palette-bcaf9d); }
   .growth-passport-pagination { border-color: var(--palette-75634d); color: var(--palette-d0b88f); }
   .growth-passport-pagination button { color: var(--palette-d0b88f); }
-  .profile-danger-zone {
-    border-color: color-mix(in srgb, var(--danger) 45%, transparent);
-    background: transparent;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .profile-empty-card,
@@ -940,8 +923,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .bottom-nav-i
   font-weight: var(--fw-bold); box-shadow: 0 1px 4px var(--color-primary-shadow);
 }
 .compact-segment button:focus-visible { outline: 2px solid var(--compact-accent); outline-offset: -2px; }
-.compact-editor .profile-danger-zone { margin-top: var(--space-4); text-align: center; }
-.compact-editor .profile-danger-zone .profile-delete-link { min-height: 44px; color: var(--danger); font-size: var(--fs-body); font-weight: var(--fw-semibold); }
 #medicalForm > .medical-group { padding: var(--space-10) var(--space-12) 0; border-color: var(--compact-border); border-radius: var(--radius-16); background: var(--compact-card); }
 #medicalForm > .medical-group:not([open]) { padding-bottom: var(--space-10); }
 #medicalForm .medical-group-title { color: var(--compact-text); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
@@ -969,7 +950,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .bottom-nav-i
   .compact-editor .profile-editor-photo-card, .compact-segment { background: var(--secondary-bg); }
   .compact-editor .profile-editor-additional-card .profile-editor-disclosure + .profile-editor-disclosure { border-color: var(--border-warm); }
   #medicalForm .medical-capsule { color: var(--accent-strong); }
-  .compact-editor .profile-danger-zone .profile-delete-link { color: var(--danger); }
 }
 
 body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .bottom-nav,
@@ -2329,7 +2309,6 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   border-bottom: 0; background: var(--palette-ffffff);
 }
 .profile-edit-sheet .profile-editor-photo-card { margin-top: var(--space-16); }
-.profile-edit-sheet .profile-danger-zone { margin-top: var(--space-24); padding-bottom: var(--space-8); text-align: center; }
 .profile-edit-sheet .profile-form-actions.compact-footer {
   position: sticky; z-index: 5; bottom: 0; left: auto; transform: none;
   width: auto; margin: var(--space-12) -16px 0; padding: var(--space-10) var(--space-16) calc(var(--space-10) + env(safe-area-inset-bottom, 0px));
@@ -3166,7 +3145,6 @@ body:has(#viewProfile[data-profile-mode="weight"]:not(.hidden-view)) .bottom-nav
 #viewProfile #medicalForm .medical-field textarea.ios-input[rows="2"] { min-height: 84px; }
 #viewProfile .fm-last { display: flex; align-items: center; gap: var(--space-8); margin: 0; color: var(--fm-muted); font-size: var(--fs-support); }
 #viewProfile .fm-chip { padding: var(--space-2) 9px; border-radius: var(--radius-pill); background: var(--fm-chip-bg); color: var(--fm-chip-ink); font-size: var(--fs-support); font-weight: var(--fw-bold); }
-#viewProfile .fm-delete { justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--danger); font-size: var(--fs-body); font-weight: var(--fw-semibold); }
 #viewProfile .fm-bar, #viewProfile .compact-editor .fm-bar.compact-footer, #viewProfile #medicalForm.compact-form .medical-save-bar.fm-bar {
   position: fixed; z-index: 39; right: auto; bottom: 0; left: 50%; display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: var(--space-12);
   box-sizing: border-box; width: min(680px, 100%); height: calc(var(--fm-bar-height) + env(safe-area-inset-bottom, 0px)); margin: 0; padding: 0 var(--space-16) max(0px, env(safe-area-inset-bottom, 0px));
@@ -3500,7 +3478,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewProfile .profile-editor-form .compact-segment { height: 46px; padding: var(--space-4); border-radius: var(--radius-16); background: var(--palette-f1e4d3); }
 #viewProfile .profile-editor-form .compact-segment button { height: 38px; flex: 1 1 0; border: 1.5px solid transparent; border-radius: var(--radius-12); color: var(--palette-8a7261); font-size: var(--fs-emph); font-weight: var(--fw-semibold); }
 #viewProfile .profile-editor-form .profile-form-hint { margin: 0; color: var(--palette-8a7261); font-size: var(--fs-body); text-align: center; }
-#viewProfile .profile-editor-form .profile-danger-zone { margin: 0; text-align: center; }
 /* action bar */
 #viewProfile .profile-form-actions.fm-bar .ios-btn-ghost { color: var(--palette-6b3e21); border-color: var(--palette-ead9c3); font-size: var(--fs-emph); }
 #viewProfile .profile-form-actions.fm-bar .ios-btn-primary { background: var(--color-primary); box-shadow: 0 4px 10px color-mix(in srgb, var(--palette-c86428) 30%, transparent); font-weight: var(--fw-heavy); }
@@ -4378,9 +4355,6 @@ html body #viewProfile .form-hang-tag.form-hang-tag.form-hang-tag { --tag-stripe
 #viewProfile #medicalForm .medical-group-count { display: inline; color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); }
 #viewProfile .profile-editor-summary-end small[data-profile-summary] { display: inline; color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); }
 #viewProfile .profile-editor-summary-end small[data-profile-summary][hidden] { display: inline; }
-/* 删除：页面最底部的红色文字链接 */
-#viewProfile .profile-danger-zone .profile-delete-link { color: var(--text-danger); text-decoration: underline; text-underline-offset: 3px; }
-#viewProfile .medical-detail-stack + .profile-danger-zone { margin: var(--space-8) 0 96px; text-align: center; }
 
 /* 记录弹窗：所选批次已过期的红色提示条（DESIGN-SYSTEM.md §21） */
 #feedModalBackdrop .feed-expired-bar {
@@ -4524,18 +4498,6 @@ html body #viewProfile #medicalForm .medical-attachment-picker {
   color: var(--color-primary-text); font-size: var(--fs-support); font-weight: var(--fw-heavy); cursor: pointer;
 }
 html body #viewProfile #medicalForm .medical-attachment-picker svg { color: var(--color-primary-text); }
-
-/* --- 编辑页：删除入口（保存按钮上方；危险色浅底 + 虚线边框 + 垃圾桶图标块）--- */
-html body #viewProfile #medicalForm .medical-delete-entry {
-  display: flex; align-items: center; gap: var(--space-12); box-sizing: border-box; width: 100%; min-height: 60px; margin: 0;
-  padding: var(--space-12) var(--space-14); border: 1.5px dashed var(--danger-border); border-radius: var(--page-card-radius);
-  background: var(--danger-soft); color: var(--text-danger); font: inherit; text-align: start; cursor: pointer;
-}
-html body #viewProfile #medicalForm .medical-delete-entry:active { opacity: .8; }
-html body #viewProfile #medicalForm .medical-delete-entry:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-html body #viewProfile #medicalForm .medical-delete-copy { display: grid; gap: var(--space-2); min-width: 0; }
-html body #viewProfile #medicalForm .medical-delete-copy strong { color: var(--text-danger); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
-html body #viewProfile #medicalForm .medical-delete-copy small { color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); }
 
 /* --- 详情页：卡片外框与标题行 --- */
 /* 编辑页底部留白 = 固定底栏高度 + 安全区（详情页没有底栏，沿用 .profile-subpage 的 16px；底栏本身 = --fm-bar-height + 安全区），滚到底时最后一张卡正好停在底栏上方；外层 .app-shell 不再另加底部留白 */
