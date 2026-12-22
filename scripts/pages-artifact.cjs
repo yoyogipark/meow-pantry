@@ -282,8 +282,16 @@ function checkClosure(files, classicScripts, base = pagesBase, versioned = false
   offline(pwa.start_url, 'manifest.json', ['.html'], true);
   link(pwa.scope, 'manifest.json', ['.html'], true);
   for (const icon of pwa.icons) offline(icon.src, 'manifest.json', ['.png']);
-  const precache = files.get('sw.js').toString().match(/\bconst\s+CORE_ASSETS\s*=\s*\[([^\]]+)\]/);
+  const worker = files.get('sw.js').toString();
+  const precache = worker.match(/\bconst\s+CORE_ASSETS\s*=\s*\[([^\]]+)\]/);
   check(precache, 'Missing literal Service Worker precache list');
+  // `...?v=${APP_VERSION}` is the only computed form allowed; it resolves to the single literal declared in sw.js.
+  // Older releases have plain literals and no APP_VERSION; they must stay buildable for rollback.
+  if (precache[1].includes('${APP_VERSION}')) {
+    const appVersions = [...worker.matchAll(/\bAPP_VERSION\s*=(?!=)\s*([^;\n]*)/g)].map(match => match[1]);
+    check(appVersions.length === 1 && /^[1-9]\d*$/.test(appVersions[0]), 'Expected one literal APP_VERSION in sw.js');
+    precache[1] = precache[1].replace(/`([^`$'"]+\?v=)\$\{APP_VERSION\}`/g, (all, ref) => "'" + ref + appVersions[0] + "'");
+  }
   const strings = /(['"])([^'"]+)\1/g;
   check(/^[\s,]*$/.test(precache[1].replace(strings, '')), 'Non-literal Service Worker precache reference');
   const routes = new Set();

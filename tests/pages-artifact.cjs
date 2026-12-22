@@ -111,6 +111,10 @@ try {
   rejectSource('sw.js', raw => raw.replace("  './js/authority-budget.js',\n", ''), /Required URL missing from precache/);
   rejectSource('sw.js', raw => raw.replace("'./index.html'", "'./not-packed.html'"), /Missing dependency from sw.js/);
   rejectSource('sw.js', raw => raw.replace("'./index.html'", "'./'"), /Duplicate precache URL/);
+  rejectSource('sw.js', raw => raw.replace('app.js?v=${APP_VERSION}', 'app.js?v=${OTHER}'), /Non-literal Service Worker precache/);
+  rejectSource('sw.js', raw => raw.replace(/const APP_VERSION = \d+;/, 'const APP_VERSION = Date.now();'), /Expected one literal APP_VERSION/);
+  rejectSource('sw.js', raw => raw.replace(/const APP_VERSION = (\d+);/, (all, value) => 'const APP_VERSION = ' + (Number(value) + 1) + ';'),
+    /Required URL missing from precache/);
   rejectSource('css/styles.css', raw => raw + '\n.demo {background:url(./absent.png)}', /Missing dependency from css\/styles/);
 
   const budgetScript = '<script src="./js/authority-budget.js' + assetQuery + '"></script>';

@@ -99,38 +99,81 @@ LocalStorage 的精简副本只在主库不可用时提供受保护的文字预�
 ## 📂 渐进式模块化目录结构
 
 ```text
-├── index.html          # 语义化应用主界面与弹窗骨架
-├── css/
-│   └── styles.css      # 暖米色移动端自适应样式与 iOS 日期选择器兼容层
+├── index.html                  # 应用主界面与弹窗骨架（其中的版本号由脚本同步，不手改）
+├── sw.js                       # 离线缓存服务；全 App 唯一的版本号 APP_VERSION 定义在这里
+├── manifest.json               # 主屏幕独立全屏 App 配置
+├── icon-192.png / icon-512.png # 桌面图标与启动图标
+├── css/                        # 按 index.html 中的顺序加载
+│   ├── tokens.css              # 共通变量：颜色、字号、间距、圆角、阴影，含深色模式
+│   ├── styles.css              # 基础布局、弹窗、喂养分析与设置页等通用样式
+│   ├── profile.css             # 猫咪档案、体重、就医记录与成长护照
+│   ├── controls.css            # 按钮、Tab、Chip、分段控件等共通控件
+│   ├── pantry.css              # 粮仓库存页
+│   ├── stock-form.css          # 录入 / 编辑商品表单
+│   └── daily.css               # 每日记录页
 ├── js/
-│   ├── covers.js       # 离线压缩分类插画资源包（零外部图片请求）
-│   ├── constants.js    # 存储键名、普通食品/营养品/药品三层分类元数据与流水枚举
-│   ├── utils.js        # 严格日期校验（防夏令时漂移与非法月日溢出）、克价与规格解析
-│   ├── domain.js       # 核心状态、无损 Schema 清洗迁移、分顿扣减、影子归档同步与库存流水引擎
-│   ├── storage.js      # IndexedDB 主库、照片 Blob、精简备用副本、备份与恢复快照
-│   ├── stats.js        # 食品/营养品/药品分离统计、效期时间轴与品牌深度档案计算
-│   ├── modal.js        # 弹窗生命周期、焦点恢复、键盘循环与背景滚动锁定
-│   ├── ui.js           # 公共视图协调、每日记录、商品表单与库存流水界面
-│   ├── ui-pantry.js    # 库存状态、筛选、数量明细与商品卡片渲染
-│   ├── ui-settings.js  # 设置页、备份提醒与本地存储健康状态渲染
-│   └── app.js          # 全局事件委托、表单校验与 Service Worker 自动更新注册
-├── sw.js               # PWA 离线缓存服务（当前版本 `?v=` 的 CSS/JS 缓存优先，其余同源代码网络优先 + 离线无缝回退）
-├── manifest.json       # 主屏幕独立全屏 App 配置文件
-├── icon-192.png        # PWA 桌面图标 (192×192)
-├── icon-512.png        # PWA 高清启动图标 (512×512)
-└── .nojekyll           # 禁用 GitHub Pages Jekyll 构建以加速静态资源发布
+│   ├── covers.js               # 离线分类插画资源包（零外部图片请求）
+│   ├── constants.js            # 存储键名、商品分类元数据与流水枚举
+│   ├── utils.js                # 日期校验、数字与金额格式化、规格解析
+│   ├── forecast.js             # 库存消耗预测
+│   ├── domain.js               # 核心状态、数据清洗迁移、分顿扣减、归档同步与库存流水
+│   ├── authority-budget.js     # 权威提交的容量预算
+│   ├── storage.js              # IndexedDB 主库、照片 Blob、精简备用副本、备份与恢复
+│   ├── stats.js                # 喂养分析统计
+│   ├── modal.js                # 弹窗生命周期、焦点恢复、整页表单与滚动锁定
+│   ├── ui.js                   # 页面切换、公共视图协调、商品表单与库存流水
+│   ├── ui-pantry.js            # 粮仓库存页
+│   ├── ui-daily.js             # 每日记录与历史
+│   ├── ui-settings.js          # 设置页、备份提醒与存储状态
+│   ├── cat-profile.js          # 猫咪档案与体重的数据规则、日期计算
+│   ├── medical-record.js       # 就医记录的数据规则
+│   ├── ui-profile.js           # 猫咪档案、体重、就医与护照界面
+│   ├── app.js                  # 事件绑定、表单提交与 Service Worker 更新
+│   └── *.mjs                   # 按需加载的模块：协议 2 读写、业务数据根、备份压缩包与 SHA-256
+├── scripts/                    # 版本同步、样式检查、测试运行与 Pages 发布脚本
+├── tests/                      # 自动化测试
+├── AGENTS.md                   # 协作规则与局域网预览流程
+├── TYPOGRAPHY.md               # 字体规范
+├── DESIGN-SYSTEM.md            # 控件与页面规范
+├── PROTOCOL2-AUTHORITY.md      # 数据存储协议说明
+└── .nojekyll                   # 禁用 GitHub Pages 的 Jekyll 构建
 ```
+
+## 🔢 版本升级
+
+全 App 的版本号只有一处定义：`sw.js` 顶部的 `APP_VERSION`。每次发布前执行一次：
+
+```bash
+npm run version:pwa
+```
+
+版本会自动 +1。需要指定版本时用：
+
+```bash
+npm run version:pwa -- 750
+```
+
+也可以直接改 `sw.js` 里的 `APP_VERSION`，再执行一次 `npm run version:pwa`；脚本发现它和 `index.html` 不一致时只做同步，不会再 +1。
+
+| 位置 | 版本从哪里来 |
+|---|---|
+| `sw.js` 的缓存名和 CSS/JS 资源 | 运行时由 `APP_VERSION` 推导 |
+| `index.html` 的标题、`application-version` 和 CSS/JS 引用 | 由脚本按 `APP_VERSION` 写入；静态页面读不到变量，不要手改 |
+
+脚本最后会检查资源一致性。只改了 `APP_VERSION` 而忘记同步时，`npm test` 会失败并提示要执行的命令。
+
+`package.json` 的 `version`、数据结构的 `schemaVersion` 和备份的 `version` 与此无关，升级 App 版本时不用改。
 
 ## 🚀 GitHub Pages 安全升级步骤
 
 1. 升级前从当前正式应用导出旧版 JSON 完整备份，另存并保留；停止编辑，关闭旧 Safari 标签页、窗口及主屏幕应用。不要清除站点数据。
 2. 经确认并落实下述 CI 门控后，再发布生产工作区，保留全部代码、测试及 `.nojekyll`。发布前完整 `npm test` 和 `git diff --check` 必须通过；不要上传实机测试包、合成数据或个人备份。如来源仍是 legacy，必须先切换，不能直接推送 `main` 触发发布。
 3. 同一发布候选提交必须先通过 CI，才能进入正式部署；随后检查线上 HTML、JavaScript、CSS 与 Service Worker 的版本和资源一致。Pages 构建成功不是 Test 成功证明。
-4. 在原正式来源重新打开应用，确认实际页面标题显示 `v420`、页面 `application-version` 为 `420`，且实际加载的全部 JS/CSS 为 `?v=420`，而不只是 SW 缓存名改变；再核对原有库存、照片及记录。版本标识不能代替部署脚本内容核对或业务完整性确认，不能只靠刷新一次或 `skipWaiting`／`clients.claim` 判断完成。发现保护或数据异常时不要继续写入。
+4. 在原正式来源重新打开应用，确认页面标题显示的版本、`application-version` 和实际加载的全部 JS/CSS 的 `?v=` 都等于本次发布的 `APP_VERSION`，而不只是 SW 缓存名改变；再核对原有库存、照片及记录。版本标识不能代替部署脚本内容核对或业务完整性确认，不能只靠刷新一次或 `skipWaiting`／`clients.claim` 判断完成。发现保护或数据异常时不要继续写入。
 5. 新版接管并确认数据完整后，再导出新版 JSON 完整备份；升级前后两份分别保留，不互相覆盖。新版备份不可作为恢复至 v418 等旧实现的默认回退方案。
 6. 如出现只读保护、保存失败、缺失照片或内容不符，停止写入，保留原备份及当前完整数据保全导出，不反复覆盖恢复、不清缓存或存储。回退须使用隔离来源和升级前对应旧版备份，并保留新版副本；升级后的新操作不在旧备份中。
 
-### v420 更新内容
+### v420 更新内容（历史记录）
 
 - 保留前七个数据安全专项：启动保护、版本完整性、同会话保存保护、跨页面并发保护、旧版内容冲突保护、独立归档照片快照、取消流水固定存储上限。
 - 保留全部专项测试、8A 综合回归及8B、8D已完成范围；流水展示仍每页15条。
@@ -143,7 +186,7 @@ LocalStorage 的精简副本只在主库不可用时提供受保护的文字预�
 
 Test 工作流保留完整测试，使用 `needs: test` 的 Pages 部署任务。只有 `push main`、依赖成功且测试结果为 success 才能部署；PR、其他分支及测试失败/取消/跳过均不部署。两个任务 checkout 同一事件提交 SHA，artifact 名绑定 SHA 与运行尝试，使用官方 configure/upload/deploy Pages actions，写权限仅限部署任务。
 
-同一分支的整个测试/部署流程串行，`cancel-in-progress: false` 避免新推送中断正在进行的部署；发布请求前再次核对候选 SHA 仍是当前 main HEAD，旧任务重跑或排队后变陈旧则失败，不覆盖较新版本。部署仅复制明确列出的20个正式运行文件，不复制目录通配内容、测试、依赖、备份或私密文件；拒绝缺失文件和符号链接。`.nojekyll` 保留在仓库，Actions 静态部署无需 Jekyll。
+同一分支的整个测试/部署流程串行，`cancel-in-progress: false` 避免新推送中断正在进行的部署；发布请求前再次核对候选 SHA 仍是当前 main HEAD，旧任务重跑或排队后变陈旧则失败，不覆盖较新版本。部署仅复制 `scripts/pages-assets.json` 明确列出的正式运行文件，不复制目录通配内容、测试、依赖、备份或私密文件；拒绝缺失文件和符号链接。`.nojekyll` 保留在仓库，Actions 静态部署无需 Jekyll。
 
 任务还会检查 Pages Source 必须已是 GitHub Actions；不会自动启用或切换 Pages。`github-pages` 环境仅允许 main。**每次正式发布前确认远程来源，不能恢复 legacy 旁路或通过其他分支绕过门控。**
 
@@ -153,7 +196,7 @@ Test 工作流保留完整测试，使用 `needs: test` 的 Pages 部署任务�
 2. 在 Settings → Pages 只将 Source 改为 GitHub Actions。不删除 Pages、不更改仓库、地址、CNAME/HTTPS 或应用路径；不点击提交 starter workflow 的按钮。保留已有部署，并检查原地址仍可访问；切换不是新版发布。
 3. 确认 legacy 分支自动部署已停用，`github-pages` 环境只允许 main 部署。门控未落实前不推送 main。新配置可先在候选分支/PR检查，这些事件不部署。
 4. 最终候选代码、测试及本工作流一起进入 main 后，同一提交先执行完整 CI；成功才上传并部署。失败/取消/跳过不发布，旧站点保持最近一次成功部署；不得重跑旧 legacy 任务绕过门控。
-5. 等新部署终态，再核对线上资源、v420 页面及原有数据，分别保留新版备份。不要在正式部署请求已发出后随意取消任务；取消不能当作“未部署”的证明，应先核实 Pages 终态再启动下一次发布。
+5. 等新部署终态，再核对线上资源、页面版本及原有数据，分别保留新版备份。不要在正式部署请求已发出后随意取消任务；取消不能当作“未部署”的证明，应先核实 Pages 终态再启动下一次发布。
 
 GitHub 服务异常或人为绕过配置无法由 YAML 保证零中断。切换异常时停止推送，保留旧站点和备份，不删除站点或回退到会自动发布的 legacy 流程。CI 门控、OIDC/环境权限及部署结果必须以同一候选提交的实际工作流为准，不能用本地模拟代替。
 
@@ -168,10 +211,10 @@ npm test
 
 `npm test` 会先检查全部 JavaScript 文件的语法，再运行库存扣减、撤销、备份恢复及界面摘要等一致性测试。
 
-发布前可用一个命令同步提升 Service Worker 与全部 CSS/JS 资源版本。例如线上为 v419 时使用 420；发布时以实际线上版本为准：
+改动样式后另外运行字体、颜色、间距、圆角和变量检查：
 
 ```bash
-npm run version:pwa -- 420
+npm run check:typography
 ```
 
-版本脚本会同时更新 `index.html` 的标题、版本元数据和资源引用，以及 `sw.js` 的缓存和资源版本，随后运行 PWA 资源一致性检查。
+发布前的版本升级见上面的「版本升级」。
