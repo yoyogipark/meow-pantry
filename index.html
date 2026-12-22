@@ -7,10 +7,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="喵喵粮仓">
   <meta name="color-scheme" content="light dark">
-  <meta name="application-version" content="782">
+  <meta name="application-version" content="785">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EE">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1E1B18">
-  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v782</title>
+  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v785</title>
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
@@ -21,13 +21,13 @@
   <link rel="modulepreload" href="./js/business-root.mjs">
   <link rel="modulepreload" href="./js/sha256.mjs">
   <link rel="modulepreload" href="./js/sha256-vendor.mjs">
-  <link rel="stylesheet" href="./css/tokens.css?v=782">
-  <link rel="stylesheet" href="./css/styles.css?v=782">
-  <link rel="stylesheet" href="./css/profile.css?v=782">
-  <link rel="stylesheet" href="./css/controls.css?v=782">
-  <link rel="stylesheet" href="./css/pantry.css?v=782">
-  <link rel="stylesheet" href="./css/stock-form.css?v=782">
-  <link rel="stylesheet" href="./css/daily.css?v=782">
+  <link rel="stylesheet" href="./css/tokens.css?v=785">
+  <link rel="stylesheet" href="./css/styles.css?v=785">
+  <link rel="stylesheet" href="./css/profile.css?v=785">
+  <link rel="stylesheet" href="./css/controls.css?v=785">
+  <link rel="stylesheet" href="./css/pantry.css?v=785">
+  <link rel="stylesheet" href="./css/stock-form.css?v=785">
+  <link rel="stylesheet" href="./css/daily.css?v=785">
 </head>
 <body>
   <section id="releaseStartupPanel" class="ios-card release-panel release-panel--lg" hidden role="status" aria-live="polite"
@@ -1185,11 +1185,11 @@
             </div>
             <div class="note-field is-empty" data-note-field>
               <button type="button" class="note-field-add" data-note-add><span aria-hidden="true">+</span>添加备注</button>
-              <div class="note-field-head"><label for="fieldNotes">备注</label><button type="button" class="note-field-done" data-note-done>完成</button></div>
+              <div class="note-field-head"><span id="fieldNotesLabel">备注</span><button type="button" class="note-field-done" data-note-done>完成</button></div>
               <div class="note-field-box">
-                <textarea id="fieldNotes" rows="1" placeholder="如：需兑温水骗水、换粮7日过渡用..." class="ios-input"></textarea>
+                <textarea id="fieldNotes" rows="1" aria-labelledby="fieldNotesLabel" data-note-max="200" placeholder="如：需兑温水骗水、换粮7日过渡用..." class="note-field-input"></textarea>
                 <span class="note-field-count" data-note-count>0/200</span>
-                <button type="button" class="note-field-edit" data-note-edit aria-label="编辑备注"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></svg></button>
+                <button type="button" class="note-field-edit" data-note-edit aria-label="编辑备注"><svg class="ui-icon" width="15" height="15" aria-hidden="true"><use href="#ui-pencil"></use></svg></button>
               </div>
             </div>
             <div id="stockPackagingSupplementField">
@@ -1474,16 +1474,16 @@
           </div>
         </div>
 
-        </section>
-
-        <button id="feedAddNursingNote" class="hidden-view" type="button" aria-controls="feedNoteField" aria-expanded="false">
-          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>添加备注
-        </button>
-        <div id="feedNoteField">
-          <label id="feedNoteLabel" for="feedNoteInput">光盘情况 / 反应备注</label>
-          <input id="feedNoteInput" type="text" placeholder="如：秒光盘、兑了40ml温水、便便正常" class="ios-input">
+        <div id="feedNoteField" class="note-field is-empty" data-note-field>
+          <button id="feedAddNursingNote" type="button" class="note-field-add" data-note-add><span aria-hidden="true">+</span>添加备注</button>
+          <div class="note-field-head"><span id="feedNoteLabel">备注</span><button type="button" class="note-field-done" data-note-done>完成</button></div>
+          <div class="note-field-box">
+            <textarea id="feedNoteInput" rows="1" aria-labelledby="feedNoteLabel" class="note-field-input"></textarea>
+            <span class="note-field-count" data-note-count></span>
+            <button type="button" class="note-field-edit" data-note-edit aria-label="编辑备注"><svg class="ui-icon" width="15" height="15" aria-hidden="true"><use href="#ui-pencil"></use></svg></button>
+          </div>
         </div>
-
+        </section>
         </div>
 
         <div class="feed-form-footer">
@@ -1694,22 +1694,22 @@
   </div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=782"></script>
-  <script src="./js/constants.js?v=782"></script>
-  <script src="./js/utils.js?v=782"></script>
-  <script src="./js/forecast.js?v=782"></script>
-  <script src="./js/domain.js?v=782"></script>
-  <script src="./js/authority-budget.js?v=782"></script>
-  <script src="./js/storage.js?v=782"></script>
-  <script src="./js/stats.js?v=782"></script>
-  <script src="./js/modal.js?v=782"></script>
-  <script src="./js/ui.js?v=782"></script>
-  <script src="./js/ui-pantry.js?v=782"></script>
-  <script src="./js/ui-daily.js?v=782"></script>
-  <script src="./js/ui-settings.js?v=782"></script>
-  <script src="./js/cat-profile.js?v=782"></script>
-  <script src="./js/medical-record.js?v=782"></script>
-  <script src="./js/ui-profile.js?v=782"></script>
-  <script src="./js/app.js?v=782"></script>
+  <script src="./js/covers.js?v=785"></script>
+  <script src="./js/constants.js?v=785"></script>
+  <script src="./js/utils.js?v=785"></script>
+  <script src="./js/forecast.js?v=785"></script>
+  <script src="./js/domain.js?v=785"></script>
+  <script src="./js/authority-budget.js?v=785"></script>
+  <script src="./js/storage.js?v=785"></script>
+  <script src="./js/stats.js?v=785"></script>
+  <script src="./js/modal.js?v=785"></script>
+  <script src="./js/ui.js?v=785"></script>
+  <script src="./js/ui-pantry.js?v=785"></script>
+  <script src="./js/ui-daily.js?v=785"></script>
+  <script src="./js/ui-settings.js?v=785"></script>
+  <script src="./js/cat-profile.js?v=785"></script>
+  <script src="./js/medical-record.js?v=785"></script>
+  <script src="./js/ui-profile.js?v=785"></script>
+  <script src="./js/app.js?v=785"></script>
 </body>
 </html>

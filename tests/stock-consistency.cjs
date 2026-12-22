@@ -5101,7 +5101,7 @@ async function run() {
   assert.equal(w.MeowPantry.Stats.computeOverviewMetrics(state.items, state.logs).recent30.nursing.length, 1);
   ui.openEditFeedModal(nursing.id);
   assert.ok(project('梳毛').checked);
-  assert.ok(!el('feedNoteField').classList.contains('hidden-view'));
+  assert.ok(!el('feedNoteField').classList.contains('is-empty'));
   assert.equal(el('feedNoteInput').value, '状态配合');
   assert.equal(el('feedNursingOther').value, '擦脚');
   assert.equal(el('feedNextReminderDays').value, '3');
@@ -5631,14 +5631,18 @@ async function run() {
   assert.equal(byId(ratedMix.id).flavors[0].palatability, 'coax');
   ui.openFeedModal('', today, true);
   assert.equal(el('feedFlavorPal').value, '');
-  assert.ok(el('feedNoteField').classList.contains('hidden-view'));
+  assert.ok(el('feedNoteField').classList.contains('is-empty'), 'an unused note is one add row');
   el('feedAddNursingNote').click();
+  assert.ok(el('feedNoteField').classList.contains('is-editing'));
+  assert.equal(w.document.activeElement, el('feedNoteInput'));
   set('feedNoteInput', '喂食备注');
-  assert.equal(el('feedNoteLabel').textContent, '备注');
-  assert.ok(!el('feedNoteField').classList.contains('hidden-view'));
+  el('feedNoteInput').dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(el('feedNoteField').querySelector('[data-note-count]').textContent, '4 字');
+  el('feedNoteField').querySelector('[data-note-done]').click();
+  assert.ok(el('feedNoteField').classList.contains('is-filled'));
   el('feedMealChoices').querySelector('[data-meal-slot="care"]').click();
   assert.equal(el('feedNoteInput').value, '喂食备注');
-  assert.ok(!el('feedNoteField').classList.contains('hidden-view'));
+  assert.ok(!el('feedNoteField').classList.contains('is-empty'));
   ui.closeFeedModal();
 
   ui.openEditModal(ratedMix.id);

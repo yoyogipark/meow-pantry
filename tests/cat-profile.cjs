@@ -294,11 +294,12 @@ const uiContext = {
       })[character]),
       getLocalTodayStr: () => uiToday,
       uiIcon: name => '<svg class="ui-icon"><use href="#ui-' + name + '"></use></svg>',
-      deleteRow: (() => {
+      ...(() => {
         const sandbox = {console};
         sandbox.globalThis = sandbox;
         vm.runInNewContext(fs.readFileSync('js/utils.js', 'utf8'), sandbox, {filename: 'js/utils.js'});
-        return sandbox.MeowPantry.Utils.deleteRow;
+        const {deleteRow, noteField, noteView} = sandbox.MeowPantry.Utils;
+        return {deleteRow, noteField, noteView};
       })(),
       compressImageFile: (_file, callback) => callback({
         dataUrl: 'data:image/jpeg;base64,ZmFrZS1waG90bw=='
@@ -564,7 +565,7 @@ assert.match(profileRoot.textContent, /猫咪档案/);
 assert.equal(profileRoot.querySelector('.profile-home-heading-title h3').classList.contains('page-title'), true);
 assert.equal(profileRoot.querySelector('.profile-home-heading-title .daily-support').textContent,
   '虚构猫咪 · 3岁11个月');
-assert.equal(profileRoot.querySelector('.profile-menu-trigger').textContent, '⋯');
+assert.equal(profileRoot.querySelector('.profile-menu-trigger use').getAttribute('href'), '#ui-more-vertical');
 profileRoot.querySelector('.profile-menu-trigger').click();
 assert.match(profileRoot.querySelector('.profile-theme-menu').textContent, /编辑资料/);
 assert.match(profileRoot.querySelector('.profile-theme-menu').textContent, /页面主题/);
@@ -1219,7 +1220,7 @@ assert.equal(uiState.weightRecords.length, 4, 'theme switching preserves weight 
   assert.equal(profileRoot.querySelector('#weightSheetTitle').textContent, '记录体重');
   assert.equal(profileRoot.querySelector('.we-page .fm-card .fm-title'), null, 'the page title sits outside the card');
   assert.equal(profileRoot.querySelector('.fm-bar .ios-btn-primary').textContent, '保存体重');
-  assert.equal(profileRoot.querySelector('.we-page .fm-field textarea').placeholder, '例如：饭后称的、刚洗完澡');
+  assert.equal(profileRoot.querySelector('.we-page .note-field.is-empty textarea').placeholder, '例如：饭后称的、刚洗完澡');
   assert.equal(profileRoot.querySelectorAll('.we-page .fm-field b').length, 2, 'only the required fields carry a star');
   assert.doesNotMatch(profileRoot.textContent, /阳阳|所属档案/);
   assert.ok(profileRoot.querySelector('#weightRecordForm [name="weightKg"]') && profileRoot.querySelector('#weightRecordForm [name="date"]'));

@@ -63,6 +63,26 @@
       Utils.uiIcon('chevron-right', 16) + '</button>';
   };
 
+  // Shared 备注 control (DESIGN-SYSTEM.md §10): dashed add row -> orange editor -> beige box. UI.bindNoteFields drives it;
+  // index.html holds the same markup for the item and feeding forms.
+  Utils.noteField = function (options) {
+    var value = String(options.value == null ? '' : options.value);
+    return '<div class="note-field ' + (value.trim() ? 'is-filled' : 'is-empty') + '" data-note-field>' +
+      '<button type="button" class="note-field-add" data-note-add><span aria-hidden="true">+</span>添加备注</button>' +
+      '<div class="note-field-head"><span>备注</span><button type="button" class="note-field-done" data-note-done>完成</button></div>' +
+      '<div class="note-field-box"><textarea class="note-field-input" name="' + options.name + '" rows="1" aria-label="备注"' +
+      (options.max ? ' maxlength="' + options.max + '"' : '') + ' placeholder="' + Utils.escapeHtml(options.placeholder) + '">' +
+      Utils.escapeHtml(value) + '</textarea><span class="note-field-count" data-note-count></span>' +
+      '<button type="button" class="note-field-edit" data-note-edit aria-label="编辑备注">' + Utils.uiIcon('pencil', 15) + '</button></div></div>';
+  };
+
+  // A saved note: speech-bubble icon + small grey text inside a record row; on a stock card (card = true), a dashed box with a 「备注」 label.
+  Utils.noteView = function (text, card) {
+    var value = String(text == null ? '' : text).trim();
+    if (value && card) return '<p class="note-view note-view--card"><b class="note-view-label">备注</b><span>' + Utils.escapeHtml(value) + '</span></p>';
+    return value ? '<p class="note-view">' + Utils.uiIcon('message-circle', 14) + '<span>' + Utils.escapeHtml(value) + '</span></p>' : '';
+  };
+
   Utils.nursingProjectIcon = function (project) {
     return '<svg class="nursing-project-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#' +
       Utils.escapeHtml(MP.getNursingProjectIcon(project)) + '"></use></svg>';

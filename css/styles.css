@@ -4312,11 +4312,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 #feedForm .care-chip:is([data-nursing-reminder="custom"], [data-medication-reminder="custom"]) { border-style: dashed; }
 .feed-care-mode #feedNextReminderDays { display: none; }
 :is(#feedNursingReminderChoices, #feedMedicationReminderChoices) { min-width: 0; }
-#feedAddNursingNote {
-  display: flex; align-items: center; min-height: 40px; padding: 0 var(--space-12);
-  border: 0.5px dashed var(--care-control-border); border-radius: var(--radius-12);
-  background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-emph); cursor: pointer;
-}
 .feed-care-mode #medNextReminderBox { padding: 0 !important; border: 0 !important; background: transparent !important; }
 #feedForm.feed-care-mode .feed-reminder-fields > label {
   color: var(--text-main) !important; font-size: var(--fs-emph) !important; font-weight: var(--fw-medium) !important;

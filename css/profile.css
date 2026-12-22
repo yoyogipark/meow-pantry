@@ -2118,11 +2118,8 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--t2);
-  font-size: 30px /* fs:keep */;
-  font-weight: var(--fw-bold);
-  line-height: 1;
 }
+.profile-home-actions .profile-menu-trigger .ui-icon { margin: 0; }
 .profile-home-actions .profile-menu-trigger:active { background: var(--pl); }
 .profile-theme-menu { width: min(210px, 72vw); padding: var(--space-6); }
 .profile-theme-menu > button { width: 100%; }
@@ -2670,6 +2667,12 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 #viewProfile .wh-weight.is-latest { color: var(--cp-cost); }
 #viewProfile .wh-weight small { margin-left: var(--space-2); font-size: var(--fs-support); font-weight: var(--fw-medium); }
 #viewProfile .wh-item button > svg { flex: none; color: var(--cp-muted); }
+/* 有备注的记录：日期行仍是 48 高（爪印和虚线对齐不变），备注在下面占一行，写不下用省略号 */
+#viewProfile .wh-item--note button { flex-wrap: wrap; height: auto; padding-bottom: var(--space-8); row-gap: 0; }
+#viewProfile .wh-item--note .wh-when { line-height: 48px; }
+#viewProfile .wh-item--note .note-view { flex: 0 0 100%; box-sizing: border-box; margin: -12px 0 0; padding-left: 27px; }
+#viewProfile .wh-item--note .note-view > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#viewProfile .wh-list:has(> .wh-item--note:last-child)::before { bottom: 38px; }
 #viewProfile .wh-empty { margin: var(--space-24) 0; color: var(--cp-muted); font-size: var(--fs-emph); }
 #viewProfile .wh-footnote {
   margin: auto 0 0; padding: var(--space-10) var(--space-12); border-radius: var(--radius-14); background: var(--cp-note); box-shadow: var(--cp-note-shadow);
@@ -3255,7 +3258,7 @@ body .app-header .backup-notice-dot { inset-block-start: 2px; inset-inline-end: 
 .hang-tag .page-hero-action::after { inset: -2px; }
 .hang-tag .page-header__actions { display: contents; }
 /* the daily action sits in the tag directly; its own grid keeps the cat and button 6px apart */
-#viewProfile .hang-tag .profile-menu-trigger { width: 40px; height: 40px; border-radius: var(--radius-20); color: var(--tag-sub); }
+#viewProfile .hang-tag .profile-menu-trigger { width: 40px; height: 40px; margin-inline-end: -10px; /* ⋮ 对准弹窗小尖角 */ border-radius: var(--radius-20); color: var(--text-muted); }
 #sampleBanner { position: relative; z-index: 2; }
 #viewProfile[data-has-cat="true"] > .page-header.hang-tag.hang-tag.hang-tag,
 #viewProfile[data-profile-mode="edit"] > .page-header.hang-tag.hang-tag.hang-tag { display: none; }
@@ -3770,7 +3773,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 
 #viewDaily .daily-detail-card .daily-record-card .daily-record-content,
 #viewDaily .daily-detail-card .daily-record-card .daily-record--nursing .daily-record-content {
-  display: grid; grid-template-columns: 38px minmax(0, 1fr) auto 24px; grid-template-rows: auto auto auto; column-gap: var(--space-8); row-gap: 0; align-items: center;
+  display: grid; grid-template-columns: 38px minmax(0, 1fr) auto 24px; grid-template-rows: auto auto auto auto; column-gap: var(--space-8); row-gap: 0; align-items: center;
 }
 #viewDaily .daily-detail-card .daily-record-card .daily-record-copy,
 #viewDaily .daily-detail-card .daily-record-card .daily-record-amount,
@@ -3795,6 +3798,8 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewDaily .daily-detail-card .daily-record-card .daily-record-meta .daily-record-tag { margin-left: 1px; }
 #viewDaily .daily-detail-card .daily-record-card .daily-record-copy .daily-reminder { grid-column: 2; grid-row: 2; justify-self: start; min-width: 0; font-size: var(--fs-support); line-height: 16px; }
 #viewDaily .daily-detail-card .daily-record-card .daily-record--medication .daily-reminder { grid-column: 2 / span 2; grid-row: 3; justify-self: stretch; }
+#viewDaily .daily-detail-card .daily-record-card .daily-record-copy .note-view { grid-column: 2 / span 2; grid-row: 4; margin-top: var(--space-2); line-height: 16px; }
+#viewDaily .daily-detail-card .daily-record-card .note-view > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 #viewDaily .daily-detail-card .daily-record-card .daily-record--medication .daily-record-amount > strong { color: var(--tone-fresh-text); }
 
 /* ===== v7: reminder bar — identical header open/closed, page-scale rows ===== */
@@ -4021,13 +4026,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop #feedForm #feedPalatabilityChoices .care-chip { padding: 0 var(--space-4); min-width: 0; }
 
 /* note + footer */
-#feedModalBackdrop #feedAddNursingNote, #feedModalBackdrop #feedNoteField {
-  border: 1.5px dashed var(--palette-e3d3ba); border-radius: var(--radius-16); background: transparent;
-}
-#feedModalBackdrop #feedAddNursingNote { display: flex; align-items: center; justify-content: center; gap: var(--space-6); width: 100%; min-height: 44px; color: var(--text-chip); font-size: var(--fs-body); font-weight: var(--fw-bold); }
-#feedModalBackdrop #feedAddNursingNote.hidden-view { display: none; }
-#feedModalBackdrop #feedNoteField { padding: var(--space-10) var(--space-12) var(--space-12); }
-#feedModalBackdrop #feedNoteField.hidden-view { display: none; }
 #feedModalBackdrop .feed-form-footer {
   display: flex; flex: none; gap: var(--space-10); margin: 0 -16px; padding: var(--space-12) var(--space-16) max(var(--space-14), env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--palette-f1e4d3); background: var(--palette-f7f1e8);
 }
@@ -4660,10 +4658,7 @@ html body #viewProfile .medical-detail-page .medical-followup .medical-complete-
 }
 html body #viewProfile .medical-detail-page .medical-followup .medical-complete-btn::after { content: ""; position: absolute; inset: -4px; }
 html body #viewProfile .medical-detail-page .medical-followup .medical-complete-btn:active { background: var(--ghost-pressed); }
-html body #viewProfile .medical-detail-page .medical-followup-notes {
-  margin: var(--space-12) 0 0; padding-top: var(--space-10); border-top: 1px dashed var(--ghost-border);
-  color: var(--text-body); font-size: var(--fs-body); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
-}
+html body #viewProfile .medical-detail-page .note-view { margin-top: var(--space-10); }
 html body #viewProfile .medical-detail-page .medical-detail-stack > .medical-followup-compact { padding: var(--space-10) var(--space-12) var(--space-10) var(--space-14); }
 html body #viewProfile .medical-detail-page .medical-followup-compact .medical-card-head { margin: 0; }
 html body #viewProfile .medical-detail-page .medical-followup-compact .medical-group-title { flex: none; }
@@ -4674,7 +4669,6 @@ html body #viewProfile .medical-detail-page .medical-followup-add {
 }
 html body #viewProfile .medical-detail-page .medical-followup-add::after { content: ""; position: absolute; inset: calc(var(--space-6) * -1); }
 html body #viewProfile .medical-detail-page .medical-followup-add:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-html body #viewProfile .medical-detail-page .medical-followup-compact .medical-followup-notes { margin-top: var(--space-10); }
 
 /* --- 大图查看器：左右切换按钮（滑动也可以切换）--- */
 .medical-photo-viewer.modal-backdrop { position: fixed; }

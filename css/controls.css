@@ -696,7 +696,7 @@ html body .subpage-header .subpage-tag .page-hero-copy .page-title { font-size: 
 .card-overflow-menu {
   display: flex; flex-direction: column; gap: var(--space-2); width: 176px; box-sizing: border-box; overflow: hidden;
   padding: var(--space-8); border: 1px solid var(--popover-border); border-radius: var(--popover-radius);
-  background: var(--popover-bg); box-shadow: var(--popover-shadow); /* 和猫咪档案 ⋯ 弹窗同一外框 */
+  background: var(--popover-bg); box-shadow: var(--popover-shadow); /* 和猫咪档案 ⋮ 弹窗同一外框 */
 }
 .card-overflow-menu.hidden-view { display: none; }
 .card-overflow-menu .card-overflow-item {
@@ -890,3 +890,44 @@ html body .delete-row.delete-row.delete-row:active { background: var(--ghost-pre
 }
 .redeemed-stock-link .ui-icon { flex: none; margin-inline-start: calc(var(--space-6) * -1); }
 .redeemed-stock-link:active { opacity: .6; }
+
+/* ---------- 34 · 备注（DESIGN-SYSTEM.md §10）：填写用 .note-field，显示用 .note-view，全 App 只有这两种 ---------- */
+.note-field { grid-column: 1 / -1; min-width: 0; }
+.note-field .note-field-head, .note-field .note-field-box, .note-field-add { display: none; }
+.note-field.is-empty .note-field-add {
+  display: flex; align-items: center; justify-content: flex-start; gap: var(--space-8); box-sizing: border-box; width: 100%; height: 44px; min-height: 44px; margin: 0; padding: 0 var(--space-14);
+  border: 1.5px dashed var(--note-dash); border-radius: var(--radius-16); background: transparent;
+  color: var(--text-muted); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-medium); cursor: pointer;
+}
+.note-field-add > span { color: var(--text-faint); font-size: var(--fs-heading); line-height: 1; }
+.note-field.is-editing .note-field-head {
+  display: flex; align-items: baseline; justify-content: space-between; margin: 0 var(--space-2) var(--space-6);
+  color: var(--text-title); font-size: var(--fs-body); font-weight: var(--fw-heavy);
+}
+.note-field-done { position: relative; min-height: 0; margin: 0; padding: 0; border: 0; background: transparent; color: var(--color-primary-text); font: inherit; cursor: pointer; }
+.note-field-done::after { content: ""; position: absolute; inset: -12px; }
+.note-field:not(.is-empty) .note-field-box { position: relative; display: block; }
+.note-field .note-field-box > .note-field-input.note-field-input {
+  display: block; box-sizing: border-box; width: 100%; height: auto; min-height: 42px; max-height: calc(1.5em * 5 + 20px); margin: 0; padding: var(--space-10) 34px var(--space-10) var(--space-14); overflow-y: auto; resize: none; scrollbar-width: none;
+  border: 1px solid var(--field-border); border-radius: var(--radius-16); outline: 0; background: var(--field-bg); box-shadow: none;
+  color: var(--text-title); font-family: inherit; font-size: var(--fs-emph); font-weight: var(--fw-regular); line-height: 1.5; white-space: pre-wrap; cursor: pointer;
+}
+.note-field-input::placeholder { color: var(--text-faint); }
+.note-field.is-editing .note-field-box > .note-field-input.note-field-input {
+  min-height: 88px; padding-right: var(--space-14); padding-bottom: 22px; border: 1.5px solid var(--color-primary); background: var(--page-card-bg); box-shadow: 0 0 0 3px var(--color-primary-soft); cursor: text;
+}
+.note-field-count { display: none; position: absolute; right: 12px; bottom: 6px; color: var(--text-faint); font-size: var(--fs-caption); }
+.note-field.is-editing .note-field-count { display: block; }
+.note-field-edit { display: none; position: absolute; top: 0; right: 0; place-items: center; width: 40px; height: 42px; min-height: 0; margin: 0; padding: 0; border: 0; background: transparent; color: var(--text-faint); cursor: pointer; }
+.note-field-edit .ui-icon { margin: 0; }
+.note-field.is-filled .note-field-edit { display: grid; }
+.note-field :is(.note-field-add, .note-field-edit, .note-field-done):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.note-view { display: flex; align-items: flex-start; gap: var(--space-6); min-width: 0; margin: 0; color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-regular); line-height: 18px; text-align: start; }
+.note-view > .ui-icon { flex: none; width: 14px; height: 14px; margin: 1px 0 0; color: var(--text-faint); }
+.note-view > span { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* 库存卡片：虚线框 + 「备注」标签，标签和文字同一行，第二行从最左边排 */
+.note-view--card {
+  display: block; margin-top: var(--space-8); padding: var(--space-6) var(--space-10); border: 1.5px dashed var(--note-dash); border-radius: var(--radius-14);
+  background: var(--popover-bg); color: var(--text-title); font-size: var(--fs-body); line-height: 20px;
+}
+.note-view-label { display: inline-block; margin-right: var(--space-8); padding: 0 var(--space-8); border-radius: var(--radius-pill); background: var(--color-primary-soft); color: var(--color-primary-text); font-size: var(--fs-caption); font-weight: var(--fw-bold); line-height: 20px; vertical-align: top; }

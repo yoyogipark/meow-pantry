@@ -546,6 +546,7 @@
       copy = name + (nursing ? '' : '<p class="daily-support daily-record-meta">' + Utils.uiIcon(metaIcon, 14) +
         '<span class="daily-record-meta-text">' + esc([metaLabel, brand].filter(Boolean).join(' · ')) + '</span></p>') + reminder;
     }
+    copy += Utils.noteView(log.note);
     var amountText = nursing ? (String(log.amount || '').trim() || '1次') : row.amount.primary;
     var amountParts = /^((?:约)?(?:\d[\d,]*(?:\.\d+)?(?:\/\d+)?|半))(\s*[a-zA-Z\u4e00-\u9fff].*)$/.exec(amountText);
     var amountLabel = amountParts ? esc(amountParts[1]) + '<span class="daily-record-unit">' + esc(amountParts[2]) + '</span>' : esc(amountText);

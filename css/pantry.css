@@ -46,24 +46,13 @@
   border-radius: var(--radius-24);
   box-shadow: var(--page-card-shadow);
 }
-:is(#viewPantry, #pantryDetailBackdrop) .detail-card-note {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-6);
-  margin-top: var(--space-8);
-  padding: var(--space-8) var(--space-10);
-  border: 1px dashed var(--border-warm);
-  border-radius: var(--radius-12);
-  background: var(--card-bg);
-  color: var(--secondary-text);
-  font-size: var(--fs-support);
-  line-height: 1.5;
-}
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-footer {
   margin-top: var(--space-12);
   padding-top: var(--space-10);
   border-top: 1px dashed var(--border-warm);
 }
+/* 备注自己有虚线框，下面不再叠一条虚线 */
+:is(#viewPantry, #pantryDetailBackdrop) .note-view--card + .detail-card-footer { margin-top: var(--space-10); padding-top: 0; border-top: 0; }
 
 /* Polaroid photo + washi tape (tape color rotates by card position) */
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card:not(.supply-detail-card) .detail-card-photo {

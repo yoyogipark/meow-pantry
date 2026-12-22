@@ -1400,6 +1400,7 @@
     UI.bindSheetSwipeClose(document.querySelector('.feed-form-sheet'), UI.requestCloseFeedModal);
     UI.bindScrollDivider(document.querySelector('#feedForm .feed-form-fields'), document.querySelector('.feed-form-header'));
     UI.bindFormKeyboard();
+    UI.bindNoteFields();
     UI.bindScrollFades();
     UI.bindHScrolls();
     UI.initPageRoutes();
@@ -1659,12 +1660,6 @@
       UI.syncFeedReminderInterval();
     });
     document.getElementById('feedNursingOther').addEventListener('input', function () { UI.syncNursingProjects(); });
-    document.getElementById('feedAddNursingNote').addEventListener('click', function () {
-      document.getElementById('feedForm').dataset.feedNoteOpen = 'true';
-      UI.syncFeedNote();
-      document.getElementById('feedNoteInput').focus();
-    });
-
     var outcome = document.getElementById('feedMedicationOutcome');
     document.getElementById('feedMedicationOutcomeChoices').addEventListener('click', function (ev) {
       var choice = ev.target.closest('[data-outcome]');
@@ -2639,21 +2634,6 @@
       if (more) more.open = true;
       (target.closest('.ios-date-wrap, .stock-form-combo, .stock-form-suffix') || target).scrollIntoView({ block: 'center', behavior: global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       if (typeof target.focus === 'function') target.focus({ preventScroll: true });
-    });
-    document.querySelectorAll('#itemForm [data-note-field]').forEach(function (field) {
-      var input = field.querySelector('textarea');
-      var edit = function () {
-        UI.syncNoteField(field, true);
-        input.focus();
-      };
-      field.querySelector('[data-note-add]').addEventListener('click', edit);
-      field.querySelector('[data-note-edit]').addEventListener('click', edit);
-      field.querySelector('[data-note-done]').addEventListener('click', function () { input.blur(); });
-      input.addEventListener('focus', function () { UI.syncNoteField(field, true); });
-      input.addEventListener('input', function () { UI.syncNoteField(field, true); });
-      input.addEventListener('blur', function () {
-        setTimeout(function () { if (document.activeElement !== input) UI.syncNoteField(field, false); }, 0);
-      });
     });
     document.getElementById('pickPhotoBtn').addEventListener('click', function () {
       document.getElementById('fieldPhotoInput').click();

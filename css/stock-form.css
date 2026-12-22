@@ -154,8 +154,7 @@
 
 /* Field labels: one row, hint on the right */
 #itemModalBackdrop #itemForm .stock-form-body label:not(.purchase-packaging-toggle),
-#itemModalBackdrop #itemForm .stock-form-pack-label:not(label),
-#itemModalBackdrop #itemForm .note-field-head {
+#itemModalBackdrop #itemForm .stock-form-pack-label:not(label) {
   display: flex;
   align-items: baseline;
   gap: 3px;
@@ -863,54 +862,6 @@
 }
 #itemModalBackdrop #itemForm #palatabilityFieldTitle svg { display: none; }
 
-/* ---------- 备注 (shared note field) ---------- */
-.note-field .note-field-head,
-.note-field .note-field-box { display: none; }
-.note-field.is-empty .note-field-add { display: flex; }
-.note-field:not(.is-empty) .note-field-box { position: relative; display: block; }
-.note-field.is-editing .note-field-head { display: flex; }
-.note-field-add {
-  display: none;
-  align-items: center;
-  gap: var(--space-8);
-  width: 100%;
-  height: 44px;
-  margin-top: 11px;
-  padding: 0 var(--space-14);
-  border: 1.5px dashed var(--dashed);
-  border-radius: var(--radius-16);
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--fs-body);
-  font-weight: var(--fw-medium);
-}
-.note-field-add > span { color: var(--note-plus); font-size: var(--fs-heading); line-height: 1; }
-.note-field-done { margin-left: auto; padding: 0; border: 0; background: transparent; color: var(--orange-text); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
-#itemModalBackdrop #itemForm .note-field textarea.ios-input {
-  display: block;
-  width: 100%;
-  height: auto;
-  min-height: 42px;
-  max-height: calc(1.5em * 5 + 20px);
-  padding: var(--space-10) var(--space-14);
-  overflow-y: auto;
-  resize: none;
-  line-height: 1.5;
-  white-space: pre-wrap;
-}
-#itemModalBackdrop #itemForm .note-field.is-filled { margin-top: 11px; }
-#itemModalBackdrop #itemForm .note-field.is-filled textarea.ios-input { padding-right: 34px; }
-#itemModalBackdrop #itemForm .note-field.is-editing textarea.ios-input {
-  min-height: 88px;
-  padding-bottom: 22px;
-  border: 1.5px solid var(--orange);
-  background: var(--card-bg);
-  box-shadow: 0 0 0 3px var(--orange-tint);
-}
-.note-field-count { display: none; position: absolute; right: 12px; bottom: 6px; color: var(--placeholder); font-size: var(--fs-caption); }
-.note-field.is-editing .note-field-count { display: block; }
-.note-field-edit { display: none; position: absolute; top: 10px; right: 10px; padding: 0; border: 0; background: transparent; color: var(--placeholder); }
-.note-field.is-filled .note-field-edit { display: block; }
 
 
 /* ---------- Footer ---------- */
@@ -980,9 +931,6 @@
 #itemModalBackdrop #itemForm .stock-form-missing-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
 #itemModalBackdrop [data-form-mode="edit"] #itemForm #stockFormDates :is(#stockProductionField, #stockExpiryField) .stock-date-star { display: none; }
 #itemModalBackdrop #itemForm #stockFormMore .stock-form-more-body { padding: 0; }
-#itemModalBackdrop #itemForm .note-field:not(.is-editing) .note-field-head { display: none; }
-#itemModalBackdrop #itemForm .note-field textarea.ios-input { font-family: inherit; scrollbar-width: none; }
-#itemModalBackdrop #itemForm .note-field.is-filled textarea.ios-input { cursor: pointer; }
 
 /* Preset chip rows span the full card width and wrap back to the left edge */
 #itemModalBackdrop #itemForm #itemPackageWeight > #stockWeightPresets { grid-column: 1 / -1; }
@@ -1069,3 +1017,5 @@ html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag .stock-e
 @media (prefers-reduced-motion: reduce) {
   #itemModalBackdrop #itemForm .stock-form-suffix.is-flash { animation: none; background: var(--accent-soft); }
 }
+/* 备注：和上面的字段隔开（式样见 css/controls.css 第 34 组） */
+#itemModalBackdrop #itemForm .note-field { margin-top: var(--space-12); }

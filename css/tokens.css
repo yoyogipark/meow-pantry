@@ -362,7 +362,8 @@ html:has(#viewSettings:not(.hidden-view)) {
   /* 共通输入框（米色底 + 浅描边）：录入商品弹窗内另有同值定义，开封日期选择等弹窗外控件用这里 */
   --field-bg: #FBF6EC;
   --field-border: #F1E4D3;
-  /* 弹出菜单外框（猫咪档案 ⋯、库存卡片 ⋮ 共用）：近白奶油底、浅描边、圆角 20、暖色阴影 */
+  --note-dash: #DCC9AA;
+  /* 弹出菜单外框（猫咪档案 ⋮、库存卡片 ⋮ 共用）：近白奶油底、浅描边、圆角 20、暖色阴影 */
   --popover-bg: #FFFDF8;
   --popover-border: #F1E4D3;
   --popover-radius: var(--radius-20);
@@ -383,6 +384,7 @@ html:has(#viewSettings:not(.hidden-view)) {
     --status-used-text: #D9C7B5;
     --field-bg: #241F1B;
     --field-border: #3A302A;
+    --note-dash: #5A4A3E;
     --popover-bg: var(--card-bg);
     --popover-border: var(--border-warm);
     --popover-shadow: 0 14px 30px rgba(0, 0, 0, .5);
@@ -621,7 +623,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --dashed: #DCC9AA;
   --dashed-soft: #E6D6C0;
   --dashed-cell: #E3D3C0;
-  --note-plus: var(--text-faint-v2);
   --row-line: #F3EADF;
   --qty-border: #F6CFAE;
   --qty-ink: var(--text-link);
@@ -955,7 +956,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-ffe9c7: #ffe9c7;
   --palette-e7dccb: #e7dccb;
   --palette-efe6d8: #efe6d8;
-  --palette-e3d3ba: #e3d3ba;
   --palette-f7f0e5: #f7f0e5;
   --palette-f5eee3: #f5eee3;
   --palette-a18b68: #a18b68;

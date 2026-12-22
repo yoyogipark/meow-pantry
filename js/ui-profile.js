@@ -297,7 +297,7 @@
       '<path d="M42 61h16m-16 4h11" stroke="#C99569" stroke-width="1.2" stroke-linecap="round"/><use href="#header-cat-paws"/></svg></span>' +
       '<div class="profile-home-actions">' +
       '<button type="button" class="profile-menu-trigger" data-action="profile-menu" aria-label="更多选项" aria-expanded="' +
-      themeMenuOpen + '">⋯</button>' +
+      themeMenuOpen + '">' + Utils.uiIcon('more-vertical', 20) + '</button>' +
       '</div></header>' + themeMenu() + '</div>';
   }
 
@@ -1824,8 +1824,8 @@
       editorDisclosureSummary('更多资料', lineIcon('paw', 18), moreSummary, '芯片号码 · 过敏与慢性病 · 备注') +
       '<div class="profile-editor-disclosure-content"><label class="profile-field profile-field--full"><span>芯片号码</span><input class="ios-input" name="chipNumber" maxlength="80" value="' +
       esc(source.chipNumber || '') + '"></label><label class="profile-field profile-field--full"><span>过敏与慢性病</span><textarea class="ios-input" name="allergies" rows="3" maxlength="500">' +
-      esc(source.allergies || '') + '</textarea></label><label class="profile-field profile-field--full"><span>备注</span><textarea class="ios-input" name="notes" rows="3" maxlength="1000">' +
-      esc(source.notes || '') + '</textarea></label></div></details></section>' +
+      esc(source.allergies || '') + '</textarea></label>' +
+      Utils.noteField({name: 'notes', value: source.notes, max: 1000, placeholder: '例如：性格、喜好、要留意的事'}) + '</div></details></section>' +
       '<section class="profile-editor-additional-card profile-editor-insurance-card compact-card fm-card" aria-label="保险资料">' +
       '<details class="profile-editor-disclosure profile-insurance-editor">' +
       editorDisclosureSummary('保险资料', icon('lock', 18), insuranceSummary, '保险公司 · 赔付比例 · 证券编号 · 保险期间') +
@@ -1911,7 +1911,7 @@
       '<label class="profile-field fm-field"><span>体重（kg） <b>*</b></span><span class="fm-unit"><input name="weightKg" type="number" inputmode="decimal" min="0.1" max="30" step="0.01" required value="' +
       esc(record.weightKg == null ? '' : record.weightKg) + '" placeholder="例如 4.25" aria-label="体重（kg）"><span aria-hidden="true">kg</span></span></label></div>' +
       lastLine +
-      '<label class="profile-field fm-field"><span>备注</span><textarea name="note" maxlength="500" placeholder="例如：饭后称的、刚洗完澡">' + esc(record.note || '') + '</textarea></label>' +
+      Utils.noteField({name: 'note', value: record.note, max: 500, placeholder: '例如：饭后称的、刚洗完澡'}) +
       '</section>' + (record.id ? Utils.deleteRow('data-action="weight-delete" data-id="' + esc(record.id) + '"', '删除这条记录', '删除后不能恢复') : '') +
       '<div class="fm-bar"><button type="submit" class="ios-btn ios-btn-primary">保存体重</button></div></form></div></section></div>';
   }
@@ -1945,12 +1945,13 @@
         '<i>' + (relative || '—') + '</i>') + '</section>';
     var list = rows.map(function (row, index) {
       var first = index === rows.length - 1 && rows.length > 1 ? ' · 首次' : '';
-      return '<li class="wh-item"><button type="button" data-action="weight-edit" data-id="' + esc(row.id) +
-        '" aria-label="' + esc(row.date + '，' + row.weightKg + ' 千克，编辑记录') + '">' + pawDot(pawColorsFor(index)) +
+      var note = Utils.noteView(row.note);
+      return '<li class="wh-item' + (note ? ' wh-item--note' : '') + '"><button type="button" data-action="weight-edit" data-id="' + esc(row.id) +
+        '" aria-label="' + esc(row.date + '，' + row.weightKg + ' 千克，' + (note ? '备注：' + row.note + '，' : '') + '编辑记录') + '">' + pawDot(pawColorsFor(index)) +
         '<span class="wh-when"><b>' + esc(row.date) + '</b><small>' + relativeTime(row.date) + first + '</small></span>' +
         '<span class="wh-leader" aria-hidden="true"></span>' +
         '<span class="wh-weight' + (index === 0 ? ' is-latest' : '') + '">' + esc(weightText(row.weightKg)) +
-        '<small>kg</small></span>' + icon('chevron-right', 14) + '</button></li>';
+        '<small>kg</small></span>' + icon('chevron-right', 14) + note + '</button></li>';
     }).join('');
     return '<div class="profile-subpage wh-page">' + subpageHeader('体重历史', 'profile-back', '返回档案',
       rows.length ? (cat.name || '猫咪') + ' · 从 ' + rows[rows.length - 1].date + ' 开始记录' : (cat.name || '猫咪') + ' · 还没有称重') +
@@ -2795,7 +2796,7 @@
         (row.reminderCompleted ? ' checked' : '') + '> 已完成复诊</label></div>' +
         '<p class="medical-reminder-note">应用内提醒仅在 App 内显示，不发送系统通知。</p></div>' +
         '<p class="medical-field-hint" data-followup-hint' + (hasFollowUp ? ' hidden' : '') + '>填了复诊日期后，可以设置提醒</p>' +
-        medicalField('notes', '备注', row.notes, {textarea: true, hint: '例如：恢复情况、医生建议'}), 'calendar',
+        Utils.noteField({name: 'notes', value: row.notes, placeholder: '例如：恢复情况、医生建议'}), 'calendar',
         'recoveryStatus,followUpDate,reminderDays,reminderCompleted,notes', '康复状态 · 复诊日期 · 提醒',
         ['recoveryStatus', 'followUpDate', 'reminderCompleted', 'notes']) +
       (row.id ? Utils.deleteRow('data-action="medical-delete"', '删除这条就医记录', '照片和单据会一起删除') : '') +
@@ -2835,7 +2836,7 @@
     var card = medicalDetailCard;
     var recovery = row.recoveryStatus && row.recoveryStatus !== '不适用' ? row.recoveryStatus : '';
     var recoveryPill = recovery ? pill(recovery, recoveryPillTone[recovery] || 'neutral') : '';
-    var notes = row.notes != null && String(row.notes).trim() ? '<p class="medical-followup-notes">' + esc(row.notes) + '</p>' : '';
+    var notes = Utils.noteView(row.notes);
     var followUp;
     if (!row.followUpDate) {
       followUp = '<section class="medical-detail-group medical-detail-card medical-followup-compact fm-card" data-medical-card="followup" aria-label="复诊与康复">' +
@@ -3399,6 +3400,7 @@
   function mountProfileFormShell(root) {
     if (profileFloatObserver) { profileFloatObserver.disconnect(); profileFloatObserver = null; }
     if (!MP.UI || typeof MP.UI.mountFormFloatBack !== 'function') return;
+    MP.UI.syncNoteFields(root);
     var weightSheet = root.querySelector('.weight-sheet');
     if (weightSheet) MP.UI.bindScrollDivider(weightSheet, weightSheet.querySelector('.profile-editor-title-row'));
     if (PAGE_MODES.indexOf(mode) < 0) { MP.UI.leavePage(); return; }

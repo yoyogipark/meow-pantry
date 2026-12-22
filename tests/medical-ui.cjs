@@ -31,6 +31,8 @@ const context = {
       uiIcon: () => '',
       iconTile: () => '',
       deleteRow: realUtils.deleteRow,
+      noteField: realUtils.noteField,
+      noteView: realUtils.noteView,
       parseAmount: realUtils.parseAmount,
       formatCurrency: realUtils.formatCurrency,
       currencySymbol: realUtils.currencySymbol,

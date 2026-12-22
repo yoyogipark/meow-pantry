@@ -29,6 +29,7 @@
     modalReturnFocus.set(modal, document.activeElement);
     modal.classList.remove('hidden-view');
     document.body.classList.add('modal-open');
+    modal.querySelectorAll('[data-note-field]').forEach(function (field) { UI.syncNoteField(field, false); });
     var preferred = preferredFocusId ? document.getElementById(preferredFocusId) : null;
     var focusable = getFocusableElements(modal);
     var target = preferred && !preferred.disabled ? preferred : focusable[0];
@@ -204,6 +205,54 @@
   };
 
   /* 键盘：文本框聚焦时（触屏设备）隐藏页面底栏，收起后恢复；弹出后把当前输入框滚到可见位置 */
+  /* 备注（共通式样，DESIGN-SYSTEM.md §10）：空 → 虚线添加行；编辑中 → 橙边框 + 字数；已填 → 米色框 + 铅笔 */
+  UI.syncNoteField = function (field, editing) {
+    var input = field.querySelector('textarea');
+    var value = input.value;
+    var max = Number(input.dataset.noteMax) || (input.maxLength > 0 ? input.maxLength : 0);
+    field.classList.toggle('is-editing', Boolean(editing));
+    field.classList.toggle('is-empty', !editing && !value.trim());
+    field.classList.toggle('is-filled', !editing && Boolean(value.trim()));
+    field.querySelector('[data-note-count]').textContent = max ? value.length + '/' + max : value.length + ' 字';
+    input.style.height = 'auto';
+    if (input.scrollHeight) input.style.height = input.scrollHeight + 'px';
+  };
+
+  // Re-measure every note that is not being edited, e.g. after a form is rendered or becomes visible.
+  UI.syncNoteFields = function (root) {
+    root.querySelectorAll('[data-note-field]:not(.is-editing)').forEach(function (field) { UI.syncNoteField(field, false); });
+  };
+
+  // Delegated, so forms rendered later need no wiring of their own.
+  UI.bindNoteFields = function () {
+    function fieldOf(target) {
+      return target.matches && target.matches('[data-note-field] textarea') ? target.closest('[data-note-field]') : null;
+    }
+    document.addEventListener('click', function (ev) {
+      var button = ev.target.closest && ev.target.closest('[data-note-add], [data-note-edit], [data-note-done]');
+      if (!button) return;
+      var field = button.closest('[data-note-field]');
+      var input = field.querySelector('textarea');
+      if (button.hasAttribute('data-note-done')) { input.blur(); UI.syncNoteField(field, false); return; }
+      UI.syncNoteField(field, true);
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    });
+    ['focusin', 'input'].forEach(function (type) {
+      document.addEventListener(type, function (ev) {
+        var field = fieldOf(ev.target);
+        if (field) UI.syncNoteField(field, true);
+      });
+    });
+    document.addEventListener('focusout', function (ev) {
+      var field = fieldOf(ev.target);
+      if (field) setTimeout(function () { if (document.activeElement !== ev.target) UI.syncNoteField(field, false); }, 0);
+    });
+    document.addEventListener('toggle', function (ev) {
+      if (ev.target.open && ev.target.querySelectorAll) UI.syncNoteFields(ev.target);
+    }, true);
+  };
+
   UI.bindFormKeyboard = function () {
     var coarse = Boolean(global.matchMedia && global.matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in global;
     var timer = 0;
