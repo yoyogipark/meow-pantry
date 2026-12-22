@@ -5106,10 +5106,10 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   border-color: transparent;
   color: var(--palette-6b5e54);
 }
-.detail-card-open-stock--fresh { background: var(--palette-eef5ec); }
+.detail-card-open-stock--fresh { background: var(--palette-edf2e6); }
 .detail-card-open-stock--warning { background: var(--open-warning-surface); }
 .detail-card-open-stock--urgent,
-.detail-card-open-stock--expired { background: var(--palette-fcede9); }
+.detail-card-open-stock--expired { background: var(--palette-fbeae8); }
 .detail-card-open-stock .detail-card-open-flavor-stock strong { color: var(--palette-6b5e54); }
 .detail-card-open-progress--fresh {
   --open-text: #3F7048;

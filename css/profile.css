@@ -160,14 +160,14 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   text-overflow: ellipsis;
 }
 #medicalForm .medical-field select { text-overflow: ellipsis; }
-#medicalForm .medical-field input::placeholder, #medicalForm .medical-field textarea::placeholder { color: var(--palette-766c62); opacity: 1; }
+#medicalForm .medical-field input::placeholder, #medicalForm .medical-field textarea::placeholder { color: var(--palette-776e66); opacity: 1; }
 #medicalForm .profile-date-icon { width: 15px; height: 15px; right: 10px; }
 .medical-optional[hidden], .medical-capsule[hidden] { display: none; }
 .medical-capsules { display: flex; flex-wrap: wrap; gap: var(--space-6); }
 .medical-capsules:empty { display: none; }
 .medical-capsule {
   min-height: 34px; padding: 0 var(--space-10); border: 0; border-radius: var(--radius-18);
-  background: var(--palette-f6e7dc); color: var(--palette-8f4421); font: inherit; font-size: var(--fs-support); cursor: pointer;
+  background: var(--palette-fcebdf); color: var(--palette-8f4421); font: inherit; font-size: var(--fs-support); cursor: pointer;
 }
 #medicalExpenses:empty { display: none; }
 #medicalForm .medical-expense { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6) var(--space-8); }
@@ -519,7 +519,7 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   position: relative; display: grid; width: 100%; aspect-ratio: 1 / 1;
   place-items: center; overflow: hidden; background: var(--palette-e9d9c2);
 }
-.polaroid--back .polaroid__picture { background: var(--palette-efe3d0); }
+.polaroid--back .polaroid__picture { background: var(--palette-f1e4d3); }
 .polaroid--front p {
   margin: 11px 0 0; color: var(--palette-9d8061); font-family: Georgia, "Songti SC", serif;
   font-size: var(--fs-body); text-align: center;
@@ -757,7 +757,7 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 }
 @media (prefers-color-scheme: dark) {
   .medical-page .subpage-header h3 { color: var(--text-main); }
-  .profile-home--fridge .profile-home-actions > button { color: var(--palette-c8ab84); }
+  .profile-home--fridge .profile-home-actions > button { color: var(--palette-c1a77f); }
   .profile-editor-disclosure { border-color: var(--border-warm); background: var(--card-bg); }
   .profile-editor-title-row h3, .profile-editor-title-row .profile-back,
   .profile-editor-section h4, .profile-editor-summary-title { color: var(--text-main); }
@@ -770,10 +770,10 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   .profile-empty-copy p { color: var(--palette-bcaf9d); }
   .profile-empty-stage .polaroid { background: var(--palette-f5eee3); }
   .profile-fridge-polaroid > strong, .profile-fridge-polaroid > strong span,
-  .profile-fridge-polaroid > strong .profile-fridge-gender { color: var(--palette-e9d5b8); }
-  .profile-fridge-polaroid > small { color: var(--palette-c1b29d); }
+  .profile-fridge-polaroid > strong .profile-fridge-gender { color: var(--palette-e7d4bb); }
+  .profile-fridge-polaroid > small { color: var(--palette-bcaf9d); }
   .profile-sticky--age { color: var(--palette-f0d8d0); }
-  .growth-passport-flip-back { background: linear-gradient(135deg, var(--palette-443b30), var(--palette-3b342b) 70%, var(--palette-322d26)); }
+  .growth-passport-flip-back { background: var(--palette-3b342b); }
   .profile-passport-stamp { outline-color: color-mix(in srgb, var(--palette-be8069) 78%, transparent); }
   .passport-event-stamp--birth { --passport-stamp-ink: #D99C8A; }
   .passport-event-stamp--vaccination { --passport-stamp-ink: #9FC3C4; }
@@ -788,7 +788,7 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   .passport-event-stamp--birthday-age-5 { --passport-stamp-ink: #A7B68A; }
   .passport-event-stamp--birthday-age-6 { --passport-stamp-ink: #D2B47B; }
   .growth-passport-section-label { color: var(--palette-c1a77f); }
-  .profile-passport-paper .passport-empty, .passport-date-rule, .passport-stamp-caption { color: var(--palette-c1ae93); }
+  .profile-passport-paper .passport-empty, .passport-date-rule, .passport-stamp-caption { color: var(--palette-bcaf9d); }
   .growth-passport-pagination { border-color: var(--palette-75634d); color: var(--palette-d0b88f); }
   .growth-passport-pagination button { color: var(--palette-d0b88f); }
   .profile-danger-zone {
@@ -2280,7 +2280,7 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 }
 .cp-card--fridge::before { left: 34px; }
 .cp-card--fridge::after { right: 34px; }
-.cp-card--fridge.cp-weight { background: var(--palette-ffe7d6); color: var(--palette-7a3b1d); }
+.cp-card--fridge.cp-weight { background: var(--palette-ffe3d0); color: var(--palette-7a3b1d); }
 .cp-card--fridge.cp-medical { background: var(--palette-ddf0e2); color: var(--palette-1f5a33); }
 .cp-card--fridge .cp-btn { background: var(--palette-ffffff); }
 .cp-card--fridge.cp-weight .cp-btn { color: var(--palette-a0451f); }
@@ -2761,7 +2761,7 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 #viewProfile[data-profile-theme="fridge"] .profile-fridge-polaroid .fh-tape--yellow { top: -12px; left: 38px; width: 58px; height: 20px; transform: rotate(-2deg); }
 #viewProfile[data-profile-theme="fridge"] .profile-fridge-polaroid .fh-tape--small { top: -10px; right: 18px; left: auto; width: 40px; height: 16px; transform: rotate(14deg); }
 #viewProfile[data-profile-theme="fridge"] .profile-fridge-photo {
-  width: 100%; border-radius: var(--radius-6); background: var(--palette-f3e6d6);
+  width: 100%; border-radius: var(--radius-6); background: var(--palette-f1e4d3);
 }
 #viewProfile[data-profile-theme="fridge"] .profile-fridge-polaroid > strong {
   display: flex; align-items: center; justify-content: center; gap: var(--space-6); min-height: 0; padding-top: var(--space-10);
@@ -2999,8 +2999,8 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   }
   #viewProfile[data-profile-theme="passport"] .profile-passport-pattern { opacity: .28; }
   #viewProfile[data-profile-theme="passport"] .profile-passport-band::after { border-top-color: var(--palette-5a4a3a); }
-  #viewProfile[data-profile-theme="passport"] .profile-passport-brand strong { color: var(--palette-f0b08f); }
-  #viewProfile[data-profile-theme="passport"] .profile-passport-band > span { background: var(--palette-4a3022); color: var(--palette-f0b08f); }
+  #viewProfile[data-profile-theme="passport"] .profile-passport-brand strong { color: var(--palette-f5b48e); }
+  #viewProfile[data-profile-theme="passport"] .profile-passport-band > span { background: var(--palette-4a3022); color: var(--palette-f5b48e); }
   #viewProfile[data-profile-theme="passport"] .profile-passport-stamp-ink { stroke: var(--palette-8fb4dc); }
   #viewProfile[data-profile-theme="passport"] .profile-passport-mrz { color: var(--palette-b9a592); }
   #viewProfile[data-profile-theme="passport"] .profile-passport-photo[class] { border-color: var(--palette-4a423a); background: var(--palette-4a423a); }
@@ -3018,7 +3018,7 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 }
 #viewProfile .profile-theme-menu button.ptm-edit {
   position: relative; display: flex; width: 100%; height: 58px; align-items: center; gap: var(--space-10); padding: 0 var(--space-12); border: 0;
-  border-radius: var(--radius-16); background: var(--palette-fff1e4); box-shadow: inset 0 0 0 1.5px var(--palette-f6ddc4); color: var(--palette-8a7360); text-align: left;
+  border-radius: var(--radius-16); background: var(--palette-fff1e4); box-shadow: inset 0 0 0 1.5px var(--palette-f6ddc4); color: var(--palette-8a7261); text-align: left;
 }
 #viewProfile .ptm-edit-icon {
   display: flex; width: 36px; height: 36px; flex: none; align-items: center; justify-content: center; border-radius: var(--radius-18);
@@ -3028,13 +3028,13 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 #viewProfile .ptm-edit-text strong { color: var(--palette-5a3319); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
 #viewProfile .ptm-edit-text small { color: var(--palette-8a6e58); font-size: var(--fs-caption); }
 #viewProfile .ptm-sep { height: 1px; margin: var(--space-10) var(--space-4) var(--space-8); background: var(--palette-f1e4d3); }
-#viewProfile .ptm-label { margin: 0 var(--space-6) var(--space-8); color: var(--palette-8a7360); font-size: var(--fs-caption); font-weight: var(--fw-bold); letter-spacing: 1px; }
+#viewProfile .ptm-label { margin: 0 var(--space-6) var(--space-8); color: var(--palette-8a7261); font-size: var(--fs-caption); font-weight: var(--fw-bold); letter-spacing: 1px; }
 #viewProfile .profile-theme-menu .profile-theme-options { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-8); margin: 0; padding: 0; border: 0; }
 #viewProfile .profile-theme-menu button.ptm-card {
   display: grid; width: 100%; min-height: 44px; gap: var(--space-6); justify-items: center; padding: 0; border: 0; background: transparent; color: var(--palette-7d5f4c);
 }
 #viewProfile .ptm-thumb {
-  position: relative; display: block; width: 100%; box-sizing: border-box; padding: 3px; border: 1.5px solid var(--palette-efe2d0); border-radius: var(--radius-12); background: var(--palette-ffffff);
+  position: relative; display: block; width: 100%; box-sizing: border-box; padding: 3px; border: 1.5px solid var(--palette-f1e4d3); border-radius: var(--radius-12); background: var(--palette-ffffff);
 }
 #viewProfile .ptm-thumb svg { display: block; width: 100%; height: 58px; border-radius: var(--radius-8); }
 #viewProfile .ptm-name { font-size: var(--fs-body); font-weight: var(--fw-semibold); }
@@ -3450,7 +3450,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewProfile .profile-editor-form > .fm-card > h4 .profile-line-icon, #viewProfile .profile-editor-form .fm-gic svg { color: var(--palette-b34a15); }
 /* photo area */
 #viewProfile .profile-editor-form > .profile-editor-photo-card {
-  display: grid; height: 216px; padding: 0; place-items: center; border: 1px solid var(--palette-eadbc6); border-radius: var(--radius-24); background: var(--palette-f1e7d8); box-shadow: none;
+  display: grid; height: 216px; padding: 0; place-items: center; border: 1px solid var(--palette-ead9c3); border-radius: var(--radius-24); background: var(--palette-f1e4d3); box-shadow: none;
 }
 #viewProfile .profile-editor-photo-card .profile-photo-editor { display: grid; width: 100%; margin: 0; padding: 0; place-items: center; }
 #viewProfile .profile-editor-photo-card .profile-photo-artwork { width: 150px; }
@@ -3495,14 +3495,14 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewProfile .profile-editor-additional-card details[open] .profile-editor-summary-arrow { transform: rotate(-90deg); }
 #viewProfile .profile-editor-additional-card details[open] > .profile-editor-disclosure-content { margin-top: var(--space-14); }
 /* segmented switches */
-#viewProfile .profile-editor-form .compact-segment { height: 46px; padding: var(--space-4); border-radius: var(--radius-16); background: var(--palette-f3e7d8); }
+#viewProfile .profile-editor-form .compact-segment { height: 46px; padding: var(--space-4); border-radius: var(--radius-16); background: var(--palette-f1e4d3); }
 #viewProfile .profile-editor-form .compact-segment button { height: 38px; flex: 1 1 0; border: 1.5px solid transparent; border-radius: var(--radius-12); color: var(--palette-8a7261); font-size: var(--fs-emph); font-weight: var(--fw-semibold); }
 #viewProfile .profile-editor-form .profile-form-hint { margin: 0; color: var(--palette-8a7261); font-size: var(--fs-body); text-align: center; }
 #viewProfile .profile-editor-form .profile-danger-zone { margin: 0; text-align: center; }
 /* action bar */
 #viewProfile .profile-form-actions.fm-bar .ios-btn-ghost { color: var(--palette-6b3e21); border-color: var(--palette-ead9c3); font-size: var(--fs-emph); }
 #viewProfile .profile-form-actions.fm-bar .ios-btn-primary { background: var(--color-primary); box-shadow: 0 4px 10px color-mix(in srgb, var(--palette-c86428) 30%, transparent); font-weight: var(--fw-heavy); }
-#viewProfile .profile-form-actions.fm-bar .ios-btn-primary:disabled { background: var(--palette-f3e7d8); color: var(--palette-b7a290); box-shadow: none; opacity: 1; }
+#viewProfile .profile-form-actions.fm-bar .ios-btn-primary:disabled { background: var(--palette-f1e4d3); color: var(--palette-b7a290); box-shadow: none; opacity: 1; }
 /* sheet */
 #viewProfile .profile-edit-backdrop { background: color-mix(in srgb, var(--palette-463228) 42%, transparent); }
 #viewProfile .profile-edit-sheet { border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--palette-f7f1e8); }
@@ -3548,7 +3548,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewProfile .insurance-photo-add > span:first-child { font-size: var(--fs-page); line-height: 1; }
 #viewProfile .insurance-photo-tile { position: relative; width: 96px; height: 96px; }
 #viewProfile .insurance-photo-tile img, #viewProfile .insurance-photo-loading {
-  display: block; width: 100%; height: 100%; box-sizing: border-box; border: 3px solid var(--palette-ffffff); border-radius: var(--radius-18); object-fit: cover; background: var(--palette-f3e7d8);
+  display: block; width: 100%; height: 100%; box-sizing: border-box; border: 3px solid var(--palette-ffffff); border-radius: var(--radius-18); object-fit: cover; background: var(--palette-f1e4d3);
   box-shadow: 0 3px 8px color-mix(in srgb, var(--palette-785028) 15%, transparent);
 }
 #viewProfile .insurance-photo-remove {
@@ -3617,7 +3617,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #dailyTotals .daily-total-cell.is-over .daily-total-values strong { color: var(--tone-soon-text); }
 #dailyTotals .daily-total-cell.is-zero .daily-total-values strong { color: var(--text-faint); }
 #dailyTotals .daily-total-unit, #dailyTotals .daily-target { color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-semibold); }
-#dailyTotals .daily-total-track { height: 7px; border-radius: var(--radius-4); background: var(--palette-ede3d3); }
+#dailyTotals .daily-total-track { height: 7px; border-radius: var(--radius-4); background: var(--palette-f1e4d3); }
 #dailyTotals .daily-total-track span { border-radius: var(--radius-4); background: var(--palette-5e9e6a); }
 #dailyTotals .daily-total-track .is-over { width: 100% !important; background: var(--palette-b8862b); }
 
@@ -3759,7 +3759,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewDaily .daily-calendar-card .daily-week-days button { grid-template-rows: 13px 18px 5px; gap: 1px; color: var(--text-muted); }
 #viewDaily .daily-calendar-card .daily-week-days button > span { color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-medium); line-height: 1.2; opacity: 1; }
 #viewDaily .daily-calendar-card .daily-week-days button strong { color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); line-height: 1.1; opacity: 1; }
-#viewDaily .daily-calendar-card .daily-date-unselected { fill: var(--palette-ffffff); stroke: var(--palette-efe2d0); }
+#viewDaily .daily-calendar-card .daily-date-unselected { fill: var(--palette-ffffff); stroke: var(--palette-f1e4d3); }
 #viewDaily .daily-calendar-card .daily-week-days button .has-record { background: var(--color-primary); }
 #viewDaily .daily-calendar-card .daily-week-days [aria-current="date"] > span { color: var(--palette-ffffff); font-size: var(--fs-caption); font-weight: var(--fw-bold); }
 #viewDaily .daily-calendar-card .daily-week-days [aria-current="date"] strong { color: var(--palette-ffffff); font-size: var(--fs-heading); font-weight: var(--fw-heavy); }
@@ -3767,7 +3767,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 
 #dailyTotals .daily-heading { align-items: center; justify-content: flex-start; gap: var(--space-8); }
 #dailyTotals .daily-total-datetag {
-  flex: none; padding: var(--space-2) var(--space-8); border-radius: var(--radius-10); background: var(--palette-f3e8d6); color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-bold); line-height: 16px; white-space: nowrap;
+  flex: none; padding: var(--space-2) var(--space-8); border-radius: var(--radius-10); background: var(--palette-f1e4d3); color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-bold); line-height: 16px; white-space: nowrap;
 }
 #dailyTotals .daily-heading > .daily-total-meta { margin-left: auto; white-space: nowrap; }
 #dailyTotals .daily-total-status { display: flex; align-items: center; gap: 5px; min-height: 20px; margin-top: 7px; }
@@ -3842,7 +3842,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #dailyMedReminders .med-reminder-list .med-reminder-name strong { color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
 #dailyMedReminders .med-reminder-list .med-reminder-name .nursing-project-icon { display: none; }
 #dailyMedReminders .med-reminder-list .med-reminder-status {
-  flex: none; padding: 1px 7px; border-radius: var(--radius-10); background: var(--palette-f3e8d6); color: var(--text-muted); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 14px; white-space: nowrap;
+  flex: none; padding: 1px 7px; border-radius: var(--radius-10); background: var(--palette-f1e4d3); color: var(--text-muted); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 14px; white-space: nowrap;
 }
 #dailyMedReminders [data-reminder-state="overdue"] .med-reminder-status { background: var(--palette-f8dce3); color: var(--palette-a8444e); }
 #dailyMedReminders [data-reminder-state="today"] .med-reminder-status { background: var(--palette-f5e7a8); color: var(--palette-8a6a12); }
@@ -3859,7 +3859,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 
 /* treat (no target) sits below the three columns */
 #dailyTotals .daily-total-treat {
-  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-8); margin-top: var(--space-12); padding-top: var(--space-10); border-top: 1.5px dashed var(--palette-eadcc6);
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-8); margin-top: var(--space-12); padding-top: var(--space-10); border-top: 1.5px dashed var(--palette-ead9c3);
 }
 #dailyTotals .daily-total-treat-main { display: inline-flex; align-items: baseline; gap: var(--space-6); color: var(--text-muted); font-size: var(--fs-body); }
 #dailyTotals .daily-total-treat-main strong { color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); }
@@ -3892,7 +3892,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
   display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 46px; height: 50px; border-radius: var(--radius-14); background: var(--palette-fff7ea); color: var(--text-muted); font-size: var(--fs-caption); line-height: 1.1;
 }
 #dailyHistory .daily-history-date strong { color: var(--text-title); font-size: var(--fs-heading); font-weight: var(--fw-heavy); line-height: 1.1; }
-#dailyHistory .daily-history-day.is-today .daily-history-date { background: var(--palette-fce3cc); }
+#dailyHistory .daily-history-day.is-today .daily-history-date { background: var(--palette-fbe3cc); }
 #dailyHistory .daily-history-day.is-today .daily-history-date strong { color: var(--text-link); }
 #dailyHistory .daily-history-day--medication .daily-history-date { background: var(--palette-eef4da); }
 #dailyHistory .daily-history-day--medication .daily-history-date strong { color: var(--tone-fresh-text); }
@@ -3910,7 +3910,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #dailyHistory .daily-history-status[data-status="ok"] { background: var(--palette-e1f0dd); color: var(--tone-fresh-text); }
 #dailyHistory .daily-history-status[data-status="low"] { background: var(--palette-f6e6d2); color: var(--tone-soon-text); }
 #dailyHistory .daily-history-status[data-status="over"] { background: var(--palette-f7e9c8); color: var(--tone-soon-text); }
-#dailyHistory .daily-history-today { background: var(--palette-fce3cc); color: var(--text-link); }
+#dailyHistory .daily-history-today { background: var(--palette-fbe3cc); color: var(--text-link); }
 
 #dailyHistory .daily-history-cats { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 #dailyHistory .daily-history-cat { display: flex; align-items: center; min-width: 0; font-size: var(--fs-support); line-height: 16px; }
@@ -4328,7 +4328,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewSettings .settings-warn-impact.is-empty .settings-warn-impact-link { display: none; }
 
 /* danger card */
-#viewSettings .settings-danger-icon { background: var(--palette-fdece9); color: var(--danger); }
+#viewSettings .settings-danger-icon { background: var(--palette-fbeae8); color: var(--danger); }
 #viewSettings .settings-danger-copy strong { color: var(--danger); font-size: var(--fs-emph); }
 
 @media (prefers-color-scheme: dark) {
