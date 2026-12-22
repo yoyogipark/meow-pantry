@@ -595,7 +595,7 @@
       if (      target.matches('a[download]') ||
       target.matches('#retryFullSaveBtn, #exportPreservedMemoryBtn, #rereadStorageBtn, #inspectStorageSourcesBtn, #retryStorageReadBtn, #confirmCancelBtn, #closeItemModalBtn, #closeFeedModalBtn, #closeFlavorOpenModalBtn, #navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnProfile, #navBtnSettings, ' +
             '[data-action="preview-img"], [data-action="item-history"], [data-action="archive-history"], ' +
-            '[data-action="card-menu"], [data-compact-detail], [data-compact-tip], [data-shelf-progress], [data-open-progress], ' +
+            '[data-action="card-menu"], [data-compact-detail], [data-redeemed-detail], [data-compact-tip], [data-shelf-progress], [data-open-progress], ' +
             '#closeLightboxBtn, #lightboxDots [data-photo-index], #closePantryDetailBtn, #closeHistoryModalBtn, #dailyHistoryBack, ' +
             '#categoryBar [data-cat], #prevPageBtn, #nextPageBtn, #statsSubTabSwitch [data-stats-subtab], ' +
             '#palGroupSwitch [data-pal-group], #palTierTabBar [data-tier-tab], ' +
@@ -1107,7 +1107,14 @@
 
     function handlePantryAction(ev) {
       var redeemedRow = ev.target.closest('[data-redeemed-detail]');
-      if (redeemedRow) { openRedeemedDetail(redeemedRow.dataset.redeemedDetail); return; }
+      if (redeemedRow) {
+        if (suppressCompactClick) { suppressCompactClick = false; return; }
+        var tappedOpenRow = openCompactRow && openCompactRow.contains(redeemedRow);
+        if (openCompactRow) setCompactRowOpen(openCompactRow, false);
+        if (tappedOpenRow) return;
+        openRedeemedDetail(redeemedRow.dataset.redeemedDetail);
+        return;
+      }
       var compactDetail = ev.target.closest('[data-compact-detail]');
       if (compactDetail) {
         if (suppressCompactClick) { suppressCompactClick = false; return; }

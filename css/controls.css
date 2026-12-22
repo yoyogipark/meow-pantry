@@ -333,7 +333,7 @@ html body #feedForm.feed-care-mode #feedPortionChips .scroll-sentinel { display:
 .cat-stock-icon.cat-stock-icon.cat-face--sad { color: var(--cat-face-sad-ink); opacity: 1; }
 .cat-stock-icon.cat-face--sad .cat-face-tear { fill: var(--cat-face-tear); }
 /* the sad face already says "none left": no extra fade on a zero in-stock column */
-:is(.cat-stock-column, .archive-live-stock) .cat-stock-icon.cat-face--sad { opacity: 1; }
+.cat-stock-column .cat-stock-icon.cat-face--sad { opacity: 1; }
 
 /* ---------- count figure: bold number + small muted unit (「105次」). Used by 近 30 天喂食 rows and 健康与护理 rows ---------- */
 .count-figure { flex: none; color: var(--text-title); white-space: nowrap; font-variant-numeric: tabular-nums; }
