@@ -5654,6 +5654,22 @@ async function run() {
   state.catFilter = 'all';
   state.pantryDisplayMode = 'card';
   renderEveryTab();
+  {
+    const wrapsName = id => {
+      const title = w.document.querySelector(`#pantryList .detail-card-photo[data-id="${id}"]`).closest('.detail-card').querySelector('.detail-card-product-title');
+      return [title.classList.contains('detail-card-product-title--full'), !!title.parentElement.querySelector('.detail-card-price')];
+    };
+    const shown = w.document.querySelector('#pantryList .detail-card:not(.supply-detail-card) .detail-card-photo').dataset.id;
+    const priced = state.items.find(item => item.id === shown);
+    const savedPrice = [priced.price, priced.purchasePackaging];
+    priced.purchasePackaging = null;
+    priced.price = 25; ui.renderPantryList();
+    assert.deepEqual(wrapsName(shown), [false, true], 'A priced card keeps the one-line product name');
+    priced.price = null; ui.renderPantryList();
+    assert.deepEqual(wrapsName(shown), [true, false], 'A card without a price shows the full product name');
+    [priced.price, priced.purchasePackaging] = savedPrice;
+    ui.renderPantryList();
+  }
   const supplyCard = w.document.querySelector('[data-id="cat-litter"][data-action="consume-one"]').closest('.detail-card');
   assert.match(supplyCard.textContent, /喵洁豆腐猫砂/);
   assert.equal(supplyCard.querySelector('.btn-feed').dataset.action, 'consume-one');

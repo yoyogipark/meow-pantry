@@ -1268,7 +1268,7 @@
                   palHtml +
                 '</div>' +
               '</div>' +
-              '<h3 class="detail-card-product-title" title="' + Utils.escapeHtml([it.name, displaySpec].filter(Boolean).join(' ')) + '">' +
+              '<h3 class="detail-card-product-title' + (priceLine ? '' : ' detail-card-product-title--full') + '" title="' + Utils.escapeHtml([it.name, displaySpec].filter(Boolean).join(' ')) + '">' +
                 '<span class="detail-card-product-name">' + Utils.escapeHtml(it.name) + '</span>' +
                 (displaySpec ? '<span class="product-title-spec">' + Utils.escapeHtml(displaySpec) + '</span>' : '') + '</h3>' +
               (priceLine ? '<div class="detail-card-line detail-card-price">' + priceLine + '</div>' : '') +
