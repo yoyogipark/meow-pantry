@@ -94,9 +94,11 @@
 ├── tests/                      # 自动化测试
 ├── AGENTS.md                   # 协作规则与局域网预览流程
 ├── TYPOGRAPHY.md               # 字体规范
-├── DESIGN-SYSTEM.md            # 控件与页面规范
+├── DESIGN-SYSTEM.md            # 各页通用的控件与页面规范
+├── docs/design/                # 单个页面的设计细节
 ├── PROTOCOL2-AUTHORITY.md      # 数据存储协议说明
-├── BACKUP-RESTORE-INVESTIGATION.md # 备份与恢复的调查结论和风险
+├── BACKUP-RESTORE.md           # 备份与恢复：数据位置、格式、风险
+├── docs/backup-investigation-2026-12.md # 当时的调查与验证记录
 ├── OPTIMIZATION.md             # 优化清单与进度
 ├── docs/history.md             # 设计规范的历史统计和迁移记录
 └── .nojekyll                   # 禁用 GitHub Pages 的 Jekyll 构建
@@ -132,7 +134,7 @@ npm test
 npm run check:typography
 ```
 
-改界面前先读 [TYPOGRAPHY.md](TYPOGRAPHY.md) 和 [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md)。
+改界面前先读 [TYPOGRAPHY.md](TYPOGRAPHY.md)、[DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) 和所改页面的 [docs/design/](docs/design/)。
 
 ## 🔢 版本升级
 

@@ -1,6 +1,6 @@
-# 备份与恢复调查总结
+# 备份与恢复
 
-> 调查写于 2026-12 上旬，2026-12-23 按 v785 的代码和线上版本更新了结论。「实际隔离验证」一节是当时的测试记录，保留原样。
+> 按 2026-12-23 的代码和线上版本（v785）整理。当时的调查和验证记录见 [docs/backup-investigation-2026-12.md](docs/backup-investigation-2026-12.md)。
 
 ## 结论摘要
 
@@ -40,7 +40,7 @@
 
 删除记录或移除照片引用不会自动删除已发布的照片 Blob。商品照片存放在 `photos`，猫咪档案和就医照片存放在底层 `attachments` 仓库，因此孤儿照片可能残留并占用设备容量；这通常不会让仍有效的记录丢失内容，但会增加存储压力，空间不足时可能妨碍后续保存或恢复。ZIP 恢复暂存有独立的清理流程，不应与已发布照片的垃圾回收混为一谈。
 
-**建议**：单独设计带完整引用扫描、快照/归档保留检查和事务保护的媒体清理；本次调查后的修改没有实施孤儿清理。
+**建议**：单独设计带完整引用扫描、快照/归档保留检查和事务保护的媒体清理；目前没有实施孤儿清理。
 
 ### Web Locks 与故障回退
 
@@ -59,30 +59,9 @@
 
 主要入口见 [js/storage.js](./js/storage.js)：`exportZipBackup`、`exportLightweightJsonBackup`、`exportJsonBackup`、`validateAndParseArchive`、`validateAndParseBackup`、`applyBackupData`。设置页状态和就医照片门控见 [js/ui-settings.js](./js/ui-settings.js) 的 `renderSettingsView`；ZIP 结构和清单校验见 [js/backup-archive.mjs](./js/backup-archive.mjs)。
 
-## iOS Safari：ZIP 恢复后照片错乱、进入只读（2026-12-15 已修复，PWA v670）
+## 不能再犯的问题
 
-- **现象**：在 iPhone Safari 用完整 ZIP 恢复后，照片先正常、几秒后（或下次打开时）全部错乱；随后启动时照片校验失败，进入只读保护（`integrity-error`「无法确认协议 2 权威数据」）。
-- **原因**：恢复时直接把「用户所选 ZIP 文件的切片」（`File.slice()`）写入 IndexedDB。WebKit 持久化这种以文件为后备的切片时会丢失偏移，实际存下整个 ZIP。iOS 模拟器实测：101 张已存照片读回后全部是 24,089,563 字节、以 `PK\x03\x04` 开头的完整 ZIP。Chrome 不受影响，所以桌面无法复现。
-- **修复**：`readBackupZip` 在校验哈希的同时保留已校验的字节，为每个文件重建独立的内存 Blob（类型取自清单）；`prepareArchiveImport` 直接使用这些 Blob，不再切片。模拟器中恢复、重载并完全退出 Safari 后，108 张照片逐字节与备份一致。
-- **已受影响的设备**：旧照片 Blob 已损坏，需用修复后的版本重新「全量覆盖」导入同一个 ZIP；若因照片校验失败无法写入，只能清除该站点数据后再导入（会丢失备份之后的本机修改）。
-
-## 实际隔离验证（调查当时的记录）
-
-### 用户提供的 JSON v4 文件
-
-- 文件大小：21,212,860 字节（约 20.2 MiB）。
-- 版本：JSON v4 / schema v4。
-- 结构计数：43 条商品、97 条每日记录、150 条库存历史、94 个内嵌照片引用。
-- 文件中未发现猫咪档案、体重、就医记录或就医照片引用分区；因此这些数据的恢复数量在该文件中为 0/不适用，不能据此证明该备份包含较新模块。
-- 使用隔离的 fake IndexedDB 环境导入成功，记录计数与输入一致；94 个照片引用恢复为 87 个唯一照片 ID/Blob。重复 Base64 文本约 1,106,541 字符，约 0.83 MiB 原始图像字节。
-- 验证只检查结构、数量和导入结果，没有读取或输出业务记录内容，也没有写入真实浏览器数据。
-
-### ZIP 与后续去重回归
-
-- 先前隔离 ZIP 往返样本：4 条商品、4 条每日记录、0 条库存流水、2 个照片引用、1 张就医照片；导入后引用和照片内容核对通过，暂存清理完成。
-- 随后的重复照片修复新增了重复引用导出/导入测试，验证 Blob 数量不因重复引用增加、引用与内容一致，并确认 ZIP 往返一致。
-- 工作区验证通过：`npm run test:backup-archive`、`node tests/stock-consistency.cjs`、`npm run test:medical`、`npm run test:ui`、`npm run test:profile`、`npm run check:syntax`。
-- 工作区局域网预览已到 PWA v478 并经 HTTP 检查；**这不代表 GitHub 远端已发布 ZIP**。线上仍为 JSON 的判断依据是用户说明，未独立核对远端部署。
+恢复时**不能把所选 ZIP 文件的切片（`File.slice()`）直接写入 IndexedDB**：iOS Safari 会存下整个 ZIP，照片全部损坏并进入只读。必须先为每个文件重建独立的内存 Blob（`readBackupZip`）。桌面 Chrome 不会复现。经过见 [调查记录](docs/backup-investigation-2026-12.md)。
 
 ## 页面数字与快照文案
 
@@ -145,4 +124,4 @@
 
 ## 未实施项
 
-调查时没有实施、目前仍未实施：**孤儿媒体清理、主数据损坏后的自动回退**。
+目前没有实施：**孤儿媒体清理、主数据损坏后的自动回退**。

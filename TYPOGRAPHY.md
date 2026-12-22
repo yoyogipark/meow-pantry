@@ -2,7 +2,7 @@
 
 所有 agent 和开发者在**新增或修改任何文字样式**之前先读本文件，再读 `DESIGN-SYSTEM.md`。本文件管字体（字号、字重、字体族、行高、文字颜色）；控件、间距、容器规则以 `DESIGN-SYSTEM.md` 为准。两份文件冲突时：字体看本文件，其余看 `DESIGN-SYSTEM.md`。
 
-设计画布「猫咪档案 交互规范」的「视觉规范」便签是本文件的来源；`DESIGN-SYSTEM.md` §9、§11、§12 是它的实现细节，本文件是它们的汇总和强制规则。
+设计画布「猫咪档案 交互规范」的「视觉规范」便签是本文件的来源；深色值和各页落实情况见 `DESIGN-SYSTEM.md` §11，旧字号归并见 §9.5。
 
 ## 1. 字号（只许用这些变量，定义在 `css/tokens.css`）
 
@@ -18,7 +18,7 @@
 | `--fs-caption` | 11px | 角标 | 胶囊、计数、底部导航文字 |
 | `--fs-micro` | 10.5px | 最小 | 日期小标签、最小说明。**不得再小** |
 
-画布「设计」页另外出现过的 12.5 / 11.5 / 17 / 21 / 24 五个中间字号，已作为 `--fs-label` `--fs-label-sm` `--fs-title-lg` `--fs-stat` `--fs-tag-title` 收进 tokens，**只允许在 `DESIGN-SYSTEM.md` §12 点名的页面（每日记录）和共通吊牌卡里使用，新代码不要再用**。
+画布「设计」页另外出现过的 12.5 / 11.5 / 17 / 21 / 24 五个中间字号，已作为 `--fs-label` `--fs-label-sm` `--fs-title-lg` `--fs-stat` `--fs-tag-title` 收进 tokens；已核销极简行的商品名另有 `--fs-row-title`（14.5px）。这六个只在现有的地方保留（每日记录、吊牌卡、库存页、录入商品、喂养分析的部分文字），**不许新增**，由检查脚本按文件计数把关。
 
 规则：
 - 样式里**不写 px / rem 字面值的 `font-size`**，只写 `var(--fs-*)`。JS 和 HTML 的行内样式里也不写字号。
@@ -36,6 +36,7 @@
 | `--fw-heavy` | 800 | 页面 / 弹窗 / 卡片标题、商品名、按钮、字段标签、大数字 |
 
 - **最大 800**，不要用 300 / 550 / 650 / 750 / 900。
+- 按钮一律 800，唯一例外是确认类弹窗的两个按钮：700（`DESIGN-SYSTEM.md` §5.0）。
 - 主色（`#F0843A`）按钮白字一律 800。白字在亮橙上对比度只有约 2.7，所以提交、保存等主按钮高度不低于 44px，字号不低于 `--fs-emph`；M / S 档的尺寸见 `DESIGN-SYSTEM.md` §3.2。
 
 ## 3. 角色对照（写新页面时直接抄）
@@ -50,7 +51,7 @@
 | 辅助 / 说明 | `--fs-support` | 400–500 |
 | 右侧「未填写 / 已填 N 项」 | `--fs-support` | 500 |
 | 胶囊 / 角标 | `--fs-caption` | 700–800 |
-| 按钮 | 整页表单底栏用 `--fs-title`，M / L 用 `--fs-emph`，S 用 `--fs-support` | 800 |
+| 按钮 | 整页表单底栏和确认类弹窗用 `--fs-title`，M / L 用 `--fs-emph`，S 用 `--fs-support` | 800（确认类弹窗 700） |
 
 ## 4. 文字颜色（只许用这些变量）
 
@@ -79,13 +80,13 @@
 
 ## 6. 怎么检查（agent 必须做）
 
-1. 改样式前读本文件和 `DESIGN-SYSTEM.md`。
+1. 改样式前读本文件、`DESIGN-SYSTEM.md` 和所改页面的 `docs/design/*.md`。
 2. 改完运行：
 
    ```bash
    npm run check:typography
    ```
 
-   它会扫描已经迁移干净的样式文件（`css/controls.css`、`css/pantry.css`、`css/stock-form.css`、`css/daily.css`、`css/styles.css`、`css/profile.css`），出现 `font-size` 字面值或 800 以外的字重数字就失败。
+   它会扫描已经迁移干净的样式文件（`css/controls.css`、`css/pantry.css`、`css/stock-form.css`、`css/daily.css`、`css/styles.css`、`css/profile.css`），出现 `font-size` 字面值、规定以外的字重、写死的颜色，或新增 `--palette-*`、中间字号就失败；规范里的 § 引用失效也会失败。
 3. 脚本放行带 `/* fs:keep */` 的行（SVG 用户单位文字、护照装饰字，见 `DESIGN-SYSTEM.md` §9.6），新代码不要用它。
-4. 规范有变化时同步更新本文件和 `DESIGN-SYSTEM.md`。
+4. 规范有变化时同步更新本文件、`DESIGN-SYSTEM.md` 或对应的 `docs/design/*.md`。

@@ -9,9 +9,31 @@
 
 # 设计规范
 
-**改任何界面之前，先读 `TYPOGRAPHY.md`（字体规范）和 `DESIGN-SYSTEM.md`（控件与页面规范），两份都必须遵守。** 这是硬性规则，不是参考。
+**改任何界面之前，先读规范，读了就必须遵守。** 这是硬性规则，不是参考。
 
-- 修改或新增按钮、Tab、Chip、分段控件、Toast、横幅、表单页面、弹窗等界面控件前，先读这两份文件，并按其中的类名和颜色变量实现：颜色只用 `css/tokens.css` 里的变量，字号和字重只用 `--fs-*` / `--fw-*`（`TYPOGRAPHY.md`），按钮和控件样式写在 `css/controls.css`，不写行内样式或死色值。
-- 整页表单、弹窗的固定与滚动（底栏、顶部细栏、键盘、弹窗分隔线）用共通组件：`UI.mountFormFloatBack`、`UI.enterPage` / `UI.leavePage`、`UI.bindScrollDivider`、`UI.bindFormKeyboard`、`UI.bindSheetSwipeClose`（`js/modal.js`）和 `css/controls.css` 第 26–27 组（`DESIGN-SYSTEM.md` §21、§22）。不要每页单独写一套。
-- 样式改完运行 `npm run check:typography`；它不通过就不算完成。
-- 规范有变化时同步更新 `TYPOGRAPHY.md` 和 `DESIGN-SYSTEM.md`。
+| 什么时候 | 读什么 |
+| --- | --- |
+| 改任何界面 | `TYPOGRAPHY.md`（字体）和 `DESIGN-SYSTEM.md`（各页通用） |
+| 粮仓库存、已核销、库存流水、首页备份横幅 | 另读 `docs/design/pantry.md` |
+| 录入 / 编辑商品 | 另读 `docs/design/stock-form.md` |
+| 每日记录 | 另读 `docs/design/daily.md` |
+| 喂养分析 | 另读 `docs/design/stats.md` |
+| 猫咪档案、体重、就医 | 另读 `docs/design/profile.md` |
+| 设置、备份导入进度 | 另读 `docs/design/settings.md` |
+| 功效徽章、功效选择 | 另读 `docs/design/effects.md` |
+
+- 改共通组件时，用到它的每一页的规范都要读。
+- 颜色只用 `css/tokens.css` 里会随深浅色切换的变量，不用 `--palette-*`；字号和字重只用 `--fs-*` / `--fw-*`；按钮和控件样式写在 `css/controls.css`，不写行内样式或死色值。
+- 整页表单、弹窗的固定与滚动（底栏、顶部细栏、键盘、弹窗分隔线）用共通组件：`UI.mountFormFloatBack`、`UI.enterPage` / `UI.leavePage`、`UI.bindScrollDivider`、`UI.bindFormKeyboard`、`UI.bindSheetSwipeClose`（`js/modal.js`，`DESIGN-SYSTEM.md` §21、§22）。不要每页单独写一套。
+- 规范有变化时，通用规则改 `DESIGN-SYSTEM.md` 或 `TYPOGRAPHY.md`，单页细节改对应的 `docs/design/*.md`。§ 编号不重排，代码注释里引用了它们。
+
+# 改完怎么检查
+
+| 改了什么 | 要跑的检查 |
+| --- | --- |
+| 只改样式（CSS） | `npm run check:typography`、`node tests/cat-profile.cjs`、截图；不用跑全部测试 |
+| JS、HTML 或业务逻辑 | `npm test`；改了样式再加 `npm run check:typography` 和截图 |
+| 只改文档 | `npm run check:typography`（会检查 § 引用）；不升版本、不发布 |
+
+- 截图：改了颜色、底色或边框，浅色和深色都要看，包括平时看不到的状态。
+- 检查没通过或没跑，在回复里直接说明。

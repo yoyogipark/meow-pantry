@@ -1,0 +1,18 @@
+{
+  "colorFunctions": {},
+  "palette": {
+    "css/controls.css": 6,
+    "css/pantry.css": 2,
+    "css/stock-form.css": 4,
+    "css/daily.css": 4,
+    "css/styles.css": 46,
+    "css/profile.css": 429
+  },
+  "midFontSizes": {
+    "css/controls.css": 2,
+    "css/pantry.css": 7,
+    "css/stock-form.css": 2,
+    "css/daily.css": 8,
+    "css/styles.css": 11
+  }
+}
