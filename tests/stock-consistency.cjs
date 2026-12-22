@@ -2635,8 +2635,9 @@ async function run() {
   state.items = [catArchive, catShared];
   state.statusFilter = 'all';
   ui.renderPantryList();
-  // the 全部 filter renders archives with the older detail card (not part of the 已核销 redesign)
-  assert.equal(w.document.querySelector('.archive-card .archive-live-stock').textContent, '同款在库 2支');
+  // the unfiltered list renders archives with the same card as 已核销
+  assert.equal(stockCopy().querySelector('strong').textContent, '同款暂无在库');
+  assert.equal(stockCopy().querySelector('small').textContent, '另有 2 支开封中');
   state.pantryDisplayMode = 'compact';
   ui.renderPantryList();
   assert.equal(w.document.querySelector('.archive-card .archive-live-stock').textContent, '同款在库 2支');
@@ -2883,6 +2884,8 @@ async function run() {
         assert.equal(rating, null);
         continue;
       }
+      assert.ok(archive.classList.contains('redeemed-card'), 'The unfiltered list uses the same redeemed card as 已核销');
+      assert.deepEqual(Array.from(archive.querySelectorAll('.redeemed-stock-footer button'), button => button.getAttribute('aria-label') || button.textContent), ['流水', '复购入库']);
       assert.equal(rating.textContent, '😍😣');
       assert.equal(rating.getAttribute('aria-label'), '草莓鸡：超爱吃；蓝莓兔：不爱吃；鱼肉：未测');
       rating.click();

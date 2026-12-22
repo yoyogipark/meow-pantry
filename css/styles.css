@@ -3648,9 +3648,9 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   overflow: hidden;
   margin: 0;
   color: var(--text-main);
-  font-size: var(--fs-title);
+  font-size: var(--fs-emph);
   font-weight: var(--fw-semibold);
-  line-height: 21px;
+  line-height: 1.3;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -4162,13 +4162,16 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   justify-content: flex-start;
   gap: var(--space-2);
   min-width: 0;
-  padding-inline-end: 26px;
+  --card-menu-space: 26px; /* 品牌行右侧留给 ⋮ 按钮 */
+  padding-inline-end: var(--card-menu-space);
 }
 .detail-card-information .detail-card-heading {
   flex-direction: column;
   align-items: stretch;
-  margin-bottom: 0;
+  margin-bottom: var(--space-6); /* 加上列间距 2px，品牌行到商品名固定 8px */
 }
+/* 表情（22px）比品牌行（16px）高，多出的部分不撑高这一行，有无表情间距都一样 */
+.detail-card-information .detail-card-rating-wrap { margin-bottom: calc(-1 * var(--space-6)); }
 .detail-card-information .detail-card-tags { align-items: flex-start; flex-wrap: nowrap; gap: var(--space-2); width: 100%; }
 .detail-card-information .detail-card-tags > * { min-width: 0; }
 .detail-card-identity {
@@ -4228,7 +4231,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   min-width: 0;
   margin: 0;
   color: var(--text-main);
-  font-size: var(--fs-title);
+  font-size: var(--fs-emph);
   font-weight: var(--fw-medium);
   line-height: 1.35;
 }
@@ -4239,8 +4242,8 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 没有价格行时，空出的位置用来换行显示完整商品名，规格紧跟在名字后面 */
-.detail-card-information .detail-card-product-title--full { display: block; }
+/* 没有价格行时，空出的位置用来换行显示完整商品名，规格紧跟在名字后面；商品名在 ⋮ 下方，可以用到卡片右边 */
+.detail-card-information .detail-card-product-title--full { display: block; margin-inline-end: calc(-1 * var(--card-menu-space)); }
 .detail-card-information .detail-card-product-title--full .detail-card-product-name { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
 .detail-card-information .detail-card-line { margin-top: 0; }
 
@@ -4864,14 +4867,14 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .redeemed-batch-id { background: var(--status-neutral-bg); color: var(--text-muted); }
 .redeemed-batches { margin-top: var(--space-10); background: var(--control-bg); border: 1px solid var(--border-warm); border-radius: var(--radius-12); }
 .redeemed-batch { padding: var(--space-8) 44px var(--space-8) 9px; overflow-wrap: anywhere; }
-.redeemed-batch, .archive-batch-row { position: relative; }
-.redeemed-batch > .card-overflow, .archive-batch-row > .card-overflow {
+.redeemed-batch { position: relative; }
+.redeemed-batch > .card-overflow {
   inset: 4px 4px auto auto; width: 36px; height: 36px;
 }
-:is(.redeemed-batch, .archive-batch-row) .card-overflow-trigger {
+.redeemed-batch .card-overflow-trigger {
   box-sizing: border-box; width: 36px; height: 36px; padding: 0; margin: 0; min-height: 36px;
 }
-:is(.redeemed-batch, .archive-batch-row) .card-overflow-menu { inset: 36px 0 auto auto; }
+.redeemed-batch .card-overflow-menu { inset: 36px 0 auto auto; }
 .redeemed-batch + .redeemed-batch, .redeemed-older, .redeemed-older[open] > .redeemed-batch {
   border-top: 0.5px solid var(--border-warm);
 }
