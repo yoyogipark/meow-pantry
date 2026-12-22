@@ -2136,7 +2136,7 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 
 .profile-edit-backdrop {
   position: fixed;
-  z-index: 1000;
+  z-index: 50; /* 和 .modal-backdrop 同层：确认弹窗在 DOM 后面，才能盖在它上面 */
   inset: 0;
   display: flex;
   align-items: flex-end;
@@ -3486,7 +3486,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewProfile .profile-edit-sheet { border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--palette-f7f1e8); }
 #viewProfile .profile-edit-sheet .profile-editor-page.fm-page { padding: 0; }
 /* 记录体重：和其他弹窗同一套（米色底栏、白卡、× 带圆底） */
-#viewProfile .weight-sheet .fm-page { --fm-card: var(--page-card-bg); }
+#viewProfile .weight-sheet .fm-page { --fm-card: var(--page-card-bg); padding-bottom: calc(var(--fm-bar-height) + var(--space-16) + env(safe-area-inset-bottom, 0px)); }
 #viewProfile .weight-sheet .fm-card { border: 0; box-shadow: none; }
 #viewProfile .weight-sheet #weightRecordForm .fm-bar { border-top-color: transparent; background: var(--sheet-cream); }
 #viewProfile .weight-sheet .profile-editor-close { position: relative; width: 32px; height: 32px; min-width: 32px; min-height: 32px; margin: 0; padding: 0; background: var(--secondary-bg); color: var(--text-title); }

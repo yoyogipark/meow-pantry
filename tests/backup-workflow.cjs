@@ -811,6 +811,8 @@ async function run() {
     assert.ok(exportPhases.has('export-check') && exportPhases.has('export-pack'),
       'ZIP export reports photo checks and packing');
     assert.ok(doc.getElementById('restoreProgressBackdrop').classList.contains('hidden-view'));
+    assert.match(doc.getElementById('confirmFacts').textContent, /^文件名meow-pantry-complete-\d{8}-\d{6}\.zip文件大小[\d.]+ [KM]B$/,
+      'the confirmation shows the full file name in local time and the size');
     const backupAtBeforeLater = window.MeowPantry.state.settings.lastCompleteBackupAt;
     doc.getElementById('confirmCancelBtn').click();
     assert.equal(window.MeowPantry.state.settings.lastCompleteBackupAt, backupAtBeforeLater);

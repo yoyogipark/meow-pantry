@@ -3551,10 +3551,11 @@
         '到浏览器的下载列表里看一眼。没找到就选「稍后确认」，之后在备份卡片里补。',
         '已经存好',
         function () { recordBackupConfirmation(token, name); },
-        {alternativeLabel: '稍后确认', backupConfirm: true, onAlternative: later, onCancel: later, facts: [
-          {label: '文件名开头', value: 'meow-pantry-' + (token.kind === 'lightweight' ? 'light' : 'complete')},
-          {label: '生成时间', value: new Date(token.generatedAt).toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit', hour12: false})}
-        ]}
+        {alternativeLabel: '稍后确认', backupConfirm: true, onAlternative: later, onCancel: later,
+          facts: token.filename ? [
+            {label: '文件名', value: token.filename, long: true},
+            {label: '文件大小', value: Utils.formatFileSize(token.size)}
+          ] : []}
       );
     }
 
@@ -3623,7 +3624,7 @@
     // ZIP import progress sheet: 'read' verifies each file and stages it as it goes; 'apply' re-checks the staged
     // photos and attachments, then commits.
     var restoreProgress = { kind: '', percent: 0, frame: 0, latest: null };
-    function formatMegabytes(bytes) { return (bytes / 1048576).toFixed(1); }
+    function formatMegabytes(bytes) { return (bytes / 1000000).toFixed(1); }
     function renderRestoreProgress() {
       restoreProgress.frame = 0;
       var p = restoreProgress.latest;

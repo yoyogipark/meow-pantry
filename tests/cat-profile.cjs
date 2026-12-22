@@ -54,6 +54,8 @@ assert.match(profileStyles, /\.profile-photo-picture > img, \.profile-fridge-pho
 assert.match(profileStyles, /\.profile-photo-picture\s*\{[^}]*aspect-ratio:\s*1\s*\/\s*1/);
 assert.match(profileStyles, /#viewProfile\[data-profile-theme="fridge"\] \.profile-fridge-photo\s*\{ height:\s*auto; aspect-ratio:\s*1\.09\s*\/\s*1; \}/);
 assert.doesNotMatch(profileStyles, /\.profile-danger-arrow/);
+assert.match(profileStyles, /\.profile-edit-backdrop\s*\{[^}]*z-index:\s*50;/,
+  'the weight sheet stays level with other sheets so confirmations open above it');
 assert.match(profileStyles, /\.profile-editor-title-row h3\s*\{[^}]*font-size:\s*var\(--font-page-title\)/);
 assert.match(profileStyles, /\.profile-editor-section h4\s*\{[^}]*font-size:\s*var\(--font-section-title\)/);
 assert.match(profileStyles, /\.profile-editor-page \.profile-field\s*\{[^}]*font-size:\s*13px; font-weight:\s*500/);
@@ -1221,7 +1223,7 @@ assert.equal(uiState.weightRecords.length, 4, 'theme switching preserves weight 
   assert.equal(profileRoot.querySelectorAll('.we-page .fm-field b').length, 2, 'only the required fields carry a star');
   assert.doesNotMatch(profileRoot.textContent, /阳阳|所属档案/);
   assert.ok(profileRoot.querySelector('#weightRecordForm [name="weightKg"]') && profileRoot.querySelector('#weightRecordForm [name="date"]'));
-  assert.equal(profileRoot.querySelector('.fm-card [data-action="weight-delete"]'), null, 'a new record has no delete action');
+  assert.equal(profileRoot.querySelector('[data-action="weight-delete"]'), null, 'a new record has no delete action');
   profileRoot.querySelector('.weight-sheet .profile-editor-close').click();
   assert.ok(profileRoot.querySelector('.cp-weight'));
   uiState.weightRecords.push({id: 'weight-prev-year', catId: 'ui-cat', date: '2023-02-27', weightKg: 4.5, recordedAt: -1});

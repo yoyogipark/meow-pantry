@@ -636,6 +636,8 @@ html body .subpage-header .subpage-tag .page-hero-copy .page-title { font-size: 
 .confirm-fact { justify-content: space-between; }
 .confirm-fact > span { flex: none; color: var(--text-muted); font-size: var(--fs-emph); }
 .confirm-fact > strong { min-width: 0; color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-bold); text-align: end; overflow-wrap: anywhere; }
+.confirm-fact.is-long { flex-direction: column; align-items: flex-start; gap: var(--space-4); padding: var(--space-12) 0; }
+.confirm-fact.is-long > strong { font-size: var(--fs-emph); text-align: start; }
 .confirm-fact > strong.is-accent { color: var(--color-primary-text); }
 .confirm-fact small { display: inline-block; margin-left: var(--space-8); color: var(--text-muted); font-size: var(--fs-body); font-weight: var(--fw-regular); }
 

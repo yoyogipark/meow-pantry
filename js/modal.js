@@ -367,11 +367,11 @@
         ? MP.Utils.escapeHtml(deleteLog.amount) : '<span class="pill pill--m pill--danger">已过期</span>';
     }
     document.getElementById('deleteLogRestoreAmount').textContent = deleteLog ? deleteLog.restore : '';
-    // Read-only facts the question is about: [{label, value, note, accent}], one row each (DESIGN-SYSTEM.md §5.0).
+    // Read-only facts the question is about: [{label, value, note, accent, long}], one row each; long puts the value on its own line (DESIGN-SYSTEM.md §5.0).
     var facts = extraOpt.facts || [];
     var factList = document.getElementById('confirmFacts');
     factList.innerHTML = facts.map(function (fact) {
-      return '<div class="sheet-card-row confirm-fact"><span>' + MP.Utils.escapeHtml(fact.label) + '</span><strong' +
+      return '<div class="sheet-card-row confirm-fact' + (fact.long ? ' is-long' : '') + '"><span>' + MP.Utils.escapeHtml(fact.label) + '</span><strong' +
         (fact.accent ? ' class="is-accent"' : '') + '>' + MP.Utils.escapeHtml(fact.value) +
         (fact.note ? '<small>' + MP.Utils.escapeHtml(fact.note) + '</small>' : '') + '</strong></div>';
     }).join('');

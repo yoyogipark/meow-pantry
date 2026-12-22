@@ -129,6 +129,11 @@
     return y + '-' + mo + '-' + d + ' ' + h + ':' + mi;
   };
 
+  // 1 MB = 1,000,000 bytes, like the browser's download bar and the iPhone Files app, so the numbers can be compared.
+  Utils.formatFileSize = function (bytes) {
+    return bytes < 1000000 ? Math.max(1, Math.round(bytes / 1000)) + ' KB' : (bytes / 1000000).toFixed(1) + ' MB';
+  };
+
   Utils.normalizeFeedingDateTime = function (value) {
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return '';
     if (!Utils.parseLocalDate(value.slice(0, 10)) || Number(value.slice(11, 13)) > 23 ||

@@ -5295,7 +5295,7 @@ async function run() {
   }
   assert.match(el('backupFileEstimate').textContent, /^备份文件约 \d+ KB$/);
   assert.ok(Number(el('backupFileEstimate').textContent.match(/(\d+) KB$/)[1]) >= 896);
-  assert.ok(Number(el('backupFileEstimate').textContent.match(/(\d+) KB$/)[1]) < 1024);
+  assert.ok(Number(el('backupFileEstimate').textContent.match(/(\d+) KB$/)[1]) < 1000);
   assert.deepEqual(photoReads, ['fixture-photo:524288']);
   assert.deepEqual(attachmentReads.sort(), ['fixture-attachment-a', 'fixture-attachment-b']);
   const shownEstimate = el('backupFileEstimate').textContent;
@@ -5315,7 +5315,8 @@ async function run() {
   const largeEstimateDeadline = Date.now() + 5000;
   while (Date.now() < largeEstimateDeadline &&
       !/ MB$/.test(el('backupFileEstimate').textContent)) await new Promise(resolve => setTimeout(resolve, 0));
-  assert.equal(el('backupFileEstimate').textContent, '备份文件约 2.4 MB');
+  assert.equal(el('backupFileEstimate').textContent, '备份文件约 2.5 MB',
+    'sizes use 1 MB = 1,000,000 bytes, like the browser download bar');
   assert.deepEqual(largePhotoReads, ['fixture-large-photo:2097152']);
   state.items = state.items.map(item => ({...item, photoIds: []}));
   state.cats = [];
