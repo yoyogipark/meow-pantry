@@ -18,8 +18,8 @@
 #itemModalBackdrop .stock-form-progress {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 10px 14px 0;
+  gap: var(--space-10);
+  margin: var(--space-10) var(--space-14) 0;
   padding: 0;
 }
 #itemModalBackdrop .stock-form-progress-track { position: relative; flex: 1; min-width: 0; height: 16px; display: flex; align-items: center; }
@@ -56,7 +56,7 @@
 #itemModalBackdrop [data-form-mode="edit"] #modalTitle {
   color: var(--head-muted); font-size: var(--fs-label-sm); font-weight: var(--fw-bold); line-height: 1.3; white-space: nowrap;
 }
-#itemModalBackdrop .stock-edit-head { display: flex; align-items: center; gap: 10px; margin: 2px 14px 0; }
+#itemModalBackdrop .stock-edit-head { display: flex; align-items: center; gap: var(--space-10); margin: var(--space-2) var(--space-14) 0; }
 #itemModalBackdrop .stock-edit-head.hidden-view { display: none; }
 
 #itemModalBackdrop .stock-edit-copy { flex: 1; min-width: 0; }
@@ -64,10 +64,10 @@
 
 /* the cat heads are the pantry card's own component (UI.itemCatStockBar); display only, never a control */
 #itemModalBackdrop .stock-edit-stock { flex-shrink: 0; pointer-events: none; }
-@media (max-width: 340px) { #itemModalBackdrop .stock-edit-stock .cat-stock-bar { gap: 6px; } }
+@media (max-width: 340px) { #itemModalBackdrop .stock-edit-stock .cat-stock-bar { gap: var(--space-6); } }
 /* edit mode: the category strip wrapper leaves the grid, so the 商品信息 card sits exactly 12px under the head */
 #itemModalBackdrop [data-form-mode="edit"] .stock-form-body > div:has(> .stock-form-category-strip) { display: none; }
-#itemModalBackdrop [data-form-mode="edit"] .stock-form-body { padding-top: 12px; }
+#itemModalBackdrop [data-form-mode="edit"] .stock-form-body { padding-top: var(--space-12); }
 
 /* Mode switches */
 #itemModalBackdrop [data-form-mode="edit"] .stock-form-progress,
@@ -79,18 +79,18 @@
 #itemModalBackdrop .stock-form-body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 0 14px 14px;
+  gap: var(--space-10);
+  padding: 0 var(--space-14) var(--space-14);
   background: var(--sheet-bg);
 }
-#itemModalBackdrop .stock-form-body > :first-child:is(input) + input + div { margin-top: 12px; }
+#itemModalBackdrop .stock-form-body > :first-child:is(input) + input + div { margin-top: var(--space-12); }
 
 /* Category tabs: 4 + 3 grid */
-#itemModalBackdrop .stock-form-category-strip { margin-top: 12px; overflow: visible; }
+#itemModalBackdrop .stock-form-category-strip { margin-top: var(--space-12); overflow: visible; }
 #itemModalBackdrop #itemForm #modalCatSelector {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: var(--space-6);
   overflow: visible;
   padding: 0;
 }
@@ -98,7 +98,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: var(--space-4);
   height: 36px;
   min-height: 36px;
   padding: 0;
@@ -139,12 +139,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-8);
   min-height: 28px;
-  margin-top: 12px;
+  margin-top: var(--space-12);
 }
 #itemModalBackdrop .stock-form-section-title {
-  margin: 12px 0 0;
+  margin: var(--space-12) 0 0;
   color: var(--ink);
   font-size: var(--fs-emph);
   font-weight: var(--fw-heavy);
@@ -159,7 +159,7 @@
   display: flex;
   align-items: baseline;
   gap: 3px;
-  margin: 11px 2px 6px;
+  margin: 11px var(--space-2) var(--space-6);
   color: var(--ink);
   font-size: var(--fs-body);
   font-weight: var(--fw-heavy);
@@ -180,7 +180,7 @@
   box-sizing: border-box;
   height: 42px;
   min-height: 42px;
-  padding: 0 14px;
+  padding: 0 var(--space-14);
   border: 1px solid var(--field-border);
   border-radius: 14px;
   background-color: var(--field-bg);
@@ -207,7 +207,7 @@
 }
 #itemModalBackdrop #itemForm .stock-form-suffix:focus-within { border: 1.5px solid var(--orange); }
 #itemModalBackdrop #itemForm .stock-form-suffix input.ios-input { flex: 1; min-width: 0; height: 40px; min-height: 40px; border: 0; background: transparent; }
-#itemModalBackdrop #itemForm .stock-form-suffix > span { flex: none; padding-right: 14px; color: var(--muted); font-size: var(--fs-body); }
+#itemModalBackdrop #itemForm .stock-form-suffix > span { flex: none; padding-right: var(--space-14); color: var(--muted); font-size: var(--fs-body); }
 #itemModalBackdrop #itemForm .stock-form-shelf-input,
 #itemModalBackdrop #itemForm .stock-form-price-input,
 #itemModalBackdrop #itemForm .stock-form-combo {
@@ -231,12 +231,12 @@
 #itemModalBackdrop #itemForm :is(.stock-form-shelf-input, .stock-form-price-input) select.ios-input {
   flex: none;
   width: auto;
-  padding: 0 26px 0 4px;
+  padding: 0 26px 0 var(--space-4);
   color: var(--muted);
   font-size: var(--fs-body);
 }
 /* Combo: number | unit button */
-#itemModalBackdrop #itemForm .stock-form-combo input.ios-input { flex: 1; min-width: 0; padding: 0 10px 0 14px; font-size: var(--fs-emph); font-weight: var(--fw-bold); }
+#itemModalBackdrop #itemForm .stock-form-combo input.ios-input { flex: 1; min-width: 0; padding: 0 var(--space-10) 0 var(--space-14); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
 #itemModalBackdrop #itemForm .stock-form-combo::after { content: none; }
 #itemModalBackdrop #itemForm .stock-form-combo select.ios-input,
 #itemModalBackdrop #itemForm .stock-form-combo output.ios-input {
@@ -245,7 +245,7 @@
   height: 34px;
   min-height: 34px;
   margin: 0 3px 0 0;
-  padding: 0 22px 0 12px;
+  padding: 0 22px 0 var(--space-12);
   border-left: 0;
   border-radius: 11px;
   background-color: var(--beige);
@@ -263,7 +263,7 @@
   flex: none;
   height: 28px;
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--space-10);
   border: 1px solid var(--field-border);
   border-radius: 14px;
   background: var(--field-bg);
@@ -281,7 +281,7 @@
 #itemModalBackdrop #itemForm .stock-form-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 7px; }
 
 /* ---------- 商品信息 ---------- */
-#itemModalBackdrop #itemForm #itemPackageWeight { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 10px; }
+#itemModalBackdrop #itemForm #itemPackageWeight { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--space-10); }
 #itemModalBackdrop #itemForm #itemPackageWeight:has(#itemSubtypeWrap.hidden-view) { grid-template-columns: minmax(0, 1fr); }
 #itemModalBackdrop #itemForm #itemPackageWeight > #stockWeightPresets,
 #itemModalBackdrop #itemForm #netWeightField #stockWeightPresets { grid-column: 1 / -1; }
@@ -290,8 +290,8 @@
 #itemModalBackdrop #itemForm .stock-form-photo {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 12px;
+  gap: var(--space-10);
+  margin-top: var(--space-12);
   padding: 7px;
   border: 1.5px dashed var(--dashed-soft);
   border-radius: 16px;
@@ -308,12 +308,12 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-4);
   width: auto;
   height: 32px;
   min-height: 32px;
   margin: 0;
-  padding: 0 12px;
+  padding: 0 var(--space-12);
   border: 0;
   border-radius: 16px;
   background: var(--orange-tint);
@@ -322,23 +322,23 @@
   font-weight: var(--fw-heavy);
 }
 #itemModalBackdrop #itemForm .stock-form-photo #pickPhotoBtn svg { width: 15px; height: 15px; }
-#itemModalBackdrop #itemForm .stock-form-photo.has-photos { margin-top: 12px; padding: 0; border: 0; background: transparent; }
+#itemModalBackdrop #itemForm .stock-form-photo.has-photos { margin-top: var(--space-12); padding: 0; border: 0; background: transparent; }
 #itemModalBackdrop #itemForm .stock-form-photo.has-photos > img,
 #itemModalBackdrop #itemForm .stock-form-photo.has-photos #photoCompressHint,
 #itemModalBackdrop #itemForm .stock-form-photo.has-photos .stock-form-photo-sep { display: none; }
-#itemModalBackdrop #itemForm .stock-form-photo.has-photos .stock-form-photo-title { display: flex; align-items: baseline; gap: 4px; }
+#itemModalBackdrop #itemForm .stock-form-photo.has-photos .stock-form-photo-title { display: flex; align-items: baseline; gap: var(--space-4); }
 #itemModalBackdrop #itemForm .stock-form-photo.has-photos .stock-form-photo-count { margin-left: auto; color: var(--orange-text); font-weight: var(--fw-heavy); }
 #itemModalBackdrop #itemForm .stock-photo-strip {
   display: flex;
   flex-wrap: nowrap;
-  gap: 6px;
+  gap: var(--space-6);
   min-height: 0;
-  margin-top: 8px;
-  padding: 8px 0 0;
+  margin-top: var(--space-8);
+  padding: var(--space-8) 0 0;
   overflow: visible;
 }
 #itemModalBackdrop #itemForm .stock-photo-strip:has(.stock-photo-thumbs:empty) { display: none; }
-#itemModalBackdrop #itemForm .stock-photo-thumbs { display: flex; gap: 6px; }
+#itemModalBackdrop #itemForm .stock-photo-thumbs { display: flex; gap: var(--space-6); }
 #itemModalBackdrop #itemForm .stock-photo-thumb { position: relative; flex: 0 0 50px; width: 50px; height: 50px; }
 #itemModalBackdrop #itemForm .stock-photo-thumb > [data-photo-cover] {
   position: relative;
@@ -414,7 +414,7 @@
   right: 13px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   width: auto;
   min-height: 28px;
   margin: 0;
@@ -457,13 +457,13 @@
 #itemModalBackdrop #itemForm #stockQuantityGrid {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, .85fr);
-  gap: 0 8px;
+  gap: 0 var(--space-8);
 }
 #itemModalBackdrop #itemForm .stock-form-price { position: relative; }
 #itemModalBackdrop #itemForm .stock-form-price-row { display: block; }
 #itemModalBackdrop #itemForm #modalUnitPriceHint { display: none; }
 /* Stepper */
-#itemModalBackdrop #itemForm .stock-form-stepper { padding: 0 4px; }
+#itemModalBackdrop #itemForm .stock-form-stepper { padding: 0 var(--space-4); }
 #itemModalBackdrop #itemForm .stock-form-stepper input.ios-input { padding: 0; text-align: center; font-size: var(--fs-title); font-weight: var(--fw-heavy); }
 #itemModalBackdrop #itemForm .stock-form-stepper > span { display: none; }
 #itemModalBackdrop #itemForm .stock-stepper-btn {
@@ -485,10 +485,10 @@
 #itemModalBackdrop #itemForm .stock-stepper-btn.is-plus { border: 0; background: var(--orange-tint); color: var(--orange-text); }
 /* Open: row 1 = count·outer | size·inner, row 2 = price | qty (read-only) */
 #itemModalBackdrop #itemForm #purchasePackagingFields { order: -2; }
-#itemModalBackdrop #itemForm #stockPackGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 10px; }
+#itemModalBackdrop #itemForm #stockPackGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--space-10); }
 #itemModalBackdrop #itemForm #stockPurchasePackaging:has(#fieldPackagingEnabled:checked) #stockQuantityGrid {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0 10px;
+  gap: 0 var(--space-10);
 }
 #itemModalBackdrop #itemForm #stockPurchasePackaging:has(#fieldPackagingEnabled:checked) #stockQuantityGrid > :first-child { order: 2; }
 #itemModalBackdrop #itemForm #stockPurchasePackaging:has(#fieldPackagingEnabled:checked) #stockInnerPackage { display: none; }
@@ -507,7 +507,7 @@
   height: 34px;
   min-height: 34px;
   margin-right: 3px;
-  padding: 0 22px 0 12px;
+  padding: 0 22px 0 var(--space-12);
   border-radius: 11px;
   background-color: var(--beige);
   color: var(--chip-ink);
@@ -517,7 +517,7 @@
 #itemModalBackdrop #itemForm #stockPurchasePackaging:has(#fieldPackagingEnabled:checked) .stock-form-stepper {
   border: 1px solid var(--qty-border);
   background: var(--orange-tint);
-  padding: 0 14px;
+  padding: 0 var(--space-14);
 }
 #itemModalBackdrop #itemForm #stockPurchasePackaging:has(#fieldPackagingEnabled:checked) .stock-stepper-btn { display: none; }
 #itemModalBackdrop #itemForm #stockPurchasePackaging:has(#fieldPackagingEnabled:checked) .stock-form-stepper input.ios-input {
@@ -536,7 +536,7 @@
 #itemModalBackdrop #itemForm #stockQtyFormula:empty { display: none; }
 #itemModalBackdrop #itemForm #stockPackOptions { order: 1; }
 /* Seal: label row + large segmented control */
-#itemModalBackdrop #itemForm .stock-pack-seal-heading { display: flex; align-items: baseline; justify-content: space-between; margin: 11px 2px 6px; }
+#itemModalBackdrop #itemForm .stock-pack-seal-heading { display: flex; align-items: baseline; justify-content: space-between; margin: 11px var(--space-2) var(--space-6); }
 #itemModalBackdrop #itemForm .stock-pack-seal-heading .stock-form-pack-label { margin: 0; color: var(--ink); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
 #itemModalBackdrop #itemForm #packSealHelp { margin: 0; color: var(--muted); font-size: var(--fs-support); }
 #itemModalBackdrop #itemForm #stockPackSealMode {
@@ -544,7 +544,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   box-sizing: border-box;
   height: 38px;
-  padding: 4px;
+  padding: var(--space-4);
   border: 0;
   border-radius: 15px;
   background: var(--beige);
@@ -568,8 +568,8 @@
 #itemModalBackdrop #itemForm #purchasePackagingPreview:empty { display: none; }
 /* Mixed flavours */
 #itemModalBackdrop #itemForm .stock-pack-flavor-card {
-  margin-top: 14px;
-  padding: 12px 0 0;
+  margin-top: var(--space-14);
+  padding: var(--space-12) 0 0;
   border: 0;
   border-top: 1px dashed var(--track);
   border-radius: 0;
@@ -586,7 +586,7 @@
 #itemModalBackdrop #itemForm .stock-form-flavor-heading .purchase-packaging-toggle > span {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--space-6);
   color: var(--ink);
   font-size: var(--fs-body);
   font-weight: var(--fw-heavy);
@@ -594,22 +594,22 @@
 #itemModalBackdrop #itemForm .stock-form-flavor-sub { color: var(--muted); font-size: var(--fs-support); font-weight: var(--fw-regular); }
 #itemModalBackdrop #itemForm #flavorProgress {
   display: flex;
-  gap: 2px;
+  gap: var(--space-2);
   height: 6px;
-  margin-top: 10px;
+  margin-top: var(--space-10);
   border-radius: 3px;
   overflow: hidden;
 }
 #itemModalBackdrop #itemForm #flavorProgress > span { flex-basis: 0; min-width: 2px; height: 6px; border-radius: 0; }
 #itemModalBackdrop #itemForm #flavorProgress > .is-empty { background: var(--track); }
-#itemModalBackdrop #itemForm .stock-form-flavor-actions { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; }
+#itemModalBackdrop #itemForm .stock-form-flavor-actions { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: var(--space-8); margin-top: 7px; }
 #itemModalBackdrop #itemForm #flavorSummary { margin: 0; text-align: start; font-size: var(--fs-support); font-weight: var(--fw-heavy); }
 #itemModalBackdrop #itemForm #flavorSummary[data-allocation="complete"] { color: var(--tone-fresh-text); }
 #itemModalBackdrop #itemForm #flavorSummary[data-allocation="pending"] { color: var(--orange-text); }
 #itemModalBackdrop #itemForm [data-flavor-distribute] {
   height: 28px;
   min-height: 28px;
-  padding: 0 12px;
+  padding: 0 var(--space-12);
   border: 0;
   border-radius: 14px;
   background: var(--orange-tint);
@@ -624,7 +624,7 @@
 #itemModalBackdrop #itemForm .flavor-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   min-height: 40px;
   padding: 0;
   border: 0;
@@ -640,7 +640,7 @@
   display: flex;
   align-items: center;
   height: 30px;
-  padding: 0 2px;
+  padding: 0 var(--space-2);
   border: 0;
   border-radius: 15px;
   background: var(--field-bg);
@@ -683,7 +683,7 @@
   display: flex;
   gap: 0;
   height: auto;
-  padding: 2px;
+  padding: var(--space-2);
   border: 0;
   border-radius: 11px;
   background: var(--beige);
@@ -709,11 +709,11 @@
 }
 #itemModalBackdrop #itemForm #stockDateHeading,
 #itemModalBackdrop #itemForm #stockDateEstimate { display: none; }
-#itemModalBackdrop #itemForm #calcProdFromExpBtn:not(.hidden-view) { margin-top: 8px; }
+#itemModalBackdrop #itemForm #calcProdFromExpBtn:not(.hidden-view) { margin-top: var(--space-8); }
 #itemModalBackdrop #itemForm .stock-form-date-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0 10px;
+  gap: 0 var(--space-10);
 }
 #itemModalBackdrop #itemForm .stock-form-date-grid > * { min-width: 0; }
 #itemModalBackdrop #itemForm .stock-form-date-grid > .hidden-view { display: none; }
@@ -738,10 +738,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: var(--space-6);
   box-sizing: border-box;
   height: 42px;
-  padding: 0 14px;
+  padding: 0 var(--space-14);
   border: 1px solid var(--field-border);
   border-radius: 14px;
   background: var(--field-bg);
@@ -768,7 +768,7 @@
 #itemModalBackdrop #itemForm .stock-derived-cell.is-expiry .stock-derived-note:empty { display: none; }
 
 /* ---------- 开封信息 (edit) ---------- */
-#itemModalBackdrop #itemForm #batchOpeningCard .stock-form-opening-header { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: var(--fs-support); }
+#itemModalBackdrop #itemForm #batchOpeningCard .stock-form-opening-header { display: flex; align-items: center; gap: var(--space-8); margin-top: var(--space-8); color: var(--muted); font-size: var(--fs-support); }
 #itemModalBackdrop #itemForm #batchOpeningCard .stock-form-opening-header > svg { display: none; }
 #itemModalBackdrop #itemForm #batchOpeningCard .stock-form-opening-header > div { flex: 1; min-width: 0; }
 #itemModalBackdrop #itemForm #openedCheckboxTitle { color: var(--ink); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
@@ -797,7 +797,7 @@
 }
 #itemModalBackdrop #itemForm #fieldIsOpened[role="switch"]:checked { background: var(--orange); }
 #itemModalBackdrop #itemForm #fieldIsOpened[role="switch"]:checked::after { transform: translateX(18px); }
-#itemModalBackdrop #itemForm #openedExtraFields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 10px; }
+#itemModalBackdrop #itemForm #openedExtraFields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--space-10); }
 #itemModalBackdrop #itemForm #openedExtraFields.hidden-view { display: none; }
 #itemModalBackdrop #itemForm .stock-form-fresh-label { display: flex; align-items: baseline; justify-content: space-between; }
 #itemModalBackdrop #itemForm .stock-form-fresh-label label { margin-right: 0; }
@@ -813,10 +813,10 @@
 #itemModalBackdrop #itemForm #stockFormMore > summary {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   height: 46px;
   min-height: 46px;
-  padding: 0 14px;
+  padding: 0 var(--space-14);
   color: var(--ink);
   font-size: var(--fs-emph);
   font-weight: var(--fw-heavy);
@@ -827,14 +827,14 @@
   content: "";
   width: 16px;
   height: 16px;
-  margin-left: 4px;
+  margin-left: var(--space-4);
   background: var(--muted);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 #itemModalBackdrop #itemForm #stockFormMore .stock-form-more-hint { margin-left: auto; color: var(--muted); font-size: var(--fs-support); font-weight: var(--fw-regular); white-space: nowrap; }
 #itemModalBackdrop #itemForm #stockFormMore[open] { border-radius: 20px; padding: 0 13px 13px; }
-#itemModalBackdrop #itemForm #stockFormMore[open] > summary { height: auto; min-height: 28px; margin-top: 12px; padding: 0; }
+#itemModalBackdrop #itemForm #stockFormMore[open] > summary { height: auto; min-height: 28px; margin-top: var(--space-12); padding: 0; }
 #itemModalBackdrop #itemForm #stockFormMore[open] > summary .stock-form-more-hint { display: inline; font-size: 0; }
 #itemModalBackdrop #itemForm #stockFormMore[open] > summary .stock-form-more-hint::after { content: "收起"; color: var(--orange-text); font-size: var(--fs-support); font-weight: var(--fw-heavy); }
 #itemModalBackdrop #itemForm #stockFormMore[open] > summary::after { background: var(--orange-text); transform: rotate(180deg); }
@@ -843,7 +843,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: var(--space-2);
   height: 32px;
   min-height: 32px;
   padding: 0;
@@ -872,11 +872,11 @@
 .note-field-add {
   display: none;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   width: 100%;
   height: 44px;
   margin-top: 11px;
-  padding: 0 14px;
+  padding: 0 var(--space-14);
   border: 1.5px dashed var(--dashed);
   border-radius: 16px;
   background: transparent;
@@ -892,7 +892,7 @@
   height: auto;
   min-height: 42px;
   max-height: calc(1.5em * 5 + 20px);
-  padding: 10px 14px;
+  padding: var(--space-10) var(--space-14);
   overflow-y: auto;
   resize: none;
   line-height: 1.5;
@@ -917,7 +917,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-6);
   height: 40px;
   min-height: 40px;
   border: 1.5px solid var(--danger-border);
@@ -932,8 +932,8 @@
 #itemModalBackdrop #itemForm .stock-form-footer {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 10px 18px 18px;
+  gap: var(--space-10);
+  padding: var(--space-10) 18px 18px;
   border-top: 1px solid var(--divider);
   background: var(--sheet-bg);
   box-shadow: none;
@@ -941,7 +941,7 @@
 #itemModalBackdrop #itemForm .stock-form-missing {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-6);
   flex: 0 0 100%;
   margin-bottom: -2px;
   color: var(--muted);
@@ -989,7 +989,7 @@
 #itemModalBackdrop #itemForm #flavorQuickActions { display: contents; }
 #itemModalBackdrop #itemForm #flavorProgress { order: 1; }
 #itemModalBackdrop #itemForm #flavorQuickActions > .stock-form-flavor-actions { order: 2; }
-#itemModalBackdrop #itemForm #flavorRows { order: 3; margin-top: 4px; }
+#itemModalBackdrop #itemForm #flavorRows { order: 3; margin-top: var(--space-4); }
 #itemModalBackdrop #itemForm #flavorSuggestions { order: 4; }
 #itemModalBackdrop #itemForm #flavorReasonWrap { order: 5; }
 #itemModalBackdrop #itemForm .stock-form-missing-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
@@ -1007,7 +1007,7 @@
   height: 34px;
   min-height: 34px;
   margin-right: 3px;
-  padding: 0 22px 0 12px;
+  padding: 0 22px 0 var(--space-12);
   border: 0;
   border-radius: 11px;
   background-color: var(--beige);

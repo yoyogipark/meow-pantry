@@ -35,6 +35,11 @@ for (const file of files) {
       colorFunctions[file] = (colorFunctions[file] || 0) + 1;
       colorFunctionLines.push(file + ':' + (index + 1));
     }
+    // 间距：数值在刻度上的 gap / margin / padding 必须写 var(--space-*)（DESIGN-SYSTEM.md §15.2）；负值和刻度外的旧值不在此列
+    for (const match of code.matchAll(/(?<![\w-])((?:padding|margin|gap|row-gap|column-gap)(?:-[a-z]+)*)\s*:\s*([^;{}]*)/g)) {
+      const raw = match[2].match(/(?<![\w.#-])(?:2|4|6|8|10|12|14|16|20|24)px\b/);
+      if (raw) problems.push(file + ':' + (index + 1) + '  ' + match[1] + ': ' + match[2].trim() + '（' + raw[0] + ' 要写 var(--space-' + parseInt(raw[0], 10) + ')）');
+    }
     for (const match of code.matchAll(/font-weight\s*:\s*([^;}]+)/g)) {
       const value = match[1].trim().replace(/\s*!important$/, '');
       if (/^var\(--fw-[a-z]+\)$/.test(value) || legacyWeightVars.test(value) || allowedWeights.has(value)) continue;
