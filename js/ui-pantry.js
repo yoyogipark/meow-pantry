@@ -475,7 +475,7 @@
       Utils.escapeHtml(Utils.formatQuantity(item.shelfLifeValue, item.shelfLifeUnit === 'days' ? '天' : '个月')) + '</div></div>';
     if (hasExpiry) {
       var daysText = Utils.formatExpiryShort(evaluated.expDays, false);
-      var expiryDays = '<span class="detail-card-expiry-days detail-card-status pill pill--l detail-card-status--' + tone + '" aria-label="' +
+      var expiryDays = '<span class="detail-card-expiry-days detail-card-status pill pill--m detail-card-status--' + tone + '" aria-label="' +
         daysText + '">' + daysText.replace(/ /g, '') + '</span>';
       cells += '<div><div class="detail-card-date-label">到期日期</div><div class="detail-card-date-expiry">' +
         Utils.escapeHtml(item.expDate) + expiryDays + '</div></div>';
@@ -570,6 +570,13 @@
       '<span class="visually-hidden">' + label + ' </span>' + Utils.escapeHtml(text) + '</span>';
   }
 
+  // Icons separate location and channel; only the icon-less purchase text needs a dot.
+  function cardMetaLine(item, purchaseText) {
+    var icons = [item.location ? cardMetaItem('map-pin', '存放位置', item.location) : '',
+      item.batchCode ? cardMetaItem('shopping-bag', '购入渠道', item.batchCode) : ''].filter(Boolean).join(' ');
+    return [icons, purchaseText].filter(Boolean).join(' · ');
+  }
+
   function renderSupplyInventoryCard(group, historyIcon, productQuantity) {
     var item = group.item;
     var enoughData = Number.isFinite(Number(group.averageCycleDays)) && Number(group.averageCycleDays) > 0 && group.remainingDays !== null;
@@ -583,9 +590,8 @@
     var unitPrice = Utils.formatMoney(item.price, item.currency, group.unit);
     var specPrice = [spec ? spec + '/' + group.unit : '', unitPrice].filter(Boolean).join(' · ');
     var purchased = Number(item.lastQuantity) || (Number(item.quantity) || 0) + (Number(item.eatenCount) || 0);
-    var locationPurchase = [item.location ? cardMetaItem('map-pin', '存放位置', item.location) : '',
-      item.batchCode ? cardMetaItem('shopping-bag', '购入渠道', item.batchCode) : '',
-      purchased > 0 ? '购入 ' + Utils.escapeHtml(Utils.formatNumber(purchased) + group.unit) : ''].filter(Boolean).join(' · ');
+    var locationPurchase = cardMetaLine(item,
+      purchased > 0 ? '购入 ' + Utils.escapeHtml(Utils.formatNumber(purchased) + group.unit) : '');
     var ev = evaluate(item);
     var datePanel = renderDetailedDatePanel(item, ev, opened);
     var freshPanel = '';
@@ -1237,10 +1243,7 @@
         var per100 = catInfo.group === 'food' && !it.flavors ? Utils.formatPer100gPrice(it.price, it.currency, it.unit_net_weight_g) : '';
         priceLine = Utils.escapeHtml(price) + (per100 ? '（' + per100 + '）' : '');
       }
-      var locationParts = [];
-      if (it.location) locationParts.push(cardMetaItem('map-pin', '存放位置', it.location));
-      if (it.batchCode) locationParts.push(cardMetaItem('shopping-bag', '购入渠道', it.batchCode));
-      if (it.purchasePackaging) locationParts.push(purchasePackagingText(it));
+      var locationLine = cardMetaLine(it);
 
       var datePanel = renderDetailedDatePanel(it, ev, stock.opened, shelfRole);
 
@@ -1272,9 +1275,9 @@
                 '<span class="detail-card-product-name">' + Utils.escapeHtml(it.name) + '</span>' +
                 (displaySpec ? '<span class="product-title-spec">' + Utils.escapeHtml(displaySpec) + '</span>' : '') + '</h3>' +
               (priceLine ? '<div class="detail-card-line detail-card-price">' + priceLine + '</div>' : '') +
-              (locationParts.length ? '<div class="detail-card-line detail-card-location" title="' +
-                Utils.escapeHtml([it.location, it.batchCode && '购入渠道 ' + it.batchCode, it.purchasePackaging && UI.purchasePackagingLabel(it.purchasePackaging, unit)].filter(Boolean).join(' · ')) +
-                '">' + locationParts.join(' · ') + '</div>' : '') +
+              (locationLine ? '<div class="detail-card-line detail-card-location" title="' +
+                Utils.escapeHtml([it.location, it.batchCode && '购入渠道 ' + it.batchCode].filter(Boolean).join(' · ')) +
+                '">' + locationLine + '</div>' : '') +
             '</div>' +
           '</div>' +
 
