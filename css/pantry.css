@@ -408,7 +408,6 @@
 :is(#viewPantry, #pantryDetailBackdrop) #filterResultCountText { font-size: var(--fs-support); }
 :is(#viewPantry, #pantryDetailBackdrop) .ios-btn-text { font-size: var(--fs-body); }
 
-#pantryDetailBackdrop #closePantryDetailBtn { font-size: var(--fs-heading); }
 
 /* ---------- Progress bars: one height per role (DESIGN-SYSTEM.md §6.1) ----------
    Primary box = --bar-primary-h whether it is the expiry box or the open box; grey box = --bar-secondary-h.
@@ -615,28 +614,26 @@
 #viewPantry #pantryPaginationBar.is-archive .list-pagination-trigger { color: var(--head-muted-raw); }
 #viewPantry #pantryPaginationBar.is-archive .list-pagination-trigger::before { border: 1.5px solid var(--ghost-border); background: var(--search-bg); }
 #viewPantry #pantryPaginationBar.is-archive .list-pagination-trigger b { color: var(--ink); font-weight: var(--fw-heavy); }
-#viewPantry #pantryPaginationBar .list-pagination-total { color: var(--text-faint-raw); font-size: var(--fs-support); white-space: nowrap; }
-#viewPantry #pantryPaginationBar .list-pagination-total.hidden-view { display: none; }
 
 /* ---------- Detail sheet (批次详情 / 核销记录): cream sheet like the add / edit sheets ---------- */
-#pantryDetailBackdrop .pantry-detail-sheet {
+:is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-sheet {
   box-sizing: border-box; padding: 0 var(--space-14) calc(22px + env(safe-area-inset-bottom, 0px)); border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--sheet-cream);
 }
-#pantryDetailBackdrop .pantry-detail-grip-area { height: auto; padding: 9px 0 0; }
-#pantryDetailBackdrop .pantry-detail-grip { width: 40px; height: 4px; border-radius: var(--radius-2); background: var(--grip-warm); }
-#pantryDetailBackdrop .pantry-detail-header { margin-top: var(--space-12); padding: 0; }
-#pantryDetailBackdrop .pantry-detail-title { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
-#pantryDetailBackdrop .pantry-detail-header h2 { color: var(--ink); font-size: var(--fs-heading); font-weight: var(--fw-heavy); white-space: nowrap; }
-#pantryDetailBackdrop .pantry-detail-tag {
+:is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-grip-area { height: auto; padding: 9px 0 0; }
+:is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-grip { width: 40px; height: 4px; border-radius: var(--radius-2); background: var(--grip-warm); }
+:is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-header { margin-top: var(--space-12); padding: 0; }
+:is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-title { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
+:is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-header h2 { color: var(--ink); font-size: var(--fs-heading); font-weight: var(--fw-heavy); white-space: nowrap; }
+:is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-tag {
   display: inline-flex; align-items: center; box-sizing: border-box; height: 20px; padding: 0 var(--space-8); border-radius: var(--radius-10);
   background: var(--status-used-bg); color: var(--status-used-text); font-size: var(--fs-caption); font-weight: var(--fw-heavy); white-space: nowrap;
 }
-#pantryDetailBackdrop .pantry-detail-tag.hidden-view { display: none; }
-#pantryDetailBackdrop #closePantryDetailBtn {
+:is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-tag.hidden-view { display: none; }
+:is(#pantryDetailBackdrop, #historyModalBackdrop) .sheet-close-btn {
   display: grid; place-items: center; flex: none; width: 32px; height: 32px; min-height: 32px; padding: 0; border: 0; border-radius: 50%;
-  background: var(--secondary-bg); color: var(--ink); font-size: 0;
+  background: var(--secondary-bg); color: var(--ink); font-size: 0; cursor: pointer;
 }
-#pantryDetailBackdrop #closePantryDetailBtn svg { width: 15px; height: 15px; stroke-width: 2.6; }
+:is(#pantryDetailBackdrop, #historyModalBackdrop) .sheet-close-btn svg { width: 15px; height: 15px; stroke-width: 2.6; }
 #pantryDetailBackdrop #pantryDetailBody { padding: var(--space-12) 0 0; }
 /* month to month: the list's own 8px gap + 6px = 14px above each later month header */
 #viewPantry #pantryList .redeemed-month + .redeemed-month .redeemed-month-head { margin-top: var(--space-6); }
@@ -666,18 +663,30 @@
 :is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-when small { color: var(--head-muted-raw); font-size: var(--fs-caption); font-weight: var(--fw-regular); }
 :is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-arrow { flex: none; color: var(--record-faint-raw); font-size: var(--fs-caption); }
 
-/* ---------- 库存流水行（原行内样式，字号按 TYPOGRAPHY.md §9.5 归并） ---------- */
-
-.stock-history-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-8); padding: var(--space-10) var(--space-12); border-radius: var(--radius-12); background: var(--control-bg); border: 1px solid var(--border-warm); }
-.stock-history-row .stock-history-main { min-width: 0; flex: 1; }
-.stock-history-row .stock-history-head { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 3px; }
-.stock-history-row .stock-history-action { padding: 1px 7px; border-radius: var(--radius-6); font-size: var(--fs-caption); font-weight: var(--fw-heavy); }
-.stock-history-row .stock-history-time { color: var(--text-muted); font-size: var(--fs-caption); }
-.stock-history-row .stock-history-name { color: var(--text-main); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
-.stock-history-row .stock-history-note { margin-top: var(--space-2); color: var(--text-muted); font-size: var(--fs-support); }
-.stock-history-row .stock-history-side { flex-shrink: 0; text-align: right; }
-.stock-history-row .stock-history-delta { font-size: var(--fs-body); font-weight: var(--fw-heavy); }
-.stock-history-row .stock-history-qty { margin-top: var(--space-2); color: var(--text-muted); font-size: var(--fs-caption); }
+/* ---------- 库存流水（DESIGN-SYSTEM.md §6.3）：总流水按天分组；单品流水是时间线 ---------- */
+.stock-history-day + .stock-history-day { margin-top: var(--space-14); }
+.stock-history-day-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-8); margin: 0 var(--space-6) var(--space-6); }
+.stock-history-day-head h3 { margin: 0; color: var(--head-muted-raw); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
+.stock-history-day-head span { color: var(--text-faint-raw); font-size: var(--fs-caption); }
+.stock-history-card { overflow: hidden; border: var(--page-card-border); border-radius: var(--radius-22); background: var(--page-card-bg); box-shadow: var(--page-card-shadow); font-variant-numeric: tabular-nums; }
+.stock-history-row { position: relative; display: flex; align-items: center; gap: var(--space-10); padding: var(--space-10) var(--space-14); }
+.stock-history-row + .stock-history-row { border-top: 1px solid var(--row-divider); }
+.stock-history-row .stock-history-action { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-12); }
+.stock-history-row .stock-history-action .ui-icon { margin: 0; }
+.stock-history-row .stock-history-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.stock-history-row .stock-history-name { color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); line-height: 1.3; }
+.stock-history-row .stock-history-name small { display: inline-block; max-width: 100%; color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-medium); }
+.stock-history-row .stock-history-note { margin-top: var(--space-2); color: var(--text-muted); font-size: var(--fs-support); line-height: 1.4; }
+.stock-history-row .stock-history-date { white-space: nowrap; }
+.stock-history-row .stock-history-side { flex: none; max-width: 42%; text-align: right; }
+.stock-history-row .stock-history-delta { font-size: var(--fs-emph); font-weight: var(--fw-heavy); line-height: 1.3; }
+.stock-history-row .stock-history-delta.is-text { font-size: var(--fs-support); }
+.stock-history-row .stock-history-qty { margin-top: var(--space-2); color: var(--text-muted); font-size: var(--fs-caption); line-height: 1.5; }
+.stock-history-card.is-timeline { padding: var(--space-6) 0; }
+.is-timeline .stock-history-row { align-items: flex-start; border-top: 0; }
+.is-timeline .stock-history-row .stock-history-action { z-index: 1; width: 28px; height: 28px; margin-top: var(--space-2); border-radius: 50%; }
+/* 连线：从这一条的圆点连到下一条 */
+.is-timeline .stock-history-row:not(:last-child)::before { content: ""; position: absolute; top: 26px; bottom: -14px; left: 27px; width: 2px; background: var(--row-divider); }
 
 /* 库存流水动作配色：由 data-action 决定，取代 JS 行内 style */
 .stock-history-row .stock-history-action[data-action="create"] { background: var(--ok-soft); color: var(--ok); }
@@ -696,7 +705,7 @@
 .stock-history-row .stock-history-delta[data-action="discard"] { color: var(--status-danger-text); }
 .stock-history-row .stock-history-action[data-action="revert"] { background: var(--purple-bg); color: var(--purple-text); }
 .stock-history-row .stock-history-delta[data-action="revert"] { color: var(--purple-text); }
-.stock-history-row .stock-history-action[data-action="adjust"] { background: var(--status-neutral-bg); color: var(--text-main); }
-.stock-history-row .stock-history-delta[data-action="adjust"] { color: var(--text-main); }
+.stock-history-row .stock-history-action[data-action="adjust"] { background: var(--status-neutral-bg); color: var(--text-title); }
+.stock-history-row .stock-history-delta[data-action="adjust"] { color: var(--text-title); }
 .stock-history-row .stock-history-action[data-action="delete"] { background: var(--danger-soft); color: var(--status-danger-text); }
 .stock-history-row .stock-history-delta[data-action="delete"] { color: var(--status-danger-text); }

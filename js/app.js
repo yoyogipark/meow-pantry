@@ -597,14 +597,14 @@
             '[data-action="preview-img"], [data-action="item-history"], [data-action="archive-history"], ' +
             '[data-action="card-menu"], [data-compact-detail], [data-redeemed-detail], [data-stock-detail], [data-compact-tip], [data-shelf-progress], [data-open-progress], ' +
             '#closeLightboxBtn, #lightboxDots [data-photo-index], #closePantryDetailBtn, #closeHistoryModalBtn, #dailyHistoryBack, ' +
-            '#categoryBar [data-cat], #prevPageBtn, #nextPageBtn, #pageSizeBtn, #pageJumpBtn, #pantryPaginationBar [data-page-choice], #statsSubTabSwitch [data-stats-subtab], ' +
+            '#categoryBar [data-cat], #prevPageBtn, #nextPageBtn, #pageSizeBtn, #pageJumpBtn, .list-pagination [data-page-choice], #statsSubTabSwitch [data-stats-subtab], ' +
             '#palGroupSwitch [data-pal-group], #palTierTabBar [data-tier-tab], ' +
             '#brandScopeBar [data-brand-scope], #brandCurrencyBar [data-brand-currency], #brandSortBtn, #brandShowAllBtn, ' +
             '#dailyWeekDays [data-daily-date], #dailyHistoryFilters [data-daily-history-filter], ' +
-            '#dailyHistoryMore, #dailyHistoryList [data-daily-history-date], #prevHistoryPageBtn, #nextHistoryPageBtn, ' +
+            '#dailyHistoryMore, #dailyHistoryList [data-daily-history-date], #prevHistoryPageBtn, #nextHistoryPageBtn, #historyPageJumpBtn, ' +
             '#historyTypeFilterBar [data-hist-type], #dailyPrevWeek, #dailyNextWeek, #goTodayBtn, #dailyWeekTitle, #jumpToAllDatesBtn, ' +
             '#openStockHistoryBtn, #settingsOpenHistoryBtn, #clearHistoryItemFilterBtn, #clearPantryFiltersBtn, ' +
-            '#resetFiltersBtn, #clearPalFilterBtn, #prevTierPageBtn, #nextTierPageBtn, #pantryDisplayToggle [data-display-mode], ' +
+            '#resetFiltersBtn, #clearPalFilterBtn, #prevTierPageBtn, #nextTierPageBtn, #tierPageJumpBtn, #pantryDisplayToggle [data-display-mode], ' +
             '#exportCsvBtn, #exportLogsCsvBtn, #exportStockHistoryCsvBtn, #copySummaryBtn, [data-status-filter]')) return;
       blockUnavailableAction(ev);
     }, true);
@@ -850,8 +850,12 @@
       function goToPage(page) {
         st[pageKey] = page;
         render();
+        var list = document.getElementById(listId);
+        // 弹窗里的内容自己滚动：滚回开头，弹窗标题行留在原位
+        var scroller = list.closest('[data-page-scroll]');
+        if (scroller) { scroller.scrollTop = 0; return; }
         var reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        document.getElementById(listId).scrollIntoView?.({
+        list.scrollIntoView?.({
           block: 'start',
           behavior: reduceMotion ? 'instant' : 'smooth'
         });
@@ -888,8 +892,11 @@
         popover.classList.toggle('is-long', isLong);
         popover.classList.toggle('is-few', values.length < 5);
         popover.classList.remove('hidden-view', 'is-below');
-        // 上方放不下（分页条靠近屏幕顶部）时改为向下弹出
-        popover.classList.toggle('is-below', popover.getBoundingClientRect().top < 0);
+        // 上方放不下（分页条靠近屏幕或弹窗顶部）时改为向下弹出
+        var sheet = host.closest('[data-page-scroll]') || host.closest('.modal-sheet');
+        var isBelow = popover.getBoundingClientRect().top < (sheet ? sheet.getBoundingClientRect().top : 0);
+        popover.classList.toggle('is-below', isBelow);
+        if (isBelow) popover.scrollIntoView?.({ block: 'nearest' });
         trigger.setAttribute('aria-expanded', 'true');
         openPagePopover = host;
         var grid = popover.querySelector('.page-popover-grid');
@@ -913,10 +920,11 @@
     }, true);
     document.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape' || !openPagePopover) return;
+      ev.stopPropagation(); // 只关浮窗，不连带关掉外层弹窗
       var trigger = openPagePopover.querySelector('.list-pagination-trigger');
       closePagePopover();
       trigger.focus({ preventScroll: true });
-    });
+    }, true);
     bindListPageButtons('pantryPaginationBar', 'pantryList', 'pantryPage', UI.renderPantryList);
     document.getElementById('pageSizeSelect').addEventListener('change', function () {
       st.pantryPageSize = Number(this.value) || 5;
@@ -2259,8 +2267,9 @@
         var list = document.getElementById('pantryList');
         var targetButton;
         for (var pageIndex = 0; pageIndex <= st.items.length; pageIndex++) {
-          targetButton = Array.from(list.querySelectorAll('[data-action="item-history"]')).find(function (button) {
-            return button.dataset.id === target.id;
+          // 详细卡片认「历史记录」按钮，极简行认整行按钮
+          targetButton = Array.from(list.querySelectorAll('[data-action="item-history"], [data-compact-detail]')).find(function (button) {
+            return (button.dataset.compactDetail || button.dataset.id) === target.id;
           });
           if (targetButton || document.getElementById('nextPageBtn').disabled) break;
           st.pantryPage += 1;
@@ -2397,12 +2406,7 @@
       Stats.renderStatsView();
       document.querySelector('#palTierTabBar [data-tier-tab]').focus();
     });
-    document.getElementById('prevTierPageBtn').addEventListener('click', function () {
-      if (st.tierPage > 1) { st.tierPage -= 1; Stats.renderStatsView(); }
-    });
-    document.getElementById('nextTierPageBtn').addEventListener('click', function () {
-      st.tierPage += 1; Stats.renderStatsView();
-    });
+    bindListPageButtons('tierPaginationBar', 'palTierCardsList', 'tierPage', Stats.renderStatsView);
 
     document.getElementById('recent30PrefBox').addEventListener('click', function (ev) {
       var summary = ev.target.closest('.feeding-rank-detail > summary');
@@ -2526,6 +2530,8 @@
       UI.openStockHistoryModal('');
     });
     document.getElementById('closeHistoryModalBtn').addEventListener('click', UI.closeStockHistoryModal);
+    UI.bindSheetSwipeClose(document.querySelector('.history-sheet'), UI.closeStockHistoryModal);
+    UI.bindScrollDivider(document.querySelector('.history-scroll'), document.querySelector('.history-top'));
     document.getElementById('historyModalBackdrop').addEventListener('click', function (ev) {
       if (ev.target === document.getElementById('historyModalBackdrop')) UI.closeStockHistoryModal();
     });
@@ -2547,12 +2553,7 @@
       st.historyPage = 1;
       UI.renderStockHistoryModal();
     });
-    document.getElementById('prevHistoryPageBtn').addEventListener('click', function () {
-      if (st.historyPage > 1) { st.historyPage -= 1; UI.renderStockHistoryModal(); }
-    });
-    document.getElementById('nextHistoryPageBtn').addEventListener('click', function () {
-      st.historyPage += 1; UI.renderStockHistoryModal();
-    });
+    bindListPageButtons('historyPaginationBar', 'stockHistoryList', 'historyPage', UI.renderStockHistoryModal);
     document.getElementById('exportStockHistoryCsvBtn').addEventListener('click', function () {
       exportCsv(Storage.exportStockHistoryCsv, '已导出库存变动流水 CSV');
     });

@@ -366,12 +366,14 @@
   };
 
   Utils.paginateList = function (entries, state, pageKey, pager) {
-    var size = state[pageKey + 'Size'];
-    if (![5, 10, 20, 50].includes(size)) size = 5;
+    // 没有「每页」按钮的分页（适口性记录、库存流水）用固定条数，只有一页时整条不显示
+    var sizeBox = pager.querySelector('.list-pagination-size');
+    var size = Number(state[pageKey + 'Size']);
+    if (sizeBox ? ![5, 10, 20, 50].includes(size) : !(size > 0)) size = 5;
     var totalPages = Math.max(1, Math.ceil(entries.length / size));
     var page = Math.min(totalPages, Math.max(1, state[pageKey]));
     state[pageKey] = page;
-    pager.classList.toggle('hidden-view', entries.length === 0);
+    pager.classList.toggle('hidden-view', sizeBox ? entries.length === 0 : totalPages === 1);
     var count = pager.querySelector('.list-pagination-count');
     count.textContent = page + ' / ' + totalPages;
     var jump = pager.querySelector('.list-pagination-jump');
@@ -385,9 +387,11 @@
     jumpSelect.value = String(page);
     jump.querySelector('button').setAttribute('aria-label', '第 ' + page + ' 页，共 ' + totalPages + ' 页，点按选页');
     pager.querySelector('.list-pagination-buttons').classList.toggle('hidden-view', totalPages === 1);
-    pager.querySelector('.list-pagination-size select').value = size;
-    pager.querySelector('.list-pagination-size b').textContent = size;
-    pager.querySelector('.list-pagination-size button').setAttribute('aria-label', '每页 ' + size + ' 条，点按更改');
+    if (sizeBox) {
+      sizeBox.querySelector('select').value = size;
+      sizeBox.querySelector('b').textContent = size;
+      sizeBox.querySelector('button').setAttribute('aria-label', '每页 ' + size + ' 条，点按更改');
+    }
     var buttons = pager.querySelectorAll('.list-pagination-buttons button');
     buttons[0].disabled = page === 1;
     buttons[1].disabled = page === totalPages;
@@ -528,6 +532,17 @@
       return note.replace(' · 到期 ', ' · 到期日期 ');
     }
     return note;
+  };
+
+  // 流水行里的说明：操作名已经写在旁边，去掉重复的开头（导出 CSV 仍用完整说明）
+  var REDUNDANT_HISTORY_NOTES = ['新录入库存批次', '同款复购新建批次', '编辑批次修改库存数量', '手动删除批次记录', '已记录开封日期', '记录日用品开始使用日期'];
+  Utils.shortStockHistoryNote = function (action, note) {
+    var text = Utils.formatStockHistoryNote(action, note);
+    if (REDUNDANT_HISTORY_NOTES.includes(text)) return '';
+    return text.replace(/^(新录入库存批次|同款复购新建批次) · /, '')
+      .replace(/^开启拆封保鲜倒计时（(.+)）$/, '$1')
+      .replace(/^分顿投喂 (?=\S)/, '')
+      .replace(/^口味：/, '');
   };
 
   Utils.formatListDate = function (value, fallback) {

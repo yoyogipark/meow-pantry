@@ -3423,6 +3423,15 @@ async function run() {
   assert.equal(state.activeTab, 'pantry');
   assert.ok(el('pantryList').querySelector('[data-action="item-history"][data-id="no-remainder"]'));
   ui.switchTab('stats');
+  // compact rows have no history button: the link must still land on the page with that batch
+  state.pantryDisplayMode = 'compact';
+  renderEveryTab();
+  const toastsBefore = el('toastEl').textContent;
+  el('categoryStatsGrid').querySelector('[data-forecast-action="remainder"]').click();
+  assert.ok(el('pantryList').querySelector('[data-compact-detail="no-remainder"]'));
+  assert.equal(el('toastEl').textContent, toastsBefore);
+  state.pantryDisplayMode = 'card';
+  ui.switchTab('stats');
   console.log('Feeding analysis warnings, timeline and remainder links pass');
   reset(make('brand-food', 2, '杯', { brand: '普通品牌' }),
     make('brand-supp', 1, '袋', { brand: '营养品牌', category: 'supp' }));
@@ -4100,6 +4109,8 @@ async function run() {
   assert.doesNotMatch(el('pantryList').textContent, /鸡肉甲|鸡肉丙|鸡肉丁/);
   el('openStockHistoryBtn').click();
   assert.equal(el('historyModalBackdrop').classList.contains('hidden-view'), false);
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(w.document.activeElement.id, 'closeHistoryModalBtn', 'Opening the history does not select the search box');
   ui.closeStockHistoryModal();
   el('pantryDisplayToggle').querySelector('[data-display-mode="compact"]').click();
   assert.equal(el('pantryDisplayToggle').querySelector('[data-display-mode="compact"]').getAttribute('aria-pressed'), 'true');
@@ -5493,6 +5504,42 @@ async function run() {
   [state.historyItemFilter, state.historyProductFilter, state.historyTypeFilter, state.historySearchQuery] = ['', '', 'all', ''];
   ui.renderStockHistoryModal();
   assert.match(el('stockHistoryList').textContent, /到期日期 2027-01-02/);
+  // total history: one card per day; one product: a timeline that writes each date once
+  const flow = (id, timestamp, action, more) => domain.sanitizeStockHistoryEntry(Object.assign({ id, timestamp, action, itemId: 'flow-item', category: 'can', brand: '流水牌', name: '流水罐', unit: '罐', beforeQty: 6, afterQty: 6 }, more));
+  state.stockHistory = [
+    flow('f1', '2025-03-04 21:36', 'partial', { deltaText: '余96.84%罐', note: '分顿投喂 4g' }),
+    flow('f2', '2025-03-04 08:15', 'open', { deltaText: '拆封 1罐', note: '开启拆封保鲜倒计时（建议 3 天内吃完）' }),
+    flow('f3', '2025-03-01 09:00', 'adjust', { deltaText: '-2罐', note: '编辑批次修改库存数量', beforeQty: 8 }),
+    flow('f4', '2025-03-01 08:00', 'create', { itemId: 'other-item', name: '<b>别的</b>', deltaText: '+1罐', note: '新录入库存批次', beforeQty: 0, afterQty: 1 })
+  ];
+  ui.renderStockHistoryModal();
+  const flowText = selector => Array.from(el('stockHistoryList').querySelectorAll(selector), node => node.textContent);
+  assert.equal(el('historyModalTitle').textContent, '库存流水');
+  const flowScroller = el('stockHistoryList').closest('.history-scroll');
+  ['historyProductCard', 'historySearchInput', 'historyTypeFilterBar', 'historyPaginationBar'].forEach(id => assert.ok(flowScroller.contains(el(id)), id + ' scrolls with the list'));
+  assert.ok(!flowScroller.contains(el('closeHistoryModalBtn')), 'The title row stays fixed');
+  assert.deepEqual(flowText('.stock-history-day-head'), ['2025年3月4日 周二2 条', '2025年3月1日 周六2 条']);
+  assert.deepEqual(flowText('.stock-history-note'), ['21:36 · 分顿投喂 · 4g', '08:15 · 拆封启用 · 建议 3 天内吃完', '09:00 · 手动改库存', '08:00 · 新增入库']);
+  assert.deepEqual(flowText('.stock-history-delta'), ['余 96.84%', '拆封 1罐', '−2罐', '+1罐']);
+  assert.deepEqual(flowText('.stock-history-qty'), ['库存 6罐', '库存 6罐', '8 → 6罐', '0 → 1罐']);
+  assert.equal(el('stockHistoryList').querySelector('b'), null);
+  assert.equal(el('historyRetentionNotice').classList.contains('hidden-view'), false, 'The last page carries the notice');
+  assert.ok(el('historyProductCard').classList.contains('hidden-view'));
+  state.historyItemFilter = 'flow-item';
+  ui.renderStockHistoryModal();
+  assert.equal(el('historyModalTitle').textContent, '商品流水');
+  assert.match(el('historyProductCard').textContent, /流水牌 · 湿粮流水罐/);
+  assert.ok(el('historySearchField').classList.contains('hidden-view'));
+  assert.deepEqual(flowText('.stock-history-name'), ['分顿投喂', '拆封启用', '手动改库存']);
+  assert.deepEqual(flowText('.stock-history-note'), ['2025年3月4日 21:36 · 4g', '08:15 · 建议 3 天内吃完', '2025年3月1日 09:00']);
+  el('clearHistoryItemFilterBtn').click();
+  assert.equal(el('historyModalTitle').textContent, '库存流水');
+  assert.equal(flowText('.stock-history-row').length, 4);
+  state.stockHistory = [flow('f5', '2025-03-05 10:52', 'partial', { deltaText: '单件剩余 50%', note: '口味：Chicken' })];
+  ui.renderStockHistoryModal();
+  assert.deepEqual(flowText('.stock-history-delta'), ['余 50%']);
+  assert.deepEqual(flowText('.stock-history-note'), ['10:52 · 分顿投喂 · Chicken']);
+  state.stockHistory = [domain.sanitizeStockHistoryEntry({ id: 'history-date-label', action: 'create', note: originalHistoryNote })];
   let historyCsv = '';
   storage.triggerFileDownload = (_name, content) => { historyCsv = content; };
   storage.exportStockHistoryCsv();
@@ -6235,7 +6282,7 @@ async function run() {
   assert.equal(el('fieldNetWeight').value, '6000');
   ui.closeItemModal();
   ui.openStockHistoryModal(groupedLiters.id, true);
-  assert.match(el('historyCountBadge').textContent, /2条记录/);
+  assert.match(el('historyCountBadge').textContent, /^共 2 条$/);
   ui.closeStockHistoryModal();
   const groupingBackup = (await backup());
   assert.ok((await restore(groupingBackup, false)).ok);

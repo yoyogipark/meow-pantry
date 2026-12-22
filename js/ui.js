@@ -1772,29 +1772,73 @@
     if (searchInp) searchInp.value = '';
     st.historySearchQuery = '';
     UI.renderStockHistoryModal();
-    UI.showModal('historyModalBackdrop', 'historySearchInput');
+    document.querySelector('#historyModalBackdrop [data-page-scroll]').scrollTop = 0;
+    UI.showModal('historyModalBackdrop', 'closeHistoryModalBtn'); // 不自动选中搜索框，免得弹出键盘
   };
 
   UI.closeStockHistoryModal = function () {
     UI.hideModal('historyModalBackdrop');
   };
 
+  // 单品流水顶部的商品卡；商品已删除时用流水里留下的品牌和名称
+  function renderHistoryProduct(single) {
+    var st = MP.state;
+    var card = document.getElementById('historyProductCard');
+    card.classList.toggle('hidden-view', !single);
+    card.innerHTML = '';
+    if (!single) return;
+    var id = st.historyItemFilter;
+    var item = st.items.find(function (entry) { return entry.id === id || entry.sourceBatchId === id; });
+    var info = item || st.stockHistory.find(function (entry) { return entry.itemId === id; });
+    if (!info) { card.classList.add('hidden-view'); return; }
+    var photo = item && MP.getItemCoverSrc(item);
+    var stock = '';
+    if (item) {
+      var quantity = st.historyProductFilter ? st.items.reduce(function (sum, entry) {
+        return Number(entry.quantity) > 0 && Domain.getProductGroupKey(entry) === st.historyProductFilter ? sum + Number(entry.quantity) : sum;
+      }, 0) : Number(item.quantity) || 0;
+      stock = '<div class="history-product-stock"><strong>' + Utils.escapeHtml(Utils.formatQuantity(Utils.round2(quantity), item.unit || '件')) +
+        '</strong><small>' + (st.historyProductFilter ? '同款在库' : '本批在库') + '</small></div>';
+    }
+    card.innerHTML = '<span class="history-product-photo">' +
+      (photo ? '<img ' + Utils.photoAttributes(photo, item) + ' alt="">' : Utils.getCategoryIcon(info.category)) + '</span>' +
+      '<div class="history-product-copy"><div class="history-product-meta">' +
+      Utils.escapeHtml([info.brand, (MP.CATEGORIES[info.category] || MP.CATEGORIES.dry).label].filter(Boolean).join(' · ')) + '</div>' +
+      '<div class="history-product-name">' + Utils.escapeHtml(info.name) + '</div></div>' + stock;
+  }
+
+  function historyDay(entry) {
+    var stamp = String(entry.timestamp || '').slice(0, 10);
+    return Utils.normalizeDateStr(/^\d{4}-\d{2}-\d{2}$/.test(stamp) ? stamp : entry.date) || '';
+  }
+
+  function historyRow(entry, single, dayLabel) {
+    var action = MP.STOCK_ACTION_META[entry.action] ? entry.action : 'adjust';
+    var meta = MP.STOCK_ACTION_META[action];
+    var time = (String(entry.timestamp || '').match(/\d{2}:\d{2}/) || [''])[0];
+    var note = [single ? [dayLabel, time].filter(Boolean).join(' ') : time, single ? '' : meta.label,
+      Utils.shortStockHistoryNote(entry.action, entry.note)].filter(Boolean).join(' · ');
+    // 「余96.84%包」→「余 96.84%」，减号用真正的负号；不是数量变化的说明文字用小一号
+    var delta = String(entry.deltaText || '—').replace(/^单件剩余 /, '余').replace(/^余([\d.]+%).*$/, '余 $1').replace(/^余(?=\d)/, '余 ').replace(/^-(?=\d)/, '−');
+    var after = Utils.formatQuantity(entry.afterQty, entry.unit);
+    return '<div class="stock-history-row">' +
+      '<span class="stock-history-action" data-action="' + action + '">' + Utils.uiIcon(meta.icon, single ? 16 : 20) + '</span>' +
+      '<div class="stock-history-main"><div class="stock-history-name">' + (single ? meta.label
+        : Utils.escapeHtml(entry.name) + (entry.brand ? ' <small>' + Utils.escapeHtml(entry.brand) + '</small>' : '')) + '</div>' +
+      '<div class="stock-history-note">' + Utils.escapeHtml(note).replace(/\d{4}-\d{2}-\d{2}/g, '<span class="stock-history-date">$&</span>') + '</div></div>' +
+      '<div class="stock-history-side"><div class="stock-history-delta' + (delta.length > 9 || !/\d/.test(delta) ? ' is-text' : '') + '" data-action="' + action + '">' + Utils.escapeHtml(delta) + '</div>' +
+      '<div class="stock-history-qty">' + (Number(entry.beforeQty) === Number(entry.afterQty) ? '库存 ' : Utils.formatNumber(entry.beforeQty) + ' → ') + Utils.escapeHtml(after) + '</div></div></div>';
+  }
+
+  function historyDayLabel(day) { return day ? Utils.formatRelativeYearDate(day) : '日期未记录'; }
+
   UI.renderStockHistoryModal = function () {
     var st = MP.state;
-    var titleEl = document.getElementById('historyModalTitle');
-    var clearItemBtn = document.getElementById('clearHistoryItemFilterBtn');
-
-    if (st.historyItemFilter) {
-      var refItem = st.items.find(function (x) { return x.id === st.historyItemFilter || x.sourceBatchId === st.historyItemFilter; });
-      titleEl.innerHTML = Utils.iconLabel('scroll-text', refItem ? (st.historyProductFilter ? refItem.name + ' · 流水' : '流水 · ' + refItem.brand + ' ' + refItem.name) : '单品库存操作流水', 20);
-      if (clearItemBtn) {
-        clearItemBtn.textContent = st.historyProductFilter ? '查看全部流水' : '查看全部商品';
-        clearItemBtn.classList.remove('hidden-view');
-      }
-    } else {
-      titleEl.innerHTML = Utils.iconLabel('scroll-text', '库存操作历史流水', 20);
-      if (clearItemBtn) clearItemBtn.classList.add('hidden-view');
-    }
+    var single = Boolean(st.historyItemFilter);
+    document.getElementById('historyModalTitle').textContent = single ? '商品流水' : '库存流水';
+    document.getElementById('clearHistoryItemFilterBtn').classList.toggle('hidden-view', !single);
+    document.getElementById('historySearchField').classList.toggle('hidden-view', single);
+    renderHistoryProduct(single);
 
     var tBtns = document.querySelectorAll('#historyTypeFilterBar [data-hist-type]');
     for (var i = 0; i < tBtns.length; i++) {
@@ -1829,10 +1873,12 @@
 
     var listEl = document.getElementById('stockHistoryList');
     var pagerEl = document.getElementById('historyPaginationBar');
-    document.getElementById('historyCountBadge').textContent = '共 ' + Utils.formatQuantity(matched.length, '条记录');
+    document.getElementById('historyCountBadge').textContent = '共 ' + matched.length + ' 条';
     document.getElementById('historyRetentionNotice').textContent =
       '库存流水现已不设条数上限；旧版本已裁剪的历史无法自动恢复。';
 
+    var noticeEl = document.getElementById('historyRetentionNotice');
+    noticeEl.classList.add('hidden-view');
     if (matched.length === 0) {
       if (pagerEl) pagerEl.classList.add('hidden-view');
       listEl.innerHTML =
@@ -1840,43 +1886,32 @@
       return;
     }
 
-    var hSize = Number(st.historyPageSize) || 15;
-    var hPages = Math.max(1, Math.ceil(matched.length / hSize));
-    if (st.historyPage > hPages) st.historyPage = hPages;
-    if (st.historyPage < 1) st.historyPage = 1;
-    var sliced = matched.slice((st.historyPage - 1) * hSize, st.historyPage * hSize);
+    var sliced = Utils.paginateList(matched, st, 'historyPage', pagerEl);
+    // 说明只放在总流水的最后一页，最旧的记录下面
+    noticeEl.classList.toggle('hidden-view', single || sliced[sliced.length - 1] !== matched[matched.length - 1]);
 
-    if (hPages > 1) {
-      pagerEl.classList.remove('hidden-view');
-      document.getElementById('historyPageInfo').textContent = '第 ' + Utils.formatNumber(st.historyPage) + ' / ' + Utils.formatQuantity(hPages, '页');
-      document.getElementById('prevHistoryPageBtn').disabled = (st.historyPage <= 1);
-      document.getElementById('nextHistoryPageBtn').disabled = (st.historyPage >= hPages);
-    } else {
-      pagerEl.classList.add('hidden-view');
+    if (single) {
+      var previousDay = null;
+      listEl.innerHTML = '<div class="stock-history-card is-timeline">' + sliced.map(function (entry) {
+        var day = historyDay(entry);
+        var label = day === previousDay ? '' : historyDayLabel(day); // 同一天只在第一条写日期
+        previousDay = day;
+        return historyRow(entry, true, label);
+      }).join('') + '</div>';
+      return;
     }
-
-    listEl.innerHTML = sliced.map(function (h) {
-      var meta = MP.STOCK_ACTION_META[h.action] || MP.STOCK_ACTION_META.adjust;
-      var timestamp = h.timestamp;
-      if (/^\d{4}-\d{2}-\d{2}/.test(timestamp) && timestamp.slice(0, 4) === Utils.getTodayStr().slice(0, 4)) {
-        timestamp = timestamp.slice(5);
-      }
-      return (
-        '<div class="stock-history-row">' +
-          '<div class="stock-history-main">' +
-            '<div class="stock-history-head">' +
-              '<span class="stock-history-action" data-action="' + Utils.escapeHtml(MP.STOCK_ACTION_META[h.action] ? h.action : 'adjust') + '">' + Utils.iconLabel(meta.icon, meta.label) + '</span>' +
-              '<span class="stock-history-time">' + Utils.escapeHtml(timestamp) + '</span>' +
-            '</div>' +
-            '<div class="stock-history-name">' + Utils.getCategoryIcon(h.category) + ' [' + Utils.escapeHtml(h.brand) + '] ' + Utils.escapeHtml(h.name) + '</div>' +
-            (h.note ? '<div class="stock-history-note">' + Utils.escapeHtml(Utils.formatStockHistoryNote(h.action, h.note)) + '</div>' : '') +
-          '</div>' +
-          '<div class="stock-history-side">' +
-            '<div class="stock-history-delta" data-action="' + Utils.escapeHtml(MP.STOCK_ACTION_META[h.action] ? h.action : 'adjust') + '">' + Utils.escapeHtml(h.deltaText || '—') + '</div>' +
-            '<div class="stock-history-qty">' + Utils.formatNumber(h.beforeQty) + ' → ' + Utils.escapeHtml(Utils.formatQuantity(h.afterQty, h.unit)) + '</div>' +
-          '</div>' +
-        '</div>'
-      );
+    var dayCounts = new Map();
+    matched.forEach(function (entry) { var day = historyDay(entry); dayCounts.set(day, (dayCounts.get(day) || 0) + 1); });
+    var days = [];
+    sliced.forEach(function (entry) {
+      var day = historyDay(entry);
+      if (!days.length || days[days.length - 1].day !== day) days.push({ day: day, rows: [] });
+      days[days.length - 1].rows.push(historyRow(entry, false));
+    });
+    listEl.innerHTML = days.map(function (group) {
+      return '<section class="stock-history-day"><div class="stock-history-day-head"><h3>' +
+        [historyDayLabel(group.day), Utils.getWeekdayName(group.day)].filter(Boolean).join(' ') + '</h3><span>' + dayCounts.get(group.day) + ' 条</span></div>' +
+        '<div class="stock-history-card">' + group.rows.join('') + '</div></section>';
     }).join('');
   };
 
