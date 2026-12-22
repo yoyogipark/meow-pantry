@@ -901,7 +901,7 @@
         var mainCost = null;
         costs.forEach(function (cost, currency) { if (!mainCost || cost.units > mainCost.units) mainCost = Object.assign({ currency: currency }, cost); });
         if (mainCost) {
-          cells.push([Math.round(mainCost.price / mainCost.units).toLocaleString('en-US'),
+          cells.push([Utils.formatDecimal(Math.round(mainCost.price / mainCost.units), 0, 0),
             (MP.CURRENCIES[mainCost.currency] || MP.CURRENCIES.CNY).unitWord, '平均每' + unit]);
         }
         var summary = cells.length ? '<div class="redeemed-stats">' + cells.map(function (cell) {
@@ -962,7 +962,7 @@
           content.summary + '</div></div>' + content.batches + content.detailFooter + '</article>';
       }
       var compact = st.pantryDisplayMode === 'compact';
-      listEl.style.gap = compact ? '8px' : '12px';
+      listEl.classList.toggle('is-tight', compact);
       var months = new Map();
       var cards = [];
       pagedItems.forEach(function (entry) {
@@ -1132,7 +1132,7 @@
     };
 
     if (st.pantryDisplayMode === 'compact') {
-      listEl.style.gap = '8px';
+      listEl.classList.add('is-tight');
       var compactRows = pagedItems.map(function (entry) {
         if (entry.archive) return renderCompactArchive(entry.archive);
         var it = entry.item;
@@ -1187,7 +1187,7 @@
     }
 
     // Detailed Product Card Mode (Enhanced with Group Styling, Per-100g Price, Last-Fed Tag & History Button)
-    listEl.style.gap = supplyMode ? '8px' : '12px';
+    listEl.classList.toggle('is-tight', supplyMode);
     function renderDetailedItem(entry) {
       if (entry.archive) return renderDetailedArchive(entry.archive);
       var it = entry.item;

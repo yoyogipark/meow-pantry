@@ -1041,9 +1041,7 @@
         var tpPrev = document.getElementById('prevTierPageBtn');
         var tpNext = document.getElementById('nextTierPageBtn');
         tpPrev.disabled = (st.tierPage <= 1);
-        tpPrev.style.opacity = st.tierPage <= 1 ? '0.45' : '1';
         tpNext.disabled = (st.tierPage >= tTotalPages);
-        tpNext.style.opacity = st.tierPage >= tTotalPages ? '0.45' : '1';
       } else {
         tierPagerEl.classList.add('hidden-view');
       }
@@ -1359,7 +1357,7 @@
       return hash % 6;
     }
     function brandAmount(amount, currency) {
-      return amount.toLocaleString('en-US', { minimumFractionDigits: currency === 'JPY' ? 0 : 2, maximumFractionDigits: currency === 'JPY' ? 0 : 2 }) +
+      return Utils.formatDecimal(amount, currency === 'JPY' ? 0 : 2, currency === 'JPY' ? 0 : 2) +
         (currency === 'JPY' ? '円' : '元');
     }
     if (brandNames.length === 0) {

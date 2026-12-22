@@ -24,7 +24,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewDaily #dailyHome .calendar-tray {
   position: relative;
   box-sizing: border-box;
-  padding: 16px 12px 10px;
+  padding: var(--space-16) var(--space-12) var(--space-10);
   border-radius: var(--page-card-radius);
   border: 1px solid var(--tray-border);
   background:
@@ -50,7 +50,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   grid-template-columns: 32px minmax(0, 1fr) 32px auto;
   align-items: center;
   gap: 0;
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-6);
 }
 #viewDaily #dailyHome .calendar-tray .daily-week-heading > #dailyPastWeek.hidden-view { display: none; }
 #viewDaily #dailyHome .calendar-tray .daily-icon-btn {
@@ -61,7 +61,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewDaily #dailyHome .calendar-tray .daily-icon-btn svg { width: 18px; height: 18px; stroke-width: 2.6; }
 #viewDaily #dailyHome .calendar-tray .daily-icon-btn:disabled { color: var(--muted); opacity: .5; }
 #viewDaily #dailyHome .calendar-tray .daily-week-title {
-  display: inline-flex; align-items: center; justify-self: center; gap: 6px; min-width: 0; padding: 0;
+  display: inline-flex; align-items: center; justify-self: center; gap: var(--space-6); min-width: 0; padding: 0;
   color: var(--ink); font-size: var(--fs-emph); font-weight: var(--fw-bold); line-height: 20px; white-space: nowrap;
 }
 #viewDaily #dailyHome .calendar-tray .daily-week-title span { white-space: nowrap; }
@@ -118,7 +118,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   width: 46px;
   height: 66px;
   margin-top: -8px;
-  padding: 12px 0 0;
+  padding: var(--space-12) 0 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -134,25 +134,25 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   color: var(--palette-ffffff); font-size: var(--fs-title-lg); font-weight: var(--fw-heavy);
 }
 #viewDaily #dailyHome .calendar-tray .daily-week-days [aria-current="date"] i.has-record {
-  width: 6px; height: 6px; margin-top: 2px; background: var(--palette-ffffff);
+  width: 6px; height: 6px; margin-top: var(--space-2); background: var(--palette-ffffff);
 }
 
 /* ---------- 5. Care reminder (below the tray) ---------- */
 #viewDaily #dailyHome #dailyMedReminders .med-reminder-group {
   border: 1px solid var(--remind-border); border-radius: var(--page-card-radius); background: var(--remind-bg); box-shadow: var(--card-shadow);
 }
-#viewDaily #dailyHome #dailyMedReminders .med-reminder-group > .daily-care-reminder-summary { padding: 9px 14px; gap: 10px; }
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-group > .daily-care-reminder-summary { padding: 9px var(--space-14); gap: var(--space-10); }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary .med-reminder-icon {
   display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%;
   background: var(--palette-ffffff); box-shadow: var(--shadow-float); color: var(--remind-icon);
 }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary .med-reminder-icon svg { width: 20px; height: 20px; color: var(--remind-icon); }
-#viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-heading { gap: 8px; white-space: nowrap; }
+#viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-heading { gap: var(--space-8); white-space: nowrap; }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-heading strong {
   color: var(--ink); font-size: var(--fs-title); font-weight: var(--fw-heavy); white-space: nowrap;
 }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-overdue {
-  padding: 2px 8px; border-radius: 10px; background: var(--overdue-bg); color: var(--overdue-text);
+  padding: var(--space-2) var(--space-8); border-radius: 10px; background: var(--overdue-bg); color: var(--overdue-text);
   font-size: var(--fs-label-sm); font-weight: var(--fw-heavy); line-height: 14px; white-space: nowrap;
 }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary .med-reminder-copy > p {
@@ -175,7 +175,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 }
 #viewDaily #dailyHome #dailyQuickFeedTrack::-webkit-scrollbar { display: none; }
 #viewDaily #dailyHome #dailyQuickFeedTrack .pill-chip {
-  flex: none; box-sizing: border-box; height: 32px; min-height: 32px; padding: 0 12px;
+  flex: none; box-sizing: border-box; height: 32px; min-height: 32px; padding: 0 var(--space-12);
   border: 1.5px solid var(--chip-border); border-radius: 16px; background: var(--chip-bg); box-shadow: none;
   color: var(--chip-text); font-size: var(--fs-label); font-weight: var(--fw-bold); line-height: 29px; white-space: nowrap;
 }
@@ -218,18 +218,18 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewDaily #dailyHome #dailyTotals :is(.daily-total-unit, .daily-target) {
   color: var(--muted); font-size: var(--fs-label-sm); font-weight: var(--fw-semibold); white-space: nowrap;
 }
-#viewDaily #dailyHome #dailyTotals .daily-total-track { height: 7px; margin-top: 6px; border-radius: 4px; background: var(--track); }
+#viewDaily #dailyHome #dailyTotals .daily-total-track { height: 7px; margin-top: var(--space-6); border-radius: 4px; background: var(--track); }
 #viewDaily #dailyHome #dailyTotals .daily-total-track span { border-radius: 4px; background: var(--feed-green); }
 #viewDaily #dailyHome #dailyTotals .daily-total-track .is-over { background: var(--tone-soon-bar); }
 
 /* 7.2 Day detail */
-#viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-records { gap: 6px; }
+#viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-records { gap: var(--space-6); }
 #viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-record { grid-template-columns: 26px minmax(0, 1fr); }
 #viewDaily #dailyHome .daily-detail-card .daily-record-timeline { width: 26px; color: var(--record-paw); }
 #viewDaily #dailyHome .daily-detail-card .daily-record-timeline svg { width: 16px; height: 16px; background: var(--card-bg); }
 #viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-record-content,
 #viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-record--nursing .daily-record-content {
-  padding: 7px 4px 7px 7px; border: 1px solid var(--card-border); border-radius: 16px; background: var(--row-bg);
+  padding: 7px var(--space-4) 7px 7px; border: 1px solid var(--card-border); border-radius: 16px; background: var(--row-bg);
 }
 #viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-record-thumb { width: 38px; height: 38px; border-radius: 11px; }
 #viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-record-name {
@@ -247,7 +247,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 }
 #viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-record-more { color: var(--record-faint); }
 #viewDaily #dailyHome .daily-detail-card .daily-record-card .daily-record-more svg { width: 16px; height: 16px; }
-#viewDaily #dailyHome .daily-detail-footer { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 0; }
+#viewDaily #dailyHome .daily-detail-footer { display: flex; align-items: center; justify-content: space-between; margin: var(--space-12) 0 0; }
 #viewDaily #dailyHome .daily-detail-footer .daily-support {
   color: var(--muted); font-size: var(--fs-body); font-weight: var(--fw-bold); white-space: nowrap;
 }
