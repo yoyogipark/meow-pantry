@@ -81,9 +81,6 @@ assert.match(profileStyles, /\.growth-passport-pagination\s*\{[^}]*justify-conte
 const effectivePassportDocumentStyle = profileStyles.slice(profileStyles.lastIndexOf('.profile-passport-document {'));
 assert.match(effectivePassportDocumentStyle, /^\.profile-passport-document\s*\{[^}]*height:\s*250px;[^}]*border-radius:\s*var\(--radius-20\)/);
 assert.match(profileStyles, /\.profile-passport-document\[data-passport-page\]:not\(\[data-passport-page="0"\]\) \.profile-passport-band\s*\{\s*display:\s*none/);
-assert.match(profileStyles, /\.profile-home--fridge\s*\{[^}]*--fridge-board-surface:\s*color-mix\([^;]+\);[^}]*--fridge-weight-note-surface:\s*color-mix/);
-assert.doesNotMatch(profileStyles, /--fridge-board-surface:\s*var\(--status-normal-bg\)|--fridge-birthday-note-surface:\s*color-mix\([^;]*--danger-soft/,
-  'fridge-paper colors use a coordinated warm palette rather than green and pink status colors');
 assert.match(profileStyles, /\.profile-passport-mrz\s*\{[^}]*font-family:\s*ui-monospace/);
 assert.match(profileStyles, /\.profile-passport-mrz > span\s*\{[^}]*white-space:\s*nowrap/);
 assert.match(profileStyles, /\.growth-passport-spread\s*\{\s*position:\s*relative;\s*min-height:\s*0/);

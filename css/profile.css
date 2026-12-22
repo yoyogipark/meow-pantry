@@ -1,33 +1,12 @@
-.profile-home--fridge {
-  --fridge-board-surface: color-mix(in srgb, var(--care-reminder-card-bg) 62%, var(--color-primary-soft));
-  --fridge-paper-surface: var(--care-reminder-card-bg);
-  --fridge-weight-note-surface: color-mix(in srgb, var(--color-primary-soft) 54%, var(--care-reminder-card-bg));
-  --fridge-birthday-note-surface: color-mix(in srgb, var(--secondary-bg) 42%, var(--care-reminder-card-bg));
-}
 .profile-home--passport {
   --passport-paper-bg: color-mix(in srgb, var(--care-reminder-card-bg) 78%, var(--secondary-bg));
-  --passport-wave-ink: color-mix(in srgb, var(--color-primary-text) 16%, transparent);
-  --passport-band-bg: linear-gradient(120deg,
-    color-mix(in srgb, var(--color-primary-soft) 76%, var(--care-reminder-card-bg)),
-    color-mix(in srgb, var(--color-primary-soft) 38%, var(--care-reminder-card-bg)));
-  --passport-band-ink: var(--accent-strong);
   --passport-copy-ink: var(--text-main);
   --passport-muted-ink: var(--text-muted);
   --passport-stamp-ink: color-mix(in srgb, var(--color-primary-text) 68%, transparent);
 }
 @media (prefers-color-scheme: dark) {
-  .profile-home--fridge {
-    --fridge-board-surface: color-mix(in srgb, var(--card-bg) 88%, var(--color-primary));
-    --fridge-paper-surface: var(--card-bg);
-    --fridge-weight-note-surface: color-mix(in srgb, var(--card-bg) 84%, var(--color-primary));
-    --fridge-birthday-note-surface: color-mix(in srgb, var(--card-bg) 92%, var(--color-primary));
-  }
   .profile-home--passport {
     --passport-paper-bg: var(--card-bg);
-    --passport-wave-ink: color-mix(in srgb, var(--color-primary) 20%, transparent);
-    --passport-band-bg: linear-gradient(120deg,
-      color-mix(in srgb, var(--color-primary) 20%, var(--card-bg)), var(--card-bg));
-    --passport-band-ink: var(--text-main);
     --passport-copy-ink: var(--text-main);
     --passport-muted-ink: var(--text-muted);
   }
@@ -152,8 +131,8 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .app-
 }
 body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bottom-nav-inner { height: 56px; }
 .medical-editor {
-  --medical-card: #FFFDFA; --medical-field: #FFF; --medical-border: #E8E1D6;
-  --medical-input-border: #E7DFD2; --medical-text: #2B2622; --medical-muted: #6B6259;
+  --medical-border: #E8E1D6;
+  --medical-text: #2B2622; --medical-muted: #6B6259;
   --medical-accent: #B9582B;
   color: var(--medical-text);
 }
@@ -207,8 +186,8 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 #medicalForm .medical-save { height: 44px; min-height: 44px; margin: 0; border-radius: var(--radius-12); background: var(--medical-accent); color: var(--palette-ffffff); }
 @media (prefers-color-scheme: dark) {
   .medical-editor {
-    --medical-card: var(--card-bg); --medical-field: var(--control-bg); --medical-border: var(--border-warm);
-    --medical-input-border: var(--control-border); --medical-text: var(--text-main); --medical-muted: var(--text-muted);
+    --medical-border: var(--border-warm);
+    --medical-text: var(--text-main); --medical-muted: var(--text-muted);
   }
   .medical-save-bar { background: var(--bg-cream); }
 }
@@ -1377,7 +1356,6 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   --pl: #FCEBDF;
   --tx: #3A2F2A;
   --t2: #7A6C60;
-  --sg: #5E8A66;
   --hero: linear-gradient(135deg, #FFF6EC, #FFFFFF);
   --hb: #A3511F;
   --ht: #FFF3E8;
@@ -1403,7 +1381,6 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
     --pl: #3A2A20;
     --tx: #F1E9E1;
     --t2: #A39588;
-    --sg: #9DBBA1;
     --hero: linear-gradient(135deg, #33281F, #2A2521);
     --hb: #4A3022;
     --ht: #F0B08F;
@@ -4659,10 +4636,10 @@ html body #viewProfile .medical-detail-page :is(.medical-expense-total, .medical
 }
 html body #viewProfile .medical-detail-page .medical-claim-none { margin: 0; color: var(--text-muted); font-size: var(--fs-body); font-weight: var(--fw-medium); }
 html body #viewProfile .medical-detail-page .medical-claim-steps {
-  --step-color: var(--color-primary); --step-soft: var(--color-primary-soft); --step-text: var(--text-title);
+  --step-color: var(--color-primary); --step-text: var(--text-title);
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: var(--space-4) 0 0; list-style: none;
 }
-html body #viewProfile .medical-detail-page .medical-claim-steps.is-success { --step-color: var(--status-normal-progress); --step-soft: var(--tone-fresh-bg); --step-text: var(--tone-fresh-text); }
+html body #viewProfile .medical-detail-page .medical-claim-steps.is-success { --step-color: var(--status-normal-progress); --step-text: var(--tone-fresh-text); }
 html body #viewProfile .medical-detail-page .medical-claim-step { position: relative; display: grid; justify-items: center; align-content: start; gap: var(--space-4); min-width: 0; text-align: center; }
 html body #viewProfile .medical-detail-page .medical-claim-step + .medical-claim-step::before {
   content: ""; position: absolute; top: calc(var(--medical-step-dot) / 2 - var(--medical-step-line) / 2);
