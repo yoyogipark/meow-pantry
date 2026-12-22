@@ -1028,23 +1028,8 @@
       tierListEl.innerHTML = Utils.emptyNote(emptyMessage, emptyIcon, 'card');
     } else {
       var tierGroups = Stats.groupRatingRecords(tierMatched, foodTiers);
-      var tPageSize = Number(st.tierPageSize) || 20;
-      var tTotalPages = Math.max(1, Math.ceil(tierGroups.length / tPageSize));
-      if (st.tierPage > tTotalPages) st.tierPage = tTotalPages;
-      if (st.tierPage < 1) st.tierPage = 1;
-      var pagedTierGroups = tierGroups.slice((st.tierPage - 1) * tPageSize, st.tierPage * tPageSize);
-
-      if (tierGroups.length > tPageSize) {
-        tierPagerEl.classList.remove('hidden-view');
-        document.getElementById('tierPageInfoText').textContent =
-          '第 ' + Utils.formatNumber(st.tierPage) + ' / ' + Utils.formatQuantity(tTotalPages, '页') + ' (共 ' + Utils.formatQuantity(tierGroups.length, '个商品') + ')';
-        var tpPrev = document.getElementById('prevTierPageBtn');
-        var tpNext = document.getElementById('nextTierPageBtn');
-        tpPrev.disabled = (st.tierPage <= 1);
-        tpNext.disabled = (st.tierPage >= tTotalPages);
-      } else {
-        tierPagerEl.classList.add('hidden-view');
-      }
+      var pagedTierGroups = Utils.paginateList(tierGroups, st, 'tierPage', tierPagerEl);
+      tierPagerEl.querySelector('.list-pagination-total').textContent = '共 ' + Utils.formatQuantity(tierGroups.length, '个商品');
 
       var emojiOf = function (badge) { return Utils.escapeHtml(badge.emoji || MP.getPalatabilityEmoji(badge.key)); };
       var warnDays = Number(st.settings.warnDays) || 60;

@@ -1840,20 +1840,8 @@
       return;
     }
 
-    var hSize = Number(st.historyPageSize) || 15;
-    var hPages = Math.max(1, Math.ceil(matched.length / hSize));
-    if (st.historyPage > hPages) st.historyPage = hPages;
-    if (st.historyPage < 1) st.historyPage = 1;
-    var sliced = matched.slice((st.historyPage - 1) * hSize, st.historyPage * hSize);
-
-    if (hPages > 1) {
-      pagerEl.classList.remove('hidden-view');
-      document.getElementById('historyPageInfo').textContent = '第 ' + Utils.formatNumber(st.historyPage) + ' / ' + Utils.formatQuantity(hPages, '页');
-      document.getElementById('prevHistoryPageBtn').disabled = (st.historyPage <= 1);
-      document.getElementById('nextHistoryPageBtn').disabled = (st.historyPage >= hPages);
-    } else {
-      pagerEl.classList.add('hidden-view');
-    }
+    var sliced = Utils.paginateList(matched, st, 'historyPage', pagerEl);
+    pagerEl.querySelector('.list-pagination-total').textContent = '共 ' + Utils.formatQuantity(matched.length, '条');
 
     listEl.innerHTML = sliced.map(function (h) {
       var meta = MP.STOCK_ACTION_META[h.action] || MP.STOCK_ACTION_META.adjust;

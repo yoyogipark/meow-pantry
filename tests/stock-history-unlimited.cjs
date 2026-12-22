@@ -235,8 +235,18 @@ async function run() {
     reloaded.UI.renderStockHistoryModal();
     assert.equal(window.document.getElementById('stockHistoryList').children.length, 2);
     assert.ok(window.document.getElementById('stockHistoryList').textContent.includes(oldestId));
+    const pager = window.document.getElementById('historyPaginationBar');
+    const pages = Math.ceil(lastIds.length / 15);
+    assert.equal(pager.querySelector('.list-pagination-count').textContent, pages + ' / ' + pages);
+    window.document.getElementById('historyPageJumpBtn').click();
+    pager.querySelector('.page-popover-ends button').click();
+    assert.equal(reloaded.state.historyPage, 1);
+    assert.equal(window.document.getElementById('stockHistoryList').children.length, 15);
+    window.document.getElementById('nextHistoryPageBtn').click();
+    assert.equal(reloaded.state.historyPage, 2);
     reloaded.state.historySearchQuery = oldestId;
     reloaded.UI.renderStockHistoryModal();
+    assert.ok(pager.classList.contains('hidden-view'), 'One page needs no pager');
     assert.match(window.document.getElementById('historyCountBadge').textContent, /1条记录/);
 
     const exported = {};

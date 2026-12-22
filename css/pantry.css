@@ -615,8 +615,6 @@
 #viewPantry #pantryPaginationBar.is-archive .list-pagination-trigger { color: var(--head-muted-raw); }
 #viewPantry #pantryPaginationBar.is-archive .list-pagination-trigger::before { border: 1.5px solid var(--ghost-border); background: var(--search-bg); }
 #viewPantry #pantryPaginationBar.is-archive .list-pagination-trigger b { color: var(--ink); font-weight: var(--fw-heavy); }
-#viewPantry #pantryPaginationBar .list-pagination-total { color: var(--text-faint-raw); font-size: var(--fs-support); white-space: nowrap; }
-#viewPantry #pantryPaginationBar .list-pagination-total.hidden-view { display: none; }
 
 /* ---------- Detail sheet (批次详情 / 核销记录): cream sheet like the add / edit sheets ---------- */
 #pantryDetailBackdrop .pantry-detail-sheet {

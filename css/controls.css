@@ -148,7 +148,8 @@
 .list-pagination-buttons button:active:not(:disabled)::before { background: var(--secondary-pressed); }
 .list-pagination-buttons button:disabled { color: var(--disabled-text); }
 .list-pagination-buttons button:disabled::before { background: var(--secondary-bg); }
-.list-pagination-pager { display: flex; align-items: center; justify-content: center; gap: var(--space-10); }
+.list-pagination-total { min-width: 0; overflow: hidden; color: var(--text-faint-raw); font-size: var(--fs-support); text-overflow: ellipsis; white-space: nowrap; }
+.list-pagination-total.hidden-view { display: none; }
 
 /* ---------- 15 · Feedback ---------- */
 .toast-box {
@@ -746,8 +747,6 @@ html body .subpage-header .subpage-tag .page-hero-copy .page-title { font-size: 
 .form-stack { display: flex; flex-direction: column; gap: var(--space-12); }
 .empty-actions { display: flex; justify-content: center; gap: var(--space-8); }
 .empty-add-btn { align-self: center; padding: 0 var(--space-16); }
-.page-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); margin-top: 11px; padding-top: var(--space-10); border-top: 1px solid var(--status-neutral-bg); }
-.page-bar-info { color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-bold); }
 .required-mark { color: var(--accent-strong); }
 .ios-input--card { background-color: var(--card-bg); }
 .feed-amount-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); margin-bottom: var(--space-4); }

@@ -3423,6 +3423,15 @@ async function run() {
   assert.equal(state.activeTab, 'pantry');
   assert.ok(el('pantryList').querySelector('[data-action="item-history"][data-id="no-remainder"]'));
   ui.switchTab('stats');
+  // compact rows have no history button: the link must still land on the page with that batch
+  state.pantryDisplayMode = 'compact';
+  renderEveryTab();
+  const toastsBefore = el('toastEl').textContent;
+  el('categoryStatsGrid').querySelector('[data-forecast-action="remainder"]').click();
+  assert.ok(el('pantryList').querySelector('[data-compact-detail="no-remainder"]'));
+  assert.equal(el('toastEl').textContent, toastsBefore);
+  state.pantryDisplayMode = 'card';
+  ui.switchTab('stats');
   console.log('Feeding analysis warnings, timeline and remainder links pass');
   reset(make('brand-food', 2, '杯', { brand: '普通品牌' }),
     make('brand-supp', 1, '袋', { brand: '营养品牌', category: 'supp' }));
