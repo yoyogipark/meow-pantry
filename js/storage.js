@@ -1139,6 +1139,107 @@
     await Promise.all(workers);
   }
 
+  function storedKeys(storeName) {
+    return new Promise(function (resolve, reject) {
+      try {
+        var tx = dbInstance.transaction(storeName, 'readonly');
+        var request = tx.objectStore(storeName).getAllKeys();
+        tx.oncomplete = function () { resolve(new Set(request.result)); };
+        tx.onabort = function () { reject(tx.error || new Error('无法核对照片与附件。')); };
+      } catch (error) { reject(error); }
+    });
+  }
+
+  function storedPhotoSources(items) {
+    return Array.from(new Set((items || []).flatMap(MP.getItemImages))).filter(function (src) {
+      return src.startsWith(MP.PHOTO_REF_PREFIX);
+    });
+  }
+
+  // Startup gate: every referenced photo and attachment must exist. Decoding and hashing the contents takes seconds
+  // on a phone, so verifyStartupContent does that after the first render. Inline legacy photos are still decoded here.
+  async function checkStartupReferences(items, records) {
+    var inline = (items || []).filter(function (item) {
+      return MP.getItemImages(item).some(function (src) { return !src.startsWith(MP.PHOTO_REF_PREFIX); });
+    });
+    if (inline.length) await validatePhotos(inline);
+    var sources = storedPhotoSources(items);
+    if (sources.length) {
+      var photoKeys = await storedKeys(MP.IDB_CONFIG.PHOTOS);
+      if (sources.some(function (src) { return !photoKeys.has(src.slice(MP.PHOTO_REF_PREFIX.length)); })) {
+        throw new Error('照片缺失。');
+      }
+    }
+    var evidenceCache = new Map();
+    var attachmentKeys = null;
+    for (var record of records || []) {
+      var omissions = await verifyMedicalAttachmentRecord(record, null, evidenceCache);
+      for (var id of record.attachmentIds || []) {
+        if (!attachmentKeys) attachmentKeys = await storedKeys(MP.IDB_CONFIG.ATTACHMENTS);
+        if (!attachmentKeys.has(id) && !omissions.has(id)) throw attachmentError('not-found', '附件不存在。');
+      }
+    }
+  }
+
+  var STARTUP_CONTENT_CHECK_DELAY = 1500;
+
+  // Resolves once the page is visible and no save or restore is running; false when a newer load replaced this one.
+  async function startupCheckMayRun(generation, delay) {
+    await new Promise(function (resolve) { global.setTimeout(resolve, delay || 0); });
+    while (generation === startupReadGeneration &&
+        (loading || savesInFlight || pendingRestore || retrying || (global.document && global.document.hidden))) {
+      await new Promise(function (resolve) { global.setTimeout(resolve, 500); });
+    }
+    return generation === startupReadGeneration && !photoReadOnly;
+  }
+
+  // Second half of the startup check: full decode and SHA-256, one file at a time so the page stays responsive.
+  // Damage found here leads to the same read-only protection as damage found before the first render.
+  async function verifyStartupContent(generation, snapshot) {
+    var checks = newIntegrityChecks();
+    async function intact(getItems, getRecords) {
+      for (var src of storedPhotoSources(getItems())) {
+        if (checks.photos.has(src)) continue;
+        // One retry: iOS can drop the connection while the app is in the background.
+        for (var attempt = 0; attempt < 2; attempt++) {
+          if (!await startupCheckMayRun(generation, attempt ? 1000 : 0)) return null;
+          // An edit or restore may have dropped this photo since the list was made.
+          if (!storedPhotoSources(getItems()).includes(src)) break;
+          try {
+            await decodePhotoBlob(await Storage.readPhoto(src.slice(MP.PHOTO_REF_PREFIX.length)));
+            checks.photos.add(src);
+            break;
+          } catch (error) { if (attempt) return false; }
+        }
+      }
+      for (var retry = 0; retry < 2; retry++) {
+        if (!await startupCheckMayRun(generation, retry ? 1000 : 0)) return null;
+        try { await verifyMedicalAttachments(getRecords(), checks.attachments); break; }
+        catch (error) { if (retry) return false; }
+      }
+      return true;
+    }
+
+    if (!await startupCheckMayRun(generation, STARTUP_CONTENT_CHECK_DELAY)) return;
+    var mainIntact = await intact(function () { return MP.state.items; }, function () { return MP.state.medicalRecords; });
+    if (mainIntact === null || !await startupCheckMayRun(generation)) return;
+    if (!mainIntact) {
+      MP.state.storageHealth.authorityReadStatus = 'integrity-error';
+      protectData('照片或就医附件已损坏，已暂停写入。请保留原数据。');
+      renderSaveProtection();
+      return;
+    }
+    if (!snapshot) return;
+    var snapshotIntact = await intact(function () { return snapshot.items; }, function () { return snapshot.medicalRecords; });
+    if (snapshotIntact !== false || !await startupCheckMayRun(generation)) return;
+    // A later save may have replaced this recovery point; only the one that was checked can be reported.
+    if (snapshotBaseline !== stableJson(snapshot)) return;
+    snapshotUnsafe = true;
+    MP.state.storageHealth.hasPreRestoreSnapshot = false;
+    MP.state.storageHealth.preRestoreSnapshotTime = '';
+    showStorageWriteWarning('快照不可读取或已损坏，恢复及覆盖快照的操作已暂停。');
+  }
+
   function reportPhotoError(message) {
     showStorageWriteWarning(message || '照片读取或解码失败，原有照片引用已保留。');
   }
@@ -3881,7 +3982,10 @@
       }
       data.settings.schemaVersion = MP.SCHEMA_VERSION;
       data.settings.lsSlimMode = false;
-      Promise.all([validatePhotos(data.items), verifyMedicalAttachments(data.medicalRecords)]).then(function () {
+      // The one-time schema upgrade writes a new commit, so it still waits for the full content check.
+      (isLegacySchema
+        ? Promise.all([validatePhotos(data.items), verifyMedicalAttachments(data.medicalRecords)])
+        : checkStartupReferences(data.items, data.medicalRecords)).then(function () {
         if (!canDeliverStartup(true) || !result.isCurrent()) return;
         protocol1Fenced = true;
         protocol2Writable = true;
@@ -3913,9 +4017,14 @@
           snapshotUnsafe = false;
           var snapshotTx;
           function finalize(snapshot) {
-            finalizeLoad(data.items, data.logs, data.stockHistory, data.settings, snapshot, true, true,
+            var delivered = finalizeLoad(data.items, data.logs, data.stockHistory, data.settings, snapshot, true, true,
               data.cats, data.weightRecords, data.medicalRecords);
             st.storageHealth.authorityReadStatus = status;
+            if (delivered) {
+              verifyStartupContent(readGeneration, snapshot).catch(function (error) {
+                console.warn('Startup content check stopped', error);
+              });
+            }
           }
           try {
             snapshotTx = dbInstance.transaction(MP.IDB_CONFIG.STORE, 'readonly');
@@ -3928,7 +4037,7 @@
               var saved = newestRestoreSnapshot(indexedSnapshot,
                 localSnapshot.status === 'valid' ? localSnapshot.value : null);
               if (!saved) { finalize(null); return; }
-              Promise.all([validatePhotos(saved.items), verifyMedicalAttachments(saved.medicalRecords)]).then(function () {
+              checkStartupReferences(saved.items, saved.medicalRecords).then(function () {
                 if (canDeliverStartup(true)) finalize(saved);
               }, function () {
                 snapshotUnsafe = true;

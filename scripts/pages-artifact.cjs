@@ -105,7 +105,7 @@ function checkHtml(html, classicScripts, offline, versioned) {
     }
     check(isDeepStrictEqual(scripts, classicScripts), 'HTML classic script order or membership differs from release whitelist');
 
-    const expected = { stylesheet: ['.css'], manifest: ['.json'], icon: ['.png'], 'apple-touch-icon': ['.png'] };
+    const expected = { stylesheet: ['.css'], modulepreload: ['.mjs'], manifest: ['.json'], icon: ['.png'], 'apple-touch-icon': ['.png'] };
     for (const link of document.querySelectorAll('link[href]')) {
       const rel = link.getAttribute('rel');
       const extensions = Object.hasOwn(expected, rel) ? expected[rel] : undefined;

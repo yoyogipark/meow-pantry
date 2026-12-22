@@ -80,6 +80,22 @@ async function checkNetworkResponse() {
     assert.equal(await response.text(), 'online', asset);
   }
   console.log('Online responses survive cache write failures');
+
+  // Only this release's own versioned code may skip the network.
+  const open = sandbox.caches.open;
+  sandbox.caches.open = async () => ({ match: async () => new Response('cached'), put: async () => {} });
+  for (const [asset, expected] of [
+    ['js/app.js?v=' + pageVersion[1], 'cached'], ['css/tokens.css?v=' + pageVersion[1], 'cached'],
+    ['js/app.js?v=' + (Number(pageVersion[1]) + 1), 'online'], ['js/authority-budget.js', 'online'],
+    ['js/protocol2-reader.mjs', 'online'], ['index.html', 'online']
+  ]) {
+    let responsePromise;
+    listeners.fetch({ request: new Request(new URL(asset, sandbox.self.location)),
+      respondWith(promise) { responsePromise = promise; } });
+    assert.equal(await (await responsePromise).text(), expected, asset);
+  }
+  sandbox.caches.open = open;
+  console.log('Versioned code is served from this release cache; everything else stays network-first');
 }
 
 checkNetworkResponse().catch(error => {
