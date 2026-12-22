@@ -535,7 +535,6 @@ html body #feedForm.feed-care-mode #feedPortionChips .scroll-sentinel { display:
 .ec-icon { width: var(--ec-icon); height: var(--ec-icon); overflow: visible; }
 .ec-icon .eb-fill { fill: var(--palette-ffffff); fill-opacity: var(--eb-fill-opacity-selected); }
 .ec-icon .eb-stroke { stroke: var(--palette-ffffff); stroke-width: 2; }
-.effect-chip--plain { border: 1px solid var(--card-border-warm); background: var(--page-card-bg); }
 
 /* ---------- 26 · 返回胶囊（整页表单左上角，唯一关闭入口；DESIGN-SYSTEM.md §21） ---------- */
 .back-pill {

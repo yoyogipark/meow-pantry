@@ -713,6 +713,13 @@ html:has(#viewSettings:not(.hidden-view)) {
   letter-spacing: 0;
 }
 
+/* 喂养分析、猫咪档案、设置：先统一辅助文字颜色，其余旧变量还没迁移（DESIGN-SYSTEM.md §11） */
+#viewStats, #viewProfile, #viewSettings {
+  --text-muted: var(--text-muted-v2);
+  --text-support: var(--text-muted-v2);
+  --feeding-muted: var(--text-muted-v2);
+}
+
 /* 喂养分析页：类别图标块的底色 / 图标色成对使用（DESIGN-SYSTEM.md §19） */
 #viewStats {
   --cat-dry-ink: #9A5A1E;      --cat-dry-bg: #FCEBD6;

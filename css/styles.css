@@ -911,12 +911,6 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   margin-bottom: var(--space-4);
 }
 
-.detail-card-reminder {
-  max-width: 100%;
-  margin-inline-start: auto;
-  overflow-wrap: anywhere;
-}
-
 .detail-card-status {
   padding: var(--space-2) var(--space-8);
   border-radius: var(--radius-pill);
@@ -936,27 +930,26 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 }
 
 /* A single visual state supplies text, badge background and progress fill. */
-:is(.detail-card-status--fresh, .detail-card-open-badge--fresh, .detail-card-track--fresh,
-    .detail-card-open-progress--fresh, .forecast-meter--enough, .forecast-result--enough) {
+:is(.detail-card-status--fresh, .detail-card-track--fresh,
+    .detail-card-open-progress--fresh, .forecast-result--enough) {
   --state-text: var(--status-normal-text);
   --state-bg: var(--status-normal-bg);
   --state-progress: var(--status-normal-progress);
 }
-:is(.detail-card-status--warning, .detail-card-open-badge--warning, .detail-card-track--warning,
-    .detail-card-open-progress--warning, .forecast-meter--low, .forecast-result--low) {
+:is(.detail-card-status--warning, .detail-card-track--warning,
+    .detail-card-open-progress--warning, .forecast-result--low) {
   --state-text: var(--status-warning-text);
   --state-bg: var(--status-warning-bg);
   --state-progress: var(--status-warning-progress);
 }
-:is(.detail-card-status--urgent, .detail-card-status--expired, .detail-card-open-badge--urgent,
-    .detail-card-open-badge--expired, .detail-card-track--urgent, .detail-card-track--expired,
-    .detail-card-open-progress--urgent, .detail-card-open-progress--expired, .forecast-meter--urgent,
+:is(.detail-card-status--urgent, .detail-card-status--expired, .detail-card-track--urgent, .detail-card-track--expired,
+    .detail-card-open-progress--urgent, .detail-card-open-progress--expired,
     .forecast-result--urgent) {
   --state-text: var(--status-danger-text);
   --state-bg: var(--status-danger-bg);
   --state-progress: var(--status-danger-progress);
 }
-:is(.detail-card-status, .detail-card-open-badge, .forecast-days) {
+:is(.detail-card-status, .forecast-days) {
   display: inline-block;
   padding: 1px var(--space-6);
   border-radius: var(--radius-pill);
@@ -2468,11 +2461,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 }
 .stock-form-clone-icon, .stock-form-clone-title { color: var(--accent-strong); }
 .stock-form-clone-title { display: block; font-size: var(--fs-body); font-weight: var(--fw-medium); }
-
-.forecast-tile--with-package-status {
-  display: flex;
-  flex-direction: column;
-}
 .forecast-package-status {
   position: relative;
   z-index: 1;
@@ -3568,7 +3556,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   vertical-align: middle;
   flex: none;
 }
-.ui-icon--trailing { margin-inline: var(--space-6) 0; }
 
 @media (prefers-reduced-motion: no-preference) {
   html, body, .bottom-nav, .ios-card, .ios-input, .ios-btn, .modal-sheet {
@@ -4214,7 +4201,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   font-size: var(--fs-support);
   pointer-events: none;
 }
-#categoryStatsGrid :is(.forecast-rate, .forecast-history, .forecast-package-status, .batch-count, .forecast-units, .forecast-result) {
+#categoryStatsGrid :is(.forecast-rate, .forecast-package-status, .forecast-result) {
   font-size: var(--fs-body);
   color: var(--text-support);
   color: color-mix(in srgb, var(--text-main) 27%, var(--text-muted));

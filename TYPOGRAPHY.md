@@ -66,7 +66,7 @@
 | `--text-on-accent` | #FFFFFF | 橙色实心按钮上的字 |
 | `--text-danger` | #B4232F | 删除、错误 |
 
-库存、每日记录和相关弹窗已全部使用上表；喂养分析、猫咪档案、设置的 `--text-muted` / `--text-faint` 仍是旧值，见 `DESIGN-SYSTEM.md` §11。
+库存、每日记录和相关弹窗已全部使用上表；喂养分析、猫咪档案、设置已统一 `--text-muted`，其余旧变量还没迁移，见 `DESIGN-SYSTEM.md` §11。
 
 不要在组件里写死这些色值，也不要再引入 `--t2`、`--md-muted`、`--cp-muted` 之类的新别名。
 

@@ -496,32 +496,32 @@
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stat-label { color: var(--head-muted-raw); font-size: var(--fs-micro); line-height: 1.3; }
 
 /* one record per batch */
-:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-batches { display: grid; gap: var(--space-8); margin-top: var(--space-12); padding: 0; border: 0; border-radius: 0; background: none; }
-:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-batch {
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-batches { display: grid; gap: var(--space-8); margin-top: var(--space-12); padding: 0; border: 0; border-radius: 0; background: none; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-batch {
   position: relative; display: block; min-width: 0; padding: 9px 34px 9px var(--space-12);
   border: 1px solid var(--card-border-warm); border-radius: var(--radius-14); background: var(--record-bg);
 }
-:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-batch-main {
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-batch-main {
   display: flex; align-items: center; gap: var(--space-8); min-width: 0; color: var(--ink); font-size: var(--fs-label); white-space: nowrap;
 }
-:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-batch-id {
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-batch-id {
   display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; height: 18px; min-width: 22px; padding: 0 5px;
   border-radius: var(--radius-pill); background: var(--record-id-bg); color: var(--head-muted-raw); font-size: var(--fs-micro); font-weight: var(--fw-heavy);
 }
-:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-when { flex: none; font-weight: var(--fw-heavy); }
-:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-duration {
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-when { flex: none; font-weight: var(--fw-heavy); }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-duration {
   display: inline-flex; flex: none; align-items: center; box-sizing: border-box; height: 20px; margin: 0; padding: 0 7px; border-radius: var(--radius-10);
   background: var(--palette-ffffff); color: var(--text-chip); font-size: var(--fs-caption); font-weight: var(--fw-bold);
 }
-:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-line {
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-line {
   margin-top: var(--space-4); overflow: hidden; color: var(--head-muted-raw); font-size: var(--fs-caption); text-overflow: ellipsis; white-space: nowrap;
 }
-:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-line.redeemed-shelf { margin-top: var(--space-2); }
-:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-batch > .card-overflow { position: absolute; top: 4px; right: 2px; }
-:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-batch > .card-overflow > button {
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-line.redeemed-shelf { margin-top: var(--space-2); }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-batch > .card-overflow { position: absolute; top: 4px; right: 2px; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-batch > .card-overflow > button {
   display: grid; place-items: center; width: 30px; height: 30px; min-height: 30px; padding: 0; color: var(--record-faint-raw);
 }
-:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-batch > .card-overflow > button svg { width: 16px; height: 16px; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-batch > .card-overflow > button svg { width: 16px; height: 16px; }
 
 /* footer: one cat + same product in stock, history + restock */
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stock-footer {
@@ -643,14 +643,14 @@
 #viewPantry #pantryList .redeemed-row-stock .cat-stock-icon { flex: none; width: 22px; height: 16px; }
 
 /* record row 1: #n · 开封日 开封 → 核销日 核销 · 用时 — one line, the dates give way first */
-:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-batch-main { align-items: center; }
-:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-dates {
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-batch-main { align-items: center; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-dates {
   display: flex; flex: 0 1 auto; align-items: baseline; gap: var(--space-4); min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
-:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-when { display: inline-flex; flex: none; align-items: baseline; gap: var(--space-2); }
-:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-when b { color: var(--ink); font-size: var(--fs-label); font-weight: var(--fw-heavy); }
-:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-when small { color: var(--head-muted-raw); font-size: var(--fs-caption); font-weight: var(--fw-regular); }
-:is(#viewPantry #pantryList, #pantryDetailBody) :is(.redeemed-card, .redeemed-compact) .redeemed-arrow { flex: none; color: var(--record-faint-raw); font-size: var(--fs-caption); }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-when { display: inline-flex; flex: none; align-items: baseline; gap: var(--space-2); }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-when b { color: var(--ink); font-size: var(--fs-label); font-weight: var(--fw-heavy); }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-when small { color: var(--head-muted-raw); font-size: var(--fs-caption); font-weight: var(--fw-regular); }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-arrow { flex: none; color: var(--record-faint-raw); font-size: var(--fs-caption); }
 
 /* ---------- 库存流水（DESIGN-SYSTEM.md §6.3）：总流水按天分组；单品流水是时间线 ---------- */
 .stock-history-day + .stock-history-day { margin-top: var(--space-14); }
