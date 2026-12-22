@@ -4239,6 +4239,9 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 没有价格行时，空出的位置用来换行显示完整商品名，规格紧跟在名字后面 */
+.detail-card-information .detail-card-product-title--full { display: block; }
+.detail-card-information .detail-card-product-title--full .detail-card-product-name { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
 .detail-card-information .detail-card-line { margin-top: 0; }
 
 .detail-card-information .product-title-spec { font-size: var(--fs-caption); color: var(--text-muted); }
