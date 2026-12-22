@@ -233,7 +233,7 @@ async function run() {
     reloaded.state.historyProductFilter = '';
     reloaded.state.historySearchQuery = '';
     reloaded.UI.renderStockHistoryModal();
-    assert.equal(window.document.getElementById('stockHistoryList').children.length, 2);
+    assert.equal(window.document.querySelectorAll('#stockHistoryList .stock-history-row').length, 2);
     assert.ok(window.document.getElementById('stockHistoryList').textContent.includes(oldestId));
     const pager = window.document.getElementById('historyPaginationBar');
     const pages = Math.ceil(lastIds.length / 15);
@@ -241,13 +241,13 @@ async function run() {
     window.document.getElementById('historyPageJumpBtn').click();
     pager.querySelector('.page-popover-ends button').click();
     assert.equal(reloaded.state.historyPage, 1);
-    assert.equal(window.document.getElementById('stockHistoryList').children.length, 15);
+    assert.equal(window.document.querySelectorAll('#stockHistoryList .stock-history-row').length, 15);
     window.document.getElementById('nextHistoryPageBtn').click();
     assert.equal(reloaded.state.historyPage, 2);
     reloaded.state.historySearchQuery = oldestId;
     reloaded.UI.renderStockHistoryModal();
     assert.ok(pager.classList.contains('hidden-view'), 'One page needs no pager');
-    assert.match(window.document.getElementById('historyCountBadge').textContent, /1条记录/);
+    assert.match(window.document.getElementById('historyCountBadge').textContent, /^共 1 条$/);
 
     const exported = {};
     const originalDownload = reloaded.Storage.triggerFileDownload;
@@ -351,7 +351,7 @@ async function run() {
       const renderStart = performance.now();
       reloaded.UI.renderStockHistoryModal();
       const searchRenderMs = performance.now() - renderStart;
-      assert.match(window.document.getElementById('historyCountBadge').textContent, /1条记录/);
+      assert.match(window.document.getElementById('historyCountBadge').textContent, /^共 1 条$/);
 
       const backupStart = performance.now();
       const backupObject = await reloaded.Storage.buildBackupObject();

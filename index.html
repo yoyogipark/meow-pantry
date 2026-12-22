@@ -7,10 +7,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="喵喵粮仓">
   <meta name="color-scheme" content="light dark">
-  <meta name="application-version" content="767">
+  <meta name="application-version" content="770">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EE">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1E1B18">
-  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v767</title>
+  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v770</title>
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
@@ -21,13 +21,13 @@
   <link rel="modulepreload" href="./js/business-root.mjs">
   <link rel="modulepreload" href="./js/sha256.mjs">
   <link rel="modulepreload" href="./js/sha256-vendor.mjs">
-  <link rel="stylesheet" href="./css/tokens.css?v=767">
-  <link rel="stylesheet" href="./css/styles.css?v=767">
-  <link rel="stylesheet" href="./css/profile.css?v=767">
-  <link rel="stylesheet" href="./css/controls.css?v=767">
-  <link rel="stylesheet" href="./css/pantry.css?v=767">
-  <link rel="stylesheet" href="./css/stock-form.css?v=767">
-  <link rel="stylesheet" href="./css/daily.css?v=767">
+  <link rel="stylesheet" href="./css/tokens.css?v=770">
+  <link rel="stylesheet" href="./css/styles.css?v=770">
+  <link rel="stylesheet" href="./css/profile.css?v=770">
+  <link rel="stylesheet" href="./css/controls.css?v=770">
+  <link rel="stylesheet" href="./css/pantry.css?v=770">
+  <link rel="stylesheet" href="./css/stock-form.css?v=770">
+  <link rel="stylesheet" href="./css/daily.css?v=770">
 </head>
 <body>
   <section id="releaseStartupPanel" class="ios-card release-panel release-panel--lg" hidden role="status" aria-live="polite"
@@ -806,7 +806,7 @@
       <div class="pantry-detail-grip-area" aria-hidden="true"><div class="pantry-detail-grip"></div></div>
       <div class="pantry-detail-header">
         <div class="pantry-detail-title"><h2 id="pantryDetailTitle">批次详情</h2><span id="pantryDetailTag" class="pantry-detail-tag pill pill--m hidden-view">已核销</span></div>
-        <button id="closePantryDetailBtn" type="button" aria-label="关闭批次详情"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        <button id="closePantryDetailBtn" type="button" class="sheet-close-btn" aria-label="关闭批次详情"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
       <div id="pantryDetailBody"></div>
     </div>
@@ -1495,44 +1495,45 @@
 
   <!-- ==================== STOCK OPERATION HISTORY MODAL (库存操作历史流水) ==================== -->
   <div id="historyModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
-    <div class="modal-sheet history-sheet">
-      <div class="history-head">
-        <div class="history-head-copy">
-          <h3 id="historyModalTitle" class="history-title"><svg class="ui-icon" width="20" height="20" aria-hidden="true"><use href="#ui-scroll-text"></use></svg>库存操作历史流水</h3>
-          <span id="historyCountBadge" class="history-count">共 0 条记录</span>
-        </div>
-        <div class="history-head-side">
-          <button id="clearHistoryItemFilterBtn" type="button" class="ios-btn ios-btn-tint ios-btn-s hidden-view">查看全部流水</button>
-          <button id="exportStockHistoryCsvBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s">导出 CSV</button>
-          <button id="closeHistoryModalBtn" type="button" aria-label="关闭库存流水" class="icon-btn">✕</button>
+    <div class="modal-sheet pantry-detail-sheet history-sheet">
+      <div class="history-top">
+        <div class="pantry-detail-grip-area sheet-swipe-zone" aria-hidden="true"><div class="pantry-detail-grip"></div></div>
+        <div class="pantry-detail-header sheet-swipe-zone">
+          <div class="pantry-detail-title"><h2 id="historyModalTitle">库存流水</h2><span id="historyCountBadge" class="history-count">共 0 条</span></div>
+          <div class="history-head-side">
+            <button id="exportStockHistoryCsvBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s" aria-label="导出库存流水 CSV">导出</button>
+            <button id="closeHistoryModalBtn" type="button" class="sheet-close-btn" aria-label="关闭库存流水"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          </div>
         </div>
       </div>
 
-      <p id="historyRetentionNotice" class="history-retention"></p>
-
-      <div id="historyTypeFilterBar" class="filter-chips no-scrollbar">
-        <button type="button" data-hist-type="all" class="subfilter-chip active">全部变动</button>
-        <button type="button" data-hist-type="in" class="subfilter-chip"><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-package-plus"></use></svg>入库与复购</button>
-        <button type="button" data-hist-type="consume" class="subfilter-chip"><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-package-open"></use></svg>拆封与消耗</button>
-        <button type="button" data-hist-type="adjust" class="subfilter-chip"><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-refresh-cw"></use></svg>调整与退库</button>
+      <div class="history-scroll" data-page-scroll>
+        <div id="historyProductCard" class="history-product hidden-view"></div>
+        <div id="historySearchField" class="pantry-search-field history-search-field">
+          <input id="historySearchInput" type="search" placeholder="搜索品牌、商品名、备注" aria-label="搜索品牌、商品名、备注" class="ios-input">
+          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        </div>
+        <div id="historyTypeFilterBar" class="filter-chips no-scrollbar">
+          <button type="button" data-hist-type="all" class="subfilter-chip active">全部</button>
+          <button type="button" data-hist-type="in" class="subfilter-chip">入库</button>
+          <button type="button" data-hist-type="consume" class="subfilter-chip">拆封消耗</button>
+          <button type="button" data-hist-type="adjust" class="subfilter-chip">调整退库</button>
+        </div>
+        <div id="stockHistoryList" class="stock-history-list"></div>
+        <button id="clearHistoryItemFilterBtn" type="button" class="ios-btn-text history-all-link hidden-view">查看全部流水</button>
+        <p id="historyRetentionNotice" class="history-retention"></p>
+        <nav id="historyPaginationBar" class="list-pagination hidden-view" aria-label="库存流水分页">
+          <div class="list-pagination-jump hidden-view">
+            <button id="historyPageJumpBtn" type="button" class="list-pagination-trigger" aria-haspopup="dialog" aria-expanded="false"><span class="list-pagination-count" role="status">1 / 1</span></button>
+            <select class="hidden-view" aria-label="跳到第几页"></select>
+            <div class="page-popover hidden-view" role="dialog" aria-label="选择页码"></div>
+          </div>
+          <div class="list-pagination-buttons">
+            <button id="prevHistoryPageBtn" type="button" aria-label="上一页" disabled><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-left"></use></svg></button>
+            <button id="nextHistoryPageBtn" type="button" aria-label="下一页" disabled><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></button>
+          </div>
+        </nav>
       </div>
-
-      <input id="historySearchInput" type="search" placeholder="搜索品牌、品名或变动备注..." class="ios-input history-search">
-
-      <div id="stockHistoryList" class="stock-history-list"></div>
-
-      <nav id="historyPaginationBar" class="list-pagination hidden-view" aria-label="库存流水分页">
-        <span class="list-pagination-total"></span>
-        <div class="list-pagination-jump hidden-view">
-          <button id="historyPageJumpBtn" type="button" class="list-pagination-trigger" aria-haspopup="dialog" aria-expanded="false"><span class="list-pagination-count" role="status">1 / 1</span></button>
-          <select class="hidden-view" aria-label="跳到第几页"></select>
-          <div class="page-popover hidden-view" role="dialog" aria-label="选择页码"></div>
-        </div>
-        <div class="list-pagination-buttons">
-          <button id="prevHistoryPageBtn" type="button" aria-label="上一页" disabled><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-left"></use></svg></button>
-          <button id="nextHistoryPageBtn" type="button" aria-label="下一页" disabled><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></button>
-        </div>
-      </nav>
     </div>
   </div>
 
@@ -1688,22 +1689,22 @@
   </div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=767"></script>
-  <script src="./js/constants.js?v=767"></script>
-  <script src="./js/utils.js?v=767"></script>
-  <script src="./js/forecast.js?v=767"></script>
-  <script src="./js/domain.js?v=767"></script>
-  <script src="./js/authority-budget.js?v=767"></script>
-  <script src="./js/storage.js?v=767"></script>
-  <script src="./js/stats.js?v=767"></script>
-  <script src="./js/modal.js?v=767"></script>
-  <script src="./js/ui.js?v=767"></script>
-  <script src="./js/ui-pantry.js?v=767"></script>
-  <script src="./js/ui-daily.js?v=767"></script>
-  <script src="./js/ui-settings.js?v=767"></script>
-  <script src="./js/cat-profile.js?v=767"></script>
-  <script src="./js/medical-record.js?v=767"></script>
-  <script src="./js/ui-profile.js?v=767"></script>
-  <script src="./js/app.js?v=767"></script>
+  <script src="./js/covers.js?v=770"></script>
+  <script src="./js/constants.js?v=770"></script>
+  <script src="./js/utils.js?v=770"></script>
+  <script src="./js/forecast.js?v=770"></script>
+  <script src="./js/domain.js?v=770"></script>
+  <script src="./js/authority-budget.js?v=770"></script>
+  <script src="./js/storage.js?v=770"></script>
+  <script src="./js/stats.js?v=770"></script>
+  <script src="./js/modal.js?v=770"></script>
+  <script src="./js/ui.js?v=770"></script>
+  <script src="./js/ui-pantry.js?v=770"></script>
+  <script src="./js/ui-daily.js?v=770"></script>
+  <script src="./js/ui-settings.js?v=770"></script>
+  <script src="./js/cat-profile.js?v=770"></script>
+  <script src="./js/medical-record.js?v=770"></script>
+  <script src="./js/ui-profile.js?v=770"></script>
+  <script src="./js/app.js?v=770"></script>
 </body>
 </html>

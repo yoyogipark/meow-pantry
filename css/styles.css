@@ -330,6 +330,7 @@ input[type="date"].ios-input::-webkit-date-and-time-value {
   width: 100%;
   max-width: 580px;
   max-height: 92vh;
+  max-height: 92dvh; /* 手机浏览器工具栏展开时，按实际可见高度算 */
   background: var(--card-bg);
   border-radius: var(--radius-24) var(--radius-24) 0 0;
   overflow-y: auto;
@@ -841,9 +842,6 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 .pantry-detail-grip { width: 36px; height: 4px; border-radius: var(--radius-4); background: var(--control-border); }
 .pantry-detail-header { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-16); touch-action: none; }
 .pantry-detail-header h2 { margin: 0; color: var(--text-main); font-size: var(--fs-heading); }
-.pantry-detail-header button {
-  width: 44px; height: 44px; border: 0; background: transparent; color: var(--text-muted); font-size: var(--fs-display); cursor: pointer;
-}
 #pantryDetailBody { padding: var(--space-8) var(--space-16) 0; }
 #pantryDetailBody > .detail-card { margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
 .purchase-packaging {

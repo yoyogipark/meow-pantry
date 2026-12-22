@@ -851,8 +851,9 @@
         st[pageKey] = page;
         render();
         var list = document.getElementById(listId);
-        // 弹窗里的列表自己滚动：只把列表滚回开头，弹窗标题和筛选留在原位
-        if (list.closest('.modal-sheet')) { list.scrollTop = 0; return; }
+        // 弹窗里的内容自己滚动：滚回开头，弹窗标题行留在原位
+        var scroller = list.closest('[data-page-scroll]');
+        if (scroller) { scroller.scrollTop = 0; return; }
         var reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         list.scrollIntoView?.({
           block: 'start',
@@ -892,7 +893,7 @@
         popover.classList.toggle('is-few', values.length < 5);
         popover.classList.remove('hidden-view', 'is-below');
         // 上方放不下（分页条靠近屏幕或弹窗顶部）时改为向下弹出
-        var sheet = host.closest('.modal-sheet');
+        var sheet = host.closest('[data-page-scroll]') || host.closest('.modal-sheet');
         var isBelow = popover.getBoundingClientRect().top < (sheet ? sheet.getBoundingClientRect().top : 0);
         popover.classList.toggle('is-below', isBelow);
         if (isBelow) popover.scrollIntoView?.({ block: 'nearest' });
@@ -2529,6 +2530,8 @@
       UI.openStockHistoryModal('');
     });
     document.getElementById('closeHistoryModalBtn').addEventListener('click', UI.closeStockHistoryModal);
+    UI.bindSheetSwipeClose(document.querySelector('.history-sheet'), UI.closeStockHistoryModal);
+    UI.bindScrollDivider(document.querySelector('.history-scroll'), document.querySelector('.history-top'));
     document.getElementById('historyModalBackdrop').addEventListener('click', function (ev) {
       if (ev.target === document.getElementById('historyModalBackdrop')) UI.closeStockHistoryModal();
     });
