@@ -70,6 +70,24 @@ for (const file of files) {
   }
 }
 
+// 没人用的变量：CSS 里定义了，但 CSS 的 var() 和 JS / HTML 都没有引用（只被没人用的变量引用也算）。成套配色里暂时用不到的写进 keepVars
+const keepVars = new Set(['--cat-med-bg', '--cat-supplies-bg']);
+{
+  const listFiles = (dir, pattern) => fs.readdirSync(path.join(root, dir), {recursive: true, encoding: 'utf8'})
+    .filter(name => pattern.test(name)).map(name => fs.readFileSync(path.join(root, dir, name), 'utf8'));
+  const allCss = listFiles('css', /\.css$/).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+  const outside = new Set((listFiles('js', /\.m?js$/).join('\n') + fs.readFileSync(path.join(root, 'index.html'), 'utf8')).match(/--[\w-]+/g) || []);
+  const defined = new Set([...allCss.matchAll(/(?<![\w-])(--[\w-]+)\s*:/g)].map(match => match[1]));
+  let unused = new Set();
+  for (let size = -1; size !== unused.size;) {
+    size = unused.size;
+    const live = allCss.replace(/(?<![\w-])(--[\w-]+)\s*:[^;{}]*/g, (text, name) => unused.has(name) ? '' : text);
+    const used = new Set([...live.matchAll(/var\(\s*(--[\w-]+)/g)].map(match => match[1]));
+    unused = new Set([...defined].filter(name => !used.has(name) && !outside.has(name) && !keepVars.has(name)));
+  }
+  for (const name of unused) problems.push('css  ' + name + '（变量没人用，请删除；成套配色要保留的写进 keepVars）');
+}
+
 if (problems.length) {
   console.error('Typography check failed (' + problems.length + '):\n' + problems.join('\n'));
   process.exit(1);
