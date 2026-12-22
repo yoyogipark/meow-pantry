@@ -833,6 +833,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
   .compact-row-main { transition: none; }
   .compact-swipe-hint .compact-row-main { animation: none; }
 }
+/* iPhone Safari 会在弹窗下方露出一截页面底色：弹窗打开时页面底色换成弹窗的米色 */
+html:has(body.pantry-detail-open), body.pantry-detail-open { background-color: var(--sheet-cream); }
 body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); width: 100%; }
 .pantry-detail-sheet { padding: 0 0 calc(var(--space-16) + env(safe-area-inset-bottom, 0px)); }
 .pantry-detail-grip-area { display: grid; place-items: center; height: 20px; touch-action: none; }

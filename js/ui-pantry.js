@@ -807,10 +807,13 @@
     function redeemedStockFooter(group, rep, unit) {
       var stock = sameProductStock(group.groupKey);
       var has = stock.unopened > 0;
+      var next = stock.quantity > 0 ? nextStockBatch(group.groupKey) : null;
       var copy = (has ? '<strong>同款在库 ' + esc(Utils.formatQuantity(stock.unopened, unit)) + '</strong>' : '<strong>同款暂无在库</strong>') +
         (stock.opened > 0 ? '<small>另有 ' + esc(Utils.formatNumber(stock.opened)) + ' ' + esc(unit) + '开封中</small>' : '');
       return '<div class="redeemed-stock-footer' + (has ? ' has-stock' : ' is-empty') + '">' +
-        '<div class="redeemed-stock">' + catFace('stock', stockMood(stock.unopened, unit)) + '<div class="redeemed-stock-copy">' + copy + '</div></div>' +
+        (next ? '<button type="button" class="redeemed-stock redeemed-stock-link" data-stock-detail="' + esc(next.id) + '">' : '<div class="redeemed-stock">') +
+        catFace('stock', stockMood(stock.unopened, unit)) + '<span class="redeemed-stock-copy">' + copy + '</span>' +
+        (next ? Utils.uiIcon('chevron-right', 16) + '</button>' : '</div>') +
         '<div class="redeemed-stock-actions">' +
         archiveAction('archive-history', rep, historyIcon, ' class="redeemed-history-btn" aria-label="流水" title="流水"') +
         archiveAction('restock-new', rep, '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>复购入库</span>',
@@ -946,6 +949,11 @@
       var group = redeemedGroups.get(key);
       return group ? renderRedeemed(group, false, '').replace('class="ios-card archive-card redeemed-card"', 'class="ios-card archive-card redeemed-card is-sheet"') : '';
     };
+    // 已核销页里也能从「同款在库」打开批次详情，所以放在 archiveMode 之前
+    UI.renderPantryDetail = function (id) {
+      var item = st.items.find(function (candidate) { return candidate.id === id && Number(candidate.quantity) > 0; });
+      return item ? renderDetailedItem({ item: item }) : '';
+    };
     if (archiveMode) {
       var compact = st.pantryDisplayMode === 'compact';
       listEl.classList.toggle('is-tight', compact);
@@ -1029,11 +1037,6 @@
             '<span class="compact-summary-stock">' + esc(stockText) + '</span>' +
             '<span class="compact-summary-progress is-empty"></span></span></button></div>';
     }
-
-    UI.renderPantryDetail = function (id) {
-      var item = st.items.find(function (candidate) { return candidate.id === id && Number(candidate.quantity) > 0; });
-      return item ? renderDetailedItem({ item: item }) : '';
-    };
 
     if (st.pantryDisplayMode === 'compact') {
       listEl.classList.add('is-tight');

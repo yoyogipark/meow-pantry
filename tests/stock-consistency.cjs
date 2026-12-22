@@ -2573,7 +2573,7 @@ async function run() {
       const sheetCard = detailOf(row);
       assert.ok(sheetCard.classList.contains('redeemed-card') && sheetCard.classList.contains('is-sheet'));
       assert.equal(sheetCard.querySelector('.redeemed-stock-copy strong').textContent, '同款在库 2杯');
-      assert.deepEqual(Array.from(sheetCard.querySelectorAll('.redeemed-stock-footer button'), button => button.getAttribute('aria-label') || button.textContent), ['流水', '复购入库']);
+      assert.deepEqual(Array.from(sheetCard.querySelectorAll('.redeemed-stock-footer button:not(.redeemed-stock-link)'), button => button.getAttribute('aria-label') || button.textContent), ['流水', '复购入库']);
     } else {
       const archive = w.document.querySelector('.archive-card');
       assert.equal(archive.querySelectorAll('.cat-stock-column').length, 0);
@@ -2587,7 +2587,7 @@ async function run() {
       assert.equal(footer.querySelectorAll('.cat-stock-icon').length, 1);
       assert.equal(footer.querySelector('.cat-stock-icon').outerHTML, faceHtml('stock', ui.stockMood(2, '杯')));
       assert.equal(footer.querySelector('.cat-stock-icon').getAttribute('aria-hidden'), 'true');
-      assert.deepEqual(Array.from(footer.querySelectorAll('button'), button => button.getAttribute('aria-label') || button.textContent), ['流水', '复购入库']);
+      assert.deepEqual(Array.from(footer.querySelectorAll('button:not(.redeemed-stock-link)'), button => button.getAttribute('aria-label') || button.textContent), ['流水', '复购入库']);
       assert.ok(!footer.querySelector('.redeemed-restock-btn').classList.contains('is-primary'));
     }
   }
@@ -2678,7 +2678,30 @@ async function run() {
   archivedMain.click();
   assert.equal(w.document.getElementById('pantryDetailTitle').textContent, '核销记录');
   assert.ok(w.document.querySelector('#pantryDetailBody .redeemed-card'));
+  // 同款在库 › switches the open sheet to the live batch, also from the 已核销 list
+  const stockLink = () => w.document.querySelector('#pantryDetailBody .redeemed-stock-link');
+  assert.equal(stockLink().dataset.stockDetail, catShared.id);
+  stockLink().click();
+  assert.equal(w.document.getElementById('pantryDetailTitle').textContent, '批次详情');
+  assert.ok(w.document.getElementById('pantryDetailTag').classList.contains('hidden-view'));
+  assert.ok(w.document.querySelector('#pantryDetailBody .detail-card [data-id="' + catShared.id + '"]'));
   w.document.getElementById('closePantryDetailBtn').click();
+  assert.ok(w.document.getElementById('pantryDetailBackdrop').classList.contains('hidden-view'));
+  assert.equal(w.document.body.classList.contains('pantry-detail-open'), false);
+  state.statusFilter = 'empty';
+  ui.renderPantryList();
+  w.document.querySelector('.redeemed-row').click();
+  stockLink().click();
+  assert.equal(w.document.getElementById('pantryDetailTitle').textContent, '批次详情');
+  w.document.getElementById('closePantryDetailBtn').click();
+  state.items = [catArchive];
+  ui.renderPantryList();
+  w.document.querySelector('.redeemed-row').click();
+  assert.equal(stockLink(), null, 'Sold out: plain text, nothing to open');
+  w.document.getElementById('closePantryDetailBtn').click();
+  state.items = [catArchive, catShared];
+  state.statusFilter = 'all';
+  ui.renderPantryList();
 
   // unfiltered list: stock first, then archives still in stock, then sold out, each by latest redemption, whatever the expiry of the used-up batch
   state.items = [['old', -40, 5], ['new', -2, 300], ['mid', -10, 100]].map(([id, finished, exp]) => Object.assign({}, catArchive,
@@ -2946,7 +2969,7 @@ async function run() {
         continue;
       }
       assert.ok(archive.classList.contains('redeemed-card'), 'The unfiltered list uses the same redeemed card as 已核销');
-      assert.deepEqual(Array.from(archive.querySelectorAll('.redeemed-stock-footer button'), button => button.getAttribute('aria-label') || button.textContent), ['流水', '复购入库']);
+      assert.deepEqual(Array.from(archive.querySelectorAll('.redeemed-stock-footer button:not(.redeemed-stock-link)'), button => button.getAttribute('aria-label') || button.textContent), ['流水', '复购入库']);
       assert.equal(rating.textContent, '😍😣');
       assert.equal(rating.getAttribute('aria-label'), '草莓鸡：超爱吃；蓝莓兔：不爱吃；鱼肉：未测');
       rating.click();

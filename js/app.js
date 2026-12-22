@@ -595,7 +595,7 @@
       if (      target.matches('a[download]') ||
       target.matches('#retryFullSaveBtn, #exportPreservedMemoryBtn, #rereadStorageBtn, #inspectStorageSourcesBtn, #retryStorageReadBtn, #confirmCancelBtn, #closeItemModalBtn, #closeFeedModalBtn, #closeFlavorOpenModalBtn, #navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnProfile, #navBtnSettings, ' +
             '[data-action="preview-img"], [data-action="item-history"], [data-action="archive-history"], ' +
-            '[data-action="card-menu"], [data-compact-detail], [data-redeemed-detail], [data-compact-tip], [data-shelf-progress], [data-open-progress], ' +
+            '[data-action="card-menu"], [data-compact-detail], [data-redeemed-detail], [data-stock-detail], [data-compact-tip], [data-shelf-progress], [data-open-progress], ' +
             '#closeLightboxBtn, #lightboxDots [data-photo-index], #closePantryDetailBtn, #closeHistoryModalBtn, #dailyHistoryBack, ' +
             '#categoryBar [data-cat], #prevPageBtn, #nextPageBtn, #pageSizeBtn, #pageJumpBtn, #pantryPaginationBar [data-page-choice], #statsSubTabSwitch [data-stats-subtab], ' +
             '#palGroupSwitch [data-pal-group], #palTierTabBar [data-tier-tab], ' +
@@ -1147,6 +1147,12 @@
     function showPantryDetail(detail, redeemed) {
       setPantryDetailMode(redeemed);
       pantryDetailBody.innerHTML = detail;
+      // 弹窗已经打开（核销记录 → 同款在库）：只换内容，保留原来的列表滚动位置和焦点返回处
+      if (!pantryDetailBackdrop.classList.contains('hidden-view')) {
+        pantryDetailSheet.scrollTop = 0;
+        document.getElementById('closePantryDetailBtn').focus({ preventScroll: true });
+        return;
+      }
       pantryDetailScroll = global.scrollY || 0;
       document.body.style.setProperty('--pantry-detail-scroll', -pantryDetailScroll + 'px');
       document.body.classList.add('pantry-detail-open');
@@ -1155,15 +1161,12 @@
     function openPantryDetail(id) {
       var detail = UI.renderPantryDetail(id);
       if (!detail) { UI.showToast('该批次已不存在，请刷新列表'); return; }
-      setPantryDetailMode(false);
-      pantryDetailBody.innerHTML = detail;
-      pantryDetailScroll = global.scrollY || 0;
-      document.body.style.setProperty('--pantry-detail-scroll', -pantryDetailScroll + 'px');
-      document.body.classList.add('pantry-detail-open');
-      UI.showModal('pantryDetailBackdrop', 'closePantryDetailBtn');
+      showPantryDetail(detail, false);
     }
 
     function handlePantryAction(ev) {
+      var stockLink = ev.target.closest('[data-stock-detail]');
+      if (stockLink) { openPantryDetail(stockLink.dataset.stockDetail); return; }
       var redeemedRow = ev.target.closest('[data-redeemed-detail]');
       if (redeemedRow) {
         if (suppressCompactClick) { suppressCompactClick = false; return; }

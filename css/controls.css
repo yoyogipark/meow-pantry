@@ -834,3 +834,11 @@ html body .subpage-header .subpage-tag .page-hero-copy .page-title { font-size: 
 .page-popover button[aria-current] { background: var(--color-primary); color: var(--text-on-accent); }
 .page-popover-ends { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); margin-top: var(--space-8); padding-top: var(--space-8); border-top: 1px solid var(--popover-border); }
 .page-popover-ends button { font-size: var(--fs-body); }
+
+/* ---------- 核销记录底部「同款在库 N ›」：点开同款的在库批次详情（DESIGN-SYSTEM.md §6.1c） ---------- */
+.redeemed-stock-link {
+  min-height: 44px; margin: calc(var(--space-4) * -1) 0; padding: 0; border: 0; background: transparent;
+  color: var(--head-muted-raw); font: inherit; text-align: start; cursor: pointer;
+}
+.redeemed-stock-link .ui-icon { flex: none; margin-inline-start: calc(var(--space-6) * -1); }
+.redeemed-stock-link:active { opacity: .6; }
