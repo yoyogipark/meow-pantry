@@ -4,7 +4,7 @@
 #itemModalBackdrop { background: var(--overlay-sheet); }
 #itemModalBackdrop .stock-form-sheet {
   position: relative;
-  border-radius: 28px 28px 0 0;
+  border-radius: var(--radius-28) var(--radius-28) 0 0;
   background: var(--sheet-bg);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -27,15 +27,15 @@
   width: 100%;
   height: 6px;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--radius-3);
   background: var(--track);
   appearance: none;
   -webkit-appearance: none;
   overflow: hidden;
 }
-#itemModalBackdrop #requiredProgress::-webkit-progress-bar { border-radius: 3px; background: var(--track); }
-#itemModalBackdrop #requiredProgress::-webkit-progress-value { border-radius: 3px; background: var(--orange); }
-#itemModalBackdrop #requiredProgress::-moz-progress-bar { border-radius: 3px; background: var(--orange); }
+#itemModalBackdrop #requiredProgress::-webkit-progress-bar { border-radius: var(--radius-3); background: var(--track); }
+#itemModalBackdrop #requiredProgress::-webkit-progress-value { border-radius: var(--radius-3); background: var(--orange); }
+#itemModalBackdrop #requiredProgress::-moz-progress-bar { border-radius: var(--radius-3); background: var(--orange); }
 #itemModalBackdrop .stock-form-progress-paw {
   position: absolute;
   top: 0;
@@ -103,7 +103,7 @@
   min-height: 36px;
   padding: 0;
   border: 1px solid var(--field-border);
-  border-radius: 12px;
+  border-radius: var(--radius-12);
   background: var(--field-bg);
   color: var(--tab-ink);
   font-size: var(--fs-body);
@@ -130,7 +130,7 @@
   margin: 0;
   padding: 0 13px 13px;
   border: 1px solid var(--card-border);
-  border-radius: 20px;
+  border-radius: var(--radius-20);
   background: var(--card-bg);
   box-shadow: var(--card-shadow);
 }
@@ -182,7 +182,7 @@
   min-height: 42px;
   padding: 0 var(--space-14);
   border: 1px solid var(--field-border);
-  border-radius: 14px;
+  border-radius: var(--radius-14);
   background-color: var(--field-bg);
   color: var(--ink);
   font-size: var(--fs-emph);
@@ -202,7 +202,7 @@
   box-sizing: border-box;
   height: 42px;
   border: 1px solid var(--field-border);
-  border-radius: 14px;
+  border-radius: var(--radius-14);
   background: var(--field-bg);
 }
 #itemModalBackdrop #itemForm .stock-form-suffix:focus-within { border: 1.5px solid var(--orange); }
@@ -216,7 +216,7 @@
   box-sizing: border-box;
   height: 42px;
   border: 1px solid var(--field-border);
-  border-radius: 14px;
+  border-radius: var(--radius-14);
   background: var(--field-bg);
   overflow: hidden;
 }
@@ -247,7 +247,7 @@
   margin: 0 3px 0 0;
   padding: 0 22px 0 var(--space-12);
   border-left: 0;
-  border-radius: 11px;
+  border-radius: var(--radius-12);
   background-color: var(--beige);
   color: var(--chip-ink);
   font-size: var(--fs-body);
@@ -265,7 +265,7 @@
   min-height: 28px;
   padding: 0 var(--space-10);
   border: 1px solid var(--field-border);
-  border-radius: 14px;
+  border-radius: var(--radius-14);
   background: var(--field-bg);
   color: var(--chip-ink);
   font-size: var(--fs-body);
@@ -294,10 +294,10 @@
   margin-top: var(--space-12);
   padding: 7px;
   border: 1.5px dashed var(--dashed-soft);
-  border-radius: 16px;
+  border-radius: var(--radius-16);
   background: var(--field-bg);
 }
-#itemModalBackdrop #itemForm .stock-form-photo > img { flex: none; width: 40px; height: 40px; border-radius: 12px; object-fit: cover; }
+#itemModalBackdrop #itemForm .stock-form-photo > img { flex: none; width: 40px; height: 40px; border-radius: var(--radius-12); object-fit: cover; }
 #itemModalBackdrop #itemForm .stock-form-photo-copy { flex: 1; min-width: 0; line-height: 1.35; }
 #itemModalBackdrop #itemForm .stock-form-photo-title { color: var(--ink); font-size: var(--fs-body); font-weight: var(--fw-heavy); white-space: nowrap; }
 #itemModalBackdrop #itemForm .stock-form-photo-optional,
@@ -315,7 +315,7 @@
   margin: 0;
   padding: 0 var(--space-12);
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--radius-16);
   background: var(--orange-tint);
   color: var(--orange-text);
   font-size: var(--fs-body);
@@ -347,7 +347,7 @@
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-12);
 }
 #itemModalBackdrop #itemForm .stock-photo-thumb.is-cover > [data-photo-cover] { box-shadow: 0 0 0 2px var(--orange) inset; }
 #itemModalBackdrop #itemForm .stock-photo-cover-label {
@@ -393,7 +393,7 @@
   min-height: 50px;
   padding: 0;
   border: 1.5px dashed var(--dashed);
-  border-radius: 12px;
+  border-radius: var(--radius-12);
   background: transparent;
   color: var(--orange-text);
   font-size: var(--fs-caption);
@@ -433,7 +433,7 @@
   height: 28px;
   margin: 0;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-14);
   background: var(--switch-off);
   cursor: pointer;
 }
@@ -508,7 +508,7 @@
   min-height: 34px;
   margin-right: 3px;
   padding: 0 22px 0 var(--space-12);
-  border-radius: 11px;
+  border-radius: var(--radius-12);
   background-color: var(--beige);
   color: var(--chip-ink);
   font-size: var(--fs-body);
@@ -546,14 +546,14 @@
   height: 38px;
   padding: var(--space-4);
   border: 0;
-  border-radius: 15px;
+  border-radius: var(--radius-16);
   background: var(--beige);
 }
 #itemModalBackdrop #itemForm #stockPackSealMode button {
   height: 30px;
   min-height: 30px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-12);
   background: transparent;
   color: var(--muted);
   font-size: var(--fs-body);
@@ -597,7 +597,7 @@
   gap: var(--space-2);
   height: 6px;
   margin-top: var(--space-10);
-  border-radius: 3px;
+  border-radius: var(--radius-3);
   overflow: hidden;
 }
 #itemModalBackdrop #itemForm #flavorProgress > span { flex-basis: 0; min-width: 2px; height: 6px; border-radius: 0; }
@@ -611,7 +611,7 @@
   min-height: 28px;
   padding: 0 var(--space-12);
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-14);
   background: var(--orange-tint);
   color: var(--orange-text);
   font-size: var(--fs-support);
@@ -642,7 +642,7 @@
   height: 30px;
   padding: 0 var(--space-2);
   border: 0;
-  border-radius: 15px;
+  border-radius: var(--radius-pill);
   background: var(--field-bg);
 }
 #itemModalBackdrop #itemForm .flavor-stepper button {
@@ -685,7 +685,7 @@
   height: auto;
   padding: var(--space-2);
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--radius-12);
   background: var(--beige);
 }
 #itemModalBackdrop #itemForm :is(#stockDateMode, #stockUsageMode).hidden-view { display: none; }
@@ -694,7 +694,7 @@
   min-height: 24px;
   padding: 0 9px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-10);
   background: transparent;
   color: var(--muted);
   font-size: var(--fs-support);
@@ -743,7 +743,7 @@
   height: 42px;
   padding: 0 var(--space-14);
   border: 1px solid var(--field-border);
-  border-radius: 14px;
+  border-radius: var(--radius-14);
   background: var(--field-bg);
   white-space: nowrap;
 }
@@ -759,7 +759,7 @@
   align-items: center;
   height: 20px;
   padding: 0 7px;
-  border-radius: 10px;
+  border-radius: var(--radius-10);
   background: var(--palette-ffffff);
   color: var(--chip-ink);
   font-size: var(--fs-micro);
@@ -780,7 +780,7 @@
   height: 28px;
   margin: 0;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-14);
   background: var(--switch-off);
 }
 #itemModalBackdrop #itemForm #fieldIsOpened[role="switch"]::after {
@@ -807,7 +807,7 @@
 /* ---------- 更多信息 ---------- */
 #itemModalBackdrop #itemForm #stockFormMore {
   border: 1px solid var(--card-border);
-  border-radius: 18px;
+  border-radius: var(--radius-18);
   background: var(--card-bg);
 }
 #itemModalBackdrop #itemForm #stockFormMore > summary {
@@ -833,7 +833,7 @@
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 #itemModalBackdrop #itemForm #stockFormMore .stock-form-more-hint { margin-left: auto; color: var(--muted); font-size: var(--fs-support); font-weight: var(--fw-regular); white-space: nowrap; }
-#itemModalBackdrop #itemForm #stockFormMore[open] { border-radius: 20px; padding: 0 13px 13px; }
+#itemModalBackdrop #itemForm #stockFormMore[open] { border-radius: var(--radius-20); padding: 0 13px 13px; }
 #itemModalBackdrop #itemForm #stockFormMore[open] > summary { height: auto; min-height: 28px; margin-top: var(--space-12); padding: 0; }
 #itemModalBackdrop #itemForm #stockFormMore[open] > summary .stock-form-more-hint { display: inline; font-size: 0; }
 #itemModalBackdrop #itemForm #stockFormMore[open] > summary .stock-form-more-hint::after { content: "收起"; color: var(--orange-text); font-size: var(--fs-support); font-weight: var(--fw-heavy); }
@@ -848,7 +848,7 @@
   min-height: 32px;
   padding: 0;
   border: 1px solid var(--field-border);
-  border-radius: 16px;
+  border-radius: var(--radius-16);
   background: var(--field-bg);
   color: var(--chip-ink);
   font-size: var(--fs-support);
@@ -878,7 +878,7 @@
   margin-top: 11px;
   padding: 0 var(--space-14);
   border: 1.5px dashed var(--dashed);
-  border-radius: 16px;
+  border-radius: var(--radius-16);
   background: transparent;
   color: var(--muted);
   font-size: var(--fs-body);
@@ -921,7 +921,7 @@
   height: 40px;
   min-height: 40px;
   border: 1.5px solid var(--danger-border);
-  border-radius: 20px;
+  border-radius: var(--radius-20);
   background: var(--card-bg);
   color: var(--danger-text);
   font-size: var(--fs-body);
@@ -969,7 +969,7 @@
   height: 48px;
   min-height: 48px;
   border: 0;
-  border-radius: 24px;
+  border-radius: var(--radius-24);
   background: var(--orange);
   box-shadow: 0 6px 14px var(--orange-shadow);
   color: var(--palette-ffffff);
@@ -1009,7 +1009,7 @@
   margin-right: 3px;
   padding: 0 22px 0 var(--space-12);
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--radius-12);
   background-color: var(--beige);
   color: var(--chip-ink);
   font-size: var(--fs-body);
@@ -1032,7 +1032,7 @@
 #itemModalBackdrop #itemForm .quick-pick-options { display: contents; }
 #itemModalBackdrop #itemForm .quick-pick-label { flex: none; color: var(--text-muted); font-size: var(--fs-support); white-space: nowrap; scroll-snap-align: start; }
 #itemModalBackdrop #itemForm .quick-pick-chip {
-  flex: none; box-sizing: border-box; height: 30px; min-height: 0; padding: 0 var(--space-12); border: 1px solid var(--ghost-border); border-radius: 15px;
+  flex: none; box-sizing: border-box; height: 30px; min-height: 0; padding: 0 var(--space-12); border: 1px solid var(--ghost-border); border-radius: var(--radius-pill);
   background: var(--search-bg); color: var(--text-chip); font-size: var(--fs-label); font-weight: var(--fw-bold); line-height: 1; white-space: nowrap; scroll-snap-align: start; cursor: pointer;
 }
 #itemModalBackdrop #itemForm .quick-pick-chip:is([aria-pressed="true"], .active) { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--text-tab-count-active); }
@@ -1076,7 +1076,7 @@ html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag .stock-e
 #itemModalBackdrop .stock-edit-stock .cat-stock-bar > * { width: 44px; }
 /* 「更多信息」摘要：右侧 S 号胶囊（未填写 / 已填 N 项） */
 #itemModalBackdrop #itemForm #stockFormMore .stock-form-more-hint {
-  display: inline-flex; align-items: center; box-sizing: border-box; height: 20px; padding: 0 var(--space-8); border-radius: 10px; background: var(--disclosure-pill-bg);
+  display: inline-flex; align-items: center; box-sizing: border-box; height: 20px; padding: 0 var(--space-8); border-radius: var(--radius-10); background: var(--disclosure-pill-bg);
   color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-heavy); line-height: 1;
 }
 #itemModalBackdrop #itemForm #stockFormMore[open] > summary .stock-form-more-hint { display: none; }

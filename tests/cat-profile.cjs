@@ -79,7 +79,7 @@ assert.match(effectivePassportShadowStyle, /^\.growth-passport-shadow\.is-active
 assert.match(profileStyles, /@keyframes passport-turn-shadow\s*\{[\s\S]*?0%, 100% \{ opacity: 0; \}[\s\S]*?35% \{ opacity: \.18; \}/);
 assert.match(profileStyles, /\.growth-passport-pagination\s*\{[^}]*justify-content:\s*center/);
 const effectivePassportDocumentStyle = profileStyles.slice(profileStyles.lastIndexOf('.profile-passport-document {'));
-assert.match(effectivePassportDocumentStyle, /^\.profile-passport-document\s*\{[^}]*height:\s*250px;[^}]*border-radius:\s*20px/);
+assert.match(effectivePassportDocumentStyle, /^\.profile-passport-document\s*\{[^}]*height:\s*250px;[^}]*border-radius:\s*var\(--radius-20\)/);
 assert.match(profileStyles, /\.profile-passport-document\[data-passport-page\]:not\(\[data-passport-page="0"\]\) \.profile-passport-band\s*\{\s*display:\s*none/);
 assert.match(profileStyles, /\.profile-home--fridge\s*\{[^}]*--fridge-board-surface:\s*color-mix\([^;]+\);[^}]*--fridge-weight-note-surface:\s*color-mix/);
 assert.doesNotMatch(profileStyles, /--fridge-board-surface:\s*var\(--status-normal-bg\)|--fridge-birthday-note-surface:\s*color-mix\([^;]*--danger-soft/,
@@ -163,7 +163,7 @@ assert.match(profileUiSource, /<path d="M0 6C6 0 12 0 18 6S30 12 36 6"/,
   'passport wave pattern starts and ends at the same height within one full tile');
 assert.match(profileStyles, /\.profile-home-heading-title\s*\{\s*min-width:\s*0;\s*margin-left:\s*5px;[^}]*transform:\s*translateY\(1px\);/);
 assert.match(profileStyles, /@media \(max-width: 380px\) \{\s*\.profile-home-heading-title \{ margin-left: 9px; \}/);
-assert.match(profileStyles, /\.cp-range\s*\{[^}]*border-radius:\s*999px/);
+assert.match(profileStyles, /\.cp-range\s*\{[^}]*border-radius:\s*var\(--radius-pill\)/);
 assert.match(profileStyles, /\.cp-range button\s*\{[^}]*font-size:\s*13px/);
 assert.match(profileStyles, /\.profile-edit-backdrop\s*\{[^}]*position:\s*fixed/);
 assert.match(profileStyles, /\.profile-edit-sheet \.profile-form-actions\s*\{[^}]*position:\s*sticky/);

@@ -5058,7 +5058,7 @@ async function run() {
   const settingsCss = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
   assert.ok(el('settingsBackupTitle').querySelector('[data-lucide="shield-check"]'));
   assert.equal(el('settingsBackupTitle').textContent.trim(), '备份与恢复');
-  assert.match(settingsCss, /\.header-settings-btn\s*\{[^}]*width:\s*40px;[^}]*height:\s*40px;[^}]*border-radius:\s*14px/);
+  assert.match(settingsCss, /\.header-settings-btn\s*\{[^}]*width:\s*40px;[^}]*height:\s*40px;[^}]*border-radius:\s*var\(--radius-14\)/);
   const backupButtons = [...w.document.querySelectorAll('#viewSettings .settings-backup-actions > button')];
   assert.deepEqual(backupButtons.map(button => button.id), [
     'settingsZipBackupBtn', 'openBackupRestoreBtn'
