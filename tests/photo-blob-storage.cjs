@@ -226,6 +226,22 @@ async function run() {
   await update(env.db, 'photos', store => store.add(preservedBlob, first));
   assert.equal(await new Promise(resolve => storage.rereadAfterConfirmation(resolve)), true);
   missing.close();
+
+  // A stored photo that no longer decodes: data shows at once, then the background check pauses writes.
+  const undecodable = await boot(env, true, false, window => {
+    // jsdom pages are hidden by default, and the background check waits for a visible page.
+    Object.defineProperty(window.document, 'hidden', { configurable: true, value: false });
+    window.HTMLImageElement.prototype.decode = async function () { throw new Error('damaged stored pixels'); };
+  });
+  const undecodableStorage = undecodable.MeowPantry.Storage;
+  assert.equal(undecodable.MeowPantry.state.storageHealth.authorityReadStatus, 'protocol2-ready');
+  assert.ok(undecodable.MeowPantry.state.items.length > 0, 'items are available before photos are decoded');
+  await waitFor(() => !undecodableStorage.canMutate(), 'read-only protection after the background photo check');
+  assert.equal(undecodableStorage.isPhotoReadOnly(), true);
+  assert.equal(undecodable.MeowPantry.state.storageHealth.authorityReadStatus, 'integrity-error');
+  assert.match(undecodable.document.getElementById('storageWriteWarning').textContent, /照片或就医附件已损坏/);
+  assert.ok(undecodable.MeowPantry.state.items.length > 0, 'protection keeps the loaded data visible');
+  undecodable.close();
   page.close();
   env.db.close();
   await assert.rejects(reopen(env, 2), { name: 'VersionError' });

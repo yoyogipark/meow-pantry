@@ -3854,7 +3854,7 @@
     if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
     if (/\/releases\/(?:workspace-[0-9a-f]{64}|git-[0-9a-f]{40}-[0-9a-f]{64})(?:\/|\/index\.html)$/.test(location.pathname)) return;
 
-    window.addEventListener('load', function () {
+    function register() {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
         // Proactively check for updated sw.js when online
         if (reg.waiting) {
@@ -3871,7 +3871,10 @@
           });
         });
       }).catch(function () {});
-    });
+    }
+    // init waits for the release pointer request, so the load event has often fired already.
+    if (document.readyState === 'complete') register();
+    else window.addEventListener('load', register);
   };
 
   function refreshToday() {

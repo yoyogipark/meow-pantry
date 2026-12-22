@@ -282,7 +282,12 @@ async function run() {
     assert.equal((await call(done => storage.saveToStorage(false, done)))[0], false,
       'corruption must not be reclassified as a declared missing attachment');
     window.close();
-    window = await boot(env, true);
+    // jsdom pages are hidden by default, and the background check waits for a visible page.
+    window = await boot(env, true, false, page => {
+      Object.defineProperty(page.document, 'hidden', { configurable: true, value: false });
+    });
+    // Contents are hashed after the first render; damage must still end in read-only protection.
+    for (let i = 0; i < 200 && window.MeowPantry.Storage.canMutate(); i++) await new Promise(resolve => setTimeout(resolve, 50));
     assert.equal(window.MeowPantry.Storage.canMutate(), false);
     assert.equal(window.MeowPantry.state.storageHealth.authorityReadStatus, 'integrity-error');
     console.log('PASS medical omission provenance, atomic publication, restart, edits, snapshot, and corruption protection');
