@@ -345,9 +345,20 @@
     return time ? mealSlotFromHour(Number(time.slice(11, 13))) : '';
   };
 
+  // toLocaleString builds a new formatter on every call; lists and the stats page format hundreds of numbers.
+  var decimalFormatters = new Map();
+  Utils.formatDecimal = function (value, minDigits, maxDigits) {
+    var key = minDigits + '/' + maxDigits;
+    if (!decimalFormatters.has(key)) {
+      decimalFormatters.set(key, new Intl.NumberFormat('en-US',
+        { minimumFractionDigits: minDigits, maximumFractionDigits: maxDigits }));
+    }
+    return decimalFormatters.get(key).format(value);
+  };
+
   Utils.formatNumber = function (value, digits) {
     if (!Number.isFinite(value)) return '—';
-    return value.toLocaleString('en-US', { maximumFractionDigits: digits === undefined ? 2 : digits });
+    return Utils.formatDecimal(value, 0, digits === undefined ? 2 : digits);
   };
 
   Utils.formatQuantity = function (value, unit) {
@@ -374,7 +385,7 @@
 
   Utils.formatPercent = function (value) {
     return Number.isFinite(value)
-      ? value.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '—';
+      ? Utils.formatDecimal(value, 1, 1) + '%' : '—';
   };
 
   /* ---------- 功效：图标信息、EffectBadge、EffectChip、自定义功效 ---------- */
@@ -535,7 +546,7 @@
     if (!Number.isFinite(num) || num <= 0) return '';
     var yen = currency === 'JPY';
     var digits = yen ? 0 : 2;
-    var amount = num.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    var amount = Utils.formatDecimal(num, digits, digits);
     return amount + (yen ? '円' : '元') + (perUnit ? '/' + perUnit : '');
   };
 
@@ -557,7 +568,7 @@
     var num = Utils.parseAmount(value);
     if (num === null) return '';
     // 不按币种四舍五入：小数照实显示（最多 2 位），整数不带小数点
-    var text = Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    var text = Utils.formatDecimal(Math.abs(num), 0, 2);
     if (options && options.plain) return (num < 0 ? '-' : '') + text;
     return (num < 0 ? '-' : '') + Utils.currencySymbol(currency) + text;
   };

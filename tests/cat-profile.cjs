@@ -53,7 +53,6 @@ assert.match(profileStyles, /\.profile-photo-paw\s*\{[^}]*inset-inline-end:\s*-2
 assert.match(profileStyles, /\.profile-photo-picture > img, \.profile-fridge-photo > img\s*\{[^}]*position:\s*absolute; inset:\s*0;[^}]*object-fit:\s*cover; object-position:\s*center center/);
 assert.match(profileStyles, /\.profile-photo-picture\s*\{[^}]*aspect-ratio:\s*1\s*\/\s*1/);
 assert.match(profileStyles, /\.profile-fridge-photo\s*\{[^}]*position:\s*relative;[^}]*aspect-ratio:\s*1\s*\/\s*1/);
-assert.match(profileStyles, /\.profile-danger-summary\s*\{[^}]*justify-content:\s*center/);
 assert.doesNotMatch(profileStyles, /\.profile-danger-arrow/);
 assert.match(profileStyles, /\.profile-danger-zone \.profile-delete-link\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*appearance:\s*none/);
 assert.match(profileStyles, /\.profile-editor-title-row h3\s*\{[^}]*font-size:\s*var\(--font-page-title\)/);

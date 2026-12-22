@@ -36,9 +36,7 @@
 #viewProfile { min-height: calc(100dvh - 118px); padding-bottom: 12px; }
 #viewProfile > .page-header { margin-bottom: 12px; }
 #profileContent { padding-bottom: 10px; }
-.medical-card p, .medical-note, .medical-totals { color: var(--text-muted); font-size: var(--fs-body); line-height: 1.5; overflow-wrap: anywhere; }
-
-.medical-reminder { display: block; width: 100%; margin: 6px 0; padding: 10px; border: 1px solid var(--border-warm); border-radius: 10px; background: var(--control-bg); color: var(--danger); text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.medical-note { color: var(--text-muted); font-size: var(--fs-body); line-height: 1.5; overflow-wrap: anywhere; }
 .medical-page { color: var(--text-main); font-size: var(--fs-body); line-height: 1.5; }
 .medical-page h3 { margin: 4px 0 14px; font-size: var(--font-page-title); font-weight: var(--weight-heading); line-height: 1.3; }
 .medical-page .subpage-header h3 { color: var(--palette-79573f); font-weight: var(--fw-bold); }
@@ -48,7 +46,6 @@
 .medical-expense { padding: 5px 0; border-top: 1px solid var(--border-warm); }
 .medical-checkbox { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .medical-save { width: 100%; min-height: 44px; margin: 8px 0; }
-.medical-details dd { white-space: pre-wrap; }
 body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) { background: var(--palette-f6f2ec); }
 body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .app-shell {
   padding: var(--page-top-pad) 12px calc(68px + env(safe-area-inset-bottom, 8px));
@@ -108,8 +105,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   min-height: 34px; padding: 0 10px; border: 0; border-radius: 17px;
   background: var(--palette-f6e7dc); color: var(--palette-8f4421); font: inherit; font-size: var(--fs-support); cursor: pointer;
 }
-.medical-claim-title { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--medical-muted); font-size: var(--fs-support); font-weight: var(--fw-semibold); }
-.medical-claim-title svg { flex: none; stroke-width: 1.8; }
 #medicalExpenses:empty { display: none; }
 #medicalForm .medical-expense { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
 #medicalForm .medical-expense button { grid-column: 1 / -1; justify-self: start; }
@@ -146,36 +141,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 }
 .nav-tab { min-height: 44px; }
 .nav-tab .nav-icon { width: 24px; height: 24px; }
-.profile-toolbar, .profile-section-heading, .profile-recent-heading {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-}
-.profile-toolbar { margin: 0 0 12px; flex-wrap: wrap; }
-.profile-theme-switch, .profile-range-switch {
-  display: flex; align-items: center; gap: 3px; padding: 3px;
-  border: 1px solid var(--border-warm); border-radius: 999px;
-  background: var(--control-bg);
-}
-.profile-theme-switch {
-  display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.profile-theme-switch button, .profile-range-switch button {
-  min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px;
-  background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-support);
-  font-weight: var(--fw-semibold); white-space: nowrap; cursor: pointer;
-}
-.profile-theme-switch button { min-width: 0; }
-.profile-theme-switch button.active, .profile-range-switch button.active {
-  background: var(--card-bg); color: var(--accent-strong); box-shadow: 0 1px 5px color-mix(in srgb, var(--palette-2d1f14) 10%, transparent);
-}
-.profile-card {
-  margin-bottom: 12px; padding: 16px; border: 1px solid var(--border-warm);
-  border-radius: 18px; background: var(--card-bg); box-shadow: 0 5px 16px color-mix(in srgb, var(--palette-47301c) 4.5%, transparent);
-}
-.profile-kicker { color: var(--text-muted); font-size: var(--fs-micro); font-weight: var(--fw-bold); letter-spacing: .13em; }
-.profile-empty-stack {
-  position: relative; display: grid; min-height: 270px; margin: 10px auto 16px;
-  place-items: center; overflow: visible;
-}
 .polaroid { width: min(52vw, 198px); padding: 9px 9px 18px;
   background: var(--palette-fffdf8); box-shadow: 0 12px 25px color-mix(in srgb, var(--palette-432d1b) 16%, transparent);
 }
@@ -202,72 +167,28 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   display: flex; width: fit-content; min-height: 46px; align-items: center;
   justify-content: center; gap: 8px; margin-inline: auto;
 }
-.profile-identity-card { display: flex; align-items: center; gap: 16px; padding: 15px; }
-.profile-portrait {
-  flex: none; width: 104px; height: 112px; overflow: hidden; border: 5px solid var(--palette-ffffff);
-  border-radius: 8px; background: var(--palette-f2dfc9); box-shadow: 0 3px 11px color-mix(in srgb, var(--palette-442f1d) 18%, transparent);
-  transform: rotate(-2deg);
-}
-.profile-portrait > img, .profile-photo-frame > img {
-  display: block; width: 100%; height: 100%; object-fit: cover;
-}
-.profile-identity-copy { min-width: 0; }
-.profile-identity-copy h3 { margin: 5px 0 3px; color: var(--text-main); font-size: 23px /* fs:keep */; overflow-wrap: anywhere; }
-.profile-identity-copy > p { margin: 0; color: var(--text-muted); font-size: var(--fs-support); }
-.profile-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
-.profile-badges span { padding: 5px 8px; border-radius: 999px; background: var(--color-primary-soft); color: var(--color-primary-text); font-size: var(--fs-caption); font-weight: var(--fw-semibold); }
-.profile-badges .profile-birthday-note { background: var(--palette-fff0d3); color: var(--palette-8e5b16); }
-.profile-section-heading { margin-bottom: 10px; }
-.profile-section-heading h3, .profile-card > h3 { margin: 3px 0 0; color: var(--text-main); font-size: var(--fs-heading); }
-.profile-section-heading .ios-btn-text { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; white-space: nowrap; }
-.profile-current-weight { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 2px 0 10px; }
-.profile-current-weight strong { color: var(--accent-strong); font-size: 30px /* fs:keep */; font-variant-numeric: tabular-nums; }
-.profile-current-weight strong small { font-size: var(--fs-emph); }
-.profile-current-weight span { color: var(--text-muted); font-size: var(--fs-caption); text-align: end; }
-.profile-range-switch { justify-content: flex-start; max-width: 100%; overflow-x: auto; }
-.profile-range-switch button { min-height: 32px; padding: 0 10px; font-size: var(--fs-caption); }
 .profile-chart { margin-top: 6px; }
-.profile-chart-axis { stroke: var(--border-warm); stroke-width: 1; }
 .profile-chart-line { stroke: var(--color-primary); opacity: .7; }
 .profile-chart-point { fill: var(--card-bg); stroke: var(--color-primary); stroke-width: 3; cursor: pointer; }
 .profile-chart-point:focus { stroke: var(--accent-strong); stroke-width: 5; }
 .profile-chart-label { fill: var(--text-muted); font-size: var(--fs-caption); }
-.profile-chart-empty, .profile-no-records, .passport-empty {
+.profile-chart-empty, .passport-empty {
   display: grid; min-height: 100px; place-items: center; color: var(--text-muted);
   font-size: var(--fs-body); text-align: center;
 }
-.profile-chart-note, .profile-same-day-note { margin: 3px 0 12px; color: var(--text-muted); font-size: var(--fs-caption); line-height: 1.55; }
-.profile-recent-heading { margin-top: 12px; }
-.profile-recent-heading h4 { margin: 0; color: var(--text-main); font-size: var(--fs-emph); }
-.profile-weight-list { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
-.profile-weight-list li > button {
-  display: grid; width: 100%; min-height: 52px; grid-template-columns: 1fr auto;
-  align-items: center; gap: 2px 8px; padding: 8px 10px; border: 1px solid var(--border-warm);
-  border-radius: 12px; background: var(--control-bg); color: var(--text-main); text-align: start; cursor: pointer;
-}
-.profile-weight-list li > button span { color: var(--text-muted); font-size: var(--fs-support); }
-.profile-weight-list li > button strong { grid-column: 2; grid-row: 1 / span 2; font-size: var(--fs-title); font-variant-numeric: tabular-nums; }
-.profile-weight-list li > button small { color: var(--text-muted); font-size: var(--fs-caption); }
-.profile-weight-list--all { gap: 8px; }
-.profile-more-card .profile-details { margin: 6px 0 12px; }
-.profile-detail-row { display: grid; grid-template-columns: minmax(94px, .7fr) 1.3fr; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border-warm); }
-.profile-detail-row dt { color: var(--text-muted); font-size: var(--fs-support); }
-.profile-detail-row dd { margin: 0; color: var(--text-main); font-size: var(--fs-body); overflow-wrap: anywhere; }
-.profile-insurance, .profile-insurance-editor { margin: 9px 0; padding: 0 10px; border: 1px solid var(--border-warm); border-radius: 12px; }
-.profile-insurance summary, .profile-insurance-editor summary {
+.profile-insurance-editor { margin: 9px 0; padding: 0 10px; border: 1px solid var(--border-warm); border-radius: 12px; }
+.profile-insurance-editor summary {
   display: flex; min-height: 44px; align-items: center; justify-content: space-between;
   gap: 12px; padding: 8px 0; color: var(--text-main); font-size: var(--fs-body); font-weight: var(--fw-bold);
   cursor: pointer; list-style: none;
 }
-.profile-insurance summary::-webkit-details-marker, .profile-insurance-editor summary::-webkit-details-marker { display: none; }
-.profile-insurance p, .profile-insurance-editor p { color: var(--text-muted); font-size: var(--fs-caption); line-height: 1.5; }
+.profile-insurance-editor summary::-webkit-details-marker { display: none; }
+.profile-insurance-editor p { color: var(--text-muted); font-size: var(--fs-caption); line-height: 1.5; }
 .profile-delete-link { display: block; min-height: 44px; margin: 4px auto 20px; color: var(--danger); }
 .profile-subpage { padding-bottom: 16px; }
 .profile-back { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; margin-bottom: 2px; }
 .profile-editor-card { padding: 17px; }
 .profile-photo-editor { display: flex; align-items: center; gap: 14px; margin: 14px 0 18px; }
-.profile-photo-frame { flex: none; width: 92px; height: 92px; overflow: hidden; border: 1px solid var(--border-warm); border-radius: 50%; background: var(--palette-f2dfc9); }
-.profile-file-button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; white-space: nowrap; }
 .profile-photo-editor small { display: block; max-width: 210px; margin-top: 5px; color: var(--text-muted); font-size: var(--fs-caption); line-height: 1.45; }
 .visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; overflow: hidden !important; clip: rect(0,0,0,0) !important; white-space: nowrap !important; clip-path: inset(50%) !important; }
 .profile-field {
@@ -292,16 +213,11 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 .profile-form-grid { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
 .profile-form-grid > .profile-field { min-width: 0; }
 .profile-field--full { grid-column: 1 / -1; }
-.profile-insurance-summary-label { display: inline-flex; min-width: 0; align-items: center; gap: 8px; }
-.profile-insurance-summary-arrow { display: inline-flex; flex: none; transition: transform .18s ease; }
-.profile-insurance[open] .profile-insurance-summary-arrow,
-.profile-insurance-editor[open] .profile-insurance-summary-arrow { transform: rotate(90deg); }
 .profile-form-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
 .profile-form-actions .ios-btn {
   box-sizing: border-box; width: 100%; min-width: 0; height: 44px; min-height: 44px;
   padding: 0 8px; box-shadow: 0 1px 3px color-mix(in srgb, var(--palette-2d1f14) 8%, transparent);
 }
-.profile-form-intro { color: var(--text-muted); font-size: var(--fs-body); line-height: 1.55; }
 .profile-editor-page { padding-bottom: 20px; }
 .profile-editor-title-row {
   display: flex; min-width: 0; align-items: center; gap: 8px; margin: 0 2px 6px;
@@ -475,18 +391,9 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 .profile-editor-page .profile-form-hint {
   margin: 8px 0 0; color: var(--text-muted); font-size: var(--fs-support); line-height: 1.5; text-align: center;
 }
-.passport-book { overflow: hidden; border: 1px solid var(--border-warm); border-radius: 20px; background: var(--card-bg); box-shadow: 0 10px 25px color-mix(in srgb, var(--palette-3c2a19) 10%, transparent); }
 .passport-date-rule { margin: 16px 0 2px; color: var(--text-muted); font-size: var(--fs-caption); line-height: 1.55; }
-#viewProfile[data-profile-theme="passport"] .profile-card { border-radius: 10px; }
-#viewProfile[data-profile-theme="passport"] .profile-portrait { transform: rotate(0); }
-#viewProfile[data-profile-theme="passport"] .profile-identity-card { border-style: dashed; }
 @media (max-width: 380px) {
-  .profile-identity-card { gap: 11px; padding: 12px; }
-  .profile-portrait { width: 88px; height: 96px; }
-  .profile-identity-copy h3 { font-size: var(--fs-heading); }
-  .profile-range-switch button { padding: 0 7px; }
   .profile-photo-editor { gap: 10px; }
-  .profile-photo-frame { width: 80px; height: 80px; }
 }
 @media (max-width: 360px) {
   .profile-editor-page .profile-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -499,7 +406,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 #viewProfile > .page-header .page-hero-cat { display: none; }
 #viewProfile[data-has-cat="true"] > .page-header,
 #viewProfile[data-profile-mode="edit"] > .page-header { display: none; }
-#viewProfile[data-profile-theme="passport"] .profile-card { border-radius: 18px; }
 #profileContent { min-width: 0; }
 .profile-line-icon { flex: none; }
 .profile-home { min-width: 0; padding-bottom: 12px; }
@@ -641,7 +547,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   align-items: center; justify-content: center; gap: 3px; padding: 17px 7px 8px;
   border-radius: 8px; color: var(--palette-795d45); text-align: center; box-shadow: 0 1px 2px color-mix(in srgb, var(--palette-4d3a26) 4%, transparent);
 }
-.profile-sticky--weight { background: var(--palette-f2e7c7); transform: rotate(.45deg); }
 .profile-sticky--age { background: var(--palette-eedfd8); transform: rotate(-.45deg); }
 .profile-magnet {
   position: absolute; inset-block-start: 7px; inset-inline-start: 50%; width: 7px; height: 7px;
@@ -658,66 +563,11 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 .profile-sticky > strong small { font-size: var(--fs-support); font-weight: var(--fw-medium); }
 
 .profile-sticky > span:last-child { color: var(--palette-9d8b76); font-size: var(--fs-micro); line-height: 1.25; }
-.profile-sticky-birthday { display: inline-flex; align-items: center; gap: 4px; color: var(--palette-8e765c); font-size: var(--fs-micro); line-height: 1.2; white-space: nowrap; }
-.profile-sticky-birthday .profile-line-icon { width: 14px; height: 14px; }
 .profile-sticky--age > strong { font-size: clamp(15px, 4.2vw, 17px) /* fs:keep */; font-weight: var(--fw-medium); }
 .profile-sticky--age > strong > small { font-size: var(--fs-caption); font-weight: var(--fw-medium); white-space: normal; }
-.profile-fridge-meta {
-  display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 7px;
-  margin: 6px 0 0; color: var(--palette-8c7963); font-size: var(--fs-micro); line-height: 1.3; text-align: center;
-}
-.profile-growth-card {
-  margin: 0 0 12px; padding: 14px 14px 11px; border: 1px solid var(--border-warm);
-  border-radius: 18px; background: var(--card-bg); box-shadow: 0 4px 14px color-mix(in srgb, var(--palette-47301c) 4%, transparent);
-}
-.profile-growth-card--fridge { margin: 0 0 9px; padding: 12px 13px 9px; background: var(--palette-fffefa); }
-.profile-growth-card .profile-section-heading { min-width: 0; margin: 0 0 12px; }
-.profile-growth-card .profile-section-heading h3 {
-  display: flex; min-width: 0; align-items: center; gap: 8px; margin: 0;
-  color: var(--palette-795d45); font-size: var(--fs-heading); font-weight: var(--fw-semibold);
-}
-.profile-growth-card--fridge .profile-section-heading { margin-bottom: 4px; }
-.profile-growth-card--fridge .profile-section-heading h3 { font-size: var(--fs-heading); font-weight: var(--fw-semibold); }
-.profile-add-weight {
-  display: inline-flex; flex: none; min-height: 40px; align-items: center; justify-content: center;
-  gap: 5px; padding: 0 12px; border: 0; border-radius: 999px;
-  background: var(--palette-f2e6d2); color: var(--palette-8a6b4e); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-semibold);
-  line-height: 1; text-align: center; cursor: pointer;
-}
-.profile-add-weight > .profile-line-icon { display: block; flex: none; }
-.profile-add-weight > span { line-height: 1; }
-.profile-growth-card--fridge .profile-add-weight { min-height: 32px; gap: 4px; padding: 0 9px; font-size: var(--fs-support); font-weight: var(--fw-medium); }
-.profile-add-weight:active { background: var(--palette-ead9be); }
-.profile-chart-controls {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  margin: 2px 0 2px; color: var(--text-muted); font-size: var(--fs-support);
-}
-.profile-chart-unit { color: var(--palette-8e765c); font-size: var(--fs-support); font-weight: var(--fw-medium); }
-.profile-range-select-label { position: relative; display: inline-flex; align-items: center; }
-.profile-range-select-label::after {
-  position: absolute; inset-inline-end: 8px; width: 7px; height: 7px; border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor; content: ""; pointer-events: none; transform: rotate(45deg) translateY(-2px);
-}
-.profile-range-select-label select {
-  max-width: 104px; min-height: 32px; padding: 0 24px 0 9px; appearance: none;
-  border: 1px solid var(--border-warm); border-radius: 9px; background: var(--control-bg);
-  color: var(--text-muted); font: inherit; font-size: var(--fs-caption);
-}
-.profile-growth-card--fridge .profile-chart-controls { margin: 0 0 2px; }
-
-.profile-growth-card--fridge .profile-chart { max-height: 250px; margin: 0; }
-.profile-growth-card--fridge .profile-chart--single { max-height: 180px; }
-.profile-chart-grid { stroke: var(--palette-dcd3c5); stroke-width: 1; stroke-dasharray: 3 7; }
-.profile-chart-y-label, .profile-chart-label { fill: var(--palette-9d8b76); font-size: var(--fs-page); }
+.profile-chart-label { fill: var(--palette-9d8b76); font-size: var(--fs-page); }
 
 .profile-chart-line { fill: none; stroke: var(--palette-b58d64); stroke-width: 3; stroke-dasharray: 6 7; stroke-linecap: round; stroke-linejoin: round; }
-.profile-growth-card--passport .profile-chart-line { stroke: var(--color-primary); stroke-dasharray: none; }
-.profile-chart-point--paw { fill: var(--palette-b58d64); stroke: none; cursor: pointer; }
-.profile-chart-point--paw .profile-chart-point-hit,
-.profile-chart-point--circle .profile-chart-point-hit { fill: transparent; stroke: none; }
-.profile-chart-point--circle .profile-chart-point-dot {
-  fill: var(--color-primary); stroke: var(--palette-fff9ef); stroke-width: 2;
-}
 .profile-chart-point:focus { outline: none; }
 .profile-chart-point:focus .profile-chart-point-hit { stroke: var(--accent-strong); stroke-width: 2; }
 .profile-chart-single { padding-bottom: 2px; text-align: center; }
@@ -727,60 +577,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   color: var(--text-muted); font-size: var(--fs-body); text-align: center;
 }
 .profile-chart-empty small { color: var(--text-muted); font-size: var(--fs-caption); }
-.profile-chart-note { margin: 1px 0 8px; color: var(--text-muted); font-size: var(--fs-caption); line-height: 1.5; }
-.profile-growth-footer {
-  display: flex; min-height: 38px; align-items: center; justify-content: space-between; gap: 8px;
-  border-top: 1px solid var(--border-warm); color: var(--palette-8a745c); font-size: var(--fs-support);
-}
-.profile-growth-footer button {
-  display: inline-flex; min-height: 40px; align-items: center; gap: 2px; padding: 0;
-  border: 0; background: transparent; color: var(--palette-8a745c); font: inherit; cursor: pointer;
-}
-.profile-more-details {
-  margin: 0 0 12px; padding: 0 14px; border: 1px solid var(--border-warm);
-  border-radius: 16px; background: var(--card-bg);
-}
-.profile-more-details > summary {
-  display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 10px;
-  color: var(--text-main); font-size: var(--fs-emph); font-weight: var(--fw-semibold); cursor: pointer; list-style: none;
-}
-.profile-more-details > summary::-webkit-details-marker { display: none; }
-.profile-more-chevron { display: inline-flex; color: var(--text-muted); transition: transform .18s ease; }
-.profile-more-details[open] .profile-more-chevron { transform: rotate(90deg); }
-.profile-more-details .profile-details { margin: 0 0 10px; }
-.profile-home-functions {
-  margin: 0 0 10px; border: 1px solid var(--border-warm); border-radius: 14px;
-  background: var(--card-bg);
-}
-.profile-home-functions .profile-more-details { margin: 0; padding: 0 12px; border: 0; background: transparent; }
-.profile-home-function-row {
-  display: flex; width: 100%; min-width: 0; min-height: 46px; align-items: center; gap: 10px;
-  padding: 0 12px; color: var(--palette-795d45); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-medium);
-  text-align: start; cursor: pointer;
-}
-.profile-home-functions .profile-more-details > .profile-home-function-row {
-  min-height: 46px; padding: 0; color: var(--palette-795d45); font-size: var(--fs-body); font-weight: var(--fw-medium);
-}
-.profile-home-function-icon { display: inline-flex; flex: none; color: var(--palette-9a7956); }
-.profile-home-function-label { min-width: 0; flex: 1; }
-.profile-home-functions .profile-more-chevron { display: inline-flex; flex: none; color: var(--palette-a58b6d); }
-.profile-home-functions .profile-more-details .profile-details { margin: 0; padding: 0 0 2px; }
-.profile-home-functions .profile-more-details .profile-details > .profile-detail-row:last-child,
-.profile-home-functions .profile-insurance > dl > .profile-detail-row:last-child { border-bottom: 0; }
-.profile-birthday-card {
-  display: flex; min-height: 78px; align-items: center; gap: 11px; margin: 0 0 12px;
-  padding: 12px 15px; border-radius: 17px; background: var(--palette-f0e7d6); color: var(--palette-795d45);
-}
-.profile-birthday-icon { display: grid; width: 34px; height: 34px; flex: none; place-items: center; color: var(--palette-a88963); }
-.profile-birthday-copy { display: grid; min-width: 0; flex: 1; gap: 4px; }
-.profile-birthday-copy strong { font-size: var(--fs-emph); font-weight: var(--fw-semibold); }
-.profile-birthday-copy small { color: var(--palette-9d8b76); font-size: var(--fs-support); }
-.profile-birthday-count { display: flex; flex: none; align-items: baseline; gap: 4px; color: var(--palette-b58d64); }
-.profile-birthday-count strong { font-size: 29px /* fs:keep */; font-variant-numeric: tabular-nums; line-height: 1; }
-.profile-birthday-count span { color: var(--palette-8e765c); font-size: var(--fs-support); }
-.profile-home--fridge .profile-birthday-card { min-height: 68px; gap: 9px; padding: 9px 12px; }
-.profile-home--fridge .profile-birthday-copy { gap: 2px; }
-.profile-home--fridge .profile-birthday-count strong { font-size: 28px /* fs:keep */; }
 .profile-home--passport .profile-home-header-wrap { margin-bottom: 10px; }
 .profile-passport-document {
   position: relative; overflow: visible; border: 4px double var(--palette-aa8f6b); border-radius: 10px;
@@ -875,26 +671,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   font-size: 8px /* fs:keep */; letter-spacing: .09em; line-height: 1.35; overflow-wrap: anywhere;
 }
 .profile-passport-mrz > span { display: block; min-width: 0; }
-.profile-passport-stats {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px;
-  color: var(--palette-795d45);
-}
-.profile-passport-stats article {
-  display: flex; min-width: 0; min-height: 104px; flex-direction: column; align-items: flex-start;
-  justify-content: center; gap: 5px; padding: 10px 9px; border: 1px solid color-mix(in srgb, var(--palette-8e7e68) 10%, transparent);
-  border-radius: 16px; background: var(--card-bg);
-}
-.profile-passport-stats article > span {
-  display: inline-flex; min-width: 0; align-items: center; gap: 4px; color: var(--text-muted);
-  font-size: 10px /* fs:keep */; white-space: nowrap;
-}
-.profile-passport-stats article > strong {
-  display: inline-flex; max-width: 100%; align-items: baseline; gap: 3px;
-  color: var(--palette-795d45); font-size: var(--fs-heading); font-weight: var(--fw-semibold); line-height: 1.2;
-  white-space: nowrap;
-}
-.profile-passport-stats article > strong small { font-size: var(--fs-caption); font-weight: var(--fw-medium); }
-.profile-passport-page { padding-bottom: 16px; }
 .growth-passport-book {
   min-width: 0; margin: 0 0 12px; perspective: 1300px;
 }
@@ -996,14 +772,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 .profile-danger-zone {
   margin-top: 8px; padding: 0; border: 0; border-radius: 0; background: transparent;
 }
-.profile-danger-summary {
-  display: flex; min-height: 44px; align-items: center; justify-content: center; gap: 7px;
-  color: color-mix(in srgb, var(--danger) 68%, var(--text-muted));
-  font-size: var(--fs-support); font-weight: var(--fw-medium); cursor: pointer; list-style: none;
-}
-.profile-danger-summary::-webkit-details-marker { display: none; }
-.profile-danger-summary > .ui-icon { width: 15px; height: 15px; }
-.profile-danger-content p { margin: 0 0 5px; color: var(--text-muted); font-size: var(--fs-support); line-height: 1.5; }
 .profile-danger-zone .profile-delete-link {
   display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 6px;
   margin: 0; padding: 0 8px; border: 0; border-radius: 8px;
@@ -1040,10 +808,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   .profile-passport-paper--stamps .passport-stamp-heading > h3 {
     font-size: var(--fs-body); letter-spacing: 1.4px;
   }
-  .profile-passport-stats { gap: 5px; }
-  .profile-passport-stats article { min-height: 88px; padding-inline: 6px; }
-  .profile-passport-stats article > span { gap: 3px; font-size: 9px /* fs:keep */; }
-  .profile-passport-stats article > strong { font-size: var(--fs-emph); }
 }
 @media (min-width: 560px) {
   .profile-empty-card { padding-inline: 28px; }
@@ -1071,35 +835,18 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   .profile-empty-copy p { color: var(--palette-bcaf9d); }
   .profile-empty-stage .polaroid { background: var(--palette-f5eee3); }
   .profile-fridge-board { border-color: var(--palette-494137); background: var(--palette-34302a); }
-  .profile-growth-card--fridge { border-color: var(--palette-494137); background: var(--palette-2b2722); }
   .profile-fridge-polaroid { background: var(--palette-454038); }
   .profile-fridge-photo, .profile-passport-photo-image { background: var(--palette-514638); }
   .profile-fridge-polaroid > strong, .profile-fridge-polaroid > strong span,
   .profile-fridge-polaroid > strong .profile-fridge-gender { color: var(--palette-e9d5b8); }
-  .profile-fridge-polaroid > small, .profile-fridge-meta { color: var(--palette-c1b29d); }
-  .profile-home-functions { border-color: var(--palette-494137); background: var(--palette-2b2722); }
-  .profile-home-function-row, .profile-home-function-label { color: var(--palette-e7d4bb); }
-  .profile-home-function-icon { color: var(--palette-c8ab84); }
-  .profile-home-functions .profile-more-chevron { color: var(--palette-bcaf9d); }
-  .profile-home-functions .profile-more-details > .profile-home-function-row { color: var(--palette-e7d4bb); }
-  .profile-sticky--weight { background: var(--palette-5b503a); color: var(--palette-f1e2c7); }
+  .profile-fridge-polaroid > small { color: var(--palette-c1b29d); }
   .profile-sticky--age { background: var(--palette-55413d); color: var(--palette-f0d8d0); }
-  .profile-sticky > small, .profile-sticky-birthday { color: var(--palette-d2be9d); }
+  .profile-sticky > small { color: var(--palette-d2be9d); }
   .profile-sticky > strong { color: var(--palette-f1e2c7); }
   .profile-sticky > span:last-child { color: var(--palette-c1b29d); }
   .profile-sticky--age > strong { color: var(--palette-f0d8d0); }
-  .profile-growth-card .profile-section-heading h3 { color: var(--palette-e6d1b5); }
-  .profile-chart-unit { color: var(--palette-c1b29d); }
-  .profile-add-weight { background: var(--palette-473d31); color: var(--palette-e2c59d); }
-  .profile-chart-grid { stroke: var(--palette-5a5045); }
-  .profile-chart-y-label, .profile-chart-label { fill: var(--palette-c1b29d); }
+  .profile-chart-label { fill: var(--palette-c1b29d); }
   .profile-chart-line { stroke: var(--palette-d1aa7d); }
-  .profile-chart-point--paw { fill: var(--palette-d1aa7d); }
-  .profile-growth-footer, .profile-growth-footer button { color: var(--palette-c8ab84); }
-  .profile-birthday-card { background: var(--palette-463b2d); color: var(--palette-f0e0c5); }
-  .profile-birthday-icon, .profile-birthday-count { color: var(--palette-d0a979); }
-  .profile-birthday-copy small, .profile-birthday-count span { color: var(--palette-c1ae93); }
-  .profile-more-details { background: var(--palette-2b2722); }
   .profile-passport-document { border-color: var(--palette-967d5e); }
   .profile-passport-band { background: var(--palette-69543a); color: var(--palette-ebd7b3); }
   .profile-passport-paper { background: linear-gradient(135deg, var(--palette-443b30), var(--palette-3b342b) 70%, var(--palette-322d26)); }
@@ -1115,8 +862,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   .profile-passport-name > small, .profile-passport-field > small, .profile-passport-mrz { color: var(--palette-c0a985); }
   .profile-passport-photo { border-color: var(--palette-8e795c); background: var(--palette-473e33); }
   .profile-passport-stamp { border-color: var(--palette-be8069); outline-color: color-mix(in srgb, var(--palette-be8069) 78%, transparent); color: var(--palette-d19981); }
-  .profile-passport-stats article { border-color: var(--palette-494137); background: var(--palette-2b2722); }
-  .profile-passport-stats article > strong { color: var(--palette-e8d6b9); }
   .profile-passport-paper--stamps .passport-stamp-heading > h3 { color: var(--palette-e9d7bb); }
   .passport-event-stamp--birth { --passport-stamp-ink: #D99C8A; }
   .passport-event-stamp--vaccination { --passport-stamp-ink: #9FC3C4; }
@@ -1339,7 +1084,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 }
 #medicalForm .medical-field-error { color: var(--danger); font-size: var(--fs-support); font-weight: var(--fw-regular); line-height: 1.3; }
 #medicalForm .medical-field-error[hidden] { display: none; }
-.medical-attachment-summary { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-support); }
 .medical-attachment-grid { display: flex; flex-wrap: wrap; gap: 10px; }
 .medical-attachment-grid-list { display: contents; }
 .medical-attachment-picker {
@@ -1436,29 +1180,13 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   display: flex; flex-direction: column; gap: var(--md-pad); padding: var(--md-pad);
   border-radius: var(--md-radius); background: var(--card-bg); box-shadow: var(--md-shadow);
 }
-.medical-detail-head { display: grid; gap: 10px; padding-bottom: var(--md-pad); border-bottom: 1px solid var(--md-divider); }
-.medical-detail-head h4 { margin: 0; font-size: var(--fs-page); font-weight: var(--fw-bold); line-height: 1.3; overflow-wrap: anywhere; }
-.medical-detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .medical-type-pill, .medical-status-pill {
   display: inline-flex; align-items: center; padding: 4px 12px; border-radius: var(--radius-pill);
   font-size: var(--fs-body); font-weight: var(--fw-bold); line-height: 1.4; white-space: nowrap;
 }
 .medical-type-pill { background: var(--md-pill-bg); color: var(--md-pill-text); }
-.medical-detail-date { display: inline-flex; align-items: center; gap: 6px; color: var(--md-muted); font-size: var(--fs-emph); }
-.medical-detail-date svg { flex: none; }
-.medical-detail-card > .medical-details { margin: -6px 0 0; }
-.medical-detail-card > .medical-details .profile-detail-row {
-  grid-template-columns: 72px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-color: var(--md-divider);
-}
-.medical-detail-card > .medical-details .profile-detail-row:last-child { border-bottom: 0; }
-.medical-detail-card > .medical-details dt { color: var(--md-muted); font-size: var(--fs-emph); line-height: 1.5; }
-.medical-detail-card > .medical-details dd { color: var(--text-main); font-size: var(--fs-emph); line-height: 1.5; overflow-wrap: anywhere; text-align: start; }
 
 .medical-complete-btn { align-self: flex-start; min-height: 44px; margin: -8px 0; }
-.medical-photos { display: grid; gap: 12px; }
-.medical-photos h5 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-title); font-weight: var(--fw-bold); }
-.medical-photos h5 svg { flex: none; color: var(--md-accent); }
-.medical-photos .medical-note, .medical-photo-empty { margin: 0; color: var(--md-muted); font-size: var(--fs-body); }
 .medical-photo-grid { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
 .medical-photo-grid:empty { display: none; }
 .medical-photo-tile { display: grid; gap: 8px; width: 104px; margin: 0; }
@@ -1469,10 +1197,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 .medical-photo-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .medical-photo-thumb:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .medical-photo-tile.is-loading .medical-photo-thumb, .medical-photo-tile.is-error .medical-photo-thumb { cursor: default; }
-.medical-photo-name {
-  min-width: 0; overflow: hidden; color: var(--md-muted); font-size: var(--fs-support); line-height: 1.4; text-overflow: ellipsis; white-space: nowrap;
-}
-.medical-photo-tile.is-error .medical-photo-name { color: var(--md-danger-text); }
 /* Editor photo tiles share the detail grid sizing; the remove control keeps a 44px hit area around a 24px circle. */
 .medical-attachment-grid { gap: 12px; }
 #medicalForm .medical-attachment-picker {
@@ -1647,7 +1371,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 #medicalForm.compact-form .medical-capsule::after { content: ""; position: absolute; inset: -4px 0; }
 #medicalForm.compact-form .medical-expense { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; }
 #medicalForm.compact-form .medical-expense .medical-expense-remove { width: 44px; height: 44px; border-radius: 12px; }
-#medicalForm.compact-form .medical-claim-title { margin: 0; color: var(--md-muted); font-size: var(--fs-support); font-weight: var(--fw-regular); }
 #medicalForm.compact-form .medical-attachment-hint { color: var(--md-muted); font-size: var(--fs-support); }
 #medicalForm.compact-form .medical-attachment-original { color: var(--text-main); font-size: var(--fs-body); }
 .medical-editor { padding-bottom: 88px; }
@@ -1664,10 +1387,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 }
 
 /* Profile home: the medical card reuses the growth card shell; both add buttons share one pill style. */
-.profile-add-weight, .profile-growth-card--fridge .profile-add-weight {
-  position: relative; min-height: 36px; gap: 4px; padding: 0 12px; font-size: var(--fs-emph); font-weight: var(--fw-bold);
-}
-.profile-add-weight::after { content: ""; position: absolute; inset: -4px 0; }
 
 /* Shared single-line "‹ title" bar (medical history, detail and editor). Mirrors the profile editor header. */
 .medical-field-warning {
@@ -1731,7 +1450,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   box-shadow: 0 2px 6px color-mix(in srgb, var(--text-main) 8%, transparent);
   cursor: default; appearance: none;
 }
-.profile-sticky--weight { background: var(--fridge-weight-note-surface); transform: rotate(1deg); }
 .profile-sticky--age { background: var(--fridge-birthday-note-surface); transform: rotate(-1deg); }
 .profile-magnet {
   inset-block-start: 7px; width: 8px; height: 8px; background: var(--color-primary);
@@ -1752,74 +1470,14 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   color: var(--accent-strong); font-size: var(--fs-support); font-weight: var(--fw-bold); line-height: 1.25;
   overflow-wrap: anywhere;
 }
-
-.profile-growth-card {
-  margin: 0 0 8px; padding: 10px 12px; border: 1px solid var(--border-warm);
-  border-radius: 16px; background: var(--card-bg); box-shadow: none;
-}
-.profile-growth-card--fridge { margin-bottom: 8px; padding: 10px 12px; background: var(--card-bg); }
-.profile-growth-card .profile-section-heading {
-  display: flex; min-height: 32px; height: 32px; align-items: center;
-  justify-content: space-between; gap: 8px; margin: 0 0 8px;
-}
-.profile-growth-card .profile-section-heading h3,
-.profile-growth-card.medical-card .profile-section-heading h3 {
-  display: flex; min-width: 0; align-items: center; gap: 8px; margin: 0;
-  color: var(--text-main); font-size: var(--fs-title); font-weight: var(--fw-bold); line-height: 1.25;
-}
-.profile-growth-card .profile-section-heading h3 .profile-line-icon { color: var(--color-primary); }
-.profile-add-weight,
-.profile-growth-card--fridge .profile-add-weight {
-  min-width: 0; min-height: 32px; height: 32px; gap: 5px; padding: 0 10px;
-  border: 0; border-radius: var(--radius-pill); background: var(--color-primary-soft);
-  color: var(--accent-strong); font-size: var(--fs-body); font-weight: var(--fw-bold);
-}
-.profile-add-weight::after { inset: -2px 0; }
-.profile-add-weight:active { background: var(--color-primary-soft); }
-.profile-chart-controls,
-.profile-growth-card--fridge .profile-chart-controls { margin: 0 0 4px; }
-.profile-chart-unit { color: var(--text-muted); }
-.profile-range-select-label select { color: var(--text-main); }
 .profile-chart-empty {
   min-height: 82px; align-content: center; gap: 6px; color: var(--text-main);
 }
 .profile-chart-empty strong { color: var(--text-main); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
 .profile-chart-empty small { color: var(--text-muted); font-size: var(--fs-support); line-height: 1.4; }
 .profile-chart-single-note { color: var(--text-muted); font-size: var(--fs-support); }
-.profile-chart-grid { stroke: var(--border-warm); }
-.profile-chart-y-label,
 .profile-chart-label { fill: var(--text-muted); }
-.profile-chart-line,
-.profile-growth-card--passport .profile-chart-line { stroke: var(--color-primary); }
-.profile-chart-point--paw { fill: var(--color-primary); }
-.profile-chart-point--circle .profile-chart-point-dot { stroke: var(--card-bg); }
-.profile-growth-footer {
-  min-height: 44px; margin-top: 4px; color: var(--text-muted); font-size: var(--fs-support);
-}
-.profile-growth-footer button { min-height: 44px; color: var(--accent-strong); }
-
-.profile-medical-empty {
-  display: grid; min-height: 82px; align-content: center; justify-items: center;
-  gap: 6px; text-align: center;
-}
-.profile-medical-empty strong { color: var(--text-main); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
-.profile-medical-empty small { color: var(--text-muted); font-size: var(--fs-support); line-height: 1.4; }
-
-.profile-home-functions {
-  margin: 0; border: 1px solid var(--border-warm); border-radius: 16px;
-  background: var(--card-bg);
-}
-.profile-home-functions .profile-more-details { margin: 0; padding: 0 12px; background: transparent; }
-.profile-home-functions .profile-more-details > .profile-home-function-row {
-  min-height: 46px; gap: 8px; padding: 0; color: var(--text-main); font-size: var(--fs-emph); font-weight: var(--fw-bold);
-}
-.profile-home-function-icon { color: var(--color-primary); }
-.profile-home-function-summary {
-  min-width: 0; max-width: 48%; overflow: hidden; color: var(--text-muted);
-  font-size: var(--fs-support); font-weight: var(--fw-regular); text-overflow: ellipsis; white-space: nowrap;
-}
-.profile-home-functions .profile-more-chevron { color: var(--text-muted); }
-.profile-home-functions .profile-more-details .profile-details { padding-bottom: 2px; }
+.profile-chart-line { stroke: var(--color-primary); }
 
 .growth-passport-book { margin: 0 0 8px; }
 .profile-passport-document {
@@ -1892,27 +1550,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 .profile-passport-mrz > span {
   display: block; min-width: 0; overflow: hidden; text-overflow: clip; white-space: nowrap;
 }
-.profile-passport-stats {
-  gap: 8px; margin: 0 0 8px; color: var(--passport-copy-ink);
-}
-.profile-passport-stats > button {
-  display: grid; min-width: 0; min-height: 84px; align-content: center; gap: 6px;
-  padding: 10px 12px; border: 1px solid var(--border-warm); border-radius: 14px;
-  background: var(--card-bg); color: var(--passport-copy-ink); text-align: start;
-  font: inherit; cursor: pointer;
-}
-.profile-passport-stats > button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.profile-passport-stats > button > span {
-  display: flex; min-width: 0; align-items: center; gap: 5px;
-  color: var(--text-muted); font-size: var(--fs-support); white-space: nowrap;
-}
-.profile-passport-stats > button > span .profile-line-icon { color: var(--color-primary); }
-.profile-passport-stats > button > strong {
-  display: block; max-width: 100%; color: var(--passport-copy-ink);
-  font-size: clamp(14px, 4.5vw, 18px) /* fs:keep */; font-weight: var(--fw-bold); line-height: 1.25;
-  overflow-wrap: anywhere; white-space: normal;
-}
-.profile-passport-age-part { display: inline-block; white-space: nowrap; }
 .profile-passport-paper--stamps .passport-stamp-heading > h3 { color: var(--passport-copy-ink); font-family: inherit; }
 .passport-stamp-copy,
 .passport-stamp-date,
@@ -1929,8 +1566,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   .profile-passport-name { padding-right: 46px; }
   .profile-passport-name > strong { font-size: var(--fs-heading); }
   .profile-passport-field > strong { font-size: var(--fs-body); }
-  .profile-passport-stats { gap: 6px; }
-  .profile-passport-stats > button { padding-inline: 8px; }
 }
 
 body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden-view)) {
@@ -2179,127 +1814,6 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-
-.profile-growth-card,
-.profile-growth-card--fridge,
-.profile-growth-card--passport,
-.profile-growth-card.medical-card {
-  min-width: 0;
-  margin: 0;
-  padding: 14px;
-  border: 1px solid var(--bd);
-  border-radius: 20px;
-  background: var(--cd);
-  color: var(--tx);
-  box-shadow: none;
-}
-.profile-growth-card .profile-section-heading {
-  display: flex;
-  min-height: 44px;
-  height: 44px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 0 0 8px;
-}
-.profile-growth-card .profile-section-heading h3,
-.profile-growth-card.medical-card .profile-section-heading h3 {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  color: var(--tx);
-  font-size: var(--fs-heading);
-  font-weight: var(--fw-bold);
-  line-height: 1.25;
-}
-.profile-growth-card .profile-section-heading h3 .profile-line-icon { color: var(--pr); }
-.profile-add-weight,
-.profile-growth-card--fridge .profile-add-weight {
-  display: inline-flex;
-  min-width: 0;
-  min-height: 44px;
-  height: 44px;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--pl);
-  color: var(--pd);
-  font-size: var(--fs-emph);
-  font-weight: var(--fw-bold);
-}
-.profile-add-weight .profile-line-icon { color: currentColor; }
-.profile-add-weight:focus-visible { outline: 2px solid var(--pr); outline-offset: 2px; }
-.profile-growth-summary {
-  display: flex;
-  min-width: 0;
-  min-height: 38px;
-  align-items: center;
-  gap: 10px;
-  margin: 2px 0 3px;
-}
-.profile-growth-latest {
-  display: inline-flex;
-  flex: none;
-  align-items: baseline;
-  gap: 4px;
-  color: var(--tx);
-  font-size: 30px /* fs:keep */;
-  font-weight: var(--fw-bold);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-.profile-growth-latest small { color: var(--t2); font-size: var(--fs-emph); font-weight: var(--fw-medium); }
-.profile-growth-delta {
-  color: var(--t2);
-  font-size: var(--fs-emph);
-  font-weight: var(--fw-bold);
-  white-space: nowrap;
-}
-.profile-growth-change {
-  display: grid;
-  flex: none;
-  gap: 2px;
-  justify-items: start;
-  line-height: 1;
-  white-space: nowrap;
-}
-.profile-growth-change > small { color: var(--t2); font-size: var(--fs-support); font-weight: var(--fw-medium); }
-.profile-growth-delta--up { color: var(--sg); }
-.profile-growth-delta--steady { color: var(--t2); }
-.profile-range-select-label {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  margin-left: auto;
-}
-.profile-range-select-label::after {
-  position: absolute;
-  right: 10px;
-  color: var(--t2);
-  content: "▾";
-  font-size: var(--fs-support);
-  pointer-events: none;
-}
-.profile-range-select-label select {
-  min-width: 70px;
-  height: 32px;
-  padding: 0 26px 0 11px;
-  border: 1px solid var(--bd);
-  border-radius: 999px;
-  appearance: none;
-  background: var(--cd);
-  color: var(--t2);
-  font-size: var(--fs-support);
-  line-height: 1;
-}
-.profile-range-select-label select:focus-visible { outline: 2px solid var(--pr); outline-offset: 1px; }
-.profile-chart-controls { display: none; }
 .profile-chart {
   display: block;
   width: 100%;
@@ -2308,11 +1822,8 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   overflow: visible;
 }
 .profile-chart--single { max-height: 154px; }
-.profile-chart-grid,
-.profile-chart-y-label { display: none; }
 .profile-chart-label { fill: var(--t2); font-size: 20px /* fs:keep */; }
-.profile-chart-line,
-.profile-growth-card--passport .profile-chart-line {
+.profile-chart-line {
   fill: none;
   stroke: var(--pr);
   stroke-width: 2.5;
@@ -2320,7 +1831,6 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.profile-chart-area { stroke: none; }
 .profile-chart-point { cursor: pointer; }
 .profile-chart-point-hit { fill: transparent; }
 .profile-chart-point-dot {
@@ -2328,7 +1838,6 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   stroke: var(--pr);
   stroke-width: 2;
 }
-.profile-chart-point-dot--first { fill: var(--cd); }
 .profile-chart-point:focus-visible .profile-chart-point-dot { stroke: var(--pd); stroke-width: 4; }
 .profile-chart-empty {
   min-height: 58px;
@@ -2340,37 +1849,6 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 .profile-chart-empty strong { color: var(--tx); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
 .profile-chart-empty small { color: var(--t2); font-size: var(--fs-support); line-height: 1.4; }
 .profile-chart-single-note { color: var(--t2); font-size: var(--fs-support); }
-.profile-growth-footer {
-  display: flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 3px;
-  border-top: 1px solid var(--bd);
-  color: var(--t2);
-  font-size: var(--fs-body);
-}
-.profile-growth-footer > span { min-width: 0; overflow-wrap: anywhere; }
-.profile-growth-footer button {
-  display: inline-flex;
-  min-height: 44px;
-  flex: none;
-  align-items: center;
-  gap: 3px;
-  padding: 0;
-  color: var(--pd);
-  font-size: var(--fs-emph);
-  font-weight: var(--fw-bold);
-}
-
-.profile-medical-empty {
-  min-height: 16px;
-  margin: 0;
-  color: var(--t2);
-  font-size: var(--fs-support);
-  line-height: 16px;
-}
 
 .profile-passport-main { display: grid; min-width: 0; gap: 8px; }
 .growth-passport-book { min-width: 0; margin: 0; }
@@ -2650,7 +2128,6 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 }
 .growth-passport-pagination button[aria-current="page"] > span { background: var(--pr); }
 
-
 .profile-sticky {
   box-sizing: border-box;
   height: 100px;
@@ -2792,10 +2269,6 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   .profile-sticky-stack { gap: 10px; }
   .profile-sticky { min-height: 84px; padding-inline: 8px; }
   .profile-sticky > strong { font-size: var(--fs-emph); }
-  .profile-growth-card,
-  .profile-growth-card--fridge,
-  .profile-growth-card--passport,
-  .profile-growth-card.medical-card { padding: 12px; }
 
   .profile-passport-paper { padding: 8px 10px 4px; }
   .profile-passport-identity { grid-template-columns: 96px minmax(0, 1fr); gap: 8px; }
@@ -2997,236 +2470,8 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 .profile-edit-sheet .profile-save-button { width: 100%; }
 .profile-edit-sheet .profile-danger-zone { padding-bottom: 16px; }
 
-.profile-growth-card,
-.profile-growth-card--fridge,
-.profile-growth-card--passport,
-.profile-growth-card.medical-card {
-  position: relative;
-  overflow: visible;
-  border: 1px solid color-mix(in srgb, var(--bd) 72%, transparent);
-  border-radius: 24px;
-  background: var(--cd);
-  box-shadow: 0 6px 20px color-mix(in srgb, var(--palette-5a3c1e) 9%, transparent);
-}
-.profile-growth-card .profile-section-heading {
-  position: relative;
-  z-index: 1;
-  margin-bottom: 10px;
-}
-.profile-growth-decoration {
-  position: absolute;
-  z-index: 1;
-  top: -18px;
-  right: 102px;
-  display: block;
-  width: 48px;
-  height: 34px;
-  pointer-events: none;
-}
-.profile-growth-decoration--fridge svg { display: block; width: 100%; height: 100%; }
-.profile-growth-decoration--passport {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  place-items: center;
-  border: 1px dashed color-mix(in srgb, var(--st) 75%, transparent);
-  border-radius: 50%;
-  color: var(--st);
-  font-size: 7px /* fs:keep */;
-  font-weight: var(--fw-bold);
-  letter-spacing: 1px;
-  opacity: .6;
-  transform: rotate(-12deg);
-}
-.profile-growth-summary {
-  box-sizing: border-box;
-  min-height: 62px;
-  margin: 0 0 8px;
-  padding: 10px 12px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--pr) 11%, var(--cd));
-}
-.profile-growth-change {
-  min-width: 0;
-  padding: 7px 10px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--pr) 15%, var(--cd));
-}
-.profile-growth-delta {
-  max-width: 100%;
-  color: var(--pd);
-  font-size: var(--fs-support);
-  font-weight: var(--fw-bold);
-  line-height: 1.15;
-  white-space: normal;
-}
-.profile-growth-change > small { font-size: var(--fs-caption); }
-.profile-growth-count {
-  margin: 2px 0 0;
-  color: var(--t2);
-  font-size: var(--fs-caption);
-  line-height: 1.2;
-  text-align: left;
-}
-.profile-growth-footer {
-  min-height: 38px;
-  gap: 8px;
-  margin-top: 0;
-  border-top: 0;
-}
-.profile-range-options {
-  display: inline-flex;
-  min-width: 0;
-  flex: none;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--bd);
-  border-radius: 999px;
-  background: var(--cd);
-}
-.profile-range-options button {
-  display: inline-flex;
-  min-width: 0;
-  min-height: 28px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--t2);
-  font-size: var(--fs-support);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-}
-.profile-range-options button[aria-pressed="true"] {
-  background: var(--pl);
-  color: var(--pd);
-}
-.profile-range-options button:focus-visible { outline: 2px solid var(--pr); outline-offset: 1px; }
-.profile-growth-footer > button {
-  min-height: 36px;
-  gap: 2px;
-  font-size: var(--fs-support);
-  white-space: nowrap;
-}
-.profile-chart-point-cat { overflow: visible; }
-.profile-chart-point-cat .cat-stock-face { fill: var(--palette-f2c084); stroke: var(--palette-c99569); stroke-width: 1; }
-.profile-chart-point-cat .cat-stock-expression { stroke: var(--palette-704d3a); }
-
-.profile-medical-empty {
-  display: flex;
-  min-height: 38px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0;
-  padding: 4px 2px 0;
-  color: var(--t2);
-  font-size: var(--fs-support);
-}
-.profile-medical-empty button {
-  min-height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--bd);
-  border-radius: 999px;
-  background: var(--cd);
-  color: var(--pd);
-  font-size: var(--fs-support);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-}
-.profile-medical-recent {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  min-height: 48px;
-  align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-  padding: 5px 8px;
-  overflow: visible;
-  border: 0;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--palette-ffd9df) 44%, var(--cd));
-}
-.profile-medical-bandage {
-  display: grid;
-  width: 26px;
-  height: 26px;
-  flex: none;
-  place-items: center;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--palette-f4b5c0) 42%, var(--cd));
-  color: var(--pd);
-}
-.profile-medical-bandage .profile-line-icon { width: 16px; height: 16px; }
-
-.profile-medical-recent > button {
-  min-height: 34px;
-  gap: 1px;
-  padding: 0 2px 0 4px;
-  font-size: var(--fs-support);
-}
-.profile-medical-pin {
-  position: absolute;
-  top: -7px;
-  right: 58px;
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--cd);
-  border-radius: 50%;
-  background: var(--pr);
-  box-shadow: 0 2px 4px color-mix(in srgb, var(--palette-3c2a1e) 22%, transparent);
-  pointer-events: none;
-}
-.profile-medical-vaccinated {
-  display: grid;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  place-items: center;
-  border: 1px dashed var(--st);
-  border-radius: 50%;
-  color: var(--st);
-  font-size: 8px /* fs:keep */;
-  font-weight: var(--fw-bold);
-  line-height: 1;
-  transform: rotate(-10deg);
-}
-
 @media (max-width: 380px) {
   .profile-home-heading-title .daily-support { font-size: var(--fs-caption); }
-  .profile-growth-card .profile-section-heading { gap: 6px; }
-  .profile-growth-card .profile-add-weight { min-height: 32px; padding-inline: 8px; }
-  .profile-growth-latest { font-size: 28px /* fs:keep */; }
-  .profile-growth-change { padding: 6px 8px; }
-  .profile-growth-delta { font-size: var(--fs-caption); }
-  .profile-growth-footer { gap: 5px; }
-  .profile-range-options { gap: 0; }
-  .profile-range-options button { padding-inline: 6px; font-size: var(--fs-caption); }
-  .profile-growth-footer > button { font-size: var(--fs-caption); }
-  .profile-growth-decoration { right: 94px; }
-
-
-  .profile-medical-recent { gap: 5px; padding-inline: 6px; }
-}
-
-@media (prefers-color-scheme: dark) {
-  .profile-growth-card,
-  .profile-growth-card--fridge,
-  .profile-growth-card--passport,
-  .profile-growth-card.medical-card {
-    border-color: color-mix(in srgb, var(--bd) 80%, transparent);
-    box-shadow: 0 6px 20px color-mix(in srgb, var(--palette-000000) 22%, transparent);
-  }
-  .profile-growth-summary { background: color-mix(in srgb, var(--pr) 18%, var(--cd)); }
-  .profile-growth-change { background: color-mix(in srgb, var(--pr) 25%, var(--cd)); }
-
-
-  .profile-medical-recent { background: color-mix(in srgb, var(--palette-6b3f4b) 28%, var(--cd)); }
-  .profile-medical-bandage { background: color-mix(in srgb, var(--palette-6b3f4b) 42%, var(--cd)); }
 }
 
 /* Cat profile weight + medical cards: passport (paw motif) and fridge (cat-ear block motif). */
@@ -3246,7 +2491,7 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: var(--fs-emph); font-weight: var(--fw-bold); line-height: 1.3;
 }
 
-.cp-chart-panel .profile-chart-empty, .cp-card > .profile-chart-empty { margin-top: 10px; }
+.cp-card > .profile-chart-empty { margin-top: 10px; }
 .profile-chart { display: block; width: 100%; height: auto; overflow: visible; }
 .profile-chart-line { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .profile-chart-point { cursor: pointer; outline: none; }
@@ -3678,7 +2923,7 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 #viewProfile .wh-page { display: flex; min-height: calc(100dvh - 150px); flex-direction: column; }
 #viewProfile .wh-page .subpage-header h3, #viewProfile .we-page .subpage-header h3 { color: var(--cp-ink); font-size: var(--fs-heading); font-weight: var(--fw-heavy); }
 #viewProfile .wh-page .subpage-back, #viewProfile .we-page .subpage-back { color: var(--cp-text); }
-#viewProfile .wh-paper, #viewProfile .we-paper {
+#viewProfile .wh-paper {
   position: relative; display: flex; flex: 1; min-height: 160px; flex-direction: column; margin-top: 4px; padding: 0 16px 14px;
   border: 1px solid var(--cp-grid-border); border-radius: 24px; overflow: hidden; box-shadow: var(--cp-shadow);
   background: linear-gradient(var(--cp-grid) 1px, transparent 1px) 0 0 / 100% 24px,
@@ -4175,11 +3420,7 @@ body:has(#viewProfile[data-profile-mode="weight"]:not(.hidden-view)) .bottom-nav
   border-radius: 24px; background: var(--fm-card); box-shadow: 0 3px 10px color-mix(in srgb, var(--palette-785028) 8%, transparent);
 }
 #viewProfile .fm-tape { position: absolute; top: -8px; left: 28px; width: 56px; height: 17px; transform: rotate(-3deg); pointer-events: none; z-index: 2; }
-#viewProfile .fm-tape--yellow { background: repeating-linear-gradient(135deg, var(--palette-f3dc96) 0 7px, var(--palette-fbf0ca) 7px 14px); }
 #viewProfile .fm-tape--apricot { background: repeating-linear-gradient(135deg, var(--palette-f3c9a4) 0 7px, var(--palette-fbe3cc) 7px 14px); }
-#viewProfile .fm-tape--green { background: repeating-linear-gradient(135deg, var(--palette-c9db94) 0 7px, var(--palette-e6efc8) 7px 14px); }
-#viewProfile .fm-tape--blue { background: repeating-linear-gradient(135deg, var(--palette-bfd8ec) 0 7px, var(--palette-e3f0fa) 7px 14px); }
-#viewProfile .fm-tape--lilac { background: repeating-linear-gradient(135deg, var(--palette-cfc2e8) 0 7px, var(--palette-e8e1f5) 7px 14px); }
 #viewProfile .fm-sticky {
   width: fit-content; margin: 0; padding: 6px 12px; border-radius: 4px; background: var(--fm-sticky); color: var(--fm-sticky-ink);
   font-size: var(--fs-support); font-weight: var(--fw-semibold); transform: rotate(-1deg); box-shadow: 0 2px 4px color-mix(in srgb, var(--palette-785a14) 15%, transparent);
@@ -4235,7 +3476,6 @@ body:has(#viewProfile[data-profile-mode="weight"]:not(.hidden-view)) .bottom-nav
   height: 36px; min-height: 36px; padding: 0 14px; border: 1.5px dashed var(--fm-dash); border-radius: 999px; background: var(--fm-field); color: var(--palette-a8481a); font-size: var(--fs-body); font-weight: var(--fw-bold);
 }
 #viewProfile #medicalForm .medical-capsules { display: flex; flex-wrap: wrap; gap: 8px; }
-#viewProfile #medicalForm .medical-claim-title { margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--fm-line); color: var(--fm-muted); font-size: var(--fs-support); }
 #viewProfile #medicalForm .medical-checkbox {
   display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; box-sizing: border-box; height: 46px; min-height: 46px;
   padding: 0 14px; border: 1.5px solid var(--fm-input-border); border-radius: 14px; background: var(--fm-field); color: var(--fm-ink); font-size: var(--fs-emph); gap: 8px;
@@ -4429,6 +3669,8 @@ html body :is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile) 
   .feeding-tabs
 ) { margin-top: 0; margin-bottom: var(--module-gap); }
 html body #viewPantry #pantryList { margin: 0 0 var(--module-gap-tight); gap: var(--module-gap); }
+/* 极简模式和日用品列表：行与行更紧 */
+html body #viewPantry #pantryList.is-tight { gap: var(--space-8); }
 html body #viewPantry #pantryList:not(:has(+ #pantryPaginationBar:not(.hidden-view))) { margin-bottom: var(--module-gap); }
 html body #viewDaily #dailyHome > .daily-stack, html body #viewDaily #dailyHistory.daily-stack { gap: 0; }
 html body #viewDaily #dailyHome :is(#dailyTotals, .daily-detail-card) { margin-top: 0; }
@@ -4460,42 +3702,15 @@ body:has(#viewProfile[data-profile-mode="medical-detail"]:not(.hidden-view)) .ap
 #viewProfile .medical-detail-stack > .fm-card { display: block; padding: 20px 16px 16px; border-radius: 24px; background: var(--fm-card); box-shadow: 0 3px 9px color-mix(in srgb, var(--palette-785028) 7%, transparent); }
 #viewProfile .medical-detail-stack > .medical-detail-summary { padding: 20px 16px 16px; box-shadow: 0 4px 12px color-mix(in srgb, var(--palette-785028) 8%, transparent); }
 #viewProfile .medical-detail-summary .fm-tape { left: 28px; }
-#viewProfile .medical-detail-summary .medical-detail-head { padding: 0; border: 0; gap: 10px; }
-#viewProfile .medical-detail-summary .medical-detail-head h4 { margin: 0; color: var(--fm-ink); font-size: 24px /* fs:keep */; font-weight: var(--fw-heavy); line-height: 1.25; }
 #viewProfile .medical-detail-summary .medical-type-pill { min-height: 26px; padding: 0 12px; border-radius: 13px; background: var(--palette-ffe3d0); color: var(--palette-b34a15); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
-#viewProfile .medical-detail-summary .medical-detail-date { color: var(--palette-8a7261); font-size: var(--fs-emph); }
 #viewProfile .medical-detail-group .fm-tape { left: 24px; }
 #viewProfile .medical-detail-group > .medical-group-title { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; color: var(--fm-ink); font-size: var(--fs-title); font-weight: var(--fw-heavy); }
-#viewProfile .medical-detail-group .medical-details { margin: 0; }
-#viewProfile .medical-detail-group .profile-detail-row {
-  display: flex; min-height: 44px; align-items: center; gap: 12px; padding: 8px 0; border: 0; border-bottom: 1.5px dashed var(--palette-ebdcc6);
-}
-#viewProfile .medical-detail-group .profile-detail-row:last-child { border-bottom: 0; }
-#viewProfile .medical-detail-group .medical-details dt { flex: none; width: 78px; color: var(--palette-8a7261); font-size: var(--fs-body); line-height: 1.4; }
-#viewProfile .medical-detail-group .medical-details dd { min-width: 0; flex: 1; margin: 0; color: var(--fm-ink); font-size: var(--fs-emph); font-weight: var(--fw-semibold); line-height: 1.45; text-align: start; overflow-wrap: anywhere; }
-#viewProfile .medical-status-tag { display: inline-flex; min-height: 26px; align-items: center; padding: 0 12px; border-radius: 13px; background: var(--palette-f3e7d8); color: var(--palette-8a7261); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
-#viewProfile .medical-status-tag--pending { background: var(--palette-fbf0bf); color: var(--palette-7a6320); }
-#viewProfile .medical-status-tag--done { background: var(--palette-eaf1d6); color: var(--palette-55663a); }
-#viewProfile .medical-status-tag--denied { background: var(--palette-f8dce3); color: var(--palette-a8444e); }
 #viewProfile .medical-detail-group .medical-complete-btn { margin-top: 6px; }
-#viewProfile .medical-detail-group .medical-photos { gap: 8px; }
 #viewProfile .medical-detail-group .medical-photo-grid { gap: 8px; }
 #viewProfile .medical-detail-group .medical-photo-tile { width: 96px; gap: 6px; }
 #viewProfile .medical-detail-group .medical-photo-thumb { width: 96px; height: 96px; border: 3px solid var(--palette-ffffff); border-radius: 18px; box-shadow: 0 3px 8px color-mix(in srgb, var(--palette-785028) 15%, transparent); box-sizing: border-box; }
-#viewProfile .medical-detail-group .medical-photo-name { color: var(--palette-8a7261); font-size: var(--fs-support); }
-#viewProfile .medical-detail-group .medical-photo-empty {
-  padding: 12px; border: 1.5px dashed var(--palette-e3c9a6); border-radius: 14px; background: var(--palette-ffffff); color: var(--palette-8a7261); font-size: var(--fs-body); text-align: center;
-}
 @media (prefers-color-scheme: dark) {
   #viewProfile .medical-detail-summary .medical-type-pill { background: color-mix(in srgb, var(--palette-f09a6b) 20%, transparent); color: var(--palette-f5b48e); }
-  #viewProfile .medical-detail-summary .medical-detail-date, #viewProfile .medical-detail-group .medical-details dt,
-  #viewProfile .medical-detail-group .medical-photo-name { color: var(--text-muted); }
-  #viewProfile .medical-detail-group .profile-detail-row { border-bottom-color: var(--border-warm); }
-  #viewProfile .medical-detail-group .medical-photo-empty { border-color: var(--border-warm); background: var(--control-bg); color: var(--text-muted); }
-  #viewProfile .medical-status-tag { background: color-mix(in srgb, var(--palette-ffffff) 10%, transparent); color: var(--text-muted); }
-  #viewProfile .medical-status-tag--pending { background: color-mix(in srgb, var(--palette-fbf0bf) 20%, transparent); color: var(--palette-ebd98a); }
-  #viewProfile .medical-status-tag--done { background: color-mix(in srgb, var(--palette-aac878) 22%, transparent); color: var(--palette-c5da9a); }
-  #viewProfile .medical-status-tag--denied { background: color-mix(in srgb, var(--palette-f08296) 22%, transparent); color: var(--palette-f2a9b5); }
   }
 
 /* passport: the MEOW PASSPORT row carries the same wave texture as the page below */

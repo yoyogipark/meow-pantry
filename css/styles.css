@@ -900,10 +900,6 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   background: var(--accent-soft);
 }
 
-
-
-
-
 .purchase-packaging-toggle {
   display: flex;
   align-items: center;
@@ -1041,13 +1037,11 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   font-size: var(--fs-caption);
   font-weight: var(--fw-semibold);
 }
-:is(.detail-card-shelf, .detail-card-open-progress) .progress-track,
-.forecast-meter {
+:is(.detail-card-shelf, .detail-card-open-progress) .progress-track {
   height: var(--status-progress-height);
   background: var(--progress-track-bg);
 }
-:is(.detail-card-shelf, .detail-card-open-progress) .progress-bar,
-.forecast-meter > span {
+:is(.detail-card-shelf, .detail-card-open-progress) .progress-bar {
   background: var(--state-progress, var(--status-neutral-progress));
 }
 
@@ -2595,14 +2589,14 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 /* Daily feeding and history */
 .daily-stack, .daily-history-days { display: grid; gap: var(--card-gap); min-width: 0; }
 .daily-stack { grid-template-columns: minmax(0, 1fr); }
-.daily-heading, .daily-history-heading {
+.daily-heading {
   display: flex;
   align-items: center;
   gap: var(--card-gap);
 }
 .daily-heading { justify-content: space-between; }
 .daily-heading > * { min-width: 0; }
-.daily-page-title, .daily-section-title, .daily-card-title, .daily-support { margin: 0; }
+.daily-section-title, .daily-card-title, .daily-support { margin: 0; }
 
 .daily-section-title { font-size: var(--font-section-title); font-weight: var(--fw-medium); }
 .daily-card-title { font-size: var(--fs-emph); font-weight: var(--fw-medium); }
@@ -2903,7 +2897,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 @media (max-width: 359px) {
   .backup-status-copy { gap: 3px; font-size: var(--fs-caption); }
 }
-.settings-backup-actions, .settings-options {
+.settings-backup-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
@@ -3371,7 +3365,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 }
 
 #itemModalBackdrop.is-editing-item #fieldQty { background: var(--card-bg); }
-
 
 #itemModalBackdrop { bottom: var(--stock-form-keyboard-offset, 0px); }
 
@@ -4828,7 +4821,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   .daily-record-card .daily-record--nursing .daily-record-content { background: var(--ok-soft); }
   .daily-record-timeline { color: var(--color-primary); }
   .daily-record--nursing .daily-record-timeline,
-  .daily-record-card .daily-nursing-icon,
   .daily-record-card .daily-record--nursing .daily-record-amount { color: var(--ok); }
   .daily-record-card .daily-record-copy .daily-support,
   .daily-record-card .daily-record-more { color: var(--text-muted); }
@@ -4859,7 +4851,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .redeemed-card .item-photo-count { inset: 6px 6px auto auto; }
 .redeemed-copy { flex: 1; min-width: 0; }
 .redeemed-copy h3 { margin: 4px 0 2px; font-size: var(--fs-title); line-height: 1.35; overflow-wrap: anywhere; }
-.redeemed-copy small, .redeemed-muted { color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-regular); }
+.redeemed-copy small { color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-regular); }
 .redeemed-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; }
 .redeemed-category, .redeemed-batch-id, .redeemed-duration {
   border-radius: var(--radius-pill); padding: 1px 6px; font-size: var(--fs-caption);
@@ -4961,8 +4953,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #statsSubViewStock .forecast-category { align-items: center; }
 #statsSubViewStock .forecast-category > strong { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font-size: var(--fs-body); }
 
-#statsSubViewStock :is(.forecast-tile--supp, .forecast-tile--med, .forecast-tile--supplies) .forecast-headline .forecast-quantity { color: var(--palette-79573f); }
-
 .forecast-estimate-text { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1px; }
 .forecast-estimate-summary { display: inline-flex; align-items: center; white-space: nowrap; }
 .forecast-estimate-info { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 24px; margin: -4px 0; padding: 0; border: 0; background: transparent; color: inherit; vertical-align: middle; cursor: pointer; }
@@ -4980,10 +4970,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .effect-reserve { min-width: 0; padding: 14px 14px 8px; }
 .effect-reserve-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .effect-reserve-heading > span { color: var(--text-muted); font-size: var(--fs-support); white-space: nowrap; }
-@media (prefers-color-scheme: dark) {
-
-  #statsSubViewStock :is(.forecast-tile--supp, .forecast-tile--med, .forecast-tile--supplies) .forecast-headline .forecast-quantity { color: var(--text-main); }
-}
 
 /* ===== 喂养分析 · 适口性档案 ===== */
 #viewStats :is(#statsSubViewStock, #statsSubViewPal, #statsSubViewBrand) > .ios-card {
@@ -5217,7 +5203,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewStats .feeding-warning-name strong { font-size: var(--fs-emph); font-weight: var(--fw-heavy); color: var(--text-title); }
 #viewStats .feeding-task-status { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--space-8); font-size: var(--fs-caption); font-weight: var(--fw-heavy); line-height: 1; }
 
-#viewStats .feeding-task-status--expired, #viewStats .feeding-task-status--risk { background: var(--tone-expired-bg); color: var(--tone-expired-text); }
+#viewStats .feeding-task-status--risk { background: var(--tone-expired-bg); color: var(--tone-expired-text); }
 #viewStats .feeding-risk-facts { display: flex; flex-wrap: wrap; gap: var(--space-6); margin: var(--space-6) 0 0; }
 #viewStats .feeding-risk-fact {
   display: inline-flex; align-items: center; gap: var(--space-2); height: 20px; padding: 0 var(--space-8);

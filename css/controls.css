@@ -408,7 +408,7 @@ html body #feedForm.feed-care-mode #feedPortionChips .scroll-sentinel { display:
 #confirmModalBackdrop.confirm-discard .confirm-actions { gap: var(--space-10); }
 #confirmModalBackdrop.confirm-discard .confirm-actions button { box-sizing: border-box; height: 46px; min-height: 46px; font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
 #confirmModalBackdrop.confirm-discard #confirmCancelBtn { flex: 1; width: auto !important; border: 1.5px solid var(--ghost-border); background: var(--search-bg); color: var(--secondary-text); }
-#confirmModalBackdrop.confirm-discard #confirmOkBtn { display: inline-flex; flex: 1.7; align-items: center; justify-content: center; gap: var(--space-6); width: auto !important; background: var(--danger-solid, var(--danger)); color: var(--text-on-accent); box-shadow: 0 6px 14px color-mix(in srgb, var(--danger) 35%, transparent); }
+#confirmModalBackdrop.confirm-discard #confirmOkBtn { display: inline-flex; flex: 1.7; align-items: center; justify-content: center; gap: var(--space-6); width: auto !important; background: var(--danger); color: var(--text-on-accent); box-shadow: 0 6px 14px color-mix(in srgb, var(--danger) 35%, transparent); }
 
 /* ---------- 20 · Tray / Note / Magnet（便签墙共通件，各页复用） ---------- */
 /* Tray：圆点托盘，颜色只用 --note-* */
@@ -802,7 +802,7 @@ html body .subpage-header .subpage-tag .page-hero-copy .page-title { font-size: 
 .empty-note-icon > .palatability-emoji { font-size: var(--fs-title); line-height: 1; }
 .empty-note-text { min-width: 0; }
 .merge-compare { max-height: 45vh; overflow: auto; margin-bottom: 12px; }
-.merge-compare-option { display: block; margin: 6px 0; padding: 8px; border: 1px solid var(--border-color); }
+.merge-compare-option { display: block; margin: 6px 0; padding: 8px; border: 1px solid var(--field-border); }
 .merge-compare-json { margin: 6px 0; font-size: var(--fs-support); white-space: pre-wrap; overflow-wrap: anywhere; }
 .merge-compare-json.merge-compare-json--flush { margin: 1em 0; }
 
