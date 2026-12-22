@@ -837,89 +837,135 @@
     img.onerror = function () { URL.revokeObjectURL(imageUrl); callback(null); };
     try { img.src = imageUrl; } catch (error) { URL.revokeObjectURL(imageUrl); callback(null); }
   };
+  // 照片读出来之前显示的 1×1 透明图；底色由 css/controls.css 的「照片加载中」给。
+  var PHOTO_PENDING_SRC = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  // 不在页面上的照片最多留这么多张（每张约 150KB）；页面上正在显示的不计入淘汰。
+  var PHOTO_CACHE_LIMIT = 80;
+  // 照片 ID 对应的内容不会变，读过一次就保留对象 URL：重画列表时直接用，不再读 IndexedDB。最久没用的排在最前。
+  var photoUrls = new Map();
+  var photoReads = new Map();
+
+  function cachedPhotoUrl(id) {
+    var url = photoUrls.get(id);
+    if (!url) return '';
+    photoUrls.delete(id);
+    photoUrls.set(id, url);
+    return url;
+  }
+
+  function readPhotoUrl(id) {
+    var cached = cachedPhotoUrl(id);
+    if (cached) return Promise.resolve(cached);
+    if (photoReads.has(id)) return photoReads.get(id);
+    var reading = MP.Storage.readPhoto(id).then(async function (blob) {
+      var url = global.URL.createObjectURL(blob);
+      try {
+        var probe = new global.Image();
+        probe.src = url;
+        await probe.decode();
+      } catch (error) {
+        global.URL.revokeObjectURL(url);
+        throw error;
+      }
+      photoUrls.set(id, url);
+      return url;
+    }).finally(function () { photoReads.delete(id); });
+    photoReads.set(id, reading);
+    return reading;
+  }
+
   function photoSource(src, item) {
     var id = src && src.startsWith(MP.PHOTO_REF_PREFIX) ? src.slice(MP.PHOTO_REF_PREFIX.length) : '';
-    return { id: MP.isPhotoId(id) ? id : '', src: id ? MP.getDefaultCoverSrc(item) : src };
+    if (!id) return { id: '', src: src };
+    if (!MP.isPhotoId(id)) return { id: '', src: MP.getDefaultCoverSrc(item) };
+    return { id: id, src: cachedPhotoUrl(id) || PHOTO_PENDING_SRC, category: (item && item.category) || '' };
   }
 
   Utils.photoAttributes = function (src, item) {
     var photo = photoSource(src, item);
     return 'src="' + Utils.escapeHtml(photo.src || '') + '"' +
-      (photo.id ? ' data-photo-id="' + Utils.escapeHtml(photo.id) + '"' : '');
+      (photo.id ? ' data-photo-id="' + Utils.escapeHtml(photo.id) + '" data-photo-category="' +
+        Utils.escapeHtml(photo.category) + '"' : '');
   };
 
   Utils.setPhotoSource = function (image, src, item) {
     var photo = photoSource(src, item);
     image.src = photo.src || '';
-    if (photo.id) image.dataset.photoId = photo.id;
-    else delete image.dataset.photoId;
+    if (photo.id) {
+      image.dataset.photoCategory = photo.category;
+      image.dataset.photoId = photo.id;
+    } else {
+      delete image.dataset.photoCategory;
+      delete image.dataset.photoId;
+    }
   };
 
   Utils.watchPhotoViews = function () {
     var selector = 'img[data-photo-id]';
     var active = new Map();
+    // 提前约一屏开始读，滚到时照片已经在了。
     var visibility = typeof global.IntersectionObserver === 'function'
       ? new global.IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) {
-          var image = entry.target;
-          var photo = active.get(image);
-          if (!photo) return;
-          if (entry.isIntersecting) {
-            if (!photo.failed) load(image);
-          } else if (photo.loading) {
-            clearUrl(image, photo);
-            active.set(image, { id: photo.id, fallback: photo.fallback, failed: photo.failed });
-          }
-        });
-      }) : null;
+        entries.forEach(function (entry) { if (entry.isIntersecting) load(entry.target); });
+      }, { rootMargin: '600px 0px' }) : null;
 
     function current(image, entry) {
       return active.get(image) === entry && image.isConnected && image.dataset.photoId === entry.id;
     }
 
-    function clearUrl(image, entry) {
-      if (!entry.url) return;
-      if (image.getAttribute('src') === entry.url) image.src = entry.fallback;
-      global.URL.revokeObjectURL(entry.url);
-      entry.url = null;
+    // 只在照片确实读不出来时才显示分类插画。
+    function showDefaultCover(image) {
+      image.src = MP.getDefaultCoverSrc({ category: image.dataset.photoCategory });
+    }
+
+    function trimCache() {
+      if (photoUrls.size <= PHOTO_CACHE_LIMIT) return;
+      var shown = new Set(Array.from(active.values(), function (entry) { return entry.id; }));
+      Array.from(photoUrls.keys()).forEach(function (id) {
+        if (photoUrls.size <= PHOTO_CACHE_LIMIT || shown.has(id)) return;
+        global.URL.revokeObjectURL(photoUrls.get(id));
+        photoUrls.delete(id);
+      });
     }
 
     function release(image) {
-      var entry = active.get(image);
-      if (!entry) return;
+      if (!active.has(image)) return;
       if (visibility) visibility.unobserve(image);
-      clearUrl(image, entry);
       active.delete(image);
     }
 
     function load(image) {
       var entry = active.get(image);
       if (!entry || entry.loading || !current(image, entry)) return;
-      entry.loading = true;
-      if (typeof global.URL.createObjectURL !== 'function') return;
       var preview = MP.Storage.getPreviewSources();
-      if (preview && preview.items === '本地精简副本') return;
-      MP.Storage.readPhoto(entry.id).then(async function (blob) {
-        if (!current(image, entry)) return;
-        entry.url = global.URL.createObjectURL(blob);
-        var probe = new global.Image();
-        probe.src = entry.url;
-        await probe.decode();
-        if (current(image, entry)) image.src = entry.url;
+      if (typeof global.URL.createObjectURL !== 'function' || (preview && preview.items === '本地精简副本')) {
+        showDefaultCover(image);
+        return;
+      }
+      entry.loading = true;
+      readPhotoUrl(entry.id).then(function (url) {
+        if (current(image, entry)) {
+          image.src = url;
+          if (visibility) visibility.unobserve(image);
+        }
+        trimCache();
       }).catch(function () {
         if (!current(image, entry)) return;
-        clearUrl(image, entry);
         entry.failed = true;
+        showDefaultCover(image);
         MP.Storage.reportPhotoError();
       });
     }
 
     function observe(image) {
       var entry = active.get(image);
-      if (entry && current(image, entry)) return;
+      if (entry && !entry.failed && current(image, entry)) return;
       release(image);
       if (!image.isConnected || !image.matches(selector)) return;
-      active.set(image, { id: image.dataset.photoId, fallback: image.getAttribute('src') });
+      var id = image.dataset.photoId;
+      active.set(image, { id: id });
+      // 已经直接用上缓存里的照片，不用再读。
+      if (photoUrls.has(id) && image.getAttribute('src') === photoUrls.get(id)) return;
       if (visibility) visibility.observe(image);
       else load(image);
     }
@@ -941,7 +987,14 @@
     });
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-photo-id'] });
     walk(document.body, observe);
-    global.addEventListener('pagehide', function () { active.forEach(function (_, image) { release(image); }); });
+    global.addEventListener('pagehide', function () {
+      active.forEach(function (_, image) {
+        release(image);
+        image.src = PHOTO_PENDING_SRC;
+      });
+      photoUrls.forEach(function (url) { global.URL.revokeObjectURL(url); });
+      photoUrls.clear();
+    });
     global.addEventListener('pageshow', function () { walk(document.body, observe); });
   };
 

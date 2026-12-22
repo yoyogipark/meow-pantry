@@ -476,7 +476,7 @@
   padding: 0;
   border: 1px solid var(--field-border);
   border-radius: 50%;
-  background: var(--palette-ffffff);
+  background: var(--card-bg);
   color: var(--placeholder);
   font-size: var(--fs-heading);
   line-height: 1;
@@ -559,7 +559,7 @@
   font-weight: var(--fw-semibold);
 }
 #itemModalBackdrop #itemForm #stockPackSealMode button[aria-pressed="true"] {
-  background: var(--palette-ffffff);
+  background: var(--seg-thumb);
   box-shadow: var(--shadow-small);
   color: var(--ink);
   font-weight: var(--fw-heavy);
@@ -652,7 +652,7 @@
   padding: 0;
   border: 1px solid var(--field-border);
   border-radius: 50%;
-  background: var(--palette-ffffff);
+  background: var(--card-bg);
   color: var(--placeholder);
 }
 #itemModalBackdrop #itemForm .flavor-stepper button[data-flavor-step="1"] { border: 0; background: var(--orange-tint); color: var(--orange-text); }
@@ -701,7 +701,7 @@
   white-space: nowrap;
 }
 #itemModalBackdrop #itemForm :is(#stockDateMode, #stockUsageMode) button[aria-pressed="true"] {
-  background: var(--palette-ffffff);
+  background: var(--seg-thumb);
   box-shadow: var(--shadow-small);
   color: var(--ink);
   font-weight: var(--fw-heavy);
@@ -759,7 +759,7 @@
   height: 20px;
   padding: 0 7px;
   border-radius: var(--radius-10);
-  background: var(--palette-ffffff);
+  background: var(--card-bg);
   color: var(--chip-ink);
   font-size: var(--fs-micro);
   font-weight: var(--fw-heavy);
@@ -908,7 +908,7 @@
   border-radius: var(--radius-24);
   background: var(--orange);
   box-shadow: 0 6px 14px var(--orange-shadow);
-  color: var(--palette-ffffff);
+  color: var(--text-on-accent);
   font-size: var(--fs-title);
   font-weight: var(--fw-heavy);
 }

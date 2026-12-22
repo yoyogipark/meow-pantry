@@ -4155,7 +4155,10 @@ async function run() {
   set('pageSizeSelect', '50');
   el('pantryDisplayToggle').querySelector('[data-display-mode="compact"]').click();
   assert.equal(state.pantryPageSize, 10);
+  // Display preferences are merged and saved shortly after the last switch.
+  await new Promise(resolve => setTimeout(resolve, 1000));
   assert.equal(state.settings.pantryPageSize, 50);
+  assert.equal(state.settings.compactPantryPageSize, 10);
   state.settings.pantryHistoryHintSeen = true;
   assert.ok(await save());
   const localSettings = json(state.settings);

@@ -2597,6 +2597,8 @@
       if (typeof onComplete === 'function') onComplete(false, 'blocked');
       return;
     }
+    // 等待中的显示偏好随这次保存一起写入；带快照或恢复点的保存内容已经核对过，不再改动。
+    if (!options && Storage.takePendingViewPrefs) Object.assign(MP.state.settings, Storage.takePendingViewPrefs());
     var requireComplete = Boolean(options && options.requireComplete);
     if (requireComplete) fullCommitPending = true;
     saveMain(isSilentInit, function (ok, outcome, revision) {

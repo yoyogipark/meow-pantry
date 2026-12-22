@@ -793,6 +793,8 @@ html:has(#viewSettings:not(.hidden-view)) {
   --effect-field-bg: #F6EFE5; --effect-new-border: #C9B8A6; --effect-new-bg: #FFFDF8;
   /* 整页表单共通（DESIGN-SYSTEM.md §21）：卡片标题的 28px 图标底、档案吊牌色条 */
   --card-icon-bg: #FCEBD6; --tag-stripe-profile: #E88FA6;
+  /* 吊牌色条每页一色（DESIGN-SYSTEM.md §7），库存页用 --color-primary */
+  --tag-stripe-daily: #E3B04B; --tag-stripe-stats: #8FA84A; --tag-stripe-settings: #B39B84;
   /* 选中 Chip（DESIGN-SYSTEM.md §21） */
   --chip-selected-bg: #FFE3D0; --chip-selected-border: #F3C9A4; --chip-selected-ink: #B34A15;
   /* 滚动与固定（§22）：页面底栏、顶部细栏 */
@@ -843,8 +845,6 @@ html:has(#viewSettings:not(.hidden-view)) {
 :root {
   --palette-000000: #000000;
   --palette-ffffff: #ffffff;
-  --palette-f0c9c5: #f0c9c5;
-  --palette-f0d3d0: #f0d3d0;
   --palette-fbeae8: #fbeae8;
   --palette-c9a59f: #c9a59f;
   --palette-b3402a: #b3402a;
@@ -877,7 +877,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-6b3e21: #6b3e21;
   --palette-5a3319: #5a3319;
   --palette-f0a878: #f0a878;
-  --palette-8a5a3a: #8a5a3a;
   --palette-ffe3d0: #ffe3d0;
   --palette-f2be9a: #f2be9a;
   --palette-6b4a33: #6b4a33;
@@ -934,7 +933,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-ead9c3: #ead9c3;
   --palette-b9afa2: #b9afa2;
   --palette-f1e4d3: #f1e4d3;
-  --palette-8a5a1b: #8a5a1b;
   --palette-e7d4bb: #e7d4bb;
   --palette-d9cdbd: #d9cdbd;
   --palette-fffcf8: #fffcf8;
@@ -951,7 +949,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-f7f3ed: #f7f3ed;
   --palette-f7f1e8: #f7f1e8;
   --palette-fffdfa: #fffdfa;
-  --palette-e8d5b8: #e8d5b8;
   --palette-c1a77f: #c1a77f;
   --palette-ffe9c7: #ffe9c7;
   --palette-e7dccb: #e7dccb;
@@ -961,7 +958,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-a18b68: #a18b68;
   --palette-fffaf2: #fffaf2;
   --palette-fff7ea: #fff7ea;
-  --palette-f3eadb: #f3eadb;
   --palette-d0b88f: #d0b88f;
   --palette-f5e6cc: #f5e6cc;
   --palette-eae6df: #eae6df;
@@ -989,7 +985,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-6b8a2e: #6b8a2e;
   --palette-7fa03f: #7fa03f;
   --palette-d6e5ba: #d6e5ba;
-  --palette-4f6b1f: #4f6b1f;
   --palette-eef5e2: #eef5e2;
   --palette-edf2e6: #edf2e6;
   --palette-9aae86: #9aae86;
@@ -1076,6 +1071,22 @@ html:has(#viewSettings:not(.hidden-view)) {
     --drop-shadow-icon: drop-shadow(0 1px 1px rgba(0, 0, 0, .4));
     --drop-shadow-magnet: drop-shadow(0 2px 2px rgba(0, 0, 0, .5));
     --shadow-photo: 0 1px 3px rgba(0, 0, 0, .45);
+  }
+}
+
+/* 设置页：备份状态条（快到期 / 该备份了 / 已备份）和输入下划线 */
+:root {
+  --backup-due-bg: #FFF3DC; --backup-due-border: #F1D9A8; --backup-due-text: #8A5A1B;
+  --backup-stale-bg: #FBEAE8; --backup-stale-border: #F0C9C5; --backup-stale-text: #A8444E;
+  --backup-done-bg: #EEF5E2; --backup-done-border: #D6E5BA; --backup-done-text: #4F6B1F; --backup-done-icon: #6B8A2E;
+  --input-underline: #E8D5B8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --backup-due-bg: var(--tone-soon-bg); --backup-due-border: var(--tone-soon-border); --backup-due-text: var(--tone-soon-text);
+    --backup-stale-bg: var(--tone-expired-bg); --backup-stale-border: var(--tone-expired-border); --backup-stale-text: var(--tone-expired-text);
+    --backup-done-bg: var(--tone-fresh-bg); --backup-done-border: var(--tone-fresh-border); --backup-done-text: var(--tone-fresh-text); --backup-done-icon: var(--tone-fresh-text);
+    --input-underline: var(--control-border);
   }
 }
 

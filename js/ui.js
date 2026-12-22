@@ -2100,7 +2100,10 @@
   UI.syncEffectFieldLayout = function () {
     var body = document.getElementById('stockEffectBody');
     var chips = Array.from(document.getElementById('stockEffectTags').children);
-    if (!body.clientWidth || body.closest('.effect-field').classList.contains('is-open')) return;
+    if (body.closest('.effect-field').classList.contains('is-open')) return;
+    // 没有标签就一定是单行，不用量宽度（量一次会强制整页排版）
+    if (!chips.length) { body.classList.remove('is-multi'); return; }
+    if (!body.clientWidth) return;
     var gap = 6;
     var count = document.getElementById('stockEffectCount');
     var need = document.getElementById('stockEffectLabel').offsetWidth + (count.hidden ? 0 : gap + count.offsetWidth);

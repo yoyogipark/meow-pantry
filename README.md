@@ -90,12 +90,15 @@
 │   ├── ui-profile.js           # 猫咪档案、体重、就医与护照界面
 │   ├── app.js                  # 事件绑定、表单提交与 Service Worker 更新
 │   └── *.mjs                   # 按需加载的模块：协议 2 读写、业务数据根、备份压缩包与 SHA-256
-├── scripts/                    # 版本同步、样式检查、测试运行与 Pages 发布脚本
+├── scripts/                    # 版本同步、样式检查、测试运行、局域网预览与 Pages 发布脚本
 ├── tests/                      # 自动化测试
 ├── AGENTS.md                   # 协作规则与局域网预览流程
 ├── TYPOGRAPHY.md               # 字体规范
 ├── DESIGN-SYSTEM.md            # 控件与页面规范
 ├── PROTOCOL2-AUTHORITY.md      # 数据存储协议说明
+├── BACKUP-RESTORE-INVESTIGATION.md # 备份与恢复的调查结论和风险
+├── OPTIMIZATION.md             # 优化清单与进度
+├── docs/history.md             # 设计规范的历史统计和迁移记录
 └── .nojekyll                   # 禁用 GitHub Pages 的 Jekyll 构建
 ```
 
@@ -105,6 +108,12 @@
 
 ```bash
 python3 -m http.server 8000
+```
+
+要在同一局域网的手机上看，用自带的预览服务（会压缩文件，端口默认 8000）：
+
+```bash
+npm run serve:preview -- .
 ```
 
 测试需要 Node.js 18 或更高版本：

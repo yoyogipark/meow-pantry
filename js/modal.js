@@ -127,7 +127,9 @@
     var observer = new global.IntersectionObserver(function (entries) {
       var entry = entries[entries.length - 1];
       var top = entry.rootBounds ? entry.rootBounds.top : 0;
-      tagGone = !entry.isIntersecting && entry.boundingClientRect.bottom <= top + 1;
+      // 页面还没显示时量到的高度是 0，不算「吊牌已滚出」，否则一打开就先闪出圆形返回
+      var rect = entry.boundingClientRect;
+      tagGone = !entry.isIntersecting && rect.height > 0 && rect.bottom <= top + 1;
       update();
     }, { root: opts.root || null, threshold: 0 });
     observer.observe(tag);
@@ -206,6 +208,10 @@
 
   /* 键盘：文本框聚焦时（触屏设备）隐藏页面底栏，收起后恢复；弹出后把当前输入框滚到可见位置 */
   /* 备注（共通式样，DESIGN-SYSTEM.md §10）：空 → 虚线添加行；编辑中 → 橙边框 + 字数；已填 → 米色框 + 铅笔 */
+  /* 量高度会强制整页排版，一次打开表单会调用很多次：看不见的框不量，内容、状态和窗口宽度都没变的也不重量 */
+  var measuredNotes = new WeakMap();
+  var noteLayoutEpoch = 0;
+  if (global.addEventListener) global.addEventListener('resize', function () { noteLayoutEpoch++; });
   UI.syncNoteField = function (field, editing) {
     var input = field.querySelector('textarea');
     var value = input.value;
@@ -213,9 +219,18 @@
     field.classList.toggle('is-editing', Boolean(editing));
     field.classList.toggle('is-empty', !editing && !value.trim());
     field.classList.toggle('is-filled', !editing && Boolean(value.trim()));
-    field.querySelector('[data-note-count]').textContent = max ? value.length + '/' + max : value.length + ' 字';
+    var count = field.querySelector('[data-note-count]');
+    var countText = max ? value.length + '/' + max : value.length + ' 字';
+    if (count.textContent !== countText) count.textContent = countText;
+    // 空的备注只显示「添加」行；隐藏的弹窗由 UI.showModal 显示后再量。
+    if ((!editing && !value.trim()) || field.closest('.hidden-view')) return;
+    var key = noteLayoutEpoch + (editing ? '|1|' : '|0|') + value;
+    if (measuredNotes.get(input) === key) return;
     input.style.height = 'auto';
-    if (input.scrollHeight) input.style.height = input.scrollHeight + 'px';
+    var height = input.scrollHeight;
+    if (!height) { measuredNotes.delete(input); return; }
+    input.style.height = height + 'px';
+    measuredNotes.set(input, key);
   };
 
   // Re-measure every note that is not being edited, e.g. after a form is rendered or becomes visible.
