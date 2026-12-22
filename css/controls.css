@@ -169,7 +169,7 @@
   font-weight: var(--fw-heavy);
   box-shadow: var(--shadow-hairline);
 }
-#quickBackupNowBtn.ios-btn { min-height: 28px; padding: 0 var(--space-12); color: var(--text-on-accent); font-weight: var(--fw-heavy); }
+#quickBackupNowBtn.ios-btn { font-weight: var(--fw-heavy); }
 #quickBackupNowBtn.ios-btn:hover { text-decoration: none; }
 .save-protection--compact .ios-btn-secondary.ios-btn-s { margin-block: var(--space-4); }
 

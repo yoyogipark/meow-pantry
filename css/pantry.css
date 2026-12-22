@@ -4,10 +4,7 @@
 /* ---------- Status panel: dotted note with washi tape and pins ---------- */
 :is(#viewPantry, #pantryDetailBackdrop) .status-card-grid {
   position: relative;
-  gap: var(--space-8);
   margin-top: var(--space-8);
-  padding: var(--space-16) var(--space-10) var(--space-10);
-  border-radius: var(--radius-22);
   background: radial-gradient(circle, var(--note-dot) 1.4px, transparent 1.6px) 0 0 / 16px 16px, var(--note-surface);
 }
 :is(#viewPantry, #pantryDetailBackdrop) .status-card-grid::before {
@@ -23,15 +20,11 @@
   transform: rotate(-4deg);
   pointer-events: none;
 }
-:is(#viewPantry, #pantryDetailBackdrop) .status-card { position: relative; padding-top: 13px; border-radius: var(--radius-14); }
+:is(#viewPantry, #pantryDetailBackdrop) .status-card { position: relative; padding-top: 13px; }
 :is(#viewPantry, #pantryDetailBackdrop) .status-card::before {
   content: "";
   position: absolute;
-  top: -6px;
   left: 50%;
-  width: 12px;
-  height: 12px;
-  margin-left: -6px;
   border-radius: 50%;
   background: var(--pin-gray);
   box-shadow: var(--shadow-pressed);
@@ -265,7 +258,7 @@
 :is(#viewPantry, #pantryDetailBackdrop) .status-card-count::after { content: "批"; margin-left: var(--space-2); font-size: var(--fs-caption); font-weight: var(--fw-bold); }
 :is(#viewPantry, #pantryDetailBackdrop) .status-card .stock-piece-count { font-size: var(--fs-caption); }
 :is(#viewPantry, #pantryDetailBackdrop) #statCardStock { color: var(--ink); }
-:is(#viewPantry, #pantryDetailBackdrop) #statCardEmpty { background: var(--status-used-bg); color: var(--status-used-text); }
+:is(#viewPantry, #pantryDetailBackdrop) #statCardEmpty { background: var(--status-used-bg); }
 :is(#viewPantry, #pantryDetailBackdrop) #statCardEmpty .stock-piece-count { color: inherit; }
 
 :is(#viewPantry, #pantryDetailBackdrop) #categoryBar { gap: var(--space-6); margin-top: var(--space-14); padding-block: 0; }
@@ -286,7 +279,6 @@
 :is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip .pill-chip-count { color: var(--text-faint); font-size: var(--fs-caption); font-weight: var(--fw-bold); }
 :is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip.active { border-color: var(--color-primary); background: var(--color-primary); color: var(--text-on-accent); }
 :is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip.active svg { color: var(--text-on-accent); }
-:is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip.active .pill-chip-count { color: var(--on-accent-soft); }
 
 :is(#viewPantry, #pantryDetailBackdrop) .pantry-filters { margin-top: var(--space-12); padding: var(--space-12); border-radius: var(--radius-24); box-shadow: var(--page-card-shadow); }
 :is(#viewPantry, #pantryDetailBackdrop) .pantry-search-row { grid-template-columns: minmax(0, 1fr) 44px; gap: var(--space-8); margin-bottom: var(--space-10); }
@@ -502,13 +494,13 @@
   border: 1px solid var(--card-border-warm); border-radius: var(--radius-14); background: var(--record-bg);
 }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-batch-main {
-  display: flex; align-items: center; gap: var(--space-8); min-width: 0; color: var(--ink); font-size: var(--fs-label); white-space: nowrap;
+  display: flex; gap: var(--space-8); min-width: 0; color: var(--ink); font-size: var(--fs-label); white-space: nowrap;
 }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-batch-id {
   display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; height: 18px; min-width: 22px; padding: 0 5px;
   border-radius: var(--radius-pill); background: var(--record-id-bg); color: var(--head-muted-raw); font-size: var(--fs-micro); font-weight: var(--fw-heavy);
 }
-:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-when { flex: none; font-weight: var(--fw-heavy); }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-when { font-weight: var(--fw-heavy); }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-duration {
   display: inline-flex; flex: none; align-items: center; box-sizing: border-box; height: 20px; margin: 0; padding: 0 7px; border-radius: var(--radius-10);
   background: var(--palette-ffffff); color: var(--text-chip); font-size: var(--fs-caption); font-weight: var(--fw-bold);

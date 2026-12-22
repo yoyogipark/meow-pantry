@@ -2034,15 +2034,25 @@
 
   var recoveryTone = {'治疗中': 'treating', '观察中': 'treating', '已康复': 'done', '不适用': 'none'};
 
-  function renderPassportMedicalCard(cat) {
+  // 两种外观的就医卡共用同一份统计
+  function medicalSummary(cat) {
     var rows = medicalRows(cat);
-    var hasRows = rows.length > 0;
     var pending = rows.filter(function (row) { return row.followUpDate && !row.reminderCompleted; });
-    var reminders = pending.filter(function (row) { return row.reminderDays != null && medicalReminder(row); });
-    var yearCount = rows.filter(function (row) {
-      return String(row.visitDate || '').slice(0, 4) === today().slice(0, 4);
-    }).length;
-    var treating = rows.filter(function (row) { return row.recoveryStatus === '治疗中'; }).length;
+    return {
+      rows: rows,
+      pending: pending,
+      reminders: pending.filter(function (row) { return row.reminderDays != null && medicalReminder(row); }),
+      yearCount: rows.filter(function (row) {
+        return String(row.visitDate || '').slice(0, 4) === today().slice(0, 4);
+      }).length,
+      treating: rows.filter(function (row) { return row.recoveryStatus === '治疗中'; }).length
+    };
+  }
+
+  function renderPassportMedicalCard(cat) {
+    var summary = medicalSummary(cat);
+    var rows = summary.rows, hasRows = rows.length > 0;
+    var pending = summary.pending, reminders = summary.reminders, yearCount = summary.yearCount, treating = summary.treating;
     var tab = function (value, label, tone) {
       return '<div class="cp-stat cp-stat--' + tone + (value ? '' : ' is-empty') + '"><strong' +
         (value ? '' : ' class="is-zero"') + '>' + value + '</strong><span>' + label + '</span></div>';
@@ -2081,14 +2091,9 @@
   }
 
   function renderFridgeMedicalCard(cat) {
-    var rows = medicalRows(cat);
-    var hasRows = rows.length > 0;
-    var pending = rows.filter(function (row) { return row.followUpDate && !row.reminderCompleted; });
-    var reminders = pending.filter(function (row) { return row.reminderDays != null && medicalReminder(row); });
-    var yearCount = rows.filter(function (row) {
-      return String(row.visitDate || '').slice(0, 4) === today().slice(0, 4);
-    }).length;
-    var treating = rows.filter(function (row) { return row.recoveryStatus === '治疗中'; }).length;
+    var summary = medicalSummary(cat);
+    var rows = summary.rows, hasRows = rows.length > 0;
+    var pending = summary.pending, reminders = summary.reminders, yearCount = summary.yearCount, treating = summary.treating;
     var count = function (value, label, tone) {
       return '<div class="cp-stat cp-stat--' + tone + '"><strong' + (value ? '' : ' class="is-zero"') + '>' + value +
         '</strong><span>' + label + '</span></div>';

@@ -5197,7 +5197,10 @@ async function run() {
   const settingsCss = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
   assert.ok(el('settingsBackupTitle').querySelector('[data-lucide="shield-check"]'));
   assert.equal(el('settingsBackupTitle').textContent.trim(), '备份与恢复');
-  assert.match(settingsCss, /\.header-settings-btn\s*\{[^}]*width:\s*40px;[^}]*height:\s*40px;[^}]*border-radius:\s*var\(--radius-14\)/);
+  // The rule that takes effect is in profile.css: a 32px gear with a 44px tap area.
+  const profileCss = fs.readFileSync(path.join(root, 'css/profile.css'), 'utf8');
+  assert.match(profileCss, /body \.app-header \.header-settings-btn\s*\{[^}]*width:\s*32px;[^}]*height:\s*32px;/);
+  assert.match(profileCss, /body \.app-header \.header-settings-btn::before\s*\{[^}]*inset:\s*-6px/);
   const backupButtons = [...w.document.querySelectorAll('#viewSettings .settings-backup-actions > button')];
   assert.deepEqual(backupButtons.map(button => button.id), [
     'settingsZipBackupBtn', 'openBackupRestoreBtn'
@@ -5208,7 +5211,7 @@ async function run() {
   assert.match(settingsCss, /\.settings-backup-actions \.settings-backup-action-icon\s*\{[^}]*width:\s*18px;[^}]*height:\s*18px;/);
   assert.match(settingsCss,
     /#viewSettings \.settings-backup-actions > \.settings-backup-primary\s*\{[^}]*background:\s*var\(--color-primary\);[^}]*color:\s*var\(--text-on-accent\);/);
-  assert.match(settingsCss, /#viewSettings \.settings-export-grid > \.ios-btn\s*\{[^}]*height:\s*46px/);
+  assert.match(profileCss, /#viewSettings \.settings-export-grid > \.ios-btn\s*\{[^}]*height:\s*46px/);
   assert.match(settingsCss, /\.settings-export-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
   assert.doesNotMatch(settingsCss, /settings-export-grid #settingsOpenHistoryBtn\s*\{\s*grid-column/);
   assert.equal(el('viewSettings').querySelector('.settings-backup-help').textContent.trim(),

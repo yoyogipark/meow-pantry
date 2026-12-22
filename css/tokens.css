@@ -1,9 +1,6 @@
 /* Shared visual values for Meow Pantry. Load before styles.css. */
 :root {
-  --bg-cream: #F8F3EA;
   --card-bg: #FFFFFF;
-  --text-main: #2B2320;
-  --text-muted: #6B5A4C;
   --color-primary: #F0843A;
   --color-primary-hover: #DB7230;
   --color-primary-soft: #FDEBD9;
@@ -15,15 +12,10 @@
   --accent-strong: var(--color-primary-text);
   --selection-bg: var(--color-primary-soft);
   --accent-soft: var(--color-primary-soft);
-  --border-warm: #E8DCCB;
-  --danger: #EC4A4A;
   --danger-soft: #FDE8E8;
   --warn: #B45309;
   --warn-soft: var(--open-warning-surface);
-  --ok: #3D5A24;
-  --ok-soft: #EAF2DC;
 
-  --text-weak: #75695F;
   --text-on-accent: #FFFFFF;
   --control-bg: #FAFAF9;
   --control-border: #D6D3D1;
@@ -34,15 +26,6 @@
   --page-header-subtitle: #806B59;
   --care-reminder-card-bg: #FFFDF6;
 
-  --status-danger-text: #B4232F;
-  --status-danger-bg: var(--danger-soft);
-  --status-danger-progress: var(--danger);
-  --status-warning-text: #87651A;
-  --status-warning-bg: var(--warn-soft);
-  --status-warning-progress: #E3B341;
-  --status-normal-text: var(--ok);
-  --status-normal-bg: var(--ok-soft);
-  --status-normal-progress: #5F8F3A;
   --status-neutral-text: var(--text-muted);
   --status-neutral-bg: #F6F3EE;
   --status-neutral-progress: #A8A29E;
@@ -67,7 +50,6 @@
   --action-height: 40px;
   --status-progress-height: 6px;
   --icon-button-size: 32px;
-  --daily-date-marker: 5px;
   --daily-week-gap: 4px;
   --daily-date-gap: 2px;
   --daily-amount-max: 100px;
@@ -109,8 +91,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --text-weak: #81766D;
   --feeding-ink: #3B2F22;
   --feeding-muted: #75664F;
-  --status-warning-text: #87651A;
-  --status-normal-progress: #2F9E5A;
   --accent-fill: var(--color-primary);
   --alert-border: #F0E4BE;
   --text-support: #716960;
@@ -204,8 +184,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --flavor-gold: #B7873F;
   --flavor-purple: #8C779D;
   --flavor-blue: #577E9A;
-  --theme-pref-divider-1: #EFE4D5;
-  --theme-pref-divider-2: #68564A;
   --theme-pref-title-1: #3B2A20;
   --theme-pref-title-2: #F6F0E9;
   --theme-pref-label-1: #8A7466;
@@ -914,7 +892,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-e8933f: #e8933f;
   --palette-5a3c1e: #5a3c1e;
   --palette-7a6652: #7a6652;
-  --palette-897969: #897969;
   --palette-f6ddc4: #f6ddc4;
   --palette-5a4a3a: #5a4a3a;
   --palette-4a423a: #4a423a;
@@ -964,7 +941,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-d0b88f: #d0b88f;
   --palette-eae6df: #eae6df;
   --palette-b8862b: #b8862b;
-  --palette-f4f1eb: #f4f1eb;
   --palette-f7e9c8: #f7e9c8;
   --palette-8a6a12: #8a6a12;
   --palette-f3dc96: #f3dc96;
@@ -1026,17 +1002,14 @@ html:has(#viewSettings:not(.hidden-view)) {
   --magnet-bevel: inset -2px -2px 0 rgba(0, 0, 0, .12);
   --shadow-pressed: 0 1px 2px rgba(90, 51, 25, .25);
   --shadow-soft: 0 2px 6px rgba(120, 80, 40, .07);
-  --on-accent-soft: rgba(255, 255, 255, .85);
   --shadow-chip: 0 1px 3px rgba(90, 51, 25, .14);
   --shadow-nav: 0 -4px 14px rgba(120, 80, 40, .07);
   --shadow-accent: 0 3px 8px rgba(240, 132, 58, .35);
-  --overlay-sheet: rgba(60, 35, 15, .5);
   --shadow-small-neutral: 0 1px 3px rgba(0, 0, 0, .2);
   --shadow-small: 0 1px 4px rgba(120, 80, 40, .15);
   --shadow-float: 0 2px 5px rgba(120, 80, 40, .12);
   --shadow-faint: 0 2px 10px rgba(28, 25, 23, .04);
   --shadow-sheet: 0 -8px 30px rgba(0, 0, 0, .15);
-  --shadow-popup: 0 6px 20px rgba(0, 0, 0, .18);
   --shadow-toast: 0 4px 14px rgba(28, 25, 23, .16);
   --scrim-strong: rgba(0, 0, 0, .6);
   --scrim: rgba(0, 0, 0, .55);
@@ -1054,13 +1027,11 @@ html:has(#viewSettings:not(.hidden-view)) {
     --shadow-soft: 0 2px 6px rgba(0, 0, 0, .3);
     --shadow-chip: 0 1px 3px rgba(0, 0, 0, .35);
     --shadow-nav: 0 -4px 14px rgba(0, 0, 0, .35);
-    --overlay-sheet: rgba(0, 0, 0, .6);
     --shadow-small-neutral: 0 1px 3px rgba(0, 0, 0, .4);
     --shadow-small: 0 1px 4px rgba(0, 0, 0, .35);
     --shadow-float: 0 2px 5px rgba(0, 0, 0, .4);
     --shadow-faint: 0 2px 10px rgba(0, 0, 0, .25);
     --shadow-sheet: 0 -8px 30px rgba(0, 0, 0, .45);
-    --shadow-popup: 0 6px 20px rgba(0, 0, 0, .5);
     --shadow-toast: 0 4px 14px rgba(0, 0, 0, .5);
     --surface-glass: rgba(41, 36, 32, .94);
     --drop-shadow-icon: drop-shadow(0 1px 1px rgba(0, 0, 0, .4));
