@@ -196,7 +196,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --nav-surface: rgba(255, 255, 255, 0.92);
   --toast-surface: rgba(28, 25, 23, 0.93);
   --toast-ink: #FFFFFF;
-  --photo-badge-bg: rgba(28, 25, 23, 0.75);
   --overlay-bg: rgba(28, 25, 23, 0.48);
   --hero-ink-bg: #3A2A20;
   --danger-fill: #EC4A4A;
@@ -248,7 +247,6 @@ html:has(#viewSettings:not(.hidden-view)) {
     --nav-surface: rgba(41, 36, 32, 0.96);
     --toast-surface: #464039;
     --toast-ink: #F6F0E9;
-    --photo-badge-bg: rgba(28, 25, 23, 0.82);
     --overlay-bg: rgba(14, 11, 9, 0.68);
     --hero-ink-bg: #514035;
     --danger-fill: #FF6B6B;

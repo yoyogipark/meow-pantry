@@ -2635,11 +2635,73 @@ async function run() {
   state.items = [catArchive, catShared];
   state.statusFilter = 'all';
   ui.renderPantryList();
-  // the 全部 filter renders archives with the older detail card (not part of the 已核销 redesign)
-  assert.equal(w.document.querySelector('.archive-card .archive-live-stock').textContent, '同款在库 2支');
+  // the unfiltered list renders archives with the same card as 已核销
+  assert.equal(stockCopy().querySelector('strong').textContent, '同款暂无在库');
+  assert.equal(stockCopy().querySelector('small').textContent, '另有 2 支开封中');
   state.pantryDisplayMode = 'compact';
   ui.renderPantryList();
-  assert.equal(w.document.querySelector('.archive-card .archive-live-stock').textContent, '同款在库 2支');
+  let archivedRow = w.document.querySelector('.compact-stock-card.is-archived');
+  assert.match(archivedRow.querySelector('.compact-summary-stock').textContent, /同款在库 2支$/);
+  assert.equal(w.document.querySelector('#pantryList .archive-card'), null, 'Archived products are rows, not cards, in the compact list');
+  assert.equal(archivedRow.classList.contains('is-sold-out'), false, 'The photo keeps its colour while the same product is in stock');
+  state.items = [catArchive];
+  ui.renderPantryList();
+  const archivedSwipe = () => w.document.querySelector('.compact-stock-card.is-archived .compact-swipe-action');
+  assert.ok(w.document.querySelector('.compact-stock-card.is-archived').classList.contains('is-sold-out'));
+  assert.equal(archivedSwipe().textContent, '复购');
+  assert.deepEqual([archivedSwipe().dataset.action, archivedSwipe().dataset.id], ['restock-new', catArchive.id]);
+  // several batches of the same product: not expired, then opened, then earliest expiry
+  const swipeBatch = (id, extra) => Object.assign({}, catShared, { id, isOpened: false, openedDate: '', openDaysLimit: 0 }, extra);
+  const inDays = days => utils.shiftDaysFromToday(days);
+  const lateBatch = swipeBatch('swipe-late', { expDate: inDays(200) });
+  const soonBatch = swipeBatch('swipe-soon', { expDate: inDays(100) });
+  const openBatch = swipeBatch('swipe-open', { expDate: inDays(300), isOpened: true, openedDate: today });
+  const expiredBatch = swipeBatch('swipe-expired', { expDate: inDays(-5), isOpened: true, openedDate: today });
+  for (const [live, expected] of [[[lateBatch, soonBatch], 'swipe-soon'], [[lateBatch, soonBatch, openBatch], 'swipe-open'], [[expiredBatch, lateBatch], 'swipe-late']]) {
+    state.items = [catArchive, ...live];
+    ui.renderPantryList();
+    assert.equal(archivedSwipe().dataset.id, expected);
+  }
+  state.items = [catArchive, catShared];
+  ui.renderPantryList();
+  archivedRow = w.document.querySelector('.compact-stock-card.is-archived');
+  const restock = archivedRow.querySelector('.compact-swipe-action');
+  assert.equal(restock.dataset.action, 'log-feed', 'With the same product in stock the swipe logs a feeding');
+  assert.equal(restock.dataset.id, catShared.id);
+  assert.equal(restock.hasAttribute('inert'), true);
+  const archivedMain = archivedRow.querySelector('.compact-row-main');
+  archivedMain.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+  assert.equal(restock.hasAttribute('inert'), false);
+  archivedMain.click();
+  assert.equal(archivedRow.classList.contains('is-open'), false, 'Tapping an open row only closes it');
+  assert.ok(w.document.getElementById('pantryDetailBackdrop').classList.contains('hidden-view'));
+  archivedMain.click();
+  assert.equal(w.document.getElementById('pantryDetailTitle').textContent, '核销记录');
+  assert.ok(w.document.querySelector('#pantryDetailBody .redeemed-card'));
+  w.document.getElementById('closePantryDetailBtn').click();
+
+  // unfiltered list: stock first, then archives still in stock, then sold out, each by latest redemption, whatever the expiry of the used-up batch
+  state.items = [['old', -40, 5], ['new', -2, 300], ['mid', -10, 100]].map(([id, finished, exp]) => Object.assign({}, catArchive,
+    { id: 'order-' + id, name: '归档' + id, finishedDate: inDays(finished), expDate: inDays(exp) })).concat(Object.assign({}, lateBatch, { name: '在库最后' }), Object.assign({}, lateBatch, { id: 'order-old-live', name: '归档old', expDate: inDays(400) }));
+  for (const mode of ['compact', 'card']) {
+    for (const sortBy of ['exp_asc', 'exp_desc', 'qty_desc']) {
+      state.pantryDisplayMode = mode;
+      state.sortBy = sortBy;
+      ui.renderPantryList();
+      // old was redeemed first but still has live stock, so it comes before the sold-out ones
+      const names = Array.from(w.document.querySelectorAll(mode === 'compact' ? '.compact-summary-name' : '#pantryList > article'),
+        node => (node.textContent.match(/在库最后|归档(?:new|mid|old)/) || [''])[0]);
+      assert.deepEqual(names.slice(0, 2).sort(), ['在库最后', '归档old'].sort(), mode + ' ' + sortBy);
+      assert.deepEqual(names.slice(2), ['归档old', '归档new', '归档mid'], mode + ' ' + sortBy);
+      assert.equal(w.document.querySelectorAll('#pantryList .is-sold-out').length, 2, mode + ': only products without live stock are faded');
+    }
+  }
+  state.statusFilter = 'empty';
+  ui.renderPantryList();
+  assert.equal(w.document.querySelectorAll('#pantryList .is-sold-out').length, 0, '已核销 keeps its photos in colour');
+  state.statusFilter = 'all';
+  state.sortBy = 'exp_asc';
+  state.pantryDisplayMode = 'compact';
 
   const weightArchive = make('weight-archive', 0, '克', { name: '重量库存', consumedCount: 1 });
   const weightLive = make('weight-live', 1, '克', { name: weightArchive.name });
@@ -2877,12 +2939,14 @@ async function run() {
     for (const mode of ['compact', 'card']) {
       state.pantryDisplayMode = mode;
       ui.renderPantryList();
-      const archive = w.document.querySelector(status === 'empty' && mode === 'compact' ? '.redeemed-row' : '.archive-card');
+      const archive = w.document.querySelector(mode === 'card' ? '.archive-card' : status === 'empty' ? '.redeemed-row' : '.compact-stock-card.is-archived');
       const rating = archive.querySelector('[data-compact-tip="palatability"]');
       if (mode === 'compact') {
         assert.equal(rating, null);
         continue;
       }
+      assert.ok(archive.classList.contains('redeemed-card'), 'The unfiltered list uses the same redeemed card as 已核销');
+      assert.deepEqual(Array.from(archive.querySelectorAll('.redeemed-stock-footer button'), button => button.getAttribute('aria-label') || button.textContent), ['流水', '复购入库']);
       assert.equal(rating.textContent, '😍😣');
       assert.equal(rating.getAttribute('aria-label'), '草莓鸡：超爱吃；蓝莓兔：不爱吃；鱼肉：未测');
       rating.click();
@@ -5730,7 +5794,8 @@ async function run() {
   assert.match(compactLitter.querySelector('.compact-summary-stock').textContent, /在库 2包 · 开封 1/);
   assert.doesNotMatch(compactLitter.textContent, /日用品柜/);
   assert.equal(compactLitter.querySelector('.compact-swipe-action').dataset.action, 'consume-one');
-  assert.equal(compactCleaner.querySelector('.compact-swipe-action'), null);
+  assert.equal(compactCleaner.querySelector('.compact-swipe-action').textContent, '开封');
+  assert.equal(compactCleaner.querySelector('.compact-swipe-action').dataset.action, 'toggle-open');
   assert.equal(compactLitter.querySelector('.compact-summary-status'), null);
   compactCleaner.querySelector('.compact-row-main').click();
   el('pantryDetailBody').querySelector('[data-action="item-history"]').click();
@@ -5909,6 +5974,40 @@ async function run() {
   assert.equal(el('pantryList').querySelectorAll('.supply-detail-card').length, 1);
   assert.match(el('filterResultCountText').textContent, /6批商品/);
   assert.equal(el('pantryPaginationBar').querySelector('.list-pagination-count').textContent, '2 / 2');
+  const pageJump = el('pageJumpSelect');
+  assert.deepEqual(Array.from(pageJump.options, option => option.value), ['1', '2']);
+  assert.equal(pageJump.value, '2');
+  const pagePopover = el('pageJumpBtn').parentElement.querySelector('.page-popover');
+  const choices = () => Array.from(pagePopover.querySelectorAll('.page-popover-grid button'), node => node.textContent);
+  el('pageJumpBtn').click();
+  assert.deepEqual(choices(), ['1', '2']);
+  assert.equal(pagePopover.querySelector('[aria-current]').textContent, '2');
+  assert.equal(pagePopover.querySelector('.page-popover-ends'), null);
+  el('searchInput').click();
+  assert.ok(pagePopover.classList.contains('hidden-view'), 'Clicking outside closes the picker');
+  el('pageJumpBtn').click();
+  pagePopover.querySelector('[data-page-choice="1"]').click();
+  assert.ok(pagePopover.classList.contains('hidden-view'));
+  assert.equal(state.pantryPage, 1);
+  assert.equal(el('pageInfoText').textContent, '1 / 2');
+  assert.equal(el('pantryList').querySelectorAll('.supply-detail-card').length, 5);
+  state.pantryPageSize = 10;
+  renderEveryTab();
+  assert.ok(pageJump.closest('.list-pagination-jump').classList.contains('hidden-view'), 'One page needs no page picker');
+  // more than 25 pages: the grid scrolls and gets first / last shortcuts
+  reset(...Array.from({ length: 130 }, (_, index) => make('many-' + index, 1, '包', { category: 'supplies', name: '很多猫砂' })));
+  state.pantryPageSize = 5;
+  renderEveryTab();
+  el('pageJumpBtn').click();
+  assert.equal(choices().length, 26);
+  assert.deepEqual(Array.from(pagePopover.querySelectorAll('.page-popover-ends button'), node => node.textContent), ['第一页', '最后一页']);
+  pagePopover.querySelector('.page-popover-ends button:last-child').click();
+  assert.equal(state.pantryPage, 26);
+  el('pageSizeBtn').click();
+  el('pageSizeBtn').parentElement.querySelector('[data-page-choice="50"]').click();
+  assert.equal(state.pantryPageSize, 50);
+  assert.equal(state.pantryPage, 1);
+  assert.equal(el('pageSizeText').textContent, '50');
   state.pantryPageSize = previousPageSize;
   state.pantryPage = 1;
 
