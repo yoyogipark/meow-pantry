@@ -40,6 +40,12 @@ for (const file of files) {
       const raw = match[2].match(/(?<![\w.#-])(?:2|4|6|8|10|12|14|16|20|24)px\b/);
       if (raw) problems.push(file + ':' + (index + 1) + '  ' + match[1] + ': ' + match[2].trim() + '（' + raw[0] + ' 要写 var(--space-' + parseInt(raw[0], 10) + ')）');
     }
+    // 圆角：只用 var(--radius-*) 或 calc(外框变量 - 内边距)（DESIGN-SYSTEM.md §15.5）；手绘笔触形状用行内标记 `/* radius:keep */`
+    for (const match of line.includes('radius:keep') ? [] : code.matchAll(/(border(?:-[a-z]+)*-radius)\s*:\s*([^;{}]*)/g)) {
+      if (/(?<![\w.#-])[\d.]+px\b/.test(match[2].replace(/calc\(var\(--[\w-]+\)\s*[-+]\s*[\d.]+px\)/g, ''))) {
+        problems.push(file + ':' + (index + 1) + '  ' + match[1] + ': ' + match[2].trim() + '（圆角只能用 var(--radius-*)）');
+      }
+    }
     for (const match of code.matchAll(/font-weight\s*:\s*([^;}]+)/g)) {
       const value = match[1].trim().replace(/\s*!important$/, '');
       if (/^var\(--fw-[a-z]+\)$/.test(value) || legacyWeightVars.test(value) || allowedWeights.has(value)) continue;

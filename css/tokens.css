@@ -53,9 +53,9 @@
   --font-number: 20px;
   --weight-heading: 700;
 
-  --radius-card: 14px;
+  --radius-card: var(--radius-14);
   --radius-pill: 999px;
-  --radius-input: 10px;
+  --radius-input: var(--radius-10);
   --border-default-width: 0.5px;
   --border-selected-width: 1.5px;
   --page-gutter: 14px;
@@ -76,13 +76,13 @@
   --inline-icon-size: 14px;
   --menu-icon-size: 20px;
   --icon-tile-size: 28px;      /* 圆角方块图标：基本资料卡片标题、卡片 ⋮ 菜单、确认开封面板共用 */
-  --icon-tile-radius: 9px;
+  --icon-tile-radius: var(--radius-10);
   --scroll-fade-width: 24px;
 
   /* Shared app brand bar; intentionally independent from page-level sizing overrides. */
   --brand-bar-height: 48px;
   --brand-icon-size: 32px;
-  --brand-icon-radius: 10px;
+  --brand-icon-radius: var(--radius-10);
   --brand-gap: 8px;
   --brand-title-size: 17px;
   --brand-title-weight: 700;
@@ -95,7 +95,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   --font-number: 22px;
   --weight-heading: 600;
   --radius-pill: 99px;
-  --radius-input: 12px;
+  --radius-input: var(--radius-12);
   --icon-button-size: 40px;
   --inline-icon-size: 20px;
 }
@@ -117,7 +117,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   --alert-border: #F0E4BE;
   --text-support: #716960;
   --focus-ring: var(--color-primary-border);
-  --settings-radius-button: 11px;
+  --settings-radius-button: var(--radius-12);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -389,7 +389,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   /* 弹出菜单外框（猫咪档案 ⋯、库存卡片 ⋮ 共用）：近白奶油底、浅描边、圆角 20、暖色阴影 */
   --popover-bg: #FFFDF8;
   --popover-border: #F1E4D3;
-  --popover-radius: 20px;
+  --popover-radius: var(--radius-20);
   --popover-shadow: 0 14px 30px rgba(90, 51, 25, .22);
   /* 菜单里主要操作行（记开封）的浅桃高亮底 */
   --menu-primary-row-bg: #FEF1E4;
@@ -489,7 +489,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   --tag-shadow: 0 3px 9px rgba(120, 80, 40, .09);
   --hang-tag-font: var(--font-sans);
   --hang-tag-padding: 12px 12px 10px 26px;
-  --hang-tag-radius: 6px 20px 20px 20px;
+  --hang-tag-radius: var(--radius-6) var(--radius-20) var(--radius-20) var(--radius-20);
   --hang-tag-min-height: 0;
   --hang-tag-title-size: var(--fs-tag-title);
   --hang-tag-title-lh: 29px;
@@ -530,16 +530,34 @@ html:has(#viewSettings:not(.hidden-view)) {
   --scroll-row-gap: var(--space-6);    /* chip to chip */
 }
 
+/* Radius scale (DESIGN-SYSTEM.md §15.5). Pills use --radius-pill; nested corners use calc(outer - padding). */
+:root {
+  --radius-2: 2px;   /* hairline bars, drag handles */
+  --radius-3: 3px;
+  --radius-4: 4px;
+  --radius-6: 6px;   /* small tags, polaroids */
+  --radius-8: 8px;
+  --radius-10: 10px; /* small icon tiles, small buttons */
+  --radius-12: 12px; /* fields, thumbnails */
+  --radius-14: 14px; /* form fields, option cards */
+  --radius-16: 16px; /* record rows, banners */
+  --radius-18: 18px;
+  --radius-20: 20px; /* group cards, popovers */
+  --radius-22: 22px;
+  --radius-24: 24px; /* page cards */
+  --radius-28: 28px; /* bottom sheets */
+}
+
 /* Shelf / open-shelf progress bars in the pantry boxes (DESIGN-SYSTEM.md §6.1). */
 :root {
   --bar-primary-h: 6px;       /* primary box (先到期): in-flow bar with paw, expiry and open shelf alike */
-  --bar-primary-radius: 3px;
+  --bar-primary-radius: var(--radius-3);
   --bar-secondary-h: 4px;     /* grey box: bar glued to the bottom edge, no paw */
 }
 
 /* Shared page cards (DESIGN-SYSTEM.md §14): every full-width card and board on every tab page. */
 :root {
-  --page-card-radius: 24px;
+  --page-card-radius: var(--radius-24);
   --page-card-border: 1px solid #F1E4D3;
   --page-card-shadow: 0 3px 9px rgba(120, 80, 40, .07);
   --page-card-bg: #FFFFFF;
@@ -826,9 +844,9 @@ html:has(#viewSettings:not(.hidden-view)) {
 
 /* 就医详情 / 编辑（DESIGN-SYSTEM.md §24）：照片框（白边 + 细描边 + 圆角）、表单控件、理赔步骤、整页底栏 */
 :root {
-  --photo-frame-pad: 3px; --photo-frame-radius: 14px; --photo-frame-border: var(--card-border-warm);
+  --photo-frame-pad: 3px; --photo-frame-radius: var(--radius-14); --photo-frame-border: var(--card-border-warm);
   --photo-frame-bg: var(--page-card-bg); --photo-frame-shadow: 0 2px 6px rgba(120, 80, 40, .14);
-  --medical-field-h: 44px; --medical-field-radius: 12px;
+  --medical-field-h: 44px; --medical-field-radius: var(--radius-12);
   --medical-step-dot: 22px; --medical-step-line: 2px;
   --medical-cal-w: 48px;
   --fm-bar-height: 76px;
