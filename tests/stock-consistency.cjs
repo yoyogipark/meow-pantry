@@ -2438,7 +2438,7 @@ async function run() {
   const packagedCard = card(packagedCardItem.id);
   assert.match(packagedCard.textContent, /3\.50元\/杯 · 14\.00元\/盒（4杯）/);
   assert.ok(Array.from(packagedCard.querySelectorAll('.detail-card-line')).some(
-    line => line.textContent === '购入渠道 拼多多 · 购入 1盒装，共4杯'));
+    line => line.textContent === '购入渠道 拼多多'), 'The card leaves out purchase packaging');
   assert.equal(packagedCard.querySelector('.flavor-stock'), null);
   assert.equal(packagedCard.querySelector('.detail-card-open-stock'), null);
   packagedCardItem.category = 'treat';
@@ -5668,6 +5668,12 @@ async function run() {
     priced.price = null; ui.renderPantryList();
     assert.deepEqual(wrapsName(shown), [true, false], 'A card without a price shows the full product name');
     [priced.price, priced.purchasePackaging] = savedPrice;
+    const savedPlace = [priced.location, priced.batchCode];
+    [priced.location, priced.batchCode] = ['置物架', '牛津'];
+    ui.renderPantryList();
+    assert.match(w.document.querySelector(`#pantryList .detail-card-photo[data-id="${shown}"]`).closest('.detail-card')
+      .querySelector('.detail-card-location').textContent, /^存放位置 置物架 购入渠道 牛津$/, 'Icons alone separate location and channel');
+    [priced.location, priced.batchCode] = savedPlace;
     ui.renderPantryList();
   }
   const supplyCard = w.document.querySelector('[data-id="cat-litter"][data-action="consume-one"]').closest('.detail-card');

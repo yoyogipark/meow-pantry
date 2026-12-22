@@ -352,8 +352,7 @@ html body #feedForm.feed-care-mode #feedPortionChips .scroll-sentinel { display:
 }
 .pill.hidden-view { display: none !important; }
 .pill--s { --pill-h: 18px; --pill-fs: var(--fs-micro); --pill-px: 6px; }   /* 序号 #1 */
-.pill--m { --pill-h: 20px; --pill-fs: var(--fs-caption); --pill-px: 8px; } /* 用时、核销日期、类别、逾期、已核销、状态 */
-.pill--l { --pill-h: 24px; --pill-fs: var(--fs-label); --pill-px: 10px; }  /* 到期 / 开封模块的 剩N天、过期N天 */
+.pill--m { --pill-h: 20px; --pill-fs: var(--fs-caption); --pill-px: 8px; } /* 用时、核销日期、类别、逾期、已核销、状态、保质期盒的 剩N天 / 过期N天 */
 
 /* ---------- 19 · Pill 配色 + 步进器 + 丢弃过期库存弹窗 (DESIGN-SYSTEM.md §19) ---------- */
 .pill--ok { background: var(--tone-fresh-bg); color: var(--tone-fresh-text); }

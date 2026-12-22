@@ -119,8 +119,14 @@
   column-gap: var(--space-20);
   row-gap: 0;
 }
+@media (max-width: 413px) {
+  :is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-dates--3 { column-gap: var(--space-16); }
+}
+@media (max-width: 389px) {
+  :is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-dates--3 { column-gap: var(--space-12); font-size: var(--fs-support); }
+}
 @media (max-width: 374px) {
-  :is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-dates--3 { column-gap: var(--space-12); }
+  :is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-dates--3 { column-gap: var(--space-8); }
 }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-date-label { color: var(--text-warm); font-size: var(--fs-micro); font-weight: var(--fw-medium); }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-dates > div > div:last-child {
@@ -350,6 +356,7 @@
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-location { color: var(--text-warm); font-size: var(--fs-support); }
 /* 存放位置 / 购入渠道：图标与文字 4px（§15.2 --space-4），详细卡与日用品卡共用 */
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-meta-item svg { margin-inline-end: var(--space-4); vertical-align: -3px; }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-meta-item + .detail-card-meta-item { margin-inline-start: var(--space-6); }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons { gap: var(--space-8); }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons > button:not(.btn-feed) {
   position: relative;
