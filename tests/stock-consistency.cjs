@@ -2693,8 +2693,13 @@ async function run() {
         node => (node.textContent.match(/在库最后|归档(?:new|mid|old)/) || [''])[0]);
       assert.deepEqual(names.slice(0, 2).sort(), ['在库最后', '归档old'].sort(), mode + ' ' + sortBy);
       assert.deepEqual(names.slice(2), ['归档old', '归档new', '归档mid'], mode + ' ' + sortBy);
+      assert.equal(w.document.querySelectorAll('#pantryList .is-sold-out').length, 2, mode + ': only products without live stock are faded');
     }
   }
+  state.statusFilter = 'empty';
+  ui.renderPantryList();
+  assert.equal(w.document.querySelectorAll('#pantryList .is-sold-out').length, 0, '已核销 keeps its photos in colour');
+  state.statusFilter = 'all';
   state.sortBy = 'exp_asc';
   state.pantryDisplayMode = 'compact';
 
@@ -5969,6 +5974,40 @@ async function run() {
   assert.equal(el('pantryList').querySelectorAll('.supply-detail-card').length, 1);
   assert.match(el('filterResultCountText').textContent, /6批商品/);
   assert.equal(el('pantryPaginationBar').querySelector('.list-pagination-count').textContent, '2 / 2');
+  const pageJump = el('pageJumpSelect');
+  assert.deepEqual(Array.from(pageJump.options, option => option.value), ['1', '2']);
+  assert.equal(pageJump.value, '2');
+  const pagePopover = el('pageJumpBtn').parentElement.querySelector('.page-popover');
+  const choices = () => Array.from(pagePopover.querySelectorAll('.page-popover-grid button'), node => node.textContent);
+  el('pageJumpBtn').click();
+  assert.deepEqual(choices(), ['1', '2']);
+  assert.equal(pagePopover.querySelector('[aria-current]').textContent, '2');
+  assert.equal(pagePopover.querySelector('.page-popover-ends'), null);
+  el('searchInput').click();
+  assert.ok(pagePopover.classList.contains('hidden-view'), 'Clicking outside closes the picker');
+  el('pageJumpBtn').click();
+  pagePopover.querySelector('[data-page-choice="1"]').click();
+  assert.ok(pagePopover.classList.contains('hidden-view'));
+  assert.equal(state.pantryPage, 1);
+  assert.equal(el('pageInfoText').textContent, '1 / 2');
+  assert.equal(el('pantryList').querySelectorAll('.supply-detail-card').length, 5);
+  state.pantryPageSize = 10;
+  renderEveryTab();
+  assert.ok(pageJump.closest('.list-pagination-jump').classList.contains('hidden-view'), 'One page needs no page picker');
+  // more than 25 pages: the grid scrolls and gets first / last shortcuts
+  reset(...Array.from({ length: 130 }, (_, index) => make('many-' + index, 1, '包', { category: 'supplies', name: '很多猫砂' })));
+  state.pantryPageSize = 5;
+  renderEveryTab();
+  el('pageJumpBtn').click();
+  assert.equal(choices().length, 26);
+  assert.deepEqual(Array.from(pagePopover.querySelectorAll('.page-popover-ends button'), node => node.textContent), ['第一页', '最后一页']);
+  pagePopover.querySelector('.page-popover-ends button:last-child').click();
+  assert.equal(state.pantryPage, 26);
+  el('pageSizeBtn').click();
+  el('pageSizeBtn').parentElement.querySelector('[data-page-choice="50"]').click();
+  assert.equal(state.pantryPageSize, 50);
+  assert.equal(state.pantryPage, 1);
+  assert.equal(el('pageSizeText').textContent, '50');
   state.pantryPageSize = previousPageSize;
   state.pantryPage = 1;
 

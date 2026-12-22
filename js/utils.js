@@ -374,10 +374,21 @@
     pager.classList.toggle('hidden-view', entries.length === 0);
     var count = pager.querySelector('.list-pagination-count');
     count.textContent = page + ' / ' + totalPages;
-    count.classList.toggle('hidden-view', totalPages === 1);
+    var jump = pager.querySelector('.list-pagination-jump');
+    jump.classList.toggle('hidden-view', totalPages === 1);
+    var jumpSelect = jump.querySelector('select');
+    if (jumpSelect.options.length !== totalPages) {
+      jumpSelect.innerHTML = Array.from({ length: totalPages }, function (_, index) {
+        return '<option value="' + (index + 1) + '">' + (index + 1) + '</option>';
+      }).join('');
+    }
+    jumpSelect.value = String(page);
+    jump.querySelector('button').setAttribute('aria-label', '第 ' + page + ' 页，共 ' + totalPages + ' 页，点按选页');
     pager.querySelector('.list-pagination-buttons').classList.toggle('hidden-view', totalPages === 1);
-    pager.querySelector('select').value = size;
-    var buttons = pager.querySelectorAll('button');
+    pager.querySelector('.list-pagination-size select').value = size;
+    pager.querySelector('.list-pagination-size b').textContent = size;
+    pager.querySelector('.list-pagination-size button').setAttribute('aria-label', '每页 ' + size + ' 条，点按更改');
+    var buttons = pager.querySelectorAll('.list-pagination-buttons button');
     buttons[0].disabled = page === 1;
     buttons[1].disabled = page === totalPages;
     return entries.slice((page - 1) * size, page * size);

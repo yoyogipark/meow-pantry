@@ -1091,7 +1091,10 @@
     // Detailed Product Card Mode (Enhanced with Group Styling, Per-100g Price, Last-Fed Tag & History Button)
     listEl.classList.toggle('is-tight', supplyMode);
     function renderDetailedItem(entry) {
-      if (entry.archive) return renderRedeemed(entry.archive, false, '');
+      if (entry.archive) {
+        var soldOut = !(sameProductStock(entry.archive.groupKey).quantity > 0);
+        return renderRedeemed(entry.archive, false, '').replace('archive-card redeemed-card"', 'archive-card redeemed-card' + (soldOut ? ' is-sold-out' : '') + '"');
+      }
       var it = entry.item;
       var productQuantity = productTotals.get(Domain.getProductGroupKey(it)) || 0;
       if (it.category === 'supplies') {

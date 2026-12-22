@@ -597,7 +597,7 @@
             '[data-action="preview-img"], [data-action="item-history"], [data-action="archive-history"], ' +
             '[data-action="card-menu"], [data-compact-detail], [data-redeemed-detail], [data-compact-tip], [data-shelf-progress], [data-open-progress], ' +
             '#closeLightboxBtn, #lightboxDots [data-photo-index], #closePantryDetailBtn, #closeHistoryModalBtn, #dailyHistoryBack, ' +
-            '#categoryBar [data-cat], #prevPageBtn, #nextPageBtn, #statsSubTabSwitch [data-stats-subtab], ' +
+            '#categoryBar [data-cat], #prevPageBtn, #nextPageBtn, #pageSizeBtn, #pageJumpBtn, #pantryPaginationBar [data-page-choice], #statsSubTabSwitch [data-stats-subtab], ' +
             '#palGroupSwitch [data-pal-group], #palTierTabBar [data-tier-tab], ' +
             '#brandScopeBar [data-brand-scope], #brandCurrencyBar [data-brand-currency], #brandSortBtn, #brandShowAllBtn, ' +
             '#dailyWeekDays [data-daily-date], #dailyHistoryFilters [data-daily-history-filter], ' +
@@ -846,19 +846,77 @@
     });
 
     function bindListPageButtons(pagerId, listId, pageKey, render) {
-      var buttons = document.getElementById(pagerId).querySelectorAll('button');
-      buttons.forEach(function (button, index) {
-        button.addEventListener('click', function () {
-          st[pageKey] += index === 0 ? -1 : 1;
-          render();
-          var reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-          document.getElementById(listId).scrollIntoView?.({
-            block: 'start',
-            behavior: reduceMotion ? 'instant' : 'smooth'
-          });
+      var pager = document.getElementById(pagerId);
+      function goToPage(page) {
+        st[pageKey] = page;
+        render();
+        var reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        document.getElementById(listId).scrollIntoView?.({
+          block: 'start',
+          behavior: reduceMotion ? 'instant' : 'smooth'
         });
+      }
+      pager.querySelectorAll('.list-pagination-buttons button').forEach(function (button, index) {
+        button.addEventListener('click', function () { goToPage(st[pageKey] + (index === 0 ? -1 : 1)); });
+      });
+      pager.querySelector('.list-pagination-jump select').addEventListener('change', function () { goToPage(Number(this.value) || 1); });
+      pager.querySelectorAll('.list-pagination-size, .list-pagination-jump').forEach(bindPagePopover);
+    }
+    // 分页的数字格小浮窗：选项来自同一格里隐藏的 select，选中后触发它的 change
+    var openPagePopover = null;
+    function closePagePopover() {
+      if (!openPagePopover) return;
+      openPagePopover.querySelector('.page-popover').classList.add('hidden-view');
+      openPagePopover.querySelector('.list-pagination-trigger').setAttribute('aria-expanded', 'false');
+      openPagePopover = null;
+    }
+    function bindPagePopover(host) {
+      var trigger = host.querySelector('.list-pagination-trigger');
+      var select = host.querySelector('select');
+      var popover = host.querySelector('.page-popover');
+      trigger.addEventListener('click', function () {
+        var wasOpen = openPagePopover === host;
+        closePagePopover();
+        if (wasOpen) return;
+        var values = Array.from(select.options, function (option) { return option.value; });
+        // 25 页（5 排）以内全部显示；更多时数字格内部滚动，底部固定头尾两个按钮
+        var isLong = values.length > 25;
+        popover.innerHTML = '<div class="page-popover-grid">' + values.map(function (value) {
+          return '<button type="button" data-page-choice="' + value + '"' + (value === select.value ? ' aria-current="true"' : '') + '>' + value + '</button>';
+        }).join('') + '</div>' + (isLong ? '<div class="page-popover-ends"><button type="button" data-page-choice="' + values[0] + '">第一页</button>' +
+          '<button type="button" data-page-choice="' + values[values.length - 1] + '">最后一页</button></div>' : '');
+        popover.classList.toggle('is-long', isLong);
+        popover.classList.toggle('is-few', values.length < 5);
+        popover.classList.remove('hidden-view', 'is-below');
+        // 上方放不下（分页条靠近屏幕顶部）时改为向下弹出
+        popover.classList.toggle('is-below', popover.getBoundingClientRect().top < 0);
+        trigger.setAttribute('aria-expanded', 'true');
+        openPagePopover = host;
+        var grid = popover.querySelector('.page-popover-grid');
+        var current = grid.querySelector('[aria-current]');
+        if (isLong && current) grid.scrollTop = current.offsetTop - grid.offsetTop - (grid.clientHeight - current.offsetHeight) / 2;
+      });
+      popover.addEventListener('click', function (ev) {
+        var choice = ev.target.closest('[data-page-choice]');
+        if (!choice) return;
+        var previous = select.value;
+        closePagePopover();
+        trigger.focus({ preventScroll: true });
+        if (choice.dataset.pageChoice === previous) return;
+        select.value = choice.dataset.pageChoice;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        if (!Storage.canMutate() && select.id === 'pageSizeSelect') select.value = previous;
       });
     }
+    document.addEventListener('click', function (ev) {
+      if (openPagePopover && !openPagePopover.contains(ev.target)) closePagePopover();
+    }, true);
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape' || !openPagePopover) return;
+      var trigger = openPagePopover.querySelector('.list-pagination-trigger');
+      closePagePopover();
+      trigger.focus({ preventScroll: true });
+    });
     bindListPageButtons('pantryPaginationBar', 'pantryList', 'pantryPage', UI.renderPantryList);
     document.getElementById('pageSizeSelect').addEventListener('change', function () {
       st.pantryPageSize = Number(this.value) || 5;

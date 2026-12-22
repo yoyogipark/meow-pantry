@@ -810,3 +810,27 @@ html body .subpage-header .subpage-tag .page-hero-copy .page-title { font-size: 
   background: var(--color-primary-soft); color: var(--color-primary-text); box-shadow: none;
 }
 :is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-action.page-hero-action--soft:active { background: var(--ghost-pressed); }
+
+/* ---------- 分页的数字格小浮窗（DESIGN-SYSTEM.md §5「列表分页」）：选页码 / 每页数量，外框同卡片 ⋮ 菜单 ---------- */
+.page-popover {
+  position: absolute; bottom: 100%; left: 50%; z-index: 20; box-sizing: border-box; width: 242px; padding: var(--space-12);
+  border: 1px solid var(--popover-border); border-radius: var(--popover-radius);
+  background: var(--popover-bg); box-shadow: var(--popover-shadow); transform: translateX(-50%);
+}
+.page-popover.is-below { bottom: auto; top: 100%; }
+.page-popover--size { left: 0; transform: none; }
+.page-popover-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-6); }
+/* 不到 5 个数字：浮窗按个数收窄 */
+.page-popover.is-few { width: max-content; }
+.page-popover.is-few .page-popover-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 38px; }
+/* 超过 25 页：露出半排，提示可以往下滑 */
+.page-popover.is-long .page-popover-grid { max-height: 236px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.page-popover button {
+  display: grid; place-items: center; min-width: 0; height: 38px; padding: 0; border: 0; border-radius: var(--radius-pill);
+  background: var(--secondary-bg); color: var(--secondary-text); font: inherit; font-size: var(--fs-emph); font-weight: var(--fw-heavy);
+  font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.page-popover button:active { background: var(--secondary-pressed); }
+.page-popover button[aria-current] { background: var(--color-primary); color: var(--text-on-accent); }
+.page-popover-ends { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); margin-top: var(--space-8); padding-top: var(--space-8); border-top: 1px solid var(--popover-border); }
+.page-popover-ends button { font-size: var(--fs-body); }

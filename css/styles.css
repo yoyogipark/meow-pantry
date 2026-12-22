@@ -800,7 +800,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 }
 .compact-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* 归档商品且同款暂无在库：照片变淡 */
-.is-sold-out .compact-thumb img { opacity: .55; filter: grayscale(.5); }
+.is-sold-out :is(.compact-thumb, .redeemed-thumb) img { opacity: .55; filter: grayscale(.5); }
 .compact-summary { display: grid; flex: 1; min-width: 0; gap: 0; }
 .compact-summary-top, .compact-summary-title { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
 .compact-summary-top { min-height: 20px; margin-bottom: var(--space-2); }
@@ -1217,28 +1217,27 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   gap: var(--space-4); padding: 0 var(--space-4); margin-top: var(--space-8); border-radius: var(--radius-input);
   background: var(--card-bg); white-space: nowrap;
 }
-.list-pagination-size {
-  position: relative; display: flex; align-items: center; justify-self: start;
-  width: 86px; height: 44px; margin-inline-start: var(--space-4); color: var(--text-muted); font-size: var(--fs-support);
+.list-pagination-size, .list-pagination-jump { position: relative; }
+.list-pagination-size { justify-self: start; margin-inline-start: var(--space-4); }
+/* 胶囊按钮：可见高 32，点击高 44 */
+.list-pagination-trigger {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: var(--space-6);
+  height: 44px; padding: 0 28px 0 var(--space-12); border: 0; background: transparent;
+  color: var(--text-muted); font: inherit; font-size: var(--fs-support); white-space: nowrap; cursor: pointer;
 }
-.list-pagination-size::before {
+.list-pagination-trigger::before {
   content: ""; position: absolute; inset: 6px 0;
   border: var(--border-default-width) solid var(--border-warm);
   border-radius: var(--radius-pill); background: var(--control-bg); pointer-events: none;
 }
-.list-pagination-size::after {
+.list-pagination-trigger::after {
   content: ""; position: absolute; right: 12px; top: 18px; width: 5px; height: 5px;
-  border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  border: solid var(--text-muted); border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg); pointer-events: none;
 }
-.list-pagination-size > span { position: absolute; left: 10px; pointer-events: none; }
-.list-pagination-size select {
-  position: relative; -webkit-appearance: none; appearance: none;
-  width: 100%; height: 100%; padding: 0 22px 0 38px; border: 0;
-  border-radius: var(--radius-pill); background: transparent; color: var(--text-main);
-  font: inherit; font-weight: var(--fw-semibold); cursor: pointer;
-}
-.list-pagination-size:focus-within::before { border-color: var(--focus-ring); }
+.list-pagination-trigger > * { position: relative; }
+.list-pagination-trigger b { min-width: 2ch; color: var(--text-main); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; text-align: start; }
+.list-pagination-trigger[aria-expanded="true"]::before { border-color: var(--color-primary); }
 .list-pagination-count {
   color: var(--text-main); font-size: var(--fs-body); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums;
 }
