@@ -56,12 +56,9 @@ html { scrollbar-gutter: stable; }
   justify-content: center;
   gap: 5px;
   min-height: var(--action-height);
-  border-radius: var(--radius-card);
-  font-weight: var(--fw-semibold);
   font-size: var(--fs-emph);
   cursor: pointer;
   border: none;
-  transition: opacity 0.15s ease, transform 0.1s ease, background-color 0.15s ease;
   user-select: none;
 }
 
@@ -118,7 +115,6 @@ html { scrollbar-gutter: stable; }
 .ios-btn-primary {
   background: var(--accent-fill);
   color: var(--text-on-accent);
-  box-shadow: 0 4px 12px var(--color-primary-shadow);
 }
 
 :is(.ios-btn-primary:not(#confirmOkBtn), #openQuickFeedBtn, .filter-chips > .active, #pantryDisplayToggle button.active, .daily-week-days button[aria-current="date"], .feed-care-segments button[aria-pressed="true"]):active {
@@ -132,8 +128,6 @@ html { scrollbar-gutter: stable; }
 }
 
 .ios-btn-secondary {
-  background: var(--secondary-bg);
-  color: var(--secondary-text);
   border: none;
 }
 
@@ -287,8 +281,6 @@ input[type="date"].ios-input::-webkit-date-and-time-value {
 .nav-tab .nav-icon {
   display: block;
   flex: none;
-  width: 24px;
-  height: 24px;
 }
 .daily-nav-icon {
   flex: none;
@@ -366,18 +358,8 @@ input[type="date"].ios-input::-webkit-date-and-time-value {
   border-bottom: var(--border-default-width) solid var(--border-warm);
 }
 .header-settings-btn {
-  position: relative;
-  display: grid;
-  flex: none;
   place-items: center;
-  width: 40px;
-  height: 40px;
   padding: 0;
-  border: 0;
-  border-radius: var(--radius-14);
-  background: var(--secondary-bg);
-  color: var(--text-muted);
-  cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
 .header-settings-btn > .settings-icon { width: 20px; height: 20px; color: currentColor; }
@@ -463,7 +445,6 @@ input[type="date"].ios-input::-webkit-date-and-time-value {
   padding: 7px 13px;
   border-radius: var(--radius-pill);
   font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
   border: 1px solid var(--border-warm);
   background: var(--card-bg);
   color: var(--text-muted);
@@ -611,14 +592,11 @@ input[type="checkbox"] { accent-color: var(--accent); }
   transform: translateX(-50%);
   z-index: 80;
   max-width: 90vw;
-  background: var(--toast-surface);
-  color: var(--toast-ink);
   padding: var(--space-10) 18px;
   border-radius: var(--radius-pill);
   font-size: var(--fs-body);
   font-weight: var(--fw-semibold);
   text-align: center;
-  box-shadow: var(--shadow-popup);
   pointer-events: none;
   transition: opacity 0.2s ease;
 }
@@ -654,10 +632,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 }
 .toast-box__copy { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .toast-box--action button {
-  flex: none; min-width: 52px; min-height: 44px; margin: 0; padding: 0 var(--space-8);
+  flex: none; min-width: 52px; margin: 0;
   border: 0;
-  background: transparent;
-  color: var(--accent-strong);
   font: inherit;
   text-decoration: none;
   cursor: pointer;
@@ -911,12 +887,6 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   margin-bottom: var(--space-4);
 }
 
-.detail-card-reminder {
-  max-width: 100%;
-  margin-inline-start: auto;
-  overflow-wrap: anywhere;
-}
-
 .detail-card-status {
   padding: var(--space-2) var(--space-8);
   border-radius: var(--radius-pill);
@@ -936,27 +906,26 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 }
 
 /* A single visual state supplies text, badge background and progress fill. */
-:is(.detail-card-status--fresh, .detail-card-open-badge--fresh, .detail-card-track--fresh,
-    .detail-card-open-progress--fresh, .forecast-meter--enough, .forecast-result--enough) {
+:is(.detail-card-status--fresh, .detail-card-track--fresh,
+    .detail-card-open-progress--fresh, .forecast-result--enough) {
   --state-text: var(--status-normal-text);
   --state-bg: var(--status-normal-bg);
   --state-progress: var(--status-normal-progress);
 }
-:is(.detail-card-status--warning, .detail-card-open-badge--warning, .detail-card-track--warning,
-    .detail-card-open-progress--warning, .forecast-meter--low, .forecast-result--low) {
+:is(.detail-card-status--warning, .detail-card-track--warning,
+    .detail-card-open-progress--warning, .forecast-result--low) {
   --state-text: var(--status-warning-text);
   --state-bg: var(--status-warning-bg);
   --state-progress: var(--status-warning-progress);
 }
-:is(.detail-card-status--urgent, .detail-card-status--expired, .detail-card-open-badge--urgent,
-    .detail-card-open-badge--expired, .detail-card-track--urgent, .detail-card-track--expired,
-    .detail-card-open-progress--urgent, .detail-card-open-progress--expired, .forecast-meter--urgent,
+:is(.detail-card-status--urgent, .detail-card-status--expired, .detail-card-track--urgent, .detail-card-track--expired,
+    .detail-card-open-progress--urgent, .detail-card-open-progress--expired,
     .forecast-result--urgent) {
   --state-text: var(--status-danger-text);
   --state-bg: var(--status-danger-bg);
   --state-progress: var(--status-danger-progress);
 }
-:is(.detail-card-status, .detail-card-open-badge, .forecast-days) {
+:is(.detail-card-status, .forecast-days) {
   display: inline-block;
   padding: 1px var(--space-6);
   border-radius: var(--radius-pill);
@@ -1030,7 +999,6 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 .detail-card-open-stock {
   margin-top: var(--space-8);
   border: 1px solid var(--border-warm);
-  color: var(--text-muted);
   font-size: var(--fs-support);
 }
 
@@ -1079,7 +1047,6 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 }
 
 .detail-card-open-progress .progress-track { margin-top: var(--space-4); }
-.detail-card-open-progress-label strong { color: var(--state-text); }
 
 #viewPantry #categoryBar {
   max-height: 80px;
@@ -1217,14 +1184,12 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 .list-pagination-buttons button {
   position: relative; isolation: isolate; display: grid; place-items: center;
   width: 44px; height: 44px; padding: 0; border: 0; background: transparent;
-  border-radius: var(--radius-8); color: var(--accent-strong); cursor: pointer;
+  border-radius: var(--radius-8); cursor: pointer;
 }
 .list-pagination-buttons button::before {
-  content: ""; position: absolute; inset: 5px; z-index: -1;
-  border-radius: var(--radius-8); background: var(--accent-soft);
+  content: ""; position: absolute; z-index: -1;
 }
-.list-pagination-buttons button:disabled { color: var(--text-muted); cursor: default; }
-.list-pagination-buttons button:disabled::before { background: var(--status-neutral-bg); }
+.list-pagination-buttons button:disabled { cursor: default; }
 .list-pagination-buttons .ui-icon { margin: 0; }
 
 .detail-card-category {
@@ -1237,7 +1202,6 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   overflow-wrap: anywhere;
 }
 .detail-card-open-stock--fresh {
-  background: var(--ok-soft);
   border-color: var(--positive-border);
 }
 .detail-card-open-stock--warning {
@@ -1245,7 +1209,6 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 }
 .detail-card-open-stock--urgent,
 .detail-card-open-stock--expired {
-  background: var(--danger-soft);
   border-color: var(--danger-soft);
 }
 
@@ -1440,7 +1403,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 }
 .feeding-warning-row { padding: var(--space-10); color: var(--text-main); }
 .feeding-warning-row + .feeding-warning-row { border-top: .5px solid var(--control-border); }
-.feeding-warning-heading { display: flex; align-items: flex-start; gap: var(--space-8); }
+.feeding-warning-heading { display: flex; gap: var(--space-8); }
 .feeding-warning-heading strong { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-body); }
 .feeding-warning-row p { margin: 5px 0; color: var(--text-muted); font-size: var(--fs-support); line-height: 1.5; }
 .feeding-warning-row .btn-feed { margin-top: 3px; }
@@ -1582,7 +1545,6 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   background: transparent; color: var(--text-main); font-size: var(--fs-body); white-space: nowrap;
 }
 .pal-tier-grid .pal-tier-button.active {
-  background: transparent;
   border-color: transparent;
   color: var(--accent-strong);
 }
@@ -1773,10 +1735,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 
 /* Stock entry sheet */
 #itemModalBackdrop .stock-form-sheet {
-  display: flex;
   flex-direction: column;
-  max-height: 92vh;
-  max-height: min(92dvh, var(--stock-form-viewport-height, 92dvh));
   padding: 0;
   overflow: hidden;
 }
@@ -2468,11 +2427,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 }
 .stock-form-clone-icon, .stock-form-clone-title { color: var(--accent-strong); }
 .stock-form-clone-title { display: block; font-size: var(--fs-body); font-weight: var(--fw-medium); }
-
-.forecast-tile--with-package-status {
-  display: flex;
-  flex-direction: column;
-}
 .forecast-package-status {
   position: relative;
   z-index: 1;
@@ -2556,12 +2510,9 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   justify-content: center;
   gap: var(--daily-week-gap);
   min-width: 0;
-  min-height: var(--action-height);
   border: 0;
   border-radius: var(--radius-input);
   background: none;
-  color: var(--text-main);
-  font-size: var(--fs-body);
   cursor: pointer;
 }
 .daily-week-title span {
@@ -2592,23 +2543,17 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   align-content: center;
   gap: var(--daily-date-gap);
   min-width: 0;
-  padding: var(--card-gap) 0;
   border: var(--border-default-width) solid var(--border-warm);
-  border-radius: var(--radius-card);
   background: var(--card-bg);
   color: var(--text-muted);
-  font-size: var(--fs-caption);
   white-space: nowrap;
   cursor: pointer;
 }
 .daily-week-days button strong {
   color: var(--text-main);
-  font-size: var(--font-section-title);
   font-weight: var(--fw-medium);
 }
 .daily-week-days button i {
-  width: var(--daily-date-marker);
-  height: var(--daily-date-marker);
   border-radius: var(--radius-pill);
 }
 .daily-week-days .has-record { background: var(--accent); }
@@ -2620,11 +2565,10 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 .daily-week-days [aria-current="date"] strong { color: inherit; }
 .daily-week-days [aria-current="date"] .has-record { background: var(--card-bg); }
 #dailyQuickFeedBox .filter-chips, #dailyHistoryFilters { margin: 0; }
-#dailyQuickFeedBox > p { margin-bottom: var(--daily-week-gap); }
 #dailyTotals { padding: var(--space-14); border: 0.5px solid var(--border-warm); border-radius: var(--radius-card); }
-#dailyTotals .daily-card-title { color: var(--palette-302b26); font-size: var(--fs-title); font-weight: var(--fw-semibold); line-height: 22px; }
+#dailyTotals .daily-card-title { line-height: 22px; }
 #dailyTotals .daily-heading > .daily-support, #dailyTotals .daily-total-grid .daily-support { font-size: var(--fs-support); }
-#dailyTotals .daily-heading { min-height: 22px; align-items: baseline; }
+#dailyTotals .daily-heading { min-height: 22px; }
 #dailyTotals .daily-total-meta { margin-inline-start: auto; text-align: end; white-space: nowrap; }
 .daily-total-grid {
   display: grid;
@@ -2749,9 +2693,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   background: linear-gradient(to right, transparent, var(--bg-cream));
   pointer-events: none;
 }
-#dailyQuickFeedTrack .pill-chip { min-height: var(--action-height); }
 
-.settings-panel { padding: var(--card-padding); }
 .settings-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); padding-block: var(--card-gap); }
 .settings-section:first-child { padding-top: 0; }
 .settings-section + .settings-section {
@@ -2806,14 +2748,11 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 }
 .settings-backup-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-6);
 }
 .settings-backup-actions { grid-column: 1 / -1; }
 .settings-panel .ios-btn {
   min-width: 0;
   width: 100%;
-  min-height: var(--filter-control-height);
   padding: var(--space-4) var(--space-6);
   font-size: var(--fs-support);
   box-shadow: none;
@@ -2831,9 +2770,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-6);
-  padding: var(--space-4) var(--card-gap);
-  border-radius: var(--radius-card);
-  background: var(--selection-bg);
   font-size: var(--fs-support);
 }
 .settings-panel .settings-danger-action { justify-self: start; color: var(--status-danger-text); font-size: var(--fs-support); }
@@ -2888,8 +2824,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 #viewSettings > .page-header { margin-bottom: var(--settings-module-gap); }
 #viewSettings .settings-panel {
   display: grid;
-  gap: var(--settings-module-gap);
-  padding: 0;
 }
 #viewSettings .settings-section {
   padding: var(--space-14);
@@ -2939,33 +2873,24 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 #viewSettings .settings-snapshot { flex-wrap: wrap; border-color: var(--border-warm); }
 #viewSettings .settings-snapshot > div { align-items: center; min-width: 0; }
 #viewSettings .settings-snapshot strong { font-weight: var(--fw-medium); }
-#viewSettings #undoSnapshotTimeText { color: var(--text-muted); font-size: var(--fs-support); overflow-wrap: anywhere; }
-#viewSettings #undoSnapshotTimeText::before { content: "· "; }
-#viewSettings #undoOverwriteBtn { flex: none; white-space: nowrap; font-weight: var(--fw-medium); }
-#viewSettings .settings-export-grid { gap: var(--card-gap); }
+#viewSettings #undoSnapshotTimeText { overflow-wrap: anywhere; }
+#viewSettings #undoOverwriteBtn { flex: none; }
 #viewSettings .settings-backup-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #viewSettings .settings-backup-actions > .ios-btn {
   display: flex;
   width: 100%;
   min-width: 0;
-  height: 46px;
-  min-height: 46px;
   align-items: center;
   justify-content: center;
   gap: var(--space-6);
   padding: 0 var(--space-4);
-  font-size: var(--fs-support);
-  font-weight: var(--fw-medium);
   text-align: center;
   white-space: nowrap;
 }
 #viewSettings .settings-backup-actions > .ios-btn > span {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
-#viewSettings .settings-backup-help { margin: var(--space-8) 0 0; }
 #viewSettings .settings-export-grid > .daily-support { grid-column: 1 / -1; margin-top: -4px; }
 #viewSettings #clearAllDataBtn { display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-14); background: transparent; }
 #viewSettings .settings-export-grid > .ios-btn {
@@ -2973,17 +2898,10 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   display: flex;
   width: 100%;
   min-width: 0;
-  height: 46px;
-  min-height: 46px;
   align-items: center;
   justify-content: center;
-  gap: var(--space-6);
   padding: 0 var(--space-4);
-  background: var(--secondary-bg);
   border: 0;
-  border-radius: var(--radius-input);
-  font-size: var(--fs-support);
-  font-weight: var(--fw-medium);
   text-align: center;
   white-space: nowrap;
 }
@@ -3035,11 +2953,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   font-size: var(--fs-support);
   line-height: 16px;
 }
-#viewSettings .settings-backup-card .backup-latest-status .settings-icon {
-  width: 14px;
-  height: 14px;
-  color: var(--status-normal-text);
-}
 #viewSettings .settings-backup-card .backup-latest-status > span {
   min-width: 0;
   text-align: right;
@@ -3050,26 +2963,11 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   border-radius: var(--radius-12);
 }
 #viewSettings .settings-backup-card .backup-status-copy {
-  display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-8);
-  font-size: var(--fs-emph);
-}
-#viewSettings .settings-backup-card .backup-status-copy > svg { display: none; }
-#viewSettings .settings-backup-card #backupStatusTitle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--fs-support);
-  font-weight: var(--fw-bold);
 }
 #viewSettings .settings-backup-card #backupStatusTime {
-  color: var(--text-muted);
-  font-size: var(--fs-caption);
   min-width: 0;
   max-width: 100%;
-  white-space: normal;
 }
 #viewSettings .settings-backup-card .backup-status-issue {
   margin: var(--space-8) 0 0;
@@ -3172,7 +3070,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   font-weight: var(--fw-medium);
 }
 #viewSettings .settings-preferences-card {
-  --pref-divider: var(--theme-pref-divider-1);
   --pref-title: var(--theme-pref-title-1);
   --pref-label: var(--theme-pref-label-1);
   --pref-underline: var(--theme-pref-underline-1);
@@ -3189,20 +3086,14 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 }
 #viewSettings .settings-preferences-card > .settings-preference:first-child { padding-top: 0; }
 #viewSettings .settings-preferences-card > .settings-preference:last-child { padding-bottom: 0; }
-#viewSettings .settings-preferences-card > .settings-preference + .settings-preference {
-  border-top: 1px solid var(--pref-divider);
-}
 #viewSettings .settings-preferences-card h3.settings-card-title { color: var(--pref-title); }
 #viewSettings #dailyFeedSettings .daily-feed-heading { margin-bottom: 11px; }
-#viewSettings #dailyFeedSettings .daily-feed-grid { gap: var(--space-14); }
 #viewSettings #dailyFeedSettings .daily-feed-field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-6);
   min-height: 44px;
   padding: 0;
   background: transparent;
-  text-align: center;
 }
 #viewSettings #dailyFeedSettings :is(label, .daily-feed-input > span) {
   margin: 0;
@@ -3221,9 +3112,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 #viewSettings #dailyFeedSettings .daily-feed-input > span { position: static; transform: none; }
 #viewSettings #dailyFeedSettings .daily-feed-value {
   display: inline-grid;
-  width: 4ch;
   max-width: calc(100% - 16px);
-  color: var(--pref-title);
   font-size: var(--fs-heading);
   font-weight: var(--fw-medium);
 }
@@ -3231,17 +3120,12 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   grid-area: 1 / 1;
   width: 100%;
   height: auto;
-  min-height: var(--filter-control-height);
-  padding: 0 0 var(--space-6);
   background: transparent;
   border: 0;
   border-radius: 0;
   box-shadow: none;
   outline: none;
   text-align: center;
-  font-size: var(--fs-heading);
-  font-weight: var(--fw-medium);
-  color: var(--pref-title);
 }
 #viewSettings #dailyFeedSettings .daily-feed-display {
   display: none;
@@ -3257,14 +3141,9 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   #viewSettings #dailyFeedSettings input:not(:focus) { opacity: 0; }
   #viewSettings #dailyFeedSettings input:not(:focus) + .daily-feed-display { display: block; }
 }
-#viewSettings .settings-preferences-card .settings-preference-row {
-  grid-template-columns: 66px minmax(0, 1fr);
-  column-gap: var(--space-12);
-}
 
 @media (prefers-color-scheme: dark) {
   #viewSettings .settings-preferences-card {
-    --pref-divider: var(--theme-pref-divider-2);
     --pref-title: var(--theme-pref-title-2);
     --pref-label: var(--theme-pref-label-2);
     --pref-underline: var(--theme-pref-underline-2);
@@ -3370,14 +3249,8 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 
 #unbackedBanner {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: var(--space-6);
-  margin-bottom: var(--space-8);
-  padding: var(--space-2) var(--space-8);
-  background: var(--status-warning-bg);
   border-color: var(--alert-border);
-  color: var(--status-warning-text);
   font-size: var(--fs-support);
 }
 #quickBackupNowBtn {
@@ -3568,7 +3441,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   vertical-align: middle;
   flex: none;
 }
-.ui-icon--trailing { margin-inline: var(--space-6) 0; }
 
 @media (prefers-reduced-motion: no-preference) {
   html, body, .bottom-nav, .ios-card, .ios-input, .ios-btn, .modal-sheet {
@@ -4214,7 +4086,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   font-size: var(--fs-support);
   pointer-events: none;
 }
-#categoryStatsGrid :is(.forecast-rate, .forecast-history, .forecast-package-status, .batch-count, .forecast-units, .forecast-result) {
+#categoryStatsGrid :is(.forecast-rate, .forecast-package-status, .forecast-result) {
   font-size: var(--fs-body);
   color: var(--text-support);
   color: color-mix(in srgb, var(--text-main) 27%, var(--text-muted));
@@ -4444,10 +4316,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .daily-calendar-card .daily-week-days [aria-current="date"],
 .daily-calendar-card .daily-week-days [aria-current="date"] strong { color: var(--palette-ffffff); background: transparent; }
 .daily-calendar-card .daily-week-days [aria-current="date"] .has-record { background: var(--palette-ffffff); }
-#dailyMedReminders .med-reminder-group { border: .5px solid var(--alert-border); background: var(--status-warning-bg); }
-#dailyMedReminders .med-reminder-card {
-  background: var(--care-reminder-card-bg); border: .5px solid var(--border-warm); border-radius: var(--radius-16);
-}
 .daily-care-reminder-summary {
   display: flex;
   align-items: center;
@@ -4470,9 +4338,8 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   transform: rotate(45deg); transform-origin: center;
 }
 .med-reminder-group[open] .daily-care-reminder-arrow > span { transform: rotate(225deg); }
-#dailyMedReminders .med-reminder-group[open] .daily-care-reminder-summary .med-reminder-copy > p { display: none; }
 #dailyMedReminders .med-reminder-list {
-  display: grid; gap: var(--space-4); margin: 0 var(--space-4) var(--space-4); padding: 0; overflow: visible;
+  overflow: visible;
   border: 0; border-radius: 0; background: transparent;
 }
 #dailyMedReminders .med-reminder-card {
@@ -4490,8 +4357,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   flex: none; padding: var(--space-2) var(--space-6); border-radius: var(--radius-pill);
   background: color-mix(in srgb, currentColor 9%, transparent); font-weight: var(--fw-medium);
 }
-#dailyMedReminders [data-reminder-state="overdue"] .med-reminder-status { color: var(--status-danger-text); }
-#dailyMedReminders [data-reminder-state="today"] .med-reminder-status { color: var(--status-warning-text); }
 #dailyMedReminders [data-reminder-state="future"] .med-reminder-status { color: var(--status-warning-text); }
 #dailyMedReminders .med-reminder-action { align-self: center; min-width: 44px; min-height: 44px; color: var(--status-warning-text); }
 #dailyMedReminders [data-reminder-state="overdue"] .med-reminder-action { color: var(--status-danger-text); }
@@ -4503,9 +4368,8 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   .page-hero-header--action { grid-template-columns: minmax(0, 1fr) 56px auto; }
   .page-hero-header--action .page-hero-cat { width: 56px; }
 }
-#dailyQuickFeedBox > p { margin-bottom: var(--space-6); font-size: var(--fs-support); line-height: 14px; }
+#dailyQuickFeedBox > p { margin-bottom: var(--space-6); }
 #dailyQuickFeedTrack { padding-block: 0; }
-#dailyQuickFeedTrack .pill-chip { min-height: 32px; font-size: var(--fs-body); border-radius: var(--radius-pill); }
 #dailyHome .daily-detail-heading { margin: 0 0 var(--space-4); }
 #dailyDetailTitle { font-size: var(--fs-title); font-weight: var(--fw-semibold); }
 #dailyTotalCountBadge { font-size: var(--fs-support); }
@@ -4614,7 +4478,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 }
 
 @media (prefers-color-scheme: dark) {
-  body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background: var(--bg-cream); }
   #viewDaily .page-hero-copy .page-title { color: var(--text-main); }
   #viewDaily .page-hero-copy .daily-support { color: var(--text-muted); }
   .daily-calendar-card.page-hero-card { background: var(--card-bg); border-color: var(--border-warm); }
@@ -4740,7 +4603,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .feeding-section-heading h2, .feeding-section-title { margin: 0; color: var(--text-main); font-size: var(--fs-title); font-weight: var(--fw-bold); }
 .feeding-section-heading span { color: var(--text-weak); font-size: var(--fs-support); white-space: nowrap; }
 #statsSubViewStock .feeding-priority { padding: var(--space-14) var(--space-14) var(--space-6); }
-#statsSubViewStock .priority-row { grid-template-columns: 20px minmax(0, 1fr) auto; gap: var(--space-8); padding: var(--space-8) 0; }
+#statsSubViewStock .priority-row { gap: var(--space-8); padding: var(--space-8) 0; }
 #statsSubViewStock .priority-row .priority-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #statsSubViewStock .priority-reason { font-size: var(--fs-support); }
 .priority-row--risk .priority-index { background: var(--danger-soft); color: var(--status-danger-text); font-weight: var(--fw-bold); }
@@ -4784,7 +4647,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 /* ===== 喂养分析 · 适口性档案 ===== */
 #viewStats :is(#statsSubViewStock, #statsSubViewPal, #statsSubViewBrand) > .ios-card {
   margin: 0; padding-block-start: var(--space-14); padding-inline: var(--space-14);
-  border: .5px solid var(--feeding-border); border-radius: var(--radius-card); background: var(--feeding-card);
+  background: var(--feeding-card);
 }
 #viewStats :is(#statsSubViewStock, #statsSubViewPal, #statsSubViewBrand) > .ios-card:first-child,
 #viewStats #statsSubViewStock > .feeding-attention.hidden-view + .feeding-priority { padding-bottom: var(--space-14); }
@@ -4793,16 +4656,15 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   font-size: var(--fs-title); font-weight: var(--fw-semibold); line-height: 22px;
 }
 #viewStats .analysis-card-heading {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: var(--space-8); min-height: 22px; margin-bottom: var(--space-8);
+  display: flex; align-items: center;
 }
 #viewStats .analysis-card-meta {
-  flex: none; color: var(--palette-897969); font-size: var(--fs-support); font-weight: var(--fw-medium); white-space: nowrap;
+  flex: none; font-weight: var(--fw-medium); white-space: nowrap;
 }
 #viewStats .analysis-card-badge {
   display: inline-flex; flex: none; align-items: center; justify-content: center;
-  height: 22px; padding: 0 9px; border-radius: var(--radius-pill);
-  background: var(--palette-f4f1eb); color: var(--palette-897969); font-size: var(--fs-support); font-weight: var(--fw-medium); white-space: nowrap;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
 }
 #viewStats .reserve-heading { margin-bottom: var(--space-2); }
 #statsSubViewStock .feeding-timeline:not([open]) > summary { margin-bottom: 0; }
@@ -4813,7 +4675,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   #viewStats .analysis-card-meta { color: var(--text-muted); }
   #viewStats .analysis-card-badge { background: var(--secondary-bg); color: var(--text-main); }
 }
-#viewStats .analysis-card-badge--danger { background: var(--status-danger-bg); color: var(--status-danger-text); }
 .pal-tier-label { display: inline-flex; align-items: center; color: var(--pal-label-color); }
 .pal-tier-grid [data-tier-tab="love"] { --pal-label-color: #8E4B28; }
 .pal-tier-grid [data-tier-tab="ok"] { --pal-label-color: #806117; }
@@ -5018,7 +4879,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewStats .feeding-expired-copy small { color: var(--tone-expired-text); opacity: .8; font-size: var(--fs-support); }
 #viewStats .feeding-expired-action { background: var(--page-card-bg); color: var(--text-chip); height: 30px; display: inline-flex; align-items: center; padding: 0 var(--space-12); font-size: var(--fs-support); font-weight: var(--fw-heavy); }
 #viewStats .feeding-expired-action::after { content: none; }
-#viewStats .feeding-expired .feeding-task-list { margin: 0 var(--space-8); padding: 0 var(--space-4); border-radius: var(--radius-12); background: var(--page-card-bg); }
+#viewStats .feeding-expired .feeding-task-list { border-radius: var(--radius-12); background: var(--page-card-bg); }
 
 /* 粮仓储备：币值块与类别格子 */
 #viewStats .forecast-tile--can { --cat-ink: var(--cat-can-ink); }

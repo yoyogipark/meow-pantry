@@ -9,9 +9,14 @@ const allowedWeights = new Set(['400', '500', '600', '700', '800', 'inherit', 'n
 const legacyFontVars = /^var\(--(font-(page-title|section-title|number|date-number)|stock-(field|unit)-font-size|brand-title-size|hang-tag-(title|sub)-size)\)$/;
 const legacyWeightVars = /^var\(--(weight-heading|brand-title-weight)\)$/;
 const problems = [];
-const baselinePath = path.join(__dirname, 'color-baseline.json');
-const colorFunctions = {};
-const colorFunctionLines = [];
+const baselinePath = path.join(__dirname, 'style-baseline.json');
+// 只许减少的旧写法，按文件计数
+const legacy = {
+  colorFunctions: {label: 'rgba()/rgb()/hsl() 死色值（阴影、遮罩也要用 tokens.css 的变量）', counts: {}},
+  palette: {label: 'var(--palette-*)（不随深色模式变化，改用语义变量，DESIGN-SYSTEM.md §2）', counts: {}},
+  midFontSizes: {label: '中间字号（--fs-label、--fs-stat 等只在现有地方保留，TYPOGRAPHY.md §1）', counts: {}}
+};
+const count = (kind, file, amount) => { if (amount) legacy[kind].counts[file] = (legacy[kind].counts[file] || 0) + amount; };
 
 for (const file of files) {
   const lines = fs.readFileSync(path.join(root, file), 'utf8').split('\n');
@@ -30,11 +35,12 @@ for (const file of files) {
       problems.push(file + ':' + (index + 1) + '  ' + match[1] + ': ' + match[2].trim() + '（颜色只能用 tokens.css 的变量）');
     }
     // 颜色函数：rgba()/rgb()/hsl() 同样不许写在组件声明里（阴影、遮罩也一样），要用 tokens.css 的变量；
-    // 历史存量按文件记在 scripts/color-baseline.json，只许减少不许增加
+    // 历史存量按文件记在 scripts/style-baseline.json，只许减少不许增加
     if (!/^\s*--[\w-]+\s*:/.test(code) && /\b(?:rgba?|hsla?)\(/i.test(code)) {
-      colorFunctions[file] = (colorFunctions[file] || 0) + 1;
-      colorFunctionLines.push(file + ':' + (index + 1));
+      count('colorFunctions', file, 1);
     }
+    count('palette', file, (code.match(/var\(--palette-/g) || []).length);
+    count('midFontSizes', file, (code.match(/var\(--fs-(?:label|label-sm|title-lg|stat|tag-title|row-title)\)/g) || []).length);
     // 间距：数值在刻度上的 gap / margin / padding 必须写 var(--space-*)（DESIGN-SYSTEM.md §15.2）；负值和刻度外的旧值不在此列
     for (const match of code.matchAll(/(?<![\w-])((?:padding|margin|gap|row-gap|column-gap)(?:-[a-z]+)*)\s*:\s*([^;{}]*)/g)) {
       const raw = match[2].match(/(?<![\w.#-])(?:2|4|6|8|10|12|14|16|20|24)px\b/);
@@ -55,18 +61,55 @@ for (const file of files) {
 }
 
 const baseline = fs.existsSync(baselinePath) ? JSON.parse(fs.readFileSync(baselinePath, 'utf8')) : {};
+const current = Object.fromEntries(Object.entries(legacy).map(([kind, entry]) => [kind, entry.counts]));
 if (process.argv.includes('--update-baseline')) {
-  fs.writeFileSync(baselinePath, JSON.stringify(colorFunctions, null, 2) + '\n');
-  console.log('Color baseline written: ' + JSON.stringify(colorFunctions));
+  const grown = Object.entries(current).flatMap(([kind, counts]) => Object.keys(counts)
+    .filter(file => baseline[kind] && counts[file] > (baseline[kind][file] || 0)).map(file => file + '  ' + legacy[kind].label));
+  if (grown.length) {
+    console.error('基线只许收紧，这些文件反而增加了：\n' + grown.join('\n'));
+    process.exit(1);
+  }
+  fs.writeFileSync(baselinePath, JSON.stringify(current, null, 2) + '\n');
+  console.log('Style baseline written');
   process.exit(0);
 }
-for (const file of files) {
-  const now = colorFunctions[file] || 0;
-  const allowed = baseline[file] || 0;
-  if (now > allowed) {
-    problems.push(file + '  新增了 ' + (now - allowed) + ' 处 rgba()/rgb()/hsl() 死色值（阴影、遮罩也要用 tokens.css 的变量；现 ' + now + '，基线 ' + allowed + '）');
-  } else if (now < allowed) {
-    problems.push(file + '  死色值已减少到 ' + now + '，请运行 npm run check:typography -- --update-baseline 收紧基线（原 ' + allowed + '）');
+for (const [kind, {label, counts}] of Object.entries(legacy)) {
+  for (const file of files) {
+    const now = counts[file] || 0;
+    const allowed = baseline[kind]?.[file] || 0;
+    if (now > allowed) problems.push(file + '  新增了 ' + (now - allowed) + ' 处 ' + label + '；现 ' + now + '，基线 ' + allowed);
+    else if (now < allowed) problems.push(file + '  ' + label + ' 已减少到 ' + now + '，请运行 npm run check:typography -- --update-baseline 收紧基线（原 ' + allowed + '）');
+  }
+}
+
+// 规范的 § 编号被代码注释和各份文档引用：每个引用都要能找到标题或目录里的说明
+{
+  const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+  const pages = fs.readdirSync(path.join(root, 'docs/design')).filter(name => name.endsWith('.md')).map(name => 'docs/design/' + name);
+  const main = read('DESIGN-SYSTEM.md');
+  const known = new Set(['8']);
+  for (const file of ['DESIGN-SYSTEM.md', ...pages]) {
+    for (const match of read(file).matchAll(/^#{2,3} (\d+(?:\.\d+[a-z]?)?)/gm)) known.add(match[1]);
+  }
+  const check = (file, text) => {
+    for (const match of text.matchAll(/§\s?(\d+(?:\.\d+[a-z]?)?)/g)) {
+      if (!known.has(match[1])) problems.push(file + '  §' + match[1] + ' 在 DESIGN-SYSTEM.md 和 docs/design/ 里都找不到');
+    }
+  };
+  const table = main.slice(main.indexOf('## 目录'), main.indexOf('## 1. '));
+  for (const file of pages) if (!table.includes('](' + file + ')')) problems.push('DESIGN-SYSTEM.md  目录里没有 ' + file);
+  check('DESIGN-SYSTEM.md', main.replace(table, ''));
+  for (const file of pages) {
+    const text = read(file);
+    check(file, text);
+    if (/#[0-9A-Fa-f]{6}\b/.test(text)) problems.push(file + '  写了色值，请改成变量名（色值只列在 DESIGN-SYSTEM.md 的表里）');
+  }
+  for (const directory of ['css', 'js', 'scripts']) {
+    for (const name of fs.readdirSync(path.join(root, directory)).filter(entry => /\.(css|c?js|mjs)$/.test(entry))) {
+      for (const line of read(directory + '/' + name).split('\n')) {
+        if (line.includes('DESIGN-SYSTEM.md')) check(directory + '/' + name, line.slice(line.indexOf('DESIGN-SYSTEM.md')));
+      }
+    }
   }
 }
 

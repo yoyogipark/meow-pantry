@@ -833,16 +833,41 @@
     });
     document.getElementById('resetFiltersBtn').addEventListener('click', resetPantryFilters);
 
+    // 视图和每页数量只是显示偏好，但保存要重写全部记录并占住照片仓库：等画面更新完再存，连续切换只存一次。
+    // 等待期间不动 st.settings，否则别的页面这时保存会被误判成本页有未保存的修改。
+    var pendingViewPrefs = null;
+    var viewPrefTimer = 0;
+    function viewPref(key) {
+      return pendingViewPrefs && Object.hasOwn(pendingViewPrefs, key) ? pendingViewPrefs[key] : st.settings[key];
+    }
+    function saveViewPref(key, value) {
+      pendingViewPrefs = Object.assign({}, pendingViewPrefs);
+      pendingViewPrefs[key] = value;
+      clearTimeout(viewPrefTimer);
+      viewPrefTimer = setTimeout(flushViewPrefs, 800);
+    }
+    Storage.takePendingViewPrefs = function () {
+      clearTimeout(viewPrefTimer);
+      var prefs = pendingViewPrefs;
+      pendingViewPrefs = null;
+      return prefs;
+    };
+    function flushViewPrefs() {
+      if (!pendingViewPrefs) return;
+      var changed = Object.keys(pendingViewPrefs).some(function (key) { return st.settings[key] !== pendingViewPrefs[key]; });
+      if (changed && Storage.canMutate()) Storage.saveToStorage(true);
+      else Storage.takePendingViewPrefs();
+    }
+    document.addEventListener('visibilitychange', function () { if (document.hidden) flushViewPrefs(); });
+    window.addEventListener('pagehide', flushViewPrefs);
+
     document.getElementById('pantryDisplayToggle').addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-display-mode]');
       if (!btn) return;
       st.pantryDisplayMode = btn.getAttribute('data-display-mode');
-      st.pantryPageSize = st.pantryDisplayMode === 'compact' ? st.settings.compactPantryPageSize : st.settings.pantryPageSize;
+      st.pantryPageSize = viewPref(st.pantryDisplayMode === 'compact' ? 'compactPantryPageSize' : 'pantryPageSize');
       st.pantryPage = 1;
-      if (Storage.canMutate()) {
-        st.settings.pantryDisplayMode = st.pantryDisplayMode;
-        Storage.saveToStorage(true);
-      }
+      if (Storage.canMutate()) saveViewPref('pantryDisplayMode', st.pantryDisplayMode);
       UI.renderPantryList();
       UI.showToast((st.pantryDisplayMode === 'compact' ? '已切换为「极简清单」视图' : '已切换为「详细卡片」视图') +
         (!Storage.canMutate() ? '（仅本次）' : ''), '', 'bottom');
@@ -931,10 +956,8 @@
     bindListPageButtons('pantryPaginationBar', 'pantryList', 'pantryPage', UI.renderPantryList);
     document.getElementById('pageSizeSelect').addEventListener('change', function () {
       st.pantryPageSize = Number(this.value) || 5;
-      if (st.pantryDisplayMode === 'compact') st.settings.compactPantryPageSize = st.pantryPageSize;
-      else st.settings.pantryPageSize = st.pantryPageSize;
+      saveViewPref(st.pantryDisplayMode === 'compact' ? 'compactPantryPageSize' : 'pantryPageSize', st.pantryPageSize);
       st.pantryPage = 1;
-      Storage.saveToStorage(true);
       UI.renderPantryList();
     });
 

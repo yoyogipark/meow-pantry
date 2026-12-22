@@ -177,15 +177,20 @@ async function run() {
   const fallback = page.MeowPantry.getDefaultCoverSrc(active);
   const originalRead = storage.readPhoto;
   const revoked = [];
+  const reads = [];
   const viewTurn = () => new Promise(resolve => setImmediate(resolve));
   let finishOldImage;
-  storage.readPhoto = id => id === first
-    ? new Promise(resolve => { finishOldImage = resolve; })
-    : Promise.resolve({ url: 'blob:new-photo' });
+  storage.readPhoto = id => {
+    reads.push(id);
+    return id === first
+      ? new Promise(resolve => { finishOldImage = resolve; })
+      : Promise.resolve({ url: 'blob:new-photo' });
+  };
   page.URL.createObjectURL = value => value.url;
   page.URL.revokeObjectURL = url => revoked.push(url);
   const show = id => page.MeowPantry.Utils.setPhotoSource(img, page.MeowPantry.PHOTO_REF_PREFIX + id, active);
   show(first);
+  assert.notEqual(img.getAttribute('src'), fallback, 'a photo that is still loading is not shown as the default cover');
   page.document.body.append(img);
   await viewTurn();
   show(second);
@@ -196,8 +201,41 @@ async function run() {
   assert.equal(img.getAttribute('src'), 'blob:new-photo', 'a late read cannot change a view that switched photos');
   img.remove();
   await viewTurn();
+  // Redrawing a list replaces its images: photos already read are reused at once, without another read.
+  const readsBefore = reads.length;
+  const redraw = page.document.createElement('div');
+  redraw.innerHTML = [first, second].map(id =>
+    '<img ' + page.MeowPantry.Utils.photoAttributes(page.MeowPantry.PHOTO_REF_PREFIX + id, active) + '>').join('');
+  const sources = () => Array.from(redraw.children, image => image.getAttribute('src'));
+  assert.deepEqual(sources(), ['blob:old-photo', 'blob:new-photo']);
+  page.document.body.append(redraw);
+  await viewTurn();
+  assert.deepEqual(sources(), ['blob:old-photo', 'blob:new-photo']);
+  assert.equal(reads.length, readsBefore);
+  assert.deepEqual(revoked, []);
+  redraw.remove();
+  await viewTurn();
+  // The cache is bounded: the least recently used photos off the page are released, photos on the page are kept.
+  show(first);
+  page.document.body.append(img);
+  const many = page.document.createElement('div');
+  storage.readPhoto = id => Promise.resolve({ url: 'blob:' + id });
+  many.innerHTML = Array.from({ length: 80 }, (_, index) =>
+    '<img ' + page.MeowPantry.Utils.photoAttributes(page.MeowPantry.PHOTO_REF_PREFIX + 'bulk-' + index + ':1', active) + '>').join('');
+  page.document.body.append(many);
+  await viewTurn();
   assert.deepEqual(revoked, ['blob:new-photo']);
+  assert.equal(img.getAttribute('src'), 'blob:old-photo');
+  many.remove();
+  // Only a photo that really cannot be read falls back to the default cover.
+  storage.readPhoto = () => Promise.reject(new Error('unreadable'));
+  show('missing-photo:1');
+  await viewTurn();
   assert.equal(img.getAttribute('src'), fallback);
+  img.remove();
+  await viewTurn();
+  page.dispatchEvent(new page.Event('pagehide'));
+  assert.equal(new Set(revoked).size, 82, 'leaving the page releases every cached photo');
   storage.readPhoto = originalRead;
   delete page.URL.createObjectURL;
   delete page.URL.revokeObjectURL;

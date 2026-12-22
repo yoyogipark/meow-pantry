@@ -169,7 +169,7 @@
   font-weight: var(--fw-heavy);
   box-shadow: var(--shadow-hairline);
 }
-#quickBackupNowBtn.ios-btn { min-height: 28px; padding: 0 var(--space-12); color: var(--text-on-accent); font-weight: var(--fw-heavy); }
+#quickBackupNowBtn.ios-btn { font-weight: var(--fw-heavy); }
 #quickBackupNowBtn.ios-btn:hover { text-decoration: none; }
 .save-protection--compact .ios-btn-secondary.ios-btn-s { margin-block: var(--space-4); }
 
@@ -535,7 +535,6 @@ html body #feedForm.feed-care-mode #feedPortionChips .scroll-sentinel { display:
 .ec-icon { width: var(--ec-icon); height: var(--ec-icon); overflow: visible; }
 .ec-icon .eb-fill { fill: var(--palette-ffffff); fill-opacity: var(--eb-fill-opacity-selected); }
 .ec-icon .eb-stroke { stroke: var(--palette-ffffff); stroke-width: 2; }
-.effect-chip--plain { border: 1px solid var(--card-border-warm); background: var(--page-card-bg); }
 
 /* ---------- 26 · 返回胶囊（整页表单左上角，唯一关闭入口；DESIGN-SYSTEM.md §21） ---------- */
 .back-pill {
@@ -743,7 +742,7 @@ html body .delete-row.delete-row.delete-row:active { background: var(--ghost-pre
 .restore-progress-track .progress-bar { display: block; width: 0; background: var(--color-primary); transition: width .2s ease; }
 .restore-progress-note { margin: var(--space-12) 0 0; color: var(--text-muted); font-size: var(--fs-support); }
 
-/* ---------- 28 · 页面骨架样式（原 index.html 行内样式；字号按 TYPOGRAPHY.md §9.5 归并） ---------- */
+/* ---------- 28 · 页面骨架样式（原 index.html 行内样式；字号按 DESIGN-SYSTEM.md §9.5 归并） ---------- */
 .release-title { margin: 0 0 var(--space-8); font-size: var(--fs-heading); }
 .release-message { margin: 0 0 var(--space-14); line-height: 1.55; }
 .release-actions { display: flex; gap: var(--space-10); flex-wrap: wrap; }
@@ -931,3 +930,7 @@ html body .delete-row.delete-row.delete-row:active { background: var(--ghost-pre
   background: var(--popover-bg); color: var(--text-title); font-size: var(--fs-body); line-height: 20px;
 }
 .note-view-label { display: inline-block; margin-right: var(--space-8); padding: 0 var(--space-8); border-radius: var(--radius-pill); background: var(--color-primary-soft); color: var(--color-primary-text); font-size: var(--fs-caption); font-weight: var(--fw-bold); line-height: 20px; vertical-align: top; }
+
+/* ---------- 35 · 商品照片加载中（DESIGN-SYSTEM.md §5.4）：照片读出来之前是米色底，不放分类插画 ---------- */
+img[data-photo-id][src^="data:image/gif"] { background: var(--secondary-bg); }
+.lightbox-slide img[data-photo-id][src^="data:image/gif"] { background: none; }

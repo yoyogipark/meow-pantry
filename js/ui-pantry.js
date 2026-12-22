@@ -762,7 +762,6 @@
     // Redeemed cards: the 已核销 list and archived products in the unfiltered list share these.
     var esc = Utils.escapeHtml;
     var redeemedGroups = new Map();
-    function redemption(count, unit) { return count ? '核销 ' + Utils.formatQuantity(count, unit) : '核销数量未记录'; }
     function archiveThumb(item, compact) {
       var photo = MP.getItemCoverSrc(item);
       return '<span class="redeemed-thumb">' +

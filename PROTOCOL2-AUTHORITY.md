@@ -1,6 +1,6 @@
 # 协议 2 权威读取契约
 
-当前候选使用 IndexedDB 物理版本 v6，业务 schema 仍为 5。协议 2 权威格式用于迁移和正式业务提交；标记中的 `schemaVersion: 6` 是协议 2 候选格式字段，不代表 `MP.SCHEMA_VERSION` 已升至 6。
+IndexedDB 物理版本为 v6（`MP.IDB_CONFIG.VERSION`），业务 schema 为 6（`MP.SCHEMA_VERSION`）。协议 2 权威格式用于迁移和正式业务提交。标记顶层的 `schemaVersion` 固定为 6；`operationalSettings.schemaVersion` 在读取时接受 5 或 6，以兼容旧提交。JSON 备份另有自己的版本（`MP.BACKUP_SCHEMA_VERSION`，目前为 4）。
 
 | kv 键 | 正式表示 |
 | --- | --- |
@@ -9,7 +9,7 @@
 | `mp2/migration/p1-evidence` | 独立 JSON 文本，记录首次发布提交 ID 和协议 1 来源证明。 |
 | `mp2/root/<sha256>`、`mp2/segment/<sha256>` | 既有的内容寻址紧凑字节表示。单独存在时不构成发布证据。 |
 
-标记包含 `protocolVersion: 2`、`schemaVersion: 6`、`commitId`、`parentCommitId`、正整数 `revision`、`rootId`、`rootDigest`、`migrationEvidenceDigest`、`operationalSettings`、`mirror` 和 `markerDigest`。根的格式、格式版本及规范编码版本由冻结根格式校验。标记及证据的附加字段受完整摘要保护。标记中的 `operationalSettings` 包含 `lastSavedAt`、`lastBackupDate`、`lastJsonExportAt`、`unsavedChangesCount`、`schemaVersion` 和 `lsSlimMode`；六项均不进入业务根摘要，并从已核验标记交付。
+标记包含 `protocolVersion: 2`、`schemaVersion: 6`、`commitId`、`parentCommitId`、正整数 `revision`、`rootId`、`rootDigest`、`migrationEvidenceDigest`、`operationalSettings`、`mirror` 和 `markerDigest`。根的格式、格式版本及规范编码版本由冻结根格式校验。标记及证据的附加字段受完整摘要保护。标记中的 `operationalSettings` 包含 `lastSavedAt`、`lastBackupDate`、`lastJsonExportAt`、`lastCompleteBackupAt`、`lastLightweightBackupAt`、`unsavedChangesCount`、`schemaVersion` 和 `lsSlimMode`；八项均不进入业务根摘要，并从已核验标记交付。`lastCompleteBackupAt` 和 `lastLightweightBackupAt` 是后加的，读取时允许缺少。
 
 `mirror` 包含本提交预期投影证明 `expected`、上一观察证明 `previousObserved`（可为空）和 `legacyProof`。投影证明使用 `commitId` 和 `projectionDigest`。旧证明包含 `protocolVersion: 1`、`commitId` 和原指纹。协议 2 提交更新本地参考镜像，但镜像不是权威来源，不能替代协议 2 根。
 
@@ -32,7 +32,7 @@
 
 ## 启动与读取模块的接口
 
-接口版本 `1` 独立于磁盘版本。权威模块必须导出 `authorityInterfaceVersion`、`createAuthorityReader` 和 `isVerifiedAuthority`。读取器必须声明同版本的正式权威接口，并在成功结果中携带已核验的标记和迁移证据。权威模块只认可自身验证流程完成的结果。启动交付还核对四个模块、提交与根身份、证据绑定和当前代次。旧读取器、缺失能力或不完整成功结果进入 `module-incompatible`。导入或读取异常进入保护状态，正常结束启动回调。该接口不能约束未采用它的同 v5 旧应用。
+接口版本 `1` 独立于磁盘版本。权威模块必须导出 `authorityInterfaceVersion`、`createAuthorityReader` 和 `isVerifiedAuthority`。读取器必须声明同版本的正式权威接口，并在成功结果中携带已核验的标记和迁移证据。权威模块只认可自身验证流程完成的结果。启动交付还核对业务模块（商品、每日记录、库存流水、设置，以及存在时的猫咪档案、体重和就医记录）、提交与根身份、证据绑定和当前代次。旧读取器、缺失能力或不完整成功结果进入 `module-incompatible`。导入或读取异常进入保护状态，正常结束启动回调。该接口不能约束未采用它的同 v5 旧应用。
 
 经典启动脚本和分批读取器共用有界 UTF-8 计量。即使下限和证据缺失，启动预判及事务围栏也在解析文本标记前检查预算。诊断不为超限文本重新分配 UTF-8 副本。
 

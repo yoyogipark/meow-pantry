@@ -1,9 +1,6 @@
 /* Shared visual values for Meow Pantry. Load before styles.css. */
 :root {
-  --bg-cream: #F8F3EA;
   --card-bg: #FFFFFF;
-  --text-main: #2B2320;
-  --text-muted: #6B5A4C;
   --color-primary: #F0843A;
   --color-primary-hover: #DB7230;
   --color-primary-soft: #FDEBD9;
@@ -15,15 +12,10 @@
   --accent-strong: var(--color-primary-text);
   --selection-bg: var(--color-primary-soft);
   --accent-soft: var(--color-primary-soft);
-  --border-warm: #E8DCCB;
-  --danger: #EC4A4A;
   --danger-soft: #FDE8E8;
   --warn: #B45309;
   --warn-soft: var(--open-warning-surface);
-  --ok: #3D5A24;
-  --ok-soft: #EAF2DC;
 
-  --text-weak: #75695F;
   --text-on-accent: #FFFFFF;
   --control-bg: #FAFAF9;
   --control-border: #D6D3D1;
@@ -34,15 +26,6 @@
   --page-header-subtitle: #806B59;
   --care-reminder-card-bg: #FFFDF6;
 
-  --status-danger-text: #B4232F;
-  --status-danger-bg: var(--danger-soft);
-  --status-danger-progress: var(--danger);
-  --status-warning-text: #87651A;
-  --status-warning-bg: var(--warn-soft);
-  --status-warning-progress: #E3B341;
-  --status-normal-text: var(--ok);
-  --status-normal-bg: var(--ok-soft);
-  --status-normal-progress: #5F8F3A;
   --status-neutral-text: var(--text-muted);
   --status-neutral-bg: #F6F3EE;
   --status-neutral-progress: #A8A29E;
@@ -67,7 +50,6 @@
   --action-height: 40px;
   --status-progress-height: 6px;
   --icon-button-size: 32px;
-  --daily-date-marker: 5px;
   --daily-week-gap: 4px;
   --daily-date-gap: 2px;
   --daily-amount-max: 100px;
@@ -109,8 +91,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --text-weak: #81766D;
   --feeding-ink: #3B2F22;
   --feeding-muted: #75664F;
-  --status-warning-text: #87651A;
-  --status-normal-progress: #2F9E5A;
   --accent-fill: var(--color-primary);
   --alert-border: #F0E4BE;
   --text-support: #716960;
@@ -204,8 +184,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --flavor-gold: #B7873F;
   --flavor-purple: #8C779D;
   --flavor-blue: #577E9A;
-  --theme-pref-divider-1: #EFE4D5;
-  --theme-pref-divider-2: #68564A;
   --theme-pref-title-1: #3B2A20;
   --theme-pref-title-2: #F6F0E9;
   --theme-pref-label-1: #8A7466;
@@ -713,6 +691,13 @@ html:has(#viewSettings:not(.hidden-view)) {
   letter-spacing: 0;
 }
 
+/* 喂养分析、猫咪档案、设置：先统一辅助文字颜色，其余旧变量还没迁移（DESIGN-SYSTEM.md §11） */
+#viewStats, #viewProfile, #viewSettings {
+  --text-muted: var(--text-muted-v2);
+  --text-support: var(--text-muted-v2);
+  --feeding-muted: var(--text-muted-v2);
+}
+
 /* 喂养分析页：类别图标块的底色 / 图标色成对使用（DESIGN-SYSTEM.md §19） */
 #viewStats {
   --cat-dry-ink: #9A5A1E;      --cat-dry-bg: #FCEBD6;
@@ -793,6 +778,8 @@ html:has(#viewSettings:not(.hidden-view)) {
   --effect-field-bg: #F6EFE5; --effect-new-border: #C9B8A6; --effect-new-bg: #FFFDF8;
   /* 整页表单共通（DESIGN-SYSTEM.md §21）：卡片标题的 28px 图标底、档案吊牌色条 */
   --card-icon-bg: #FCEBD6; --tag-stripe-profile: #E88FA6;
+  /* 吊牌色条每页一色（DESIGN-SYSTEM.md §7），库存页用 --color-primary */
+  --tag-stripe-daily: #E3B04B; --tag-stripe-stats: #8FA84A; --tag-stripe-settings: #B39B84;
   /* 选中 Chip（DESIGN-SYSTEM.md §21） */
   --chip-selected-bg: #FFE3D0; --chip-selected-border: #F3C9A4; --chip-selected-ink: #B34A15;
   /* 滚动与固定（§22）：页面底栏、顶部细栏 */
@@ -843,8 +830,6 @@ html:has(#viewSettings:not(.hidden-view)) {
 :root {
   --palette-000000: #000000;
   --palette-ffffff: #ffffff;
-  --palette-f0c9c5: #f0c9c5;
-  --palette-f0d3d0: #f0d3d0;
   --palette-fbeae8: #fbeae8;
   --palette-c9a59f: #c9a59f;
   --palette-b3402a: #b3402a;
@@ -877,10 +862,8 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-6b3e21: #6b3e21;
   --palette-5a3319: #5a3319;
   --palette-f0a878: #f0a878;
-  --palette-8a5a3a: #8a5a3a;
   --palette-ffe3d0: #ffe3d0;
   --palette-f2be9a: #f2be9a;
-  --palette-6b4a33: #6b4a33;
   --palette-fcebdf: #fcebdf;
   --palette-79573f: #79573f;
   --palette-8a7261: #8a7261;
@@ -909,7 +892,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-e8933f: #e8933f;
   --palette-5a3c1e: #5a3c1e;
   --palette-7a6652: #7a6652;
-  --palette-897969: #897969;
   --palette-f6ddc4: #f6ddc4;
   --palette-5a4a3a: #5a4a3a;
   --palette-4a423a: #4a423a;
@@ -934,7 +916,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-ead9c3: #ead9c3;
   --palette-b9afa2: #b9afa2;
   --palette-f1e4d3: #f1e4d3;
-  --palette-8a5a1b: #8a5a1b;
   --palette-e7d4bb: #e7d4bb;
   --palette-d9cdbd: #d9cdbd;
   --palette-fffcf8: #fffcf8;
@@ -946,30 +927,20 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-fffaf3: #fffaf3;
   --palette-e9e2d8: #e9e2d8;
   --palette-e9d9c2: #e9d9c2;
-  --palette-e5d6c0: #e5d6c0;
   --palette-f6f2ec: #f6f2ec;
   --palette-f7f3ed: #f7f3ed;
   --palette-f7f1e8: #f7f1e8;
   --palette-fffdfa: #fffdfa;
-  --palette-e8d5b8: #e8d5b8;
   --palette-c1a77f: #c1a77f;
   --palette-ffe9c7: #ffe9c7;
-  --palette-e7dccb: #e7dccb;
   --palette-efe6d8: #efe6d8;
   --palette-f7f0e5: #f7f0e5;
   --palette-f5eee3: #f5eee3;
   --palette-a18b68: #a18b68;
   --palette-fffaf2: #fffaf2;
-  --palette-fff7ea: #fff7ea;
-  --palette-f3eadb: #f3eadb;
   --palette-d0b88f: #d0b88f;
-  --palette-f5e6cc: #f5e6cc;
   --palette-eae6df: #eae6df;
   --palette-b8862b: #b8862b;
-  --palette-fff3dc: #fff3dc;
-  --palette-f4f1eb: #f4f1eb;
-  --palette-fbf6ec: #fbf6ec;
-  --palette-f1d9a8: #f1d9a8;
   --palette-f7e9c8: #f7e9c8;
   --palette-8a6a12: #8a6a12;
   --palette-f3dc96: #f3dc96;
@@ -981,16 +952,11 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-cfc9a8: #cfc9a8;
   --palette-eef3d3: #eef3d3;
   --palette-e6edc6: #e6edc6;
-  --palette-eef4da: #eef4da;
   --palette-c9db94: #c9db94;
   --palette-8fa84a: #8fa84a;
   --palette-5e7330: #5e7330;
   --palette-4a5c26: #4a5c26;
-  --palette-6b8a2e: #6b8a2e;
   --palette-7fa03f: #7fa03f;
-  --palette-d6e5ba: #d6e5ba;
-  --palette-4f6b1f: #4f6b1f;
-  --palette-eef5e2: #eef5e2;
   --palette-edf2e6: #edf2e6;
   --palette-9aae86: #9aae86;
   --palette-e4f1d9: #e4f1d9;
@@ -1036,17 +1002,14 @@ html:has(#viewSettings:not(.hidden-view)) {
   --magnet-bevel: inset -2px -2px 0 rgba(0, 0, 0, .12);
   --shadow-pressed: 0 1px 2px rgba(90, 51, 25, .25);
   --shadow-soft: 0 2px 6px rgba(120, 80, 40, .07);
-  --on-accent-soft: rgba(255, 255, 255, .85);
   --shadow-chip: 0 1px 3px rgba(90, 51, 25, .14);
   --shadow-nav: 0 -4px 14px rgba(120, 80, 40, .07);
   --shadow-accent: 0 3px 8px rgba(240, 132, 58, .35);
-  --overlay-sheet: rgba(60, 35, 15, .5);
   --shadow-small-neutral: 0 1px 3px rgba(0, 0, 0, .2);
   --shadow-small: 0 1px 4px rgba(120, 80, 40, .15);
   --shadow-float: 0 2px 5px rgba(120, 80, 40, .12);
   --shadow-faint: 0 2px 10px rgba(28, 25, 23, .04);
   --shadow-sheet: 0 -8px 30px rgba(0, 0, 0, .15);
-  --shadow-popup: 0 6px 20px rgba(0, 0, 0, .18);
   --shadow-toast: 0 4px 14px rgba(28, 25, 23, .16);
   --scrim-strong: rgba(0, 0, 0, .6);
   --scrim: rgba(0, 0, 0, .55);
@@ -1064,18 +1027,52 @@ html:has(#viewSettings:not(.hidden-view)) {
     --shadow-soft: 0 2px 6px rgba(0, 0, 0, .3);
     --shadow-chip: 0 1px 3px rgba(0, 0, 0, .35);
     --shadow-nav: 0 -4px 14px rgba(0, 0, 0, .35);
-    --overlay-sheet: rgba(0, 0, 0, .6);
     --shadow-small-neutral: 0 1px 3px rgba(0, 0, 0, .4);
     --shadow-small: 0 1px 4px rgba(0, 0, 0, .35);
     --shadow-float: 0 2px 5px rgba(0, 0, 0, .4);
     --shadow-faint: 0 2px 10px rgba(0, 0, 0, .25);
     --shadow-sheet: 0 -8px 30px rgba(0, 0, 0, .45);
-    --shadow-popup: 0 6px 20px rgba(0, 0, 0, .5);
     --shadow-toast: 0 4px 14px rgba(0, 0, 0, .5);
     --surface-glass: rgba(41, 36, 32, .94);
     --drop-shadow-icon: drop-shadow(0 1px 1px rgba(0, 0, 0, .4));
     --drop-shadow-magnet: drop-shadow(0 2px 2px rgba(0, 0, 0, .5));
     --shadow-photo: 0 1px 3px rgba(0, 0, 0, .45);
+  }
+}
+
+/* 设置页：备份状态条（快到期 / 该备份了 / 已备份）和输入下划线 */
+:root {
+  --backup-due-bg: #FFF3DC; --backup-due-border: #F1D9A8; --backup-due-text: #8A5A1B;
+  --backup-stale-bg: #FBEAE8; --backup-stale-border: #F0C9C5; --backup-stale-text: #A8444E;
+  --backup-done-bg: #EEF5E2; --backup-done-border: #D6E5BA; --backup-done-text: #4F6B1F; --backup-done-icon: #6B8A2E;
+  --input-underline: #E8D5B8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --backup-due-bg: var(--tone-soon-bg); --backup-due-border: var(--tone-soon-border); --backup-due-text: var(--tone-soon-text);
+    --backup-stale-bg: var(--tone-expired-bg); --backup-stale-border: var(--tone-expired-border); --backup-stale-text: var(--tone-expired-text);
+    --backup-done-bg: var(--tone-fresh-bg); --backup-done-border: var(--tone-fresh-border); --backup-done-text: var(--tone-fresh-text); --backup-done-icon: var(--tone-fresh-text);
+    --input-underline: var(--control-border);
+  }
+}
+
+/* 记录弹窗（自动记开封 / 扣减库存 / 开关）、每日记录的历史页（日期块按记录类型、状态胶囊）、档案首页就医卡文字 */
+:root {
+  --feed-open-bg: #EEF5E2; --feed-open-border: #D6E5BA; --feed-open-ink: #6B8A2E;
+  --feed-deduct-bg: #FFF7EA; --feed-deduct-border: #F5E6CC; --feed-switch-off: #E7DCCB;
+  --history-food-bg: #FFF7EA; --history-today-bg: #FBE3CC; --history-med-bg: #EEF4DA;
+  --history-nursing-bg: #E5EFFB; --history-nursing-ink: #3F72B8; --history-danger-ink: #A8444E;
+  --history-ok-bg: #E1F0DD; --history-low-bg: #F6E6D2; --history-over-bg: #F7E9C8;
+  --cp-medical-ink: #1F5A33;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --feed-open-bg: var(--tone-fresh-bg); --feed-open-border: var(--tone-fresh-border); --feed-open-ink: var(--tone-fresh-text);
+    --feed-deduct-bg: #33281E; --feed-deduct-border: #5A3D22; --feed-switch-off: #5A4B3F;
+    --history-food-bg: #33281E; --history-today-bg: #4A3222; --history-med-bg: var(--tone-fresh-bg);
+    --history-nursing-bg: #22303F; --history-nursing-ink: #9CC0EE; --history-danger-ink: var(--tone-expired-text);
+    --history-ok-bg: var(--tone-fresh-bg); --history-low-bg: var(--tone-soon-bg); --history-over-bg: var(--tone-soon-bg);
+    --cp-medical-ink: #B9D08A;
   }
 }
 
