@@ -4109,6 +4109,8 @@ async function run() {
   assert.doesNotMatch(el('pantryList').textContent, /鸡肉甲|鸡肉丙|鸡肉丁/);
   el('openStockHistoryBtn').click();
   assert.equal(el('historyModalBackdrop').classList.contains('hidden-view'), false);
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(w.document.activeElement.id, 'closeHistoryModalBtn', 'Opening the history does not select the search box');
   ui.closeStockHistoryModal();
   el('pantryDisplayToggle').querySelector('[data-display-mode="compact"]').click();
   assert.equal(el('pantryDisplayToggle').querySelector('[data-display-mode="compact"]').getAttribute('aria-pressed'), 'true');

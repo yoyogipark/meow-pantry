@@ -1773,7 +1773,7 @@
     st.historySearchQuery = '';
     UI.renderStockHistoryModal();
     document.querySelector('#historyModalBackdrop [data-page-scroll]').scrollTop = 0;
-    UI.showModal('historyModalBackdrop', st.historyItemFilter ? 'closeHistoryModalBtn' : 'historySearchInput');
+    UI.showModal('historyModalBackdrop', 'closeHistoryModalBtn'); // 不自动选中搜索框，免得弹出键盘
   };
 
   UI.closeStockHistoryModal = function () {
