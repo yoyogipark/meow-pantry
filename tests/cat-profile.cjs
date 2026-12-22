@@ -52,7 +52,7 @@ assert.match(profileStyles, /\.profile-editor-summary-end\s*\{[^}]*align-self:\s
 assert.match(profileStyles, /\.profile-photo-paw\s*\{[^}]*inset-inline-end:\s*-20px;[^}]*color:\s*var\(--accent-fill\)/);
 assert.match(profileStyles, /\.profile-photo-picture > img, \.profile-fridge-photo > img\s*\{[^}]*position:\s*absolute; inset:\s*0;[^}]*object-fit:\s*cover; object-position:\s*center center/);
 assert.match(profileStyles, /\.profile-photo-picture\s*\{[^}]*aspect-ratio:\s*1\s*\/\s*1/);
-assert.match(profileStyles, /\.profile-fridge-photo\s*\{[^}]*position:\s*relative;[^}]*aspect-ratio:\s*1\s*\/\s*1/);
+assert.match(profileStyles, /#viewProfile\[data-profile-theme="fridge"\] \.profile-fridge-photo\s*\{ height:\s*auto; aspect-ratio:\s*1\.09\s*\/\s*1; \}/);
 assert.doesNotMatch(profileStyles, /\.profile-danger-arrow/);
 assert.match(profileStyles, /\.profile-danger-zone \.profile-delete-link\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*appearance:\s*none/);
 assert.match(profileStyles, /\.profile-editor-title-row h3\s*\{[^}]*font-size:\s*var\(--font-page-title\)/);
@@ -60,7 +60,7 @@ assert.match(profileStyles, /\.profile-editor-section h4\s*\{[^}]*font-size:\s*v
 assert.match(profileStyles, /\.profile-editor-page \.profile-field\s*\{[^}]*font-size:\s*13px; font-weight:\s*500/);
 assert.match(profileStyles, /\.profile-fridge-polaroid::before\s*\{[^}]*background:\s*color-mix\(in srgb, #[0-9A-F]{6} 55%, transparent\)/);
 assert.match(profileStyles, /\.profile-fridge-layout\s*\{[^}]*align-items:\s*stretch/);
-assert.match(profileStyles, /\.profile-chart-empty\s*\{[^}]*min-height:\s*50px/);
+assert.match(profileStyles, /\.profile-chart-empty\s*\{[^}]*min-height:\s*58px/);
 assert.match(profileStyles, /\.profile-editor-photo-card,\s*\.profile-editor-basic-card,\s*\.profile-editor-additional-card\s*\{/);
 assert.match(profileStyles, /\.profile-editor-additional-card \.profile-editor-disclosure \+ \.profile-editor-disclosure\s*\{[^}]*border-top/);
 assert.match(profileStyles, /\.cp-btn\s*\{[^}]*justify-content:\s*center/);
@@ -86,9 +86,9 @@ assert.doesNotMatch(profileStyles, /--fridge-board-surface:\s*var\(--status-norm
   'fridge-paper colors use a coordinated warm palette rather than green and pink status colors');
 assert.match(profileStyles, /\.profile-passport-mrz\s*\{[^}]*font-family:\s*ui-monospace/);
 assert.match(profileStyles, /\.profile-passport-mrz > span\s*\{[^}]*white-space:\s*nowrap/);
-assert.match(profileStyles, /\.growth-passport-spread\s*\{\s*position:\s*relative; min-height:\s*0/);
+assert.match(profileStyles, /\.growth-passport-spread\s*\{\s*position:\s*relative;\s*min-height:\s*0/);
 assert.match(profileStyles, /\.profile-passport-pattern\s*\{[^}]*z-index:\s*0/);
-assert.match(profileStyles, /\.growth-passport-pagination button\[aria-current="page"\] > span\s*\{\s*background:\s*var\(--accent\)/);
+assert.match(profileStyles, /\.growth-passport-pagination button\[aria-current="page"\] > span\s*\{\s*background:\s*var\(--pr\)/);
 assert.match(profileStyles, /\.passport-stamp-canvas\s*\{[^}]*flex:\s*1 1 0; width:\s*100%; height:\s*100%/);
 assert.match(profileStyles, /\.passport-event-stamp--birth\s*\{\s*--passport-stamp-ink:\s*#A34C3B/);
 assert.match(profileStyles, /\.passport-event-stamp--vaccination\s*\{\s*--passport-stamp-ink:\s*#426E76/);
@@ -108,7 +108,7 @@ assert.match(profileUiSource, /'<defs>' \+ passportStampTextureFilter\(filterId\
 assert.doesNotMatch(profileStyles, /growth-passport-curl-handle|clip-path:\s*polygon/);
 assert.match(profileStyles, /\.passport-stamp-heading\s*\{[^}]*align-items:\s*center; justify-content:\s*space-between;[^}]*flex-wrap:\s*nowrap/);
 assert.match(profileStyles, /\.growth-passport-section-label\s*\{[^}]*font-size:\s*9px; font-weight:\s*400;[^}]*letter-spacing:\s*2px; line-height:\s*1\.4; white-space:\s*nowrap/);
-assert.match(profileStyles, /\.profile-passport-paper--stamps \.passport-stamp-heading > h3\s*\{[^}]*font-family:\s*"Songti SC", "Noto Serif CJK SC", "SimSun", serif;[^}]*font-size:\s*14px; font-weight:\s*400; letter-spacing:\s*2px/);
+assert.match(profileStyles, /#viewProfile \.profile-passport-paper--stamps \.passport-stamp-heading > h3\s*\{[^}]*font-family:\s*inherit; font-size:\s*9px[^;]*; font-weight:\s*400; letter-spacing:\s*2px/);
 assert.match(profileStyles, /\.passport-stamp-caption\s*\{[^}]*position:\s*relative !important; flex:\s*0 0 auto; margin:\s*0 13px 5px !important/);
 assert.match(profileUiSource, /PASSPORT_STAMPS_PER_PAGE = 5/);
 assert.match(profileUiSource, /viewBox="0 0 340 220"/);
@@ -147,7 +147,7 @@ assert.match(profileStyles, /--ts:\s*#5F4F44;[\s\S]*?--ts:\s*#E4D8CC;/);
 assert.match(profileStyles, /--s2d:\s*#F4B5C0;[\s\S]*?--s2d:\s*#6B3F4B;/);
 assert.match(profileStyles, /--s2t:\s*#6A2F3F;[\s\S]*?--s2t:\s*#F2C6D0;/);
 assert.match(profileStyles, /\.profile-passport-mrz\s*\{[^}]*font-size:\s*clamp\(8px,\s*2\.4vw,\s*10\.5px\)/);
-assert.match(profileStyles, /\.profile-passport-mrz\s*\{[^}]*margin-top:\s*var\(--space-14\)/);
+assert.match(profileStyles, /\.profile-passport-mrz\s*\{[^}]*margin-top:\s*17px/);
 assert.match(profileStyles, /\.profile-passport-mrz > span\s*\{[^}]*display:\s*flex;[^}]*justify-content:\s*space-between/);
 assert.match(profileStyles, /\.profile-passport-pattern \{ opacity:\s*\.16; \}/);
 assert.match(profileStyles, /\.profile-sticky-stack \{ gap:\s*var\(--space-12\); \}/);
@@ -180,7 +180,7 @@ assert.match(profileStyles, /@media \(prefers-reduced-motion:\s*reduce\)[\s\S]*?
 const narrowProfileStyles = profileStyles.split('@media (max-width: 380px)').slice(1)
   .map((part) => part.slice(0, part.indexOf('\n}'))).join('\n');
 assert.match(narrowProfileStyles, /\.profile-editor-page \.profile-editor-card\s*\{\s*padding:\s*0/);
-assert.match(narrowProfileStyles, /\.profile-passport-info\s*\{\s*gap:\s*5px;\s*\}/);
+assert.match(narrowProfileStyles, /\.profile-passport-info\s*\{\s*gap:\s*var\(--space-8\);\s*\}/);
 assert.doesNotMatch(narrowProfileStyles, /\.profile-photo-polaroid\s*\{/,
   'the editor portrait keeps its requested size at narrow widths');
 assert.match(appDocument.querySelector('.settings-backup-help').textContent,
