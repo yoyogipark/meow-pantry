@@ -800,7 +800,7 @@ async function run() {
     }));
     window.MeowPantry.UI.switchTab('settings');
     const zipConfirmOpen = () => !doc.getElementById('confirmModalBackdrop').classList.contains('hidden-view') &&
-      doc.getElementById('confirmTitle').textContent === '请确认备份文件已保存';
+      doc.getElementById('confirmTitle').textContent === '备份文件存好了吗？';
     try {
       doc.getElementById('settingsZipBackupBtn').click();
       assert.equal(doc.getElementById('restoreProgressTitle').textContent, '正在生成备份');

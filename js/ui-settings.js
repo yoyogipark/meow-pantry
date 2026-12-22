@@ -258,7 +258,7 @@
           removeContent();
           index++;
           next();
-        }, {onCancel: cancel, onAlternative: cancel});
+        }, {confirmTone: 'accent', onCancel: cancel, onAlternative: cancel});
       content = document.createElement('section');
       content.setAttribute('aria-label', '就医记录两版比较');
       content.className = 'merge-compare';
@@ -296,8 +296,7 @@
         }
         content.appendChild(label);
       });
-      var message = document.getElementById('confirmMessage');
-      message.parentNode.insertBefore(content, message.nextSibling);
+      document.querySelector('#confirmModalBackdrop .confirm-heading').after(content);
       document.getElementById('confirmOkBtn').disabled = true;
       if (conflict.incomingAttachments) {
         Promise.all((conflict.local.attachmentIds || []).map(function (id) {

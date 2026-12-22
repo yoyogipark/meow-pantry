@@ -681,39 +681,11 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .card-overflow-menu { position: absolute; inset: 36px -12px auto auto; } /* 外观见 css/controls.css 第 32 组 */
 
 .confirm-open-action #confirmOkBtn { background: var(--accent) !important; }
-.restore-mode-choices { margin: 0 0 var(--space-14); padding: 0; border: 0; }
-.restore-mode-choices legend { margin-bottom: var(--space-6); color: var(--text-main); font-size: var(--fs-body); font-weight: var(--fw-semibold); }
-.restore-mode-choices label { display: flex; align-items: flex-start; gap: var(--space-8); padding: var(--space-10); border: 1px solid var(--control-border); border-radius: var(--radius-10); cursor: pointer; }
-.restore-mode-choices label + label { margin-top: var(--space-6); }
-.restore-mode-choices input { flex: none; margin-top: 3px; accent-color: var(--accent); }
-.restore-mode-choices strong, .restore-mode-choices small { display: block; }
-.restore-mode-choices strong { color: var(--text-main); font-size: var(--fs-body); }
-.restore-mode-choices small { margin-top: 3px; color: var(--text-muted); font-size: var(--fs-support); line-height: 1.4; }
-.flavor-open-sheet {
-  max-width: 480px;
-  padding: var(--space-8) var(--space-16) calc(env(safe-area-inset-bottom, var(--space-16)) + 18px);
-}
-.flavor-open-sheet .modal-handle { width: 36px; height: 4px; margin: 0 auto var(--space-12); border-radius: var(--radius-pill); background: var(--control-border); }
-.flavor-open-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-12); }
-.flavor-open-heading h3 { margin: 0; color: var(--text-main); font-size: var(--fs-heading); }
-.flavor-open-heading p { margin: var(--space-4) 0 0; color: var(--text-muted); font-size: var(--fs-support); }
-.flavor-open-heading button {
-  width: 44px; height: 44px; margin: -7px -8px 0 0; border: 0; border-radius: var(--radius-12);
-  background: transparent; color: var(--text-muted); font-size: var(--fs-display); cursor: pointer;
-}
-.flavor-open-heading button:active { background: var(--control-bg); }
-.flavor-open-options { display: grid; gap: var(--space-8); margin: var(--space-16) 0; }
-.flavor-open-option {
-  display: flex; align-items: center; gap: var(--space-10); min-height: 52px; padding: var(--space-8) var(--space-12);
-  border: 1px solid var(--control-border); border-radius: var(--radius-12); cursor: pointer;
-}
-.flavor-open-option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
-.flavor-open-option input { flex: none; width: 18px; height: 18px; accent-color: var(--accent); }
+.flavor-open-option { display: flex; align-items: center; gap: var(--space-12); min-height: 52px; box-sizing: border-box; padding: var(--space-8) 0; cursor: pointer; }
 .flavor-open-option span { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); width: 100%; min-width: 0; }
-.flavor-open-option strong { overflow: hidden; color: var(--text-main); font-size: var(--fs-emph); text-overflow: ellipsis; white-space: nowrap; }
-.flavor-open-option small { flex: none; color: var(--text-muted); font-size: var(--fs-support); }
-.flavor-open-confirm { width: 100%; min-height: 44px; }
-.flavor-open-confirm:disabled { opacity: .45; }
+.flavor-open-option strong { overflow: hidden; color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-bold); text-overflow: ellipsis; white-space: nowrap; }
+.flavor-open-option small { flex: none; color: var(--text-muted); font-size: var(--fs-emph); }
+#confirmFlavorOpenBtn:disabled { opacity: .45; }
 .stock-form-opening-warning { margin: 0; color: var(--status-warning-text); font-size: var(--fs-support); }
 .stock-form-opening-warning:empty { display: none; }
 
@@ -3460,97 +3432,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   #dismissBackupBannerBtn > span { background: var(--card-bg); border-color: var(--accent-edge); }
 }
 
-.delete-log-handle, .delete-log-icon, .delete-log-subtitle, .delete-log-record,
-.delete-log-revert-hint { display: none; }
-
-.confirm-delete-log {
-  align-items: flex-end;
-  padding: 0;
-  --delete-sheet: var(--card-bg);
-  --delete-neutral: var(--theme-delete-neutral-1);
-  --delete-checked: var(--warn-soft);
-  --delete-edge: var(--border-warm);
-  --delete-checked-edge: var(--theme-delete-checked-edge-1);
-  --delete-ink: var(--text-main);
-  --delete-muted: var(--text-muted);
-  --delete-red: var(--theme-delete-red-1);
-  --delete-icon-bg: var(--danger-soft);
-}
-.confirm-delete-log .modal-sheet {
-  background: var(--delete-sheet);
-  color: var(--delete-ink);
-  padding: var(--space-10) var(--space-16) max(var(--space-16), env(safe-area-inset-bottom)) !important;
-}
-.confirm-delete-log #confirmMessage { display: none; }
-.confirm-delete-log .delete-log-handle {
-  display: block;
-  width: 36px;
-  height: 4px;
-  border-radius: var(--radius-pill);
-  margin: 0 auto var(--space-16);
-  background: var(--status-neutral-progress);
-}
-.confirm-delete-log .confirm-heading { display: flex; align-items: center; gap: var(--space-10); margin-bottom: var(--space-14); }
-.confirm-delete-log .delete-log-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 36px;
-  height: 36px;
-  border-radius: 50%;
-  color: var(--delete-red);
-  background: var(--delete-icon-bg);
-}
-.confirm-delete-log #confirmTitle { margin: 0 0 var(--space-2) !important; font-weight: var(--fw-medium) !important; color: var(--delete-ink) !important; }
-.confirm-delete-log .delete-log-subtitle, .confirm-delete-log #deleteLogMeta {
-  display: block;
-  margin: 0;
-  font-size: var(--fs-body);
-  color: var(--delete-muted);
-}
-.confirm-delete-log .delete-log-record {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-10);
-  padding: var(--space-12);
-  margin-bottom: var(--space-12);
-  border-radius: var(--radius-12);
-  background: var(--delete-neutral);
-}
-.confirm-delete-log .delete-log-record strong { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
-.confirm-delete-log #deleteLogAmount { max-width: 8em; text-align: end; overflow-wrap: anywhere; }
-.confirm-delete-log #confirmExtraOptionWrap {
-  min-height: 48px;
-  border-radius: var(--radius-12) !important;
-  border-color: var(--delete-edge) !important;
-  background: transparent !important;
-}
-.confirm-delete-log #confirmExtraOptionWrap:has(:checked) {
-  border-color: var(--delete-checked-edge) !important;
-  background: var(--delete-checked) !important;
-}
-.confirm-delete-log #confirmExtraCheckbox { accent-color: var(--accent) !important; margin: 0; }
-.confirm-delete-log #confirmExtraLabel { color: var(--delete-ink) !important; font-size: var(--fs-emph) !important; font-weight: var(--fw-medium) !important; }
-.confirm-delete-log .delete-log-revert-hint { display: block; font-size: var(--fs-body); color: var(--delete-muted); }
-.confirm-delete-log #confirmExtraOptionWrap:not(:has(:checked)) #deleteLogRestoreAmount,
-.confirm-delete-log #confirmExtraOptionWrap:has(:checked) .delete-log-revert-hint > :last-child { display: none; }
-.confirm-delete-log .confirm-actions button { min-width: 0; height: 48px; border-radius: var(--radius-12); font-weight: var(--fw-medium); }
-.confirm-delete-log #confirmCancelBtn { background: var(--delete-neutral); color: var(--delete-ink); }
-
-@media (prefers-color-scheme: dark) {
-  .confirm-delete-log {
-    --delete-sheet: var(--theme-delete-sheet-1);
-    --delete-neutral: var(--theme-delete-neutral-2);
-    --delete-checked: var(--theme-delete-checked-1);
-    --delete-edge: var(--theme-delete-edge-1);
-    --delete-checked-edge: var(--theme-delete-checked-edge-2);
-    --delete-ink: var(--theme-delete-ink-1);
-    --delete-muted: var(--theme-delete-muted-1);
-    --delete-red: var(--theme-delete-red-2);
-    --delete-icon-bg: var(--theme-delete-icon-bg-1);
-  }
-}
-
 .record-category-icon {
   display: inline-block;
   vertical-align: middle;
@@ -3660,7 +3541,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 .record-category-icon .category-icon-chicken,
 .record-category-icon .category-icon-beak { color: var(--cat-chicken-stroke); stroke: currentColor; }
 .record-category-icon .category-icon-chicken { fill: var(--cat-chicken-fill); }
-.delete-log-record { --category-icon-muted: var(--delete-muted); }
+.delete-log-record { --category-icon-muted: var(--text-muted); }
 
 #itemForm .flavor-rating-field {
   display: grid; grid-template-columns: minmax(0, 1fr) 104px;

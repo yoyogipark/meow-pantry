@@ -709,3 +709,4 @@
 .stock-history-row .stock-history-delta[data-action="adjust"] { color: var(--text-title); }
 .stock-history-row .stock-history-action[data-action="delete"] { background: var(--danger-soft); color: var(--status-danger-text); }
 .stock-history-row .stock-history-delta[data-action="delete"] { color: var(--status-danger-text); }
+#historyModalBackdrop .empty-note--card { background: var(--page-card-bg); }

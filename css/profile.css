@@ -2161,7 +2161,9 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: color-mix(in srgb, var(--palette-201813) 42%, transparent);
+  background: var(--overlay-bg);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
   overscroll-behavior: contain;
 }
 .profile-edit-sheet {
@@ -3504,9 +3506,15 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewProfile .profile-form-actions.fm-bar .ios-btn-primary { background: var(--color-primary); box-shadow: 0 4px 10px color-mix(in srgb, var(--palette-c86428) 30%, transparent); font-weight: var(--fw-heavy); }
 #viewProfile .profile-form-actions.fm-bar .ios-btn-primary:disabled { background: var(--palette-f1e4d3); color: var(--palette-b7a290); box-shadow: none; opacity: 1; }
 /* sheet */
-#viewProfile .profile-edit-backdrop { background: color-mix(in srgb, var(--palette-463228) 42%, transparent); }
 #viewProfile .profile-edit-sheet { border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--palette-f7f1e8); }
 #viewProfile .profile-edit-sheet .profile-editor-page.fm-page { padding: 0; }
+/* 记录体重：和其他弹窗同一套（米色底栏、白卡、× 带圆底） */
+#viewProfile .weight-sheet .fm-page { --fm-card: var(--page-card-bg); }
+#viewProfile .weight-sheet .fm-card { border: 0; box-shadow: none; }
+#viewProfile .weight-sheet #weightRecordForm .fm-bar { border-top-color: transparent; background: var(--sheet-cream); }
+#viewProfile .weight-sheet .profile-editor-close { position: relative; width: 32px; height: 32px; min-width: 32px; min-height: 32px; margin: 0; padding: 0; background: var(--secondary-bg); color: var(--text-title); }
+#viewProfile .weight-sheet .profile-editor-close::after { content: ""; position: absolute; inset: -6px; }
+#viewProfile .weight-sheet .profile-editor-close svg { width: 16px; height: 16px; }
 #viewProfile .profile-edit-sheet .profile-sheet-grab { width: 44px; height: 5px; margin: var(--space-10) auto 9px; border-radius: var(--radius-3); background: var(--palette-d9cdbd); }
 #viewProfile .profile-edit-sheet .profile-editor-title-row { position: static; min-height: 0; margin: 0 0 var(--space-12); padding: 0 var(--space-12) 0 var(--space-20); background: transparent; display: flex; align-items: center; justify-content: space-between; }
 #viewProfile .profile-edit-sheet .profile-editor-title-row h3 { color: var(--palette-5a3319); font-size: var(--fs-heading); font-weight: var(--fw-heavy); }
@@ -3948,7 +3956,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 }
 
 /* ===== v9: record modal — one orange accent, cards, title type switch ===== */
-#feedModalBackdrop { background: color-mix(in srgb, var(--palette-3c230f) 42%, transparent); }
 #feedModalBackdrop .feed-form-sheet {
   display: flex; flex-direction: column; height: min(92dvh, 780px); max-height: 92dvh; padding: var(--space-8) var(--space-16) 0; overflow: hidden;
   border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--palette-f7f1e8); box-shadow: 0 -8px 30px color-mix(in srgb, var(--palette-3c230f) 18%, transparent);
@@ -3983,7 +3990,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop .feed-type-menu button[aria-checked="true"] .feed-menu-icon { color: var(--color-primary); }
 #feedModalBackdrop .feed-type-menu button[aria-checked="true"] .feed-menu-check { display: block; }
 #feedModalBackdrop .feed-modal-close {
-  display: grid; flex: none; place-items: center; width: 34px; height: 34px; margin-left: auto; border: 1px solid var(--palette-f1e4d3); border-radius: 50%; background: var(--palette-ffffff); color: var(--text-title);
+  display: grid; flex: none; place-items: center; width: 34px; height: 34px; margin-left: auto; border: 0; border-radius: 50%; background: var(--secondary-bg); color: var(--text-title);
 }
 
 /* the old segmented control and the "record type" picker are replaced by the title menu */
@@ -4049,7 +4056,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 }
 #feedModalBackdrop #saveFeedBtn {
   flex: 1 1 auto; width: auto !important; height: 48px; min-height: 48px; padding: 0 var(--space-16); border: 0; border-radius: var(--radius-24); background: var(--color-primary); color: var(--palette-ffffff); font-size: var(--fs-title); font-weight: var(--fw-heavy);
-  box-shadow: 0 4px 12px var(--color-primary-shadow);
+  box-shadow: none;
 }
 #feedModalBackdrop #feedForm input[role="switch"]:checked { background-color: var(--color-primary); }
 #feedModalBackdrop #feedForm .feed-reminder-fields > label, #feedModalBackdrop #feedForm #feedReminderTitle, #feedModalBackdrop #feedForm #feedMedicationUsageModeWrap {
@@ -4265,21 +4272,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewSettings .settings-danger-copy small { color: var(--palette-8a7261); font-size: var(--fs-support); line-height: 1.35; }
 #viewSettings .settings-danger-chevron { flex: none; color: var(--palette-c9a59f); }
 
-/* backup confirm sheet */
-#confirmModalBackdrop.confirm-backup { align-items: flex-end; padding: 0; background: color-mix(in srgb, var(--palette-3c230f) 42%, transparent); }
-#confirmModalBackdrop.confirm-backup .modal-sheet { width: 100%; max-width: none !important; padding: var(--space-10) var(--space-20) max(var(--space-20), env(safe-area-inset-bottom)) !important; border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--palette-f7f1e8); }
-#confirmModalBackdrop.confirm-backup .delete-log-handle { display: block; width: 40px; height: 4px; margin: 0 auto 18px; border-radius: var(--radius-2); background: var(--palette-dccbb4); }
-#confirmModalBackdrop.confirm-backup .confirm-heading { display: flex; align-items: center; gap: var(--space-12); margin-bottom: var(--space-12); }
-#confirmModalBackdrop.confirm-backup .delete-log-icon { display: grid; flex: 0 0 44px; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-14); background: var(--color-primary-soft); color: var(--color-primary); }
-#confirmModalBackdrop.confirm-backup #confirmTitle { margin: 0 !important; color: var(--palette-5a3319) !important; font-size: var(--fs-heading) !important; font-weight: var(--fw-heavy) !important; }
-#confirmModalBackdrop.confirm-backup .delete-log-subtitle { display: none; }
-#confirmModalBackdrop.confirm-backup #confirmMessage { margin: 0 0 18px !important; color: var(--palette-8a7261) !important; font-size: var(--fs-body) !important; line-height: 1.7 !important; }
-#confirmModalBackdrop.confirm-backup .confirm-actions { gap: var(--space-12); }
-#confirmModalBackdrop.confirm-backup .confirm-actions button { box-sizing: border-box; height: 48px; min-height: 48px; border: 0; border-radius: var(--button-radius); box-shadow: none; font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
-#confirmModalBackdrop.confirm-backup #confirmCancelBtn { flex: 0 0 120px; width: 120px !important; border: 1.5px solid var(--ghost-border); background: var(--card-bg); color: var(--secondary-text); }
-#confirmModalBackdrop.confirm-backup #confirmOkBtn { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: var(--space-6); width: auto !important; background: var(--color-primary) !important; color: var(--text-on-accent); box-shadow: 0 6px 14px var(--color-primary-shadow); }
-#confirmModalBackdrop .confirm-footnote { margin: var(--space-12) 0 0; color: var(--palette-8a7261); font-size: var(--fs-support); text-align: center; }
-#confirmModalBackdrop .confirm-footnote.hidden-view { display: none; }
 
 /* ===== v14: settings page aligned to the design board and the button spec ===== */
 :root { --button-radius: var(--radius-pill); }

@@ -2891,6 +2891,11 @@
     doc.getElementById('followUpSheetSave').disabled = Boolean(error) || medicalBusy;
     return {date: date, error: error};
   }
+  // 删除前的确认：用 App 的确认弹窗；没有弹窗的环境退回系统确认框
+  function confirmDelete(title, message, onConfirm) {
+    if (MP.UI && typeof MP.UI.openConfirm === 'function') MP.UI.openConfirm(title, message, '删除', onConfirm);
+    else if (global.confirm(title + '\n' + message)) onConfirm();
+  }
   function bindFollowUpSheet(backdrop) {
     if (backdrop.dataset.bound) return;
     backdrop.dataset.bound = 'true';
@@ -2910,6 +2915,7 @@
     });
     backdrop.querySelector('#followUpSheetCancel').addEventListener('click', function () { UI.closeFollowUpSheet(); });
     backdrop.querySelector('#followUpSheetSave').addEventListener('click', saveFollowUpSheet);
+    if (MP.UI.bindSheetSwipeClose) MP.UI.bindSheetSwipeClose(backdrop.querySelector('.modal-sheet'), function () { UI.closeFollowUpSheet(); });
     backdrop.addEventListener('click', function (event) { if (event.target === backdrop) UI.closeFollowUpSheet(); });
   }
   function openFollowUpSheet(row) {
@@ -3054,15 +3060,17 @@
   /* 体重同步确认：用共通确认弹窗（UI.openConfirm）；取消按钮 = 保留原体重记录，选择结果经 done 回调 */
   function medicalWeightAction(record, previous, done) {
     var question = null;
+    var was = {label: '原来的体重', value: weightText(previous.weightKg) + ' kg'};
+    var now = {label: '这次的体重', value: weightText(record.weightKg) + ' kg', accent: true};
     if (record.weightKg != null) {
       question = previous.weightRecordId
-        ? {title: '同步关联的体重记录？', message: '这次的体重会同时更新到关联的体重记录。选择「保留原记录」则只保存就医，不改体重记录。',
-          ok: '同步更新', keep: '保留原记录', yes: 'sync'}
-        : {title: '同步到体重记录？', message: '将这次就医的体重加入体重记录，之后可在体重历史里查看。',
-          ok: '同步体重', keep: '不同步', yes: 'sync'};
+        ? {title: '同步关联的体重记录？', message: '选「保留原记录」只保存就医，不改体重记录。',
+          ok: '同步更新', keep: '保留原记录', yes: 'sync', facts: previous.weightKg == null ? [now] : [was, now]}
+        : {title: '同步到体重记录？', message: '之后可以在体重历史里查看。',
+          ok: '同步体重', keep: '不同步', yes: 'sync', facts: [now, {label: '就医日期', value: record.date}]};
     } else if (previous.weightRecordId) {
-      question = {title: '删除关联的体重记录？', message: '这次就医已不再填写体重。选择「保留」则关联的体重记录仍然保留。',
-        ok: '同时删除', keep: '保留', yes: 'delete', danger: true};
+      question = {title: '删除关联的体重记录？', message: '这次就医已不再填写体重。选「保留」会留下关联的体重记录。',
+        ok: '同时删除', keep: '保留', yes: 'delete', danger: true, facts: previous.weightKg == null ? [] : [was]};
     }
     /* 只有体重值改了才询问；没改体重就直接保存，不同步 */
     var before = previous.weightKg == null ? null : Number(previous.weightKg);
@@ -3072,7 +3080,7 @@
     function finish(value) { if (settled) return; settled = true; done(value); }
     if (MP.UI && typeof MP.UI.openConfirm === 'function') {
       MP.UI.openConfirm(question.title, question.message, question.ok, function () { finish(question.yes); }, {
-        confirmTone: question.danger ? undefined : 'accent', alternativeLabel: question.keep,
+        confirmTone: question.danger ? undefined : 'accent', facts: question.facts, alternativeLabel: question.keep,
         onAlternative: function () { finish('keep'); }, onCancel: function () { finish('keep'); }
       });
       return;
@@ -3232,8 +3240,7 @@
           MP.UI.showToast('就医记录已删除');
         });
       };
-      if (MP.UI && typeof MP.UI.openConfirm === 'function') MP.UI.openConfirm('删除这条就医记录？', deleteMessage, '删除', proceed);
-      else if (global.confirm(deleteMessage)) proceed();
+      confirmDelete('删除这条就医记录？', deleteMessage, proceed);
       return;
     } else return;
     UI.render();
@@ -3752,18 +3759,19 @@
         if (!cat) return;
         var count = (MP.state.weightRecords || []).filter(function (row) { return row.catId === cat.id; }).length;
         var medicalCount = (MP.state.medicalRecords || []).filter(function (row) { return row.catId === cat.id; }).length;
-        var impact = '删除「' + cat.name + '」档案及其 ' + count + ' 条体重记录、' + medicalCount + ' 条就医记录。已发布照片不会自动物理删除。建议先导出完整备份。此操作不能撤销。';
-        if (!global.confirm(impact)) return;
-        Core.deleteProfile(cat.id, function (ok, error) {
-          if (!ok) { MP.UI.showToast(error); return; }
-          discardStagedPhoto();
-          editorDraft = null;
-          editingCatId = '';
-          removedPhotoIds = [];
-          activeCatId = '';
-          mode = 'home';
-          UI.render();
-          MP.UI.showToast('猫咪档案及关联体重、就医记录已删除');
+        var impact = count + ' 条体重记录、' + medicalCount + ' 条就医记录会一起删除。\n此操作不能撤销，建议先导出完整备份。\n已发布照片不会自动物理删除。';
+        confirmDelete('删除「' + cat.name + '」的档案？', impact, function () {
+          Core.deleteProfile(cat.id, function (ok, error) {
+            if (!ok) { MP.UI.showToast(error); return; }
+            discardStagedPhoto();
+            editorDraft = null;
+            editingCatId = '';
+            removedPhotoIds = [];
+            activeCatId = '';
+            mode = 'home';
+            UI.render();
+            MP.UI.showToast('猫咪档案及关联体重、就医记录已删除');
+          });
         });
       } else if (action === 'weight-add') {
         editingWeightId = '';
@@ -3781,12 +3789,15 @@
         turnPassportTo(targetPage);
       } else if (action === 'weight-delete') {
         var id = button.dataset.id;
-        if (!global.confirm('确定删除这条体重记录吗？')) return;
-        Core.deleteWeight(id, function (ok, error) {
-          if (!ok) { MP.UI.showToast(error); return; }
-          mode = 'home';
-          UI.render();
-          MP.UI.showToast('体重记录已删除');
+        var weightRow = (MP.state.weightRecords || []).find(function (row) { return row.id === id; });
+        var weightDetail = weightRow ? weightRow.date + ' · ' + weightText(weightRow.weightKg) + ' kg\n' : '';
+        confirmDelete('删除这条体重记录？', weightDetail + '删除后无法恢复。', function () {
+          Core.deleteWeight(id, function (ok, error) {
+            if (!ok) { MP.UI.showToast(error); return; }
+            mode = 'home';
+            UI.render();
+            MP.UI.showToast('体重记录已删除');
+          });
         });
       }
     });

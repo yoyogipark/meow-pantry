@@ -23,7 +23,7 @@
 
 - `npm run check:typography` 同时检查颜色：组件样式里出现 `#hex` 就失败。主题变量的定义（如 `--fh-text: #…`）可以写色值。
 - 同一个检查也拦组件声明里的 `rgba()` / `rgb()` / `hsl()`（阴影、遮罩也算）。历史存量按文件记在 `scripts/color-baseline.json`，只许减少不许增加：新增会失败；清理后数量变少也会提示运行 `npm run check:typography -- --update-baseline` 收紧基线。新写的阴影、遮罩一律先在 `css/tokens.css` 定义变量再引用。
-- **阴影 / 遮罩 token**（`css/tokens.css` 末尾，含深色值）：`--shadow-hairline / -chip / -pressed / -raised / -soft / -small / -small-neutral / -float / -faint / -photo / -nav / -accent / -sheet / -popup / -toast`、`--magnet-bevel`、`--drop-shadow-icon / -magnet`、`--overlay-discard`、`--overlay-sheet`、`--scrim`、`--scrim-strong`、`--on-accent-soft`、`--surface-glass`；卡片阴影用 `--page-card-shadow`。深色模式下这些阴影统一改为黑色基调。6 个样式文件现已全部无死 rgba（基线为 0）。需要「颜色 + 透明度」时写 `color-mix(in srgb, var(--palette-xxxxxx) 18%, transparent)`，`--palette-*` 在 `css/tokens.css` 里定义；阴影优先用上面的 `--shadow-*`。
+- **阴影 / 遮罩 token**（`css/tokens.css` 末尾，含深色值）：`--shadow-hairline / -chip / -pressed / -raised / -soft / -small / -small-neutral / -float / -faint / -photo / -nav / -accent / -sheet / -popup / -toast`、`--magnet-bevel`、`--drop-shadow-icon / -magnet`、`--overlay-bg`（所有弹窗背后的遮罩，暖棕）、`--overlay-sheet`、`--scrim`、`--scrim-strong`、`--on-accent-soft`、`--surface-glass`；卡片阴影用 `--page-card-shadow`。深色模式下这些阴影统一改为黑色基调。6 个样式文件现已全部无死 rgba（基线为 0）。需要「颜色 + 透明度」时写 `color-mix(in srgb, var(--palette-xxxxxx) 18%, transparent)`，`--palette-*` 在 `css/tokens.css` 里定义；阴影优先用上面的 `--shadow-*`。
 - 没人用的变量不留：`npm run check:typography` 会列出 CSS、JS、HTML 都没有引用的变量，删掉即可；成套配色里暂时用不到的（如 `--cat-med-bg`）写进脚本的 `keepVars`。
 - `css/tokens.css` 末尾的「固定色板」`--palette-<hex>` 是 2026-12 从组件样式里收拢的旧色值，值与迁移前一致、**不随深色模式变化**。这些地方在深色模式下仍是浅色写法，以后按页面改成语义变量（如 `--text-title`）时要同时核对深色模式。新代码不要再引用 `--palette-*`，用语义变量。
 
@@ -78,7 +78,7 @@
 | 危险实心 | `ios-btn ios-btn-danger-solid` | 红底白字 | 只用于二次确认弹窗里的最终确认 | 确认删除 |
 | 图标按钮 | `icon-btn` | 圆形，米色底；`--lg` 为 36px，`--outline` 为白底描边 | 没有文字的操作 | 关闭 ×、更多 ⋯ |
 
-二次确认弹窗（`UI.openConfirm`）的确认按钮默认是危险实心款。非破坏性的确认要传 `confirmTone: 'accent'`（例如开封、导入与恢复），或传 `backupConfirm: true`，此时按钮自动换成主按钮。
+二次确认弹窗（`UI.openConfirm`）的确认按钮默认是危险实心款。非破坏性的确认要传 `confirmTone: 'accent'`（例如开封、核销、合并位置、更正单位、导入与恢复）；红色只留给删除、丢弃、清空、清除暂存、撤销上次操作这类找不回来的操作，或传 `backupConfirm: true`，此时按钮自动换成主按钮。
 
 ### 3.2 尺寸
 
@@ -129,8 +129,8 @@
 | 带数量的 Chip | — | 数量放在右上角 20px 小圆里 | 橙底白字；数量为 0 时变灰 | 适口性分档、分类计数 |
 | 状态卡 | — | 整张卡可点 | 1.5px 橙描边，不改底色；数量为 0 时整卡变淡，但仍可点 | 库存页的库存 / 临期 / 过期 / 用完 |
 | 开关 | — | 46×28 | 打开时为橙色 | 设置项 |
-| 复选框 | — | 20×20，圆角 6 | 橙底白勾；整行可点 | 复诊已完成、保留原图 |
-| 单选卡片 | `.restore-mode-choices label` | 整张卡可点，圆角 14，1.5px 描边 | 淡橙底、橙描边、实心圆点 | 恢复方式 |
+| 复选框 | — | 20×20，圆角 6 | 橙底白勾；整行可点 | 复诊已完成、保留原图、确认弹窗的附加选项 |
+| 单选卡片 | `.restore-mode-choices label`、`.flavor-open-option` | 整张卡可点，圆角 14；圆点 20×20 自己画，不用浏览器自带的（会出现黑圈） | 淡橙底、橙描边、橙圈白心圆点 | 恢复方式、选择开封口味 |
 | 步进器 | — | 加减按钮为 32px 米色圆形 | 到最小值时 − 置灰 | 用药、营养品数量 |
 
 同一组 Tab 要么每个都带图标，要么都不带。
@@ -147,7 +147,7 @@
 | 备份状态条 | 高 44，圆角 16。待备份为金色 #FFF3DC；超过 7 天没备份或从未备份为淡红 #FBEAE8，带铃铛图标；已备份为绿色 #EEF5E2 | 已备份时「立即备份」降为次按钮样式 |
 | 弹出菜单 | 宽 176，外框用 `--popover-*`（与猫咪档案 ⋯ 弹窗相同），内边距 8，行间距 2，每项高 ≥ 44；详见 §5.2 | 按下为米色底；「删除」放最后，红色，上方加分隔线 |
 | 下拉选择框 | 高 44，圆角 12，右侧 ▾ | 聚焦时为橙描边加淡橙光圈 |
-| 底部确认弹窗 | 圆角 28，顶部有拖动条 | 左侧 Ghost（宽 120），右侧主按钮占满剩余宽度 |
+| 底部确认弹窗 | 白底、圆角 28、拖动条，没有图标和卡片；详见 §5.0 | 左 Ghost（米色底、无描边）、右主按钮，等宽、高 48、文字 16 / 700，不带彩色阴影 |
 
 首页备份横幅的弹出条件（满足任一条，且有待备份的保存）：
 
@@ -166,13 +166,44 @@
 - **添加与移除**：添加用橙色虚线或 Tint 胶囊。移除还没保存的内容用灰色 ×，不用红色。
 - **行内操作**：「编辑」为橙色，「删除」为红色 #EC4A4A，删除放在最右。左滑操作每格宽 64–88；删除类用红色（加 `is-danger`），其他用橙色。
 
-### 5.1 开封日期选择（确认开封弹窗、选择开封口味弹窗共用，`css/controls.css` 第 30 组）
+### 5.0 弹窗的共通外观（`css/controls.css` 第 30 组）
 
-- **方案 C：标签放进输入框**。一整行 `.open-date-field`：高 46、圆角 14、`--field-bg` 底、1px `--field-border`；左边 18px 日历图标（`--color-primary`）+「开封日期」13px / 800 `--text-title`，右边日期 14px / 700 右对齐 + 16px ›（`--text-weak`）。整行可点，点哪里都打开系统日期选择。日期不合法时描边变 `--status-danger-text`。不要再在输入框上方单独放标签，也不要把标签放在输入框左侧外面（方案 B 已否决）。
-- 快捷日期「今天 / 昨天 / 3天前 / 1周前」用表单 Chip `pill-chip`（§4）：高 30、左右 14、靠左排、间距 6；未选白底 + 1px `--ghost-border`、`--text-chip` 13px / 600；选中 `--color-primary-soft` 底 + 1.5px `--color-primary` 描边 + `--color-primary-text` 800，同时写 `aria-pressed="true"`。
-- 说明文字 13px `--text-muted`、行高 1.6，只有日期部分（`<strong>`）用 `--text-title` 700。
-- 同一种「选日期」底部面板也给其他页面用：容器加 `.date-sheet`（`css/controls.css` 第 30 组的规则写成 `:is(#confirmModalBackdrop.confirm-open-date, .date-sheet)`），结构照抄确认开封：拖动条 → 圆角方块图标 + 标题 / 副标题 → `.open-date-field` 日期行 → `.open-date-presets` 表单 Chip → 可选开关行 `.date-sheet-switch`（同日期行的框，开关沿用记喂食「扣减库存」开关）→ 取消 Ghost | 主按钮。目前用在就医详情「添加复诊」（`#followUpSheetBackdrop`）。
-- 确认开封弹窗（`.confirm-open-date`）的头部：拖动条 36×4（`--ghost-border`），圆角方块图标 `Utils.iconTile(MP.ICON_OPEN, 'accent')`（§5.2，和卡片菜单「记开封」是同一块，尺寸、颜色完全一致）+ 标题 18px / 800 + 商品名一行（「名称 规格 · 类别」12px `--text-muted`）。底栏为取消 Ghost + 主按钮（§3）。
+弹窗分两类，不要混用：
+
+- **确认类**（`UI.openConfirm` 的全部弹窗，以及容器加 `.date-sheet` 的「添加复诊」「选择要开封的口味」）：白底 `--page-card-bg`、圆角 28，**没有标题图标，也没有卡片**，只靠字号和细线分层。
+- **表单和列表类**（记喂食、记录体重、批次详情、库存流水、导入进度等）：米色底 `--sheet-cream` + 白卡，标题 18px / 800，右上角 32px 圆底 ×。
+
+确认类的尺寸（所有弹窗一样，不要给单个弹窗另写）：
+
+| 位置 | 尺寸 |
+|---|---|
+| 左右留白 / 底部留白 | 24 |
+| 拖动条 → 标题 | 20 |
+| 标题 | 22px / 800，行高 30，`--text-title` |
+| 说明 | 14px / 400，行高 22，`--text-muted`，离标题 4 |
+| 说明 → 内容 | 12 |
+| 内容行 `.sheet-card-row` | 最低 52，每行下面 1px `--field-border` 细线 |
+| 行标签（只读） | 14px / 400 `--text-muted`，左对齐 |
+| 行标签（可操作，如「数量」） | 14px / 700 `--text-title` |
+| 数值 | 16px / 700 `--text-title`，右对齐；补充说明 13px `--text-muted` |
+| 行内输入框、下拉框 | 高 36，胶囊，`--sheet-cream` 底，无描边 |
+| 内容 → 按钮 | 24 |
+| 按钮 | 两个等宽，间距 12，高 48，16px / 700；取消为 `--sheet-cream` 底 |
+
+- **要用户核对的内容放进内容行，不要写进长句**：`UI.openConfirm` 传 `facts: [{label, value, note, accent}]`。例如喂食提醒「这次份量 300克 平时约 37克」，合并位置「你填的 / 已有的」，同步体重「这次的体重 / 就医日期」。说明只留一两句。`accent` 用橙字标出会被采用的那一项。
+- 勾选、单选只让小方块 / 圆点变橙，不给整行上色。危险操作只用红色主按钮表示。
+- **库存核销**：数量和勾选同一行，左「数量 1罐 ⌃⌄」，右「☐ 记入每日记录」；核销多件并勾选时，下面多一行「实际吃了几罐」（药品是「用了」）。
+- **删除喂食记录 / 丢弃过期库存**：商品行左边 48×48 商品图（`MP.getItemCoverSrc`，没拍照用类别插画），不用类别图标。
+- 背后的遮罩只用 `--overlay-bg`（`.modal-backdrop` 自带），不要单独改色。
+- **画了拖动条就要能下拉关闭**：拖动条和标题区加 `.sheet-swipe-zone`，用 `UI.bindSheetSwipeClose`。确认弹窗下拉等于取消。不能关闭的弹窗（导入进度）和居中的看图弹窗不画拖动条。
+
+### 5.1 日期选择（确认开封、选择开封口味、添加复诊共用，`css/controls.css` 第 30 组）
+
+- 日期行 `.open-date-field`：高 52，左边标签 14px `--text-muted`，右边日期 16px / 700 + 16px ›（`--text-weak`），下面细线；没有框，也没有日历图标。整行可点，点哪里都打开系统日期选择。日期不合法时细线变 `--status-danger-text`。
+- 快捷日期 `.open-date-presets`：几个选项**等宽铺满一行**，间距 8，高 36，14px；未选 `--sheet-cream` 底、无描边，选中 `--color-primary-soft` 底 + 1.5px `--color-primary` 描边 + `--color-primary-text` 700，同时写 `aria-pressed="true"`。
+- 说明里只有日期部分（`<strong>`）用 `--text-title` 700。确认开封的标题下面先写商品名（「名称 规格 · 类别」），再写说明。
+- 可选开关行 `.date-sheet-switch`：和内容行同高，开关沿用记喂食「扣减库存」开关。目前用在「添加复诊」（`#followUpSheetBackdrop`）。
+- 选择要开封的口味：口味是单选行 `.flavor-open-option`，名称 16px / 700，右边「剩余 2罐」14px；没选口味时「确认开封」不可点。
 
 ### 5.2 「开封」图标、圆角方块图标与卡片 ⋮ 菜单（`css/controls.css` 第 31、32 组）
 
@@ -589,7 +620,7 @@
 - **适口性档案**：拆成上下两块。上块是点点托盘（`.tray.pal-tray`）：标题行、文字 Tab（`.text-tabs`，食品 / 营养品 / 药品，数量纯文字，选中项垫荧光笔）、评价分布条、4 张心情便签（4 列、gap 6、白底 1.5px 描边、圆角 14，依次旋转 -1.5° / 1° / -1° / 1.5°，顶部 `.magnet` 取心情色；数字用心情文字色，标签是高 18 的小胶囊；选中项换心情浅底和描边并取消旋转，数量为 0 的便签 opacity .55 且不可点）。下块是白卡「评价一览」，右上绿色胶带，标题左边是粉色列表图标块，右侧灰色胶囊「N 条」，筛选时标题后追加「· 超爱吃」（心情文字色）；筛选条、商品列表和分页都在这张卡里。商品行第二行是小猫头 + 在库数量，「+ 复购」只在库存 ≤1 时显示（0 时主色）。心情表情仍用 emoji（测试依赖 emoji 文本）。
 - **品牌与偏好**：「近 30 天喂食」见 §20.7；护理行右端是 30px 白圆里的小猫头；品牌徽章前三名带金 / 银 / 铜小奖牌（`--medal-*`）。
 - **Pill 配色**：`.pill--ok / --warn / --danger / --neutral`（`css/controls.css` 第 19 组）。**步进器**：`.stepper` / `.stepper-btn` / `.stepper-value`。
-- **丢弃过期库存弹窗**（`#confirmModalBackdrop.confirm-discard`）：底部弹窗，圆角 28、顶部粉色胶带、36×4 拖动条；头部哭脸猫圆形 46px；商品卡复用 delete-log 记录结构，带「已开封 / 开封余量未记录」Pill 和红色「已过期」；说明框虚线暖底；数量行用步进器；按钮「取消」flex 1、「确认丢弃」flex 1.7 红底带垃圾桶。
+- **丢弃过期库存弹窗**（`#confirmModalBackdrop.confirm-discard`）：外壳和商品行见 §5.0；说明「只扣库存，不记录喂食，丢掉后不能撤回」；内容是商品行（名称、「已开封 · 开封剩余…」、红色「已过期」）+ 数量步进器；「确认丢弃」红底，不带图标。
 - 仍未落实：功效储备「查看全部 N 款 ›」链接；MoodFace 的 SVG 表情；品牌「显示全部」按钮改为次样式整宽的细节核对。
 
 ## 20. 便签墙共通件（`css/controls.css` 第 20–23 组，颜色在 `css/tokens.css` 末尾）
@@ -712,6 +743,7 @@
 - 内容区底部不会被底栏遮住：录入商品的底栏在文档流末尾（sticky），档案侧页面自带底部留白。
 
 **弹窗**
+- 删除、放弃修改等确认一律用 `UI.openConfirm`，不要直接用浏览器的 `confirm()`；档案页统一走 `confirmDelete`。
 - 高度最多 92dvh（按浏览器工具栏展开后的可见高度算，不要只写 vh）；拖拽条、标题行、✕ 固定在顶部，主按钮固定在底部，只有中间内容区滚动（`overflow-y: auto; overscroll-behavior: contain`）。
 - 内容滚动后标题行下方出现 1px 分隔线，滚回顶部隐藏（`UI.bindScrollDivider`，`.has-scroll-divider.is-scrolled`）。
 - 键盘弹出时把当前输入框滚动到可见位置（同 `UI.bindFormKeyboard`）。

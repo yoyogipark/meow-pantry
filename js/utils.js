@@ -720,12 +720,6 @@
     return Number.isFinite(grams) && grams > 0 ? Math.round(grams) + 'g' : '';
   };
 
-  // e.g. 2/3罐（约57g）
-  Utils.formatPortionText = function (fraction, unit, unitGrams) {
-    var grams = Utils.formatPortionGrams(fraction, unitGrams);
-    return Utils.formatPortionNumber(fraction) + (unit || '') + (grams ? '（约' + grams + '）' : '');
-  };
-
   // Opened + sealed balance, e.g. 余 5罐 + 2/3罐（约482g）
   Utils.formatStockBalance = function (item) {
     var unit = item.unit || '';

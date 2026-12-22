@@ -270,16 +270,6 @@
     attach();
     scrollFades.set(row, { io: io, mo: mo, start: start, end: end });
   };
-  UI.unbindScrollFade = function (row) {
-    var entry = scrollFades.get(row);
-    if (!entry) return;
-    entry.io.disconnect();
-    entry.mo.disconnect();
-    entry.start.remove();
-    entry.end.remove();
-    row.classList.remove('fade-left', 'fade-right');
-    scrollFades.delete(row);
-  };
   UI.bindScrollFades = function () {
     document.querySelectorAll('.filter-chips, #dailyQuickFeedTrack, #feedPortionChips').forEach(UI.bindScrollFade);
   };
@@ -329,15 +319,6 @@
     attach();
     hscrolls.set(outer, { io: io, mo: mo, nodes: nodes, track: track });
   };
-  UI.unbindHScroll = function (outer) {
-    var entry = hscrolls.get(outer);
-    if (!entry) return;
-    entry.io.disconnect();
-    entry.mo.disconnect();
-    Object.keys(entry.nodes).forEach(function (key) { entry.nodes[key].remove(); });
-    outer.classList.remove('fade-left', 'fade-right');
-    hscrolls.delete(outer);
-  };
   UI.bindHScrolls = function () {
     document.querySelectorAll('.hscroll').forEach(UI.bindHScroll);
   };
@@ -360,57 +341,45 @@
   };
 
   UI.openConfirm = function (title, message, okLabel, onConfirm, extraOpt) {
-    var deleteLog = extraOpt && extraOpt.deleteLog;
-    document.getElementById('confirmModalBackdrop').classList.toggle('confirm-delete-log', Boolean(deleteLog));
-    document.getElementById('confirmModalBackdrop').classList.toggle('confirm-open-action', Boolean(extraOpt && extraOpt.confirmTone === 'accent'));
-    if (deleteLog) {
-      document.getElementById('deleteLogCategoryIcon').innerHTML = MP.Utils.getCategoryIcon(deleteLog.category);
-      document.getElementById('deleteLogName').textContent = deleteLog.name;
-      document.getElementById('deleteLogMeta').textContent = deleteLog.meta;
-      document.getElementById('deleteLogAmount').textContent = deleteLog.amount;
-      document.getElementById('deleteLogRestoreAmount').textContent = deleteLog.restore;
-    }
-    var backupConfirm = Boolean(extraOpt && extraOpt.backupConfirm);
+    extraOpt = extraOpt || {};
+    var deleteLog = extraOpt.deleteLog;
+    var discardOpt = extraOpt.discard;
+    var backupConfirm = Boolean(extraOpt.backupConfirm);
+    var accentConfirm = backupConfirm || extraOpt.confirmTone === 'accent';
+    var openDateItem = extraOpt.openDateItem;
     var confirmBackdrop = document.getElementById('confirmModalBackdrop');
-    var confirmIcon = confirmBackdrop.querySelector('.delete-log-icon');
-    if (confirmIcon && !confirmIcon.dataset.defaultIcon) confirmIcon.dataset.defaultIcon = confirmIcon.innerHTML;
+    confirmBackdrop.classList.toggle('confirm-delete-log', Boolean(deleteLog));
+    confirmBackdrop.classList.toggle('confirm-open-action', extraOpt.confirmTone === 'accent');
     confirmBackdrop.classList.toggle('confirm-backup', backupConfirm);
-    if (confirmIcon) confirmIcon.innerHTML = backupConfirm
-      ? '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg>'
-      : confirmIcon.dataset.defaultIcon;
-    confirmBackdrop.classList.toggle('confirm-unsaved', Boolean(extraOpt && extraOpt.unsaved));
-    var discardOpt = extraOpt && extraOpt.discard;
+    confirmBackdrop.classList.toggle('confirm-unsaved', Boolean(extraOpt.unsaved));
     confirmBackdrop.classList.toggle('confirm-discard', Boolean(discardOpt));
     var subtitle = confirmBackdrop.querySelector('.delete-log-subtitle');
-    if (subtitle && !subtitle.dataset.defaultText) subtitle.dataset.defaultText = subtitle.textContent;
-    if (subtitle) subtitle.textContent = discardOpt ? '丢掉后库存会减少，这一步不能撤回' : subtitle.dataset.defaultText;
-    if (confirmIcon && discardOpt) confirmIcon.innerHTML = UI.catFace ? UI.catFace('used', 'sad') : confirmIcon.dataset.defaultIcon;
-    if (discardOpt && discardOpt.card) {
-      var card = discardOpt.card;
-      document.getElementById('deleteLogCategoryIcon').innerHTML = MP.Utils.getCategoryIcon(card.category);
-      document.getElementById('deleteLogName').textContent = card.name;
-      document.getElementById('deleteLogMeta').innerHTML = (card.pills || []).map(function (pill) {
-        return '<span class="pill pill--m pill--' + pill.tone + '">' + MP.Utils.escapeHtml(pill.text) + '</span>';
-      }).join('');
-      document.getElementById('deleteLogAmount').innerHTML = '<span class="pill pill--m pill--danger">已过期</span>';
+    subtitle.textContent = discardOpt ? '只扣库存，不记录喂食，丢掉后不能撤回' : deleteLog ? '删除后无法恢复' : '';
+    // Product row shared by 删除喂食记录 and 丢弃过期库存: photo (or the category's drawing), name, one line of facts.
+    var record = deleteLog || (discardOpt && discardOpt.card);
+    confirmBackdrop.querySelector('.delete-log-record').classList.toggle('hidden-view', !record);
+    if (record) {
+      document.getElementById('deleteLogCategoryIcon').innerHTML = record.cover
+        ? '<img ' + MP.Utils.photoAttributes(record.cover, record.item) + ' alt="">' : MP.Utils.getCategoryIcon(record.category);
+      document.getElementById('deleteLogName').textContent = record.name;
+      document.getElementById('deleteLogMeta').textContent = record.meta;
+      document.getElementById('deleteLogAmount').innerHTML = deleteLog
+        ? MP.Utils.escapeHtml(deleteLog.amount) : '<span class="pill pill--m pill--danger">已过期</span>';
     }
-    var footnote = document.getElementById('confirmFootnote');
-    footnote.textContent = backupConfirm ? (extraOpt.footnote || '') : '';
-    footnote.classList.toggle('hidden-view', !footnote.textContent);
+    document.getElementById('deleteLogRestoreAmount').textContent = deleteLog ? deleteLog.restore : '';
+    // Read-only facts the question is about: [{label, value, note, accent}], one row each (DESIGN-SYSTEM.md §5.0).
+    var facts = extraOpt.facts || [];
+    var factList = document.getElementById('confirmFacts');
+    factList.innerHTML = facts.map(function (fact) {
+      return '<div class="sheet-card-row confirm-fact"><span>' + MP.Utils.escapeHtml(fact.label) + '</span><strong' +
+        (fact.accent ? ' class="is-accent"' : '') + '>' + MP.Utils.escapeHtml(fact.value) +
+        (fact.note ? '<small>' + MP.Utils.escapeHtml(fact.note) + '</small>' : '') + '</strong></div>';
+    }).join('');
+    factList.classList.toggle('hidden-view', !facts.length);
     document.getElementById('confirmTitle').textContent = title;
     document.getElementById('confirmMessage').textContent = message;
     document.getElementById('confirmOkBtn').textContent = okLabel || '确定';
-    if (backupConfirm) {
-      document.getElementById('confirmOkBtn').insertAdjacentHTML('afterbegin',
-        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>');
-    }
-    if (discardOpt) {
-      document.getElementById('confirmOkBtn').insertAdjacentHTML('afterbegin',
-        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg>');
-    }
-    document.getElementById('confirmDiscardNote').classList.toggle('hidden-view', !discardOpt);
     document.getElementById('confirmOkBtn').disabled = false;
-    var accentConfirm = backupConfirm || Boolean(extraOpt && extraOpt.confirmTone === 'accent');
     document.getElementById('confirmOkBtn').classList.toggle('ios-btn-primary', accentConfirm);
     document.getElementById('confirmOkBtn').classList.toggle('ios-btn-danger-solid', !accentConfirm);
     var extraWrap = document.getElementById('confirmExtraOptionWrap');
@@ -429,10 +398,12 @@
     stock.options.length = 0;
     if (redemption) {
       if (redemption.quantity > 1 && !redemption.all) stock.add(new Option('1' + redemption.unit, '1'));
-      stock.add(new Option('剩余全部 ' + redemption.quantity + redemption.unit, redemption.quantity));
+      stock.add(new Option('全部 ' + redemption.quantity + redemption.unit, redemption.quantity));
     }
     document.getElementById('confirmStockQuantityWrap').classList.toggle('hidden-view', !redemption || stock.options.length < 2);
-    document.getElementById('confirmMedicationUsageModeWrap').classList.toggle('hidden-view', !(extraOpt && extraOpt.medicationUsageMode));
+    document.getElementById('confirmMealQuantityLabel').textContent = redemption
+      ? '实际' + (extraOpt.medicationUsageMode ? '用' : '吃') + '了几' + redemption.unit : '';
+    document.getElementById('confirmMedicationUsageModeWrap').classList.toggle('hidden-view', !extraOpt.medicationUsageMode);
     document.getElementById('confirmMedicationUsageMode').value = '';
     var discard = extraOpt && extraOpt.discard;
     var discardWrap = document.getElementById('confirmDiscardQuantityWrap');
@@ -453,13 +424,10 @@
     restoreWrap.classList.toggle('hidden-view', !(extraOpt && extraOpt.restoreMode));
     if (extraOpt && extraOpt.restoreMode) restoreWrap.querySelector('[value="merge"]').checked = true;
     var openDateWrap = document.getElementById('confirmOpenDateWrap');
-    var openDateItem = extraOpt && extraOpt.openDateItem;
     confirmBackdrop.classList.toggle('confirm-open-date', Boolean(openDateItem));
     if (openDateItem) {
-      // Header: the same open tile as the card menu's 记开封 + the product being opened (DESIGN-SYSTEM.md §5.1).
-      if (confirmIcon) confirmIcon.innerHTML = MP.Utils.iconTile(MP.ICON_OPEN, 'accent');
       var openCategory = MP.CATEGORIES[openDateItem.category];
-      if (subtitle) subtitle.textContent = [[openDateItem.name, MP.Utils.formatInventoryItemSpec(openDateItem)].filter(Boolean).join(' '),
+      subtitle.textContent = [[openDateItem.name, MP.Utils.formatInventoryItemSpec(openDateItem)].filter(Boolean).join(' '),
         openCategory && openCategory.label].filter(Boolean).join(' · ');
       openDateWrap.classList.remove('hidden-view');
       UI.prepareOpenDatePicker(openDateWrap, extraOpt.openDateItem, extraOpt.openDate || MP.Utils.getTodayStr());
@@ -468,6 +436,10 @@
       openDateWrap.dataset.itemId = '';
     }
     UI.syncRedemptionPortion();
+    var optionRow = document.getElementById('confirmOptionRow');
+    optionRow.classList.toggle('hidden-view', !optionRow.querySelector(':scope > :not(.hidden-view)'));
+    var card = document.getElementById('confirmCard');
+    card.classList.toggle('hidden-view', !card.querySelector(':scope > :not(.hidden-view)'));
     pendingConfirmFn = onConfirm;
     pendingAlternativeFn = extraOpt && extraOpt.onAlternative;
     pendingCancelFn = extraOpt && extraOpt.onCancel;
