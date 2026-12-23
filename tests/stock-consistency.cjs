@@ -812,7 +812,6 @@ async function run() {
   assert.deepEqual(Array.from(el('feedFlavorPal').options, option => option.textContent),
     ['未评价', '😍 超爱吃', '😋 正常吃', '😐 需哄吃', '😣 不爱吃']);
   el('feedDeductStock').click();
-  ui.syncFeedSplitCanUI(mixedSticks);
   assert.equal(el('feedDeductStock').checked, false);
   set('feedFlavorSelect', 'stick-1');
   assert.equal(el('feedDeductStock').checked, false);
@@ -890,6 +889,20 @@ async function run() {
   el('toastEl').querySelector('button').click();
   await settle();
   assert.equal(wholeSticks.quantity, 3);
+
+  // 日用品：先填的日期，不会因为再填品牌、品名或类型被清空
+  for (const [mode, field, date] of [['production', 'fieldProdDate', yesterday], ['expiry', 'fieldExpDate', '2028-01-01']]) {
+    reset();
+    ui.openAddModal();
+    el('modalCatSelector').querySelector('[data-form-cat="supplies"]').click();
+    el('stockDateMode').querySelector('[data-stock-date="' + mode + '"]').click();
+    set(field, date);
+    set('fieldBrand', '测试牌');
+    set('fieldName', '湿巾');
+    set('fieldSubtype', '清洁用品');
+    assert.equal(el(field).value, date);
+    ui.closeItemModal();
+  }
 
   // 湿粮用途开关：主食 | 零食
   reset();
@@ -1173,8 +1186,9 @@ async function run() {
     reset(pickerArchived);
     ui.openFeedModal('', today);
     assert.equal(el('feedItemId').value, '');
-    assert.equal(el('feedForm').dataset.manualProduct, 'true');
-    ui.returnToFeedStock();
+    assert.ok(!el('feedReturnToStock').closest('[data-feed-manual]').classList.contains('hidden-view'));
+    el('feedReturnToStock').click();
+    assert.equal(el('feedStockPicker').open, true, '「改选仓库商品」会展开批次列表');
     assert.equal(el('feedStockResults').querySelector('.feed-stock-archive-group'), null);
     assert.deepEqual(searchBatches('同名湿粮'), []);
     searchBatches('');
@@ -4971,7 +4985,7 @@ async function run() {
   assert.match(el('feedStockManualChoices').textContent, /记录未入库药品.*填写名称、用量 · 不扣库存/);
   assert.equal(el('feedStockResults').querySelector('[data-feed-stock-id="' + archiveDose.id + '"]'), null);
   set('feedNoteInput', '共同备注');
-  ui.showFeedAmountError('请填写用量');
+  el('feedAmountInput').dispatchEvent(new w.Event('invalid'));
   el('feedCareTypeGroup').querySelector('[data-feed-care-type="supplement"]').click();
   assert.equal(el('feedDateInput').value, today);
   assert.equal(el('feedNoteInput').value, '共同备注');
@@ -4992,7 +5006,7 @@ async function run() {
   el('feedCareTypeGroup').querySelector('[data-feed-care-type="medication"]').click();
   assert.deepEqual(Array.from(el('feedMedicationOutcomeChoices').children, button => button.textContent),
     ['😊顺利', '🥺需哄喂', '😣抗拒', '🤮吐了']);
-  assert.equal(el('feedAmountError').textContent, '请填写用量');
+  assert.equal(el('feedAmountError').textContent, '请填写投喂份量或选择下方快捷份量');
   assert.equal(el('feedNextReminderDays').value, '0');
   el('feedCareTypeGroup').querySelector('[data-feed-care-type="supplement"]').click();
   el('feedStockChoices').querySelector('[data-feed-stock-id="' + supplementBatch.id + '"]').click();
@@ -5628,7 +5642,8 @@ async function run() {
   palChoice('coax').click();
   assert.equal(el('feedFlavorPal').value, 'coax');
   assert.equal(palChoice('coax').getAttribute('aria-pressed'), 'true');
-  delete el('feedFlavorPal').dataset.manual;
+  ui.closeFeedModal();
+  ui.openFeedModal(rated.id, today);
   set('feedStockSelect', unrated.id);
   assert.equal(el('feedFlavorPal').value, '');
   set('feedStockSelect', ratedMix.id);
@@ -5900,7 +5915,8 @@ async function run() {
   assert.match(supplyCard.querySelector('.supply-current-cycle').textContent, /当前这包.*开封.*已用 0天.*预计还能用 20 天/s);
   assert.equal(supplyCard.querySelector('.supply-inventory-dates'), null);
   assert.doesNotMatch(el('dailyQuickFeedBox').textContent, /豆腐猫砂/);
-  ui.populateFeedStockDropdown();
+  ui.openFeedModal('');
+  ui.closeFeedModal();
   assert.ok(!Array.from(el('feedStockSelect').options, option => option.value).includes(supply.id));
   state.catFilter = 'supplies';
   renderEveryTab();
@@ -7411,27 +7427,35 @@ async function run() {
   el('feedDeductStock').click();
   set('feedAmountInput', '1/2');
   assert.equal(el('feedDeductStock').checked, false);
-  assert.equal(ui.currentFeedAmount(unitDry), '0.5g');
   set('feedAmountInput', '1/4克');
-  assert.equal(ui.currentFeedAmount(unitDry), '0.25克');
   set('feedStockSelect', unitWet.id);
   assert.equal(el('feedAmountUnitSwitch').classList.contains('hidden-view'), false);
   assert.equal(el('feedAmountUnitSwitch').querySelector('[data-feed-unit="can"]').getAttribute('aria-pressed'), 'true');
   assert.equal(el('feedDeductStock').checked, false);
   set('feedAmountInput', '1/2');
-  assert.equal(ui.currentFeedAmount(unitWet), '1/2罐');
   set('feedStockSelect', unitFreeze.id);
   assert.equal(el('feedAmountDefaultUnit').textContent, '默认：块');
   set('feedAmountInput', '1.5');
-  assert.equal(ui.currentFeedAmount(unitFreeze), '1.5块');
   assert.equal(el('feedDeductStock').checked, false);
   set('feedAmountInput', '2g');
-  assert.equal(ui.currentFeedAmount(unitFreeze), '2g');
   set('feedStockSelect', unitWet.id);
   el('feedPortionChips').querySelector('[data-frac="0.5"]').click();
   assert.equal(el('feedAmountInput').value, '半罐（约50g）');
-  assert.equal(ui.currentFeedAmount(unitWet), '半罐');
   ui.closeFeedModal();
+  // 没写单位的按默认单位记下来
+  for (const [item, typed, saved] of [[unitDry, '1/2', '0.5g'], [unitDry, '1/4克', '0.25克'], [unitWet, '1/2', '1/2罐'],
+    [unitWet, '半罐（约50g）', '半罐'], [unitFreeze, '1.5', '1.5块'], [unitFreeze, '2g', '2g']]) {
+    ui.openFeedModal(item.id, today);
+    set('feedAmountInput', typed);
+    if (el('feedDeductStock').checked) el('feedDeductStock').click();
+    if (el('feedAutoOpen').checked) el('feedAutoOpen').click();
+    const logsBefore = state.logs;
+    state.logs = [];
+    el('feedForm').requestSubmit();
+    if (!el('confirmModalBackdrop').classList.contains('hidden-view')) el('confirmOkBtn').click();
+    assert.equal(state.logs[0]?.amount, saved, typed);
+    state.logs = logsBefore;
+  }
 
   ui.openFeedModal('', today, true);
   set('feedStockSelect', '__unstocked__');

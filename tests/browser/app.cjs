@@ -124,6 +124,12 @@ function createApp(page) {
 
     // ---- 喂食 ----
     openFeedFromCard: () => page.tap('[data-action=log-feed]'),
+    async openQuickFeed() { await app.tab('daily'); await page.tap('#openQuickFeedBtn'); await page.waitFor('#feedForm'); },
+    async feedKind(kind) { await page.tap('#feedTypeTrigger'); await page.tap(`[data-feed-kind=${kind}]`); },
+    async pickFeedBatch(text) { await page.tap('#feedStockPickerTrigger'); await page.tap('#feedStockChoices button', text); },
+    feedField: id => page.evaluate(name => document.getElementById(name).value, id),
+    feedTitle: () => page.text('#feedModalTitle'),
+    feedDeductText: () => page.evaluate(() => document.querySelector('#feedSplitAutoInfo').textContent),
     feedFormOpen: () => page.has('#feedForm'),
     feedUnit: unit => page.tap(`[data-feed-unit=${unit}]`),
     feedPortion: text => page.tap('[data-package-portion]', text, { exact: true }),

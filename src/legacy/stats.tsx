@@ -51,7 +51,7 @@ export function installStats(): void {
   const actions: StatsActions = {
     selectTab(tab) { app.state.statsSubTab = tab; update(); },
     feed(itemId, flavorId) {
-      app.UI.openFeedModal(itemId);
+      app.UI.openFeedModal?.(itemId);
       if (!flavorId) return;
       const select = document.getElementById('feedFlavorSelect') as HTMLSelectElement;
       select.value = flavorId;

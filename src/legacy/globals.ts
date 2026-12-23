@@ -3,6 +3,7 @@
 
 import type { CardAction, Tier } from '../ui/pantry/types';
 import type { FormShell } from '../ui/profile/types';
+import type { Portion, PortionItem } from './feed-portion';
 import type { BatchStock, CategoryForecast, ExpiryRisk, FoodCategory, ForecastFlavor, ForecastItem } from '../core/forecast';
 
 interface LegacyUtils {
@@ -17,11 +18,28 @@ interface LegacyUtils {
   shiftDaysFromDate(date: string, days: number): string;
   getWeekdayName(date: string): string;
   formatSentenceDate(date: string): string;
-  formatFeedingDate(date: string): string;
+  formatFeedingDate(date: string, reference?: string): string;
   formatRelativeYearDate(date: string | undefined, today: string): string;
   normalizeFeedingDateTime(value: unknown): string;
   normalizeMealSlot(slot: unknown): string;
   mealSlotOptions(): { id: string; label: string; icon: string }[];
+  getCurrentMealSlot(): string;
+  getMealSlotFromDateTime(time: string): string;
+  /** 凌晨 3 点前算前一天。 */
+  getFeedingDateFromTime(time: string): string;
+  formatFeedingDateTime(time: string): string;
+  /** 2026-12-02 18:20 */
+  getNowDateTimeStr(): string;
+  addShelfLife(date: string, amount: number, unit: 'days'): string;
+  /** 「85g」拆成 [全文, '85', 'g', 单位]。 */
+  parsePortionSpec(spec: string): RegExpExecArray | null;
+  itemPortionSpec(item: { unit_net_weight_g?: unknown }): string;
+  /** 旧数据把净含量写在规格里。 */
+  legacyUnitWeight(spec: string | undefined, unit: string | undefined): number;
+  /** 0.5 写成 1/2。 */
+  formatPortionNumber(value: number): string;
+  /** 余 5罐 + 2/3罐（约482g） */
+  formatStockBalance(item: LegacyItem): string;
   formatNumber(value: number, maxDigits?: number): string;
   formatQuantity(value: number, unit: string): string;
   formatFileSize(bytes: number): string;
@@ -81,7 +99,7 @@ interface LegacyUtils {
 export type Category = 'dry' | 'can' | 'freeze' | 'treat' | 'supp' | 'med' | 'supplies';
 export type CategoryGroup = 'food' | 'supp' | 'med' | 'supplies';
 
-export interface LegacyFlavor extends ForecastFlavor { id: string; name: string; palatability?: string; perPack?: number; spec?: string }
+export interface LegacyFlavor extends ForecastFlavor { id: string; name: string; palatability?: string; perPack?: number; spec?: string; revision?: string }
 
 export interface LegacyItem extends ForecastItem {
   id: string;
@@ -162,6 +180,15 @@ export interface LegacyLog {
   reminderDone?: boolean;
   deductedUnit?: number;
   deductedFrac?: number;
+  portionChange?: FeedingChange;
+  flavorChange?: FeedingChange;
+  consumeHistoryId?: string;
+  flavorId?: string;
+  flavorPalatability?: string;
+  medicationUsageMode?: string;
+  careType?: string;
+  /** 自制、没有品牌的食物。 */
+  unstocked?: boolean;
   /** 记录时商品的规格，商品改了或删了也能换算。 */
   productSpec?: string;
   productUnit?: string;
@@ -191,6 +218,21 @@ export interface StockEntry {
   evaluation: ItemEvaluation;
 }
 
+/** 扣库存的方案：used 是扣几件，after 是扣完开封的一件还剩多少。 */
+export interface FeedingPlan {
+  error?: string;
+  used?: number;
+  after?: number;
+  /** 用完开着的一件（剩 previous），再从新的一件扣 nextUsed。 */
+  rollover?: boolean;
+  previous?: number;
+  nextUsed?: number;
+  /** 一次用掉几件没开封的。 */
+  sealedUnits?: number;
+}
+/** 实际扣了多少；before 用来撤销。 */
+export interface FeedingChange { units: number; fraction: number; revision?: string; before?: object }
+
 /** 一条库存流水。 */
 export interface StockEvent {
   action: string;
@@ -209,6 +251,16 @@ export interface StockEvent {
 type Packaging = NonNullable<LegacyItem['purchasePackaging']>;
 
 export interface LegacyDomain {
+  /** 这次份量怎么扣库存；不能扣时 error 说明原因。 */
+  planFeedingPortion(item: LegacyItem, flavor: LegacyFlavor | undefined, portion: Portion, options?: { sealedOnly: boolean }): FeedingPlan;
+  feedBatchPortion(item: LegacyItem, plan: FeedingPlan, date: string, amount: string, usageMode: string): FeedingChange | null;
+  feedFlavor(item: LegacyItem, flavor: LegacyFlavor, fraction: number | undefined, finish: boolean | undefined, date: string, inventoryOnly: boolean, sealedOnly: boolean,
+    plan: FeedingPlan): FeedingChange | null;
+  openFlavor(item: LegacyItem, flavor: LegacyFlavor, date: string): boolean;
+  /** 整理好、放进记录列表，返回放进去的那一条。 */
+  appendFeedingLog(entry: object): LegacyLog;
+  updateMedicationUsageMode(itemId: string, historyId: string | undefined, mode: string): void;
+  normalizeMedicationOutcome(outcome: string | undefined): string | undefined;
   /** 补齐、整理成标准的商品记录。 */
   sanitizeItem(raw: object): LegacyItem;
   /** 填得不对时为 null。 */
@@ -242,7 +294,7 @@ export interface LegacyDomain {
   archiveQuantityGroupId(item: LegacyItem): string;
   isFullyRevertedStockArchive(item: LegacyItem): boolean;
   groupEmptyItemsByProduct(items: LegacyItem[]): ArchiveGroup[];
-  getLastFedInfoForItem(item: LegacyItem): { date?: string } | null;
+  getLastFedInfoForItem(item: LegacyItem, accepts?: (log: LegacyLog) => boolean): LegacyLog | null;
   getSupplyBatchEstimate(item: LegacyItem, group: SupplyEstimate | undefined): SupplyEstimate & { remainingDays: number | null };
   getSupplyUsageEstimates(items: LegacyItem[], history: unknown[]): {
     key: string; item: LegacyItem; quantity: number; remainingDays: number | null; averageCycleDays: number | null; openedCount: number; sampleCount: number;
@@ -392,7 +444,7 @@ export interface PhotoGroup { kind: 'photo' | 'report' | 'receipt'; attachmentId
 export interface LegacyState {
   items: LegacyItem[];
   logs: LegacyLog[];
-  stockHistory: unknown[];
+  stockHistory: { id: string; itemId: string }[];
   cats: LegacyCat[];
   weightRecords: LegacyWeight[];
   medicalRecords: LegacyVisit[];
@@ -503,13 +555,6 @@ export interface LegacyUI {
   /** 每种口味还剩多少；remaining 为 true 时返回 HTML。 */
   flavorStockText(item: LegacyItem, plain: boolean, remaining: boolean): string;
   purchasePackagingLabel(pack: NonNullable<LegacyItem['purchasePackaging']>, unit: string | undefined): string;
-  /** date 不传时用当前时间；fromDaily 表示从每日记录页打开。 */
-  openFeedModal(itemId: string, date?: string, reopen?: boolean, manual?: boolean, fromDaily?: boolean): void;
-  openEditFeedModal(logId: string): void;
-  openFeedFromReminder(log: LegacyLog): void;
-  /** 把「半罐」「1/2袋」换成占一件的比例。 */
-  parseFeedPortion(text: string, item: { unit?: string; feedUsageUnit?: string; feedUsagePerItem?: number }):
-    { valid?: boolean; finish?: boolean; fraction?: number };
   /** 估算备份大小；算好时调用 show（可能是立即，也可能稍后，也可能不调用）。 */
   estimateBackupSize(preview: boolean, writable: boolean, show: (bytes: number) => void): void;
   logStorageDiagnostics(preview: boolean, writable: boolean): void;
@@ -536,6 +581,16 @@ export interface LegacyUI {
   closePantryDetail?(): void;
   /** 打开「批次详情」弹窗。 */
   openPantryBatch?(itemId: string): void;
+  mountFeedForm?(): void;
+  /** date 不传时用当前时间；manual 表示手填商品；fixedProduct 表示不能换商品；fromDaily 表示从每日记录页打开。 */
+  openFeedModal?(itemId: string, date?: string, manual?: boolean, fixedProduct?: boolean, fromDaily?: boolean): void;
+  openEditFeedModal?(logId: string): void;
+  openFeedFromReminder?(log: LegacyLog): void;
+  closeFeedModal?(): void;
+  /** 有没保存的内容时先问。 */
+  requestCloseFeedModal?(): void;
+  /** 把「半罐」「1/2袋」换成占一件的比例。 */
+  parseFeedPortion?(text: string, item: PortionItem): Portion;
   mountStockForm?(): void;
   openAddModal?(): void;
   /** focusId：打开后定位到哪个输入框。 */
@@ -616,6 +671,14 @@ export interface LegacyApp {
     units?: string[]; defaultUnit?: string; conversionLayout?: 'none' | 'inline' | 'collapsible'; feedUnit?: string; help?: string; selectLiquidUnit?: boolean;
   }>>>;
   FEED_USAGE_UNITS: string[];
+  FEED_PORTION_PRESETS: Partial<Record<string, string[]>>;
+  FEEDING_DAY_START_HOUR: number;
+  FEED_DUPLICATE_WINDOW_MINUTES: number;
+  FEED_RECENT_PORTION_SAMPLE_SIZE: number;
+  FEED_RECENT_PORTION_LIMIT_MULTIPLIER: number;
+  NURSING_PROJECTS: Record<string, { icon: string }>;
+  /** 护理项目建议多少天做一次。 */
+  NURSING_REMINDER_DAYS: Partial<Record<string, number>>;
   SUPPLY_SPEC_UNITS: string[];
   STOCK_WEIGHT_PRESETS: Partial<Record<string, number[]>>;
   COMMON_BRANDS: string[];
@@ -647,6 +710,10 @@ export interface LegacyApp {
     importBackupFile(file: File, done: () => void): void;
     clearPantryFilters(): void;
     selectLogDate(date: string): void;
+    /** 记开封并写流水；已经开封时返回 false。 */
+    recordItemOpened(item: LegacyItem, date: string): boolean;
+    /** 「已记录…」提示，带撤销。undoOpening 是只记了开封时的退回方法。 */
+    showFeedSavedToast(logId: string, undoOpening: (() => boolean) | null): void;
     deleteFeedingLog(logId: string): void;
     /** 开封、核销、删除、编辑、看流水等。 */
     itemAction(action: CardAction, itemId: string): void;

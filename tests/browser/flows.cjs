@@ -272,6 +272,45 @@ const flows = {
     assert.equal(await app.dailyRowCount(), 3);
   },
 
+  async '记录弹窗：换类型、自制食物、用药、护理，没保存先确认'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addCan();
+    await app.openQuickFeed();
+    assert.match(await app.feedDeductText(), /扣43g，余85g → 43g|扣43g/);
+    // 手填的食物不扣库存；改回库存商品要重新选
+    await app.pickFeedBatch('自制');
+    await page.type('#feedNameInput', '水煮鸡胸');
+    await app.feedAmount('30g');
+    await app.saveFeed();
+    assert.match(await app.bodyText(), /水煮鸡胸/);
+
+    await page.tap('#openQuickFeedBtn');
+    await app.feedKind('medication');
+    assert.match(await app.feedTitle(), /记录用药/);
+    await app.pickFeedBatch('未入库药品');
+    await page.type('#feedNameInput', '驱虫滴剂');
+    await app.feedAmount('1支');
+    await page.tap('[data-outcome=smooth]');
+    await page.choose('#feedMedicationUsageMode', 'single');
+    await page.tap('[data-medication-reminder="30"]');
+    await app.saveFeed();
+    assert.match(await app.bodyText(), /驱虫滴剂/);
+
+    await page.tap('#openQuickFeedBtn');
+    await app.feedKind('nursing');
+    await page.tap('.feed-nursing-options .care-chip', '梳毛');
+    await page.tap('#closeFeedModalBtn');
+    assert.match(await app.confirmTitle(), /放弃这次修改/);
+    await app.confirm(); // 继续编辑
+    await app.saveFeed();
+    assert.match(await app.bodyText(), /梳毛/);
+    await app.reload();
+    await app.tab('daily');
+    const saved = await app.bodyText();
+    for (const text of ['水煮鸡胸', '驱虫滴剂', '梳毛']) assert.ok(saved.includes(text), '重新打开后还有「' + text + '」');
+  },
+
   async '猫咪档案：新建、体重、就医'(app) {
     await app.clearSamples();
     await app.tab('profile');

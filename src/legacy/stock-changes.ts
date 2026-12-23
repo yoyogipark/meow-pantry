@@ -50,11 +50,7 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
 
   /** 同款上一批的生产日期先填上，标「待确认」。 */
   function fillProduced(): void {
-    if (draft.category === 'supplies') {
-      if (!editing) draft.produced = draft.expires = '';
-      return;
-    }
-    if (editing || draft.dateMode === 'expiry' || draft.producedConfirmed || (draft.expires && draft.expires !== draft.expiresComputed)) return;
+    if (editing || draft.category === 'supplies' || draft.dateMode === 'expiry' || draft.producedConfirmed || (draft.expires && draft.expires !== draft.expiresComputed)) return;
     draft.produced = sameProduct(item => Boolean(item.prodDate), true)?.prodDate ?? '';
     draft.producedPending = Boolean(draft.produced);
     if (draft.produced) computeDate();

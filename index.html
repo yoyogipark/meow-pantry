@@ -7,10 +7,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="喵喵粮仓">
   <meta name="color-scheme" content="light dark">
-  <meta name="application-version" content="803">
+  <meta name="application-version" content="804">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EE">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1E1B18">
-  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v803</title>
+  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v804</title>
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
@@ -21,13 +21,13 @@
   <link rel="modulepreload" href="./js/business-root.mjs">
   <link rel="modulepreload" href="./js/sha256.mjs">
   <link rel="modulepreload" href="./js/sha256-vendor.mjs">
-  <link rel="stylesheet" href="./css/tokens.css?v=803">
-  <link rel="stylesheet" href="./css/styles.css?v=803">
-  <link rel="stylesheet" href="./css/profile.css?v=803">
-  <link rel="stylesheet" href="./css/controls.css?v=803">
-  <link rel="stylesheet" href="./css/pantry.css?v=803">
-  <link rel="stylesheet" href="./css/stock-form.css?v=803">
-  <link rel="stylesheet" href="./css/daily.css?v=803">
+  <link rel="stylesheet" href="./css/tokens.css?v=804">
+  <link rel="stylesheet" href="./css/styles.css?v=804">
+  <link rel="stylesheet" href="./css/profile.css?v=804">
+  <link rel="stylesheet" href="./css/controls.css?v=804">
+  <link rel="stylesheet" href="./css/pantry.css?v=804">
+  <link rel="stylesheet" href="./css/stock-form.css?v=804">
+  <link rel="stylesheet" href="./css/daily.css?v=804">
 </head>
 <body>
   <section id="releaseStartupPanel" class="ios-card release-panel release-panel--lg" hidden role="status" aria-live="polite"
@@ -313,274 +313,7 @@
   <div id="itemModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></div>
 
   <!-- ==================== QUICK FEED LOG MODAL (记喂食弹窗) ==================== -->
-  <div id="feedModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="feedModalTitle">
-    <div class="modal-sheet feed-form-sheet">
-      <span class="feed-sheet-grip sheet-swipe-zone" aria-hidden="true"></span>
-      <div class="feed-form-header sheet-swipe-zone">
-        <span id="feedModalIcon" class="feed-title-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" aria-hidden="true"><use href="#feed-paw"></use></svg></span>
-        <div class="feed-type-switch">
-          <h3 id="feedModalTitle"><button id="feedTypeTrigger" type="button" class="feed-type-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="feedTypeMenu"><span id="feedModalTitleText">记录喂食</span><svg class="feed-type-caret" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
-          <div id="feedTypeMenu" class="feed-type-menu hidden-view" role="menu" aria-label="切换记录类型">
-            <button type="button" role="menuitemradio" data-feed-kind="food" aria-checked="true"><span class="feed-menu-icon" data-kind-icon="food"></span><span>喂食</span><svg class="feed-menu-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></button>
-            <button type="button" role="menuitemradio" data-feed-kind="medication" aria-checked="false"><span class="feed-menu-icon" data-kind-icon="medication"></span><span>用药</span><svg class="feed-menu-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></button>
-            <button type="button" role="menuitemradio" data-feed-kind="supplement" aria-checked="false"><span class="feed-menu-icon" data-kind-icon="supplement"></span><span>营养品</span><svg class="feed-menu-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></button>
-            <button type="button" role="menuitemradio" data-feed-kind="nursing" aria-checked="false"><span class="feed-menu-icon" data-kind-icon="nursing"></span><span>护理</span><svg class="feed-menu-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></button>
-          </div>
-        </div>
-        <button id="closeFeedModalBtn" type="button" aria-label="关闭记录弹窗" class="feed-modal-close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
-      </div>
-
-      <div id="feedBackfillBar" class="feed-backfill-bar hidden-view" role="status">
-        <svg class="feed-backfill-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
-        <span id="feedBackfillText" class="feed-backfill-text"></span>
-        <button id="feedBackfillToday" type="button" class="feed-backfill-today">回到今天 ›</button>
-      </div>
-
-      <form id="feedForm" class="form-stack">
-        <input type="hidden" id="feedLogEditId">
-        <input type="hidden" id="feedItemId">
-
-        <div class="feed-form-fields">
-        <section class="feed-card feed-card--time">
-        <div class="grid-safe feed-date-meal-row">
-          <div id="feedActualTimeField">
-            <label for="feedActualTime">喂食时间</label>
-            <div class="feed-datetime-wrap ios-input">
-              <span id="feedActualTimeDisplay">未填写</span>
-              <svg class="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#stock-calendar-icon"></use></svg>
-              <input id="feedActualTime" type="datetime-local" step="60" aria-describedby="feedDateHint">
-            </div>
-          </div>
-          <div>
-            <span id="feedMealSlotLabel" class="feed-meal-label">餐次时段</span>
-            <input id="feedMealSlot" type="hidden">
-            <details id="feedMealPicker" class="feed-meal-picker">
-              <summary class="ios-input" aria-labelledby="feedMealSlotLabel feedMealSelection">
-                <span id="feedMealSelection"></span>
-
-              </summary>
-              <div id="feedMealChoices" role="group" aria-labelledby="feedMealSlotLabel"></div>
-            </details>
-          </div>
-        </div>
-
-        <div id="feedAttribution" class="feed-attribution hidden-view">
-          <div id="feedAttributionSummary">
-            <span id="feedDateHint" aria-live="polite"></span>
-            <button id="feedAttributionChange" type="button">更改 <span aria-hidden="true">›</span></button>
-          </div>
-          <div id="feedAttributionChoices" class="hidden-view" role="group" aria-label="归属日期"></div>
-        </div>
-
-        </section>
-
-        <div id="feedCareTypeGroup" class="feed-care-segments seg hidden-view" role="group" aria-label="用药、营养品或护理">
-          <button type="button" data-feed-care-type="medication" aria-pressed="true">用药</button>
-          <button type="button" data-feed-care-type="supplement" aria-pressed="false">营养品</button>
-          <button type="button" data-feed-care-type="nursing" aria-pressed="false">护理</button>
-        </div>
-        <section class="feed-card feed-card--product">
-        <div class="feed-card-head"><span id="feedCardTitle" class="feed-card-title">商品批次</span>
-          <div id="feedCareDateField" class="feed-card-date">
-            <label id="feedDateLabel" for="feedDateInput">归属日期</label>
-            <div class="ios-date-wrap"><span id="feedDateInputText" class="ios-date-display">选择日期</span><svg class="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#stock-calendar-icon"></use></svg><input id="feedDateInput" type="date" required></div>
-          </div>
-        </div>
-        <fieldset id="feedNursingProjects" class="feed-nursing-projects hidden-view">
-          <legend>护理项目 <span class="feed-nursing-multiselect">（可多选）</span></legend>
-          <div class="feed-nursing-options"></div>
-          <p id="feedNursingHint" class="daily-support hidden-view" aria-live="polite"></p>
-          <div id="feedNursingOtherField" class="feed-nursing-other hidden-view">
-            <div class="feed-nursing-other-head">
-              <label for="feedNursingOther" class="feed-nursing-other-title">其他项目 <span class="feed-required" aria-hidden="true">*</span></label>
-              <span id="feedNursingOtherLast" class="feed-last-note hidden-view"></span>
-            </div>
-            <input id="feedNursingOther" class="ios-input" type="text" placeholder="填写护理项目，如 剪毛、清洁眼角">
-          </div>
-        </fieldset>
-
-        <div data-medication-field id="feedProductCard" class="hidden-view"></div>
-        <div data-medication-field id="feedStockArea">
-          <div id="feedStockField">
-            <span id="feedStockLabel">商品批次</span>
-            <select id="feedStockSelect" hidden></select>
-            <details id="feedStockPicker" class="feed-meal-picker">
-              <summary id="feedStockPickerTrigger" class="ios-input" aria-labelledby="feedStockLabel feedStockSelection" aria-controls="feedStockChoices">
-                <span id="feedStockSelection" class="feed-stock-option-text"></span>
-
-              </summary>
-              <div id="feedStockChoices" class="feed-stock-choices" role="group" aria-labelledby="feedStockLabel">
-                <input id="feedStockSearch" class="ios-input" type="search" aria-label="搜索商品批次" placeholder="搜索品牌、商品、口味或规格" autocomplete="off">
-                <p id="feedStockSearchStatus" class="feed-stock-search-status" role="status"></p>
-                <div id="feedStockResults" class="feed-stock-results" tabindex="0" role="group" aria-label="商品批次列表，可上下滚动"></div>
-                <div id="feedStockManualChoices" class="feed-stock-manual-choices"></div>
-              </div>
-            </details>
-          </div>
-          <div id="feedFlavorFields" class="hidden-view flavor-control">
-            <div class="feed-flavor-heading">
-              <label for="feedFlavorSelect">实际喂食口味 <span class="required-mark" aria-hidden="true">*</span></label>
-            </div>
-            <select id="feedFlavorSelect" class="ios-input"></select>
-          </div>
-        </div>
-
-        <div id="feedExpiredBar" class="feed-expired-bar hidden-view" role="alert">
-          <span id="feedExpiredText"></span>
-          <button id="feedExpiredSwap" type="button" class="ios-btn-text">换一袋 ›</button>
-        </div>
-
-        <div data-medication-field data-feed-manual class="feed-manual-product hidden-view">
-          <div class="feed-manual-heading">
-            <span id="feedManualTitle" class="feed-meal-label">记录未入库商品</span>
-            <button id="feedReturnToStock" type="button" class="ios-btn-text">改选仓库商品 ›</button>
-          </div>
-          <div id="feedManualBrandField">
-            <label for="feedBrandInput">品牌 <span class="feed-food-required required-mark">*</span></label>
-            <input id="feedBrandInput" type="text" required placeholder="如 喵梵思" class="ios-input">
-          </div>
-          <div>
-            <label for="feedNameInput"><span id="feedNameLabel">商品名</span> <span class="required-mark">*</span></label>
-            <input id="feedNameInput" type="text" required placeholder="如 小灶猫饭" class="ios-input">
-          </div>
-          <div id="feedCategoryField">
-            <label for="feedCategorySelect">品类</label>
-            <select id="feedCategorySelect" class="ios-input ios-input--card">
-              <option value="dry">猫粮</option>
-              <option value="can">湿粮</option>
-              <option value="freeze">冻干</option>
-              <option value="treat">零食</option>
-              <option value="supp">营养品</option>
-              <option value="med">药品</option>
-            </select>
-          </div>
-          <div>
-            <label for="feedManualFlavor">实际喂食口味</label>
-            <input id="feedManualFlavor" class="ios-input" type="text" placeholder="选填，如 鸡肉口味">
-          </div>
-        </div>
-
-        <!-- Portion Amount + Smart Last-Portion & Split-Can Chips -->
-        <div data-medication-field>
-          <div class="feed-amount-head">
-            <label for="feedAmountInput"><span id="feedAmountLabel">投喂份量</span> <span class="required-mark">*</span></label>
-            <span id="feedSplitHintTag" class="feed-remaining-hint"></span>
-          </div>
-          <div class="feed-amount-row">
-            <div class="feed-amount-input-wrap">
-              <input id="feedAmountInput" type="text" required placeholder="如：1/2、1/3、40g" class="ios-input" aria-describedby="feedAmountDefaultUnit feedAmountError feedAmountHint">
-              <span id="feedAmountDefaultUnit" class="feed-amount-default-unit hidden-view"></span>
-            </div>
-            <div id="feedAmountUnitSwitch" class="seg feed-unit-switch hidden-view" role="group" aria-label="份量单位">
-              <button type="button" data-feed-unit="can" aria-pressed="true">罐</button>
-              <button type="button" data-feed-unit="g" aria-pressed="false">克</button>
-            </div>
-          </div>
-          <p id="feedAmountError" class="feed-amount-error hidden-view" role="status"></p>
-          <p id="feedAmountHint" class="feed-amount-hint hidden-view" role="status"></p>
-          <div id="feedPortionChips" class="no-scrollbar">
-            <button type="button" data-portion="" data-frac="0" id="chipLastPortion" class="hidden-view"><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-zap"></use></svg>上次份量</button>
-            <button type="button" data-package-portion data-frac="0.25">1/4</button>
-            <button type="button" data-package-portion data-frac="0.34">1/3</button>
-            <button type="button" data-package-portion data-frac="0.5">1/2</button>
-            <button type="button" data-package-portion data-frac="1">1</button>
-          </div>
-          <button type="button" id="feedReopenLink" class="feed-reopen-link hidden-view">换新的了？记录开封</button>
-        </div>
-
-        <label id="feedAutoOpenBox" class="feed-auto-open hidden-view" data-medication-field>
-          <svg class="feed-bar-icon" width="18" height="18" aria-hidden="true" data-icon-open><use href="#ui-scissors"></use></svg>
-          <span><strong id="feedAutoOpenTitle"></strong><small id="feedAutoOpenHelp"></small></span>
-          <input id="feedAutoOpen" type="checkbox" role="switch" checked>
-        </label>
-
-        <!-- Smart Split-Can / Stock Deduction Status Box -->
-        <div data-medication-field id="feedDeductBox">
-
-          <label id="feedManualDeductLabelWrap" class="feed-deduct-row">
-            <svg class="feed-bar-icon" width="18" height="18" aria-hidden="true"><use href="#ui-package"></use></svg><span class="feed-deduct-copy"><span id="feedDeductLabel" class="feed-deduct-title">同步扣减库存</span><small id="feedCareDeductHelp" class="hidden-view"></small><small id="feedSplitAutoInfo"></small></span>
-            <input id="feedDeductStock" type="checkbox" role="switch">
-          </label>
-        </div>
-
-        </section>
-
-        <section class="feed-card feed-card--extra">
-        <div id="feedPalatabilityField">
-            <span id="feedPalatabilityLabel" class="feed-meal-label">适口性</span>
-            <select id="feedFlavorPal" hidden>
-              <option value="">未评价</option><option value="love">超爱吃</option><option value="ok">一般</option>
-              <option value="coax">需哄喂</option><option value="meh">不爱吃</option>
-            </select>
-            <div id="feedPalatabilityChoices" class="feed-outcome-choices" role="group" aria-labelledby="feedPalatabilityLabel"></div>
-        </div>
-
-        <div id="feedMedicationOutcomeField" class="hidden-view">
-          <span id="feedMedicationOutcomeLabel" class="feed-meal-label">使用情况</span>
-          <select id="feedMedicationOutcome" hidden>
-            <option value="">未记录</option><option value="smooth">顺利</option>
-            <option value="coaxed">需哄喂</option><option value="resisted">抗拒</option><option value="vomited">吐了</option>
-          </select>
-          <div id="feedMedicationOutcomeChoices" class="feed-outcome-choices" role="group" aria-labelledby="feedMedicationOutcomeLabel"></div>
-        </div>
-        <label id="feedMedicationUsageModeWrap" class="hidden-view" for="feedMedicationUsageMode">
-          用药方式
-          <select id="feedMedicationUsageMode" class="ios-input">
-            <option value="">请选择</option>
-            <option value="single">单次使用</option>
-            <option value="continuous">连续使用</option>
-          </select>
-        </label>
-        <!-- Indoor Cat Low-Frequency Deworming / Medicine Reminder -->
-        <div id="medNextReminderBox" class="hidden-view feed-reminder-box">
-          <div class="feed-reminder-fields feed-reminder-fields--row">
-            <label for="feedNextReminderDays" class="feed-reminder-label"><span data-category-icon="med"></span> <span id="feedReminderTitle">下次用药/驱虫提醒</span><span class="feed-reminder-inline-note">（低频可选）</span></label>
-            <small class="feed-reminder-note">低频可选</small>
-            <p id="feedNursingSuggestion" class="hidden-view" aria-live="polite"></p>
-            <select id="feedNextReminderDays" class="ios-input ios-input--card ios-input--auto">
-              <option value="0">不设提醒</option>
-              <option value="3" data-nursing-interval hidden>3天后</option>
-              <option value="7" data-care-interval hidden>7天后</option>
-              <option value="14" data-care-interval hidden>14天后</option>
-              <option value="30">30天后</option>
-              <option value="60" data-medication-interval>60天后</option>
-              <option value="90" data-medication-interval>90天后</option>
-              <option value="180" data-medication-interval>180天后</option>
-              <option value="365" data-medication-interval>365天后</option>
-              <option value="custom" data-care-interval hidden>自定义</option>
-            </select>
-            <div id="feedNursingReminderChoices" class="feed-outcome-choices hidden-view" role="group" aria-labelledby="feedReminderTitle"></div>
-            <div id="feedMedicationReminderChoices" class="feed-outcome-choices hidden-view" role="group" aria-labelledby="feedReminderTitle"></div>
-            <label id="feedCustomReminderField" class="hidden-view feed-care-field">
-              <span>自定义间隔（天）</span>
-              <input id="feedCustomReminderDays" class="ios-input" type="number" inputmode="numeric" min="1" max="3650" step="1">
-            </label>
-            <label id="feedCustomReminderDateField" class="hidden-view">
-              提醒日期
-              <input id="feedCustomReminderDate" class="ios-input" type="date">
-            </label>
-            <small id="feedReminderPreview" class="hidden-view" aria-live="polite"></small>
-          </div>
-        </div>
-
-        <div id="feedNoteField" class="note-field is-empty" data-note-field>
-          <button id="feedAddNursingNote" type="button" class="note-field-add" data-note-add><span aria-hidden="true">+</span>添加备注</button>
-          <div class="note-field-head"><span id="feedNoteLabel">备注</span><button type="button" class="note-field-done" data-note-done>完成</button></div>
-          <div class="note-field-box">
-            <textarea id="feedNoteInput" rows="1" aria-labelledby="feedNoteLabel" class="note-field-input"></textarea>
-            <span class="note-field-count" data-note-count></span>
-            <button type="button" class="note-field-edit" data-note-edit aria-label="编辑备注"><svg class="ui-icon" width="15" height="15" aria-hidden="true"><use href="#ui-pencil"></use></svg></button>
-          </div>
-        </div>
-        </section>
-        </div>
-
-        <div class="feed-form-footer">
-          <button id="saveFeedBtn" type="submit" class="ios-btn ios-btn-primary btn-grow">保存喂食记录</button>
-        </div>
-      </form>
-    </div>
-  </div>
+  <div id="feedModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="feedModalTitle"></div>
 
   <!-- ==================== STOCK OPERATION HISTORY MODAL (库存操作历史流水) ==================== -->
   <div id="historyModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
@@ -747,19 +480,19 @@
   <div id="medicalPhotoBackdrop" class="modal-backdrop medical-photo-viewer hidden-view" role="dialog" aria-modal="true" aria-labelledby="medicalPhotoTitle"></div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=803"></script>
-  <script src="./js/constants.js?v=803"></script>
-  <script src="./js/utils.js?v=803"></script>
-  <script src="./js/bundle.js?v=803"></script>
-  <script src="./js/domain.js?v=803"></script>
-  <script src="./js/authority-budget.js?v=803"></script>
-  <script src="./js/storage.js?v=803"></script>
-  <script src="./js/stats.js?v=803"></script>
-  <script src="./js/modal.js?v=803"></script>
-  <script src="./js/ui.js?v=803"></script>
-  <script src="./js/ui-settings.js?v=803"></script>
-  <script src="./js/cat-profile.js?v=803"></script>
-  <script src="./js/medical-record.js?v=803"></script>
-  <script src="./js/app.js?v=803"></script>
+  <script src="./js/covers.js?v=804"></script>
+  <script src="./js/constants.js?v=804"></script>
+  <script src="./js/utils.js?v=804"></script>
+  <script src="./js/bundle.js?v=804"></script>
+  <script src="./js/domain.js?v=804"></script>
+  <script src="./js/authority-budget.js?v=804"></script>
+  <script src="./js/storage.js?v=804"></script>
+  <script src="./js/stats.js?v=804"></script>
+  <script src="./js/modal.js?v=804"></script>
+  <script src="./js/ui.js?v=804"></script>
+  <script src="./js/ui-settings.js?v=804"></script>
+  <script src="./js/cat-profile.js?v=804"></script>
+  <script src="./js/medical-record.js?v=804"></script>
+  <script src="./js/app.js?v=804"></script>
 </body>
 </html>

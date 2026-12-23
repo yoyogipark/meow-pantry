@@ -1,5 +1,6 @@
 // 把记录里的份量文字（30g、半罐、1/2袋（约43g））换算成克，供每日合计、历史和统计使用。只影响显示，不改记录。
 
+import { parsePortion } from './feed-portion';
 import type { FeedingAmount, LegacyApp, LegacyLog, LogProduct } from './globals';
 
 /** 记录对应的商品。数据来源对不上时不去查库存，只用记录里存的内容。 */
@@ -23,7 +24,7 @@ function parseWeight(text: string): { grams: number; estimated: boolean } | null
 }
 
 export function feedingAmount(app: LegacyApp, log: LegacyLog): FeedingAmount {
-  const { Utils, UI } = app;
+  const { Utils } = app;
   const amount = String(log.amount || '').trim();
   const isFood = isFoodLog(app, log);
   const weight = parseWeight(amount);
@@ -41,7 +42,7 @@ export function feedingAmount(app: LegacyApp, log: LegacyLog): FeedingAmount {
   const portion = hint ? amount.slice(0, hint.index).trim() : amount;
   if (/^(?:半|\d+(?:\.\d+)?|\d+\s*\/\s*\d+)$/.test(portion)) return unknown; // 没写单位，不猜
   const unit = /(支|包|袋|盒|杯|罐|瓶|粒|件|份)$/.exec(portion)?.[1];
-  const parsed = UI.parseFeedPortion(portion, {
+  const parsed = parsePortion(app, portion, {
     unit: log.productUnit || product.unit || unit, feedUsageUnit: log.productFeedUsageUnit, feedUsagePerItem: log.productFeedUsagePerItem
   });
   const fraction = parsed.valid ? parsed.fraction ?? 0 : parsed.finish ? log.deductedFrac || log.deductedUnit || 0 : 0;

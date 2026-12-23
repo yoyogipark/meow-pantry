@@ -94,8 +94,8 @@ export function installDaily(): void {
   }
 
   const actions: DailyActions = {
-    add: () => app.UI.openFeedModal('', entryDate(), false, false, true),
-    feed: itemId => app.UI.openFeedModal(itemId, entryDate(), false, false, true),
+    add: () => app.UI.openFeedModal?.('', entryDate(), false, false, true),
+    feed: itemId => app.UI.openFeedModal?.(itemId, entryDate(), false, false, true),
     shiftWeek(days) {
       const today = Utils.getLocalTodayStr();
       let date = selectedDate();
@@ -117,11 +117,11 @@ export function installDaily(): void {
       focusSelectedDay();
     },
     selectDay(date) { selectDate(date); update(); focusSelectedDay(); },
-    editLog: logId => app.UI.openEditFeedModal(logId),
+    editLog: logId => app.UI.openEditFeedModal?.(logId),
     deleteLog: logId => app.App.deleteFeedingLog(logId),
     recordReminder(logId) {
       const log = app.state.logs.find(entry => entry.id === logId);
-      if (log) app.UI.openFeedFromReminder(log);
+      if (log) app.UI.openFeedFromReminder?.(log);
     },
     openHistory,
     closeHistory,

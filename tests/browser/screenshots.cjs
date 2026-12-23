@@ -95,6 +95,22 @@ const screens = {
   '喂食-已开封': async app => { await app.search('金枪鱼'); await app.openFeedFromCard(); },
   '喂食-未开封': async app => { await app.search('冻干'); await app.openFeedFromCard(); },
   '喂食-超过目标': async app => { await app.search('金枪鱼'); await app.openFeedFromCard(); await app.feedPortion('1罐'); await app.submitFeed(); },
+  '喂食-选批次': async app => { await app.openQuickFeed(); await app.page.tap('#feedStockPickerTrigger'); },
+  '喂食-搜索批次': async app => { await app.openQuickFeed(); await app.page.tap('#feedStockPickerTrigger'); await app.page.type('#feedStockSearch', '冻干'); },
+  '喂食-未入库': async app => { await app.openQuickFeed(); await app.page.tap('#feedStockPickerTrigger'); await app.page.tap('.feed-stock-manual-option', '未入库商品'); },
+  '喂食-自制': async app => { await app.openQuickFeed(); await app.page.tap('#feedStockPickerTrigger'); await app.page.tap('.feed-stock-manual-option', '自制'); },
+  '喂食-按克': async app => { await app.search('金枪鱼'); await app.openFeedFromCard(); await app.feedUnit('g'); },
+  '喂食-不扣库存': async app => { await app.search('金枪鱼'); await app.openFeedFromCard(); await app.page.tap('#feedDeductLabel'); },
+  '喂食-单位不对': async app => { await app.search('金枪鱼'); await app.openFeedFromCard(); await app.feedAmount('3瓢'); await app.submitFeed(); },
+  '喂食-用完再开': async app => { await app.search('鸡肉全期'); await app.openFeedFromCard(); await app.feedAmount('1450'); },
+  '喂食-选餐次': async app => { await app.openQuickFeed(); await app.page.tap('#feedMealPicker > summary'); },
+  '喂食-换类型': async app => { await app.openQuickFeed(); await app.page.tap('#feedTypeTrigger'); },
+  '喂食-补记': async app => { await app.tab('daily'); await app.pickDay('2026-12-01'); await app.page.tap('#openQuickFeedBtn'); },
+  '喂食-凌晨': async app => { await app.openQuickFeed(); await app.page.choose('#feedActualTime', '2026-12-02T01:20'); await app.page.tap('#feedAttributionChange'); },
+  '用药-选批次': async app => { await app.openQuickFeed(); await app.feedKind('medication'); await app.page.tap('#feedStockPickerTrigger'); },
+  '用药-自定义提醒': async app => { await app.search('外用滴剂'); await app.openFeedFromCard(); await app.page.tap('[data-outcome=coaxed]'); await app.page.tap('[data-medication-reminder="90"]'); },
+  '营养品-从库存': async app => { await app.search('益生菌'); await app.openFeedFromCard(); },
+  '护理-多选': async app => { await app.openQuickFeed(); await app.feedKind('nursing'); for (const name of ['梳毛', '剪指甲', '其他']) await app.page.tap('.feed-nursing-options .care-chip', name); await app.page.type('#feedNursingOther', '擦脚'); },
   '每日-今天': app => app.tab('daily'),
   '每日-昨天': async app => { await app.tab('daily'); await app.pickDay('2026-12-01'); },
   '每日-更多菜单': async app => { await app.tab('daily'); await app.openDailyMenu(); },
@@ -242,6 +258,7 @@ async function captureAll(directory, only, save) {
         cleared = name === '档案-创建';
         await app.reload();
         await shoot(name, prepare, true);
+        if (name === '喂食-按克') await app.feedUnit('can'); // 单位会被记住，改回去
         if (name.startsWith('粮仓-极简') || name === '粮仓-批次详情') { // 视图偏好会被记住，改回去
           await app.reload();
           if (await app.displayMode() === 'compact') { await app.display('card'); await new Promise(resolve => setTimeout(resolve, 1500)); }
