@@ -76,3 +76,12 @@ export function expiredStock({ Domain }: LegacyApp, item: LegacyItem, flavorId: 
   if (!entry || (shared && expired.length < entries.length)) return null;
   return { shared, flavor, quantity: shared ? Number(item.quantity) : entry.quantity };
 }
+
+/** 清空示例商品，以及它们的记录和流水。 */
+export function removeSamples({ state, Storage, Domain }: LegacyApp, saved: Saved): void {
+  const samples = Domain.getSampleItemIds(state.items), own = (entry: { isSample?: boolean; itemId: string }) => !entry.isSample && !samples.has(entry.itemId);
+  state.items = state.items.filter(item => !samples.has(item.id));
+  state.logs = state.logs.filter(own);
+  state.stockHistory = state.stockHistory.filter(own);
+  Storage.saveToStorage(false, saved);
+}

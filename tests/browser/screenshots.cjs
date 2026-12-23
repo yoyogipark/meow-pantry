@@ -48,6 +48,7 @@ const screens = {
   '粮仓-极简核销记录': async app => { await app.filterStatus('redeemed'); await app.display('compact'); await app.page.tap('[data-redeemed-detail]'); },
   '粮仓-查看照片': async app => { await app.search('北岸'); await app.page.tap('[data-action=preview-img]'); },
   '粮仓-库存流水': app => app.page.tap('#openStockHistoryBtn'),
+  '粮仓-选每页条数': async app => { await app.showEverything(); await app.page.tap('#pageSizeBtn'); },
   '流水-只看入库': async app => { await app.page.tap('#openStockHistoryBtn'); await app.page.tap('[data-hist-type=in]'); },
   '流水-搜不到': async app => { await app.page.tap('#openStockHistoryBtn'); await app.page.type('#historySearchInput', '没有这个'); },
   '流水-单件商品': async app => { await app.search('金枪鱼'); await app.page.tap('[data-action=item-history]'); },

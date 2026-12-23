@@ -332,39 +332,6 @@
     return Utils.formatNumber(value, /^(克|g)$/i.test(unit) ? 0 : undefined) + (unit || '');
   };
 
-  Utils.paginateList = function (entries, state, pageKey, pager) {
-    // 没有「每页」按钮的分页（适口性记录、库存流水）用固定条数，只有一页时整条不显示
-    var sizeBox = pager.querySelector('.list-pagination-size');
-    var size = Number(state[pageKey + 'Size']);
-    if (sizeBox ? ![5, 10, 20, 50].includes(size) : !(size > 0)) size = 5;
-    var totalPages = Math.max(1, Math.ceil(entries.length / size));
-    var page = Math.min(totalPages, Math.max(1, state[pageKey]));
-    state[pageKey] = page;
-    pager.classList.toggle('hidden-view', sizeBox ? entries.length === 0 : totalPages === 1);
-    var count = pager.querySelector('.list-pagination-count');
-    count.textContent = page + ' / ' + totalPages;
-    var jump = pager.querySelector('.list-pagination-jump');
-    jump.classList.toggle('hidden-view', totalPages === 1);
-    var jumpSelect = jump.querySelector('select');
-    if (jumpSelect.options.length !== totalPages) {
-      jumpSelect.innerHTML = Array.from({ length: totalPages }, function (_, index) {
-        return '<option value="' + (index + 1) + '">' + (index + 1) + '</option>';
-      }).join('');
-    }
-    jumpSelect.value = String(page);
-    jump.querySelector('button').setAttribute('aria-label', '第 ' + page + ' 页，共 ' + totalPages + ' 页，点按选页');
-    pager.querySelector('.list-pagination-buttons').classList.toggle('hidden-view', totalPages === 1);
-    if (sizeBox) {
-      sizeBox.querySelector('select').value = size;
-      sizeBox.querySelector('b').textContent = size;
-      sizeBox.querySelector('button').setAttribute('aria-label', '每页 ' + size + ' 条，点按更改');
-    }
-    var buttons = pager.querySelectorAll('.list-pagination-buttons button');
-    buttons[0].disabled = page === 1;
-    buttons[1].disabled = page === totalPages;
-    return entries.slice((page - 1) * size, page * size);
-  };
-
   Utils.formatPercent = function (value) {
     return Number.isFinite(value)
       ? Utils.formatDecimal(value, 1, 1) + '%' : '—';

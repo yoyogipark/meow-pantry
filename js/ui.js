@@ -1,10 +1,8 @@
-/* Meow Pantry UI Renderer: Pantry Cards, Quick-Feed Bar, Daily Log, Modals & Stock Operation History Drawer */
+/* 提示气泡、口味库存文字和桌面图标；页面切换在 src/legacy/navigation.ts */
 (function (global) {
   'use strict';
   var MP = global.MeowPantry = global.MeowPantry || {};
   var Utils = MP.Utils;
-  var Domain = MP.Domain;
-  var Stats = MP.Stats;
   var UI = MP.UI = MP.UI || {};
 
   var toastTimer = null;
@@ -82,74 +80,4 @@
       if (appleIcon && !appleIcon.getAttribute('data-keep-file')) appleIcon.href = covers.appIcon;
     }
   };
-
-  UI.switchTab = function (tabName) {
-    MP.state.activeTab = tabName;
-    var views = {
-      pantry: document.getElementById('viewPantry'),
-      daily: document.getElementById('viewDaily'),
-      stats: document.getElementById('viewStats'),
-      profile: document.getElementById('viewProfile'),
-      settings: document.getElementById('viewSettings')
-    };
-    var navs = {
-      pantry: document.getElementById('navBtnPantry'),
-      daily: document.getElementById('navBtnDaily'),
-      stats: document.getElementById('navBtnStats'),
-      profile: document.getElementById('navBtnProfile'),
-      settings: document.getElementById('navBtnSettings')
-    };
-    Object.keys(views).forEach(function (k) {
-      if (views[k]) views[k].classList.toggle('hidden-view', k !== tabName);
-      if (navs[k]) navs[k].classList.toggle('active', k === tabName);
-    });
-    var banner = document.getElementById('unbackedBanner');
-    var bannerView = tabName === 'settings' ? views.pantry : views[tabName];
-    var bannerAnchor = bannerView.querySelector('.page-hero-card');
-    bannerAnchor.after(banner);
-    if (tabRenderers[tabName] && (staleTabs.has(tabName) || tabName === 'settings' || tabName === 'profile')) {
-      renderTab(tabName);
-    }
-    UI.remeasure();
-    window.scrollTo(0, 0);
-  };
-
-  // Hidden tabs are marked stale and rendered when they are next shown.
-  var staleTabs = new Set();
-  var tabRenderers = {
-    pantry: function (resetMissingCategory) { UI.renderPantry(resetMissingCategory); },
-    daily: function () { UI.renderDailyView(); },
-    stats: function () { Stats.renderStatsView(); },
-    settings: function () { UI.renderSettingsView(); },
-    profile: function () { MP.CatProfileUI.render(); }
-  };
-
-  function renderTab(tabName, options) {
-    staleTabs.delete(tabName);
-    tabRenderers[tabName](Boolean(options && options.resetMissingCategory));
-  }
-
-  UI.renderAll = function (options) {
-    var active = MP.state.activeTab;
-    // Category reset updates state.catFilter, so it cannot wait for the pantry tab to be shown.
-    var resetCategory = Boolean(options && options.resetMissingCategory);
-    UI.renderSampleBanner();
-    UI.renderHeaderProfile();
-    UI.renderMedReminderBanner();
-    Object.keys(tabRenderers).forEach(function (tabName) {
-      staleTabs.add(tabName);
-      if (tabName === active || (tabName === 'pantry' && resetCategory)) renderTab(tabName, options);
-    });
-  };
-
-  UI.renderSampleBanner = function () {
-    var hasSamples = MP.state.items.some(function (it) { return Boolean(it.isSample); });
-    var banner = document.getElementById('sampleBanner');
-    if (banner) banner.classList.toggle('hidden-view', !hasSamples);
-  };
-
-  UI.renderHeaderProfile = function () {
-    // The page header no longer shows the app name or logo; kept so existing callers stay valid.
-  };
-
 })(typeof window !== 'undefined' ? window : globalThis);

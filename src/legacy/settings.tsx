@@ -1,6 +1,7 @@
 // 把设置页接到旧代码上：从 MeowPantry 取数据、交给 SettingsPage 显示，并提供点击后的处理。
 // 旧代码照旧调用 UI.renderSettingsView()，调用返回时页面已经更新。
 
+import { copySummary, exportCsv } from './exports';
 import { importBackupFile } from './backup-import';
 import { clearAllData, setDailyFeed, setDefaultCurrency, setWarnDays } from '../actions/settings';
 import { backupStatus, formatDateTime, formatSnapshotTime, type BackupStatus, type BackupStatusInput } from '../core/backup-status';
@@ -242,9 +243,9 @@ export function installSettings(): void {
         }, confirmation);
       }, { alternativeLabel: '取消' });
     },
-    exportItems: () => app.App.exportCsv(app.Storage.exportItemsCsv, '已导出库存盘点表 CSV'),
-    exportLogs: () => app.App.exportCsv(app.Storage.exportLogsCsv, '已导出每日记录 CSV'),
-    copySummary: () => app.App.copyTextSummary(),
+    exportItems: () => exportCsv(app, app.Storage.exportItemsCsv, '已导出库存盘点表 CSV'),
+    exportLogs: () => exportCsv(app, app.Storage.exportLogsCsv, '已导出每日记录 CSV'),
+    copySummary: () => copySummary(app),
     openHistory: () => app.UI.openStockHistoryModal?.(''),
     commitDailyFeed,
     selectWarnDays(days) {

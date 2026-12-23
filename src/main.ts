@@ -9,6 +9,7 @@ import { installHistory } from './legacy/history';
 import { installLightbox } from './legacy/lightbox';
 import { installMedicalMerge } from './legacy/medical-merge';
 import { installRestoreProgress } from './legacy/restore-progress';
+import { installNavigation } from './legacy/navigation';
 import { installPantry } from './legacy/pantry';
 import { installProfile } from './legacy/profile';
 import { installSettings } from './legacy/settings';
@@ -16,6 +17,7 @@ import { installStats } from './legacy/stats';
 import { installStockForm } from './legacy/stock-form';
 
 installForecast();
+installNavigation();
 installConfirm();
 installRestoreProgress();
 installMedicalMerge();

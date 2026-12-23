@@ -200,7 +200,7 @@ function PreferencesCard({ view, actions }: { view: SettingsView; actions: Setti
             ))}
           </div>
           <div id="settingsWeightAlert" className={cx('forecast-alert', !view.missingWeight && 'hidden-view')} role="status">
-            {/* 「去补填」由 app.js 统一处理 data-forecast-action */}
+            {/* 「去补填」由 src/legacy/navigation.ts 统一处理 data-forecast-action */}
             {view.missingWeight && <>
               <span>{view.missingWeight.text}</span>
               <button type="button" data-forecast-action="weight" data-batch-id={view.missingWeight.firstId}>去补填</button>

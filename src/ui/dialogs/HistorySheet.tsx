@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { EmptyNote } from '../components/EmptyNote';
 import { Markup } from '../components/Markup';
-import { PagerShell } from '../components/PagerShell';
+import { Pager } from '../components/Pager';
 import { Photo } from '../components/Photo';
 import { UiIcon } from '../components/UiIcon';
 import { cx } from '../cx';
@@ -11,6 +11,7 @@ import { useFieldEvent } from '../useFieldEvent';
 import type { HistoryRow, HistoryView } from './types';
 
 export interface HistoryActions {
+  turnPage(page: number): void;
   search(text: string): void;
   selectType(type: string): void;
   showAll(): void;
@@ -103,7 +104,7 @@ export function HistorySheet({ view, actions }: { view: HistoryView; actions: Hi
         <div id="stockHistoryList" className="stock-history-list"><List list={view.list} /></div>
         <button id="clearHistoryItemFilterBtn" type="button" className={cx('ios-btn-text history-all-link', !view.single && 'hidden-view')} onClick={actions.showAll}>查看全部流水</button>
         <p id="historyRetentionNotice" className={cx('history-retention', !view.notice && 'hidden-view')}>{view.notice}</p>
-        <PagerShell id="historyPaginationBar" label="库存流水分页" ids={pagerIds} total={false} />
+        <Pager id="historyPaginationBar" label="库存流水分页" ids={pagerIds} view={view.pager} onPage={actions.turnPage} />
       </div>
     </div>
   );

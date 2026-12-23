@@ -204,7 +204,7 @@ function MainNoteCard({ note, actions }: { note: MainNote; actions: StatsActions
   );
 }
 
-// data-forecast-action 的点击由 app.js 统一处理。
+// data-forecast-action 的点击由 src/legacy/navigation.ts 统一处理。
 function Notice({ notice, category }: { notice: MainNoteNotice; category: string }) {
   switch (notice.kind) {
     case 'set-daily':

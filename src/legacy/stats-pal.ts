@@ -1,5 +1,7 @@
 // 整理「适口性档案」要显示的内容。
 
+import { takePage } from '../core/paging';
+import { hiddenPager } from '../ui/components/Pager';
 import { stockMood } from '../core/cat-mood';
 import { parseAttributes } from '../ui/components/Markup';
 import type { PalGroup, PalView, RatingGroup, StockLabel, Tier } from '../ui/stats/types';
@@ -43,7 +45,7 @@ export function buildPalView(app: LegacyApp): PalView {
       .map(view => `${view.label} ${Utils.formatQuantity(view.count, '条')}`).join('，'),
     filter: filter ? { tier: filter.key, label: filter.label, summary: `当前筛选：${filter.label} · ${Utils.formatQuantity(matched.length, '条')}` } : null,
     reviewCount: Utils.formatNumber(matched.length) + ' 条',
-    records: currentPage(app, matched),
+    ...currentPage(app, matched),
     empty: matched.length ? null : {
       message: filter ? `还没有「${filter.label}」的记录` : `还没有${active.label}评价记录`,
       emoji: filter?.emoji ?? (active.key === 'food' ? app.getPalatabilityEmoji('ok') : ''),
@@ -52,16 +54,12 @@ export function buildPalView(app: LegacyApp): PalView {
   };
 }
 
-function currentPage(app: LegacyApp, matched: RatingRecord[]): RatingGroup[] {
-  const pager = document.getElementById('tierPaginationBar');
-  if (!matched.length || !pager) {
-    pager?.classList.add('hidden-view');
-    return [];
-  }
-  const all = app.Stats.groupRatingRecords(matched, tiers);
-  const page = app.Utils.paginateList(all, app.state, 'tierPage', pager);
-  pager.querySelector('.list-pagination-total')!.textContent = '共 ' + app.Utils.formatQuantity(all.length, '个商品');
-  return page.map(group => ratingGroup(app, group));
+function currentPage(app: LegacyApp, matched: RatingRecord[]): Pick<PalView, 'records' | 'pager'> {
+  const { state, Utils } = app;
+  if (!matched.length) return { records: [], pager: { ...hiddenPager, total: '' } };
+  const all = app.Stats.groupRatingRecords(matched, tiers), { rows, ...info } = takePage(all, state.tierPage, Number(state.tierPageSize));
+  state.tierPage = info.page;
+  return { records: rows.map(group => ratingGroup(app, group)), pager: { ...info, hidden: info.pages === 1, total: '共 ' + Utils.formatQuantity(all.length, '个商品') } };
 }
 
 function ratingGroup(app: LegacyApp, group: ReturnType<LegacyApp['Stats']['groupRatingRecords']>[number]): RatingGroup {

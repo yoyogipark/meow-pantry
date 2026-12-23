@@ -1,6 +1,12 @@
 // 把粮仓库存页接到旧代码上。筛选条件仍放在 state 里，别的页面跳过来时会直接改。
 // 开封、核销、删除等操作在 item-actions.ts。
 
+import { takePage } from '../core/paging';
+import { hiddenPager, type PagerView } from '../ui/components/Pager';
+import { pageSizes } from '../ui/pantry/types';
+import { clearPantryFilters } from './navigation';
+import { turnPage } from './paging';
+import { createViewPrefs } from './view-prefs';
 import { runItemAction } from './item-actions';
 import { BatchSheet } from '../ui/pantry/BatchSheet';
 import { PantryPage } from '../ui/pantry/PantryPage';
@@ -23,23 +29,24 @@ export function installPantry(): void {
   let sheetCard: ListCard | null = null;
   let tipTimer = 0;
   let hintAsked = false;
+  let historyHint = false, historyHintTimer = 0;
+  const viewPrefs = createViewPrefs(app);
   /** 打开弹窗前列表滚动到哪里。 */
   let listScroll = 0;
 
   // ---- 显示 ----
 
-  function buildList(reader: StockReader, entries: PantryEntry[]): PantryList {
-    const { state } = app;
-    const pager = document.getElementById('pantryPaginationBar')!;
-    const page = Utils.paginateList(entries, state, 'pantryPage', pager);
-    const redeemedOnly = state.statusFilter === 'empty', compact = state.pantryDisplayMode === 'compact';
-    // 已核销只有一页时写「共 N 款 · 1 页」，不超过 5 款时整条不显示
-    pager.classList.toggle('is-archive', redeemedOnly && entries.length > 0);
-    const total = pager.querySelector('.list-pagination-total')!;
-    total.textContent = redeemedOnly ? '共 ' + entries.length + ' 款 · 1 页' : '';
-    total.classList.toggle('hidden-view', !redeemedOnly || entries.length > Number(pager.querySelector('select')!.value));
-    if (redeemedOnly && entries.length <= 5) pager.classList.add('hidden-view');
-    if (!entries.length) return { kind: 'empty' };
+  /** 取出当前这一页。已核销只有一页时写「共 N 款 · 1 页」，不超过 5 款时整条不显示。 */
+  function currentPage(entries: PantryEntry[]): { rows: PantryEntry[]; pager: PagerView } {
+    const { state } = app, archive = state.statusFilter === 'empty' && entries.length > 0;
+    const { rows, ...info } = takePage(entries, state.pantryPage, pageSizes.includes(Number(state.pantryPageSize)) ? Number(state.pantryPageSize) : 5);
+    state.pantryPage = info.page;
+    return { rows, pager: { ...info, archive, hidden: entries.length <= (archive ? 5 : 0), total: archive && info.pages === 1 ? `共 ${entries.length} 款 · 1 页` : '' } };
+  }
+
+  function buildList(reader: StockReader, page: PantryEntry[]): PantryList {
+    const { state } = app, redeemedOnly = state.statusFilter === 'empty', compact = state.pantryDisplayMode === 'compact';
+    if (!page.length) return { kind: 'empty' };
 
     if (!redeemedOnly) {
       if (compact) return { kind: 'compact', rows: page.map(({ item, archive }) => item ? buildCompactRow(reader, item) : buildArchivedCompactRow(reader, archive)) };
@@ -74,13 +81,13 @@ export function installPantry(): void {
     const snackCans = state.statusFilter !== 'empty' && state.items.some(item => Utils.isSnackCan(item) && Number(item.quantity) > 0);
     if (!snackCans) state.snackCanFilter = false;
     const { entries, items } = findEntries(reader);
-    const list: PantryList = unreadable ? { kind: 'unreadable' } : buildList(reader, entries);
-    if (unreadable) document.getElementById('pantryPaginationBar')!.classList.add('hidden-view');
+    const { rows, pager } = unreadable ? { rows: [], pager: hiddenPager } : currentPage(entries);
+    const list: PantryList = unreadable ? { kind: 'unreadable' } : buildList(reader, rows);
     const summary = buildSummary(reader);
     return {
       ...summary, ...(unreadable && { summary: '商品数据无法核对', statusCards: null }), categories, categoriesCollapsed, ...sorting(app), brands, brand: state.brandFilter,
       snackCans: { shown: state.catFilter === 'treat' && snackCans, active: state.snackCanFilter }, search: state.searchQuery, display: state.pantryDisplayMode,
-      showStatusHint: !state.settings.pantryStatusHintSeen, result: unreadable ? '' : resultText(app, entries, items), list
+      showStatusHint: !state.settings.pantryStatusHintSeen, result: unreadable ? '' : resultText(app, entries, items), list, pager, historyHint
     };
   }
 
@@ -100,6 +107,21 @@ export function installPantry(): void {
     ui = idle;
     show();
     offerSwipeHint();
+  }
+
+  /** 详细和极简各记各的每页条数。 */
+  const sizeKey = () => app.state.pantryDisplayMode === 'compact' ? 'compactPantryPageSize' : 'pantryPageSize';
+
+  /** 「出入库流水」的说明气泡：第一次打开应用时，或者长按按钮。 */
+  function showHistoryHint(): void {
+    const setHint = (visible: boolean) => {
+      historyHint = visible;
+      if (view) view = { ...view, historyHint };
+      show();
+    };
+    setHint(true);
+    window.clearTimeout(historyHintTimer);
+    historyHintTimer = window.setTimeout(() => setHint(false), 2500);
   }
 
   function offerSwipeHint(): void {
@@ -170,7 +192,7 @@ export function installPantry(): void {
       }
       app.UI.renderAll({ resetMissingCategory: true });
     },
-    clearFilters() { app.App.clearPantryFilters(); app.UI.renderAll(); },
+    clearFilters() { clearPantryFilters(app); app.UI.renderAll(); },
     selectCategory(id) { filter({ catFilter: id }); app.UI.renderAll(); },
     toggleSnackCans() { filter({ snackCanFilter: !app.state.snackCanFilter }); app.UI.renderAll(); },
     search(text) { filter({ searchQuery: text }); render(); },
@@ -180,7 +202,24 @@ export function installPantry(): void {
       filter(state.statusFilter === 'empty' ? { archiveSortBy: sort } : state.catFilter === 'supplies' ? { supplySortBy: sort } : { sortBy: sort });
       render();
     },
-    selectDisplay(display) { app.App.selectPantryDisplay(display); },
+    selectDisplay(display) {
+      const { state, Storage, UI } = app, savable = Storage.canMutate();
+      state.pantryDisplayMode = display;
+      state.pantryPageSize = viewPrefs.get(sizeKey())!;
+      state.pantryPage = 1;
+      if (savable) viewPrefs.set('pantryDisplayMode', display);
+      render();
+      UI.showToast((display === 'compact' ? '已切换为「极简清单」视图' : '已切换为「详细卡片」视图') + (savable ? '' : '（仅本次）'), '', 'bottom');
+    },
+    turnPage(page) { turnPage(app, 'pantryPage', page, 'pantryList', render); },
+    pickPageSize(size) {
+      app.state.pantryPageSize = size;
+      viewPrefs.set(sizeKey(), size);
+      app.state.pantryPage = 1;
+      render();
+    },
+    openHistory() { app.UI.openStockHistoryModal?.(''); },
+    showHistoryHint,
     card(action, itemId) {
       if (sheetCard && action !== 'log-feed') closeSheet();
       setUi({ menu: '', openRow: '' });
@@ -216,7 +255,9 @@ export function installPantry(): void {
 
   app.UI ??= {} as typeof app.UI;
   Object.assign(app.UI, {
+    showPantryHistoryHint: showHistoryHint,
     mountPantryView() {
+      viewPrefs.connect();
       view = buildViewSkeleton(app);
       show();
       document.querySelector('#viewPantry .page-hero-card')!.after(document.getElementById('unbackedBanner')!);
@@ -239,6 +280,7 @@ function buildViewSkeleton(app: ReturnType<typeof legacyApp>): PantryView {
     categories: [{ id: 'all', label: '全部', iconHtml: '', count: '', hidden: false, active: true },
       ...categoryIds.map(id => ({ id, label: app.CATEGORIES[id].label, iconHtml: app.Utils.getCategoryIcon(id, 20), count: '', hidden: false, active: false }))],
     categoriesCollapsed: false, snackCans: { shown: false, active: false }, search: '', brands: [], brand: 'all', sort: 'exp_asc',
-    sortOptions: ['exp_asc', 'exp_desc', 'prod_desc', 'qty_desc', 'brand_asc'], display: 'card', showStatusHint: false, result: '', list: { kind: 'cards', tight: false, cards: [], months: [] }
+    sortOptions: ['exp_asc', 'exp_desc', 'prod_desc', 'qty_desc', 'brand_asc'], display: 'card', showStatusHint: false, result: '', list: { kind: 'cards', tight: false, cards: [], months: [] },
+    pager: hiddenPager, historyHint: false
   };
 }

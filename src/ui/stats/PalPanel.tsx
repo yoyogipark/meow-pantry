@@ -3,7 +3,7 @@
 import { EmptyNote } from '../components/EmptyNote';
 import { CatFace } from '../components/CatFace';
 import { Markup } from '../components/Markup';
-import { PagerShell } from '../components/PagerShell';
+import { Pager } from '../components/Pager';
 import { UiIcon } from '../components/UiIcon';
 import { cx } from '../cx';
 import { CardIcon } from './CardHeading';
@@ -68,7 +68,7 @@ export function PalPanel({ view, actions }: { view: PalView; actions: StatsActio
             </EmptyNote>
           )}
         </div>
-        <PagerShell id="tierPaginationBar" label="适口性记录分页" ids={pagerIds} />
+        <Pager id="tierPaginationBar" label="适口性记录分页" ids={pagerIds} view={view.pager} onPage={actions.turnRatingPage} />
       </section>
     </>
   );

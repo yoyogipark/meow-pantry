@@ -1,6 +1,9 @@
 // 把喂养分析页接到旧代码上。旧代码照旧调用 Stats.renderStatsView()，调用返回时页面已经更新。
 // 当前子页、筛选和展开状态仍放在 MeowPantry.state 里，和其他页面共用。
 
+import { hiddenPager } from '../ui/components/Pager';
+import { clearPantryFilters } from './navigation';
+import { turnPage } from './paging';
 import { askDiscard } from './item-actions';
 import type { StatsActions, StatsView } from '../ui/stats/types';
 import { pageMounter } from '../ui/mountPage';
@@ -14,7 +17,7 @@ import { buildStockView, type StockToggles } from './stats-stock';
 const emptyStats = {
   stock: { attentionCount: '', risks: [], expired: { count: '', summary: '', tasks: [] }, priority: [], values: [], mainNotes: [], miniNotes: [],
     effects: { count: '', badges: [], selected: null }, timeline: { badge: '', months: [], expanded: false, totalText: '' } },
-  pal: { total: '', groups: [], tiers: [], distributionLabel: '', filter: null, reviewCount: '', records: [], empty: null },
+  pal: { total: '', groups: [], tiers: [], distributionLabel: '', filter: null, reviewCount: '', records: [], pager: { ...hiddenPager, total: '' }, empty: null },
   brand: { feedCount: '', feedEmpty: null, foods: [], care: [], scopes: [], sortingByStock: false, currency: 'CNY', note: '', total: '',
     brands: [], brandsEmpty: '', showAll: null }
 } satisfies Omit<StatsView, 'blocked' | 'tab'>;
@@ -50,6 +53,7 @@ export function installStats(): void {
   const update = () => app.Stats.renderStatsView!();
 
   const actions: StatsActions = {
+    turnRatingPage(page) { turnPage(app, 'tierPage', page, 'palTierCardsList', update); },
     selectTab(tab) { app.state.statsSubTab = tab; update(); },
     feed(itemId, flavorId) {
       app.UI.openFeedModal?.(itemId);
@@ -61,7 +65,7 @@ export function installStats(): void {
     discardExpired: (itemId, flavorId, opened) => askDiscard(app, itemId, flavorId, opened),
     showCategory(category, status) {
       const { state, UI, CATEGORIES } = app;
-      app.App.clearPantryFilters();
+      clearPantryFilters(app);
       state.catFilter = category;
       if (status === 'expiring') {
         state.statusFilter = 'expiring';

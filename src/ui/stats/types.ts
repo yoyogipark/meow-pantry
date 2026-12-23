@@ -1,5 +1,6 @@
 // 喂养分析页要显示的内容。文字都已经格式化好，组件只管排版。
 
+import type { PagerView } from '../components/Pager';
 import type { CatMood } from '../components/CatFace';
 
 export type StatsTab = 'stock' | 'pal' | 'brand';
@@ -136,6 +137,7 @@ export interface PalView {
   filter: { tier: Tier; label: string; summary: string } | null;
   reviewCount: string;
   records: RatingGroup[];
+  pager: PagerView;
   empty: { message: string; emoji: string; iconHtml: string } | null;
 }
 
@@ -232,6 +234,7 @@ export interface BrandEntry {
 }
 
 export interface StatsActions {
+  turnRatingPage(page: number): void;
   selectTab(tab: StatsTab): void;
   feed(itemId: string, flavorId?: string): void;
   discardExpired(itemId: string, flavorId: string, opened: boolean): void;

@@ -43,6 +43,8 @@ interface LegacyUtils {
   /** 余 5罐 + 2/3罐（约482g） */
   formatStockBalance(item: LegacyItem): string;
   formatNumber(value: number, maxDigits?: number): string;
+  /** 例如「剩 12 天」「已过期 3 天」。 */
+  formatExpiryCountdown(days: number): string;
   formatQuantity(value: number, unit: string): string;
   formatFileSize(bytes: number): string;
   formatDecimal(value: number, minDigits: number, maxDigits: number): string;
@@ -99,7 +101,6 @@ interface LegacyUtils {
   photoAttributes(src: string, item: Partial<LogProduct>): string;
   effectInfo(tag: string): { col: string; bg: string; fill: string; extra: string };
   /** 按 state[pageKey] 取出当前页，并直接更新翻页条。 */
-  paginateList<T>(entries: T[], state: LegacyState, pageKey: 'tierPage' | 'pantryPage' | 'historyPage', pager: HTMLElement): T[];
 }
 
 export type Category = 'dry' | 'can' | 'freeze' | 'treat' | 'supp' | 'med' | 'supplies';
@@ -272,6 +273,7 @@ export interface LegacyDomain {
   appendFeedingLog(entry: object): LegacyLog;
   updateMedicationUsageMode(itemId: string, historyId: string | undefined, mode: string): void;
   normalizeMedicationOutcome(outcome: string | undefined): string | undefined;
+  getSampleItemIds(items: LegacyItem[]): Set<string>;
   /** 补齐、整理成标准的商品记录。 */
   sanitizeItem(raw: object): LegacyItem;
   /** 填得不对时为 null。 */
@@ -383,6 +385,10 @@ export interface LegacySettings {
   dailyFeedGrams: Record<FoodCategory, number>;
   profileTheme?: string;
   pantryStatusHintSeen?: boolean;
+  pantryDisplayMode: 'card' | 'compact';
+  /** 详细和极简各记各的每页条数。 */
+  pantryPageSize: number;
+  compactPantryPageSize: number;
   lastBackupDate: string;
   lastCompleteBackupAt: string;
   lastJsonExportAt: string;
@@ -469,6 +475,7 @@ export interface LegacyState {
   historyTypeFilter: string;
   historySearchQuery: string;
   historyPage: number;
+  historyPageSize: number;
   cats: LegacyCat[];
   weightRecords: LegacyWeight[];
   medicalRecords: LegacyVisit[];
@@ -494,6 +501,7 @@ export interface LegacyState {
   statsPalGroup: string;
   statsTierTab: string;
   tierPage: number;
+  tierPageSize: number;
   /** 商品表单里的照片；压缩期间换了表单，编号就会变。 */
   formImages: string[];
   photoUploadToken: number;
@@ -563,6 +571,8 @@ export interface LegacyStorage {
     discardStage(id: string): void;
     read(id: string): Promise<LegacyAttachment>;
   };
+  /** 保存时取走还没写入的显示偏好。 */
+  takePendingViewPrefs?(): object | null;
   exportZipBackup(done: (handedOff: boolean, token: BackupToken | string) => void): void;
   exportItemsCsv(): unknown;
   exportLogsCsv(): unknown;
@@ -701,6 +711,9 @@ export interface LegacyUI {
   mountDailyView?(): void;
   renderDailyView?(): void;
   renderMedReminderBanner?(): void;
+  mountNavigation?(): void;
+  snoozeBackupBanner?(): void;
+  showPantryHistoryHint?(): void;
   syncDailyWeek?(date: string, reset?: boolean): void;
   openDailyHistory?(): void;
   closeDailyHistory?(): void;
@@ -812,12 +825,7 @@ export interface LegacyApp {
   Storage: LegacyStorage;
   UI: LegacyUI;
   App: {
-    exportCsv(exporter: () => unknown, successMessage: string): void;
-    copyTextSummary(): void;
-    clearPantryFilters(): void;
     selectLogDate(date: string): void;
-    /** 切换详细 / 极简，并记住。 */
-    selectPantryDisplay(display: 'card' | 'compact'): void;
   };
   Forecast: {
     RESTOCK_DAYS: number;

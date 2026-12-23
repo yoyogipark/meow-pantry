@@ -1,5 +1,6 @@
 // 确认、开封、库存流水、看照片四个弹窗要显示的内容。
 
+import type { PagerView } from '../components/Pager';
 import type { Cover } from '../components/Photo';
 
 /** 选开封日期：日期框、快捷按钮和提示。 */
@@ -62,6 +63,7 @@ export interface HistoryView {
   type: string;
   list: { kind: 'unreadable' } | { kind: 'empty' } | { kind: 'timeline'; rows: HistoryRow[] } | { kind: 'days'; days: { day: string; label: string; count: number; rows: HistoryRow[] }[] };
   notice: string;
+  pager: PagerView;
 }
 
 export interface LightboxView { key: number; title: string; photos: Cover[]; name: string; meta: string; index: number }

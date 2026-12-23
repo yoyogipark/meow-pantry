@@ -3,13 +3,14 @@
 import { memo, useLayoutEffect, useRef } from 'react';
 import { PageHeader } from '../components/PageHeader';
 import { Markup } from '../components/Markup';
-import { PagerShell } from '../components/PagerShell';
+import { Pager } from '../components/Pager';
 import { cx } from '../cx';
 import { CompactRow, RedeemedRow } from './CompactRows';
 import { useToggledClass } from '../useToggledClass';
 import { HistoryIcon, type CardContext } from './parts';
 import { RedeemedCard } from './RedeemedCard';
 import { DetailCard, SupplyCard } from './StockCards';
+import { pageSizes } from './types';
 import type { ListCard, PantryActions, PantryList, PantryTransient, PantryView, StockStatus } from './types';
 
 const statusCards: Record<StockStatus, { id: string; label: string; count: string; pieces: string; icon: React.ReactNode }> = {
@@ -99,11 +100,7 @@ function Filters({ view, actions }: { view: PantryView; actions: PantryActions }
           <input id="searchInput" type="search" placeholder="搜索品牌、口味、位置" aria-label="搜索品牌、口味、位置" className="ios-input" ref={search} onInput={event => actions.search(event.currentTarget.value)} />
           <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
         </div>
-        {/* 点开和长按由 js/app.js 处理，提示气泡的显示也是 */}
-        <div className="pantry-history-trigger">
-          <button id="openStockHistoryBtn" type="button" className="ios-btn ios-btn-secondary" aria-label="出入库流水"><HistoryIcon /></button>
-          <span id="pantryHistoryHint" className="pantry-history-hint" aria-hidden="true">出入库流水</span>
-        </div>
+        <HistoryButton hint={view.historyHint} actions={actions} />
       </div>
       <div className="pantry-controls-row">
         <select id="brandFilterSelect" aria-label="按品牌筛选" className="ios-input" value={view.brand} onChange={event => actions.selectBrand(event.target.value)}>
@@ -159,6 +156,31 @@ function ListContent({ list, ui, actions }: { list: PantryList; ui: PantryTransi
   }
 }
 
+const pagerIds = { jump: 'pageJumpBtn', previous: 'prevPageBtn', next: 'nextPageBtn' };
+
+/** 点开看流水；手指长按只显示这个图标的意思，松手后不打开。 */
+function HistoryButton({ hint, actions }: { hint: boolean; actions: PantryActions }) {
+  const timer = useRef(0), held = useRef(false);
+  const release = () => window.clearTimeout(timer.current);
+  return (
+    <div className="pantry-history-trigger">
+      <button id="openStockHistoryBtn" type="button" className="ios-btn ios-btn-secondary" aria-label="出入库流水"
+        onPointerDown={event => {
+          held.current = false;
+          if (event.pointerType === 'mouse') return;
+          timer.current = window.setTimeout(() => { held.current = true; actions.showHistoryHint(); }, 500);
+        }}
+        onPointerUp={release} onPointerCancel={release} onPointerLeave={release}
+        onContextMenu={event => { if ((event.nativeEvent as PointerEvent).pointerType === 'touch' || held.current) event.preventDefault(); }}
+        onClick={event => {
+          if (held.current && event.detail > 0) { held.current = false; return; }
+          actions.openHistory();
+        }}><HistoryIcon /></button>
+      <span id="pantryHistoryHint" className={cx('pantry-history-hint', hint && 'is-visible')} aria-hidden="true">出入库流水</span>
+    </div>
+  );
+}
+
 export function PantryPage({ view, ui, actions }: { view: PantryView; ui: PantryTransient; actions: PantryActions }) {
   const { list } = view;
   const tight = list.kind === 'compact' || list.kind === 'redeemed-rows' || (list.kind === 'cards' && list.tight);
@@ -173,7 +195,7 @@ export function PantryPage({ view, ui, actions }: { view: PantryView; ui: Pantry
         <button id="clearPantryFiltersBtn" type="button" className="ios-btn-text" onClick={actions.clearFilters}>清除筛选</button>
       </div>
       <section id="pantryList" className={cx('form-stack', tight && 'is-tight')}><ListContent list={list} ui={ui} actions={actions} /></section>
-      <PagerShell id="pantryPaginationBar" label="库存列表分页" ids={{ jump: 'pageJumpBtn', previous: 'prevPageBtn', next: 'nextPageBtn' }} pageSizes={[5, 10, 20, 50]} />
+      <Pager id="pantryPaginationBar" label="库存列表分页" ids={pagerIds} view={view.pager} onPage={actions.turnPage} sizes={{ options: pageSizes, pick: actions.pickPageSize }} />
       <div id="emptyStateBox" className={cx('empty-state-actions', list.kind !== 'empty' && 'hidden-view')}>
         <p id="emptyStateDesc" className="empty-state">当前筛选下暂无记录</p>
         <div className="empty-actions">

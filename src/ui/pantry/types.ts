@@ -1,5 +1,6 @@
 // 粮仓库存页要显示的内容。文字都已经格式化好，组件只管排版。
 
+import type { PagerView } from '../components/Pager';
 import type { CatMood } from '../components/CatFace';
 import type { Cover } from '../components/Photo';
 
@@ -171,7 +172,12 @@ export interface PantryView {
   /** 有筛选时的结果说明；没有筛选时为空。 */
   result: string;
   list: PantryList;
+  pager: PagerView;
+  /** 正在显示「出入库流水」的说明气泡。 */
+  historyHint: boolean;
 }
+
+export const pageSizes = [5, 10, 20, 50];
 
 export type CardAction = 'item-history' | 'archive-history' | 'preview-img' | 'log-feed' | 'restock-new' | 'edit' | 'toggle-open' | 'consume-one' | 'mark-empty' | 'delete';
 
@@ -179,6 +185,10 @@ export type CardAction = 'item-history' | 'archive-history' | 'preview-img' | 'l
 export interface PantryTransient { menu: string; tip: string; openRow: string; swipeHint: boolean }
 
 export interface PantryActions {
+  openHistory(): void;
+  showHistoryHint(): void;
+  turnPage(page: number): void;
+  pickPageSize(size: number): void;
   add(): void;
   toggleStatus(status: StockStatus): void;
   clearFilters(): void;

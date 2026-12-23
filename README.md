@@ -81,11 +81,11 @@
 │   ├── storage.js              # IndexedDB 主库、照片 Blob、精简备用副本、备份与恢复
 │   ├── stats.js                # 统计计算（库存页和喂养分析页共用）
 │   ├── modal.js                # 弹窗生命周期、焦点恢复、整页表单与滚动锁定
-│   ├── ui.js                   # 页面切换与公共视图协调
+│   ├── ui.js                   # 提示气泡、口味库存文字和桌面图标
 │   ├── ui-settings.js          # 设置页未迁移的部分：备份大小估算、存储诊断
 │   ├── cat-profile.js          # 猫咪档案与体重的数据规则、日期计算
 │   ├── medical-record.js       # 就医记录的数据规则
-│   ├── app.js                  # 启动、页面切换、事件绑定与 Service Worker 更新
+│   ├── app.js                  # 启动、保存出问题时的提示栏与 Service Worker 更新
 │   └── *.mjs                   # 按需加载的模块：协议 2 读写、业务数据根、备份压缩包与 SHA-256
 ├── src/                        # 新代码（TypeScript），逐步替换 js/ 里的旧代码
 │   ├── core/                   # 计算规则，不碰页面和存储

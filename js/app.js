@@ -9,70 +9,6 @@
   var UI = MP.UI;
   var App = MP.App = {};
 
-  function copyTextSummary() {
-    var preview = Storage.getPreviewSources();
-    if (preview && preview.items === '无法核对') {
-      UI.showToast('商品无法核对，不能复制摘要。');
-      return;
-    }
-    var active = MP.state.items.filter(function (it) { return (Number(it.quantity) || 0) > 0; });
-    var lines = ['【喵喵粮仓盘点】截至 ' + Utils.getTodayStr() + '（共 ' + Utils.formatQuantity(active.length, '批') + '在库）'];
-    if (preview) lines.unshift('数据不完整，仅供预览，不是备份；商品来源：' + preview.items);
-    active.sort(function (a, b) { return Domain.evaluateItem(a).effectiveDays - Domain.evaluateItem(b).effectiveDays; });
-    active.forEach(function (it) {
-      var ev = Domain.evaluateItem(it);
-      var cat = (MP.CATEGORIES[it.category] || MP.CATEGORIES.dry).label;
-      var dayTxt = ev.expDays !== null ? Utils.formatExpiryCountdown(ev.expDays) : '';
-      lines.push('• [' + cat + '] ' + it.brand + ' ' + it.name + ' × ' + Utils.formatQuantity(it.quantity, it.unit) + ' ｜ 到期日期 ' + Utils.formatListDate(it.expDate) + (dayTxt ? ' (' + dayTxt + ')' : ''));
-    });
-    var text = lines.join('\n');
-
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () {
-        UI.showToast('盘点清单已复制到剪贴板');
-      }).catch(function () {
-        fallbackCopy(text);
-      });
-    } else {
-      fallbackCopy(text);
-    }
-  }
-
-  function fallbackCopy(text) {
-    var ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.focus();
-    ta.select();
-    try {
-      document.execCommand('copy');
-      UI.showToast('盘点清单已复制到剪贴板');
-    } catch (e) {
-      UI.showToast('复制失败，请使用导出功能');
-    }
-    document.body.removeChild(ta);
-  }
-
-  App.copyTextSummary = copyTextSummary;
-  App.exportCsv = exportCsv;
-  function exportCsv(exporter, successMessage) {
-    if (!Storage.isPhotoReadOnly()) {
-      exporter();
-      UI.showToast(successMessage);
-      return;
-    }
-    try {
-      UI.showToast(exporter()
-        ? '已发起 CSV 导出，数据可能不完整，CSV 不是备份。'
-        : '未能发起 CSV 导出，请重试。');
-    } catch (error) {
-      console.warn('无法发起 CSV 导出', error);
-      UI.showToast('未能发起 CSV 导出，请重试。');
-    }
-  }
-
   var lastActiveDayStr = Utils.getLocalTodayStr();
   var lastExpiryDayStr = Utils.getLocalTodayStr();
   var followToday = true;
@@ -499,18 +435,6 @@
     followToday = date === Utils.getLocalTodayStr();
   }
 
-  App.clearPantryFilters = clearPantryFilters;
-  function clearPantryFilters() {
-    var st = MP.state;
-    st.statusFilter = 'in_stock';
-    st.pantryHealthFilter = '';
-    st.catFilter = 'all';
-    st.snackCanFilter = false;
-    st.brandFilter = 'all';
-    st.searchQuery = '';
-    st.pantryPage = 1;
-  }
-
   App.bindEvents = function () {
     var st = MP.state;
 
@@ -556,12 +480,7 @@
       blockUnavailableAction(ev);
     }, true);
 
-    // 1. Unified 4 Bottom Navigation Tabs: 粮仓库存 / 每日记录 / 喂养分析 / 猫咪档案
-    document.getElementById('navBtnPantry').addEventListener('click', function () { UI.switchTab('pantry'); });
-    document.getElementById('navBtnDaily').addEventListener('click', function () { UI.switchTab('daily'); });
-    document.getElementById('navBtnStats').addEventListener('click', function () { UI.switchTab('stats'); });
-    document.getElementById('navBtnProfile').addEventListener('click', function () { UI.switchTab('profile'); });
-    document.getElementById('navBtnSettings').addEventListener('click', function () { UI.switchTab('settings'); });
+    // 读取和保存出问题时的提示栏
     document.getElementById('retryStorageReadBtn').addEventListener('click', function () {
       if (!Storage.isSessionProtected()) Storage.loadFromStorage(function () { UI.renderAll(); }, { retry: true });
     });
@@ -696,146 +615,7 @@
       });
     });
 
-    // 2. Samples
-    document.getElementById('clearSamplesBtn').addEventListener('click', function () {
-      var sampleIds = Domain.getSampleItemIds(st.items);
-      st.items = st.items.filter(function (it) { return !sampleIds.has(it.id); });
-      st.logs = st.logs.filter(function (lg) { return !lg.isSample && !sampleIds.has(lg.itemId); });
-      st.stockHistory = st.stockHistory.filter(function (h) { return !h.isSample && !sampleIds.has(h.itemId); });
-      Storage.saveToStorage(false, function (ok) {
-        if (ok) UI.showToast('示例体验数据已清空');
-      });
-      UI.renderAll();
-    });
-
-    // 3. 库存页的显示偏好（筛选、排序和卡片在 src/legacy/pantry.tsx）
-    // 视图和每页数量只是显示偏好，但保存要重写全部记录并占住照片仓库：等画面更新完再存，连续切换只存一次。
-    // 等待期间不动 st.settings，否则别的页面这时保存会被误判成本页有未保存的修改。
-    var pendingViewPrefs = null;
-    var viewPrefTimer = 0;
-    function viewPref(key) {
-      return pendingViewPrefs && Object.hasOwn(pendingViewPrefs, key) ? pendingViewPrefs[key] : st.settings[key];
-    }
-    function saveViewPref(key, value) {
-      pendingViewPrefs = Object.assign({}, pendingViewPrefs);
-      pendingViewPrefs[key] = value;
-      clearTimeout(viewPrefTimer);
-      viewPrefTimer = setTimeout(flushViewPrefs, 800);
-    }
-    Storage.takePendingViewPrefs = function () {
-      clearTimeout(viewPrefTimer);
-      var prefs = pendingViewPrefs;
-      pendingViewPrefs = null;
-      return prefs;
-    };
-    function flushViewPrefs() {
-      if (!pendingViewPrefs) return;
-      var changed = Object.keys(pendingViewPrefs).some(function (key) { return st.settings[key] !== pendingViewPrefs[key]; });
-      if (changed && Storage.canMutate()) Storage.saveToStorage(true);
-      else Storage.takePendingViewPrefs();
-    }
-    document.addEventListener('visibilitychange', function () { if (document.hidden) flushViewPrefs(); });
-    window.addEventListener('pagehide', flushViewPrefs);
-
-    App.selectPantryDisplay = function (display) {
-      st.pantryDisplayMode = display;
-      st.pantryPageSize = viewPref(st.pantryDisplayMode === 'compact' ? 'compactPantryPageSize' : 'pantryPageSize');
-      st.pantryPage = 1;
-      if (Storage.canMutate()) saveViewPref('pantryDisplayMode', st.pantryDisplayMode);
-      UI.renderPantry();
-      UI.showToast((st.pantryDisplayMode === 'compact' ? '已切换为「极简清单」视图' : '已切换为「详细卡片」视图') +
-        (!Storage.canMutate() ? '（仅本次）' : ''), '', 'bottom');
-    };
-
-    function bindListPageButtons(pagerId, listId, pageKey, render) {
-      var pager = document.getElementById(pagerId);
-      function goToPage(page) {
-        st[pageKey] = page;
-        render();
-        var list = document.getElementById(listId);
-        // 弹窗里的内容自己滚动：滚回开头，弹窗标题行留在原位
-        var scroller = list.closest('[data-page-scroll]');
-        if (scroller) { scroller.scrollTop = 0; return; }
-        var reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        list.scrollIntoView?.({
-          block: 'start',
-          behavior: reduceMotion ? 'instant' : 'smooth'
-        });
-      }
-      pager.querySelectorAll('.list-pagination-buttons button').forEach(function (button, index) {
-        button.addEventListener('click', function () { goToPage(st[pageKey] + (index === 0 ? -1 : 1)); });
-      });
-      pager.querySelector('.list-pagination-jump select').addEventListener('change', function () { goToPage(Number(this.value) || 1); });
-      pager.querySelectorAll('.list-pagination-size, .list-pagination-jump').forEach(bindPagePopover);
-    }
-    // 分页的数字格小浮窗：选项来自同一格里隐藏的 select，选中后触发它的 change
-    var openPagePopover = null;
-    function closePagePopover() {
-      if (!openPagePopover) return;
-      openPagePopover.querySelector('.page-popover').classList.add('hidden-view');
-      openPagePopover.querySelector('.list-pagination-trigger').setAttribute('aria-expanded', 'false');
-      openPagePopover = null;
-    }
-    function bindPagePopover(host) {
-      var trigger = host.querySelector('.list-pagination-trigger');
-      var select = host.querySelector('select');
-      var popover = host.querySelector('.page-popover');
-      trigger.addEventListener('click', function () {
-        var wasOpen = openPagePopover === host;
-        closePagePopover();
-        if (wasOpen) return;
-        var values = Array.from(select.options, function (option) { return option.value; });
-        // 25 页（5 排）以内全部显示；更多时数字格内部滚动，底部固定头尾两个按钮
-        var isLong = values.length > 25;
-        popover.innerHTML = '<div class="page-popover-grid">' + values.map(function (value) {
-          return '<button type="button" data-page-choice="' + value + '"' + (value === select.value ? ' aria-current="true"' : '') + '>' + value + '</button>';
-        }).join('') + '</div>' + (isLong ? '<div class="page-popover-ends"><button type="button" data-page-choice="' + values[0] + '">第一页</button>' +
-          '<button type="button" data-page-choice="' + values[values.length - 1] + '">最后一页</button></div>' : '');
-        popover.classList.toggle('is-long', isLong);
-        popover.classList.toggle('is-few', values.length < 5);
-        popover.classList.remove('hidden-view', 'is-below');
-        // 上方放不下（分页条靠近屏幕或弹窗顶部）时改为向下弹出
-        var sheet = host.closest('[data-page-scroll]') || host.closest('.modal-sheet');
-        var isBelow = popover.getBoundingClientRect().top < (sheet ? sheet.getBoundingClientRect().top : 0);
-        popover.classList.toggle('is-below', isBelow);
-        if (isBelow) popover.scrollIntoView?.({ block: 'nearest' });
-        trigger.setAttribute('aria-expanded', 'true');
-        openPagePopover = host;
-        var grid = popover.querySelector('.page-popover-grid');
-        var current = grid.querySelector('[aria-current]');
-        if (isLong && current) grid.scrollTop = current.offsetTop - grid.offsetTop - (grid.clientHeight - current.offsetHeight) / 2;
-      });
-      popover.addEventListener('click', function (ev) {
-        var choice = ev.target.closest('[data-page-choice]');
-        if (!choice) return;
-        var previous = select.value;
-        closePagePopover();
-        trigger.focus({ preventScroll: true });
-        if (choice.dataset.pageChoice === previous) return;
-        select.value = choice.dataset.pageChoice;
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-        if (!Storage.canMutate() && select.id === 'pageSizeSelect') select.value = previous;
-      });
-    }
-    document.addEventListener('click', function (ev) {
-      if (openPagePopover && !openPagePopover.contains(ev.target)) closePagePopover();
-    }, true);
-    document.addEventListener('keydown', function (ev) {
-      if (ev.key !== 'Escape' || !openPagePopover) return;
-      ev.stopPropagation(); // 只关浮窗，不连带关掉外层弹窗
-      var trigger = openPagePopover.querySelector('.list-pagination-trigger');
-      closePagePopover();
-      trigger.focus({ preventScroll: true });
-    }, true);
-    bindListPageButtons('pantryPaginationBar', 'pantryList', 'pantryPage', function () { UI.renderPantry(); });
-    document.getElementById('pageSizeSelect').addEventListener('change', function () {
-      st.pantryPageSize = Number(this.value) || 5;
-      saveViewPref(st.pantryDisplayMode === 'compact' ? 'compactPantryPageSize' : 'pantryPageSize', st.pantryPageSize);
-      st.pantryPage = 1;
-      UI.renderPantry();
-    });
-
-    // 5. Shared form behaviour
+    // 各页共用的表单、横滑和路由
     UI.bindFormKeyboard();
     UI.bindNoteFields();
     UI.bindScrollFades();
@@ -845,91 +625,6 @@
       document.querySelectorAll('.daily-record-menu[open]').forEach(function (menu) {
         if (!menu.contains(ev.target)) menu.open = false;
       });
-    });
-
-    // 7. 分析页和设置页跳到其他页面的链接（data-forecast-action）
-    document.addEventListener('click', function (ev) {
-      var action = ev.target.closest('[data-forecast-action]');
-      if (!action) return;
-      var type = action.getAttribute('data-forecast-action');
-      var category = action.getAttribute('data-forecast-category');
-      if (type === 'estimate') {
-        UI.showToast(action.title);
-      } else if (type === 'settings') {
-        UI.switchTab('settings');
-        var input = document.querySelector('[data-daily-feed="' + category + '"]');
-        input.scrollIntoView?.({ block: 'center' });
-        input.focus();
-      } else if (type === 'weight') {
-        var item = st.items.find(function (row) { return row.id === action.dataset.batchId; });
-        if (!item) return;
-        UI.switchTab('pantry');
-        UI.openEditModal(item.id, 'fieldNetWeight');
-      } else if (type === 'remainder') {
-        var target = st.items.find(function (row) { return row.id === action.dataset.batchId; });
-        if (!target) { UI.showToast('未找到对应的库存批次'); return; }
-        clearPantryFilters();
-        st.catFilter = 'can';
-        st.searchQuery = target.name;
-        UI.renderAll();
-        UI.switchTab('pantry');
-        var list = document.getElementById('pantryList');
-        var targetButton;
-        for (var pageIndex = 0; pageIndex <= st.items.length; pageIndex++) {
-          // 详细卡片认「历史记录」按钮，极简行认整行按钮
-          targetButton = Array.from(list.querySelectorAll('[data-action="item-history"], [data-compact-detail]')).find(function (button) {
-            return (button.dataset.compactDetail || button.dataset.id) === target.id;
-          });
-          if (targetButton || document.getElementById('nextPageBtn').disabled) break;
-          st.pantryPage += 1;
-          UI.renderPantry();
-        }
-        if (targetButton) targetButton.closest('article, .compact-stock-card')?.scrollIntoView?.({ block: 'center' });
-        else UI.showToast('未找到对应的库存批次');
-      } else if (type === 'restock') {
-        clearPantryFilters();
-        st.catFilter = category;
-        UI.switchTab('pantry');
-        UI.renderAll();
-      }
-    });
-
-    bindListPageButtons('tierPaginationBar', 'palTierCardsList', 'tierPage', function () { Stats.renderStatsView(); });
-
-    // 8. Stock Operation History Modal Controls
-    var historyButton = document.getElementById('openStockHistoryBtn');
-    var historyPressTimer;
-    var historyLongPressed = false;
-    historyButton.addEventListener('pointerdown', function (ev) {
-      historyLongPressed = false;
-      if (ev.pointerType === 'mouse') return;
-      historyPressTimer = window.setTimeout(function () {
-        historyLongPressed = true;
-        showPantryHistoryHint();
-      }, 500);
-    });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (name) {
-      historyButton.addEventListener(name, function () { window.clearTimeout(historyPressTimer); });
-    });
-    historyButton.addEventListener('contextmenu', function (ev) {
-      if (ev.pointerType === 'touch' || historyLongPressed) ev.preventDefault();
-    });
-    historyButton.addEventListener('click', function (ev) {
-      if (historyLongPressed && ev.detail > 0) {
-        historyLongPressed = false;
-        return;
-      }
-      UI.openStockHistoryModal('');
-    });
-    bindListPageButtons('historyPaginationBar', 'stockHistoryList', 'historyPage', UI.renderStockHistoryModal);
-
-    // 11. 首页的备份提醒横幅
-    document.getElementById('quickBackupNowBtn').addEventListener('click', function () {
-      UI.switchTab('settings');
-    });
-    document.getElementById('dismissBackupBannerBtn').addEventListener('click', function () {
-      UI.snoozeBackupBanner();
-      document.getElementById('unbackedBanner').classList.add('hidden-view');
     });
   };
 
@@ -977,14 +672,6 @@
     return true;
   }
 
-  var historyHintTimer;
-  function showPantryHistoryHint() {
-    var hint = document.getElementById('pantryHistoryHint');
-    hint.classList.add('is-visible');
-    window.clearTimeout(historyHintTimer);
-    historyHintTimer = window.setTimeout(function () { hint.classList.remove('is-visible'); }, 2500);
-  }
-
   App.init = function () {
     if (releaseAppInitialized) return;
     releaseAppInitialized = true;
@@ -1003,6 +690,7 @@
     UI.mountStatsView();
     UI.mountSettingsView();
     MP.CatProfileUI.mount();
+    UI.mountNavigation();
     App.bindEvents();
     Utils.watchPhotoViews();
     UI.refreshPhotoViews = function () { UI.renderAll(); };
@@ -1013,7 +701,7 @@
         if (removed) UI.renderSettingsView();
       }).catch(function () { /* The Settings notice still offers a manual clear. */ });
       if (Storage.canMutate() && !st.settings.pantryHistoryHintSeen && st.activeTab === 'pantry') {
-        showPantryHistoryHint();
+        UI.showPantryHistoryHint();
         st.settings.pantryHistoryHintSeen = true;
         Storage.saveToStorage(true);
       }

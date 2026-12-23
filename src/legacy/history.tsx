@@ -1,5 +1,9 @@
-// 库存流水弹窗。筛选条件放在 state 里，翻页条由 js/app.js 绑定。
+// 库存流水弹窗。筛选条件和页码放在 state 里。
 
+import { takePage } from '../core/paging';
+import { hiddenPager } from '../ui/components/Pager';
+import { exportCsv } from './exports';
+import { turnPage } from './paging';
 import { pageMounter } from '../ui/mountPage';
 import { HistorySheet, type HistoryActions } from '../ui/dialogs/HistorySheet';
 import type { HistoryRow, HistoryView } from '../ui/dialogs/types';
@@ -53,18 +57,17 @@ function findEntries(app: LegacyApp): LegacyHistory[] {
 }
 
 function buildHistory(app: LegacyApp): HistoryView {
-  const { state, Utils } = app, single = Boolean(state.historyItemFilter), pager = document.getElementById('historyPaginationBar')!;
-  const base = { title: single ? '商品流水' : '库存流水', single, product: buildProduct(app), search: state.historySearchQuery || '', type: state.historyTypeFilter };
+  const { state, Utils } = app, single = Boolean(state.historyItemFilter);
+  const base = { title: single ? '商品流水' : '库存流水', single, product: buildProduct(app), search: state.historySearchQuery || '', type: state.historyTypeFilter, pager: hiddenPager };
   if (app.Storage.getPreviewSources()?.stockHistory === '无法核对') {
-    pager.classList.add('hidden-view');
     return { ...base, count: '无法核对', notice: '库存流水无法核对。', list: { kind: 'unreadable' } };
   }
   const entries = findEntries(app), count = `共 ${entries.length} 条`;
   if (!entries.length) {
-    pager.classList.add('hidden-view');
     return { ...base, count, notice: '', list: { kind: 'empty' } };
   }
-  const page = Utils.paginateList(entries, state, 'historyPage', pager);
+  const { rows: page, ...info } = takePage(entries, state.historyPage, Number(state.historyPageSize)), pager = { ...info, hidden: info.pages === 1 };
+  state.historyPage = info.page;
   const labelOf = (day: string) => day ? Utils.formatRelativeYearDate(day, Utils.getLocalTodayStr()) : '日期未记录';
   if (single) {
     // 同一天只在第一条写日期
@@ -72,7 +75,7 @@ function buildHistory(app: LegacyApp): HistoryView {
       const day = dayOf(app, entry);
       return buildRow(app, entry, index && dayOf(app, page[index - 1]!) === day ? '' : labelOf(day));
     });
-    return { ...base, count, notice: '', list: { kind: 'timeline', rows } };
+    return { ...base, pager, count, notice: '', list: { kind: 'timeline', rows } };
   }
   const totals = new Map<string, number>();
   for (const entry of entries) totals.set(dayOf(app, entry), (totals.get(dayOf(app, entry)) ?? 0) + 1);
@@ -83,7 +86,7 @@ function buildHistory(app: LegacyApp): HistoryView {
     days.at(-1)!.rows.push(buildRow(app, entry, null));
   }
   // 说明只放在最后一页，最旧的记录下面
-  return { ...base, count, notice: page.at(-1) === entries.at(-1) ? '库存流水现已不设条数上限；旧版本已裁剪的历史无法自动恢复。' : '', list: { kind: 'days', days } };
+  return { ...base, pager, count, notice: page.at(-1) === entries.at(-1) ? '库存流水现已不设条数上限；旧版本已裁剪的历史无法自动恢复。' : '', list: { kind: 'days', days } };
 }
 
 export function installHistory(): void {
@@ -100,7 +103,8 @@ export function installHistory(): void {
     search(text) { filter({ historySearchQuery: text }); },
     selectType(type) { filter({ historyTypeFilter: type }); },
     showAll() { filter({ historyItemFilter: '', historyProductFilter: '' }); },
-    export() { app.App.exportCsv(app.Storage.exportStockHistoryCsv, '已导出库存变动流水 CSV'); },
+    turnPage(page) { turnPage(app, 'historyPage', page, 'stockHistoryList', render); },
+    export() { exportCsv(app, app.Storage.exportStockHistoryCsv, '已导出库存变动流水 CSV'); },
     close,
     bindSwipeClose: (sheet, onClose) => app.UI.bindSheetSwipeClose(sheet, onClose),
     bindScrollDivider: (scroller, header) => app.UI.bindScrollDivider(scroller, header)
@@ -109,7 +113,7 @@ export function installHistory(): void {
   app.UI ??= {} as typeof app.UI;
   Object.assign(app.UI, {
     mountHistory() {
-      show({ title: '库存流水', count: '共 0 条', single: false, product: null, search: '', type: 'all', notice: '', list: { kind: 'days', days: [] } });
+      show({ title: '库存流水', count: '共 0 条', single: false, product: null, search: '', type: 'all', notice: '', pager: hiddenPager, list: { kind: 'days', days: [] } });
       const element = document.getElementById('historyModalBackdrop')!;
       element.addEventListener('click', event => { if (event.target === element) close(); });
     },

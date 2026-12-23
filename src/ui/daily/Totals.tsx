@@ -1,4 +1,4 @@
-// 今日合计 / 当日合计：猫粮、湿粮、冻干对比每日喂食量。data-forecast-action 的点击由 app.js 统一处理。
+// 今日合计 / 当日合计：猫粮、湿粮、冻干对比每日喂食量。data-forecast-action 的点击由 src/legacy/navigation.ts 统一处理。
 
 import { memo } from 'react';
 import { cx } from '../cx';
