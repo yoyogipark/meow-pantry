@@ -19,10 +19,10 @@ export interface StatsView {
 // ---- 消耗与到期 ----
 
 export interface StockView {
+  /** 要处理的有几项；没有时是空字符串，标题改成「接下来先喂」。 */
   attentionCount: string;
-  risks: RiskTask[];
   expired: ExpiredTask[];
-  priority: PriorityEntry[];
+  feedNext: { urgent: FeedItem[]; surplus: (FeedItem | FeedGroup)[]; rest: FeedItem[] };
   /** 在库价值，每个币种一个。 */
   values: { currency: Currency; amount: string; unit: string }[];
   mainNotes: MainNote[];
@@ -31,22 +31,34 @@ export interface StockView {
   timeline: Timeline;
 }
 
-export interface RiskTask {
+/** 该先喂的一份：同一批里开封的和没开封的期限不同，分开算。 */
+export interface FeedItem {
+  key: string;
   itemId: string;
+  flavorId?: string;
   cover: Cover;
   brand: string;
   name: string;
-  /** 7 天内到期或要吃完；更晚的只因为预计吃不完才列出来。 */
-  urgent: boolean;
+  /** urgent：7 天内；soon：这类粮预计吃不完；fresh：不急。 */
+  tone: 'urgent' | 'soon' | 'fresh';
   deadline: string;
-  /** 预计浪费的克数；不会浪费时是 null，改为显示余量。 */
-  wasteGrams: string | null;
-  remainingLabel: string;
-  remainingGrams: string;
-  neededDays: string;
-  estimated: boolean;
-  /** 能喂的那一件；都要先处理过期开封件时是 null。 */
-  feedable: { flavorId?: string } | null;
+  amount: { value: string; unit: string };
+  /** 到期限时还会剩多少，如「≈343 克」；吃得完是空字符串。 */
+  leftover: string;
+  /** 同口味有过期的开封件，要先处理它，不能记喂食。 */
+  blocked: boolean;
+}
+
+/** 几批同类的粮加起来吃不完，收成一行，点开看每一批。 */
+export interface FeedGroup {
+  key: string;
+  category: string;
+  label: string;
+  covers: Cover[];
+  deadline: string;
+  leftover: string;
+  expanded: boolean;
+  items: FeedItem[];
 }
 
 export interface ExpiredTask {
@@ -59,17 +71,6 @@ export interface ExpiredTask {
   name: string;
   days: string;
   detail: string;
-}
-
-export interface PriorityEntry {
-  key: string;
-  itemId: string;
-  flavorId?: string;
-  brand: string;
-  name: string;
-  opened: boolean;
-  atRisk: boolean;
-  reason: string;
 }
 
 export type MainNoteNotice =
@@ -247,6 +248,7 @@ export interface StatsActions {
   toggleEffectList(): void;
   openProduct(itemId: string): void;
   toggleTimeline(): void;
+  toggleSurplus(category: string): void;
   selectPalGroup(group: PalGroup): void;
   toggleTier(tier: Tier): void;
   clearTier(): void;

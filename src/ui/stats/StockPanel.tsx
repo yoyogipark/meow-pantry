@@ -1,4 +1,4 @@
-// 「消耗与到期」：需要处理、接下来先喂、粮仓储备、功效储备、未来到期。
+// 「消耗与到期」：需要处理（已过期、接下来先喂）、粮仓储备、功效储备、未来到期。
 // 相邻的文字拼成一个字符串再输出：分成几段的话，浏览器会各自取整宽度，小胶囊会差半个像素。
 
 import { Fragment, useRef, useState, type ReactElement, type ReactNode } from 'react';
@@ -11,7 +11,7 @@ import { cx } from '../cx';
 import { useRemeasureOnResize } from '../useRemeasure';
 import { CardIcon } from './CardHeading';
 import { MiniQuantity } from './MiniQuantity';
-import type { EffectReserve, MainNote, MainNoteNotice, MiniNote, StatsActions, StockView, Timeline, TimelineProduct } from './types';
+import type { EffectReserve, ExpiredTask, FeedGroup, FeedItem, MainNote, MainNoteNotice, MiniNote, StatsActions, StockView, Timeline, TimelineProduct } from './types';
 
 const estimateHint = '有开封余量未填写，预测按整件估算';
 const timelinePreview = 5;
@@ -23,28 +23,6 @@ export function StockPanel({ view, actions }: { view: StockView; actions: StatsA
   return (
     <>
       <Attention view={view} actions={actions} />
-      <section className="ios-card feeding-extra feeding-priority tape-card tape-card--green">
-        <div className="feeding-section-heading analysis-card-heading">
-          <CardIcon name="paw" tone="dry" /><h2 className="analysis-card-title">接下来先喂</h2><span className="analysis-card-meta">开封优先 · 早到期优先</span>
-        </div>
-        <div id="priorityFeedList">
-          {view.priority.map((entry, index) => (
-            <div key={entry.key} className={cx('priority-row', entry.opened && 'priority-row--opened', entry.atRisk && 'priority-row--risk')}>
-              <span className="priority-index">{index + 1}</span>
-              <div className="priority-copy">
-                <div className="priority-name"><span>{entry.brand}</span> <strong>{entry.name}</strong></div>
-                <div className="priority-reason">
-                  {index === 0 && <span className="priority-today">今天</span>}{entry.reason + (entry.atRisk ? ' · ' : '')}
-                  {entry.atRisk && <span className="priority-risk">吃不完风险</span>}
-                </div>
-              </div>
-              <FeedButton itemId={entry.itemId} flavorId={entry.flavorId} label={'记喂食：' + entry.name} onFeed={actions.feed} />
-            </div>
-          ))}
-          {!view.priority.length && <EmptyNote variant="small">暂无在库食品或营养品</EmptyNote>}
-        </div>
-      </section>
-
       <div className="ios-card stats-panel feeding-overview">
         <div className="reserve-heading analysis-card-heading">
           <CardIcon name="box" tone="can" /><h2 className="feeding-section-title analysis-card-title">粮仓储备</h2>
@@ -90,79 +68,133 @@ export function StockPanel({ view, actions }: { view: StockView; actions: StatsA
 }
 
 function Attention({ view, actions }: { view: StockView; actions: StatsActions }) {
-  const { risks, expired } = view;
+  const { expired, feedNext } = view;
+  const busy = Boolean(view.attentionCount);
   return (
-    <section id="feedingAttention" aria-labelledby="feedingAttentionTitle"
-      className={cx('ios-card stitch-pad feeding-attention', !risks.length && !expired.length && 'hidden-view')}>
+    <section id="feedingAttention" aria-labelledby="feedingAttentionTitle" className="ios-card stitch-pad feeding-attention">
       <div className="analysis-card-heading">
-        <CardIcon name="alert" tone="danger" /><h2 id="feedingAttentionTitle" className="analysis-card-title">需要处理</h2>
-        <span id="feedingAttentionCount" className="analysis-card-badge analysis-card-badge--danger">{view.attentionCount}</span>
+        {busy ? <CardIcon name="alert" tone="danger" /> : <CardIcon name="paw" tone="dry" />}
+        <h2 id="feedingAttentionTitle" className="analysis-card-title">{busy ? '需要处理' : '接下来先喂'}</h2>
+        {busy ? <span id="feedingAttentionCount" className="analysis-card-badge analysis-card-badge--danger">{view.attentionCount}</span>
+          : <span className="attention-hint">早到期的先喂</span>}
       </div>
-      {/* 两组点开做的事不同（丢弃、记喂食），所以分开放，不混在一张列表里。 */}
-      <AttentionGroup id="feedingExpired" tone="expired" title="已过期" hint="点开丢弃" rows={expired.map(task => (
-        <AttentionRow key={task.key} task={task} tone="expired" pill={task.days} data-discard-item={task.itemId} data-discard-opened={task.opened}
-          data-discard-flavor={task.flavorId} onClick={() => actions.discardExpired(task.itemId, task.flavorId ?? '', task.opened)}>
-          <span>{task.detail}</span>
-        </AttentionRow>
-      ))} />
-      <AttentionGroup id="feedingTask" tone="eat" title="尽快吃" hint="点开记喂食" rows={risks.map(task => (
-        <AttentionRow key={task.itemId} task={task} tone={task.urgent ? 'urgent' : 'soon'} pill={task.deadline} data-priority-feed={task.feedable ? task.itemId : undefined}
-          data-priority-flavor={task.feedable?.flavorId} onClick={task.feedable ? () => actions.feed(task.itemId, task.feedable!.flavorId) : undefined}>
-          {task.wasteGrams !== null ? <span className="attention-waste">{`预计浪费 ≈${task.wasteGrams} 克`}</span>
-            : <span>{task.remainingLabel + ' '}<b>{task.remainingGrams}</b> 克 · 够吃 <b>{task.neededDays}</b> 天</span>}
-          {task.estimated && <span>开封余量未填写，按整件估算</span>}
-          {!task.feedable && <span>请先处理已过期开封件</span>}
-        </AttentionRow>
-      ))} />
+      <ExpiredGroup tasks={expired} onDiscard={actions.discardExpired} />
+      <section id="priorityFeedGroup" aria-labelledby={busy ? 'priorityFeedTitle' : 'feedingAttentionTitle'} className="attention-group attention-group--eat">
+        {busy && (
+          <div className="attention-head"><h3 id="priorityFeedTitle" className="attention-title">接下来先喂</h3><span className="attention-hint">早到期的先喂</span></div>
+        )}
+        <FeedList feedNext={feedNext} actions={actions} />
+      </section>
     </section>
   );
 }
 
-function AttentionGroup({ id, tone, title, hint, rows }: { id: string; tone: 'expired' | 'eat'; title: string; hint: string; rows: ReactElement[] }) {
+function ExpiredGroup({ tasks, onDiscard }: { tasks: ExpiredTask[]; onDiscard: StatsActions['discardExpired'] }) {
   const [expanded, setExpanded] = useState(false);
   return (
-    <section id={id + 'Group'} aria-labelledby={id + 'Title'} className={cx('attention-group attention-group--' + tone, !rows.length && 'hidden-view')}>
+    <section id="feedingExpiredGroup" aria-labelledby="feedingExpiredTitle" className={cx('attention-group attention-group--expired', !tasks.length && 'hidden-view')}>
       <div className="attention-head">
-        <h3 id={id + 'Title'} className="attention-title">{title}</h3><b className="attention-count">{rows.length}</b>
-        <span className="attention-hint">{hint}</span>
+        <h3 id="feedingExpiredTitle" className="attention-title">已过期</h3><b className="attention-count">{tasks.length}</b>
+        <span className="attention-hint">点开丢弃</span>
       </div>
-      <div id={id + 'List'}>
-        {(expanded ? rows : rows.slice(0, attentionPreview)).map((row, index) => (
-          <Fragment key={row.key}>
-            {index > 0 && <div className="feeding-divider" aria-hidden="true" />}
-            {row}
-          </Fragment>
-        ))}
+      <div id="feedingExpiredList">
+        {divided((expanded ? tasks : tasks.slice(0, attentionPreview)).map(task => (
+          <button key={task.key} type="button" className="attention-row attention-row--expired" data-discard-item={task.itemId} data-discard-opened={task.opened}
+            data-discard-flavor={task.flavorId} onClick={() => onDiscard(task.itemId, task.flavorId ?? '', task.opened)}>
+            <RowContent task={task} pill={task.days}><span>{task.detail}</span></RowContent>
+            <UiIcon name="chevron-right" />
+          </button>
+        )))}
       </div>
-      {rows.length > attentionPreview && (
-        <button type="button" className="attention-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {expanded ? '收起' : `展开全部（共 ${rows.length}项）`}
-        </button>
-      )}
+      <MoreButton total={tasks.length} expanded={expanded} onToggle={() => setExpanded(!expanded)} />
     </section>
   );
 }
 
-/** 整行可点；没有 onClick 时只是一行说明。 */
-function AttentionRow({ task, tone, pill, children, onClick, ...data }: {
-  task: { cover: Cover; brand: string; name: string }; tone: 'expired' | 'urgent' | 'soon'; pill: string; children: ReactNode; onClick?: () => void;
-  [attribute: `data-${string}`]: string | boolean | undefined;
-}) {
-  const className = 'attention-row attention-row--' + tone;
-  const content = (
+/** 只收起多出来的急件；每类粮该先喂的那一批始终显示。 */
+function FeedList({ feedNext: { urgent, surplus, rest }, actions }: { feedNext: StockView['feedNext']; actions: StatsActions }) {
+  const [expanded, setExpanded] = useState(false);
+  const rows = [
+    ...(expanded ? urgent : urgent.slice(0, attentionPreview)).map(item => <FeedRow key={item.key} item={item} actions={actions} />),
+    ...surplus.map(entry => 'items' in entry ? <SurplusGroup key={entry.key} group={entry} actions={actions} /> : <FeedRow key={entry.key} item={entry} actions={actions} />),
+    ...rest.map(item => <FeedRow key={item.key} item={item} actions={actions} />)
+  ];
+  return (
+    <>
+      <div id="priorityFeedList">
+        {divided(rows)}
+        {!rows.length && <EmptyNote variant="small">暂无在库主粮</EmptyNote>}
+      </div>
+      <MoreButton total={urgent.length} label="急件" expanded={expanded} onToggle={() => setExpanded(!expanded)} />
+    </>
+  );
+}
+
+function FeedRow({ item, actions, inGroup = false }: { item: FeedItem; actions: StatsActions; inGroup?: boolean }) {
+  return (
+    <div className={'attention-row attention-row--' + item.tone}>
+      <RowContent task={item} pill={item.deadline}>
+        {item.blocked ? <span>请先处理已过期开封件</span>
+          : item.leftover ? <span className="attention-waste">{'会剩 ' + item.leftover}</span>
+          : inGroup ? <span>吃得完</span>
+          : <span>余 <b>{item.amount.value}</b>{' ' + item.amount.unit}</span>}
+      </RowContent>
+      {!item.blocked && <FeedButton itemId={item.itemId} flavorId={item.flavorId} label={'记喂食：' + item.name} onFeed={actions.feed} />}
+    </div>
+  );
+}
+
+function SurplusGroup({ group, actions }: { group: FeedGroup; actions: StatsActions }) {
+  const { expanded } = group;
+  const title = <strong>{group.label + '加起来吃不完'}</strong>;
+  const leftover = <span className="attention-waste">{'会剩 ' + group.leftover}</span>;
+  return (
+    <div className={cx('attention-surplus', expanded && 'is-open')}>
+      <button type="button" className={expanded ? 'attention-surplus-head' : 'attention-row attention-row--soon'} data-surplus={group.category}
+        aria-expanded={expanded} onClick={() => actions.toggleSurplus(group.category)}>
+        {expanded ? <>{title}{leftover}<span className="attention-fold">收起<UiIcon name="chevron-down" size={12} /></span></> : (
+          <>
+            <span className="attention-photo attention-photo--stack">{group.covers.map((cover, index) => <Photo key={index} cover={cover} />)}</span>
+            <span className="attention-copy">
+              <span className="attention-name">{title}</span>
+              <span className="attention-facts"><Pill text={group.deadline} />{leftover}</span>
+            </span>
+            <UiIcon name="chevron-down" />
+          </>
+        )}
+      </button>
+      {expanded && divided(group.items.map(item => <FeedRow key={item.key} item={item} actions={actions} inGroup />))}
+    </div>
+  );
+}
+
+const divided = (rows: ReactElement[]) => rows.map((row, index) => (
+  <Fragment key={row.key}>{index > 0 && <div className="feeding-divider" aria-hidden="true" />}{row}</Fragment>
+));
+
+function MoreButton({ total, label = '', expanded, onToggle }: { total: number; label?: string; expanded: boolean; onToggle(): void }) {
+  if (total <= attentionPreview) return null;
+  return (
+    <button type="button" className="attention-toggle" aria-expanded={expanded} onClick={onToggle}>
+      {expanded ? '收起' : `展开全部${label}（共 ${total}项）`}
+    </button>
+  );
+}
+
+const Pill = ({ text }: { text: string }) => (
+  <span className="attention-pill">{text.split(/([\d,]+)/).map((part, index) => index % 2 ? <b key={index}>{part}</b> : part)}</span>
+);
+
+function RowContent({ task, pill, children }: { task: { cover: Cover; brand: string; name: string }; pill: string; children: ReactNode }) {
+  return (
     <>
       <span className="attention-photo"><Photo cover={task.cover} /></span>
       <span className="attention-copy">
         <span className="attention-name">{task.brand && <><span>{task.brand}</span> </>}<strong>{task.name}</strong></span>
-        <span className="attention-facts">
-          <span className="attention-pill">{pill.split(/([\d,]+)/).map((part, index) => index % 2 ? <b key={index}>{part}</b> : part)}</span>
-          {children}
-        </span>
+        <span className="attention-facts"><Pill text={pill} />{children}</span>
       </span>
-      {onClick && <UiIcon name="chevron-right" />}
     </>
   );
-  return onClick ? <button type="button" className={className} onClick={onClick} {...data}>{content}</button> : <div className={className}>{content}</div>;
 }
 
 const mainPaper = { can: 'yellow', dry: 'orange', freeze: 'blue' };

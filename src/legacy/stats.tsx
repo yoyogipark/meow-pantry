@@ -15,18 +15,23 @@ import { buildPalView } from './stats-pal';
 import { buildStockView, type StockToggles } from './stats-stock';
 
 const emptyStats = {
-  stock: { attentionCount: '', risks: [], expired: [], priority: [], values: [], mainNotes: [], miniNotes: [],
+  stock: { attentionCount: '', expired: [], feedNext: { urgent: [], surplus: [], rest: [] }, values: [], mainNotes: [], miniNotes: [],
     effects: { count: '', badges: [], selected: null }, timeline: { nearest: '', total: '', months: [], expanded: false, totalText: '' } },
   pal: { total: '', groups: [], tiers: [], distributionLabel: '', filter: null, reviewCount: '', records: [], pager: { ...hiddenPager, total: '' }, empty: null },
   brand: { feedCount: '', feedEmpty: null, foods: [], care: [], scopes: [], sortingByStock: false, currency: 'CNY', note: '', total: '',
     brands: [], brandsEmpty: '', showAll: null }
 } satisfies Omit<StatsView, 'blocked' | 'tab'>;
 
+const surplusKey = 'mp_feed_surplus_expanded';
+function loadSurplusExpanded(): string[] {
+  try { return (localStorage.getItem(surplusKey) ?? '').split(',').filter(Boolean); } catch { return []; }
+}
+
 export function installStats(): void {
   const app = legacyApp();
   const mount = pageMounter('viewStats');
   let view: StatsView = { blocked: false, tab: 'stock', ...emptyStats };
-  const toggles: StockToggles = { selectedEffect: '', effectListExpanded: false, timelineExpanded: false };
+  const toggles: StockToggles = { selectedEffect: '', effectListExpanded: false, timelineExpanded: false, surplusExpanded: new Set(loadSurplusExpanded()) };
 
   const show = () => mount(<StatsPage view={view} actions={actions} />);
 
@@ -81,6 +86,13 @@ export function installStats(): void {
     },
     toggleEffectList() { toggles.effectListExpanded = !toggles.effectListExpanded; update(); },
     openProduct: itemId => app.UI.openPantryBatch!(itemId),
+    toggleSurplus(category) {
+      const next = new Set(toggles.surplusExpanded);
+      if (!next.delete(category)) next.add(category);
+      toggles.surplusExpanded = next;
+      try { localStorage.setItem(surplusKey, Array.from(next).join(',')); } catch { /* 只影响下次是否展开 */ }
+      update();
+    },
     toggleTimeline() { toggles.timelineExpanded = !toggles.timelineExpanded; update(); },
     selectPalGroup(group) {
       if (group === app.state.statsPalGroup) return;

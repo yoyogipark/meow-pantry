@@ -16,8 +16,6 @@ export function installForecast(): void {
     unitGrams,
     batchStock: (item: ForecastItem | null, today?: string) =>
       forecast.batchStock(item, today || Utils.getLocalTodayStr()),
-    expiryRisk: (item: ForecastItem | null, dailyGrams: unknown, today?: string) =>
-      forecast.expiryRisk(item, dailyGrams, today || Utils.getLocalTodayStr()),
     compute: (items: ForecastItem[], _history: unknown, dailyFeedGrams: Partial<Record<FoodCategory, unknown>>,
       today?: string, expiryToday?: string) =>
       forecast.compute(items, dailyFeedGrams, expiryToday || today || Utils.getLocalTodayStr())

@@ -31,16 +31,6 @@ export interface BatchStock {
   openedPackages: { grams: number; days: number }[];
 }
 
-export interface ExpiryRisk {
-  daysRemaining: number;
-  deadline: 'expiry' | 'opened';
-  dailyGrams: number;
-  remainingGrams: number;
-  neededDays: number;
-  leftoverGrams: number;
-  atRisk: boolean;
-  estimated: boolean;
-}
 
 export interface CategoryForecast {
   grams: number;
@@ -81,6 +71,16 @@ function isPast(days: number | null): boolean {
 
 export function unitGrams(item: ForecastItem): number {
   return positive(item.unit_net_weight_g);
+}
+
+/** 同一类粮按期限从早到晚一份接一份吃，每天吃 dailyGrams；返回每份到期限时还会剩多少克。days 从早到晚排好，没有期限的是 Infinity。 */
+export function leftoversInOrder(portions: readonly { grams: number; days: number }[], dailyGrams: number): number[] {
+  let elapsed = 0;
+  return portions.map(({ grams, days }) => {
+    const eaten = Math.min(grams, dailyGrams * Math.max(0, days - elapsed));
+    elapsed += eaten / dailyGrams;
+    return grams - eaten;
+  });
 }
 
 export function createForecast(rules: ForecastRules) {
@@ -133,41 +133,6 @@ export function createForecast(rules: ForecastRules) {
     return { grams: weight ? edible * weight : null, estimated, openedPackages: opened };
   }
 
-  function expiryRisk(item: ForecastItem | null | undefined, dailyGrams: unknown, today: string): ExpiryRisk | null {
-    const stock = batchStock(item, today);
-    const days = item ? rules.daysUntil(item.expDate, today) : null;
-    const rate = positive(dailyGrams);
-    if (!stock || !stock.grams || !rate || days === null || days < 0) return null;
-    // 先吃已开封的，保鲜期早到的在前，每件都要在自己的期限内吃完；没开封的可以吃到包装上的到期日。
-    let elapsed = 0;
-    let leftoverGrams = 0;
-    let openedGrams = 0;
-    let bindingDays: number | null = null;
-    for (const entry of [...stock.openedPackages].sort((a, b) => a.days - b.days)) {
-      const deadline = Math.min(days, Math.max(0, entry.days));
-      const waste = Math.max(0, entry.grams - rate * Math.max(0, deadline - elapsed));
-      openedGrams += entry.grams;
-      if (waste > 0) {
-        leftoverGrams += waste;
-        if (bindingDays === null && deadline < days) bindingDays = deadline;
-        elapsed = Math.max(elapsed, deadline);
-      } else {
-        elapsed += entry.grams / rate;
-      }
-    }
-    leftoverGrams += Math.max(0, stock.grams - openedGrams - rate * Math.max(0, days - elapsed));
-    return {
-      daysRemaining: bindingDays === null ? days : bindingDays,
-      deadline: bindingDays === null ? 'expiry' : 'opened',
-      dailyGrams: rate,
-      remainingGrams: stock.grams,
-      neededDays: stock.grams / rate,
-      leftoverGrams,
-      atRisk: leftoverGrams > 0,
-      estimated: stock.estimated
-    };
-  }
-
   function compute(items: ForecastItem[], dailyFeedGrams: Partial<Record<FoodCategory, unknown>> | null | undefined,
     today: string): Record<FoodCategory, CategoryForecast> {
     const empty = (): CategoryForecast =>
@@ -197,5 +162,5 @@ export function createForecast(rules: ForecastRules) {
     return result;
   }
 
-  return { batchStock, expiryRisk, compute };
+  return { batchStock, compute };
 }

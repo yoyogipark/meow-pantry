@@ -588,7 +588,7 @@ const flows = {
     await page.tap('#priorityFeedList [data-priority-feed]', undefined, { index: 0 });
     await app.feedAmount('20g');
     await app.saveFeed();
-    assert.match(await page.text('#priorityFeedList .priority-row', '三文鱼无谷猫粮'), /已开封/);
+    assert.match(await page.text('#priorityFeedList .attention-row', '金枪鱼主食罐'), /余 23 克/);
 
     // 功效徽章展开商品，再打开商品详情。
     await page.tap('[data-effect-reserve="驱虫"]');

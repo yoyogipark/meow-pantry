@@ -6,7 +6,7 @@ import type { Tier } from '../ui/pantry/types';
 import type { ConfirmFact } from '../ui/dialogs/types';
 import type { FormShell } from '../ui/profile/types';
 import type { Portion, PortionItem } from './feed-portion';
-import type { BatchStock, CategoryForecast, ExpiryRisk, FoodCategory, ForecastFlavor, ForecastItem } from '../core/forecast';
+import type { BatchStock, CategoryForecast, FoodCategory, ForecastFlavor, ForecastItem } from '../core/forecast';
 
 interface LegacyUtils {
   diffDaysFromToday(date: string | undefined, today: string): number | null;
@@ -831,7 +831,6 @@ export interface LegacyApp {
     RESTOCK_DAYS: number;
     unitGrams(item: ForecastItem): number;
     batchStock(item: ForecastItem | null, today?: string): BatchStock | null;
-    expiryRisk(item: ForecastItem | null, dailyGrams: unknown, today?: string): ExpiryRisk | null;
     compute(items: ForecastItem[], history: unknown[], dailyFeedGrams: object, today?: string,
       expiryToday?: string): Record<FoodCategory, CategoryForecast>;
   };

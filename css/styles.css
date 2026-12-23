@@ -105,8 +105,6 @@ html { scrollbar-gutter: stable; }
   border-radius: var(--radius-card);
   background: var(--feed-fill);
 }
-.priority-row .btn-feed::after { content: ""; position: absolute; inset: 0; }
-.priority-row .btn-feed:focus-visible::after { outline: 2px solid var(--feeding-orange); }
 
 .ios-btn:active {
   transform: scale(0.97);
@@ -1423,21 +1421,9 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 .feeding-extra summary { cursor: pointer; color: var(--feeding-ink); }
 .feeding-extra summary span { min-width: 0; font-weight: var(--fw-medium); }
 .feeding-extra[open] summary { margin-bottom: var(--space-6); }
-.feeding-priority h2 { margin: var(--space-2) 0 3px; font-size: var(--fs-title); }
-.feeding-priority p { margin: 0 0 var(--space-4); font-size: var(--fs-caption); color: var(--feeding-muted); }
-.priority-row {
-  position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto;
-  align-items: center; gap: var(--space-6); padding: 3px 0;
-}
-.priority-row + .priority-row, .feeding-month + .feeding-month { border-top: 0.5px solid var(--feeding-divider); }
-.priority-index { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--status-neutral-bg); color: var(--feeding-muted); font-size: var(--fs-caption); font-weight: var(--fw-medium); }
-.priority-row--opened .priority-index { background: var(--warn-soft); color: var(--status-warning-text); }
+.feeding-month + .feeding-month { border-top: 0.5px solid var(--feeding-divider); }
 .priority-name, .daily-record-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--feeding-muted); font-size: var(--fs-support); }
 .priority-name strong, .daily-record-name strong { color: var(--feeding-ink); font-size: var(--fs-emph); font-weight: var(--fw-medium); }
-.priority-row .priority-name { white-space: normal; overflow-wrap: anywhere; }
-.priority-reason { color: var(--feeding-muted); font-size: var(--fs-caption); }
-.priority-row--opened .priority-reason { color: var(--status-warning-text); }
-.priority-row .forecast-result--urgent { color: var(--state-text); }
 .feeding-timeline > summary { min-height: 25px; }
 .feeding-timeline svg { color: var(--feeding-orange); flex: none; }
 #expiryTimelineCountBadge { color: var(--feeding-muted); font-size: var(--fs-caption); }
@@ -4530,15 +4516,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   display: flex; flex-direction: column; gap: var(--space-12);
 }
 
-.feeding-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-8); margin-bottom: var(--space-2); }
-.feeding-section-heading h2, .feeding-section-title { margin: 0; color: var(--text-main); font-size: var(--fs-title); font-weight: var(--fw-bold); }
-.feeding-section-heading span { color: var(--text-weak); font-size: var(--fs-support); white-space: nowrap; }
-#statsSubViewStock .feeding-priority { padding: var(--space-14) var(--space-14) var(--space-6); }
-#statsSubViewStock .priority-row { gap: var(--space-8); padding: var(--space-8) 0; }
-#statsSubViewStock .priority-row .priority-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#statsSubViewStock .priority-reason { font-size: var(--fs-support); }
-.priority-row--risk .priority-index { background: var(--danger-soft); color: var(--status-danger-text); font-weight: var(--fw-bold); }
-.priority-row--risk .priority-reason, .priority-risk { color: var(--status-danger-text); }
+.feeding-section-title { margin: 0; color: var(--text-main); font-size: var(--fs-title); font-weight: var(--fw-bold); }
 
 #viewStats #statsSubViewStock .feeding-overview { gap: var(--space-6); margin: 0; padding: var(--space-14); }
 .reserve-heading { display: flex; align-items: center; justify-content: space-between; min-height: 22px; }
@@ -4580,8 +4558,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   margin: 0; padding-block-start: var(--space-14); padding-inline: var(--space-14);
   background: var(--feeding-card);
 }
-#viewStats :is(#statsSubViewStock, #statsSubViewPal, #statsSubViewBrand) > .ios-card:first-child,
-#viewStats #statsSubViewStock > .feeding-attention.hidden-view + .feeding-priority { padding-bottom: var(--space-14); }
+#viewStats :is(#statsSubViewStock, #statsSubViewPal, #statsSubViewBrand) > .ios-card:first-child { padding-bottom: var(--space-14); }
 #viewStats .analysis-card-title {
   min-width: 0; margin: 0; color: var(--palette-302b26); font-family: inherit;
   font-size: var(--fs-title); font-weight: var(--fw-semibold); line-height: 22px;
@@ -4791,6 +4768,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewStats .attention-row--expired { --row-bar: var(--tone-expired-bar); --row-bg: var(--tone-expired-bg); --row-ink: var(--tone-expired-text); }
 #viewStats .attention-row--urgent { --row-bar: var(--tone-urgent-bar); --row-bg: var(--tone-urgent-bg); --row-ink: var(--tone-urgent-text); }
 #viewStats .attention-row--soon { --row-bar: var(--tone-soon-bar); --row-bg: var(--tone-soon-bg); --row-ink: var(--tone-soon-text); }
+#viewStats .attention-row--fresh { --row-bar: var(--tone-fresh-bar); --row-bg: var(--tone-fresh-bg); --row-ink: var(--tone-fresh-text); }
 #viewStats .attention-photo { flex: none; width: 38px; height: 38px; }
 #viewStats .attention-photo img { display: block; box-sizing: border-box; width: 100%; height: 100%; border: 1px solid var(--card-border-warm); border-radius: var(--radius-10); object-fit: cover; }
 #viewStats .attention-copy { flex: 1; min-width: 0; }
@@ -4802,22 +4780,35 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewStats .attention-pill { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--space-8); border-radius: var(--radius-pill); background: var(--row-bg); color: var(--row-ink); font-size: var(--fs-caption); font-weight: var(--fw-bold); white-space: pre; }
 #viewStats .attention-pill b { color: inherit; font-size: var(--fs-support); }
 #viewStats .attention-row > .ui-icon { flex: none; }
+#viewStats .attention-row .btn-feed { position: relative; flex: none; height: 30px; margin: 0; border-radius: var(--radius-pill); font-size: var(--fs-support); font-weight: var(--fw-heavy); }
+#viewStats .attention-row .btn-feed::after { content: ""; position: absolute; inset: -7px 0; }
+#viewStats #priorityFeedList > .attention-row:first-child .btn-feed { --feed-fill: var(--color-primary); --feed-ink: var(--text-on-accent); }
+/* 几批加起来吃不完：收起时是一叠照片，展开后只留一行小标题，竖线从标题连到最后一批 */
+#viewStats .attention-photo--stack { position: relative; }
+#viewStats .attention-photo--stack img { position: absolute; bottom: -1px; left: 4px; width: 29px; height: 29px; }
+#viewStats .attention-photo--stack img:nth-last-child(1) { box-shadow: var(--magnet-shadow); }
+#viewStats .attention-photo--stack img:nth-last-child(2) { top: 0; bottom: auto; left: 10px; transform: rotate(9deg); }
+#viewStats .attention-photo--stack img:nth-last-child(3) { top: 2px; bottom: auto; left: 1px; transform: rotate(-7deg); }
+#viewStats .attention-surplus { position: relative; }
+#viewStats .attention-surplus.is-open::before { content: ""; position: absolute; top: 9px; bottom: 9px; left: 7px; width: 4px; border-radius: var(--radius-2); background: var(--tone-soon-bar); }
+#viewStats .attention-surplus.is-open .attention-row::before { content: none; }
+#viewStats .attention-surplus-head {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 3px var(--space-8); box-sizing: border-box; width: 100%; min-height: 36px; padding: 7px 76px 3px 17px;
+  position: relative; border: 0; background: none; color: var(--text-title); font: inherit; font-size: var(--fs-support); text-align: start; cursor: pointer;
+}
+#viewStats .attention-surplus-head strong { font-size: var(--fs-body); font-weight: var(--fw-heavy); }
+#viewStats .attention-surplus-head .attention-waste { color: var(--tone-expired-text); font-weight: var(--fw-bold); }
+#viewStats .attention-fold {
+  position: absolute; top: 7px; right: var(--space-8); display: inline-flex; align-items: center; gap: var(--space-2); height: 24px; padding: 0 var(--space-10);
+  border-radius: var(--radius-pill); background: var(--secondary-bg); color: var(--secondary-text); font-size: var(--fs-caption); font-weight: var(--fw-heavy);
+}
+#viewStats .attention-fold .ui-icon { transform: rotate(180deg); }
 #viewStats .attention-toggle {
   display: block; width: calc(100% - 2 * var(--space-10)); min-height: 36px; margin: 0 var(--space-10); padding: 0; border: 0; border-top: 1px dashed var(--list-divider);
   background: none; color: var(--text-link); font: inherit; font-size: var(--fs-support); font-weight: var(--fw-heavy); cursor: pointer;
 }
 #viewStats .feeding-divider { margin: 0 var(--space-10); border-top: 1px dashed var(--list-divider); }
 
-/* 接下来先喂：第 1 行高亮 */
-#statsSubViewStock .priority-row { grid-template-columns: 22px minmax(0, 1fr) auto; }
-#statsSubViewStock .priority-index { width: 22px; height: 22px; font-weight: var(--fw-heavy); }
-#statsSubViewStock .priority-row:first-child { margin-inline: calc(var(--space-8) * -1); padding-inline: var(--space-8); border-radius: var(--radius-14); background: var(--color-primary-soft); }
-#statsSubViewStock .priority-row:first-child .priority-index { background: var(--color-primary); color: var(--text-on-accent); }
-#viewStats #statsSubViewStock .priority-row:first-child .btn-feed { --feed-fill: var(--color-primary); --feed-ink: var(--text-on-accent); }
-#viewStats #statsSubViewStock .priority-row .btn-feed { height: 30px; border-radius: var(--radius-pill); font-size: var(--fs-support); font-weight: var(--fw-heavy); }
-#statsSubViewStock .priority-today { display: inline-flex; align-items: center; height: 16px; margin-inline-end: var(--space-4); padding: 0 var(--space-6); border-radius: var(--radius-8); background: var(--color-primary); color: var(--text-on-accent); font-size: var(--fs-micro); font-weight: var(--fw-heavy); vertical-align: 1px; }
-#statsSubViewStock .priority-row--opened .priority-reason { color: var(--tone-fresh-text); }
-#statsSubViewStock .priority-row:not(.priority-row--opened) .priority-reason { color: var(--tone-soon-text); }
 
 
 /* 粮仓储备：币值块与类别格子 */
@@ -4939,8 +4930,6 @@ html body #viewStats :is(#statsSubViewStock, #statsSubViewPal, #statsSubViewBran
 /* ===== 索引签 / 便签墙（DESIGN-SYSTEM.md §20）：共通件在 css/controls.css 第 20–23 组，这里只放喂养分析页自己的布局 ===== */
 html body #viewStats .feeding-tabs.feeding-tabs:has(> #statsSubTabSwitch) { display: flow-root; margin-top: 0; margin-bottom: 0; }
 #statsSubTabSwitch .stats-tab-icon { flex: none; }
-/* 需要处理不显示时，「接下来先喂」成为第一块，被索引签压住的 14px 要让出来 */
-html body #viewStats #statsSubViewStock > .feeding-attention.hidden-view + .feeding-priority { padding-top: calc(var(--space-14) + var(--index-tab-overlap)); }
 #viewStats .pal-tray .analysis-card-heading { margin-bottom: var(--space-4); }
 #viewStats .pal-tray #palGroupSwitch { margin-bottom: var(--space-12); }
 #viewStats .pal-tray .pal-tier-distribution { margin-bottom: var(--space-10); }
