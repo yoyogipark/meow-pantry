@@ -5,7 +5,8 @@ import {
   allocatedFlavors, currentItem, flavorAdjustments, flavorCountInvalid, measuredByVolume, openingState, packCanChange, pricedPieces, readPackaging,
   usedPieces, type StockDraft
 } from './stock-draft';
-import { buildStockForm, openingDateProblem, weightRequired } from './stock-view';
+import { openingDateProblem } from './open-date';
+import { buildStockForm, weightRequired } from './stock-view';
 
 /** 哪一项不对：target 是元素 id 或口味编号；没有 target 就只提示。 */
 export interface Problem { message: string; target?: string; flavorId?: string }

@@ -188,7 +188,12 @@ async function run() {
   };
   page.URL.createObjectURL = value => value.url;
   page.URL.revokeObjectURL = url => revoked.push(url);
-  const show = id => page.MeowPantry.Utils.setPhotoSource(img, page.MeowPantry.PHOTO_REF_PREFIX + id, active);
+  // 同一个 <img> 换成另一张照片。
+  const show = id => {
+    const next = page.document.createElement('div');
+    next.innerHTML = '<img ' + page.MeowPantry.Utils.photoAttributes(page.MeowPantry.PHOTO_REF_PREFIX + id, active) + '>';
+    for (const { name, value } of next.firstElementChild.attributes) img.setAttribute(name, value);
+  };
   show(first);
   assert.notEqual(img.getAttribute('src'), fallback, 'a photo that is still loading is not shown as the default cover');
   page.document.body.append(img);

@@ -944,6 +944,7 @@
       });
       return true;
     }
+    App.recordFlavorOpened = recordFlavorOpened;
     function recordFlavorOpened(item, flavor, date) {
       if (!Storage.canMutate()) return false;
       var openedDate = Utils.normalizeDateStr(date) || Utils.getTodayStr();
@@ -1219,57 +1220,7 @@
       }
       UI.openStockHistoryModal('');
     });
-    document.getElementById('closeHistoryModalBtn').addEventListener('click', UI.closeStockHistoryModal);
-    UI.bindSheetSwipeClose(document.querySelector('.history-sheet'), UI.closeStockHistoryModal);
-    UI.bindScrollDivider(document.querySelector('.history-scroll'), document.querySelector('.history-top'));
-    document.getElementById('historyModalBackdrop').addEventListener('click', function (ev) {
-      if (ev.target === document.getElementById('historyModalBackdrop')) UI.closeStockHistoryModal();
-    });
-    document.getElementById('clearHistoryItemFilterBtn').addEventListener('click', function () {
-      st.historyItemFilter = '';
-      st.historyProductFilter = '';
-      st.historyPage = 1;
-      UI.renderStockHistoryModal();
-    });
-    document.getElementById('historyTypeFilterBar').addEventListener('click', function (ev) {
-      var btn = ev.target.closest('[data-hist-type]');
-      if (!btn) return;
-      st.historyTypeFilter = btn.getAttribute('data-hist-type');
-      st.historyPage = 1;
-      UI.renderStockHistoryModal();
-    });
-    document.getElementById('historySearchInput').addEventListener('input', function () {
-      st.historySearchQuery = this.value || '';
-      st.historyPage = 1;
-      UI.renderStockHistoryModal();
-    });
     bindListPageButtons('historyPaginationBar', 'stockHistoryList', 'historyPage', UI.renderStockHistoryModal);
-    document.getElementById('exportStockHistoryCsvBtn').addEventListener('click', function () {
-      exportCsv(Storage.exportStockHistoryCsv, '已导出库存变动流水 CSV');
-    });
-
-    // 9. Photo Lightbox
-    var lightboxGallery = document.getElementById('lightboxGallery');
-    lightboxGallery.addEventListener('scroll', function () {
-      if (lightboxGallery.clientWidth) UI.syncLightboxPosition(Math.round(lightboxGallery.scrollLeft / lightboxGallery.clientWidth));
-    }, { passive: true });
-    document.getElementById('lightboxDots').addEventListener('click', function (ev) {
-      var button = ev.target.closest('[data-photo-index]');
-      if (!button) return;
-      lightboxGallery.scrollTo({ left: Number(button.dataset.photoIndex) * lightboxGallery.clientWidth, behavior: 'smooth' });
-    });
-    lightboxGallery.addEventListener('keydown', function (ev) {
-      if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
-      ev.preventDefault();
-      var index = Math.round(lightboxGallery.scrollLeft / lightboxGallery.clientWidth) + (ev.key === 'ArrowRight' ? 1 : -1);
-      index = Math.max(0, Math.min(lightboxGallery.children.length - 1, index));
-      lightboxGallery.scrollTo({ left: index * lightboxGallery.clientWidth, behavior: 'smooth' });
-    });
-
-    document.getElementById('closeLightboxBtn').addEventListener('click', UI.closeLightbox);
-    document.getElementById('photoPreviewBackdrop').addEventListener('click', function (ev) {
-      if (ev.target === document.getElementById('photoPreviewBackdrop')) UI.closeLightbox();
-    });
 
     // 11. Settings, Backup, Restore, Pre-Restore Undo & Confirm Modal
     document.getElementById('quickBackupNowBtn').addEventListener('click', function () {
@@ -1440,56 +1391,6 @@
       reader.readAsText(file, 'UTF-8');
     };
 
-    document.getElementById('confirmCancelBtn').addEventListener('click', UI.chooseConfirmAlternative);
-    document.getElementById('confirmModalBackdrop').addEventListener('click', function (ev) {
-      if (ev.target === document.getElementById('confirmModalBackdrop')) UI.closeConfirm();
-    });
-    document.getElementById('confirmStockQuantity').addEventListener('change', UI.syncRedemptionPortion);
-    document.getElementById('confirmExtraCheckbox').addEventListener('change', UI.syncRedemptionPortion);
-    document.getElementById('confirmOkBtn').addEventListener('click', UI.consumePendingConfirm);
-    function syncOpeningPicker(root) {
-      var item = st.items.find(function (entry) { return entry.id === root.dataset.itemId; });
-      var result = UI.syncOpenDatePicker(root, item);
-      if (root.id === 'flavorOpenDatePicker') {
-        document.getElementById('confirmFlavorOpenBtn').disabled = Boolean(result.error) ||
-          !document.querySelector('#flavorOpenOptions input[name="menuOpenFlavor"]:checked');
-      }
-    }
-    [document.getElementById('confirmOpenDateWrap'), document.getElementById('flavorOpenDatePicker')].forEach(function (root) {
-      var dateInput = root.querySelector('[data-open-date-input]');
-      dateInput.addEventListener('change', function () { syncOpeningPicker(root); });
-      // The whole field row opens the native picker, not only the date text.
-      root.querySelector('.open-date-field').addEventListener('click', function (ev) {
-        if (ev.target === dateInput || typeof dateInput.showPicker !== 'function') return;
-        try { dateInput.showPicker(); } catch (error) { dateInput.focus(); }
-      });
-      root.querySelector('.open-date-presets').addEventListener('click', function (ev) {
-        var button = ev.target.closest('[data-open-date-offset]');
-        if (!button) return;
-        root.querySelector('[data-open-date-input]').value = Utils.shiftDaysFromToday(Number(button.dataset.openDateOffset));
-        syncOpeningPicker(root);
-      });
-    });
-    document.getElementById('flavorOpenOptions').addEventListener('change', function () {
-      syncOpeningPicker(document.getElementById('flavorOpenDatePicker'));
-    });
-    document.getElementById('closeFlavorOpenModalBtn').addEventListener('click', UI.closeFlavorOpenModal);
-    UI.bindSheetSwipeClose(document.querySelector('.flavor-open-sheet'), UI.closeFlavorOpenModal);
-    // 确认弹窗下拉关闭等于取消，和点弹窗外面一样
-    UI.bindSheetSwipeClose(document.querySelector('#confirmModalBackdrop .modal-sheet'), UI.closeConfirm);
-    document.getElementById('flavorOpenModalBackdrop').addEventListener('click', function (ev) {
-      if (ev.target === this) UI.closeFlavorOpenModal();
-    });
-    document.getElementById('confirmFlavorOpenBtn').addEventListener('click', function () {
-      var modal = document.getElementById('flavorOpenModalBackdrop');
-      var item = st.items.find(function (entry) { return entry.id === modal.dataset.itemId; });
-      var choice = document.querySelector('#flavorOpenOptions input[name="menuOpenFlavor"]:checked');
-      var flavor = item && choice ? Domain.findFlavor(item, choice.value) : null;
-      if (!item || !flavor) return;
-      var result = UI.syncOpenDatePicker(document.getElementById('flavorOpenDatePicker'), item);
-      if (result.error) return;
-      if (recordFlavorOpened(item, flavor, result.date)) UI.closeFlavorOpenModal();
-    });
   };
 
   App.registerServiceWorker = function () {
@@ -1550,6 +1451,10 @@
     var st = MP.state;
     UI.syncStaticBrandIcons();
     UI.initModalAccessibility();
+    UI.mountConfirm();
+    UI.mountFlavorOpen();
+    UI.mountHistory();
+    UI.mountLightbox();
     UI.mountPantryView();
     UI.mountStockForm();
     UI.mountFeedForm();

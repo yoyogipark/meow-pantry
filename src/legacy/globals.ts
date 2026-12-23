@@ -2,6 +2,7 @@
 // 旧模块换完一个，就从这里删掉一段。这里只声明新代码用到的部分。
 
 import type { CardAction, Tier } from '../ui/pantry/types';
+import type { ConfirmFact } from '../ui/dialogs/types';
 import type { FormShell } from '../ui/profile/types';
 import type { Portion, PortionItem } from './feed-portion';
 import type { BatchStock, CategoryForecast, ExpiryRisk, FoodCategory, ForecastFlavor, ForecastItem } from '../core/forecast';
@@ -55,7 +56,9 @@ interface LegacyUtils {
   formatDays(days: number | null): { text: string; tone: 'expired' | 'urgent' | 'warning' | 'fresh' | 'unknown' };
   formatExpiryShort(days: number | null, opening: boolean): string;
   formatMonthLabel(month: string): string;
-  formatListDate(date: string | undefined, fallback: string): string;
+  /** 没有日期时写 fallback，默认是「—」。 */
+  formatListDate(date: string | undefined, fallback?: string): string;
+  shortStockHistoryNote(action: string, note: string): string;
   formatItemSpec(item: LogProduct): string;
   normalizeDateStr(date: string | undefined): string;
   round2(value: number): number;
@@ -93,7 +96,7 @@ interface LegacyUtils {
   photoAttributes(src: string, item: Partial<LogProduct>): string;
   effectInfo(tag: string): { col: string; bg: string; fill: string; extra: string };
   /** 按 state[pageKey] 取出当前页，并直接更新翻页条。 */
-  paginateList<T>(entries: T[], state: LegacyState, pageKey: 'tierPage' | 'pantryPage', pager: HTMLElement): T[];
+  paginateList<T>(entries: T[], state: LegacyState, pageKey: 'tierPage' | 'pantryPage' | 'historyPage', pager: HTMLElement): T[];
 }
 
 export type Category = 'dry' | 'can' | 'freeze' | 'treat' | 'supp' | 'med' | 'supplies';
@@ -233,7 +236,9 @@ export interface FeedingPlan {
 /** 实际扣了多少；before 用来撤销。 */
 export interface FeedingChange { units: number; fraction: number; revision?: string; before?: object }
 
-/** 一条库存流水。 */
+/** 已经记下来的一条流水。 */
+export interface LegacyHistory extends StockEvent { id: string; timestamp?: string; date?: string; beforeQty: number; afterQty: number; unit: string }
+/** 要记的一条库存流水。 */
 export interface StockEvent {
   action: string;
   itemId: string;
@@ -444,7 +449,13 @@ export interface PhotoGroup { kind: 'photo' | 'report' | 'receipt'; attachmentId
 export interface LegacyState {
   items: LegacyItem[];
   logs: LegacyLog[];
-  stockHistory: { id: string; itemId: string }[];
+  stockHistory: LegacyHistory[];
+  historyItemFilter: string;
+  /** 同款的几批一起看时，是哪一款。 */
+  historyProductFilter: string;
+  historyTypeFilter: string;
+  historySearchQuery: string;
+  historyPage: number;
   cats: LegacyCat[];
   weightRecords: LegacyWeight[];
   medicalRecords: LegacyVisit[];
@@ -494,12 +505,12 @@ export interface BackupToken {
 
 export interface PendingBackupExport { token: BackupToken; name: string }
 
-export interface LegacyAttachment { blob: Blob; fileName?: string; mimeType: string; byteSize: number }
+export interface LegacyAttachment { blob: Blob; fileName?: string; mimeType: string; byteSize: number; sha256?: string }
 
 export interface LegacyStorage {
   canMutate(): boolean;
   notifyWriteBlocked(): void;
-  getPreviewSources(): { settings?: string; logs?: string; items?: string; mixed?: boolean } | null;
+  getPreviewSources(): { settings?: string; logs?: string; items?: string; stockHistory?: string; mixed?: boolean } | null;
   /** 照片只读时不能改数据，也不显示操作提示。 */
   isPhotoReadOnly(): boolean;
   /** 左滑提示只出现一次；这次可以显示时 recorded 为 true。 */
@@ -521,6 +532,10 @@ export interface LegacyStorage {
   exportZipBackup(done: (handedOff: boolean, token: BackupToken | string) => void): void;
   exportItemsCsv(): unknown;
   exportLogsCsv(): unknown;
+  exportStockHistoryCsv(): unknown;
+  inspectMedicalMerge(backup: unknown, confirmation: Confirmation): { error?: string; token: unknown; conflicts: MedicalConflict[] };
+  applyBackupData(backup: unknown, merge: boolean, done: ((ok: boolean, error?: string) => void) | undefined, confirmation: Confirmation,
+    medical?: { token: unknown; choices: { id: string; choice: string }[] }): void;
   confirmBackupExport(token: BackupToken, done: (saved: boolean, error?: string) => void): void;
   backupExportTokenCurrent(token: BackupToken): boolean;
   getPreparedRestoreJobs(): Promise<{ jobId: string; state: string }[]>;
@@ -537,18 +552,41 @@ export interface ConfirmOptions {
   /** 「放弃修改」的样式。 */
   unsaved?: boolean;
   onCancel?(): void;
-  facts?: { label: string; value: string; long?: boolean; accent?: boolean }[];
+  facts?: ConfirmFact[];
+  /** 勾选项，例如「同时退回库存」。 */
+  label?: string;
+  defaultChecked?: boolean;
+  /** 恢复备份：选合并还是覆盖。 */
+  restoreMode?: boolean;
+  /** 要选用药方式。 */
+  medicationUsageMode?: boolean;
+  /** 核销几件；all 表示只能全部核销。 */
+  redemption?: { quantity: number; unit: string; all: boolean };
+  /** 记开封：可以改日期。 */
+  openDateItem?: LegacyItem;
+  openDate?: string;
+  /** 丢弃过期库存；fixed 表示数量不能改，whole 表示只能是整数。 */
+  discard?: { quantity: number; unit: string; fixed?: boolean; whole?: boolean; card?: RecordCard };
+  deleteLog?: RecordCard & { amount: string; restore: string };
+  /** 同一条记录的两个版本，二选一。 */
+  compare?: { local: unknown; incoming: unknown; incomingAttachments?: unknown; localAttachments?: Promise<unknown> };
 }
+/** 弹窗里显示的那件商品或那条记录。 */
+interface RecordCard { category: string; item: Partial<LegacyItem>; cover: string; name: string; meta: string }
+/** checked：勾选项；恢复备份时表示选了合并。extra：开封日期、用药方式，或选中的版本。 */
+export type ConfirmResult = (checked: boolean, quantity: number, eaten: number, extra: string | undefined) => void;
+
+/** 备份里和本机不同的一条就医记录。 */
+export interface MedicalConflict { id: string; local: LegacyVisit; incoming: LegacyVisit; incomingAttachments?: unknown }
 
 /** 一条记录的份量：primary 是显示的文字，secondary 是换算出来的「约 43 克」。 */
 export interface FeedingAmount { primary: string; secondary?: string; grams: number | null; estimated?: boolean }
 
 export interface LegacyUI {
   showToast(message: string, icon?: string): void;
-  openConfirm(title: string, message: string, okLabel: string, onConfirm: () => void, options?: ConfirmOptions): void;
+  openConfirm(title: string, message: string, okLabel: string, onConfirm: ConfirmResult, options?: ConfirmOptions): void;
   switchTab(tab: string): void;
   renderAll(options?: { resetMissingCategory?: boolean }): void;
-  openStockHistoryModal(itemId: string): void;
   showRestoreProgress(kind: 'export'): void;
   hideRestoreProgress(): void;
   isBackupBannerSnoozed(): boolean;
@@ -561,7 +599,7 @@ export interface LegacyUI {
   pendingBackupExport?: PendingBackupExport | null;
   // 整页表单和弹窗（js/modal.js）
   /** 打开弹窗，焦点放在 focusId 上。 */
-  showModal(id: string, focusId: string): void;
+  showModal(id: string, focusId?: string): void;
   hideModal(id: string): void;
   mountFormFloatBack(options: { button: HTMLElement; tag: HTMLElement; anchor?: HTMLElement; root?: HTMLElement; onBack(): void }): { disconnect(): void } | null;
   bindHScroll(outer: HTMLElement): void;
@@ -581,6 +619,24 @@ export interface LegacyUI {
   closePantryDetail?(): void;
   /** 打开「批次详情」弹窗。 */
   openPantryBatch?(itemId: string): void;
+  mountConfirm?(): void;
+  closeConfirm?(): void;
+  /** 点左边的按钮。 */
+  chooseConfirmAlternative?(): void;
+  /** 点「确定」。 */
+  consumePendingConfirm?(): void;
+  applyBackupWithMedicalChoices?(backup: unknown, merge: boolean, done: ((ok: boolean, error?: string) => void) | undefined, confirmation: Confirmation): void;
+  mountFlavorOpen?(): void;
+  openFlavorOpenModal?(item: LegacyItem): void;
+  closeFlavorOpenModal?(): void;
+  mountHistory?(): void;
+  /** itemId 为空时显示全部；byProduct 表示同款的几批合在一起。 */
+  openStockHistoryModal?(itemId: string, byProduct?: boolean): void;
+  renderStockHistoryModal?(): void;
+  closeStockHistoryModal?(): void;
+  mountLightbox?(): void;
+  openLightbox?(item: LegacyItem): void;
+  closeLightbox?(): void;
   mountFeedForm?(): void;
   /** date 不传时用当前时间；manual 表示手填商品；fixedProduct 表示不能换商品；fromDaily 表示从每日记录页打开。 */
   openFeedModal?(itemId: string, date?: string, manual?: boolean, fixedProduct?: boolean, fromDaily?: boolean): void;
@@ -670,6 +726,8 @@ export interface LegacyApp {
   ITEM_FORM_RULES: Partial<Record<Category, Record<string, {
     units?: string[]; defaultUnit?: string; conversionLayout?: 'none' | 'inline' | 'collapsible'; feedUnit?: string; help?: string; selectLiquidUnit?: boolean;
   }>>>;
+  /** 流水的操作名、图标和归类。 */
+  STOCK_ACTION_META: Partial<Record<string, { label: string; icon: string; group: string }>>;
   FEED_USAGE_UNITS: string[];
   FEED_PORTION_PRESETS: Partial<Record<string, string[]>>;
   FEEDING_DAY_START_HOUR: number;
@@ -712,6 +770,7 @@ export interface LegacyApp {
     selectLogDate(date: string): void;
     /** 记开封并写流水；已经开封时返回 false。 */
     recordItemOpened(item: LegacyItem, date: string): boolean;
+    recordFlavorOpened(item: LegacyItem, flavor: LegacyFlavor, date: string): boolean;
     /** 「已记录…」提示，带撤销。undoOpening 是只记了开封时的退回方法。 */
     showFeedSavedToast(logId: string, undoOpening: (() => boolean) | null): void;
     deleteFeedingLog(logId: string): void;

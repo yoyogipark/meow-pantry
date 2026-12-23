@@ -6,7 +6,7 @@ import { FeedForm } from '../ui/feed/FeedForm';
 import type { BatchView, FeedActions, FeedMode, FeedShell, FeedValues } from '../ui/feed/types';
 import {
   backToStock, backToToday, canUseGrams, changeBatch, changeCareType, changeSlot, chooseNoPortion, choosePortion, chosenFlavor, chosenItem, editFeedDraft, feedMode, inGrams,
-  isCurrentEntry, limitGrams, newFeedDraft, reminderDraft, setReminder, settleDate, settleKind, settlePortion, suggestedReminder, switchUnit, useFlavor, amountInUse,
+  isCurrentEntry, limitGrams, newFeedDraft, reminderDraft, setReminder, settleDate, settleKind, settlePortion, suggestedReminder, switchUnit, useFlavor, portionInUse,
   type FeedDraft, type FeedStart
 } from './feed-draft';
 import { parsePortion } from './feed-portion';
@@ -195,7 +195,7 @@ export function installFeedForm(): void {
     },
     feedAutoOpen() {
       if (!draft.open) {
-        const item = chosenItem(app, draft), portion = item && parsePortion(app, amountInUse(app, draft, item).value, item), whole = Number.isSafeInteger(portion?.fraction);
+        const item = chosenItem(app, draft), portion = item && portionInUse(app, draft, item, chosenFlavor(app, draft, item)), whole = Number.isSafeInteger(portion?.fraction);
         if (draft.rollover || (!draft.care && !whole)) draft.deduct = false;
         else if (draft.deductOff && whole && isCurrentEntry(app, draft)) draft.deduct = true;
       }

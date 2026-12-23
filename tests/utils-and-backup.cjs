@@ -136,7 +136,6 @@ assert.deepEqual(Array.from(Utils.mealSlotOptions(), slot => slot.label),
   ['早上', '中午', '下午', '晚上', '夜宵', '零食加餐', '用药／护理']);
 assert.deepEqual(Array.from(Utils.mealSlotOptions().filter(slot => ['breakfast', 'afternoon', 'dinner', 'late_night'].includes(slot.id)), slot => slot.icon),
   ['sunrise', 'cloud-sun', 'utensils', 'moon']);
-assert.equal(Utils.formatMealSlotDisplay('late_night'), '夜宵');
 assert.equal(Utils.formatMealSlot('afternoon'), '下午');
 for (const [hour, expected] of [[0, 'late_night'], [2, 'late_night'], [3, 'breakfast'], [10, 'breakfast'],
   [11, 'lunch'], [13, 'lunch'], [14, 'afternoon'], [17, 'afternoon'], [18, 'dinner'], [20, 'dinner'], [21, 'late_night'], [23, 'late_night']]) {
@@ -151,8 +150,6 @@ for (const [time, expected] of [
 ]) assert.equal(Utils.getMealSlotFromDateTime('2026-12-02T' + time), expected, time);
 assert.equal(Domain.sanitizeLog({ date: '2026-12-02', fedAt: '2026-12-02T14:00' }).mealSlot, 'other');
 assert.equal(Domain.sanitizeLog({ date: '2026-12-02', fedAt: '2026-12-02T14:00', mealSlot: 'lunch' }).mealSlot, 'lunch');
-assert.equal(Utils.formatMealSlotDisplay('🌙 晚饭'), '晚上');
-assert.equal(Utils.formatMealSlotDisplay('自定义餐次'), '自定义餐次');
 assert.equal(Utils.formatMealSlot('自定义餐次'), '自定义餐次');
 
 const weightBackup = Storage.validateAndParseBackup(JSON.stringify({

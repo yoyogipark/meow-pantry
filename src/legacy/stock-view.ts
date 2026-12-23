@@ -3,6 +3,7 @@
 import { expiryDaysText, fitsNumber, flavorColors, mentionsWeight, similarLocation } from '../core/stock-form';
 import type { Choice, EffectsView, FlavorRowView, StockFormView } from '../ui/stock/types';
 import type { LegacyApp } from './globals';
+import { openingDateProblem } from './open-date';
 import { buildStockBar, coverOf, productQuantities } from './pantry-cards';
 import { categoryIds } from './pantry-query';
 import { outerUnitChoices, weightUnits } from './stock-changes';
@@ -150,7 +151,7 @@ function buildDates(app: LegacyApp, draft: StockDraft): Parts<'dates' | 'opening
   const computed = Boolean(source && Number(shelf) > 0 && fitsNumber(shelf, { min: 1, max: 3650, step: 1 }) && derived);
   const days = expires ? Utils.diffDaysBetween(Utils.getLocalTodayStr(), expires) : null;
   const daysText = days === null ? '' : expiryDaysText(days);
-  const derivedDate = byExpiry ? computed ? produced : '' : expires && produced ? expires : '';
+  const derivedDate = byExpiry ? produced : expires && produced ? expires : '';
 
   const { item, historical, count, shown, toggleOff, dateOff } = openingState(app, draft);
   const limit = fitsNumber(draft.openLimit, { min: 1, max: 365, step: 1 }) ? Number(draft.openLimit) : 0;
@@ -166,7 +167,7 @@ function buildDates(app: LegacyApp, draft: StockDraft): Parts<'dates' | 'opening
         .map(months => ({ months, active: draft.shelfUnit === 'months' && shelf === String(months) })),
       derived: {
         title: byExpiry ? '生产日期' : '到期日', days: !byExpiry && derivedDate ? daysText : '', date: derivedDate, estimated: byExpiry,
-        note: byExpiry ? derivedDate ? '推算' : '填保质期后推算' : derivedDate ? '' : '自动计算'
+        note: byExpiry ? computed ? '推算' : derivedDate ? '' : '填保质期后推算' : derivedDate ? '' : '自动计算'
       },
       estimate: {
         text: computed ? (byExpiry ? '生产日期：' : '到期日期：') + derived : '填保质期后自动推算',
@@ -183,11 +184,6 @@ function buildDates(app: LegacyApp, draft: StockDraft): Parts<'dates' | 'opening
       warning: !error && openedDate && Utils.normalizeDateStr(produced) && openedDate < Utils.normalizeDateStr(produced) ? '早于生产日期，请确认' : ''
     }
   };
-}
-export function openingDateProblem(app: LegacyApp, date: string): string {
-  const day = app.Utils.normalizeDateStr(date);
-  if (!day) return '请选择开封日期';
-  return day > app.Utils.getTodayStr() ? '开封日期不能晚于今天' : '';
 }
 
 export const locationsInUse = (app: LegacyApp) => app.state.items.map(item => (item.location ?? '').trim()).filter(Boolean);

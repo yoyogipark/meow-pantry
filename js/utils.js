@@ -50,39 +50,6 @@
       '" aria-hidden="true"><use href="#' + Utils.escapeHtml(id) + '"></use></svg>';
   };
 
-  // Rounded icon tile (DESIGN-SYSTEM.md §5.2): same block as the 基本资料 card icon, 20px icon.
-  // tone: accent (theme orange), neutral (brown), danger (red).
-  Utils.iconTile = function (name, tone) {
-    return '<span class="icon-tile icon-tile--' + (tone || 'neutral') + '" aria-hidden="true">' + Utils.uiIcon(name, 20) + '</span>';
-  };
-
-  // Delete entry at the bottom of an edit page (DESIGN-SYSTEM.md §5.2); index.html has the same markup for the item form.
-  Utils.deleteRow = function (attributes, title, note) {
-    return '<button type="button" class="delete-row" ' + attributes + '>' + Utils.iconTile('trash-2', 'danger') +
-      '<span class="delete-row-copy"><strong>' + title + '</strong><small>' + note + '</small></span>' +
-      Utils.uiIcon('chevron-right', 16) + '</button>';
-  };
-
-  // Shared 备注 control (DESIGN-SYSTEM.md §10): dashed add row -> orange editor -> beige box. UI.bindNoteFields drives it;
-  // index.html holds the same markup for the item and feeding forms.
-  Utils.noteField = function (options) {
-    var value = String(options.value == null ? '' : options.value);
-    return '<div class="note-field ' + (value.trim() ? 'is-filled' : 'is-empty') + '" data-note-field>' +
-      '<button type="button" class="note-field-add" data-note-add><span aria-hidden="true">+</span>添加备注</button>' +
-      '<div class="note-field-head"><span>备注</span><button type="button" class="note-field-done" data-note-done>完成</button></div>' +
-      '<div class="note-field-box"><textarea class="note-field-input" name="' + options.name + '" rows="1" aria-label="备注"' +
-      (options.max ? ' maxlength="' + options.max + '"' : '') + ' placeholder="' + Utils.escapeHtml(options.placeholder) + '">' +
-      Utils.escapeHtml(value) + '</textarea><span class="note-field-count" data-note-count></span>' +
-      '<button type="button" class="note-field-edit" data-note-edit aria-label="编辑备注">' + Utils.uiIcon('pencil', 15) + '</button></div></div>';
-  };
-
-  // A saved note: speech-bubble icon + small grey text inside a record row; on a stock card (card = true), a dashed box with a 「备注」 label.
-  Utils.noteView = function (text, card) {
-    var value = String(text == null ? '' : text).trim();
-    if (value && card) return '<p class="note-view note-view--card"><b class="note-view-label">备注</b><span>' + Utils.escapeHtml(value) + '</span></p>';
-    return value ? '<p class="note-view">' + Utils.uiIcon('message-circle', 14) + '<span>' + Utils.escapeHtml(value) + '</span></p>' : '';
-  };
-
   Utils.nursingProjectIcon = function (project) {
     return '<svg class="nursing-project-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#' +
       Utils.escapeHtml(MP.getNursingProjectIcon(project)) + '"></use></svg>';
@@ -90,32 +57,6 @@
 
   Utils.iconLabel = function (name, label, size) {
     return Utils.uiIcon(name, size) + Utils.escapeHtml(label);
-  };
-
-  // 公共空状态（DESIGN-SYSTEM.md §20.9）：固定 min-height、固定 24×24 图标区；icon 是已转义的 SVG / emoji span 的 HTML，可为空。
-  // variant: 'card'（灰底圆角块）| 'small'（小号文字，用于卡片内一行提示）| ''（无底色）
-  Utils.emptyNote = function (message, iconHtml, variant) {
-    return '<div class="empty-note' + (variant ? ' empty-note--' + variant : '') + '">' +
-      (iconHtml ? '<span class="empty-note-icon" aria-hidden="true">' + iconHtml + '</span>' : '') +
-      '<span class="empty-note-text">' + Utils.escapeHtml(message) + '</span></div>';
-  };
-
-  Utils.getPalatabilityIcon = function (key, size) {
-    return '<span class="palatability-emoji' + (size === 32 ? ' palatability-emoji--xl' : '') + '" aria-hidden="true">' +
-      Utils.escapeHtml(MP.getPalatabilityEmoji(key)) + '</span>';
-  };
-
-  Utils.formatPalatabilityBadge = function (item, badge) {
-    var icon = badge.emoji
-      ? '<span class="medication-outcome-emoji" aria-hidden="true">' + Utils.escapeHtml(badge.emoji) + '</span>'
-      : Utils.getPalatabilityIcon(badge.key);
-    return icon + ' ' + Utils.escapeHtml(badge.label);
-  };
-
-  Utils.formatMedicationOutcome = function (value, category) {
-    var info = MP.getMedicationOutcomeInfo(value || '', category);
-    return '<span class="medication-outcome-emoji" aria-hidden="true">' + Utils.escapeHtml(info.emoji) + '</span>' +
-      '<span>' + Utils.escapeHtml(info.label) + '</span>';
   };
 
   Utils.round2 = function (num) {
@@ -345,12 +286,6 @@
     var id = Utils.normalizeMealSlot(value);
     var slot = mealSlots.find(function (entry) { return entry.id === id; });
     return slot ? slot.label : id;
-  };
-
-  Utils.formatMealSlotDisplay = function (value) {
-    var id = Utils.normalizeMealSlot(value);
-    var slot = mealSlots.find(function (entry) { return entry.id === id; });
-    return slot ? slot.display : id;
   };
 
   Utils.mealSlotOptions = function () {
@@ -881,18 +816,6 @@
     return 'src="' + Utils.escapeHtml(photo.src || '') + '"' +
       (photo.id ? ' data-photo-id="' + Utils.escapeHtml(photo.id) + '" data-photo-category="' +
         Utils.escapeHtml(photo.category) + '"' : '');
-  };
-
-  Utils.setPhotoSource = function (image, src, item) {
-    var photo = photoSource(src, item);
-    image.src = photo.src || '';
-    if (photo.id) {
-      image.dataset.photoCategory = photo.category;
-      image.dataset.photoId = photo.id;
-    } else {
-      delete image.dataset.photoCategory;
-      delete image.dataset.photoId;
-    }
   };
 
   Utils.watchPhotoViews = function () {

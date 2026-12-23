@@ -222,7 +222,7 @@
 ### 5.2 「开封」图标、圆角方块图标与卡片 ⋮ 菜单（`css/controls.css`）
 
 - **「开封」只有一个图标**：`MP.ICON_OPEN`（`js/constants.js`，剪刀 `scissors`）。卡片菜单「记开封」、确认开封面板、库存流水「拆封启用」、归档批次的「开封日期」、记喂食里的「自动记开封」都引用它；静态 HTML 用 `data-icon-open`，启动时按 `MP.ICON_OPEN` 换图标。不要再用锁或盒子表示开封。「冻干」分类的立方体图标表示分类，不改。「取消拆封」仍用锁。
-- **圆角方块图标 `.icon-tile`**（`Utils.iconTile(图标, 色调)`）：尺寸、圆角和「编辑资料 › 基本资料」卡片标题图标相同（`--icon-tile-size` 28 / `--icon-tile-radius` 10，两处都引用这两个变量），图标 20。三种色调：`accent` 主题橙浅底 + 主题橙图标；`neutral` `--secondary-bg` 底 + `--secondary-text` 图标；`danger` `--danger-soft` 底 + `--danger` 图标。
+- **圆角方块图标 `.icon-tile`**（HTML 类名 `icon-tile icon-tile--色调`）：尺寸、圆角和「编辑资料 › 基本资料」卡片标题图标相同（`--icon-tile-size` 28 / `--icon-tile-radius` 10，两处都引用这两个变量），图标 20。三种色调：`accent` 主题橙浅底 + 主题橙图标；`neutral` `--secondary-bg` 底 + `--secondary-text` 图标；`danger` `--danger-soft` 底 + `--danger` 图标。
 - **卡片 ⋮ 菜单**：外框和「猫咪档案 › ⋮」弹窗同一套变量：近白奶油底 `--popover-bg`、1px `--popover-border`、圆角 `--popover-radius`（20）、阴影 `--popover-shadow`（深色模式在 `css/tokens.css` 里换值）；内边距 8、行间距 2。每行 = 图标方块 + 标题（14px / 700）+ 可选副标题（12px `--text-muted`），图标与文字间距 12，行高 ≥ 44，行圆角同图标方块。文字只用棕色系变量（标题 `--text-title`），不用系统黑或灰。
   - 「记开封」（日用品为「开封」）放第一行，主要操作：`accent` 方块，整行浅桃底 `--menu-primary-row-bg`，和外框底色要一眼能分开；副标题「从在库拆 1 袋」（单位跟商品；整盒共用密封时用外包装单位）。没有未开封的（含已归档批次）时**不显示**这一行，菜单从「标记已吃完」（或「编辑」）开始：编辑 → 分隔线 → 删除，不放置灰行、不写提示文案。
   - 「标记已吃完」（非日用品、在库 > 0 时出现，位于「编辑」上方）：`neutral` 方块，`circle-check`，不加副标题（和「编辑」「删除」一样单行）；点击走原有「确认库存核销」弹窗（数量可选 1 或剩余全部，可勾选补记喂食）。用于已经吃完但没记喂食、或最后一顿后余量仍显示有剩的情况。日用品用卡片上的「记用完」。
@@ -230,13 +230,13 @@
   - 分隔线：1px `--popover-border`，左右缩进 8，与行内容对齐。
   - 「删除」：`danger` 方块，垃圾桶，`--danger-text` 文字；点击后仍走二次确认。
 - **每日记录 ⋮ 菜单**：和卡片 ⋮ 菜单同一套行（`.card-overflow-menu` + `.card-overflow-item`），只有「编辑」→ 分隔线 →「删除」，宽 148。以后新的 ⋮ 菜单也用这一套，不要写纯文字菜单。
-- **编辑页底部的删除 `.delete-row`**（`Utils.deleteRow(属性, 标题, 说明)`）：白卡一行，最低 60、圆角 20、1px `--card-border-warm`；`danger` 图标方块 + 标题 14px / 700 `--danger-text` + 说明 12px `--text-muted` + 16px ›。放在所有内容最后、保存按钮上方；说明写会一起删掉什么，没有就写「删除后不能恢复」。用于编辑商品、体重、就医、猫咪资料。不要用带下划线的红字或整块红底。
+- **编辑页底部的删除 `.delete-row`**（组件 `DeleteRow`）：白卡一行，最低 60、圆角 20、1px `--card-border-warm`；`danger` 图标方块 + 标题 14px / 700 `--danger-text` + 说明 12px `--text-muted` + 16px ›。放在所有内容最后、保存按钮上方；说明写会一起删掉什么，没有就写「删除后不能恢复」。用于编辑商品、体重、就医、猫咪资料。不要用带下划线的红字或整块红底。
 
 ### 5.4 商品照片加载中（`css/controls.css`，`js/utils.js` `Utils.watchPhotoViews`）
 
 - 有照片的商品，照片读出来之前显示 `--secondary-bg` 米色底，**不显示分类插画**（插画会被看成换错了图）；大图查看器里不加底色。
 - 分类插画只用于没有照片的商品，以及照片确实读不出来的时候。
-- 商品照片一律用 `Utils.photoAttributes` / `Utils.setPhotoSource` 输出：读过的照片留在内存里（页面外最多约 80 张），重画列表、切换视图、来回滚动时直接显示，不再读 IndexedDB；没读过的提前 600px 开始读。
+- 商品照片一律用 `Utils.photoAttributes` 或组件 `Photo` 输出：读过的照片留在内存里（页面外最多约 80 张），重画列表、切换视图、来回滚动时直接显示，不再读 IndexedDB；没读过的提前 600px 开始读。
 
 ## 6. 进度条与日期
 
@@ -458,7 +458,7 @@ JS 里还有少量没迁移的行内样式，按页面逐页改，改完用截�
 - 纸色变量 `--note-paper-*`，磁铁主色 `--magnet-pink / green / lilac / beige`，猫头冰箱贴颜色 `--cat-head-yellow / orange / blue`，深色模式各有一组。
 - 猫头冰箱贴（26×21）只用在粮仓储备的大便签上，由 `Stats` 里的 `catHeadMagnet()` 生成；它是冰箱贴，不是小猫头（§17 的 `UI.catFace` 仍是全 App 唯一的小猫头）。
 
-### 20.9 公共空状态 `.empty-note`（`css/controls.css`，生成函数 `Utils.emptyNote(message, iconHtml, variant)`）
+### 20.9 公共空状态 `.empty-note`（`css/controls.css`，组件 `EmptyNote`）
 
 - 固定 `min-height: 64px`（`--small` 40px），字号 `--fs-body`（`--small` / `--card` 用 `--fs-support`），行高 `--lh-ui`；图标区 `.empty-note-icon` 固定 24×24，emoji 和 SVG 都放进同一个容器（`object-fit: contain`），所以适口性档案切换食品 / 营养品 / 药品时空状态高度完全一致、卡片不跳动。
 - 变体：无（纯文字）、`--small`（卡片内一行提示）、`--card`（`--control-bg` 灰底圆角块）。用在评价一览、近 30 天喂食、品牌列表、接下来先喂、库存流水等；新增空状态一律用它，不再单独写 padding / 字号。
@@ -512,7 +512,7 @@ JS 里还有少量没迁移的行内样式，按页面逐页改，改完用截�
   - 吊绳在标题卡右侧（避开左边的返回按钮），从返回行顶部连到标题卡，长度 = `--page-bar-h + --subpage-gap + 1px`，位置只写在 `css/controls.css`一处；一级页面的吊绳仍在左侧。
   - 子页面标题卡顶部 = 返回行顶部 + `--page-bar-h` + `--subpage-gap`（46px），所有子页相同。
 - 概要一行写数量或范围：就医历史「猫名 · 共 N 条就医记录」，体重历史「猫名 · 从 首次日期 开始记录」，历史记录「共 N 天有记录」。
-- 就医历史在 `src/ui/medical/History.tsx`，体重历史在 `src/ui/profile/WeightHistory.tsx`；每日记录的历史页写在 `index.html` `#dailyHistory`，类名相同。
+- 就医历史在 `src/ui/medical/History.tsx`，体重历史在 `src/ui/profile/WeightHistory.tsx`；每日记录的历史页在 `src/ui/daily/`，类名相同。
 
 > 底部导航（`.bottom-nav` / `.nav-tab`）全 App 只有一套样式（`css/styles.css`，选中色 `--color-primary`、红点 `--danger` 系）。页面可以按需隐藏它，但不要在某个页面里单独改它的底色、选中色或红点色（档案首页原来的 `--pd` 棕色覆盖已删除）。
 

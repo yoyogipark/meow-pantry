@@ -3757,7 +3757,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   cursor: pointer;
 }
 .feed-stock-option-text { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.feed-stock-group-label { padding: 5px var(--space-8) 0; font-size: var(--fs-caption); color: var(--text-muted); }
 .feed-stock-choices button[aria-pressed="true"] {
   background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent-strong);
 }

@@ -25,7 +25,9 @@ module.exports = function openProfile(app) {
     },
     ...app.UI
   };
+  const { openConfirm } = app.UI;
   for (const file of ['js/bundle.js', 'js/cat-profile.js', 'js/medical-record.js']) window.eval(read(file));
+  app.UI.openConfirm = openConfirm; // 打包文件会换成真正的弹窗，这里仍用替身
   app.CatProfileUI.mount();
   app.CatProfileUI.render();
   return window;

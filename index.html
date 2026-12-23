@@ -7,10 +7,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="喵喵粮仓">
   <meta name="color-scheme" content="light dark">
-  <meta name="application-version" content="804">
+  <meta name="application-version" content="805">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EE">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1E1B18">
-  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v804</title>
+  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v805</title>
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
@@ -21,13 +21,13 @@
   <link rel="modulepreload" href="./js/business-root.mjs">
   <link rel="modulepreload" href="./js/sha256.mjs">
   <link rel="modulepreload" href="./js/sha256-vendor.mjs">
-  <link rel="stylesheet" href="./css/tokens.css?v=804">
-  <link rel="stylesheet" href="./css/styles.css?v=804">
-  <link rel="stylesheet" href="./css/profile.css?v=804">
-  <link rel="stylesheet" href="./css/controls.css?v=804">
-  <link rel="stylesheet" href="./css/pantry.css?v=804">
-  <link rel="stylesheet" href="./css/stock-form.css?v=804">
-  <link rel="stylesheet" href="./css/daily.css?v=804">
+  <link rel="stylesheet" href="./css/tokens.css?v=805">
+  <link rel="stylesheet" href="./css/styles.css?v=805">
+  <link rel="stylesheet" href="./css/profile.css?v=805">
+  <link rel="stylesheet" href="./css/controls.css?v=805">
+  <link rel="stylesheet" href="./css/pantry.css?v=805">
+  <link rel="stylesheet" href="./css/stock-form.css?v=805">
+  <link rel="stylesheet" href="./css/daily.css?v=805">
 </head>
 <body>
   <section id="releaseStartupPanel" class="ios-card release-panel release-panel--lg" hidden role="status" aria-live="polite"
@@ -316,73 +316,10 @@
   <div id="feedModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="feedModalTitle"></div>
 
   <!-- ==================== STOCK OPERATION HISTORY MODAL (库存操作历史流水) ==================== -->
-  <div id="historyModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
-    <div class="modal-sheet pantry-detail-sheet history-sheet">
-      <div class="history-top">
-        <div class="pantry-detail-grip-area sheet-swipe-zone" aria-hidden="true"><div class="pantry-detail-grip"></div></div>
-        <div class="pantry-detail-header sheet-swipe-zone">
-          <div class="pantry-detail-title"><h2 id="historyModalTitle">库存流水</h2><span id="historyCountBadge" class="history-count">共 0 条</span></div>
-          <div class="history-head-side">
-            <button id="exportStockHistoryCsvBtn" type="button" class="ios-btn ios-btn-secondary ios-btn-s" aria-label="导出库存流水 CSV">导出</button>
-            <button id="closeHistoryModalBtn" type="button" class="sheet-close-btn" aria-label="关闭库存流水"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-          </div>
-        </div>
-      </div>
+  <div id="historyModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle"></div>
 
-      <div class="history-scroll" data-page-scroll>
-        <div id="historyProductCard" class="history-product hidden-view"></div>
-        <div id="historySearchField" class="pantry-search-field history-search-field">
-          <input id="historySearchInput" type="search" placeholder="搜索品牌、商品名、备注" aria-label="搜索品牌、商品名、备注" class="ios-input">
-          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        </div>
-        <div id="historyTypeFilterBar" class="filter-chips no-scrollbar">
-          <button type="button" data-hist-type="all" class="subfilter-chip active">全部</button>
-          <button type="button" data-hist-type="in" class="subfilter-chip">入库</button>
-          <button type="button" data-hist-type="consume" class="subfilter-chip">拆封消耗</button>
-          <button type="button" data-hist-type="adjust" class="subfilter-chip">调整退库</button>
-        </div>
-        <div id="stockHistoryList" class="stock-history-list"></div>
-        <button id="clearHistoryItemFilterBtn" type="button" class="ios-btn-text history-all-link hidden-view">查看全部流水</button>
-        <p id="historyRetentionNotice" class="history-retention"></p>
-        <nav id="historyPaginationBar" class="list-pagination hidden-view" aria-label="库存流水分页">
-          <div class="list-pagination-jump hidden-view">
-            <button id="historyPageJumpBtn" type="button" class="list-pagination-trigger" aria-haspopup="dialog" aria-expanded="false"><span class="list-pagination-count" role="status">1 / 1</span></button>
-            <select class="hidden-view" aria-label="跳到第几页"></select>
-            <div class="page-popover hidden-view" role="dialog" aria-label="选择页码"></div>
-          </div>
-          <div class="list-pagination-buttons">
-            <button id="prevHistoryPageBtn" type="button" aria-label="上一页" disabled><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-left"></use></svg></button>
-            <button id="nextHistoryPageBtn" type="button" aria-label="下一页" disabled><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></button>
-          </div>
-        </nav>
-      </div>
-    </div>
-  </div>
+  <div id="flavorOpenModalBackdrop" class="modal-backdrop date-sheet hidden-view" role="dialog" aria-modal="true" aria-labelledby="flavorOpenModalTitle"></div>
 
-  <div id="flavorOpenModalBackdrop" class="modal-backdrop date-sheet hidden-view" role="dialog" aria-modal="true" aria-labelledby="flavorOpenModalTitle">
-    <div class="modal-sheet confirm-sheet flavor-open-sheet">
-      <div class="delete-log-handle sheet-swipe-zone" aria-hidden="true"></div>
-      <div class="confirm-heading sheet-swipe-zone">
-        <h3 id="flavorOpenModalTitle" class="confirm-sheet-title">选择要开封的口味</h3>
-        <p id="flavorOpenDateMessage" class="confirm-sheet-message"></p>
-      </div>
-      <div id="flavorOpenOptions" class="flavor-open-options sheet-card" role="radiogroup" aria-labelledby="flavorOpenModalTitle"></div>
-      <div id="flavorOpenDatePicker" class="open-date-picker" data-message-id="flavorOpenDateMessage">
-        <div class="sheet-card">
-          <label class="open-date-field"><span class="open-date-field-label">开封日期</span><input type="date" data-open-date-input><svg class="ui-icon open-date-field-chevron" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></label>
-          <div class="open-date-presets" role="group" aria-label="开封日期快捷选择"><button type="button" class="pill-chip" data-open-date-offset="0" aria-pressed="false">今天</button><button type="button" class="pill-chip" data-open-date-offset="-1" aria-pressed="false">昨天</button><button type="button" class="pill-chip" data-open-date-offset="-3" aria-pressed="false">3天前</button><button type="button" class="pill-chip" data-open-date-offset="-7" aria-pressed="false">1周前</button></div>
-        </div>
-        <p class="open-date-error" data-open-date-error role="alert"></p>
-        <p class="open-date-warning hidden-view" data-open-date-warning role="status">按这个日期，开封保鲜期已过期</p>
-      </div>
-      <div class="confirm-actions confirm-actions--row">
-        <button id="closeFlavorOpenModalBtn" type="button" class="ios-btn ios-btn-ghost ios-btn-cancel">取消</button>
-        <button id="confirmFlavorOpenBtn" type="button" class="ios-btn ios-btn-primary btn-grow" disabled>确认开封</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== CUSTOM CONFIRMATION MODAL ==================== -->
   <!-- ZIP 导入进度（读取校验与恢复两段共用；不可关闭，完成后自动收起） -->
   <div id="restoreProgressBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="restoreProgressTitle" aria-describedby="restoreProgressStep">
     <div class="modal-sheet restore-progress-sheet" aria-busy="true">
@@ -395,104 +332,31 @@
       <p class="restore-progress-note">请保持此页面打开，不要切换 App 或锁屏。</p>
     </div>
   </div>
-  <div id="confirmModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
-    <div class="modal-sheet confirm-sheet">
-      <div class="delete-log-handle sheet-swipe-zone" aria-hidden="true"></div>
-      <div class="confirm-heading sheet-swipe-zone">
-        <div>
-          <h3 id="confirmTitle" class="confirm-sheet-title">确认操作</h3>
-          <p class="delete-log-subtitle"></p>
-          <p id="confirmMessage" class="confirm-sheet-message"></p>
-        </div>
-      </div>
-      <div id="confirmOpenDateWrap" class="open-date-picker hidden-view" data-message-id="confirmMessage">
-        <div class="sheet-card">
-          <label class="open-date-field"><span class="open-date-field-label">开封日期</span><input id="confirmOpenDateInput" type="date" data-open-date-input><svg class="ui-icon open-date-field-chevron" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></label>
-          <div class="open-date-presets" role="group" aria-label="开封日期快捷选择"><button type="button" class="pill-chip" data-open-date-offset="0" aria-pressed="false">今天</button><button type="button" class="pill-chip" data-open-date-offset="-1" aria-pressed="false">昨天</button><button type="button" class="pill-chip" data-open-date-offset="-3" aria-pressed="false">3天前</button><button type="button" class="pill-chip" data-open-date-offset="-7" aria-pressed="false">1周前</button></div>
-        </div>
-        <p class="open-date-error" data-open-date-error role="alert"></p>
-        <p class="open-date-warning hidden-view" data-open-date-warning role="status">按这个日期，开封保鲜期已过期</p>
-      </div>
-      <fieldset id="confirmRestoreModeWrap" class="restore-mode-choices sheet-card hidden-view" aria-label="选择恢复方式">
-        <label><input type="radio" name="confirmRestoreMode" value="merge" checked><span><strong>智能合并</strong><small>保留本机记录，尝试去重合并；使用备份中的每日喂食量，其他设置保留本机值。遇到冲突会取消。</small></span></label>
-        <label><input type="radio" name="confirmRestoreMode" value="replace"><span><strong>全量覆盖</strong><small>替换本机库存和记录；覆盖前会保存本地快照。</small></span></label>
-      </fieldset>
-      <div id="confirmFacts" class="sheet-card hidden-view"></div>
-      <div id="confirmCard" class="sheet-card hidden-view">
-        <div class="delete-log-record sheet-card-row hidden-view">
-          <span id="deleteLogCategoryIcon"></span>
-          <div><strong id="deleteLogName"></strong><p id="deleteLogMeta"></p></div>
-          <span id="deleteLogAmount"></span>
-        </div>
-        <div id="confirmOptionRow" class="confirm-option-row sheet-card-row hidden-view">
-          <label id="confirmStockQuantityWrap" class="hidden-view confirm-field">数量
-            <select id="confirmStockQuantity" class="ios-input confirm-field-input"></select>
-          </label>
-          <label id="confirmExtraOptionWrap" class="hidden-view confirm-extra">
-            <input id="confirmExtraCheckbox" type="checkbox" class="confirm-extra-check">
-            <span class="confirm-extra-copy"><span id="confirmExtraLabel" class="confirm-extra-label">同时记入今天的每日记录</span><span class="delete-log-revert-hint"><span id="deleteLogRestoreAmount"></span><span>只删记录，库存和余量保持不变</span></span></span>
-          </label>
-        </div>
-        <label id="confirmMealQuantityWrap" class="hidden-view confirm-field sheet-card-row"><span><span id="confirmMealQuantityLabel">实际补记几件</span><small>含已开封余量</small></span>
-          <input id="confirmMealQuantity" type="number" min="1" step="1" inputmode="numeric" placeholder="填数量" class="ios-input confirm-field-input">
-        </label>
-        <label id="confirmMedicationUsageModeWrap" class="hidden-view confirm-field sheet-card-row" for="confirmMedicationUsageMode">用药方式
-          <select id="confirmMedicationUsageMode" class="ios-input confirm-field-input">
-            <option value="">请选择</option>
-            <option value="single">单次使用</option>
-            <option value="continuous">连续使用</option>
-          </select>
-        </label>
-        <div id="confirmDiscardQuantityWrap" class="discard-qty sheet-card-row hidden-view">
-          <div class="discard-qty-copy"><label id="confirmDiscardQuantityLabel" for="confirmDiscardQuantity">丢弃数量</label><small id="confirmDiscardMax"></small></div>
-          <div class="stepper" role="group" aria-label="丢弃数量">
-            <button type="button" class="stepper-btn" data-discard-step="-1" aria-label="减少数量">−</button>
-            <span class="stepper-value"><input id="confirmDiscardQuantity" type="number" min="0.01" step="1" inputmode="decimal" aria-describedby="confirmDiscardMax"><span id="confirmDiscardUnit"></span></span>
-            <button type="button" class="stepper-btn" data-discard-step="1" aria-label="增加数量">+</button>
-          </div>
-        </div>
-      </div>
-      <div class="confirm-actions confirm-actions--row">
-        <button id="confirmCancelBtn" type="button" class="ios-btn ios-btn-ghost ios-btn-cancel">取消</button>
-        <button id="confirmOkBtn" type="button" class="ios-btn ios-btn-danger-solid btn-grow">确定</button>
-      </div>
-    </div>
-  </div>
+  <div id="confirmModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="confirmTitle"></div>
 
   <!-- ==================== 添加复诊（就医详情）：和「确认开封」同一种底部面板（.date-sheet，css/controls.css 第 30 组） ==================== -->
   <div id="followUpSheetBackdrop" class="modal-backdrop date-sheet hidden-view" role="dialog" aria-modal="true" aria-labelledby="followUpSheetTitle"></div>
 
   <!-- ==================== PHOTO LIGHTBOX MODAL ==================== -->
-  <div id="photoPreviewBackdrop" class="modal-backdrop hidden-view lightbox-backdrop" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">
-    <div class="ios-card lightbox-card">
-      <div class="lightbox-head">
-        <h3 id="lightboxTitle" class="lightbox-title">查看商品图片</h3>
-        <button id="closeLightboxBtn" type="button" aria-label="关闭大图" class="icon-btn icon-btn--lg">✕</button>
-      </div>
-      <div id="lightboxGallery" class="lightbox-gallery" role="region" aria-label="商品照片，可左右滑动或使用左右方向键" tabindex="0"></div>
-      <div id="lightboxDots" class="lightbox-dots" aria-label="选择照片"></div>
-      <p id="lightboxPosition" class="lightbox-position" role="status" aria-live="polite"></p>
-      <div id="lightboxMeta" class="lightbox-meta"></div>
-    </div>
-  </div>
+  <div id="photoPreviewBackdrop" class="modal-backdrop hidden-view lightbox-backdrop" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle"></div>
 
   <!-- ==================== MEDICAL PHOTO VIEWER ==================== -->
   <div id="medicalPhotoBackdrop" class="modal-backdrop medical-photo-viewer hidden-view" role="dialog" aria-modal="true" aria-labelledby="medicalPhotoTitle"></div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=804"></script>
-  <script src="./js/constants.js?v=804"></script>
-  <script src="./js/utils.js?v=804"></script>
-  <script src="./js/bundle.js?v=804"></script>
-  <script src="./js/domain.js?v=804"></script>
-  <script src="./js/authority-budget.js?v=804"></script>
-  <script src="./js/storage.js?v=804"></script>
-  <script src="./js/stats.js?v=804"></script>
-  <script src="./js/modal.js?v=804"></script>
-  <script src="./js/ui.js?v=804"></script>
-  <script src="./js/ui-settings.js?v=804"></script>
-  <script src="./js/cat-profile.js?v=804"></script>
-  <script src="./js/medical-record.js?v=804"></script>
-  <script src="./js/app.js?v=804"></script>
+  <script src="./js/covers.js?v=805"></script>
+  <script src="./js/constants.js?v=805"></script>
+  <script src="./js/utils.js?v=805"></script>
+  <script src="./js/bundle.js?v=805"></script>
+  <script src="./js/domain.js?v=805"></script>
+  <script src="./js/authority-budget.js?v=805"></script>
+  <script src="./js/storage.js?v=805"></script>
+  <script src="./js/stats.js?v=805"></script>
+  <script src="./js/modal.js?v=805"></script>
+  <script src="./js/ui.js?v=805"></script>
+  <script src="./js/ui-settings.js?v=805"></script>
+  <script src="./js/cat-profile.js?v=805"></script>
+  <script src="./js/medical-record.js?v=805"></script>
+  <script src="./js/app.js?v=805"></script>
 </body>
 </html>

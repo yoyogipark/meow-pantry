@@ -9,10 +9,12 @@ import type {
 import type { LegacyApp, LegacyItem } from './globals';
 import { warningDays, type StockReader } from './pantry-query';
 
-export function coverOf(app: LegacyApp, item: Partial<LegacyItem>): Cover {
-  const attributes = parseAttributes(app.Utils.photoAttributes(app.getItemCoverSrc(item), item));
+/** 一张照片，或者分类的默认插画。 */
+export function coverFrom(app: LegacyApp, src: string, item: Partial<LegacyItem>): Cover {
+  const attributes = parseAttributes(app.Utils.photoAttributes(src, item));
   return { src: attributes.src ?? '', photoId: attributes['data-photo-id'], category: attributes['data-photo-category'] };
 }
+export const coverOf = (app: LegacyApp, item: Partial<LegacyItem>): Cover => coverFrom(app, app.getItemCoverSrc(item), item);
 export const photoCount = (app: LegacyApp, item: LegacyItem) => app.getItemImages(item).length;
 export const categoryLabel = (app: LegacyApp, item: LegacyItem) => (app.CATEGORIES[app.Utils.pantryCategory(item)] ?? app.CATEGORIES.dry).label;
 const joined = (parts: (string | false | null | undefined)[], separator: string) => parts.filter(Boolean).join(separator);

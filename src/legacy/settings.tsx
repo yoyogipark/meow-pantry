@@ -244,7 +244,7 @@ export function installSettings(): void {
     exportItems: () => app.App.exportCsv(app.Storage.exportItemsCsv, '已导出库存盘点表 CSV'),
     exportLogs: () => app.App.exportCsv(app.Storage.exportLogsCsv, '已导出每日记录 CSV'),
     copySummary: () => app.App.copyTextSummary(),
-    openHistory: () => app.UI.openStockHistoryModal(''),
+    openHistory: () => app.UI.openStockHistoryModal?.(''),
     commitDailyFeed,
     selectWarnDays(days) {
       const { UI, Utils } = app;

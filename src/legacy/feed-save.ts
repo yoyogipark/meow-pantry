@@ -1,8 +1,7 @@
 // 保存一条记录：检查内容、找出要再确认的地方、扣库存和记开封。询问用户的部分在 feed-form.tsx。
 
 import type { FeedMode } from '../ui/feed/types';
-import { amountInUse, chosenFlavor, chosenItem, deduction, feedMode, otherProject, type FeedDraft } from './feed-draft';
-import { parsePortion } from './feed-portion';
+import { amountInUse, chosenFlavor, chosenItem, deduction, feedMode, otherProject, portionInUse, type FeedDraft } from './feed-draft';
 import type { FeedingChange, FeedingPlan, LegacyApp, LegacyItem, LegacyLog } from './globals';
 import { amountLog } from './feed-view';
 
@@ -175,7 +174,7 @@ export function addFeed(app: LegacyApp, draft: FeedDraft, feed: CheckedFeed): St
     item = chosenItem(app, draft);
     if (!item) return { problem: '库存批次已不存在，请重新选择' };
     if (item.flavors && !flavor) return { problem: '请选择实际喂食的口味' };
-    const portion = parsePortion(app, amount, item), { opening, sealedOnly } = deduction(app, draft);
+    const portion = portionInUse(app, draft, item, flavor), { opening, sealedOnly } = deduction(app, draft);
     if (!food && flavor && !portion.valid && !(draft.deduct && portion.finish)) return { problem: `请输入有效份量，例如「1${item.unit}」或「半${item.unit}」。` };
     const canOpen = opening.visible && !opening.problem, opens = canOpen && draft.open;
     if (draft.deduct) {

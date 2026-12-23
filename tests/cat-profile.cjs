@@ -280,13 +280,6 @@ const uiContext = openProfile({
     })[character]),
     getLocalTodayStr: () => uiToday,
     uiIcon: name => '<svg class="ui-icon"><use href="#ui-' + name + '"></use></svg>',
-    ...(() => {
-      const sandbox = {console};
-      sandbox.globalThis = sandbox;
-      vm.runInNewContext(fs.readFileSync('js/utils.js', 'utf8'), sandbox, {filename: 'js/utils.js'});
-      const {deleteRow, noteField, noteView} = sandbox.MeowPantry.Utils;
-      return {deleteRow, noteField, noteView};
-    })(),
     compressImageFile: (_file, callback) => callback({
       dataUrl: 'data:image/jpeg;base64,ZmFrZS1waG90bw=='
     })

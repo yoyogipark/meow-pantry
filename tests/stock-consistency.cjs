@@ -904,6 +904,49 @@ async function run() {
     ui.closeItemModal();
   }
 
+  // 没填保质期时，生产日期和到期日期可以都填
+  reset();
+  ui.openAddModal();
+  el('modalCatSelector').querySelector('[data-form-cat="supplies"]').click();
+  set('fieldProdDate', yesterday);
+  el('stockDateMode').querySelector('[data-stock-date="expiry"]').click();
+  set('fieldExpDate', '2028-01-01');
+  assert.deepEqual([el('fieldProdDate').value, el('fieldExpDate').value], [yesterday, '2028-01-01']);
+  assert.match(el('stockDerivedValue').textContent, new RegExp(yesterday));
+  set('fieldBrand', '测试牌');
+  set('fieldName', '湿巾');
+  set('fieldNetWeight', '80');
+  el('itemForm').requestSubmit();
+  assert.deepEqual([state.items[0].prodDate, state.items[0].expDate], [yesterday, '2028-01-01']);
+  // 推算出来的日期仍然跟着保质期走
+  ui.openAddModal();
+  el('modalCatSelector').querySelector('[data-form-cat="dry"]').click();
+  set('fieldProdDate', yesterday);
+  assert.ok(el('fieldExpDate').value);
+  el('fieldShelfValue').value = '';
+  el('fieldShelfValue').dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(el('fieldExpDate').value, '');
+  ui.closeItemModal();
+
+  // 按克喂完开着的半罐：85 克的一半是 42.5 克，页面写约 43g，填 43 就是喂完
+  const halfCan = make('half-can', 2, '罐', { unit_net_weight_g: 85, openDaysLimit: 3, isOpened: true, openedDate: today, openRemainFraction: 0.5 });
+  reset(halfCan);
+  state.logs = [];
+  ui.openFeedModal(halfCan.id, today);
+  el('feedAmountUnitSwitch').querySelector('[data-feed-unit="g"]').click();
+  assert.equal(el('feedAmountInput').value, '43');
+  assert.ok(el('feedAutoOpenBox').classList.contains('hidden-view'), '不提示再开一罐');
+  assert.match(el('feedSplitAutoInfo').textContent, /扣43g，余128g → 85g/);
+  el('feedForm').requestSubmit();
+  el('confirmOkBtn').click();
+  await settle();
+  if (!el('confirmModalBackdrop').classList.contains('hidden-view')) el('confirmOkBtn').click();
+  assert.equal(halfCan.quantity, 1);
+  assert.equal(halfCan.isOpened, false);
+  ui.openFeedModal(halfCan.id, today);
+  el('feedAmountUnitSwitch').querySelector('[data-feed-unit="can"]').click();
+  ui.closeFeedModal();
+
   // 湿粮用途开关：主食 | 零食
   reset();
   ui.openAddModal();
@@ -4896,8 +4939,6 @@ async function run() {
   const medicineBadge = w.MeowPantry.getPalatabilityBadgeInfo({ category: 'med', palatability: 'love' });
   assert.equal(medicineBadge.label, '顺利');
   assert.equal(medicineBadge.emoji, '😊');
-  assert.match(utils.formatPalatabilityBadge({ category: 'med' }, medicineBadge), /😊.*顺利/);
-  assert.doesNotMatch(utils.formatPalatabilityBadge({ category: 'med' }, medicineBadge), /😍|顺利无异常/);
   reset(careBatch);
   ui.openFeedModal(careBatch.id, today);
   assert.match(el('feedModalTitle').textContent, /记录用药/);
@@ -5975,8 +6016,11 @@ async function run() {
   assert.match(el('confirmMessage').textContent, /未设置开封保鲜期，不计算保鲜倒计时/);
   set('confirmOpenDateInput', yesterday);
   assert.match(el('confirmMessage').textContent, /未设置开封保鲜期，不计算保鲜倒计时/);
-  ui.syncOpenDatePicker(el('confirmOpenDateWrap'), { ...supplyNew, openDaysLimit: 8 });
+  const cleanerLimit = byId(supplyNew.id).openDaysLimit;
+  byId(supplyNew.id).openDaysLimit = 8;
+  set('confirmOpenDateInput', yesterday);
   assert.match(el('confirmMessage').textContent, /按这个日期计算保鲜倒计时/);
+  byId(supplyNew.id).openDaysLimit = cleanerLimit;
   set('confirmOpenDateInput', today);
   el('confirmOkBtn').click();
   cleanerCard = Array.from(el('pantryList').querySelectorAll('.supply-detail-card')).find(row => row.textContent.includes('洁耳液'));
@@ -6297,7 +6341,9 @@ async function run() {
   renderEveryTab();
   assert.doesNotMatch(el('pantryList').querySelector('.supply-detail-card').textContent, /历史可能不完整/);
   assert.doesNotMatch(el('categoryStatsGrid').querySelector('.forecast-tile--supplies').title, /历史可能不完整/);
-  ui.openStockHistoryModal(batchB.id);
+  ui.openStockHistoryModal('');
+  state.historyPage = 9999; // 说明在最后一页
+  ui.renderStockHistoryModal();
   assert.match(el('historyRetentionNotice').textContent, /不设条数上限/);
   ui.closeStockHistoryModal();
   domain.appendStockHistory({ action: 'adjust', itemId: 'other', category: 'dry' });
@@ -6320,12 +6366,14 @@ async function run() {
 
   renderEveryTab();
   assert.doesNotMatch(el('categoryStatsGrid').querySelector('.forecast-tile--supplies').title, /数据不足/);
-  ui.openStockHistoryModal(batchB.id);
+  ui.openStockHistoryModal('');
+  state.historyPage = 9999; // 说明在最后一页
+  ui.renderStockHistoryModal();
   assert.match(el('historyRetentionNotice').textContent, /不设条数上限/);
   state.historySearchQuery = '不存在的记录';
   ui.renderStockHistoryModal();
   assert.match(el('stockHistoryList').textContent, /暂无匹配/);
-  assert.match(el('historyRetentionNotice').textContent, /旧版本已裁剪的历史无法自动恢复/);
+  assert.ok(el('historyRetentionNotice').classList.contains('hidden-view'), '没有结果时不显示说明');
   ui.closeStockHistoryModal();
   console.log('Supply batch filters, operations, CSV and usage estimates pass');
 
@@ -7214,7 +7262,9 @@ async function run() {
   assert.equal(el('lightboxGallery').querySelectorAll('img').length, 6);
   assert.equal(el('lightboxGallery').querySelector('img').dataset.photoId, byId(galleryItem.id).photoIds[0]);
   assert.equal(el('lightboxDots').children.length, 6);
-  ui.syncLightboxPosition(3);
+  Object.defineProperty(el('lightboxGallery'), 'clientWidth', { configurable: true, value: 300 });
+  el('lightboxGallery').scrollLeft = 900;
+  el('lightboxGallery').dispatchEvent(new w.Event('scroll'));
   assert.equal(el('lightboxDots').children[3].getAttribute('aria-current'), 'true');
   assert.equal(el('lightboxPosition').textContent, '4 / 6');
   ui.closeLightbox();

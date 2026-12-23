@@ -113,6 +113,13 @@ const normalized = (app: LegacyApp, draft: FeedDraft, item: LegacyItem | undefin
 export const amountInUse = (app: LegacyApp, draft: FeedDraft, item: LegacyItem | undefined) =>
   draft.care ? { value: draft.amount.trim(), error: '' } : normalized(app, draft, item);
 
+/** 这次份量占一件的多少。克数和「还剩约 43g」写的一样，就算正好用完开着的这件（实际剩 42.5 克）。 */
+export function portionInUse(app: LegacyApp, draft: FeedDraft, item: LegacyItem, flavor: LegacyFlavor | undefined): Portion {
+  const { value } = amountInUse(app, draft, item), portion = parsePortion(app, value, item);
+  const left = Number((flavor ?? item).openRemainFraction) || 1;
+  return canUseGrams(app, draft, item) && value === Math.round(left * unitGrams(app, item)) + 'g' ? { ...portion, fraction: left } : portion;
+}
+
 function gramsOf(app: LegacyApp, draft: FeedDraft, text: string, item: LegacyItem): string {
   const { value } = normalizeAmount(app, text, item, defaultUnit(app, draft, item));
   const portion = value ? parsePortion(app, value, item) : null;
@@ -124,7 +131,9 @@ export function limitGrams(app: LegacyApp, draft: FeedDraft, item: LegacyItem): 
   draft.amount = draft.amount.replace(/\D/g, '');
   const stock = chosenFlavor(app, draft, item) ?? item, weight = unitGrams(app, item);
   if (!draft.amount || !(weight > 0) || !(Number(stock.quantity) >= 1)) return '';
-  const most = Math.floor((Number(stock.quantity) - 1 + (Number(stock.openRemainFraction) || 1)) * weight + 1e-9);
+  const total = (Number(stock.quantity) - 1 + (Number(stock.openRemainFraction) || 1)) * weight;
+  // 只剩一件时按四舍五入算，和「还剩约 43g」写的一致
+  const most = Number(stock.quantity) === 1 ? Math.round(total) : Math.floor(total + 1e-9);
   if (Number(draft.amount) <= most) return '';
   draft.amount = String(most);
   return `最多只能扣 ${most}g（当前总库存）`;
@@ -149,7 +158,7 @@ export function openingState(app: LegacyApp, draft: FeedDraft) {
   const eligible = Boolean(item && Number(item.openDaysLimit) > 0 && !(item.category === 'med' && item.unit === '支') && !draft.editId &&
     (!item.flavors || flavor) && Number(item.quantity) > 0 && Number(stock!.quantity) > 0);
   const opened = eligible && isOpened(app, item!, flavor);
-  const portion = eligible ? parsePortion(app, amountInUse(app, draft, item).value, item) : null;
+  const portion = eligible ? portionInUse(app, draft, item!, flavor) : null;
   const remaining = opened ? Number(stock!.openRemainFraction) : 0;
   const needsNext = remaining > 0 && Boolean(portion?.valid) && portion!.fraction! - remaining > 1e-12;
   const problem = needsNext ? app.Domain.planFeedingPortion(item!, flavor, portion!).error ?? '' : '';
@@ -173,7 +182,7 @@ function settleOpening(app: LegacyApp, draft: FeedDraft): void {
 export function deduction(app: LegacyApp, draft: FeedDraft) {
   const item = chosenItem(app, draft), flavor = item?.flavors ? chosenFlavor(app, draft, item) : undefined;
   const opening = openingState(app, draft), { value: dose, error } = amountInUse(app, draft, item);
-  const portion: Portion | null = item ? parsePortion(app, dose, item) : null;
+  const portion: Portion | null = item ? portionInUse(app, draft, item, flavor) : null;
   const convertible = Boolean(dose && portion && (portion.finish || (portion.valid && Number.isFinite(portion.fraction) && portion.fraction! > 0)));
   const sealedOnly = opening.visible && !draft.rollover && !draft.open;
   const plan = convertible ? app.Domain.planFeedingPortion(item!, flavor, portion!, { sealedOnly }) : null;

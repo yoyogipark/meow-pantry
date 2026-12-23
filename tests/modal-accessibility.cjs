@@ -8,19 +8,21 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const dom = new JSDOM(html, { url: 'https://test.example', runScripts: 'outside-only' });
 const { window } = dom;
 
-for (const file of ['covers.js', 'constants.js', 'utils.js', 'domain.js', 'stats.js', 'modal.js', 'ui.js']) {
+for (const file of ['covers.js', 'constants.js', 'utils.js', 'bundle.js', 'domain.js', 'stats.js', 'modal.js', 'ui.js']) {
   window.eval(fs.readFileSync(path.join(root, 'js', file), 'utf8'));
 }
 
 const { UI } = window.MeowPantry;
+window.MeowPantry.Storage = { canMutate: () => true };
+UI.mountConfirm();
 const trigger = window.document.getElementById('openAddModalBtn');
 const backdrop = window.document.getElementById('confirmModalBackdrop');
-const first = window.document.getElementById('confirmCancelBtn');
-const last = window.document.getElementById('confirmOkBtn');
+const cancelButton = () => window.document.getElementById('confirmCancelBtn');
 const settle = () => new Promise(resolve => window.setTimeout(resolve, 0));
 
 async function run() {
   UI.initModalAccessibility();
+  const first = cancelButton(), last = window.document.getElementById('confirmOkBtn');
   trigger.focus();
   UI.showModal('confirmModalBackdrop', 'confirmCancelBtn');
   await settle();
@@ -46,17 +48,18 @@ async function run() {
   await settle();
   assert.equal(window.document.getElementById('confirmTitle').textContent, '核销库存？');
   assert.equal(window.document.getElementById('confirmStockQuantity').options.length, 2);
-  window.document.getElementById('confirmStockQuantity').value = '3';
-  UI.syncRedemptionPortion();
+  const quantity = window.document.getElementById('confirmStockQuantity');
+  quantity.value = '3';
+  quantity.dispatchEvent(new window.Event('change', { bubbles: true }));
   window.document.getElementById('confirmMealQuantity').value = '2';
   UI.consumePendingConfirm();
-  assert.deepEqual(confirmation, [true, 3, 2], 'Confirmation should return the selected stock and meal quantities');
+  assert.deepEqual(confirmation.slice(0, 3), [true, 3, 2], 'Confirmation should return the selected stock and meal quantities');
   assert.ok(backdrop.classList.contains('hidden-view'));
 
   let restoreChoice = null;
   UI.openConfirm('恢复备份', '选择方式', '确认', choice => { restoreChoice = choice; }, { restoreMode: true });
   await settle();
-  assert.equal(window.document.activeElement, first);
+  assert.equal(window.document.activeElement, cancelButton());
   assert.ok(window.document.querySelector('[name="confirmRestoreMode"][value="merge"]').checked);
   window.document.querySelector('[name="confirmRestoreMode"][value="replace"]').checked = true;
   UI.consumePendingConfirm();

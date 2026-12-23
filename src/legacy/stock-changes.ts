@@ -68,7 +68,8 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
     const { shelf, shelfUnit } = draft, byExpiry = draft.dateMode === 'expiry';
     if (!byExpiry && draft.expiresTyped) return;
     const date = byExpiry ? Utils.calculateProductionDate(draft.expires, shelf, shelfUnit) : Utils.calculateExpiryDate(draft.produced, shelf, shelfUnit);
-    if (!date && editing) return; // 编辑旧商品时，算不出来就保留原日期
+    // 算不出来时只清掉以前推算的，用户填的、旧商品原有的都保留
+    if (!date && (editing || (byExpiry ? draft.produced !== draft.producedComputed : draft.expires !== draft.expiresComputed))) return;
     if (byExpiry) draft.produced = draft.producedComputed = date;
     else draft.expires = draft.expiresComputed = date;
     if (!editing) return;
