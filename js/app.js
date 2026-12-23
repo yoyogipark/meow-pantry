@@ -3728,6 +3728,8 @@
             }
             UI.renderAll();
             UI.switchTab('pantry');
+            // 已经写入，但有照片没存好
+            if (error) { UI.openConfirm('有照片没有存好', error, '知道了', function () {}, { confirmTone: 'accent' }); return; }
             UI.showToast(useSmartMerge || isLightweight ? '已智能合并备份数据' :
               ('已恢复 ' + Utils.formatQuantity(check.items.length, '条') + '记录（需要可点设置页撤回）'));
           }, confirmation);

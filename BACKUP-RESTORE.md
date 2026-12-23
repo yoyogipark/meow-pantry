@@ -63,6 +63,8 @@
 
 恢复时**不能把所选 ZIP 文件的切片（`File.slice()`）直接写入 IndexedDB**：iOS Safari 会存下整个 ZIP，照片全部损坏并进入只读。必须先为每个文件重建独立的内存 Blob（`readBackupZip`）。桌面 Chrome 不会复现。经过见 [调查记录](docs/backup-investigation-2026-12.md)。
 
+发布时也**不能把从 `restoreParts` 读出来的 Blob 直接写进 `photos` / `attachments`**：同一次事务里还要删除暂存，iOS WebKit 可能把刚写入的文件一起删掉（记录还在，读取时报 `NotFoundError`）。2026-12-23 在 iPhone 上丢过 2 张照片，模拟器里 6 次导入有 3 次丢失，最多一次 116 张。必须先用 `standaloneBlob` 复制到内存；提交后 `confirmImportedFiles` 逐个读回核对，读不出来的补写一次，仍不行就告诉用户。改这部分代码后，除了 `tests/restore-file-copies.cjs`，还要在 iPhone 或模拟器里实际导入验证，Chrome 测不出来。
+
 ## 页面数字与快照文案
 
 ### “照片约 20.0 MB”与“照片（精确）14.2 MB”

@@ -1193,6 +1193,29 @@
     return generation === startupReadGeneration && !photoReadOnly;
   }
 
+  function damageMessage(names) {
+    var shown = names.slice(0, 3).join('、') + (names.length > 3 ? '等 ' + names.length + ' 处' : '');
+    return '照片或就医附件已损坏，已暂停写入' + (shown ? '：' + shown : '') + '。请保留原数据。';
+  }
+
+  async function listDamagedFiles(items, records, checks) {
+    var names = new Set();
+    for (var item of items) {
+      for (var src of storedPhotoSources([item])) {
+        if (checks.photos.has(src)) continue;
+        try {
+          await decodePhotoBlob(await Storage.readPhoto(src.slice(MP.PHOTO_REF_PREFIX.length)));
+          checks.photos.add(src);
+        } catch (error) { names.add('「' + [item.brand, item.name].filter(Boolean).join(' ') + '」的照片'); }
+      }
+    }
+    for (var record of records || []) {
+      try { await verifyMedicalAttachments([record], checks.attachments); }
+      catch (error) { names.add('就医记录「' + [record.visitDate, record.title].filter(Boolean).join(' ') + '」的附件'); }
+    }
+    return Array.from(names);
+  }
+
   // Second half of the startup check: full decode and SHA-256, one file at a time so the page stays responsive.
   // Damage found here leads to the same read-only protection as damage found before the first render.
   async function verifyStartupContent(generation, snapshot) {
@@ -1225,8 +1248,11 @@
     if (mainIntact === null || !await startupCheckMayRun(generation)) return;
     if (!mainIntact) {
       MP.state.storageHealth.authorityReadStatus = 'integrity-error';
-      protectData('照片或就医附件已损坏，已暂停写入。请保留原数据。');
+      protectData(damageMessage([]));
       renderSaveProtection();
+      // Writing has stopped; now find every damaged file so the notice can say what to look at.
+      var damaged = await listDamagedFiles(MP.state.items, MP.state.medicalRecords, checks);
+      if (generation === startupReadGeneration && damaged.length) protectData(damageMessage(damaged));
       return;
     }
     if (!snapshot) return;
@@ -5856,10 +5882,11 @@
       done(false, error.message);
       return;
     }
-    function finish(ok) {
+    // A successful restore can still carry a warning about files the browser did not keep.
+    function finish(ok, warning) {
       pendingRestore = false;
       flushExternalCheck();
-      done(ok, ok ? '' : '无法完整保存恢复结果，本地数据未更改。');
+      done(ok, ok ? warning || '' : '无法完整保存恢复结果，本地数据未更改。');
     }
     if (plan.validateExistingPhotos) {
       var importedPhotoIds = new Set(plan.importedPhotos instanceof Map ? plan.importedPhotos.keys() : []);
@@ -5909,6 +5936,10 @@
         var nextFingerprint = sourceFingerprint(nextSource);
         var committedMarker;
         if (protocol2Writable) {
+          var usedAttachments = plan.restoreJobId ? collectAttachmentIds(nextSource) : new Set();
+          var importedAttachments = Array.from(stagedAttachmentRecords.values()).filter(function (row) {
+            return row.createdByJobId === plan.restoreJobId && usedAttachments.has(row.id);
+          });
           writeProtocol2Source(nextSource, blobs, protocol2Data && protocol2Data.items, {
             snapshot: plan.snapshot && plan.snapshot.value,
             snapshotBlobs: plan.snapshot && plan.snapshot.blobs,
@@ -5938,7 +5969,9 @@
             showStorageWriteWarning(outcome === 'idb-full'
               ? '已完整保存至 IndexedDB，本地精简备用副本更新失败。' : '');
             if (plan.snapshot) rememberSnapshot(plan.snapshot.value);
-            finish(true);
+            confirmImportedFiles(plan.importedPhotos || [], importedAttachments).then(function (lost) {
+              finish(true, lost ? '数据已导入，但有 ' + lost + ' 个照片或附件没有存好。请保留备份文件，重新导入一次。' : '');
+            });
           });
           return;
         }
@@ -6026,10 +6059,53 @@
     });
   }
 
-  // Archive blobs are already standalone copies with the declared type (backup-archive.mjs); store them as-is.
-  // Only re-type when needed: iOS Safari IndexedDB can persist a slice as its whole backing blob.
-  function archiveBlob(file) {
-    return file.blob.type === file.mimeType ? file.blob : new global.Blob([file.blob], { type: file.mimeType });
+  // A staged blob is backed by its restoreParts record. Publishing deletes that record in the same transaction, and
+  // iOS WebKit can then delete the file behind the photo or attachment just written from it (the record stays, its
+  // content is gone). So everything taken out of staging is copied into memory and stored from that copy.
+  async function standaloneBlob(file) {
+    return new global.Blob([await file.blob.arrayBuffer()], { type: file.mimeType });
+  }
+
+  // A committed write is not proof on iOS: read every imported photo and attachment back. Unreadable ones are written
+  // once more from the copy still in memory. Resolves to the number that still cannot be read.
+  async function confirmImportedFiles(photos, attachments) {
+    async function samePhoto(id, blob) {
+      try {
+        var stored = new Uint8Array(await (await Storage.readPhoto(id)).arrayBuffer());
+        var expected = new Uint8Array(await blob.arrayBuffer());
+        return stored.length === expected.length && stored.every(function (byte, index) { return byte === expected[index]; });
+      } catch (error) { return false; }
+    }
+    async function sameAttachment(row) {
+      try { return (await Storage.attachments.read(row.id)).sha256 === row.sha256; }
+      catch (error) { return false; }
+    }
+    function rewrite(storeName, put) {
+      return new Promise(function (resolve) {
+        Storage.openIDB(function (db) {
+          try {
+            var tx = db.transaction(storeName, 'readwrite');
+            tx.oncomplete = resolve;
+            tx.onabort = resolve;
+            put(tx.objectStore(storeName));
+          } catch (error) { resolve(); }
+        });
+      });
+    }
+    var lost = 0;
+    for (var entry of photos) {
+      var id = entry[0];
+      var blob = entry[1];
+      if (await samePhoto(id, blob)) continue;
+      await rewrite(MP.IDB_CONFIG.PHOTOS, function (store) { store.put(blob, id); });
+      if (!await samePhoto(id, blob)) lost++;
+    }
+    for (var row of attachments) {
+      if (await sameAttachment(row)) continue;
+      await rewrite(MP.IDB_CONFIG.ATTACHMENTS, function (store) { store.put(row); });
+      if (!await sameAttachment(row)) lost++;
+    }
+    return lost;
   }
 
   async function prepareArchiveImport(validated, receipt) {
@@ -6071,7 +6147,7 @@
       if (!avatarFile || avatarFile.mimeType !== 'image/jpeg' || avatarFile.size > 5 * 1024 * 1024) {
         throw new Error('头像文件缺失或超出大小限制。');
       }
-      var avatarBlob = archiveBlob(avatarFile);
+      var avatarBlob = await standaloneBlob(avatarFile);
       settings.profileAvatar = await photoDataUrl(avatarBlob);
       await decodePhoto(settings.profileAvatar);
     }
@@ -6089,10 +6165,8 @@
       var digestKey = file.mimeType + ':' + file.sha256;
       var photoId = photoIdsByDigest.get(digestKey);
       if (!photoId) {
-        var photo = archiveBlob(file);
-        photoId = newCommitId() + ':' + photo.size;
+        photoId = newCommitId() + ':' + file.size;
         photoIdsByDigest.set(digestKey, photoId);
-        photoBlobs.set(photoId, photo);
         photoPaths.set(photoId, reference.path);
       }
       list[reference.index] = photoId;
@@ -6108,7 +6182,7 @@
     async function decodeWorker() {
       while (pendingPhotos.length) {
         var next = pendingPhotos.shift();
-        await verifiedStagedFile(next[1]);
+        photoBlobs.set(next[0], await standaloneBlob(await verifiedStagedFile(next[1])));
         await decodePhotoBlob(photoBlobs.get(next[0]));
         checked();
       }
@@ -6134,7 +6208,7 @@
       checked();
       var metadata = file.metadata;
       var originalId = metadata.id;
-      var blob = archiveBlob(file);
+      var blob = await standaloneBlob(file);
       if (!validAttachmentId(originalId) || !file.fileName && !metadata.fileName ||
           file.size <= 0 || blob.size !== file.size || blob.type !== file.mimeType ||
           !validAttachmentDigest(file.sha256)) {
