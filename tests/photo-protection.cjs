@@ -183,7 +183,7 @@ async function boot(env, available, observeSaves = false, beforeLoad) {
   });
   window.loadSha256Module = () => import('../js/sha256.mjs');
   window.scrollTo = () => {};
-  let ready;
+  let ready, booted = false, startupSaves = new Set();
   const loaded = new Promise(resolve => { ready = resolve; });
   const storageSource = fs.readFileSync('js/storage.js', 'utf8')
     .replace("import('./protocol2-authority.mjs')", 'global.loadAuthorityModule()')
@@ -207,6 +207,17 @@ async function boot(env, available, observeSaves = false, beforeLoad) {
         if (beforeLoad) beforeLoad(window);
         load(() => { if (typeof done === 'function') done(); ready(); }, options);
       };
+      // 启动时应用自己也会保存（例如记下「已经看过提示」），boot 要等它写完
+      {
+        const storage = window.MeowPantry.Storage, save = storage.saveToStorage;
+        startupSaves = new Set();
+        storage.saveToStorage = (silent, done, ...rest) => {
+          if (booted) return save(silent, done, ...rest);
+          const token = {};
+          startupSaves.add(token);
+          return save(silent, (...result) => { startupSaves.delete(token); if (typeof done === 'function') done(...result); }, ...rest);
+        };
+      }
       if (observeSaves) {
         const save = window.MeowPantry.Storage.saveToStorage;
         env.saves = [];
@@ -226,9 +237,10 @@ async function boot(env, available, observeSaves = false, beforeLoad) {
   // intentionally boot into a protected/read-only state are not delayed.
   // 首次初始化后协议 2 迁移在后台跑（setTimeout），迁移挂起期间写入会被拦下；同样有上限地等它结束。
   const storage = window.MeowPantry.Storage;
-  for (let i = 0; i < 400 && (storage.isLoading() || storage.isMigrationPending?.()); i++) {
+  for (let i = 0; i < 400 && (storage.isLoading() || storage.isMigrationPending?.() || startupSaves.size); i++) {
     await new Promise(resolve => setTimeout(resolve, 10));
   }
+  booted = true;
   return window;
 }
 
