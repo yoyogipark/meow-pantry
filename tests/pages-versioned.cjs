@@ -93,9 +93,9 @@ try {
   const baseline = bytes(original);
   assert.deepEqual(bytes(readRelease(second, a)), baseline);
   const identity = verifyManifest(original, a, { kind: 'workspace', baseCommit: head });
-  assert.equal(identity.files.length, 35);
-  assert.equal(identity.precache.length, 36);
-  assert.equal(identity.roles.classicScripts.length, 15);
+  assert.equal(identity.files.length, 34);
+  assert.equal(identity.precache.length, 35);
+  assert.equal(identity.roles.classicScripts.length, 14);
   assert.ok(identity.dependencies.some(edge => edge.from === 'js/storage.js' && edge.to === 'js/protocol2-authority.mjs'));
   assert.ok(identity.dependencies.some(edge => edge.from === 'js/storage.js' && edge.to === 'js/protocol2-writer.mjs'));
   assert.ok(identity.dependencies.some(edge => edge.from === 'js/storage.js' && edge.to === 'js/sha256.mjs'));

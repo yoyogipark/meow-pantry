@@ -509,7 +509,6 @@
     st.brandFilter = 'all';
     st.searchQuery = '';
     st.pantryPage = 1;
-    document.getElementById('searchInput').value = '';
   }
 
   App.deleteFeedingLog = handleDeleteFeedingLog;
@@ -784,8 +783,6 @@
     });
 
     // 2. Stock entry
-    document.getElementById('openAddModalBtn').addEventListener('click', UI.openAddModal);
-    document.getElementById('emptyAddBtn').addEventListener('click', UI.openAddModal);
     document.getElementById('closeItemModalBtn').addEventListener('click', UI.requestCloseItemModal);
     ['input', 'change'].forEach(function (type) {
       document.getElementById('itemForm').addEventListener(type, function () { UI.markItemFormDirty(); UI.syncMoreSummary(); });
@@ -805,56 +802,7 @@
       UI.renderAll();
     });
 
-    // 3. Pantry status cards, category pills, search and sort
-    var statusCards = document.querySelectorAll('[data-status-filter]');
-    for (var i = 0; i < statusCards.length; i++) {
-      statusCards[i].addEventListener('click', function () {
-        var status = this.dataset.statusFilter;
-        st.statusFilter = st.statusFilter === status ? 'all' : status;
-        if (st.statusFilter === 'empty') st.archiveSortBy = 'finished_desc';
-        st.pantryHealthFilter = '';
-        st.pantryPage = 1;
-        if (Storage.canMutate() && !st.settings.pantryStatusHintSeen) {
-          st.settings.pantryStatusHintSeen = true;
-          Storage.saveToStorage(true);
-        }
-        UI.renderAll({ resetMissingCategory: true });
-      });
-    }
-
-    function resetPantryFilters() {
-      clearPantryFilters();
-      UI.renderAll();
-    }
-    document.getElementById('clearPantryFiltersBtn').addEventListener('click', resetPantryFilters);
-
-    document.getElementById('categoryBar').addEventListener('click', function (ev) {
-      var btn = ev.target.closest('[data-cat]');
-      if (!btn) return;
-      st.catFilter = btn.getAttribute('data-cat');
-      st.pantryPage = 1;
-      UI.renderAll();
-    });
-
-    document.getElementById('searchInput').addEventListener('input', function () {
-      st.searchQuery = this.value || '';
-      st.pantryPage = 1;
-      UI.renderPantryList();
-    });
-    document.getElementById('brandFilterSelect').addEventListener('change', function () {
-      st.brandFilter = this.value;
-      st.pantryPage = 1;
-      UI.renderPantryList();
-    });
-    document.getElementById('sortSelect').addEventListener('change', function () {
-      if (st.statusFilter === 'empty') st.archiveSortBy = this.value;
-      else if (st.catFilter === 'supplies') st.supplySortBy = this.value;
-      else st.sortBy = this.value;
-      st.pantryPage = 1;
-      UI.renderPantryList();
-    });
-    document.getElementById('resetFiltersBtn').addEventListener('click', resetPantryFilters);
-
+    // 3. 库存页的显示偏好（筛选、排序和卡片在 src/legacy/pantry.tsx）
     // 视图和每页数量只是显示偏好，但保存要重写全部记录并占住照片仓库：等画面更新完再存，连续切换只存一次。
     // 等待期间不动 st.settings，否则别的页面这时保存会被误判成本页有未保存的修改。
     var pendingViewPrefs = null;
@@ -883,17 +831,15 @@
     document.addEventListener('visibilitychange', function () { if (document.hidden) flushViewPrefs(); });
     window.addEventListener('pagehide', flushViewPrefs);
 
-    document.getElementById('pantryDisplayToggle').addEventListener('click', function (ev) {
-      var btn = ev.target.closest('[data-display-mode]');
-      if (!btn) return;
-      st.pantryDisplayMode = btn.getAttribute('data-display-mode');
+    App.selectPantryDisplay = function (display) {
+      st.pantryDisplayMode = display;
       st.pantryPageSize = viewPref(st.pantryDisplayMode === 'compact' ? 'compactPantryPageSize' : 'pantryPageSize');
       st.pantryPage = 1;
       if (Storage.canMutate()) saveViewPref('pantryDisplayMode', st.pantryDisplayMode);
-      UI.renderPantryList();
+      UI.renderPantry();
       UI.showToast((st.pantryDisplayMode === 'compact' ? '已切换为「极简清单」视图' : '已切换为「详细卡片」视图') +
         (!Storage.canMutate() ? '（仅本次）' : ''), '', 'bottom');
-    });
+    };
 
     function bindListPageButtons(pagerId, listId, pageKey, render) {
       var pager = document.getElementById(pagerId);
@@ -975,184 +921,15 @@
       closePagePopover();
       trigger.focus({ preventScroll: true });
     }, true);
-    bindListPageButtons('pantryPaginationBar', 'pantryList', 'pantryPage', UI.renderPantryList);
+    bindListPageButtons('pantryPaginationBar', 'pantryList', 'pantryPage', function () { UI.renderPantry(); });
     document.getElementById('pageSizeSelect').addEventListener('change', function () {
       st.pantryPageSize = Number(this.value) || 5;
       saveViewPref(st.pantryDisplayMode === 'compact' ? 'compactPantryPageSize' : 'pantryPageSize', st.pantryPageSize);
       st.pantryPage = 1;
-      UI.renderPantryList();
+      UI.renderPantry();
     });
 
-    // 4. Pantry Card Delegated Actions (Preview, History, Feed & Restock allowed in Read-Only; Destructive edits require Edit Mode)
-    var shelfTipTimer;
-    var currentShelfTip;
-    var shelfPressTimer;
-    var compactTipTimer;
-    var currentCompactButton;
-    var pantryList = document.getElementById('pantryList');
-    var pantryDetailBody = document.getElementById('pantryDetailBody');
-    var pantryDetailBackdrop = document.getElementById('pantryDetailBackdrop');
-    var pantryDetailSheet = pantryDetailBackdrop.querySelector('.pantry-detail-sheet');
-    var pantryDetailScroll = 0;
-    var detailDrag = null;
-    var openCompactRow = null;
-    var compactGesture = null;
-    var suppressCompactClick = false;
-    var compactHintChecked = false;
-    function setCompactRowOpen(row, open) {
-      if (openCompactRow && openCompactRow !== row) setCompactRowOpen(openCompactRow, false);
-      if (!row) return;
-      row.classList.toggle('is-open', open);
-      row.querySelector('.compact-row-main').style.transform = '';
-      var action = row.querySelector('.compact-swipe-action');
-      if (action) {
-        if (!open && document.activeElement === action) row.querySelector('.compact-row-main').focus();
-        action.tabIndex = open ? 0 : -1;
-        action.setAttribute('aria-hidden', String(!open));
-        action.toggleAttribute('inert', !open);
-      }
-      openCompactRow = open ? row : null;
-    }
-    UI.maybeShowCompactSwipeHint = function () {
-      if (Storage.isPhotoReadOnly()) return;
-      if (compactHintChecked) return;
-      var row = pantryList.querySelector('.compact-stock-card:has(.compact-swipe-action)');
-      if (!row) return;
-      compactHintChecked = true;
-      Storage.recordCompactSwipeHint(function (recorded) {
-        if (!recorded || !row.isConnected) return;
-        if (global.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-        row.classList.add('compact-swipe-hint');
-        row.addEventListener('animationend', function () { row.classList.remove('compact-swipe-hint'); }, { once: true });
-      });
-    };
-    UI.closePantryDetail = function () {
-      if (pantryDetailBackdrop.classList.contains('hidden-view')) return;
-      UI.hideModal('pantryDetailBackdrop');
-      pantryDetailBody.innerHTML = '';
-      document.body.classList.remove('pantry-detail-open');
-      document.body.style.removeProperty('--pantry-detail-scroll');
-      global.scrollTo(0, pantryDetailScroll);
-    };
-    document.getElementById('closePantryDetailBtn').addEventListener('click', UI.closePantryDetail);
-    document.getElementById('pantryDetailBackdrop').addEventListener('click', function (ev) {
-      if (ev.target === this) UI.closePantryDetail();
-    });
-    [pantryDetailSheet.querySelector('.pantry-detail-grip-area'), pantryDetailSheet.querySelector('.pantry-detail-header')].forEach(function (handle) {
-      handle.addEventListener('pointerdown', function (ev) {
-        if (!ev.isPrimary || ev.button !== 0 || ev.target.closest('button')) return;
-        detailDrag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, active: false };
-      });
-      handle.addEventListener('pointermove', function (ev) {
-        if (!detailDrag || ev.pointerId !== detailDrag.id) return;
-        var dx = ev.clientX - detailDrag.x;
-        var dy = ev.clientY - detailDrag.y;
-        if (!detailDrag.active) {
-          if (dy <= 8 || dy <= Math.abs(dx)) return;
-          detailDrag.active = true;
-          handle.setPointerCapture?.(ev.pointerId);
-        }
-        ev.preventDefault();
-        pantryDetailSheet.style.transform = 'translateY(' + Math.max(0, dy) + 'px)';
-      });
-      function finishDetailDrag(ev) {
-        if (!detailDrag || ev.pointerId !== detailDrag.id) return;
-        var shouldClose = ev.type !== 'pointercancel' && detailDrag.active && ev.clientY - detailDrag.y > 80;
-        detailDrag = null;
-        pantryDetailSheet.style.transform = '';
-        if (shouldClose) UI.closePantryDetail();
-      }
-      handle.addEventListener('pointerup', finishDetailDrag);
-      handle.addEventListener('pointercancel', finishDetailDrag);
-    });
-    pantryList.addEventListener('pointerdown', function (ev) {
-      var row = ev.target.closest('.compact-stock-card');
-      if (!row || !row.querySelector('.compact-swipe-action') || !ev.isPrimary || ev.button !== 0 ||
-          !ev.target.closest('.compact-row-main')) return;
-      compactGesture = { row: row, id: ev.pointerId, x: ev.clientX, y: ev.clientY, wasOpen: row.classList.contains('is-open'), horizontal: false };
-    });
-    pantryList.addEventListener('pointermove', function (ev) {
-      var gesture = compactGesture;
-      if (!gesture || gesture.id !== ev.pointerId) return;
-      var dx = ev.clientX - gesture.x;
-      var dy = ev.clientY - gesture.y;
-      if (!gesture.horizontal) {
-        if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) { compactGesture = null; return; }
-        if (Math.abs(dx) <= 8 || Math.abs(dx) <= Math.abs(dy) * 1.25) return;
-        gesture.horizontal = true;
-        if (openCompactRow && openCompactRow !== gesture.row) setCompactRowOpen(openCompactRow, false);
-        gesture.row.classList.remove('compact-swipe-hint');
-        gesture.row.classList.add('is-dragging');
-        gesture.row.setPointerCapture?.(ev.pointerId);
-      }
-      ev.preventDefault();
-      var offset = Math.max(-88, Math.min(0, (gesture.wasOpen ? -88 : 0) + dx));
-      gesture.row.querySelector('.compact-row-main').style.transform = 'translateX(' + offset + 'px)';
-    });
-    function finishCompactGesture(ev) {
-      var gesture = compactGesture;
-      if (!gesture || gesture.id !== ev.pointerId) return;
-      compactGesture = null;
-      if (!gesture.horizontal) return;
-      var dx = ev.clientX - gesture.x;
-      gesture.row.classList.remove('is-dragging');
-      var open = ev.type === 'pointercancel' ? gesture.wasOpen
-        : gesture.wasOpen ? dx <= 88 / 3 : dx < -88 / 3;
-      setCompactRowOpen(gesture.row, open);
-      suppressCompactClick = true;
-      global.setTimeout(function () { suppressCompactClick = false; }, 350);
-    }
-    pantryList.addEventListener('pointerup', finishCompactGesture);
-    pantryList.addEventListener('pointercancel', finishCompactGesture);
-    pantryList.addEventListener('keydown', function (ev) {
-      var row = ev.target.closest('.compact-stock-card');
-      if (!row || !row.querySelector('.compact-swipe-action')) return;
-      if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight' || ev.key === 'Escape') {
-        ev.preventDefault();
-        setCompactRowOpen(row, ev.key === 'ArrowLeft');
-      }
-    });
-    function closeCompactTip() {
-      clearTimeout(compactTipTimer);
-      if (!currentCompactButton) return;
-      currentCompactButton.setAttribute('aria-expanded', 'false');
-      currentCompactButton.nextElementSibling.hidden = true;
-      currentCompactButton = null;
-    }
-    function showShelfTip(progress) {
-      if (currentShelfTip) currentShelfTip.classList.add('hidden-view');
-      var tip = progress.closest('.detail-card-shelf, .detail-card-open-progress').querySelector('.detail-card-shelf-tip');
-      tip.textContent = progress.getAttribute('aria-label');
-      tip.classList.remove('hidden-view');
-      currentShelfTip = tip;
-      clearTimeout(shelfTipTimer);
-      shelfTipTimer = setTimeout(function () { tip.classList.add('hidden-view'); }, 2000);
-    }
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (event) {
-      pantryList.addEventListener(event, function () { clearTimeout(shelfPressTimer); });
-    });
-    pantryList.addEventListener('pointerdown', function (ev) {
-      var progress = ev.target.closest('[data-shelf-progress], [data-open-progress]');
-      if (progress && ev.isPrimary && ev.button === 0) {
-        clearTimeout(shelfPressTimer);
-        shelfPressTimer = setTimeout(function () { if (progress.isConnected) showShelfTip(progress); }, 450);
-      }
-    });
-    function handleShelfTip(ev) {
-      var progress = ev.target.closest('[data-shelf-progress], [data-open-progress]');
-      if (!progress) return false;
-      ev.preventDefault();
-      showShelfTip(progress);
-      return true;
-    }
-    pantryList.addEventListener('contextmenu', handleShelfTip);
-    function closeCardMenus(except) {
-      document.querySelectorAll('#pantryList .card-overflow-menu:not(.hidden-view), #pantryDetailBody .card-overflow-menu:not(.hidden-view)').forEach(function (menu) {
-        if (menu === except) return;
-        menu.classList.add('hidden-view');
-        menu.previousElementSibling?.setAttribute('aria-expanded', 'false');
-      });
-    }
+    // 4. 商品上的操作
     function recordItemOpened(target, date) {
       if (!Storage.canMutate()) return false;
       if (!target || target.isOpened || target.flavors) return false;
@@ -1189,90 +966,8 @@
       UI.showToast(date === Utils.getTodayStr() ? '已记录今天开封' :
         '已记录开封日期：' + Utils.formatCnDateText(date), '', placement);
     }
-    function setPantryDetailMode(redeemed) {
-      document.getElementById('pantryDetailTitle').textContent = redeemed ? '核销记录' : '批次详情';
-      document.getElementById('pantryDetailTag').classList.toggle('hidden-view', !redeemed);
-      document.getElementById('closePantryDetailBtn').setAttribute('aria-label', redeemed ? '关闭核销记录' : '关闭批次详情');
-      pantryDetailSheet.classList.toggle('is-redeemed', redeemed);
-    }
-    function openRedeemedDetail(key) {
-      var detail = typeof UI.renderRedeemedDetail === 'function' ? UI.renderRedeemedDetail(key) : '';
-      if (!detail) { UI.showToast('该核销记录已不存在，请刷新列表'); return; }
-      showPantryDetail(detail, true);
-    }
-    function showPantryDetail(detail, redeemed) {
-      setPantryDetailMode(redeemed);
-      pantryDetailBody.innerHTML = detail;
-      // 弹窗已经打开（核销记录 → 同款在库）：只换内容，保留原来的列表滚动位置和焦点返回处
-      if (!pantryDetailBackdrop.classList.contains('hidden-view')) {
-        pantryDetailSheet.scrollTop = 0;
-        document.getElementById('closePantryDetailBtn').focus({ preventScroll: true });
-        return;
-      }
-      pantryDetailScroll = global.scrollY || 0;
-      document.body.style.setProperty('--pantry-detail-scroll', -pantryDetailScroll + 'px');
-      document.body.classList.add('pantry-detail-open');
-      UI.showModal('pantryDetailBackdrop', 'closePantryDetailBtn');
-    }
-    App.openPantryDetail = openPantryDetail;
-    function openPantryDetail(id) {
-      var detail = UI.renderPantryDetail(id);
-      if (!detail) { UI.showToast('该批次已不存在，请刷新列表'); return; }
-      showPantryDetail(detail, false);
-    }
-
-    function handlePantryAction(ev) {
-      var stockLink = ev.target.closest('[data-stock-detail]');
-      if (stockLink) { openPantryDetail(stockLink.dataset.stockDetail); return; }
-      var redeemedRow = ev.target.closest('[data-redeemed-detail]');
-      if (redeemedRow) {
-        if (suppressCompactClick) { suppressCompactClick = false; return; }
-        var tappedOpenRow = openCompactRow && openCompactRow.contains(redeemedRow);
-        if (openCompactRow) setCompactRowOpen(openCompactRow, false);
-        if (tappedOpenRow) return;
-        openRedeemedDetail(redeemedRow.dataset.redeemedDetail);
-        return;
-      }
-      var compactDetail = ev.target.closest('[data-compact-detail]');
-      if (compactDetail) {
-        if (suppressCompactClick) { suppressCompactClick = false; return; }
-        var row = compactDetail.closest('.compact-stock-card');
-        if (row.classList.contains('is-open')) { setCompactRowOpen(row, false); return; }
-        if (openCompactRow) setCompactRowOpen(openCompactRow, false);
-        openPantryDetail(compactDetail.dataset.compactDetail);
-        return;
-      }
-      if (handleShelfTip(ev)) return;
-      var compactButton = ev.target.closest('[data-compact-tip]');
-      if (compactButton) {
-        var openingTip = compactButton.getAttribute('aria-expanded') !== 'true';
-        closeCompactTip();
-        closeCardMenus();
-        if (openingTip) {
-          compactButton.setAttribute('aria-expanded', 'true');
-          compactButton.nextElementSibling.hidden = false;
-          currentCompactButton = compactButton;
-          if (compactButton.dataset.compactTip === 'palatability') {
-            compactTipTimer = setTimeout(closeCompactTip, 2000);
-          }
-        }
-        return;
-      }
-      var btn = ev.target.closest('[data-action]');
-      if (!btn) return;
-      var action = btn.getAttribute('data-action');
-      if (action === 'card-menu') {
-        var menu = btn.nextElementSibling;
-        var opening = menu.classList.contains('hidden-view');
-        closeCardMenus(opening ? menu : null);
-        menu.classList.toggle('hidden-view', !opening);
-        btn.setAttribute('aria-expanded', String(opening));
-        return;
-      }
-      closeCardMenus();
-      if (btn.closest('#pantryDetailBody') && action !== 'log-feed') UI.closePantryDetail();
-      if (btn.closest('.compact-swipe-action') && openCompactRow) setCompactRowOpen(openCompactRow, false);
-      var id = btn.getAttribute('data-id');
+    /** 卡片、菜单、左滑按钮和编辑页共用；先收起菜单、关掉弹窗由库存页自己处理。 */
+    App.itemAction = function (action, id) {
       if (action === 'item-history' || action === 'archive-history') {
         UI.openStockHistoryModal(id, action === 'archive-history');
         return;
@@ -1398,25 +1093,8 @@
           UI.renderAll();
         });
       }
-    }
-    pantryList.addEventListener('click', handlePantryAction);
-    pantryDetailBody.addEventListener('click', handlePantryAction);
-    document.getElementById('deleteItemFromEditBtn')?.addEventListener('click', handlePantryAction);
-    document.addEventListener('click', function (ev) {
-      if (!ev.target.closest('.card-overflow')) closeCardMenus();
-      if (!ev.target.closest('.compact-tip-wrap')) closeCompactTip();
-    });
-    document.addEventListener('keydown', function (ev) {
-      if (ev.key !== 'Escape') return;
-      var menuTrigger = pantryList.querySelector('[data-action="card-menu"][aria-expanded="true"]');
-      if (menuTrigger) {
-        ev.preventDefault();
-        closeCardMenus();
-        menuTrigger.focus();
-      }
-      closeCompactTip();
-    });
-
+    };
+    document.getElementById('deleteItemFromEditBtn').addEventListener('click', function () { App.itemAction('delete', this.dataset.id); });
     // 5. Daily Feeding Log Controls & Quick Feed
     document.getElementById('closeFeedModalBtn').addEventListener('click', UI.requestCloseFeedModal);
     document.getElementById('feedModalBackdrop').addEventListener('click', function (ev) {
@@ -2229,7 +1907,7 @@
           });
           if (targetButton || document.getElementById('nextPageBtn').disabled) break;
           st.pantryPage += 1;
-          UI.renderPantryList();
+          UI.renderPantry();
         }
         if (targetButton) targetButton.closest('article, .compact-stock-card')?.scrollIntoView?.({ block: 'center' });
         else UI.showToast('未找到对应的库存批次');
@@ -2239,12 +1917,6 @@
         UI.switchTab('pantry');
         UI.renderAll();
       }
-    });
-
-    document.getElementById('snackCanFilterBtn').addEventListener('click', function () {
-      st.snackCanFilter = !st.snackCanFilter;
-      st.pantryPage = 1;
-      UI.renderAll();
     });
 
     App.discardExpired = function (id, flavorId, opened) {
@@ -3550,6 +3222,7 @@
       node.setAttribute('href', '#ui-' + MP.ICON_OPEN);
     });
     UI.initModalAccessibility();
+    UI.mountPantryView();
     UI.mountDailyView();
     UI.mountStatsView();
     UI.mountSettingsView();

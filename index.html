@@ -7,10 +7,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="喵喵粮仓">
   <meta name="color-scheme" content="light dark">
-  <meta name="application-version" content="801">
+  <meta name="application-version" content="802">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EE">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1E1B18">
-  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v801</title>
+  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v802</title>
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
@@ -21,13 +21,13 @@
   <link rel="modulepreload" href="./js/business-root.mjs">
   <link rel="modulepreload" href="./js/sha256.mjs">
   <link rel="modulepreload" href="./js/sha256-vendor.mjs">
-  <link rel="stylesheet" href="./css/tokens.css?v=801">
-  <link rel="stylesheet" href="./css/styles.css?v=801">
-  <link rel="stylesheet" href="./css/profile.css?v=801">
-  <link rel="stylesheet" href="./css/controls.css?v=801">
-  <link rel="stylesheet" href="./css/pantry.css?v=801">
-  <link rel="stylesheet" href="./css/stock-form.css?v=801">
-  <link rel="stylesheet" href="./css/daily.css?v=801">
+  <link rel="stylesheet" href="./css/tokens.css?v=802">
+  <link rel="stylesheet" href="./css/styles.css?v=802">
+  <link rel="stylesheet" href="./css/profile.css?v=802">
+  <link rel="stylesheet" href="./css/controls.css?v=802">
+  <link rel="stylesheet" href="./css/pantry.css?v=802">
+  <link rel="stylesheet" href="./css/stock-form.css?v=802">
+  <link rel="stylesheet" href="./css/daily.css?v=802">
 </head>
 <body>
   <section id="releaseStartupPanel" class="ios-card release-panel release-panel--lg" hidden role="status" aria-live="polite"
@@ -207,6 +207,14 @@
     </div>
 
     <!-- ==================== TAB 1: 粮仓库存 (PANTRY LIST) ==================== -->
+    <!-- 切换页面时由 js/ui.js 移到当前页的标题下面 -->
+    <div id="unbackedBanner" class="ios-card hidden-view">
+      <svg class="unbacked-banner-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6z"/><path d="M12 8v4M12 15.5v.5"/></svg>
+      <span id="unbackedBannerText"></span>
+      <button id="dismissBackupBannerBtn" type="button" class="ios-btn-text" aria-label="稍后提醒，3 天内不再显示">稍后</button>
+      <button id="quickBackupNowBtn" type="button" class="ios-btn ios-btn-primary ios-btn-s">去备份</button>
+    </div>
+    <!-- 内容由 src/ui/pantry/PantryPage.tsx 生成。这里只是脚本载入前的占位，要和它一致（tests/pantry-placeholder.cjs 会检查） -->
     <main id="viewPantry">
       <header class="page-header page-hero-card page-hero-header page-hero-header--action hang-tag">
         <div class="page-header__copy page-hero-copy">
@@ -229,13 +237,6 @@
           </button>
         </div>
       </header>
-      <div id="unbackedBanner" class="ios-card hidden-view">
-        <svg class="unbacked-banner-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6z"/><path d="M12 8v4M12 15.5v.5"/></svg>
-        <span id="unbackedBannerText"></span>
-        <button id="dismissBackupBannerBtn" type="button" class="ios-btn-text" aria-label="稍后提醒，3 天内不再显示">稍后</button>
-        <button id="quickBackupNowBtn" type="button" class="ios-btn ios-btn-primary ios-btn-s">去备份</button>
-      </div>
-      <!-- 4 Primary Status Filter Cards -->
       <section class="status-card-grid">
         <button type="button" data-status-filter="in_stock" class="metric-card status-card selected" id="statCardStock">
           <span class="status-card-label"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18v12H3zM3 8l3-4h12l3 4M12 4v8"/></svg><span>在库</span></span>
@@ -258,102 +259,6 @@
           <div id="countEmptyPieces" class="stock-piece-count">共 –件</div>
         </button>
       </section>
-
-      <!-- Category Horizontal Pills -->
-      <section id="categoryBar" class="filter-chips no-scrollbar">
-        <button type="button" data-cat="all" class="pill-chip active">全部</button>
-        <button type="button" data-cat="dry" class="pill-chip"><span data-category-icon="dry"></span> 猫粮</button>
-        <button type="button" data-cat="can" class="pill-chip"><span data-category-icon="can"></span> 湿粮</button>
-        <button type="button" data-cat="freeze" class="pill-chip"><span data-category-icon="freeze"></span> 冻干</button>
-        <button type="button" data-cat="treat" class="pill-chip"><span data-category-icon="treat"></span> 零食</button>
-        <button type="button" data-cat="supp" class="pill-chip"><span data-category-icon="supp"></span> 营养品</button>
-        <button type="button" data-cat="med" class="pill-chip"><span data-category-icon="med"></span> 药品</button>
-        <button type="button" data-cat="supplies" class="pill-chip"><span data-category-icon="supplies"></span> 日用品</button>
-      </section>
-
-      <section id="snackCanBar" class="filter-chips no-scrollbar hidden-view">
-        <button type="button" id="snackCanFilterBtn" class="pill-chip" aria-pressed="false">只看罐头</button>
-      </section>
-
-      <section class="ios-card pantry-filters">
-        <div class="pantry-search-row">
-          <div class="pantry-search-field">
-            <input id="searchInput" type="search" placeholder="搜索品牌、口味、位置" aria-label="搜索品牌、口味、位置" class="ios-input">
-            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          </div>
-          <div class="pantry-history-trigger">
-            <button id="openStockHistoryBtn" type="button" class="ios-btn ios-btn-secondary" aria-label="出入库流水">
-              <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 5v7h7m2-5v5l3 2"/></svg>
-            </button>
-            <span id="pantryHistoryHint" class="pantry-history-hint" aria-hidden="true">出入库流水</span>
-          </div>
-        </div>
-        <div class="pantry-controls-row">
-          <select id="brandFilterSelect" aria-label="按品牌筛选" class="ios-input">
-            <option value="all">全部品牌</option>
-          </select>
-          <select id="sortSelect" aria-label="排序方式" class="ios-input">
-            <option value="finished_desc" hidden>最近核销</option>
-            <option value="supply_days_asc" hidden>最快用完</option>
-            <option value="supply_arrival_desc" hidden>最近入库</option>
-            <option value="exp_asc" selected>最早到期优先</option>
-            <option value="exp_desc">最晚到期优先</option>
-            <option value="prod_desc">生产日期最新</option>
-            <option value="qty_desc">库存量最多</option>
-            <option value="brand_asc">按品牌排序</option>
-          </select>
-          <div id="pantryDisplayToggle" role="group" aria-label="库存视图">
-            <button type="button" data-display-mode="card" class="active" aria-label="详细" aria-pressed="true">
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="6" rx="1"/><path d="M14 6h7m-7 3h5m-5 7h7m-7 3h5"/></svg>
-            </button>
-            <button type="button" data-display-mode="compact" aria-label="极简" aria-pressed="false">
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-            </button>
-          </div>
-        </div>
-        <p id="pantryStatusHint" class="pantry-status-hint hidden-view">同一批可同时有临期和已过期件。再点一次选中的状态卡，可取消筛选。</p>
-      </section>
-
-      <div id="activeFilterSummaryBar" class="pantry-filter-result hidden-view">
-        <span id="filterResultCountText" role="status">显示 0 批</span>
-        <button id="clearPantryFiltersBtn" type="button" class="ios-btn-text">清除筛选</button>
-      </div>
-
-      <!-- Items List Container -->
-      <section id="pantryList" class="form-stack"></section>
-
-      <!-- Pantry Pagination Controls -->
-      <nav id="pantryPaginationBar" class="list-pagination hidden-view" aria-label="库存列表分页">
-        <div class="list-pagination-size">
-          <button id="pageSizeBtn" type="button" class="list-pagination-trigger" aria-haspopup="dialog" aria-expanded="false"><span>每页</span><b id="pageSizeText">5</b></button>
-          <select id="pageSizeSelect" class="hidden-view" aria-label="库存列表分页每页数量">
-            <option value="5">5</option>
-            <option value="10">10</option>
-            <option value="20">20</option>
-            <option value="50">50</option>
-          </select>
-          <div class="page-popover page-popover--size hidden-view" role="dialog" aria-label="选择每页数量"></div>
-        </div>
-        <div class="list-pagination-jump hidden-view">
-          <button id="pageJumpBtn" type="button" class="list-pagination-trigger" aria-haspopup="dialog" aria-expanded="false"><span id="pageInfoText" class="list-pagination-count" role="status">1 / 1</span></button>
-          <select id="pageJumpSelect" class="hidden-view" aria-label="跳到第几页"></select>
-          <div class="page-popover hidden-view" role="dialog" aria-label="选择页码"></div>
-        </div>
-        <span class="list-pagination-total hidden-view"></span>
-        <div class="list-pagination-buttons">
-          <button id="prevPageBtn" type="button" aria-label="上一页" disabled><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-left"></use></svg></button>
-          <button id="nextPageBtn" type="button" aria-label="下一页" disabled><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></button>
-        </div>
-      </nav>
-
-      <!-- Empty State -->
-      <div id="emptyStateBox" class="empty-state-actions hidden-view">
-        <p id="emptyStateDesc" class="empty-state">当前筛选下暂无记录</p>
-        <div class="empty-actions">
-          <button id="resetFiltersBtn" type="button" class="ios-btn-text">清除筛选</button>
-          <button id="emptyAddBtn" type="button" class="ios-btn ios-btn-secondary empty-add-btn">+ 立即录入</button>
-        </div>
-      </div>
     </main>
 
     <!-- ==================== TAB 2: 每日记录 (DAILY FEEDING LOG) ==================== -->
@@ -403,16 +308,7 @@
   </nav>
 
   <!-- ==================== ADD / EDIT ITEM MODAL ==================== -->
-  <div id="pantryDetailBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="pantryDetailTitle">
-    <div class="modal-sheet pantry-detail-sheet">
-      <div class="pantry-detail-grip-area" aria-hidden="true"><div class="pantry-detail-grip"></div></div>
-      <div class="pantry-detail-header">
-        <div class="pantry-detail-title"><h2 id="pantryDetailTitle">批次详情</h2><span id="pantryDetailTag" class="pantry-detail-tag pill pill--m hidden-view">已核销</span></div>
-        <button id="closePantryDetailBtn" type="button" class="sheet-close-btn" aria-label="关闭批次详情"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
-      </div>
-      <div id="pantryDetailBody"></div>
-    </div>
-  </div>
+  <div id="pantryDetailBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="pantryDetailTitle"></div>
 
   <div id="itemModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-sheet stock-form-sheet">
@@ -1260,20 +1156,19 @@
   <div id="medicalPhotoBackdrop" class="modal-backdrop medical-photo-viewer hidden-view" role="dialog" aria-modal="true" aria-labelledby="medicalPhotoTitle"></div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=801"></script>
-  <script src="./js/constants.js?v=801"></script>
-  <script src="./js/utils.js?v=801"></script>
-  <script src="./js/bundle.js?v=801"></script>
-  <script src="./js/domain.js?v=801"></script>
-  <script src="./js/authority-budget.js?v=801"></script>
-  <script src="./js/storage.js?v=801"></script>
-  <script src="./js/stats.js?v=801"></script>
-  <script src="./js/modal.js?v=801"></script>
-  <script src="./js/ui.js?v=801"></script>
-  <script src="./js/ui-pantry.js?v=801"></script>
-  <script src="./js/ui-settings.js?v=801"></script>
-  <script src="./js/cat-profile.js?v=801"></script>
-  <script src="./js/medical-record.js?v=801"></script>
-  <script src="./js/app.js?v=801"></script>
+  <script src="./js/covers.js?v=802"></script>
+  <script src="./js/constants.js?v=802"></script>
+  <script src="./js/utils.js?v=802"></script>
+  <script src="./js/bundle.js?v=802"></script>
+  <script src="./js/domain.js?v=802"></script>
+  <script src="./js/authority-budget.js?v=802"></script>
+  <script src="./js/storage.js?v=802"></script>
+  <script src="./js/stats.js?v=802"></script>
+  <script src="./js/modal.js?v=802"></script>
+  <script src="./js/ui.js?v=802"></script>
+  <script src="./js/ui-settings.js?v=802"></script>
+  <script src="./js/cat-profile.js?v=802"></script>
+  <script src="./js/medical-record.js?v=802"></script>
+  <script src="./js/app.js?v=802"></script>
 </body>
 </html>

@@ -38,6 +38,14 @@ const screens = {
   '粮仓-已核销': app => app.filterStatus('redeemed'),
   '粮仓-搜不到': app => app.search('没有这个商品'),
   '粮仓-更多菜单': app => app.openCardMenu(),
+  '粮仓-全部商品': app => app.showEverything(),
+  '粮仓-日用品': app => app.page.tap('[data-cat=supplies]'),
+  '粮仓-适口性提示': app => app.page.tap('[data-compact-tip]'),
+  '粮仓-每页数量': app => app.page.tap('#pageSizeBtn'),
+  '粮仓-批次详情': async app => { await app.display('compact'); await app.page.tap('[data-compact-detail]', '金枪鱼主食罐'); },
+  '粮仓-极简全部': async app => { await app.showEverything(); await app.display('compact'); },
+  '粮仓-极简已核销': async app => { await app.filterStatus('redeemed'); await app.display('compact'); },
+  '粮仓-极简核销记录': async app => { await app.filterStatus('redeemed'); await app.display('compact'); await app.page.tap('[data-redeemed-detail]'); },
   '粮仓-查看照片': async app => { await app.search('北岸'); await app.page.tap('[data-action=preview-img]'); },
   '粮仓-库存流水': app => app.page.tap('#openStockHistoryBtn'),
   '录入-猫粮': app => app.openAddForm(),
@@ -182,19 +190,24 @@ async function captureAll(directory, only, save) {
     try {
       await page.open();
       for (const [name, prepare] of Object.entries(emptyScreens)) await shoot(name, prepare, empty && name.includes(only));
-      await app.tab('settings');
-      await app.restoreZip(fixture, 'replace');
+      const loadData = async () => {
+        await app.tab('settings');
+        await app.restoreZip(fixture, 'replace');
+        // 点过一次状态卡后，提示就不再显示；先点掉，画面才不受先后顺序影响
+        await app.tab('pantry');
+        await app.filterStatus('expiring');
+      };
+      await loadData();
       for (const name of list) {
         const prepare = screens[name];
         if (cleared) { // 上一个画面清空了数据
           await app.reload();
-          await app.tab('settings');
-          await app.restoreZip(fixture, 'replace');
+          await loadData();
         }
         cleared = name === '档案-创建';
         await app.reload();
         await shoot(name, prepare, true);
-        if (name.startsWith('粮仓-极简')) { // 视图偏好会被记住，改回去
+        if (name.startsWith('粮仓-极简') || name === '粮仓-批次详情') { // 视图偏好会被记住，改回去
           await app.reload();
           if (await app.displayMode() === 'compact') { await app.display('card'); await new Promise(resolve => setTimeout(resolve, 1500)); }
         }

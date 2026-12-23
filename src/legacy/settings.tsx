@@ -7,6 +7,7 @@ import type { FoodCategory } from '../core/forecast';
 import { pageMounter } from '../ui/mountPage';
 import { SettingsPage, type SettingsActions, type SettingsView } from '../ui/settings/SettingsPage';
 import { legacyApp, type BackupToken } from './globals';
+import { countExpiring } from './pantry-query';
 
 const messageOf = (error: unknown) => (error instanceof Error && error.message) || '未知错误';
 
@@ -50,11 +51,11 @@ export function installSettings(): void {
   }
 
   function currentView(backup: BackupStatus): SettingsView {
-    const { state, Storage, UI, Utils, Forecast } = app;
+    const { state, Storage, Utils, Forecast } = app;
     const { settings, storageHealth } = state;
     const preview = Storage.getPreviewSources();
     const missing = preview?.mixed ? [] : Forecast.compute(state.items, [], {}, undefined, Utils.getLocalTodayStr()).can.missing;
-    const expiring = UI.countExpiringBatches();
+    const expiring = countExpiring(app);
     return {
       backup,
       backupSize,

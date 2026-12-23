@@ -1,5 +1,7 @@
 // 喂养分析页要显示的内容。文字都已经格式化好，组件只管排版。
 
+import type { CatMood } from '../components/CatFace';
+
 export type StatsTab = 'stock' | 'pal' | 'brand';
 export type Currency = 'CNY' | 'JPY';
 
@@ -157,7 +159,7 @@ export interface RatingGroup {
   batches: RatingBatch[];
 }
 
-export interface StockLabel { faceHtml: string; text: string; empty: boolean }
+export interface StockLabel { mood: CatMood; text: string; empty: boolean }
 
 export interface RatingBatch {
   number: number;

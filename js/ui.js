@@ -129,12 +129,7 @@
   // Hidden tabs are marked stale and rendered when they are next shown.
   var staleTabs = new Set();
   var tabRenderers = {
-    pantry: function (resetMissingCategory) {
-      UI.renderStatusCounts();
-      UI.renderCategoryPills(resetMissingCategory);
-      UI.renderBrandDropdown();
-      UI.renderPantryList();
-    },
+    pantry: function (resetMissingCategory) { UI.renderPantry(resetMissingCategory); },
     daily: function () { UI.renderDailyView(); },
     stats: function () { Stats.renderStatsView(); },
     settings: function () { UI.renderSettingsView(); },
@@ -3574,10 +3569,9 @@
       document.getElementById('stockEditName').title = item.name || '';
       document.getElementById('stockEditMeta').textContent =
         ['编辑商品', item.brand, catInfo.label, Utils.formatInventoryItemSpec(item)].filter(Boolean).join(' · ');
-      document.getElementById('stockEditStock').innerHTML = typeof UI.itemCatStockBar === 'function' ? UI.itemCatStockBar(item) : '';
+      UI.showEditStockBar(item.id);
     } else {
       delete remove.dataset.id;
-      document.getElementById('stockEditStock').replaceChildren();
     }
   }
 

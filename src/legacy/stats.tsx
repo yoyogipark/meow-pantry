@@ -75,7 +75,7 @@ export function installStats(): void {
       update();
     },
     toggleEffectList() { toggles.effectListExpanded = !toggles.effectListExpanded; update(); },
-    openProduct: itemId => app.App.openPantryDetail(itemId),
+    openProduct: itemId => app.UI.openPantryBatch!(itemId),
     toggleTimeline() { toggles.timelineExpanded = !toggles.timelineExpanded; update(); },
     selectPalGroup(group) {
       if (group === app.state.statsPalGroup) return;

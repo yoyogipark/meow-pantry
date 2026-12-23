@@ -90,6 +90,8 @@ function createApp(page) {
     filterStatus: name => page.tap({ stock: '#statCardStock', expiring: '#statCardExpiring',
       expired: '#statCardExpired', redeemed: '#statCardEmpty' }[name]),
     search: text => page.type('#searchInput', text),
+    // 再点一次选中的「在库」，在库和归档的商品都显示
+    showEverything: () => page.tap('[data-status-filter=in_stock]'),
     display: mode => page.tap(`[data-display-mode=${mode}]`),
     displayMode: () => page.evaluate(() => document.querySelector('[data-display-mode].active').dataset.displayMode),
     compactRow: name => page.text('.compact-stock-card', name),

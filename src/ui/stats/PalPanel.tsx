@@ -1,6 +1,7 @@
 // 「适口性档案」：按食品 / 营养品 / 药品看评价分布，下面是评价一览。
 
 import { EmptyNote } from '../components/EmptyNote';
+import { CatFace } from '../components/CatFace';
 import { Markup } from '../components/Markup';
 import { PagerShell } from '../components/PagerShell';
 import { UiIcon } from '../components/UiIcon';
@@ -130,5 +131,5 @@ function BatchRow({ batch }: { batch: RatingBatch }) {
 }
 
 function Stock({ stock }: { stock: StockLabel }) {
-  return <span className={cx('pal-record-stock', stock.empty && 'is-empty')}><Markup html={stock.faceHtml} />{stock.text}</span>;
+  return <span className={cx('pal-record-stock', stock.empty && 'is-empty')}><CatFace kind="stock" mood={stock.mood} />{stock.text}</span>;
 }

@@ -1,5 +1,6 @@
 // 整理「适口性档案」要显示的内容。
 
+import { stockMood } from '../core/cat-mood';
 import { parseAttributes } from '../ui/components/Markup';
 import type { PalGroup, PalView, RatingGroup, StockLabel, Tier } from '../ui/stats/types';
 import type { LegacyApp, RatingRecord } from './globals';
@@ -23,7 +24,7 @@ export function buildPalView(app: LegacyApp): PalView {
   // 营养品和药品共用这四个评价，但叫法不同。
   const category = Object.entries(CATEGORIES).find(([, info]) => info.group === active.key)?.[0] ?? 'dry';
   const tierViews = tiers.map(key => {
-    const badge = app.getPalatabilityBadgeInfo({ category, palatability: key });
+    const badge = app.getPalatabilityBadgeInfo({ category, palatability: key })!;
     return {
       key, label: badge.label, emoji: badge.emoji || app.getPalatabilityEmoji(key), active: key === tier,
       count: shown.filter(record => record.palatability === key).length
@@ -64,13 +65,13 @@ function currentPage(app: LegacyApp, matched: RatingRecord[]): RatingGroup[] {
 }
 
 function ratingGroup(app: LegacyApp, group: ReturnType<LegacyApp['Stats']['groupRatingRecords']>[number]): RatingGroup {
-  const { Utils, UI, state } = app;
+  const { Utils, state } = app;
   const { latest, batches } = group;
   const multiple = batches.length > 1;
   const emoji = (record: RatingRecord) => record.badge.emoji || app.getPalatabilityEmoji(record.badge.key);
   const stock = (quantity: number, unit: string, record: RatingRecord): StockLabel => quantity > 0
-    ? { faceHtml: UI.catFace('stock', UI.stockMood(quantity, unit)), text: '在库 ' + Utils.formatQuantity(quantity, unit), empty: false }
-    : { faceHtml: UI.catFace('stock', 'sad'), text: record.rep.discardedCount ? '已核销/断货' : '暂无库存', empty: true };
+    ? { mood: stockMood(quantity, unit), text: '在库 ' + Utils.formatQuantity(quantity, unit), empty: false }
+    : { mood: 'sad', text: record.rep.discardedCount ? '已核销/断货' : '暂无库存', empty: true };
   const cover = parseAttributes(Utils.photoAttributes(app.getItemCoverSrc(latest.rep), latest.rep));
   const title = latest.name + (latest.flavor ? ' · ' + latest.flavor.name : '');
   return {

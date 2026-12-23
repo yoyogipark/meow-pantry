@@ -1,12 +1,13 @@
 // 旧代码（js/*.js）都挂在 window.MeowPantry 上。新代码只通过这个目录接触它，
 // 旧模块换完一个，就从这里删掉一段。这里只声明新代码用到的部分。
 
+import type { CardAction, Tier } from '../ui/pantry/types';
 import type { FormShell } from '../ui/profile/types';
 import type { BatchStock, CategoryForecast, ExpiryRisk, FoodCategory, ForecastFlavor, ForecastItem } from '../core/forecast';
 
 interface LegacyUtils {
   diffDaysFromToday(date: string | undefined, today: string): number | null;
-  openShelfDaysRemaining(openedDate: string | undefined, limit: number | undefined, today: string): number | null;
+  openShelfDaysRemaining(openedDate: string | undefined, limit: number | undefined, today?: string): number | null;
   countsAsMeal(item: ForecastItem): boolean;
   getLocalTodayStr(): string;
   /** 护理和提醒用的「今天」。 */
@@ -25,7 +26,8 @@ interface LegacyUtils {
   formatQuantity(value: number, unit: string): string;
   formatFileSize(bytes: number): string;
   formatDecimal(value: number, minDigits: number, maxDigits: number): string;
-  formatMoney(price: number, currency: Currency): string;
+  /** unit 传了就写成「12.00元/罐」。没有价格时为空。 */
+  formatMoney(price: unknown, currency: string | undefined, unit?: string): string;
   /** 允许千分位；不是数字就是 null。 */
   parseAmount(value: unknown): number | null;
   formatCurrency(value: unknown, currency: string | undefined, options?: { plain: boolean }): string;
@@ -42,6 +44,17 @@ interface LegacyUtils {
   isSnackCan(item: LegacyItem): boolean;
   /** 照片压缩到合适大小；读不出来时给 null。 */
   compressImageFile(file: File, done: (result: { dataUrl: string } | null) => void): void;
+  /** 湿粮零食罐归到「零食」。 */
+  pantryCategory(item: LegacyItem): Category;
+  formatInventoryItemSpec(item: LegacyItem): string;
+  diffDaysBetween(from: string, to: string): number | null;
+  /** 「余半罐」；没记录时为空。 */
+  formatRemainFractionText(fraction: unknown, unit: string, display: boolean): string;
+  formatOpeningExpiry(days: number | null): string;
+  formatPercent(value: number): string;
+  formatPer100gPrice(price: unknown, currency: string | undefined, grams: unknown): string;
+  expiryTier(days: number | null, threshold: number): Tier;
+  calcConsumeDays(opened: string | undefined, finished: string | undefined): number | null;
   /** 下面几个返回 HTML，用 <Markup> 显示。 */
   getCategoryIcon(category: string, size?: number): string;
   nursingProjectIcon(project: string): string;
@@ -50,7 +63,7 @@ interface LegacyUtils {
   photoAttributes(src: string, item: LogProduct): string;
   effectInfo(tag: string): { col: string; bg: string; fill: string; extra: string };
   /** 按 state[pageKey] 取出当前页，并直接更新翻页条。 */
-  paginateList<T>(entries: T[], state: LegacyState, pageKey: 'tierPage', pager: HTMLElement): T[];
+  paginateList<T>(entries: T[], state: LegacyState, pageKey: 'tierPage' | 'pantryPage', pager: HTMLElement): T[];
 }
 
 export type Category = 'dry' | 'can' | 'freeze' | 'treat' | 'supp' | 'med' | 'supplies';
@@ -78,7 +91,22 @@ export interface LegacyItem extends ForecastItem {
   lastQuantity?: number;
   discardedCount?: number;
   manualFeedArchive?: boolean;
+  palatability?: string;
+  purchasePackaging?: { count: number; size: number; outerUnit: string; seal?: string } | null;
+  shelfLifeValue?: number;
+  shelfLifeUnit?: 'days' | 'months';
+  notes?: string;
+  finishedDate?: string;
+  archivedOpenedDate?: string;
+  isSample?: boolean;
+  medicationUsageEvents?: { date: string; quantity: number; mode?: string; pending?: boolean }[];
 }
+
+/** 同款核销过的几批合在一起。 */
+export interface ArchiveGroup { groupKey: string; latestItem: LegacyItem; batches: LegacyItem[] }
+
+/** 日用品按以往用量估的情况。 */
+export interface SupplyEstimate { key: string; quantity: number; averageCycleDays: number | null; currentUsedDays?: number; latestArrivalDate?: string }
 
 export interface LegacyLog {
   id: string;
@@ -115,6 +143,7 @@ export interface LegacyLog {
 
 export interface ItemEvaluation {
   status: 'expired' | 'expiring' | 'empty' | string;
+  group?: string;
   expDays: number | null;
   openRemaining: number | null;
   effectiveDays: number;
@@ -139,10 +168,20 @@ export interface LegacyDomain {
   hasSharedSeal(item: LegacyItem): boolean;
   archiveViewItems(items: LegacyItem[]): LegacyItem[];
   representsStockBatch(item: LegacyItem): boolean;
-  summarizeStockQuantity(items: LegacyItem[]): { units: Record<string, { opened: number }> };
-  summarizeStockDetailStatuses(items: LegacyItem[]): Record<string, { expiring: number }>;
+  summarizeStockQuantity(items: LegacyItem[]): { pieces: number | null; units: Record<string, { opened: number }> };
+  summarizeStockDetailStatuses(items: LegacyItem[]): Record<string, { expiring: number; expired: number }>;
+  isStockOpened(item: LegacyItem): boolean;
+  /** 罐、袋、盒等能一件件数的单位。 */
+  isPackageUnit(unit: string): boolean;
+  archiveConsumedQuantity(item: LegacyItem): number;
+  /** 旧数据里同一批的几份副本编号相同。 */
+  archiveQuantityGroupId(item: LegacyItem): string;
+  isFullyRevertedStockArchive(item: LegacyItem): boolean;
+  groupEmptyItemsByProduct(items: LegacyItem[]): ArchiveGroup[];
+  getLastFedInfoForItem(item: LegacyItem): { date?: string } | null;
+  getSupplyBatchEstimate(item: LegacyItem, group: SupplyEstimate | undefined): SupplyEstimate & { remainingDays: number | null };
   getSupplyUsageEstimates(items: LegacyItem[], history: unknown[]): {
-    item: LegacyItem; quantity: number; remainingDays: number | null; averageCycleDays: number | null; openedCount: number; sampleCount: number;
+    key: string; item: LegacyItem; quantity: number; remainingDays: number | null; averageCycleDays: number | null; openedCount: number; sampleCount: number;
   }[];
   resolveLogProduct(log: LegacyLog, forRanking?: boolean): LogProduct;
   getCareType(log: LegacyLog): 'nursing' | 'medication' | '';
@@ -209,6 +248,7 @@ export interface LegacySettings {
   defaultCurrency: Currency;
   dailyFeedGrams: Record<FoodCategory, number>;
   profileTheme?: string;
+  pantryStatusHintSeen?: boolean;
   lastBackupDate: string;
   lastCompleteBackupAt: string;
   lastJsonExportAt: string;
@@ -299,6 +339,14 @@ export interface LegacyState {
   pantryHealthFilter: string;
   pantryPage: number;
   catFilter: string;
+  snackCanFilter: boolean;
+  brandFilter: string;
+  searchQuery: string;
+  sortBy: string;
+  archiveSortBy?: string;
+  supplySortBy?: string;
+  pantryDisplayMode: 'card' | 'compact';
+  pantryPageSize: number;
   selectedLogDate: string;
   /** 用户自己选过日期：新记录就记到那一天。 */
   dailyDateSelected?: boolean;
@@ -333,7 +381,11 @@ export interface LegacyAttachment { blob: Blob; fileName?: string; mimeType: str
 export interface LegacyStorage {
   canMutate(): boolean;
   notifyWriteBlocked(): void;
-  getPreviewSources(): { settings?: string; logs?: string; mixed?: boolean } | null;
+  getPreviewSources(): { settings?: string; logs?: string; items?: string; mixed?: boolean } | null;
+  /** 照片只读时不能改数据，也不显示操作提示。 */
+  isPhotoReadOnly(): boolean;
+  /** 左滑提示只出现一次；这次可以显示时 recorded 为 true。 */
+  recordCompactSwipeHint(done: (recorded: boolean) => void): void;
   saveToStorage(silent?: boolean, done?: Done, options?: { requireComplete?: boolean; recoveryPoint?: unknown }): void;
   captureConfirmation(): Confirmation;
   confirmationStillCurrent(confirmation: Confirmation): boolean;
@@ -379,9 +431,10 @@ export interface LegacyUI {
   showRestoreProgress(kind: 'export'): void;
   hideRestoreProgress(): void;
   isBackupBannerSnoozed(): boolean;
-  countExpiringBatches(): number;
-  stockMood(quantity: number, unit: string): string;
-  catFace(kind: 'stock', mood: string): string;
+  openAddModal(): void;
+  /** 每种口味还剩多少；remaining 为 true 时返回 HTML。 */
+  flavorStockText(item: LegacyItem, plain: boolean, remaining: boolean): string;
+  purchasePackagingLabel(pack: NonNullable<LegacyItem['purchasePackaging']>, unit: string | undefined): string;
   /** date 不传时用当前时间；fromDaily 表示从每日记录页打开。 */
   openFeedModal(itemId: string, date?: string, reopen?: boolean, manual?: boolean, fromDaily?: boolean): void;
   openEditFeedModal(logId: string): void;
@@ -409,6 +462,14 @@ export interface LegacyUI {
   getFeedingAmount(log: LegacyLog): FeedingAmount;
   /** 页面从隐藏变为显示后，重新按宽度调整。 */
   remeasure?(): void;
+  mountPantryView?(): void;
+  /** resetCategory：选中的分类没有商品了就回到「全部」。 */
+  renderPantry?(resetCategory?: boolean): void;
+  closePantryDetail?(): void;
+  /** 打开「批次详情」弹窗。 */
+  openPantryBatch?(itemId: string): void;
+  /** 编辑商品页顶部的三个小猫头。 */
+  showEditStockBar?(itemId: string): void;
   mountDailyView?(): void;
   renderDailyView?(): void;
   renderMedReminderBanner?(): void;
@@ -470,9 +531,14 @@ export interface LegacyApp {
   CATEGORIES: Record<Category, { label: string; group: CategoryGroup }>;
   getCategoryGroup(category: string): CategoryGroup;
   getItemCoverSrc(item: LogProduct): string;
+  getItemImages(item: LegacyItem): string[];
+  /** 「开封」用的图标名。 */
+  ICON_OPEN: string;
+  CURRENCIES: Record<string, { unitWord: string }>;
   getMedicationOutcomeInfo(outcome: string, category: string): { label: string; emoji: string };
   isFoodCategory(category: string): boolean;
-  getPalatabilityBadgeInfo(item: { category: string; palatability: string }): { label: string; emoji?: string };
+  /** 没评价过时为 null。 */
+  getPalatabilityBadgeInfo(item: { category: string; palatability?: string }): { key: string; label: string; emoji?: string } | null;
   getPalatabilityEmoji(key: string): string;
   Utils: LegacyUtils;
   Domain: LegacyDomain;
@@ -487,7 +553,10 @@ export interface LegacyApp {
     clearPantryFilters(): void;
     selectLogDate(date: string): void;
     deleteFeedingLog(logId: string): void;
-    openPantryDetail(itemId: string): void;
+    /** 开封、核销、删除、编辑、看流水等。 */
+    itemAction(action: CardAction, itemId: string): void;
+    /** 切换详细 / 极简，并记住。 */
+    selectPantryDisplay(display: 'card' | 'compact'): void;
     discardExpired(itemId: string, flavorId: string, opened: boolean): void;
   };
   Forecast: {
