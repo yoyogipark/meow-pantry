@@ -37,7 +37,10 @@
     "test:authority-fence": "node tests/protocol1-authority-fence.cjs",
     "test:protocol2-authority": "node tests/protocol2-authority.cjs",
     "test:protocol2-startup-fix": "node tests/protocol2-startup-fix.cjs",
-    "check:typography": "node scripts/check-typography.cjs"
+    "check:typography": "node scripts/check-typography.cjs",
+    "test:flows": "node tests/browser/flows.cjs",
+    "shots:save": "node tests/browser/screenshots.cjs save",
+    "shots:compare": "node tests/browser/screenshots.cjs compare"
   },
   "devDependencies": {
     "acorn": "8.19.0",

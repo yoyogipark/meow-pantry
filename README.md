@@ -134,6 +134,27 @@ npm test
 npm run check:typography
 ```
 
+### 流程测试和截图对比
+
+这两项在真实 Chrome 里操作页面，需要本机装有 Chrome 和 Node.js 22 以上，不包含在 `npm test` 里。它们只看界面，不调用应用内部函数，用来保证换界面实现后，功能和外观与原来一致。
+
+```bash
+npm run test:flows
+```
+
+截图对比先在改动之前存一份基准图，改完再比较。基准图和电脑的字体渲染有关，所以不进 Git；需要时切回旧版本重新生成：
+
+```bash
+npm run shots:save
+```
+
+```bash
+npm run shots:compare
+```
+
+- 按钮的位置或名字变了，改 `tests/browser/app.cjs`；流程的期望结果在 `tests/browser/flows.cjs`。
+- 命令后加 `-- --dir=<目录>` 可以测其他目录里的构建结果，截图加 `-- --only=<名称>` 只处理部分画面。
+
 改界面前先读 [TYPOGRAPHY.md](TYPOGRAPHY.md)、[DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) 和所改页面的 [docs/design/](docs/design/)。
 
 ## 🔢 版本升级

@@ -1,0 +1,207 @@
+'use strict';
+// 「怎么操作喵喵粮仓」：选择器只写在这里。界面换实现时，按钮的位置或名字变了只改这个文件，
+// flows.cjs 里的流程和期望结果不动。
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { poll, root } = require('./harness.cjs');
+
+const samplePhoto = path.join(root, 'icon-192.png');
+
+function createApp(page) {
+  const app = {
+    page,
+    tab: name => page.tap(`[data-nav=${name}]`),
+    // 整页可见文字；先等只显示几秒的「出入库流水」提示消失。
+    async bodyText() {
+      await page.waitGone('#pantryHistoryHint.is-visible');
+      return page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
+    },
+    toast: text => page.waitFor('#toastEl', text),
+    undoFromToast: () => page.tap('#toastEl button', '撤销'),
+    async clearSamples() {
+      await page.tap('#clearSamplesBtn');
+      await page.waitGone('#clearSamplesBtn');
+    },
+    confirm: () => page.tap('#confirmOkBtn'),
+    cancelConfirm: () => page.tap('#confirmCancelBtn'),
+    waitConfirm: title => page.waitFor('#confirmTitle', title),
+    confirmTitle: () => page.text('#confirmTitle'),
+    reload: () => page.reload(),
+
+    // ---- 粮仓库存 ----
+    async openAddForm(category = 'dry') {
+      await page.tap('#openAddModalBtn');
+      await page.waitFor('#itemForm');
+      if (category !== 'dry') await page.tap(`[data-form-cat=${category}]`);
+    },
+    async fillItem({ brand, name, subtype, grams, quantity, price, produced }) {
+      if (brand !== undefined) await page.type('#fieldBrand', brand);
+      if (name !== undefined) await page.type('#fieldName', name);
+      if (subtype !== undefined) await page.choose('#fieldSubtype', await page.evaluate(label =>
+        Array.from(document.querySelector('#fieldSubtype').options).find(option => option.text.includes(label)).value, subtype));
+      if (grams !== undefined) await page.type('#fieldNetWeight', grams);
+      if (quantity !== undefined) await page.type('#fieldQty', quantity);
+      if (price !== undefined) await page.type('#fieldPrice', price);
+      if (produced !== undefined) await page.choose('#fieldProdDate', produced);
+    },
+    submitItem: () => page.tap('#saveItemBtn'),
+    async saveItem() {
+      await app.submitItem();
+      await page.waitGone('#itemForm');
+    },
+    async addItem({ category = 'dry', ...fields }) {
+      await app.openAddForm(category);
+      await app.fillItem(fields);
+      await app.saveItem();
+    },
+    addDry: fields => app.addItem({ brand: '流程牌', name: '鸡肉猫粮', grams: '1500', quantity: '2', price: '300', produced: '2026-11-01', ...fields }),
+    addCan: fields => app.addItem({ category: 'can', brand: '流程牌', name: '三文鱼罐', subtype: '罐头', grams: '85', quantity: '3', produced: '2026-10-01', ...fields }),
+    closeItemForm: () => page.tap('#closeItemModalBtn'),
+    itemFormOpen: () => page.has('#itemForm'),
+    missingFields: () => page.text('#stockFormMissing'),
+    async attachItemPhoto() {
+      await page.upload('#fieldPhotoInput', [samplePhoto]);
+      await poll(() => page.evaluate(() => document.querySelector('#formPhotoCount')?.innerText.includes('1/')), '照片加进表单');
+    },
+    // 一张商品卡片上的全部文字。
+    cardText: name => page.evaluate(text => {
+      const cards = Array.from(document.querySelectorAll('[data-action=card-menu]'))
+        .map(button => button.closest('article, li') || button.parentElement.parentElement)
+        .filter(card => card.checkVisibility() && card.innerText.includes(text));
+      return cards.map(card => card.innerText.replace(/\s+/g, ' ').trim()).join('\n');
+    }, name),
+    async cardShows(name, ...expected) {
+      let text = '';
+      await poll(async () => {
+        text = await app.cardText(name);
+        return expected.every(part => text.includes(part));
+      }, `「${name}」卡片显示 ${expected.join('、')}`, 5000).catch(error => {
+        throw new Error(error.message + '\n实际：' + (text || '没有这张卡片'));
+      });
+    },
+    openCardMenu: () => page.tap('[data-action=card-menu]', undefined, { index: 0 }),
+    async cardMenu(action) {
+      await app.openCardMenu();
+      await page.tap(`[data-action=${action}]`);
+    },
+    statusCount: async name => Number(/\d+/.exec(await page.text({
+      stock: '#statCardStock', expiring: '#statCardExpiring', expired: '#statCardExpired', redeemed: '#statCardEmpty' }[name]))[0]),
+    filterStatus: name => page.tap({ stock: '#statCardStock', expiring: '#statCardExpiring',
+      expired: '#statCardExpired', redeemed: '#statCardEmpty' }[name]),
+    search: text => page.type('#searchInput', text),
+    display: mode => page.tap(`[data-display-mode=${mode}]`),
+    displayMode: () => page.evaluate(() => document.querySelector('[data-display-mode].active').dataset.displayMode),
+    compactRow: name => page.text('.compact-stock-card', name),
+    swipeCompactRow: name => page.swipe('.compact-row-main', -160, 0, name),
+    swipeActionShown: () => page.has('.compact-stock-card.is-open .compact-swipe-action'),
+    restock: () => page.tap('[data-action=restock-new]'),
+    async stockHistory() {
+      await page.tap('#openStockHistoryBtn');
+      return page.text('#historyModalBackdrop');
+    },
+    filterHistory: async type => {
+      await page.tap(`[data-hist-type=${type}]`);
+      return page.text('#historyModalBackdrop');
+    },
+    closeHistory: () => page.tap('#closeHistoryModalBtn'),
+
+    // ---- 喂食 ----
+    openFeedFromCard: () => page.tap('[data-action=log-feed]'),
+    feedFormOpen: () => page.has('#feedForm'),
+    feedUnit: unit => page.tap(`[data-feed-unit=${unit}]`),
+    feedPortion: text => page.tap('[data-package-portion]', text, { exact: true }),
+    feedAmount: value => page.type('#feedAmountInput', value),
+    palatability: value => page.tap(`[data-feed-palatability=${value}]`),
+    submitFeed: () => page.tap('#saveFeedBtn'),
+    feedSaved: () => page.waitGone('#feedForm'),
+    async saveFeed() {
+      await app.submitFeed();
+      await app.feedSaved();
+    },
+    swipeFeedClosed: () => page.swipe('#feedModalBackdrop .sheet-swipe-zone', 0, 260),
+    dailyRow: name => page.text('.daily-record', name),
+    dailyRowCount: () => page.evaluate(() => Array.from(document.querySelectorAll('.daily-record')).filter(n => n.checkVisibility()).length),
+    dailyTotal: label => page.text('.daily-total-cell', label),
+    openDailyMenu: () => page.tap('.daily-record-more', undefined, { index: 0 }),
+    async dailyMenu(action) {
+      await app.openDailyMenu();
+      await page.tap(action === 'edit' ? '[data-edit-log]' : '[data-del-log]');
+    },
+    pickDay: date => page.tap(`[data-daily-date="${date}"]`),
+
+    // ---- 猫咪档案 ----
+    async createCat({ name, birthDate }) {
+      await page.tap('[data-action=profile-create]');
+      await page.type('[name=name]', name);
+      if (birthDate) await page.choose('[name=birthDate]', birthDate);
+      await page.tap('[type=submit]', '保存档案');
+      await app.toast('猫咪档案已保存');
+    },
+    async addWeight(kilograms, date) {
+      await page.tap('[data-action=weight-add]');
+      if (date) await page.choose('[name=date]', date);
+      await page.type('[name=weightKg]', kilograms);
+      await page.tap('[type=submit]', '保存体重');
+      await app.toast('体重记录已保存');
+    },
+    async addMedical({ type, title, hospital, cost, followUp }) {
+      await page.tap('[data-action=medical-add]', '记就医');
+      await page.choose('[name=visitType]', await page.evaluate(label =>
+        Array.from(document.querySelector('[name=visitType]').options).find(option => option.text.includes(label)).value, type));
+      await page.type('[name=title]', title);
+      await page.type('[name=hospital]', hospital);
+      if (cost) await page.type('[name=totalCost]', cost);
+      if (followUp) await page.choose('[name=followUpDate]', followUp);
+      await page.tap('.medical-save');
+      await app.toast('就医记录已保存');
+    },
+    leaveMedical: () => page.tap('[data-action=medical-back-history]'),
+
+    // ---- 设置和备份 ----
+    warnDays: days => page.tap(`[data-warn-days="${days}"]`),
+    currency: code => page.tap(`[data-def-currency=${code}]`),
+    async dailyFeed(field, grams) {
+      await page.type({ dry: '#dailyFeedDry', can: '#dailyFeedCan', freeze: '#dailyFeedFreeze' }[field], grams);
+      await page.evaluate(() => document.activeElement.blur());
+      await page.settle();
+    },
+    settings: () => page.evaluate(() => ({
+      warnDays: document.querySelector('[data-warn-days][aria-pressed=true]')?.innerText,
+      currency: document.querySelector('[data-def-currency][aria-pressed=true]')?.innerText,
+      dry: document.querySelector('#dailyFeedDry').value,
+      can: document.querySelector('#dailyFeedCan').value,
+      freeze: document.querySelector('#dailyFeedFreeze').value
+    })),
+    // 等文件下载完，返回本机路径。
+    async downloaded(pattern) {
+      const name = await poll(() => fs.readdirSync(page.downloads).find(file => pattern.test(file)), '下载 ' + pattern);
+      return path.join(page.downloads, name);
+    },
+    async backupZip() {
+      await page.tap('#settingsZipBackupBtn');
+      const file = await app.downloaded(/\.zip$/);
+      await page.waitFor('#confirmTitle', '备份文件存好了吗');
+      await app.confirm();
+      return file;
+    },
+    async restoreZip(file, mode) {
+      await page.upload('#importJsonInput', [file]);
+      await page.waitFor('#confirmTitle', '导入备份恢复');
+      await page.tap(`[name=confirmRestoreMode][value=${mode}]`);
+      await app.confirm();
+      await page.waitGone('#confirmModalBackdrop');
+      await page.waitGone('#restoreProgressBackdrop');
+    },
+    async clearAll() {
+      await page.tap('#clearAllDataBtn');
+      await page.waitFor('#confirmTitle', '清空全部本地数据');
+      await app.confirm();
+      await app.toast('本地数据已清空');
+    },
+    undoOverwrite: () => page.tap('#undoOverwriteBtn')
+  };
+  return app;
+}
+
+module.exports = { createApp };

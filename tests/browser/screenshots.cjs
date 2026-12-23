@@ -1,0 +1,209 @@
+'use strict';
+// 界面截图存档和对比。固定数据来自 fixtures/pantry-backup.zip，通过界面上的「导入与恢复」载入。
+//   npm run shots:save                 存一份基准图到 tests/browser/baseline/（不进 Git）
+//   npm run shots:compare              重新截图，和基准图逐像素比较，差异图放进临时目录
+//   加 -- --dir=dist                   截其他目录里的构建结果
+//   加 -- --only=粮仓                  只处理名称里包含这几个字的画面
+// 字体渲染和电脑有关，基准图只能和同一台电脑上的截图比。
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { launch, root } = require('./harness.cjs');
+const { createApp } = require('./app.cjs');
+
+const baseline = path.join(__dirname, 'baseline');
+const fixture = path.join(__dirname, 'fixtures/pantry-backup.zip');
+const width = 393;
+const height = 852;
+
+// 载入数据之前的画面。
+const emptyScreens = {
+  '首次打开-示例数据': async () => {},
+  '空-粮仓库存': app => app.clearSamples(),
+  '空-每日记录': app => app.tab('daily'),
+  '空-喂养分析': app => app.tab('stats'),
+  '空-猫咪档案': app => app.tab('profile')
+};
+
+// 每个画面都从重新打开的页面开始，互不影响；只打开，不保存。
+const screens = {
+  '粮仓-详细': async () => {},
+  '粮仓-极简': app => app.display('compact'),
+  '粮仓-极简左滑': async app => { await app.display('compact'); await app.swipeCompactRow('金枪鱼主食罐'); },
+  '粮仓-临期': app => app.filterStatus('expiring'),
+  '粮仓-已过期': app => app.filterStatus('expired'),
+  '粮仓-已核销': app => app.filterStatus('redeemed'),
+  '粮仓-搜不到': app => app.search('没有这个商品'),
+  '粮仓-更多菜单': app => app.openCardMenu(),
+  '粮仓-查看照片': async app => { await app.search('北岸'); await app.page.tap('[data-action=preview-img]'); },
+  '粮仓-库存流水': app => app.page.tap('#openStockHistoryBtn'),
+  '录入-猫粮': app => app.openAddForm(),
+  '录入-湿粮': app => app.openAddForm('can'),
+  '录入-药品': app => app.openAddForm('med'),
+  '录入-日用品': app => app.openAddForm('supplies'),
+  '录入-必填没填': async app => { await app.openAddForm(); await app.submitItem(); },
+  '录入-放弃修改': async app => { await app.openAddForm(); await app.fillItem({ brand: '写了一半' }); await app.closeItemForm(); },
+  '编辑-有照片': async app => { await app.search('北岸'); await app.cardMenu('edit'); },
+  '弹窗-确认核销': async app => { await app.search('猫条'); await app.cardMenu('mark-empty'); },
+  '弹窗-删除商品': async app => { await app.search('猫条'); await app.cardMenu('delete'); },
+  '喂食-已开封': async app => { await app.search('金枪鱼'); await app.openFeedFromCard(); },
+  '喂食-未开封': async app => { await app.search('冻干'); await app.openFeedFromCard(); },
+  '喂食-超过目标': async app => { await app.search('金枪鱼'); await app.openFeedFromCard(); await app.feedPortion('1罐'); await app.submitFeed(); },
+  '每日-今天': app => app.tab('daily'),
+  '每日-昨天': async app => { await app.tab('daily'); await app.pickDay('2026-12-01'); },
+  '每日-更多菜单': async app => { await app.tab('daily'); await app.openDailyMenu(); },
+  '每日-编辑记录': async app => { await app.tab('daily'); await app.dailyMenu('edit'); },
+  '每日-删除记录': async app => { await app.tab('daily'); await app.dailyMenu('delete'); },
+  '每日-全部历史': async app => { await app.tab('daily'); await app.page.tap('#jumpToAllDatesBtn'); },
+  '分析-消耗与到期': app => app.tab('stats'),
+  '分析-适口性档案': async app => { await app.tab('stats'); await app.page.tap('[data-stats-subtab=pal]'); },
+  '分析-品牌与偏好': async app => { await app.tab('stats'); await app.page.tap('[data-stats-subtab=brand]'); },
+  '档案-首页': app => app.tab('profile'),
+  '档案-编辑': async app => { await app.tab('profile'); await app.page.tap('[data-action=profile-menu]'); await app.page.tap('[data-action=profile-edit]'); },
+  '档案-记体重': async app => { await app.tab('profile'); await app.page.tap('[data-action=weight-add]'); },
+  '档案-体重历史': async app => { await app.tab('profile'); await app.page.tap('[data-action=weight-history]'); },
+  '就医-历史': async app => { await app.tab('profile'); await app.page.tap('[data-action=medical-history]'); },
+  '就医-详情': async app => { await app.tab('profile'); await app.page.tap('[data-action=medical-history]'); await app.page.tap('[data-action=medical-detail]', '脚趾发红'); },
+  '就医-新建': async app => { await app.tab('profile'); await app.page.tap('[data-action=medical-add]', '记就医'); },
+  '设置-首页': app => app.tab('settings'),
+  '设置-清空确认': async app => { await app.tab('settings'); await app.page.tap('#clearAllDataBtn'); },
+  '设置-导入确认': async app => { await app.tab('settings'); await app.page.upload('#importJsonInput', [fixture]); await app.waitConfirm('导入备份恢复'); }
+};
+
+// 把视口拉高到装得下全部内容再截图，长页面和长表单不会被截断；底部面板保持手机高度。
+async function capture(page) {
+  await page.waitGone('#toastEl');
+  await page.waitGone('#pantryHistoryHint.is-visible');
+  await page.evaluate(() => {
+    const style = document.createElement('style');
+    style.textContent = '*{caret-color:transparent!important}';
+    document.head.append(style);
+    document.activeElement?.blur();
+    scrollTo(0, 0);
+  });
+  const needed = await page.evaluate(() => {
+    const dialogs = Array.from(document.querySelectorAll('[role=dialog]')).filter(node => node.checkVisibility());
+    const top = dialogs[dialogs.length - 1];
+    if (!top) return document.documentElement.scrollHeight;
+    const overflow = Math.max(0, ...Array.from(top.querySelectorAll('*'), node =>
+      /auto|scroll/.test(getComputedStyle(node).overflowY) ? node.scrollHeight - node.clientHeight : 0),
+    top.scrollHeight - top.clientHeight);
+    return innerHeight + overflow;
+  });
+  const resize = value => page.send('Emulation.setDeviceMetricsOverride',
+    { width, height: value, deviceScaleFactor: 2, mobile: true });
+  if (needed > height) await resize(Math.min(needed, 6000));
+  await page.settle();
+  await new Promise(resolve => setTimeout(resolve, 350));
+  const image = await page.screenshot();
+  if (needed > height) await resize(height);
+  return image;
+}
+
+async function captureAll(directory, only, save) {
+  let count = 0;
+  for (const dark of [false, true]) {
+    const theme = dark ? '深色' : '浅色';
+    const { page, close } = await launch({ directory, width, height, scale: 2, dark });
+    const app = createApp(page);
+    const shoot = async (name, prepare, wanted) => {
+      try {
+        await prepare(app);
+        if (!wanted) return;
+        await save(`${name}-${theme}.png`, await capture(page), page);
+        count++;
+      } catch (error) {
+        throw new Error(`「${name}」（${theme}）：${error.message}`);
+      }
+    };
+    try {
+      await page.open();
+      for (const [name, prepare] of Object.entries(emptyScreens)) await shoot(name, prepare, name.includes(only));
+      await app.tab('settings');
+      await app.restoreZip(fixture, 'replace');
+      for (const [name, prepare] of Object.entries(screens)) {
+        if (!name.includes(only)) continue;
+        await app.reload();
+        await shoot(name, prepare, true);
+        if (name.startsWith('粮仓-极简')) { // 视图偏好会被记住，改回去
+          await app.reload();
+          if (await app.displayMode() === 'compact') { await app.display('card'); await new Promise(resolve => setTimeout(resolve, 1500)); }
+        }
+      }
+      assert.deepEqual(page.errors, [], '页面里不能有未处理的错误');
+    } finally {
+      await close();
+    }
+  }
+  return count;
+}
+
+// 在浏览器的画布里比较，不需要额外的图片库。颜色差别很小的像素（抗锯齿）不算。
+function diffInPage(before, after) {
+  const load = data => new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = reject;
+    image.src = 'data:image/png;base64,' + data;
+  });
+  return Promise.all([load(before), load(after)]).then(([a, b]) => {
+    if (a.width !== b.width || a.height !== b.height) return { size: `${a.width}×${a.height} → ${b.width}×${b.height}` };
+    const canvas = document.createElement('canvas');
+    canvas.width = a.width;
+    canvas.height = a.height;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    const pixels = image => { context.drawImage(image, 0, 0); return context.getImageData(0, 0, a.width, a.height); };
+    const first = pixels(a);
+    const second = pixels(b);
+    let changed = 0;
+    for (let i = 0; i < first.data.length; i += 4) {
+      const delta = Math.max(...[0, 1, 2].map(c => Math.abs(first.data[i + c] - second.data[i + c])));
+      if (delta > 16) {
+        changed++;
+        second.data.set([255, 0, 80, 255], i);
+      } else for (let c = 0; c < 3; c++) second.data[i + c] = 200 + second.data[i + c] * 0.2;
+    }
+    context.putImageData(second, 0, 0);
+    return { changed, share: changed / (a.width * a.height), diff: changed ? canvas.toDataURL('image/png').split(',')[1] : '' };
+  });
+}
+
+async function run() {
+  const args = process.argv.slice(2);
+  const option = name => args.find(arg => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+  const directory = path.resolve(root, option('dir') || '.');
+  const only = option('only') || '';
+  if (args[0] === 'save') {
+    if (!only) fs.rmSync(baseline, { recursive: true, force: true });
+    fs.mkdirSync(baseline, { recursive: true });
+    const count = await captureAll(directory, only, async (name, image) => fs.writeFileSync(path.join(baseline, name), image));
+    console.log(`已存 ${count} 张基准图到 ${path.relative(root, baseline)}/`);
+    return;
+  }
+  assert.equal(args[0], 'compare', '用法：screenshots.cjs save | compare');
+  assert.ok(fs.existsSync(baseline), '还没有基准图，先运行 npm run shots:save');
+  const output = fs.mkdtempSync(path.join(os.tmpdir(), 'meow-shots-'));
+  const different = [];
+  const count = await captureAll(directory, only, async (name, image, page) => {
+    const file = path.join(baseline, name);
+    if (!fs.existsSync(file)) { different.push(name + '：没有基准图'); return; }
+    const before = fs.readFileSync(file);
+    if (before.equals(image)) return;
+    const result = await page.evaluate(diffInPage, before.toString('base64'), image.toString('base64'));
+    if (!result.size && !result.changed) return;
+    fs.writeFileSync(path.join(output, name.replace('.png', '-现在.png')), image);
+    if (result.diff) fs.writeFileSync(path.join(output, name.replace('.png', '-差异.png')), Buffer.from(result.diff, 'base64'));
+    different.push(`${name}：${result.size ? '大小变了 ' + result.size : `${result.changed} 个像素不同（${(result.share * 100).toFixed(3)}%）`}`);
+  });
+  if (!different.length) {
+    fs.rmSync(output, { recursive: true });
+    console.log(`${count} 张都和基准图一致`);
+    return;
+  }
+  console.log(`${count} 张里有 ${different.length} 张不同：\n  ${different.join('\n  ')}\n现在的截图和差异图在 ${output}`);
+  process.exitCode = 1;
+}
+
+run().catch(error => { console.error(error.message); process.exitCode = 1; });

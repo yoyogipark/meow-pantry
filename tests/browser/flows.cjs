@@ -1,0 +1,303 @@
+'use strict';
+// 核心流程测试：在真实 Chrome 里像用户一样点击，只检查看得见的结果和重新打开后的数据。
+// 用法：npm run test:flows [-- 名称的一部分]；失败时会存下当时的画面。
+// 测其他目录里的构建结果：npm run test:flows -- --dir=dist
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { launch, root } = require('./harness.cjs');
+const { createApp } = require('./app.cjs');
+
+const flows = {
+  async '首次打开有示例，清空后重新打开不再出现'(app) {
+    assert.equal(await app.statusCount('stock'), 4);
+    await app.clearSamples();
+    assert.equal(await app.statusCount('stock'), 0);
+    await app.reload();
+    assert.equal(await app.statusCount('stock'), 0);
+    assert.equal(await app.page.has('#clearSamplesBtn'), false);
+  },
+
+  async '录入：必填检查、保存、编辑、删除'(app) {
+    await app.clearSamples();
+    await app.openAddForm();
+    await app.submitItem();
+    assert.equal(await app.itemFormOpen(), true, '必填没填完时不能保存');
+    const missing = await app.missingFields();
+    for (const field of ['品牌', '品名', '每袋净含量', '日期']) assert.ok(missing.includes(field), '应提示缺少' + field + '：' + missing);
+    await app.closeItemForm();
+
+    await app.addDry();
+    const saved = ['流程牌', '1.5kg', '150.00元/袋', '生产日期 2026-11-01', '到期日期 2028-04-30', '在库 2'];
+    await app.cardShows('鸡肉猫粮', ...saved);
+    await app.reload();
+    await app.cardShows('鸡肉猫粮', ...saved);
+
+    await app.cardMenu('edit');
+    await app.fillItem({ quantity: '5' });
+    await app.saveItem();
+    await app.cardShows('鸡肉猫粮', '在库 5');
+    await app.reload();
+    await app.cardShows('鸡肉猫粮', '在库 5');
+
+    await app.cardMenu('delete');
+    await app.cancelConfirm();
+    await app.cardShows('鸡肉猫粮', '在库 5');
+    await app.cardMenu('delete');
+    await app.confirm();
+    assert.equal(await app.statusCount('stock'), 0);
+    await app.reload();
+    assert.equal(await app.statusCount('stock'), 0);
+  },
+
+  async '没保存就关闭：可以继续编辑，也可以放弃'(app) {
+    await app.clearSamples();
+    await app.openAddForm();
+    await app.fillItem({ brand: '写了一半' });
+    await app.closeItemForm();
+    assert.match(await app.confirmTitle(), /放弃这次修改/);
+    await app.confirm(); // 继续编辑
+    assert.equal(await app.itemFormOpen(), true);
+    assert.equal(await app.page.evaluate(() => document.querySelector('#fieldBrand').value), '写了一半');
+    await app.closeItemForm();
+    await app.cancelConfirm(); // 放弃修改
+    assert.equal(await app.itemFormOpen(), false);
+    assert.equal(await app.statusCount('stock'), 0);
+  },
+
+  async '投喂：拆封扣余量、撤销、改份量、删除退回'(app) {
+    await app.clearSamples();
+    await app.addCan();
+    await app.openFeedFromCard();
+    await app.feedPortion('半罐');
+    await app.saveFeed();
+    await app.cardShows('三文鱼罐', '开封余 1/2罐', '在库 3', '开封 1');
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    await app.cardShows('三文鱼罐', '在库 3', '开封 0');
+    await app.reload();
+    await app.cardShows('三文鱼罐', '在库 3', '开封 0');
+
+    await app.openFeedFromCard();
+    await app.feedUnit('g');
+    await app.feedAmount('30');
+    await app.palatability('love');
+    await app.saveFeed();
+    await app.cardShows('三文鱼罐', '开封余 64.7%罐', '开封 1');
+    await app.tab('daily');
+    assert.match(await app.dailyRow('三文鱼罐'), /30 ?克/);
+    assert.match(await app.dailyTotal('湿粮'), /30 ?克/);
+
+    // 改份量只改记录，不动已经扣过的库存。
+    await app.dailyMenu('edit');
+    await app.feedAmount('50g');
+    await app.saveFeed();
+    assert.match(await app.dailyRow('三文鱼罐'), /50 ?克/);
+    await app.tab('pantry');
+    await app.cardShows('三文鱼罐', '开封余 64.7%罐');
+
+    await app.reload();
+    await app.tab('daily');
+    assert.match(await app.dailyRow('三文鱼罐'), /50 ?克/);
+    await app.dailyMenu('delete');
+    assert.match(await app.confirmTitle(), /删除这条记录/);
+    await app.confirm();
+    assert.equal(await app.dailyRowCount(), 0);
+    await app.tab('pantry');
+    await app.cardShows('三文鱼罐', '在库 3', '开封 0');
+    await app.reload();
+    await app.cardShows('三文鱼罐', '在库 3', '开封 0');
+  },
+
+  async '喂整罐、全部核销、流水、复购入库'(app) {
+    await app.clearSamples();
+    await app.addCan();
+    await app.openFeedFromCard();
+    await app.feedPortion('1罐');
+    await app.submitFeed();
+    assert.match(await app.confirmTitle(), /会超过每日目标/); // 85 克 > 每日 80 克
+    await app.confirm();
+    await app.feedSaved();
+    await app.waitConfirm('已用完，是否核销');
+    await app.confirm();
+    await app.cardShows('三文鱼罐', '在库 2', '已用 1');
+
+    await app.cardMenu('mark-empty');
+    assert.match(await app.confirmTitle(), /确认库存核销/);
+    await app.confirm();
+    await app.toast('已核销库存');
+    assert.equal(await app.statusCount('stock'), 0);
+    assert.equal(await app.statusCount('redeemed'), 1);
+
+    const history = await app.stockHistory();
+    for (const part of ['新增入库', '库存核销', '+3罐', '−2罐']) assert.ok(history.includes(part), '流水应有「' + part + '」：' + history);
+    const incoming = await app.filterHistory('in');
+    assert.ok(incoming.includes('新增入库') && !incoming.includes('库存核销'), '「入库」筛选只留入库：' + incoming);
+    await app.closeHistory();
+
+    await app.reload();
+    await app.filterStatus('redeemed');
+    await app.cardShows('三文鱼罐', '核销', '同款暂无在库');
+    await app.restock();
+    await app.fillItem({ quantity: '6', produced: '2026-11-15' });
+    await app.saveItem();
+    assert.equal(await app.statusCount('stock'), 1);
+    assert.equal(await app.statusCount('redeemed'), 1);
+    await app.reload();
+    await app.cardShows('三文鱼罐', '在库 6', '生产日期 2026-11-15');
+  },
+
+  async '搜索、状态筛选、极简视图和左滑'(app) {
+    await app.clearSamples();
+    await app.addDry();
+    await app.addCan();
+    await app.addCan({ name: '旧金枪鱼罐', produced: '2024-11-01' });
+    assert.equal(await app.statusCount('expired'), 1);
+    await app.search('三文鱼');
+    await app.cardShows('三文鱼罐', '在库 3');
+    assert.equal(await app.cardText('鸡肉猫粮'), '');
+    await app.search('');
+    await app.cardShows('鸡肉猫粮', '在库 2');
+    await app.filterStatus('expired');
+    await app.cardShows('旧金枪鱼罐');
+    assert.equal(await app.cardText('三文鱼罐'), '');
+    await app.filterStatus('expired');
+
+    await app.display('compact');
+    await app.compactRow('鸡肉猫粮');
+    await app.swipeCompactRow('鸡肉猫粮');
+    assert.equal(await app.swipeActionShown(), true, '左滑露出快捷操作');
+    await new Promise(resolve => setTimeout(resolve, 1500)); // 视图偏好延迟保存
+    await app.reload();
+    assert.equal(await app.displayMode(), 'compact');
+    await app.compactRow('鸡肉猫粮');
+  },
+
+  async '喂食弹窗：下滑关闭，换一天查看记录'(app) {
+    await app.clearSamples();
+    await app.addCan();
+    await app.openFeedFromCard();
+    await app.swipeFeedClosed();
+    assert.equal(await app.feedFormOpen(), false, '下滑关闭');
+    await app.cardShows('三文鱼罐', '开封 0');
+    await app.openFeedFromCard();
+    await app.saveFeed();
+    await app.tab('daily');
+    assert.equal(await app.dailyRowCount(), 1);
+    await app.pickDay('2026-12-01');
+    assert.equal(await app.dailyRowCount(), 0);
+    await app.pickDay('2026-12-02');
+    assert.equal(await app.dailyRowCount(), 1);
+  },
+
+  async '猫咪档案：新建、体重、就医'(app) {
+    await app.clearSamples();
+    await app.tab('profile');
+    await app.createCat({ name: '团子', birthDate: '2023-05-01' });
+    await app.addWeight('4', '2026-11-01');
+    await app.addWeight('4.2');
+    await app.addMedical({ type: '疾病', title: '脚趾发红', hospital: '流程动物医院', cost: '7315', followUp: '2026-12-10' });
+    await app.leaveMedical();
+    await app.reload();
+    await app.tab('profile');
+    const text = (await app.bodyText()).replace(/\s/g, '');
+    for (const part of ['团子·3岁7个月', '较上次+0.2kg', '脚趾发红', '1本年就诊', '1待复诊']) assert.ok(text.includes(part), '档案页应有「' + part + '」：' + text);
+  },
+
+  async '设置：预警天数、币种、每日喂食量会保存并影响统计'(app) {
+    await app.clearSamples();
+    await app.addDry();
+    await app.tab('settings');
+    await app.warnDays(90);
+    await app.currency('JPY');
+    await app.dailyFeed('dry', '60');
+    const expected = { warnDays: '90天', currency: '日元（円）', dry: '60', can: '80', freeze: '10' };
+    assert.deepEqual(await app.settings(), expected);
+    await app.reload();
+    await app.tab('settings');
+    assert.deepEqual(await app.settings(), expected);
+    await app.tab('stats');
+    assert.match(await app.bodyText(), /60 ?克\/天/);
+  },
+
+  async '备份：导出 ZIP、清空、撤销清空、从 ZIP 恢复'(app) {
+    await app.clearSamples();
+    await app.openAddForm();
+    await app.fillItem({ brand: '流程牌', name: '鸡肉猫粮', grams: '1500', quantity: '2', price: '300', produced: '2026-11-01' });
+    await app.attachItemPhoto();
+    await app.saveItem();
+    await app.addCan();
+    await app.filterStatus('stock');
+    await app.openFeedFromCard();
+    await app.saveFeed();
+    await app.tab('profile');
+    await app.createCat({ name: '团子', birthDate: '2023-05-01' });
+    await app.addWeight('4.2');
+
+    const everything = async () => {
+      await app.reload();
+      const pages = {};
+      for (const name of ['pantry', 'daily', 'stats', 'profile']) {
+        await app.tab(name);
+        pages[name] = await app.bodyText();
+      }
+      await app.tab('pantry');
+      pages.photos = await app.page.evaluate(() => Array.from(document.querySelectorAll('[data-action=preview-img] img'))
+        .filter(img => img.src.startsWith('blob:') && img.naturalWidth > 0).length);
+      return pages;
+    };
+    const before = await everything();
+    assert.equal(before.photos, 1, '自己拍的照片应显示出来');
+
+    await app.tab('settings');
+    const zip = await app.backupZip();
+    assert.ok(fs.statSync(zip).size > 1000);
+    await app.clearAll();
+    await app.tab('pantry');
+    assert.equal(await app.statusCount('stock'), 0);
+
+    await app.tab('settings');
+    await app.undoOverwrite();
+    await app.confirm();
+    await app.toast('已撤销上次操作');
+    assert.deepEqual(await everything(), before, '撤销清空后和清空前一样');
+
+    await app.tab('settings');
+    await app.clearAll();
+    await app.restoreZip(zip, 'replace');
+    await app.toast('恢复');
+    assert.deepEqual(await everything(), before, '从 ZIP 恢复后和备份前一样');
+  }
+};
+
+async function run() {
+  const args = process.argv.slice(2);
+  const directory = path.resolve(root, args.find(arg => arg.startsWith('--dir='))?.slice(6) || '.');
+  const filter = args.find(arg => !arg.startsWith('--')) || '';
+  const names = Object.keys(flows).filter(name => name.includes(filter));
+  assert.ok(names.length, '没有名称包含「' + filter + '」的流程');
+  const failures = [];
+  for (const name of names) {
+    const started = Date.now();
+    const { page, close } = await launch({ directory });
+    try {
+      await page.open();
+      await flows[name](createApp(page));
+      assert.deepEqual(page.errors, [], '页面里不能有未处理的错误');
+      console.log(`ok    ${((Date.now() - started) / 1000).toFixed(1).padStart(5)}s  ${name}`);
+    } catch (error) {
+      failures.push(name);
+      const file = path.join(os.tmpdir(), 'meow-flow-failure-' + failures.length + '.png');
+      await page.screenshot().then(image => fs.writeFileSync(file, image)).catch(() => {});
+      console.error(`FAIL  ${name}\n${error.message}\n页面错误：${JSON.stringify(page.errors)}\n当时的画面：${file}`);
+    } finally {
+      await close();
+    }
+  }
+  console.log(`\n${names.length - failures.length}/${names.length} 个流程通过`);
+  if (failures.length) process.exitCode = 1;
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,0 +1,320 @@
+'use strict';
+// 用真实 Chrome 操作页面的小工具：只看界面、只用鼠标键盘，不调用应用内部函数，
+// 所以界面换成别的实现后，同一套流程测试和截图还能继续用。
+// 每次运行都用全新的临时浏览器资料和随机端口，不会碰到 8000 端口的预览和平时用的数据。
+
+const { execFileSync, spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { setTimeout: delay } = require('node:timers/promises');
+const { createPreviewServer } = require('../../scripts/serve-preview.cjs');
+
+const root = path.resolve(__dirname, '../..');
+// 固定在东京时间 2026-12-02 中午，到期天数和「今天」不会随运行日期变化。
+const FIXED_NOW = Date.parse('2026-12-02T12:00:00+09:00');
+
+function findChrome() {
+  for (const candidate of [
+    process.env.CHROME_BIN,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium'
+  ].filter(Boolean)) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  for (const command of ['google-chrome', 'chromium', 'chromium-browser']) {
+    try { return execFileSync('/usr/bin/which', [command], { encoding: 'utf8' }).trim(); }
+    catch { /* 继续找下一个 */ }
+  }
+  throw new Error('找不到 Chrome，可以用 CHROME_BIN 指定路径');
+}
+
+async function poll(check, description, timeout = 10000) {
+  const deadline = Date.now() + timeout;
+  let last;
+  while (Date.now() < deadline) {
+    last = await check();
+    if (last) return last;
+    await delay(50);
+  }
+  throw new Error('等待超时：' + description);
+}
+
+async function connect(url) {
+  if (typeof WebSocket === 'undefined') throw new Error('浏览器测试需要 Node 22 或更新版本');
+  const socket = new WebSocket(url);
+  await new Promise((resolve, reject) => {
+    socket.onopen = resolve;
+    socket.onerror = () => reject(new Error('连不上 Chrome'));
+  });
+  const pending = new Map();
+  const listeners = [];
+  let nextId = 0;
+  socket.onmessage = event => {
+    const message = JSON.parse(event.data);
+    if (!message.id) { listeners.forEach(listener => listener(message)); return; }
+    const task = pending.get(message.id);
+    pending.delete(message.id);
+    if (message.error) task.reject(new Error(task.method + ': ' + message.error.message));
+    else task.resolve(message.result);
+  };
+  return {
+    send(method, params = {}, sessionId) {
+      return new Promise((resolve, reject) => {
+        const id = ++nextId;
+        pending.set(id, { resolve, reject, method });
+        socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+      });
+    },
+    on(listener) { listeners.push(listener); },
+    close() { socket.close(); }
+  };
+}
+
+// 在页面里运行：按 CSS 选择器和可见文字找元素。多个都符合时取最后一个可见的（弹窗在页面后面）。
+function pageFind({ css, text, exact, index }) {
+  const visible = node => {
+    if (!node.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: false })) return false;
+    const box = node.getBoundingClientRect();
+    return box.width > 0 && box.height > 0;
+  };
+  const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
+  let nodes = Array.from(document.querySelectorAll(css)).filter(visible);
+  if (text !== undefined) {
+    nodes = nodes.filter(node => {
+      const own = clean(node.innerText || node.textContent);
+      const label = clean(node.getAttribute('aria-label'));
+      return exact ? own === text || label === text : own.includes(text) || label.includes(text);
+    });
+    // 外层容器也包含同样的文字，只留最里面的。
+    nodes = nodes.filter(node => !nodes.some(other => other !== node && node.contains(other)));
+  }
+  return index === undefined ? nodes[nodes.length - 1] : nodes[index];
+}
+
+const describe = target => (target.text === undefined ? '' : `「${target.text}」`) + target.css;
+
+async function launch({ directory = root, width = 393, height = 852, scale = 1, dark = false } = {}) {
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'meow-browser-'));
+  const downloads = path.join(temporary, 'downloads');
+  fs.mkdirSync(downloads);
+  const server = createPreviewServer(directory);
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const origin = 'http://127.0.0.1:' + server.address().port + '/';
+  const chrome = spawn(findChrome(), [
+    '--headless=new', '--user-data-dir=' + path.join(temporary, 'profile'), '--remote-debugging-port=0',
+    '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
+    '--force-color-profile=srgb', '--font-render-hinting=none', '--lang=zh-CN',
+    '--disable-gpu', '--disable-partial-raster', '--disable-skia-runtime-opts', '--disable-lcd-text', // 让每次截图的抗锯齿一致
+    ...(process.env.CI ? ['--no-sandbox'] : []), 'about:blank'
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let stderr = '';
+  chrome.stderr.on('data', data => { stderr += data; });
+  const exited = new Promise(resolve => chrome.once('exit', resolve));
+  let client;
+
+  async function close() {
+    if (client) client.close();
+    chrome.kill();
+    await Promise.race([exited, delay(5000)]);
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+    fs.rmSync(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+
+  try {
+    const endpoint = await poll(() => /DevTools listening on (ws:\S+)/.exec(stderr)?.[1], 'Chrome 启动', 20000);
+    client = await connect(endpoint);
+    const { targetInfos } = await client.send('Target.getTargets');
+    const { sessionId } = await client.send('Target.attachToTarget',
+      { targetId: targetInfos.find(info => info.type === 'page').targetId, flatten: true });
+    const send = (method, params) => client.send(method, params, sessionId);
+    const errors = [];
+    client.on(message => {
+      if (message.method === 'Runtime.exceptionThrown') {
+        const detail = message.params.exceptionDetails;
+        errors.push(detail.exception?.description || detail.text);
+      }
+    });
+    await client.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
+    await send('Page.enable');
+    await send('Runtime.enable');
+    await send('DOM.enable');
+    await send('Network.enable');
+    await send('Network.setBypassServiceWorker', { bypass: true });
+    await send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Tokyo' });
+    await send('Emulation.setLocaleOverride', { locale: 'zh-CN' });
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: true });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    // 时间从固定时刻开始往前走；重新打开页面也不会倒退，否则新记录会排到旧记录前面。
+    const offset = FIXED_NOW - Date.now();
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+      const RealDate = Date, offset = ${offset};
+      window.Date = class Date extends RealDate {
+        constructor(...args) { super(...(args.length ? args : [RealDate.now() + offset])); }
+        static now() { return RealDate.now() + offset; }
+      };
+    })()` });
+
+    const page = {
+      origin, downloads, errors, send,
+      async evaluate(fn, ...args) {
+        const expression = typeof fn === 'string' ? fn : `(${fn})(...${JSON.stringify(args)})`;
+        const { result, exceptionDetails } = await send('Runtime.evaluate',
+          { expression, awaitPromise: true, returnByValue: true });
+        if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
+        return result.value;
+      },
+      async scheme(name) {
+        await send('Emulation.setEmulatedMedia', { features: [
+          { name: 'prefers-color-scheme', value: name },
+          { name: 'prefers-reduced-motion', value: 'reduce' }
+        ] });
+      },
+      async open(address = origin) {
+        await send('Page.navigate', { url: address });
+        await page.ready();
+      },
+      async reload() {
+        await page.evaluate(() => { window.__beforeReload = true; });
+        await send('Page.reload');
+        await poll(() => page.evaluate(() => !window.__beforeReload).catch(() => false), '页面重新打开');
+        await page.ready();
+      },
+      async ready() {
+        await poll(() => page.evaluate(() => document.readyState === 'complete' &&
+          Boolean(document.querySelector('.bottom-nav'))).catch(() => false), '页面打开');
+        await page.settle();
+      },
+      // 等画面停下来：连续几次页面内容和位置都没变，且没有进行中的动画。
+      async settle(timeout = 8000) {
+        let previous = '';
+        let same = 0;
+        await poll(async () => {
+          const current = await page.evaluate(() => {
+            const moving = document.getAnimations().some(a => a.playState === 'running' &&
+              Number.isFinite(a.effect?.getComputedTiming().endTime));
+            return moving ? 'moving' + Math.random() : document.body.innerText.length + ':' +
+              document.body.getElementsByTagName('*').length + ':' + scrollY;
+          });
+          same = current === previous ? same + 1 : 0;
+          previous = current;
+          return same >= 3;
+        }, '画面稳定', timeout);
+      },
+      async has(css, text, exact) {
+        return page.evaluate(`Boolean((${pageFind})(${JSON.stringify({ css, text, exact })}))`);
+      },
+      async waitFor(css, text, exact) {
+        await poll(() => page.has(css, text, exact), '出现 ' + describe({ css, text }));
+      },
+      async waitGone(css, text, exact) {
+        await poll(async () => !(await page.has(css, text, exact)), '消失 ' + describe({ css, text }));
+      },
+      async text(css, text) {
+        await page.waitFor(css, text);
+        return page.evaluate(`(${pageFind})(${JSON.stringify({ css, text })}).innerText.replace(/\\s+/g, ' ').trim()`);
+      },
+      // 真实鼠标点击：先滚到可见处，再确认中心点上就是这个元素（被挡住就报错）。
+      async tap(css, text, options = {}) {
+        const target = { css, text, ...options };
+        let problem = '';
+        const point = await poll(async () => {
+          const found = await page.evaluate(`(() => {
+            const node = (${pageFind})(${JSON.stringify(target)});
+            if (!node) return { problem: '找不到' };
+            if (node.disabled) return { problem: '按钮不可用' };
+            const box = () => { const r = node.getClientRects()[0]; return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+            const hit = p => { const top = document.elementFromPoint(p.x, p.y); return top && (node.contains(top) ||
+              top.closest('label')?.contains(node)) ? null : { problem: '被挡住：' + (top ? top.tagName + '.' + top.className + '#' + top.id : '在屏幕外') }; };
+            let p = box();
+            if (hit(p)) { node.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); p = box(); }
+            return hit(p) || p;
+          })()`);
+          problem = found.problem || '';
+          return problem ? null : found;
+        }, '可以点 ' + describe(target), options.timeout).catch(error => {
+          throw new Error(error.message + (problem ? '（' + problem + '）' : ''));
+        });
+        const mouse = { x: point.x, y: point.y, button: 'left', clickCount: 1 };
+        await send('Input.dispatchMouseEvent', { ...mouse, type: 'mouseMoved', button: 'none' });
+        await send('Input.dispatchMouseEvent', { ...mouse, type: 'mousePressed' });
+        await send('Input.dispatchMouseEvent', { ...mouse, type: 'mouseReleased' });
+        await page.settle();
+      },
+      // 点进输入框，全选后输入。
+      async type(css, value) {
+        await page.tap(css);
+        await page.evaluate(selector => {
+          const field = document.activeElement?.matches(selector) ? document.activeElement : document.querySelector(selector);
+          field.focus();
+          field.select();
+        }, css);
+        if (value === '') {
+          await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+          await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+        } else await send('Input.insertText', { text: String(value) });
+        await page.settle();
+      },
+      // 日期框和下拉框由系统控件填写，无头浏览器里直接给值并触发同样的事件。
+      async choose(css, value) {
+        await page.waitFor(css);
+        const actual = await page.evaluate((selector, next) => {
+          const field = document.querySelector(selector);
+          const proto = field.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+          Object.getOwnPropertyDescriptor(proto, 'value').set.call(field, next);
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+          field.dispatchEvent(new Event('change', { bubbles: true }));
+          return field.value;
+        }, css, value);
+        if (actual !== value) throw new Error(`${css} 不接受「${value}」`);
+        await page.settle();
+      },
+      // 手指滑动：从元素中心出发，移动 dx / dy。
+      async swipe(css, dx, dy, text) {
+        const start = await poll(() => page.evaluate(`(() => {
+          const node = (${pageFind})(${JSON.stringify({ css, text })});
+          if (!node) return null;
+          let r = node.getBoundingClientRect();
+          if (r.top < 60 || r.bottom > innerHeight - 100) { node.scrollIntoView({ block: 'center', behavior: 'instant' }); r = node.getBoundingClientRect(); }
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        })()`), '可以滑动 ' + describe({ css, text }));
+        await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+        for (let step = 1; step <= 8; step++) {
+          await send('Input.dispatchTouchEvent', { type: 'touchMove',
+            touchPoints: [{ x: start.x + dx * step / 8, y: start.y + dy * step / 8 }] });
+          await delay(16);
+        }
+        await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await delay(400);
+        await page.settle();
+      },
+      async key(key, windowsVirtualKeyCode) {
+        for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode });
+        await page.settle();
+      },
+      async upload(css, files) {
+        const { root: documentNode } = await send('DOM.getDocument');
+        const { nodeId } = await send('DOM.querySelector', { nodeId: documentNode.nodeId, selector: css });
+        await send('DOM.setFileInputFiles', { nodeId, files });
+        await page.settle();
+      },
+      async screenshot(fullPage = false) {
+        await page.evaluate(() => document.fonts.ready.then(() => true));
+        const options = { format: 'png' };
+        if (fullPage) options.captureBeyondViewport = true;
+        return Buffer.from((await send('Page.captureScreenshot', options)).data, 'base64');
+      }
+    };
+    await page.scheme(dark ? 'dark' : 'light');
+    return { page, close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
+
+module.exports = { FIXED_NOW, launch, poll, root };
