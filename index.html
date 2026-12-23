@@ -7,10 +7,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="喵喵粮仓">
   <meta name="color-scheme" content="light dark">
-  <meta name="application-version" content="807">
+  <meta name="application-version" content="808">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EE">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1E1B18">
-  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v807</title>
+  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v808</title>
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
@@ -21,13 +21,13 @@
   <link rel="modulepreload" href="./js/business-root.mjs">
   <link rel="modulepreload" href="./js/sha256.mjs">
   <link rel="modulepreload" href="./js/sha256-vendor.mjs">
-  <link rel="stylesheet" href="./css/tokens.css?v=807">
-  <link rel="stylesheet" href="./css/styles.css?v=807">
-  <link rel="stylesheet" href="./css/profile.css?v=807">
-  <link rel="stylesheet" href="./css/controls.css?v=807">
-  <link rel="stylesheet" href="./css/pantry.css?v=807">
-  <link rel="stylesheet" href="./css/stock-form.css?v=807">
-  <link rel="stylesheet" href="./css/daily.css?v=807">
+  <link rel="stylesheet" href="./css/tokens.css?v=808">
+  <link rel="stylesheet" href="./css/styles.css?v=808">
+  <link rel="stylesheet" href="./css/profile.css?v=808">
+  <link rel="stylesheet" href="./css/controls.css?v=808">
+  <link rel="stylesheet" href="./css/pantry.css?v=808">
+  <link rel="stylesheet" href="./css/stock-form.css?v=808">
+  <link rel="stylesheet" href="./css/daily.css?v=808">
 </head>
 <body>
   <section id="releaseStartupPanel" class="ios-card release-panel release-panel--lg" hidden role="status" aria-live="polite"
@@ -321,17 +321,7 @@
   <div id="flavorOpenModalBackdrop" class="modal-backdrop date-sheet hidden-view" role="dialog" aria-modal="true" aria-labelledby="flavorOpenModalTitle"></div>
 
   <!-- ZIP 导入进度（读取校验与恢复两段共用；不可关闭，完成后自动收起） -->
-  <div id="restoreProgressBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="restoreProgressTitle" aria-describedby="restoreProgressStep">
-    <div class="modal-sheet restore-progress-sheet" aria-busy="true">
-      <div class="restore-progress-heading">
-        <span class="icon-tile icon-tile--accent" aria-hidden="true"><svg class="ui-icon" width="20" height="20" aria-hidden="true"><use href="#ui-inbox"></use></svg></span>
-        <div class="restore-progress-copy"><h3 id="restoreProgressTitle">正在读取备份</h3><p id="restoreProgressStep" role="status">准备中…</p></div>
-        <strong id="restoreProgressPercent" class="restore-progress-percent" aria-hidden="true">0%</strong>
-      </div>
-      <div id="restoreProgressTrack" class="progress-track restore-progress-track" role="progressbar" aria-labelledby="restoreProgressTitle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="restoreProgressBar" class="progress-bar"></span></div>
-      <p class="restore-progress-note">请保持此页面打开，不要切换 App 或锁屏。</p>
-    </div>
-  </div>
+  <div id="restoreProgressBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="restoreProgressTitle" aria-describedby="restoreProgressStep"></div>
   <div id="confirmModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="confirmTitle"></div>
 
   <!-- ==================== 添加复诊（就医详情）：和「确认开封」同一种底部面板（.date-sheet，css/controls.css 第 30 组） ==================== -->
@@ -344,19 +334,19 @@
   <div id="medicalPhotoBackdrop" class="modal-backdrop medical-photo-viewer hidden-view" role="dialog" aria-modal="true" aria-labelledby="medicalPhotoTitle"></div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=807"></script>
-  <script src="./js/constants.js?v=807"></script>
-  <script src="./js/utils.js?v=807"></script>
-  <script src="./js/bundle.js?v=807"></script>
-  <script src="./js/domain.js?v=807"></script>
-  <script src="./js/authority-budget.js?v=807"></script>
-  <script src="./js/storage.js?v=807"></script>
-  <script src="./js/stats.js?v=807"></script>
-  <script src="./js/modal.js?v=807"></script>
-  <script src="./js/ui.js?v=807"></script>
-  <script src="./js/ui-settings.js?v=807"></script>
-  <script src="./js/cat-profile.js?v=807"></script>
-  <script src="./js/medical-record.js?v=807"></script>
-  <script src="./js/app.js?v=807"></script>
+  <script src="./js/covers.js?v=808"></script>
+  <script src="./js/constants.js?v=808"></script>
+  <script src="./js/utils.js?v=808"></script>
+  <script src="./js/bundle.js?v=808"></script>
+  <script src="./js/domain.js?v=808"></script>
+  <script src="./js/authority-budget.js?v=808"></script>
+  <script src="./js/storage.js?v=808"></script>
+  <script src="./js/stats.js?v=808"></script>
+  <script src="./js/modal.js?v=808"></script>
+  <script src="./js/ui.js?v=808"></script>
+  <script src="./js/ui-settings.js?v=808"></script>
+  <script src="./js/cat-profile.js?v=808"></script>
+  <script src="./js/medical-record.js?v=808"></script>
+  <script src="./js/app.js?v=808"></script>
 </body>
 </html>

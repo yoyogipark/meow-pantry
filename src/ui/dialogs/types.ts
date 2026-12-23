@@ -65,3 +65,5 @@ export interface HistoryView {
 }
 
 export interface LightboxView { key: number; title: string; photos: Cover[]; name: string; meta: string; index: number }
+
+export interface RestoreProgressView { title: string; step: string; percent: number }

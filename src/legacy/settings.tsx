@@ -1,6 +1,7 @@
 // 把设置页接到旧代码上：从 MeowPantry 取数据、交给 SettingsPage 显示，并提供点击后的处理。
 // 旧代码照旧调用 UI.renderSettingsView()，调用返回时页面已经更新。
 
+import { importBackupFile } from './backup-import';
 import { clearAllData, setDailyFeed, setDefaultCurrency, setWarnDays } from '../actions/settings';
 import { backupStatus, formatDateTime, formatSnapshotTime, type BackupStatus, type BackupStatusInput } from '../core/backup-status';
 import type { FoodCategory } from '../core/forecast';
@@ -210,7 +211,7 @@ export function installSettings(): void {
     },
     importFile(input) {
       const file = input.files?.[0];
-      if (file) app.App.importBackupFile(file, () => { input.value = ''; });
+      if (file) importBackupFile(app, file, () => { input.value = ''; });
     },
     confirmPendingExport() {
       const pending = app.UI.pendingBackupExport;

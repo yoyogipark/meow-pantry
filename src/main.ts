@@ -8,6 +8,7 @@ import { installForecast } from './legacy/forecast';
 import { installHistory } from './legacy/history';
 import { installLightbox } from './legacy/lightbox';
 import { installMedicalMerge } from './legacy/medical-merge';
+import { installRestoreProgress } from './legacy/restore-progress';
 import { installPantry } from './legacy/pantry';
 import { installProfile } from './legacy/profile';
 import { installSettings } from './legacy/settings';
@@ -16,6 +17,7 @@ import { installStockForm } from './legacy/stock-form';
 
 installForecast();
 installConfirm();
+installRestoreProgress();
 installMedicalMerge();
 installFlavorOpen();
 installHistory();

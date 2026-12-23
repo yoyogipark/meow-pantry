@@ -1,6 +1,7 @@
 // 旧代码（js/*.js）都挂在 window.MeowPantry 上。新代码只通过这个目录接触它，
 // 旧模块换完一个，就从这里删掉一段。这里只声明新代码用到的部分。
 
+import type { Progress, ProgressKind } from '../core/restore-progress';
 import type { Tier } from '../ui/pantry/types';
 import type { ConfirmFact } from '../ui/dialogs/types';
 import type { FormShell } from '../ui/profile/types';
@@ -507,6 +508,27 @@ export interface LegacyState {
 }
 
 /** 打开确认弹窗时的数据版本；用户确认时数据已变化就不执行。 */
+/** 校验过的备份。ok 为 false，或者既不能覆盖也不能合并时，error 说明原因。 */
+export interface CheckedBackup {
+  ok: boolean;
+  error?: string;
+  canRestore?: boolean;
+  canMerge?: boolean;
+  /** 不含照片和附件的 JSON，只能合并。 */
+  isLightweight?: boolean;
+  omittedContent?: { photos?: { count: number }[]; attachments?: string[] } | null;
+  archiveType?: string;
+  archivePhotoRefs?: unknown[];
+  archiveAttachments?: number;
+  restoreJobId?: string;
+  items: unknown[];
+  logs: unknown[];
+  stockHistory: unknown[];
+  missingDeductionTargets?: number;
+  detachedArchives?: number;
+  missingIdCount?: number;
+}
+
 export type Confirmation = { readonly __confirmation: unique symbol };
 
 export interface BackupToken {
@@ -552,6 +574,10 @@ export interface LegacyStorage {
   backupExportTokenCurrent(token: BackupToken): boolean;
   getPreparedRestoreJobs(): Promise<{ jobId: string; state: string }[]>;
   discardRestoreJob(jobId: string): Promise<unknown>;
+  validateAndParseBackup(text: string): CheckedBackup;
+  /** 读取并校验 ZIP，照片和附件放进暂存（restoreJobId）。 */
+  validateAndParseArchive(file: File): Promise<CheckedBackup>;
+  setRestoreProgressListener(listener: ((progress: Progress) => void) | null): void;
   savePreRestoreSnapshot(done: (ok: boolean, snapshot?: unknown, error?: string) => void, options?: { defer: boolean }): void;
   restorePreRestoreSnapshot(done: (ok: boolean, writeFailed?: boolean) => void, confirmation: Confirmation): void;
 }
@@ -600,7 +626,8 @@ export interface LegacyUI {
   openConfirm(title: string, message: string, okLabel: string, onConfirm: ConfirmResult, options?: ConfirmOptions): void;
   switchTab(tab: string): void;
   renderAll(options?: { resetMissingCategory?: boolean }): void;
-  showRestoreProgress(kind: 'export'): void;
+  mountRestoreProgress?(): void;
+  showRestoreProgress(kind: ProgressKind): void;
   hideRestoreProgress(): void;
   isBackupBannerSnoozed(): boolean;
   /** 每种口味还剩多少；remaining 为 true 时返回 HTML。 */
@@ -787,7 +814,6 @@ export interface LegacyApp {
   App: {
     exportCsv(exporter: () => unknown, successMessage: string): void;
     copyTextSummary(): void;
-    importBackupFile(file: File, done: () => void): void;
     clearPantryFilters(): void;
     selectLogDate(date: string): void;
     /** 切换详细 / 极简，并记住。 */

@@ -923,7 +923,7 @@
     });
     bindListPageButtons('historyPaginationBar', 'stockHistoryList', 'historyPage', UI.renderStockHistoryModal);
 
-    // 11. Settings, Backup, Restore, Pre-Restore Undo & Confirm Modal
+    // 11. 首页的备份提醒横幅
     document.getElementById('quickBackupNowBtn').addEventListener('click', function () {
       UI.switchTab('settings');
     });
@@ -931,167 +931,6 @@
       UI.snoozeBackupBanner();
       document.getElementById('unbackedBanner').classList.add('hidden-view');
     });
-    // ZIP import progress sheet: 'read' verifies each file and stages it as it goes; 'apply' re-checks the staged
-    // photos and attachments, then commits.
-    var restoreProgress = { kind: '', percent: 0, frame: 0, latest: null };
-    function formatMegabytes(bytes) { return (bytes / 1000000).toFixed(1); }
-    function renderRestoreProgress() {
-      restoreProgress.frame = 0;
-      var p = restoreProgress.latest;
-      if (!p) return;
-      var ratio = p.total > 0 ? Math.min(1, p.done / p.total) : 0;
-      var percent = restoreProgress.kind === 'read' ? ratio * 95
-        : restoreProgress.kind === 'export' ? (p.phase === 'export-check' ? ratio * 40 : 40 + ratio * 55)
-        : (p.phase === 'photos' ? ratio * 85 : 92);
-      var step = p.phase === 'read' ? '正在校验并暂存文件 ' + formatMegabytes(p.done) + ' / ' + formatMegabytes(p.total) + ' MB'
-        : p.phase === 'photos' ? '正在检查照片与附件 ' + p.done + ' / ' + p.total
-        : p.phase === 'export-check' ? '正在检查照片 ' + p.done + ' / ' + p.total
-        : p.phase === 'export-pack' ? '正在打包文件 ' + formatMegabytes(p.done) + ' / ' + formatMegabytes(p.total) + ' MB'
-        : '正在写入数据…';
-      restoreProgress.percent = Math.max(restoreProgress.percent, Math.round(percent));
-      document.getElementById('restoreProgressBar').style.width = restoreProgress.percent + '%';
-      document.getElementById('restoreProgressTrack').setAttribute('aria-valuenow', String(restoreProgress.percent));
-      document.getElementById('restoreProgressPercent').textContent = restoreProgress.percent + '%';
-      document.getElementById('restoreProgressStep').textContent = step;
-    }
-    function showRestoreProgress(kind) {
-      restoreProgress.kind = kind;
-      restoreProgress.percent = 0;
-      restoreProgress.latest = null;
-      document.getElementById('restoreProgressTitle').textContent = kind === 'read' ? '正在读取备份'
-        : kind === 'export' ? '正在生成备份' : '正在恢复数据';
-      document.getElementById('restoreProgressStep').textContent = '准备中…';
-      document.getElementById('restoreProgressBar').style.width = '0%';
-      document.getElementById('restoreProgressTrack').setAttribute('aria-valuenow', '0');
-      document.getElementById('restoreProgressPercent').textContent = '0%';
-      Storage.setRestoreProgressListener(function (progress) {
-        restoreProgress.latest = progress;
-        if (!restoreProgress.frame) restoreProgress.frame = global.requestAnimationFrame(renderRestoreProgress);
-      });
-      UI.showModal('restoreProgressBackdrop');
-    }
-    function hideRestoreProgress() {
-      Storage.setRestoreProgressListener(null);
-      if (restoreProgress.frame) global.cancelAnimationFrame(restoreProgress.frame);
-      restoreProgress.frame = 0;
-      restoreProgress.kind = '';
-      UI.hideModal('restoreProgressBackdrop');
-    }
-    UI.showRestoreProgress = showRestoreProgress;
-    UI.hideRestoreProgress = hideRestoreProgress;
-
-    function showBackupRestoreConfirmation(check, filename) {
-      if (!check.ok || (!check.canRestore && !check.canMerge)) {
-        UI.showToast(check.error || '备份文件校验未通过');
-        return;
-      }
-      var isLightweight = Boolean(check.isLightweight);
-      var confirmation = Storage.captureConfirmation();
-      var message = '校验通过：包含 ' + Utils.formatQuantity(check.items.length, '条') + '批次记录、' +
-        Utils.formatQuantity(check.logs.length, '条') + '每日记录与 ' +
-        Utils.formatQuantity(check.stockHistory.length, '条') + '库存流水。';
-      if (isLightweight) {
-        var omissions = check.omittedContent || {};
-        message += ' 这是轻量备份，照片 ' + (omissions.photos || []).reduce(function (sum, entry) {
-          return sum + entry.count;
-        }, 0) + ' 张、附件 ' + (omissions.attachments || []).length +
-          ' 个未包含；只能智能合并，现有本地照片及附件不会因缺件而删除。';
-      } else if (check.archiveType === 'complete-zip') {
-        message += ' 完整 ZIP 的全部资源哈希已验证，将暂存 ' +
-          Utils.formatQuantity(check.archivePhotoRefs.length, '张照片') +
-          ' 及 ' + Utils.formatQuantity(check.archiveAttachments || 0, '个附件') + '；权威数据尚未改变。';
-      }
-      if (check.missingDeductionTargets) {
-        message += ' 有 ' + Utils.formatQuantity(check.missingDeductionTargets, '条') +
-          '扣减记录在备份中缺少原批次，历史会保留，缺少原批次时无法自动退库。';
-      }
-      if (check.detachedArchives) {
-        message += ' 有 ' + Utils.formatQuantity(check.detachedArchives, '条') + '归档在备份中缺少原批次。';
-      }
-      if (check.missingIdCount) {
-        message += ' 全量导入确认后将为 ' + check.missingIdCount + ' 条旧商品补充唯一 ID。';
-      }
-      message += isLightweight ? ' 继续前请确认本机缺少的附件内容均可从本地复用。' :
-        '请选择导入方式（覆盖或合并前都会保存单一恢复前快照）：';
-      function discardStaging() {
-        if (check.restoreJobId) Storage.discardRestoreJob(check.restoreJobId).catch(function (error) {
-          UI.showToast('未能清除恢复暂存：' + error.message);
-        });
-      }
-      UI.openConfirm(
-        isLightweight ? '导入轻量 JSON 智能合并' : '导入备份恢复：' + filename,
-        message,
-        '确认' + (isLightweight ? '智能合并' : '导入'),
-        function (useSmartMerge) {
-          var showsProgress = check.archiveType === 'complete-zip';
-          if (showsProgress) showRestoreProgress('apply');
-          UI.applyBackupWithMedicalChoices(check, isLightweight ? true : useSmartMerge, function (ok, error) {
-            if (showsProgress) hideRestoreProgress();
-            if (!ok) {
-              // The checked backup is gone with this sheet; a retry starts from the file again.
-              discardStaging();
-              if (error) UI.openConfirm('无法恢复备份', error, '知道了', function () {}, { confirmTone: 'accent' });
-              return;
-            }
-            UI.renderAll();
-            UI.switchTab('pantry');
-            UI.showToast(useSmartMerge || isLightweight ? '已智能合并备份数据' :
-              ('已恢复 ' + Utils.formatQuantity(check.items.length, '条') + '记录（需要可点设置页撤回）'));
-          }, confirmation);
-        },
-        isLightweight ? {
-          onCancel: discardStaging,
-          onAlternative: discardStaging,
-          alternativeLabel: '取消',
-          confirmTone: 'accent'
-        } : {
-          restoreMode: true,
-          confirmTone: 'accent',
-          onCancel: discardStaging,
-          onAlternative: discardStaging
-        }
-      );
-    }
-
-    // 设置页选好备份文件后调用；done 在读完文件后调用。
-    App.importBackupFile = function (file, done) {
-      if (/\.zip$/i.test(file.name) || file.type === 'application/zip') {
-        showRestoreProgress('read');
-        Storage.validateAndParseArchive(file).then(function (check) {
-          hideRestoreProgress();
-          if (!Storage.canMutate()) {
-            if (check.restoreJobId) Storage.discardRestoreJob(check.restoreJobId).catch(function () {});
-            done();
-            return;
-          }
-          showBackupRestoreConfirmation(check, file.name);
-          done();
-        }).catch(function (error) {
-          hideRestoreProgress();
-          UI.showToast('ZIP 备份读取失败：' + (error && error.message || '未知错误'));
-          done();
-        });
-        return;
-      }
-      if (file.size > 64 * 1024 * 1024) {
-        UI.showToast('JSON 文件超过 64 MiB 读取预算；请使用完整 ZIP 备份。');
-        done();
-        return;
-      }
-      var reader = new FileReader();
-      reader.onload = function (loadEv) {
-        if (!Storage.canMutate()) { done(); return; }
-        var check = Storage.validateAndParseBackup(String(loadEv.target.result || ''));
-        showBackupRestoreConfirmation(check, file.name);
-        done();
-      };
-      reader.onerror = function () {
-        UI.showToast('读取备份文件失败');
-        done();
-      };
-      reader.readAsText(file, 'UTF-8');
-    };
-
   };
 
   App.registerServiceWorker = function () {
@@ -1153,6 +992,7 @@
     UI.syncStaticBrandIcons();
     UI.initModalAccessibility();
     UI.mountConfirm();
+    UI.mountRestoreProgress();
     UI.mountFlavorOpen();
     UI.mountHistory();
     UI.mountLightbox();

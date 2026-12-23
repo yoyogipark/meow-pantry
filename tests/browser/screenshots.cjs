@@ -185,6 +185,15 @@ const screens = {
   '设置-首页': app => app.tab('settings'),
   '设置-清空确认': async app => { await app.tab('settings'); await app.page.tap('#clearAllDataBtn'); },
   '设置-导入确认': async app => { await app.tab('settings'); await app.page.upload('#importJsonInput', [fixture]); await app.waitConfirm('导入备份恢复'); },
+  '设置-导入进度': async app => {
+    await app.tab('settings');
+    await app.page.evaluate(() => {
+      const { Storage, UI } = window.MeowPantry, listen = Storage.setRestoreProgressListener;
+      Storage.setRestoreProgressListener = listener => { listen(listener); listener?.({ phase: 'read', done: 12_300_000, total: 22_900_000 }); };
+      UI.showRestoreProgress('read');
+    });
+    await app.page.waitFor('#restoreProgressPercent', '51%');
+  },
   // 下面几个会改动数据，放在最后（换主题也会保存一次）。
   '设置-待备份': async app => { await app.tab('settings'); await app.currency('JPY'); },
   '设置-备份待确认': async app => { await app.tab('settings'); await app.exportZip(); await app.cancelConfirm(); },

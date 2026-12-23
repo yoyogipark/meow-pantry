@@ -85,7 +85,7 @@
 │   ├── ui-settings.js          # 设置页未迁移的部分：备份大小估算、存储诊断
 │   ├── cat-profile.js          # 猫咪档案与体重的数据规则、日期计算
 │   ├── medical-record.js       # 就医记录的数据规则
-│   ├── app.js                  # 事件绑定、表单提交与 Service Worker 更新
+│   ├── app.js                  # 启动、页面切换、事件绑定与 Service Worker 更新
 │   └── *.mjs                   # 按需加载的模块：协议 2 读写、业务数据根、备份压缩包与 SHA-256
 ├── src/                        # 新代码（TypeScript），逐步替换 js/ 里的旧代码
 │   ├── core/                   # 计算规则，不碰页面和存储
