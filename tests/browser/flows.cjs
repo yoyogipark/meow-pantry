@@ -577,13 +577,12 @@ const flows = {
     assert.match(await page.text('#feedingAttentionCount'), /^3项$/);
 
     // 丢弃过期的餐盒：库存扣掉，提醒少一项。
-    await page.tap('.feeding-expired > summary');
     await page.tap('[data-discard-item]', '鸡肉慕斯餐盒');
     await app.waitConfirm('丢弃过期库存');
     await page.tap('[data-discard-step="-1"]');
     await app.confirm();
     await app.toast('已丢弃 2盒');
-    assert.match(await page.text('#feedingExpiredSummary'), /共 1盒/);
+    assert.match(await page.text('#feedingExpiredList'), /1盒/);
 
     // 从「接下来先喂」记一笔，这一行随之更新。
     await page.tap('#priorityFeedList [data-priority-feed]', undefined, { index: 0 });

@@ -2,6 +2,7 @@
 
 import type { PagerView } from '../components/Pager';
 import type { CatMood } from '../components/CatFace';
+import type { Cover } from '../components/Photo';
 
 export type StatsTab = 'stock' | 'pal' | 'brand';
 export type Currency = 'CNY' | 'JPY';
@@ -20,7 +21,7 @@ export interface StatsView {
 export interface StockView {
   attentionCount: string;
   risks: RiskTask[];
-  expired: { count: string; summary: string; tasks: ExpiredTask[] };
+  expired: ExpiredTask[];
   priority: PriorityEntry[];
   /** 在库价值，每个币种一个。 */
   values: { currency: Currency; amount: string; unit: string }[];
@@ -32,20 +33,20 @@ export interface StockView {
 
 export interface RiskTask {
   itemId: string;
+  cover: Cover;
   brand: string;
   name: string;
-  opening: boolean;
-  days: string;
-  dailyGrams: string;
-  neededDays: string;
+  /** 7 天内到期或要吃完；更晚的只因为预计吃不完才列出来。 */
+  urgent: boolean;
+  deadline: string;
   /** 预计浪费的克数；不会浪费时是 null，改为显示余量。 */
   wasteGrams: string | null;
+  remainingLabel: string;
   remainingGrams: string;
+  neededDays: string;
   estimated: boolean;
-  /** 能喂的那一件；都过期了是 null。 */
+  /** 能喂的那一件；都要先处理过期开封件时是 null。 */
   feedable: { flavorId?: string } | null;
-  /** 已经在「接下来先喂」里，不重复放按钮。 */
-  inPriority: boolean;
 }
 
 export interface ExpiredTask {
@@ -53,10 +54,11 @@ export interface ExpiredTask {
   itemId: string;
   flavorId?: string;
   opened: boolean;
+  cover: Cover;
   brand: string;
   name: string;
-  quantity: string;
   days: string;
+  detail: string;
 }
 
 export interface PriorityEntry {

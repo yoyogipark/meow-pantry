@@ -139,7 +139,6 @@ const screens = {
   '分析-品牌与偏好': app => app.openStats('brand'),
   '分析-展开全部': async app => {
     await app.tab('stats');
-    await app.page.tap('.feeding-expired > summary');
     await app.page.tap('[data-effect-reserve="肠胃"]');
     await app.page.tap('.feeding-timeline > summary');
   },
@@ -154,7 +153,6 @@ const screens = {
   '分析-品牌只看药品': async app => { await app.openStats('brand'); await app.page.tap('[data-brand-scope=med]'); },
   '分析-丢弃过期': async app => {
     await app.tab('stats');
-    await app.page.tap('.feeding-expired > summary');
     await app.page.tap('[data-discard-item]');
   },
   '档案-首页': app => app.tab('profile'),

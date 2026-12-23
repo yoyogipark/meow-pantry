@@ -3258,7 +3258,7 @@ async function run() {
   assert.match(el('forecastValues').textContent, /21\.00元/);
   assert.match(el('forecastValues').textContent, /500円/);
   assert.equal(el('categoryStatsGrid').querySelector('.forecast-empty'), null);
-  assert.ok(el('feedingTasks').classList.contains('hidden-view'));
+  assert.ok(el('feedingTaskGroup').classList.contains('hidden-view'));
   // 零食罐：湿粮卡只算主食，零食卡合并展示，不进「接下来先喂」
   const wetDaysBefore = el('categoryStatsGrid').querySelector('.forecast-tile--can .forecast-days').textContent;
   const wetTile = () => el('categoryStatsGrid').querySelector('.forecast-tile--can');
@@ -3303,22 +3303,13 @@ async function run() {
   legacyWet.openedDate = today;
   state.items.push(make('expired-alert', 2, '杯', { name: '小灶猫饭', expDate: utils.shiftDaysFromToday(-3) }));
   renderEveryTab();
-  assert.equal(el('feedingTaskList').querySelectorAll('.feeding-warning-row').length, 1);
-  assert.match(el('feedingTaskList').textContent, /吃不完风险/);
-  assert.match(el('feedingExpiredList').textContent, /测试牌 小灶猫饭2杯过期 3 天/);
+  assert.equal(el('feedingTaskList').querySelectorAll('.attention-row').length, 1);
+  assert.match(el('feedingTaskList').textContent, /1 天后到期预计浪费/);
+  assert.equal(el('feedingExpiredList').textContent, '测试牌 小灶猫饭过期 3 天2杯 · 未开封');
   assert.equal(el('feedingAttentionCount').textContent, '2项');
-  assert.match(el('feedingExpiredCount').textContent, /^1项已过期$/);
-  assert.match(el('feedingExpiredSummary').textContent, /小灶猫饭 · 共 2杯/);
-  const expiredDetails = el('feedingExpiredTasks');
-  const expiredAction = expiredDetails.querySelector('.feeding-expired-action');
-  assert.equal(expiredDetails.open, false);
-  assert.equal(expiredAction.querySelector('.feeding-expired-action-label--closed').textContent, '展开');
-  assert.equal(expiredAction.querySelector('.feeding-expired-action-label--open').textContent, '收起');
-  expiredDetails.querySelector('summary').click();
-  assert.equal(expiredDetails.open, true);
-  assert.equal(el('feedingExpiredList').querySelectorAll('.feeding-task-row').length, 1);
-  expiredDetails.querySelector('summary').click();
-  assert.equal(expiredDetails.open, false);
+  // 过期的和要尽快吃的分成两组；标题写清楚点开做什么。
+  assert.equal(el('feedingExpiredGroup').querySelector('.attention-head').textContent, '已过期1点开丢弃');
+  assert.equal(el('feedingTaskGroup').querySelector('.attention-head').textContent, '尽快吃1点开记喂食');
   assert.ok(el('categoryStatsGrid').querySelector('.forecast-tile--can .forecast-result--urgent'));
   assert.equal(el('priorityFeedList').querySelector('[data-priority-feed]').dataset.priorityFeed, 'weighted');
   assert.ok(el('expiryMonthTimelineList').querySelector('.feeding-month'));
@@ -3330,7 +3321,7 @@ async function run() {
   assert.match(el('expiryTimelineCountBadge').textContent, new RegExp('^最近 ' + weighted.expDate.slice(0, 4) + '年' + Number(weighted.expDate.slice(5, 7)) + '月'));
   const month = timeline.querySelector('.feeding-month details');
   assert.equal(month.open, false);
-  assert.match(month.querySelector('summary').textContent, /2批/);
+  assert.match(month.querySelector('summary').textContent, /等2批/);
   month.querySelector('summary').click();
   assert.equal(month.open, true);
   assert.match(month.querySelector('.feeding-month-products').textContent, /同月到期商品/);
@@ -3345,7 +3336,7 @@ async function run() {
   assert.equal(el('medStockWatchBox'), null);
   assert.equal(timeline.querySelector('.feeding-month.forecast-result--low .feeding-timeline-med-tag').textContent, '药品');
   assert.match(timeline.querySelector('.feeding-month.forecast-result--low .priority-name').textContent, /大宠爱 外驱/);
-  assert.match(timeline.querySelector('.feeding-month.forecast-result--enough .forecast-days').textContent, /剩 547 天/);
+  assert.match(timeline.querySelector('.feeding-month.forecast-result--enough .forecast-days').textContent, /547 天后/);
   assert.equal(timeline.querySelector('.feeding-month.forecast-result--urgent'), null);
   const snackTile = el('categoryStatsGrid').querySelector('.forecast-tile--treat');
   assert.ok(snackTile.classList.contains('note--mini'));
@@ -3419,19 +3410,13 @@ async function run() {
     make('past-food', 1, '杯', { name: '小灶猫饭', expDate: utils.shiftDaysFromToday(-3) }),
     make('near-one', 1, '杯', { unit_net_weight_g: 85, expDate: utils.shiftDaysFromToday(1) }),
     make('near-five', 1, '杯', { unit_net_weight_g: 85, expDate: utils.shiftDaysFromToday(5) }));
-  const alertRows = Array.from(el('feedingTaskList').querySelectorAll('.feeding-warning-row'));
-  assert.equal(el('feedingAttentionCount').textContent, (alertRows.length + el('feedingExpiredList').querySelectorAll('.feeding-task-row').length) + '项');
-  assert.deepEqual(alertRows.map(row => row.querySelector('.feeding-task-status')), [null, null, null]);
+  const alertRows = Array.from(el('feedingTaskList').querySelectorAll('.attention-row'));
+  assert.equal(el('feedingAttentionCount').textContent, (alertRows.length + el('feedingExpiredList').querySelectorAll('.attention-row').length) + '项');
+  assert.equal(alertRows.length, 3);
   assert.match(el('feedingExpiredList').textContent, /小灶猫饭.*过期 3 天/);
   assert.match(el('feedingExpiredList').textContent, /双莓椰椰餐盒 · 过期口味.*开封过期 2 天/);
-  assert.equal(el('feedingExpiredList').querySelectorAll('.feeding-task-row').length, 2);
-  assert.equal(el('feedingExpiredTasks').open, false);
-  el('feedingExpiredTasks').querySelector('summary').click();
-  assert.equal(el('feedingExpiredTasks').open, true);
-  assert.equal(el('feedingExpiredList').querySelectorAll('.feeding-task-row').length, 2);
-  el('feedingExpiredTasks').querySelector('summary').click();
-  assert.equal(el('feedingExpiredTasks').open, false);
-  assert.match(alertRows[1].textContent, /双莓椰椰餐盒.*开封剩 2 天/);
+  assert.equal(el('feedingExpiredList').querySelectorAll('.attention-row').length, 2);
+  assert.match(alertRows[1].textContent, /双莓椰椰餐盒2 天内吃完开封余 85 克 · 够吃 1 天/);
   assert.doesNotMatch(el('priorityFeedList').textContent, /小灶猫饭|过期口味/);
   assert.match(el('priorityFeedList').textContent, /双莓椰椰餐盒 · 蓝莓兔/);
   assert.equal(el('priorityFeedList').querySelectorAll('.priority-row').length, 3);
@@ -3459,17 +3444,15 @@ async function run() {
     make('no-weight', 1, '袋', { category: 'dry', expDate: utils.shiftDaysFromToday(1) }),
     make('no-rate-supp', 1, '瓶', { category: 'supp', unit_net_weight_g: 100, expDate: utils.shiftDaysFromToday(1) }),
     make('expired-dry', 1, '袋', { category: 'dry', unit_net_weight_g: 100, expDate: yesterday }));
-  const warnings = Array.from(el('feedingTaskList').querySelectorAll('.feeding-warning-row'));
-  assert.equal(el('feedingTasks').tagName, 'SECTION');
+  const warnings = Array.from(el('feedingTaskList').querySelectorAll('.attention-row'));
   assert.equal(el('feedingAttentionCount').textContent, '4项');
-  assert.deepEqual(warnings.map(row => row.querySelector('.feeding-warning-name').textContent),
-    ['另一个品牌 更高风险', '爱肯拿 Acana 草原盛宴', '临期品牌 刚好吃完']);
-  assert.deepEqual(Array.from(warnings[1].querySelectorAll('.feeding-risk-fact'), cell => cell.textContent),
-    ['包装剩 14 天', '50克/天 · 38 天吃完', '预计浪费 ≈1,200 克']);
-  assert.match(warnings[1].textContent, /吃不完风险/);
-  assert.doesNotMatch(warnings[1].textContent, /建议优先投喂/);
-  assert.equal(warnings[1].querySelector('[data-priority-feed]'), null);
-  assert.equal(warnings[2].querySelector('.feeding-task-status'), null);
+  // 7 天内的在前，后面是预计吃不完的，浪费多的在前。
+  assert.deepEqual(warnings.map(row => row.querySelector('.attention-name').textContent),
+    ['临期品牌 刚好吃完', '另一个品牌 更高风险', '爱肯拿 Acana 草原盛宴']);
+  assert.deepEqual(warnings.map(row => row.querySelector('.attention-pill').textContent), ['5 天后到期', '20 天后到期', '14 天后到期']);
+  assert.match(warnings[0].textContent, /余 250 克 · 够吃 5 天/);
+  assert.match(warnings[2].textContent, /预计浪费 ≈1,200 克/);
+  assert.doesNotMatch(warnings[2].textContent, /余 /);
   assert.doesNotMatch(el('feedingTaskList').textContent, /no-rate|no-weight|expired-dry/);
   assert.match(el('feedingExpiredList').textContent, /expired-dry/);
   const priorityRows = Array.from(el('priorityFeedList').querySelectorAll('.priority-row'));
@@ -3477,7 +3460,8 @@ async function run() {
   assert.match(priorityRows[1].textContent, /草原盛宴.*吃不完风险/);
   assert.match(priorityRows[2].textContent, /刚好吃完/);
   warnings[1].click();
-  assert.ok(el('feedModalBackdrop').classList.contains('hidden-view'));
+  assert.equal(el('feedItemId').value, higherRisk.id, '点整行就打开记喂食');
+  ui.closeFeedModal();
   priorityRows[1].querySelector('[data-priority-feed]').click();
   assert.equal(el('feedItemId').value, grassland.id);
   set('feedAmountInput', '50g');
@@ -3492,12 +3476,28 @@ async function run() {
     expDate: utils.shiftDaysFromToday(5)
   });
   reset(grassland, higherRisk, nearExact, extraRisk);
-  const extraWarning = Array.from(el('feedingTaskList').querySelectorAll('.feeding-warning-row'))
+  const extraWarning = Array.from(el('feedingTaskList').querySelectorAll('.attention-row'))
     .find(row => row.textContent.includes('刚好吃完'));
-  assert.ok(extraWarning.querySelector('[data-priority-feed]'));
-  extraWarning.querySelector('[data-priority-feed]').click();
+  extraWarning.click();
   assert.equal(el('feedItemId').value, nearExact.id);
   ui.closeFeedModal();
+
+  // 每组先显示 3 项，其余点「展开全部」。
+  const expandRisks = el('feedingTaskGroup').querySelector('.attention-toggle');
+  assert.equal(el('feedingTaskList').querySelectorAll('.attention-row').length, 3);
+  assert.equal(expandRisks.textContent, '展开全部（共 4项）');
+  expandRisks.click(); await settle();
+  assert.equal(el('feedingTaskList').querySelectorAll('.attention-row').length, 4);
+  expandRisks.click(); await settle();
+  assert.equal(el('feedingTaskList').querySelectorAll('.attention-row').length, 3);
+
+  // 7 天以后才到期、又吃得完的，只在到期时间轴里提醒。
+  reset(make('near-seven', 1, '袋', { category: 'dry', name: '七天', unit_net_weight_g: 100, expDate: utils.shiftDaysFromToday(7) }),
+    make('near-eight', 1, '袋', { category: 'dry', name: '八天', unit_net_weight_g: 100, expDate: utils.shiftDaysFromToday(8) }));
+  assert.match(el('feedingTaskList').textContent, /七天7 天后到期/);
+  assert.doesNotMatch(el('feedingTaskList').textContent, /八天/);
+  assert.match(el('expiryMonthTimelineList').textContent, /八天/);
+  assert.equal(el('feedingExpiredGroup').classList.contains('hidden-view'), true);
 
   const blockedRisk = make('blocked-risk', 2, '罐', {
     unit_net_weight_g: 100, expDate: utils.shiftDaysFromToday(1),
@@ -3507,6 +3507,7 @@ async function run() {
   reset(blockedRisk);
   assert.match(el('feedingTaskList').textContent, /请先处理已过期开封件/);
   assert.equal(el('feedingTaskList').querySelector('[data-priority-feed]'), null);
+  assert.equal(el('feedingTaskList').querySelector('button'), null);
   assert.ok(el('feedingExpiredList').querySelector('[data-discard-item="blocked-risk"]'));
 
   const monthItems = Array.from({ length: 6 }, (_, index) => {
@@ -3534,7 +3535,7 @@ async function run() {
   assert.equal(timeline.querySelectorAll('.feeding-month').length, 6);
   assert.doesNotMatch(timeline.textContent, /未标注|没有填写日期的商品/);
   const firstMonth = timeline.querySelector('.feeding-month details');
-  assert.match(firstMonth.querySelector('summary').textContent, /2批/);
+  assert.match(firstMonth.querySelector('summary').textContent, /等2批/);
   assert.match(firstMonth.textContent, /流せる木製猫砂/);
   assert.match(el('categoryStatsGrid').querySelector('.forecast-tile--supplies .fnote-mini-qty').textContent, /\S/);
   assert.match(el('forecastValues').textContent, /125\.00元/);
@@ -3954,7 +3955,7 @@ async function run() {
     make('fresh-med', 1, '支', { category: 'med' }));
   ui.switchTab('stats');
   assert.equal(el('statsScopeBar'), null);
-  assert.ok(el('feedingTasks').classList.contains('hidden-view'));
+  assert.ok(el('feedingTaskGroup').classList.contains('hidden-view'));
   for (const id of ['near-wet-a', 'near-wet-b', 'near-wet-c']) {
     const item = byId(id);
     domain.appendFeedingLog({ date: today, itemId: id, category: item.category, brand: item.brand, name: item.name });
@@ -6719,7 +6720,7 @@ async function run() {
   renderEveryTab();
   const expiredRow = Array.from(el('feedingExpiredList').children).find(row =>
     row.textContent.includes('草莓鸡') && /过期 \d+ 天/.test(row.textContent));
-  assert.match(expiredRow.textContent, /草莓鸡.*1杯.*过期 \d+ 天/);
+  assert.match(expiredRow.textContent, /草莓鸡开封过期 \d+ 天1杯 · 已开封$/);
   // Sealed units blocked by an expired opened unit stay out of the priority list until it is discarded.
   assert.equal(el('priorityFeedList').querySelector('[data-priority-feed="analysis-batch-a"][data-priority-flavor="chicken"]'), null);
   assert.ok(el('feedingExpiredList').querySelector('[data-discard-item="analysis-batch-a"]'));
@@ -7499,7 +7500,7 @@ async function run() {
   assert.match(card(deadlineItem.id).textContent, /剩0天/);
   assert.equal(card(deadlineItem.id).querySelector('[data-shelf-progress]').getAttribute('aria-label'), '保质期剩余 0.0%');
   assert.match(el('expiryMonthTimelineList').textContent, /local-deadline/);
-  assert.ok(el('feedingExpiredTasks').classList.contains('hidden-view'));
+  assert.ok(el('feedingExpiredGroup').classList.contains('hidden-view'));
   utils.getLocalTodayStr = () => '2027-01-01';
   renderEveryTab();
   assert.equal(domain.evaluateItem(deadlineItem).status, 'expired');

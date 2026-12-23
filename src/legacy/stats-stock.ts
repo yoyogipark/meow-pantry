@@ -3,6 +3,7 @@
 import type { ExpiryRisk } from '../core/forecast';
 import type { MainNote, MainNoteNotice, MiniNote, StockView, TimelineProduct } from '../ui/stats/types';
 import type { LegacyApp, LegacyFlavor, LegacyItem, StockEntry } from './globals';
+import { coverOf } from './pantry-cards';
 
 export interface StockToggles { selectedEffect: string; effectListExpanded: boolean; timelineExpanded: boolean }
 type Metrics = ReturnType<LegacyApp['Stats']['computeOverviewMetrics']>;
@@ -12,6 +13,8 @@ const mainCategories = ['dry', 'can', 'freeze'] as const;
 const miniCategories = ['treat', 'supp', 'med', 'supplies'] as const;
 const effectOrder = ['日常营养', '排毛', '美毛', '补水', '泌尿', '清新口气', '体内驱虫', '体外驱虫'];
 const effectListPreview = 5;
+/** 几天内到期或要吃完才算「需要处理」；更晚的看「未来到期」。 */
+const urgentDays = 7;
 
 /** 开封余量填了一个 0 到 1 之间的数才算知道。 */
 const knownFraction = (fraction: number | undefined): fraction is number => fraction !== undefined && fraction > 0 && fraction < 1;
@@ -27,10 +30,9 @@ export function buildStockView(app: LegacyApp, metrics: Metrics, today: string, 
   const expired = expiredTasks(app);
   const risks = riskTasks(app, forecasts, today);
   const feedNext = priorityEntries(app, risks.byItem).slice(0, 3);
-  const inPriority = new Set(feedNext.map(entry => entry.itemId));
   return {
-    attentionCount: Utils.formatQuantity(risks.tasks.length + expired.tasks.length, '项'),
-    risks: risks.tasks.map(task => ({ ...task, inPriority: inPriority.has(task.itemId) })),
+    attentionCount: Utils.formatQuantity(risks.tasks.length + expired.length, '项'),
+    risks: risks.tasks,
     expired,
     priority: feedNext,
     values: stockValues(app, metrics),
@@ -74,33 +76,25 @@ function expiredTasks(app: LegacyApp): StockView['expired'] {
     return { ...entry, opening, days, rank: (days ?? 0) < 0 ? 0 : opening ? 2 : 1 };
   }).sort((a, b) => a.rank - b.rank || (a.days ?? 0) - (b.days ?? 0));
 
-  const totals: Record<string, number> = Object.create(null);
-  for (const { item, quantity } of rows) {
-    const unit = item.unit || '件';
-    if (Number(quantity) > 0) totals[unit] = Utils.round2((totals[unit] || 0) + Number(quantity));
-  }
-  const first = rows[0]?.item;
-  return {
-    count: Utils.formatQuantity(rows.length, '项') + '已过期',
-    summary: first ? [first.brand, first.name].filter(Boolean).join(' ') + (rows.length > 1 ? ' 等' : '') + ' · 共 ' + formatUnits(app, totals) : '',
-    tasks: rows.map((entry, index) => ({
-      key: [entry.item.id, entry.flavor?.id ?? '', entry.opened, index].join('|'),
-      itemId: entry.item.id,
-      flavorId: entry.flavor?.id,
-      opened: entry.opened,
-      brand: entry.item.brand,
-      name: displayName(entry) + (entry.shared ? ' · 共用密封整盒' : ''),
-      quantity: Utils.formatQuantity(entry.quantity, entry.item.unit || '件'),
-      days: Utils.formatExpiryShort(entry.days, entry.opening)
-    }))
-  };
+  return rows.map((entry, index) => ({
+    key: [entry.item.id, entry.flavor?.id ?? '', entry.opened, index].join('|'),
+    itemId: entry.item.id,
+    flavorId: entry.flavor?.id,
+    opened: entry.opened,
+    cover: coverOf(app, entry.item),
+    brand: entry.item.brand,
+    name: displayName(entry) + (entry.shared ? ' · 共用密封整盒' : ''),
+    days: Utils.formatExpiryShort(entry.days, entry.opening),
+    detail: Utils.formatQuantity(entry.quantity, entry.item.unit || '件') + (entry.opened ? ' · 已开封' : ' · 未开封')
+  }));
 }
 
 /** 同一口味有一件开封的已经过期，要先处理它，不能接着开新的。 */
 const blockedByExpiredOpen = (entry: StockEntry, entries: StockEntry[]) =>
   !entry.opened && entries.some(other => other.flavor === entry.flavor && other.opened && other.evaluation.status === 'expired');
 
-function riskTasks({ state, Domain, Utils, Forecast }: LegacyApp, forecasts: Forecasts, today: string) {
+function riskTasks(app: LegacyApp, forecasts: Forecasts, today: string) {
+  const { state, Domain, Utils, Forecast } = app;
   const byItem = new Map<string, ExpiryRisk>();
   const tasks = state.items.filter(item => item.quantity > 0).flatMap(item => {
     const forecast = (forecasts as Partial<Record<string, Forecasts['dry']>>)[item.category];
@@ -111,28 +105,33 @@ function riskTasks({ state, Domain, Utils, Forecast }: LegacyApp, forecasts: For
     const estimate = Forecast.expiryRisk(item, forecast.dailyGrams, today);
     const risk = estimate?.atRisk ? estimate : null;
     if (risk) byItem.set(item.id, risk);
-    const near = available.filter(entry => entry.evaluation.status === 'expiring')
+    const near = available.filter(entry => entry.evaluation.status === 'expiring' && entry.evaluation.effectiveDays <= urgentDays)
       .sort((a, b) => a.evaluation.effectiveDays - b.evaluation.effectiveDays)[0]?.evaluation;
     if (!risk && !near) return [];
     const feedable = available.filter(entry => !blockedByExpiredOpen(entry, entries))
       .sort((a, b) => Number(b.opened) - Number(a.opened))[0];
-    return [{ item, risk, near, feedable, stock: { grams: stock.grams, estimated: stock.estimated }, rate: forecast.dailyGrams }];
-  }).sort((a, b) => Number(Boolean(b.risk)) - Number(Boolean(a.risk)) ||
-    (a.risk && b.risk ? b.risk.leftoverGrams - a.risk.leftoverGrams || a.risk.daysRemaining - b.risk.daysRemaining
-      : a.near && b.near ? a.near.effectiveDays - b.near.effectiveDays : 0));
+    const days = Math.max(0, risk ? risk.daysRemaining : near!.effectiveDays);
+    const opening = risk ? risk.deadline === 'opened' : near!.openRemaining !== null && near!.openRemaining <= (near!.expDays ?? Infinity);
+    // 只有开封的那部分要赶着吃完时，写开封的余量，不写整批的。
+    const openedGrams = opening && !risk
+      ? stock.openedPackages.filter(entry => entry.days >= 0 && entry.days <= days).reduce((sum, entry) => sum + entry.grams, 0) : 0;
+    return [{ item, risk, days, opening, urgent: days <= urgentDays, feedable, openedGrams, grams: openedGrams || stock.grams, estimated: stock.estimated, rate: forecast.dailyGrams }];
+  }).sort((a, b) => Number(b.urgent) - Number(a.urgent) || (a.urgent ? a.days - b.days : 0) ||
+    (b.risk?.leftoverGrams ?? 0) - (a.risk?.leftoverGrams ?? 0) || a.days - b.days);
   return {
     byItem,
-    tasks: tasks.map(({ item, risk, near, feedable, stock, rate }) => ({
+    tasks: tasks.map(({ item, risk, days, opening, urgent, feedable, openedGrams, grams, estimated, rate }) => ({
       itemId: item.id,
+      cover: coverOf(app, item),
       brand: item.brand,
       name: item.name,
-      opening: risk ? risk.deadline === 'opened' : near!.openRemaining !== null && near!.openRemaining <= (near!.expDays ?? Infinity),
-      days: Utils.formatNumber(Math.max(0, risk ? risk.daysRemaining : near!.effectiveDays)),
-      dailyGrams: Utils.formatNumber(rate, 2),
-      neededDays: Utils.formatNumber(Math.ceil(stock.grams / rate)),
+      urgent,
+      deadline: Math.round(days) === 0 ? (opening ? '今天吃完' : '今天到期') : `${Utils.formatNumber(days)} ${opening ? '天内吃完' : '天后到期'}`,
       wasteGrams: risk ? Utils.formatNumber(risk.leftoverGrams, 0) : null,
-      remainingGrams: Utils.formatNumber(stock.grams, 0),
-      estimated: stock.estimated,
+      remainingLabel: openedGrams ? '开封余' : '余',
+      remainingGrams: Utils.formatNumber(grams, 0),
+      neededDays: Utils.formatNumber(Math.ceil(grams / rate)),
+      estimated,
       feedable: feedable ? { flavorId: feedable.flavor?.id } : null
     }))
   };
@@ -351,8 +350,8 @@ function timeline({ state, Domain, Utils, getCategoryGroup }: LegacyApp, today: 
         year: month.slice(0, 4),
         month: Utils.formatNumber(Number(month.slice(5, 7))),
         tone: days < 0 ? 'urgent' : days <= 30 ? 'low' : 'enough',
-        count: Utils.formatQuantity(rows.length, '批'),
-        days: Utils.formatExpiryShort(days, false),
+        count: rows.length > 1 ? '等' + Utils.formatQuantity(rows.length, '批') : '',
+        days: days < 0 ? Utils.formatExpiryShort(days, false) : Math.round(days) === 0 ? '今天' : Utils.formatNumber(days) + ' 天后',
         products: rows.map(row => row.item).sort((a, b) => a.expDate!.localeCompare(b.expDate!)).map((item): TimelineProduct => ({
           id: item.id, brand: item.brand, name: item.name, isMedicine: getCategoryGroup(item.category) === 'med',
           date: Utils.formatListDate(item.expDate, '未填写到期日期')

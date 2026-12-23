@@ -1,5 +1,5 @@
 // 全 App 唯一的版本号。升级用 npm run version:pwa（自动 +1，并同步 index.html），其他地方不要手写版本号。
-const APP_VERSION = 813;
+const APP_VERSION = 814;
 const CACHE_PREFIX = 'meow-pantry-pwa-';
 const CACHE_NAME = CACHE_PREFIX + 'v' + APP_VERSION;
 const CORE_ASSETS = [

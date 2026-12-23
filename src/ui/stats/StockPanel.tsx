@@ -1,19 +1,21 @@
 // 「消耗与到期」：需要处理、接下来先喂、粮仓储备、功效储备、未来到期。
 // 相邻的文字拼成一个字符串再输出：分成几段的话，浏览器会各自取整宽度，小胶囊会差半个像素。
 
-import { Fragment, useRef } from 'react';
+import { Fragment, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { EmptyNote } from '../components/EmptyNote';
 import { FeedButton } from '../components/FeedButton';
 import { Markup } from '../components/Markup';
+import { Photo, type Cover } from '../components/Photo';
 import { UiIcon } from '../components/UiIcon';
 import { cx } from '../cx';
 import { useRemeasureOnResize } from '../useRemeasure';
 import { CardIcon } from './CardHeading';
 import { MiniQuantity } from './MiniQuantity';
-import type { EffectReserve, MainNote, MainNoteNotice, MiniNote, RiskTask, StatsActions, StockView, Timeline, TimelineProduct } from './types';
+import type { EffectReserve, MainNote, MainNoteNotice, MiniNote, StatsActions, StockView, Timeline, TimelineProduct } from './types';
 
 const estimateHint = '有开封余量未填写，预测按整件估算';
 const timelinePreview = 5;
+const attentionPreview = 3;
 
 export function StockPanel({ view, actions }: { view: StockView; actions: StatsActions }) {
   const grid = useRef<HTMLDivElement>(null);
@@ -89,74 +91,76 @@ function Attention({ view, actions }: { view: StockView; actions: StatsActions }
   const { risks, expired } = view;
   return (
     <section id="feedingAttention" aria-labelledby="feedingAttentionTitle"
-      className={cx('ios-card stitch-pad feeding-attention', !risks.length && !expired.tasks.length && 'hidden-view')}>
+      className={cx('ios-card stitch-pad feeding-attention', !risks.length && !expired.length && 'hidden-view')}>
       <div className="analysis-card-heading">
         <CardIcon name="alert" tone="danger" /><h2 id="feedingAttentionTitle" className="analysis-card-title">需要处理</h2>
         <span id="feedingAttentionCount" className="analysis-card-badge analysis-card-badge--danger">{view.attentionCount}</span>
       </div>
-      <section id="feedingTasks" className={cx(!risks.length && 'hidden-view')} aria-label="吃不完风险与临期">
-        <div id="feedingTaskList" className="feeding-risk-list">
-          {risks.map((task, index) => (
-            <Fragment key={task.itemId}>
-              {index > 0 && <div className="feeding-divider" aria-hidden="true" />}
-              <RiskRow task={task} actions={actions} />
-            </Fragment>
-          ))}
-        </div>
-      </section>
-      <details id="feedingExpiredTasks" className={cx('feeding-expired', !expired.tasks.length && 'hidden-view')}>
-        <summary>
-          <span className="feeding-expired-copy">
-            <strong id="feedingExpiredCount">{expired.count}</strong><small id="feedingExpiredSummary">{expired.summary}</small>
-          </span>
-          <span className="feeding-expired-action">
-            <span className="feeding-expired-action-label--closed">展开</span>
-            <span className="feeding-expired-action-label--open">收起</span>
-          </span>
-        </summary>
-        <div id="feedingExpiredList" className="feeding-task-list">
-          {expired.tasks.map((task, index) => (
-            <Fragment key={task.key}>
-              {index > 0 && <div className="feeding-divider feeding-divider--expired" aria-hidden="true" />}
-              <button type="button" className="feeding-task-row" data-discard-item={task.itemId} data-discard-opened={task.opened}
-                data-discard-flavor={task.flavorId} onClick={() => actions.discardExpired(task.itemId, task.flavorId ?? '', task.opened)}>
-                <span className="feeding-task-dot" aria-hidden="true" />
-                <span className="feeding-task-name" title={[task.brand, task.name].filter(Boolean).join(' ')}>
-                  {task.brand && <><small>{task.brand}</small> </>}<strong>{task.name}</strong>
-                </span>
-                <span className="feeding-task-quantity">{task.quantity}</span>
-                <span className="feeding-task-days">{task.days}</span>
-                <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m9 18 6-6-6-6" /></svg>
-              </button>
-            </Fragment>
-          ))}
-        </div>
-      </details>
+      {/* 两组点开做的事不同（丢弃、记喂食），所以分开放，不混在一张列表里。 */}
+      <AttentionGroup id="feedingExpired" tone="expired" title="已过期" hint="点开丢弃" rows={expired.map(task => (
+        <AttentionRow key={task.key} task={task} tone="expired" pill={task.days} data-discard-item={task.itemId} data-discard-opened={task.opened}
+          data-discard-flavor={task.flavorId} onClick={() => actions.discardExpired(task.itemId, task.flavorId ?? '', task.opened)}>
+          <span>{task.detail}</span>
+        </AttentionRow>
+      ))} />
+      <AttentionGroup id="feedingTask" tone="eat" title="尽快吃" hint="点开记喂食" rows={risks.map(task => (
+        <AttentionRow key={task.itemId} task={task} tone={task.urgent ? 'urgent' : 'soon'} pill={task.deadline} data-priority-feed={task.feedable ? task.itemId : undefined}
+          data-priority-flavor={task.feedable?.flavorId} onClick={task.feedable ? () => actions.feed(task.itemId, task.feedable!.flavorId) : undefined}>
+          {task.wasteGrams !== null ? <span className="attention-waste">{`预计浪费 ≈${task.wasteGrams} 克`}</span>
+            : <span>{task.remainingLabel + ' '}<b>{task.remainingGrams}</b> 克 · 够吃 <b>{task.neededDays}</b> 天</span>}
+          {task.estimated && <span>开封余量未填写，按整件估算</span>}
+          {!task.feedable && <span>请先处理已过期开封件</span>}
+        </AttentionRow>
+      ))} />
     </section>
   );
 }
 
-function RiskRow({ task, actions }: { task: RiskTask; actions: StatsActions }) {
-  const risky = task.wasteGrams !== null;
+function AttentionGroup({ id, tone, title, hint, rows }: { id: string; tone: 'expired' | 'eat'; title: string; hint: string; rows: ReactElement[] }) {
+  const [expanded, setExpanded] = useState(false);
   return (
-    <div className={'feeding-warning-row feeding-warning-row--' + (risky ? 'risk' : 'expiring')}>
-      <div className="feeding-warning-heading">
-        <span className="feeding-warning-name">{task.brand && <><span>{task.brand}</span> </>}<strong>{task.name}</strong></span>
-        {risky && <span className="feeding-task-status feeding-task-status--risk">吃不完风险</span>}
+    <section id={id + 'Group'} aria-labelledby={id + 'Title'} className={cx('attention-group attention-group--' + tone, !rows.length && 'hidden-view')}>
+      <div className="attention-head">
+        <h3 id={id + 'Title'} className="attention-title">{title}</h3><b className="attention-count">{rows.length}</b>
+        <span className="attention-hint">{hint}</span>
       </div>
-      <div className="feeding-risk-facts">
-        <span className="feeding-risk-fact feeding-risk-fact--soon">{task.opening ? '开封剩 ' : '包装剩 '}<b>{task.days}</b> 天</span>
-        <span className="feeding-risk-fact"><b>{task.dailyGrams}</b>克/天 · <b>{task.neededDays}</b> 天吃完</span>
-        {risky ? <span className="feeding-risk-fact feeding-risk-fact--danger">预计浪费 <b>{'≈' + task.wasteGrams}</b> 克</span>
-          : <span className="feeding-risk-fact">余 <b>{task.remainingGrams}</b> 克</span>}
+      <div id={id + 'List'}>
+        {(expanded ? rows : rows.slice(0, attentionPreview)).map((row, index) => (
+          <Fragment key={row.key}>
+            {index > 0 && <div className="feeding-divider" aria-hidden="true" />}
+            {row}
+          </Fragment>
+        ))}
       </div>
-      {task.estimated && <p className="feeding-warning-note">开封余量未填写，按整件估算</p>}
-      {!task.feedable && <p>请先处理已过期开封件。</p>}
-      {task.feedable && !task.inPriority && (
-        <div className="feeding-warning-action"><FeedButton itemId={task.itemId} flavorId={task.feedable.flavorId} onFeed={actions.feed} /></div>
+      {rows.length > attentionPreview && (
+        <button type="button" className="attention-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? '收起' : `展开全部（共 ${rows.length}项）`}
+        </button>
       )}
-    </div>
+    </section>
   );
+}
+
+/** 整行可点；没有 onClick 时只是一行说明。 */
+function AttentionRow({ task, tone, pill, children, onClick, ...data }: {
+  task: { cover: Cover; brand: string; name: string }; tone: 'expired' | 'urgent' | 'soon'; pill: string; children: ReactNode; onClick?: () => void;
+  [attribute: `data-${string}`]: string | boolean | undefined;
+}) {
+  const className = 'attention-row attention-row--' + tone;
+  const content = (
+    <>
+      <span className="attention-photo"><Photo cover={task.cover} /></span>
+      <span className="attention-copy">
+        <span className="attention-name">{task.brand && <><span>{task.brand}</span> </>}<strong>{task.name}</strong></span>
+        <span className="attention-facts">
+          <span className="attention-pill">{pill.split(/([\d,]+)/).map((part, index) => index % 2 ? <b key={index}>{part}</b> : part)}</span>
+          {children}
+        </span>
+      </span>
+      {onClick && <UiIcon name="chevron-right" />}
+    </>
+  );
+  return onClick ? <button type="button" className={className} onClick={onClick} {...data}>{content}</button> : <div className={className}>{content}</div>;
 }
 
 const mainPaper = { can: 'yellow', dry: 'orange', freeze: 'blue' };
@@ -307,15 +311,15 @@ function TimelineList({ timeline, onToggle }: { timeline: Timeline; onToggle(): 
           const [first, ...others] = month.products;
           const heading = (
             <>
+              <span className="feeding-month-dot" aria-hidden="true" />
               <span className="feeding-month-name feeding-month-cal" title={month.title}><i><span>{month.year}</span></i><b>{month.month + '月'}</b></span>
-              <span>{month.count}</span><span className="forecast-days">{month.days}</span>
+              <TimelineProductName product={first!} count={month.count} />
+              <span className="forecast-days">{month.days}</span>
               <span className="feeding-month-chevron" aria-hidden="true" />
-              <TimelineProductName product={first!} />
             </>
           );
           return (
             <li key={month.key} className={'feeding-month forecast-result--' + month.tone}>
-              <span className="forecast-dot" aria-hidden="true" />
               {others.length ? (
                 <details>
                   <summary>{heading}</summary>
@@ -337,10 +341,10 @@ function TimelineList({ timeline, onToggle }: { timeline: Timeline; onToggle(): 
   );
 }
 
-function TimelineProductName({ product }: { product: TimelineProduct }) {
+function TimelineProductName({ product, count }: { product: TimelineProduct; count?: string }) {
   return (
     <span className="feeding-timeline-product">
-      <span className="priority-name"><span>{product.brand}</span> <strong>{product.name}</strong></span>
+      <span className="priority-name"><span>{product.brand}</span> <strong>{product.name}</strong>{count && <> <small>{count}</small></>}</span>
       {product.isMedicine && <span className="feeding-timeline-med-tag">药品</span>}
     </span>
   );
