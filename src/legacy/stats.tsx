@@ -16,22 +16,28 @@ import { buildStockView, type StockToggles } from './stats-stock';
 
 const emptyStats = {
   stock: { attentionCount: '', expired: [], feedNext: { urgent: [], surplus: [], rest: [] }, values: [], mainNotes: [], miniNotes: [],
-    effects: { count: '', badges: [], selected: null }, timeline: { nearest: '', total: '', months: [], expanded: false, totalText: '' } },
+    effects: { count: '', badges: [], selected: null }, timeline: { open: false, nearest: '', total: '', months: [], expanded: false, totalText: '' } },
   pal: { total: '', groups: [], tiers: [], distributionLabel: '', filter: null, reviewCount: '', records: [], pager: { ...hiddenPager, total: '' }, empty: null },
   brand: { feedCount: '', feedEmpty: null, foods: [], care: [], scopes: [], sortingByStock: false, currency: 'CNY', note: '', total: '',
     brands: [], brandsEmpty: '', showAll: null }
 } satisfies Omit<StatsView, 'blocked' | 'tab'>;
 
 const surplusKey = 'mp_feed_surplus_expanded';
-function loadSurplusExpanded(): string[] {
-  try { return (localStorage.getItem(surplusKey) ?? '').split(',').filter(Boolean); } catch { return []; }
+const timelineKey = 'mp_timeline_open';
+/** 展开状态只存在这台设备上，读写失败时按收起处理。 */
+function recall(key: string): string {
+  try { return localStorage.getItem(key) ?? ''; } catch { return ''; }
+}
+function remember(key: string, value: string): void {
+  try { localStorage.setItem(key, value); } catch { /* 只影响下次是否展开 */ }
 }
 
 export function installStats(): void {
   const app = legacyApp();
   const mount = pageMounter('viewStats');
   let view: StatsView = { blocked: false, tab: 'stock', ...emptyStats };
-  const toggles: StockToggles = { selectedEffect: '', effectListExpanded: false, timelineExpanded: false, surplusExpanded: new Set(loadSurplusExpanded()) };
+  const toggles: StockToggles = { selectedEffect: '', effectListExpanded: false, timelineExpanded: false, timelineOpen: recall(timelineKey) === '1',
+    surplusExpanded: new Set(recall(surplusKey).split(',').filter(Boolean)) };
 
   const show = () => mount(<StatsPage view={view} actions={actions} />);
 
@@ -90,7 +96,13 @@ export function installStats(): void {
       const next = new Set(toggles.surplusExpanded);
       if (!next.delete(category)) next.add(category);
       toggles.surplusExpanded = next;
-      try { localStorage.setItem(surplusKey, Array.from(next).join(',')); } catch { /* 只影响下次是否展开 */ }
+      remember(surplusKey, Array.from(next).join(','));
+      update();
+    },
+    openTimeline(open) {
+      if (open === toggles.timelineOpen) return;
+      toggles.timelineOpen = open;
+      remember(timelineKey, open ? '1' : '');
       update();
     },
     toggleTimeline() { toggles.timelineExpanded = !toggles.timelineExpanded; update(); },

@@ -3324,10 +3324,12 @@ async function run() {
   assert.match(el('expiryTimelineCountBadge').textContent, new RegExp('^最近 ' + weighted.expDate.slice(0, 4) + '年' + Number(weighted.expDate.slice(5, 7)) + '月'));
   const month = timeline.querySelector('.feeding-month details');
   assert.equal(month.open, false);
-  assert.match(month.querySelector('summary').textContent, /等2批/);
+  assert.match(month.querySelector('summary').textContent, /2批共 2 批/);
   month.querySelector('summary').click();
   assert.equal(month.open, true);
-  assert.match(month.querySelector('.feeding-month-products').textContent, /同月到期商品/);
+  const [, dueMonth, dueDay] = weighted.expDate.split('-').map(Number);
+  assert.deepEqual(Array.from(month.querySelectorAll('.feeding-month-products li'), row => row.textContent),
+    ['测试牌 weighted', '测试牌 同月到期商品'].map(name => `${name}${dueMonth}月${dueDay}日`), '展开后每一批都有日期，包括第一批');
   state.items.pop();
   const beforeTimelineExamples = state.items;
   state.items = [
@@ -3541,7 +3543,7 @@ async function run() {
   assert.equal(timeline.querySelectorAll('.feeding-month').length, 6);
   assert.doesNotMatch(timeline.textContent, /未标注|没有填写日期的商品/);
   const firstMonth = timeline.querySelector('.feeding-month details');
-  assert.match(firstMonth.querySelector('summary').textContent, /等2批/);
+  assert.match(firstMonth.querySelector('summary').textContent, /2批共 2 批/);
   assert.match(firstMonth.textContent, /流せる木製猫砂/);
   assert.match(el('categoryStatsGrid').querySelector('.forecast-tile--supplies .fnote-mini-qty').textContent, /\S/);
   assert.match(el('forecastValues').textContent, /125\.00元/);

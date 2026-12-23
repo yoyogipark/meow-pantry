@@ -54,7 +54,7 @@ export function StockPanel({ view, actions }: { view: StockView; actions: StatsA
         <Effects effects={view.effects} actions={actions} />
       </section>
 
-      <details className="ios-card feeding-extra feeding-timeline">
+      <details className="ios-card feeding-extra feeding-timeline" open={view.timeline.open} onToggle={event => { if (event.target === event.currentTarget) actions.openTimeline(event.currentTarget.open); }}>
         <summary className="analysis-card-heading">
           <CardIcon name="calendar" tone="freeze" /><span className="analysis-card-title">未来到期时间轴</span>
           {' '}<small id="expiryTimelineCountBadge" className="analysis-card-meta">
@@ -342,23 +342,25 @@ function TimelineList({ timeline, onToggle }: { timeline: Timeline; onToggle(): 
     <>
       <ol className="feeding-month-track">
         {(expanded ? months : months.slice(0, timelinePreview)).map(month => {
-          const [first, ...others] = month.products;
+          const several = month.products.length > 1;
           const heading = (
             <>
               <span className="feeding-month-dot" aria-hidden="true" />
               <span className="feeding-month-name feeding-month-cal" title={month.title}><i><span>{month.year}</span></i><b>{month.month + '月'}</b></span>
-              <TimelineProductName product={first!} count={month.count} />
+              <TimelineProductName product={month.products[0]!} />
+              {/* 收起时写最早到期的那批和批数，展开后全部列在下面，这里只写总数（用样式切换） */}
+              {several && <><span className="feeding-month-count">{month.count + '批'}</span><strong className="feeding-month-total">{`共 ${month.count} 批`}</strong></>}
               <span className="forecast-days">{month.days}</span>
               <span className="feeding-month-chevron" aria-hidden="true" />
             </>
           );
           return (
             <li key={month.key} className={'feeding-month forecast-result--' + month.tone}>
-              {others.length ? (
+              {several ? (
                 <details>
                   <summary>{heading}</summary>
                   <ul className="feeding-month-products">
-                    {others.map(product => <li key={product.id}><TimelineProductName product={product} /><time>{product.date}</time></li>)}
+                    {month.products.map(product => <li key={product.id}><TimelineProductName product={product} /><time>{product.date}</time></li>)}
                   </ul>
                 </details>
               ) : <div className="feeding-month-summary">{heading}</div>}
@@ -375,10 +377,10 @@ function TimelineList({ timeline, onToggle }: { timeline: Timeline; onToggle(): 
   );
 }
 
-function TimelineProductName({ product, count }: { product: TimelineProduct; count?: string }) {
+function TimelineProductName({ product }: { product: TimelineProduct }) {
   return (
     <span className="feeding-timeline-product">
-      <span className="priority-name"><span>{product.brand}</span> <strong>{product.name}</strong>{count && <> <small>{count}</small></>}</span>
+      <span className="priority-name"><span>{product.brand}</span> <strong>{product.name}</strong></span>
       {product.isMedicine && <span className="feeding-timeline-med-tag">药品</span>}
     </span>
   );

@@ -590,6 +590,20 @@ const flows = {
     await app.saveFeed();
     assert.match(await page.text('#priorityFeedList .attention-row', '金枪鱼主食罐'), /余 23 克/);
 
+    // 到期时间轴默认收起；展开后刷新页面还是展开的。
+    const timelineOpen = () => page.evaluate(() => document.querySelector('.feeding-timeline').open);
+    assert.equal(await timelineOpen(), false);
+    await page.tap('.feeding-timeline > summary');
+    await new Promise(resolve => setTimeout(resolve, 200));
+    await app.reload();
+    await app.tab('stats');
+    assert.equal(await timelineOpen(), true);
+    await page.tap('.feeding-timeline > summary');
+    await new Promise(resolve => setTimeout(resolve, 200));
+    await app.reload();
+    await app.tab('stats');
+    assert.equal(await timelineOpen(), false);
+
     // 功效徽章展开商品，再打开商品详情。
     await page.tap('[data-effect-reserve="驱虫"]');
     await page.tap('[data-effect-product]', '外用滴剂');

@@ -4827,7 +4827,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewStats .feeding-month.forecast-result--low, #viewStats .feeding-month.forecast-result--urgent { --month-color: var(--tone-soon-bar); }
 #viewStats .feeding-month.forecast-result--neutral { --month-color: var(--text-faint-v2); }
 #viewStats .feeding-month + .feeding-month { border-top: 1px dashed var(--list-divider); }
-#viewStats .feeding-month :is(summary, .feeding-month-summary) { position: relative; margin: 0; grid-template-columns: 32px minmax(0, 1fr) auto 10px; gap: var(--space-8); }
+#viewStats .feeding-month :is(summary, .feeding-month-summary) { position: relative; margin: 0; grid-template-columns: 32px minmax(0, 1fr) auto auto 10px; gap: var(--space-8); }
 #viewStats .feeding-month-dot { position: absolute; top: 50%; left: -17px; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: var(--month-color); }
 #viewStats .feeding-month .feeding-month-cal {
   grid-column: 1; grid-row: 1; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; width: 32px; height: 28px; padding: 0;
@@ -4837,12 +4837,17 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewStats .feeding-month-cal i span { display: inline-block; color: var(--palette-ffffff); font-size: var(--fs-micro); font-weight: var(--fw-heavy); letter-spacing: 0; line-height: 9px; transform: scale(.8); }
 #viewStats .feeding-month-cal b { display: flex; flex: 1; align-items: center; justify-content: center; color: var(--text-title); font-size: var(--fs-label-sm); font-weight: var(--fw-heavy); line-height: 1; }
 #viewStats .feeding-month .feeding-timeline-product { grid-column: 2; grid-row: 1; min-width: 0; }
-#viewStats .feeding-month .forecast-days { grid-column: 3; grid-row: 1; height: 20px; display: inline-flex; align-items: center; padding: 0 var(--space-8); border-radius: var(--radius-10); background: var(--tone-fresh-bg); color: var(--tone-fresh-text); font-size: var(--fs-caption); font-weight: var(--fw-heavy); white-space: nowrap; }
+#viewStats .feeding-month .forecast-days { grid-column: 4; grid-row: 1; height: 20px; display: inline-flex; align-items: center; padding: 0 var(--space-8); border-radius: var(--radius-10); background: var(--tone-fresh-bg); color: var(--tone-fresh-text); font-size: var(--fs-caption); font-weight: var(--fw-heavy); white-space: nowrap; }
 #viewStats .feeding-month.forecast-result--low .forecast-days, #viewStats .feeding-month.forecast-result--urgent .forecast-days { background: var(--tone-soon-bg); color: var(--tone-soon-text); }
-#viewStats .feeding-month summary .feeding-month-chevron { grid-column: 4; grid-row: 1; }
+#viewStats .feeding-month summary .feeding-month-chevron { grid-column: 5; grid-row: 1; }
 #viewStats .feeding-month .priority-name { overflow: visible; line-height: 1.3; overflow-wrap: anywhere; white-space: normal; }
 #viewStats .feeding-month .priority-name strong { font-size: var(--fs-body); font-weight: var(--fw-heavy); color: var(--text-title); }
-#viewStats .feeding-month .priority-name small { font-size: var(--fs-caption); white-space: nowrap; }
+#viewStats .feeding-month-count { grid-column: 3; grid-row: 1; color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-bold); white-space: nowrap; }
+#viewStats .feeding-month-total { grid-column: 2; grid-row: 1; color: var(--text-title); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
+#viewStats .feeding-month details[open] > summary > :is(.feeding-timeline-product, .feeding-month-count),
+#viewStats .feeding-month details:not([open]) > summary > .feeding-month-total { display: none; }
+#viewStats .feeding-month-products li { padding: 3px 0; }
+#viewStats .feeding-month-products time { font-size: var(--fs-support); }
 #viewStats .feeding-month-products { margin-inline-start: 40px; }
 #viewStats .feeding-timeline-toggle { width: 100%; margin-top: var(--space-6); padding-top: var(--space-8); border-top: 1px dashed var(--ghost-border); color: var(--text-link); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
 #viewStats .feeding-timeline > summary > .analysis-card-icon { margin: 0; }

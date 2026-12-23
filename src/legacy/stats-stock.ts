@@ -5,7 +5,7 @@ import type { FeedItem, MainNote, MainNoteNotice, MiniNote, StockView, TimelineP
 import type { LegacyApp, LegacyFlavor, LegacyItem, StockEntry } from './globals';
 import { coverOf } from './pantry-cards';
 
-export interface StockToggles { selectedEffect: string; effectListExpanded: boolean; timelineExpanded: boolean; surplusExpanded: ReadonlySet<string> }
+export interface StockToggles { selectedEffect: string; effectListExpanded: boolean; timelineOpen: boolean; timelineExpanded: boolean; surplusExpanded: ReadonlySet<string> }
 type Metrics = ReturnType<LegacyApp['Stats']['computeOverviewMetrics']>;
 type Forecasts = ReturnType<LegacyApp['Forecast']['compute']>;
 
@@ -38,7 +38,7 @@ export function buildStockView(app: LegacyApp, metrics: Metrics, today: string, 
     mainNotes: mainCategories.map(category => mainNote(app, category, metrics, forecasts, today)),
     miniNotes: miniNotes(app, metrics),
     effects: effects(app, toggles),
-    timeline: timeline(app, today, toggles.timelineExpanded)
+    timeline: { open: toggles.timelineOpen, ...timeline(app, today, toggles.timelineExpanded) }
   };
 }
 
@@ -349,7 +349,7 @@ function effects(app: LegacyApp, { selectedEffect, effectListExpanded }: StockTo
 
 // ---- 未来到期 ----
 
-function timeline({ state, Domain, Utils, getCategoryGroup }: LegacyApp, today: string, expanded: boolean): StockView['timeline'] {
+function timeline({ state, Domain, Utils, getCategoryGroup }: LegacyApp, today: string, expanded: boolean): Omit<StockView['timeline'], 'open'> {
   const months = new Map<string, { item: LegacyItem; days: number }[]>();
   for (const item of state.items) {
     const days = Utils.diffDaysFromToday(item.expDate, today);
@@ -374,11 +374,12 @@ function timeline({ state, Domain, Utils, getCategoryGroup }: LegacyApp, today: 
         year: month.slice(0, 4),
         month: Utils.formatNumber(Number(month.slice(5, 7))),
         tone: days < 0 ? 'urgent' : days <= 30 ? 'low' : 'enough',
-        count: rows.length > 1 ? '等' + Utils.formatQuantity(rows.length, '批') : '',
+        count: Utils.formatNumber(rows.length),
         days: days < 0 ? Utils.formatExpiryShort(days, false) : Math.round(days) === 0 ? '今天' : Utils.formatNumber(days) + ' 天后',
         products: rows.map(row => row.item).sort((a, b) => a.expDate!.localeCompare(b.expDate!)).map((item): TimelineProduct => ({
           id: item.id, brand: item.brand, name: item.name, isMedicine: getCategoryGroup(item.category) === 'med',
-          date: Utils.formatListDate(item.expDate, '未填写到期日期')
+          // 年份在左边的日历上，这里只写月日
+          date: `${Number(item.expDate!.slice(5, 7))}月${Number(item.expDate!.slice(8, 10))}日`
         }))
       };
     })
