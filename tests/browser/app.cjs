@@ -130,6 +130,12 @@ function createApp(page) {
     },
     pickDay: date => page.tap(`[data-daily-date="${date}"]`),
 
+    // ---- 喂养分析 ----
+    async openStats(view) {
+      await app.tab('stats');
+      await page.tap(`[data-stats-subtab=${view}]`);
+    },
+
     // ---- 猫咪档案 ----
     async createCat({ name, birthDate }) {
       await page.tap('[data-action=profile-create]');

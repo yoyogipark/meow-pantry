@@ -2,6 +2,8 @@
 
 > 从 `DESIGN-SYSTEM.md` 拆出，§ 编号不变；通用规则（颜色、按钮、弹窗、间距、滚动等）仍以 `DESIGN-SYSTEM.md` 和 `TYPOGRAPHY.md` 为准。
 
+页面结构在 `src/ui/stats/`（React），显示内容由 `src/legacy/stats-*.ts` 整理，样式仍在 `css/`。
+
 ## 19. 喂养分析页（`css/styles.css`「UI 规范落地」，`#viewStats`）
 
 - **SectionHead**：每张卡片标题左边是 26×26、圆角 10 的图标块（`.analysis-card-icon`，`data-tone` 取 `danger / dry / can / freeze / treat / supp`），中间 h2 16px/800，最右放说明文字或 `.analysis-card-badge`（高 20）。

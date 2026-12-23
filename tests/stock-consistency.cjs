@@ -3734,12 +3734,21 @@ async function run() {
   assert.equal(el('recent30CareBox').querySelector('.feeding-care-nursing .feeding-care-count').textContent, '3次');
   assert.equal(el('recent30CareBox').querySelector('.feeding-care-nursing .feeding-care-summary-line').textContent,
     '梳毛 1 · 刷牙 1 · 剪指甲 1');
+  // 按「哪一行」模拟宽度，而不是按节点：收起和展开切换时元素会重建。
+  const careWidths = new Map();
+  const realRect = w.Element.prototype.getBoundingClientRect;
+  w.Element.prototype.getBoundingClientRect = function () {
+    const kind = this.closest?.('.feeding-care-row')?.className.match(/feeding-care-(med|nursing|supp)/)?.[1];
+    if (careWidths.has(kind)) {
+      if (this.matches('.feeding-care-main')) return { width: careWidths.get(kind) };
+      if (this.matches('.feeding-care-measure-text')) return { width: this.textContent.length * 10 };
+    }
+    return realRect.call(this);
+  };
   function mockCareWidth(row, width) {
-    const main = row.querySelector('.feeding-care-main');
-    const measureText = row.querySelector('.feeding-care-measure-text');
-    main.getBoundingClientRect = () => ({ width });
-    measureText.getBoundingClientRect = () => ({ width: measureText.textContent.length * 10 });
-    return value => { width = value; };
+    const kind = row.className.match(/feeding-care-(med|nursing|supp)/)[1];
+    careWidths.set(kind, width);
+    return value => careWidths.set(kind, value);
   }
   let nursingSection = el('recent30CareBox').querySelector('.feeding-care-nursing');
   const setNursingWidth = mockCareWidth(nursingSection, 1000);

@@ -1,16 +1,150 @@
 // 旧代码（js/*.js）都挂在 window.MeowPantry 上。新代码只通过这个目录接触它，
 // 旧模块换完一个，就从这里删掉一段。这里只声明新代码用到的部分。
 
-import type { FoodCategory, ForecastItem } from '../core/forecast';
+import type { BatchStock, CategoryForecast, ExpiryRisk, FoodCategory, ForecastFlavor, ForecastItem } from '../core/forecast';
 
 interface LegacyUtils {
   diffDaysFromToday(date: string | undefined, today: string): number | null;
   openShelfDaysRemaining(openedDate: string | undefined, limit: number | undefined, today: string): number | null;
   countsAsMeal(item: ForecastItem): boolean;
   getLocalTodayStr(): string;
-  formatNumber(value: number): string;
+  formatNumber(value: number, maxDigits?: number): string;
   formatQuantity(value: number, unit: string): string;
   formatFileSize(bytes: number): string;
+  formatDecimal(value: number, minDigits: number, maxDigits: number): string;
+  formatMoney(price: number, currency: Currency): string;
+  formatDays(days: number | null): { text: string; tone: 'expired' | 'urgent' | 'warning' | 'fresh' | 'unknown' };
+  formatExpiryShort(days: number | null, opening: boolean): string;
+  formatMonthLabel(month: string): string;
+  formatListDate(date: string | undefined, fallback: string): string;
+  formatItemSpec(item: LegacyItem | LegacyLog): string;
+  normalizeDateStr(date: string | undefined): string;
+  round2(value: number): number;
+  isSnackCan(item: LegacyItem): boolean;
+  /** 下面几个返回 HTML，用 <Markup> 显示。 */
+  getCategoryIcon(category: string, size?: number): string;
+  nursingProjectIcon(project: string): string;
+  effectBadge(tag: string, options: { count: string; selected: boolean }): string;
+  /** 返回 <img> 的属性：src="…" data-photo-id="…" data-photo-category="…" */
+  photoAttributes(src: string, item: LegacyItem): string;
+  effectInfo(tag: string): { col: string; bg: string; fill: string; extra: string };
+  /** 按 state[pageKey] 取出当前页，并直接更新翻页条。 */
+  paginateList<T>(entries: T[], state: LegacyState, pageKey: 'tierPage', pager: HTMLElement): T[];
+}
+
+export type Category = 'dry' | 'can' | 'freeze' | 'treat' | 'supp' | 'med' | 'supplies';
+export type CategoryGroup = 'food' | 'supp' | 'med' | 'supplies';
+
+export interface LegacyFlavor extends ForecastFlavor { id: string; name: string; palatability?: string }
+
+export interface LegacyItem extends ForecastItem {
+  id: string;
+  category: Category;
+  brand: string;
+  name: string;
+  quantity: number;
+  unit?: string;
+  price?: number;
+  currency?: Currency;
+  prodDate?: string;
+  flavors?: LegacyFlavor[] | null;
+  eatenCount?: number;
+  consumedCount?: number;
+  lastQuantity?: number;
+  discardedCount?: number;
+  manualFeedArchive?: boolean;
+}
+
+export interface LegacyLog {
+  id: string;
+  date: string;
+  category: Category;
+  brand: string;
+  name: string;
+  itemId: string;
+  careProjects?: string[];
+  careOther?: string;
+}
+
+export interface ItemEvaluation {
+  status: 'expired' | 'expiring' | 'empty' | string;
+  expDays: number | null;
+  openRemaining: number | null;
+  effectiveDays: number;
+}
+
+/** 一批库存里到期日不同的一部分（按口味、是否开封分开）。 */
+export interface StockEntry {
+  item: LegacyItem;
+  flavor: LegacyFlavor | null;
+  opened: boolean;
+  quantity: number;
+  evaluation: ItemEvaluation;
+}
+
+export interface LegacyDomain {
+  stockExpiryEntries(item: LegacyItem): StockEntry[];
+  evaluateItem(item: LegacyItem): ItemEvaluation;
+  hasSharedSeal(item: LegacyItem): boolean;
+  archiveViewItems(items: LegacyItem[]): LegacyItem[];
+  representsStockBatch(item: LegacyItem): boolean;
+  summarizeStockQuantity(items: LegacyItem[]): { units: Record<string, { opened: number }> };
+  summarizeStockDetailStatuses(items: LegacyItem[]): Record<string, { expiring: number }>;
+  getSupplyUsageEstimates(items: LegacyItem[], history: unknown[]): {
+    item: LegacyItem; quantity: number; remainingDays: number | null; averageCycleDays: number | null; openedCount: number; sampleCount: number;
+  }[];
+  resolveLogProduct(log: LegacyLog, keepLog?: boolean): LegacyItem | LegacyLog;
+  getProductGroupKey(item: LegacyItem | LegacyLog): string;
+}
+
+export interface CategoryStats {
+  skus: number;
+  stockByUnit: Record<string, number>;
+  durationByUnit: Record<string, { days: number; quantity: number }>;
+}
+
+export interface RatingRecord {
+  rep: LegacyItem;
+  flavor: LegacyFlavor | null;
+  palatability: string;
+  badge: { key: string; label: string; emoji?: string };
+  group: CategoryGroup;
+  brand: string;
+  name: string;
+  spec: string;
+  unit: string;
+  inStockQty: number;
+  batchLabel: string;
+  batchNo: number;
+  trend: '' | 'up' | 'down';
+}
+
+export interface UniqueProduct {
+  key: string;
+  category: Category;
+  group: CategoryGroup;
+  brand: string;
+  name: string;
+  unit: string;
+  inStockQty: number;
+  discardedCount: number;
+}
+
+export interface LegacyStats {
+  computeOverviewMetrics(items: LegacyItem[], logs: LegacyLog[]): {
+    groupTotals: Record<CategoryGroup, { cny: number; jpy: number }>;
+    catStats: Record<Category, CategoryStats>;
+    recent30: Record<'all' | 'food' | 'supp' | 'med' | 'nursing', LegacyLog[]>;
+  };
+  effectReserve(items: LegacyItem[]): Map<string, { item: LegacyItem; units: Record<string, number>; unknown: boolean }[]>;
+  ratingRecords(items: LegacyItem[], includeIndependentArchives: boolean): RatingRecord[];
+  groupRatingRecords(records: RatingRecord[], tierOrder: readonly string[]): {
+    key: string; batches: RatingRecord[]; latest: RatingRecord; previous: RatingRecord | null; inStockQty: number; changed: boolean;
+  }[];
+  aggregateUniqueProducts(items: LegacyItem[]): UniqueProduct[];
+  // 由新代码提供
+  renderStatsView?(): void;
+  syncCareExpandability?(): void;
 }
 
 export type Currency = 'CNY' | 'JPY';
@@ -27,8 +161,8 @@ export interface LegacySettings {
 }
 
 export interface LegacyState {
-  items: ForecastItem[];
-  logs: unknown[];
+  items: LegacyItem[];
+  logs: LegacyLog[];
   stockHistory: unknown[];
   cats: unknown[];
   weightRecords: unknown[];
@@ -39,6 +173,18 @@ export interface LegacyState {
   statusFilter: string;
   pantryHealthFilter: string;
   pantryPage: number;
+  catFilter: string;
+  statsSubTab: 'stock' | 'pal' | 'brand';
+  statsPalGroup: string;
+  statsTierTab: string;
+  tierPage: number;
+  /** 展开的评价分组；第一次展开时才有。 */
+  palExpandedGroups?: Set<string>;
+  brandScopeFilter: 'all' | CategoryGroup;
+  brandCurrency: Currency | '';
+  brandSort: 'spend' | 'stock';
+  brandShowAll: boolean;
+  brandOpen: string;
 }
 
 /** 打开确认弹窗时的数据版本；用户确认时数据已变化就不执行。 */
@@ -91,17 +237,30 @@ export interface LegacyUI {
   hideRestoreProgress(): void;
   isBackupBannerSnoozed(): boolean;
   countExpiringBatches(): number;
+  getFeedingAmount(log: LegacyLog): { grams: number | null };
+  stockMood(quantity: number, unit: string): string;
+  catFace(kind: 'stock', mood: string): string;
+  openFeedModal(itemId: string): void;
+  openRestockModal(item: LegacyItem, options: { blankDates: boolean }): void;
   /** 估算备份大小；算好时调用 show（可能是立即，也可能稍后，也可能不调用）。 */
   estimateBackupSize(preview: boolean, writable: boolean, show: (bytes: number) => void): void;
   logStorageDiagnostics(preview: boolean, writable: boolean): void;
   pendingBackupExport?: PendingBackupExport | null;
   // 由新代码提供
+  mountStatsView?(): void;
   mountSettingsView?(): void;
   renderSettingsView?(): void;
 }
 
 export interface LegacyApp {
+  CATEGORIES: Record<Category, { label: string; group: CategoryGroup }>;
+  getCategoryGroup(category: string): CategoryGroup;
+  getItemCoverSrc(item: LegacyItem): string;
+  getPalatabilityBadgeInfo(item: { category: string; palatability: string }): { label: string; emoji?: string };
+  getPalatabilityEmoji(key: string): string;
   Utils: LegacyUtils;
+  Domain: LegacyDomain;
+  Stats: LegacyStats;
   state: LegacyState;
   Storage: LegacyStorage;
   UI: LegacyUI;
@@ -109,10 +268,17 @@ export interface LegacyApp {
     exportCsv(exporter: () => unknown, successMessage: string): void;
     copyTextSummary(): void;
     importBackupFile(file: File, done: () => void): void;
+    clearPantryFilters(): void;
+    openPantryDetail(itemId: string): void;
+    discardExpired(itemId: string, flavorId: string, opened: boolean): void;
   };
   Forecast: {
+    RESTOCK_DAYS: number;
+    unitGrams(item: ForecastItem): number;
+    batchStock(item: ForecastItem | null, today?: string): BatchStock | null;
+    expiryRisk(item: ForecastItem | null, dailyGrams: unknown, today?: string): ExpiryRisk | null;
     compute(items: ForecastItem[], history: unknown[], dailyFeedGrams: object, today?: string,
-      expiryToday?: string): Record<FoodCategory, { missing: (string | undefined)[] }>;
+      expiryToday?: string): Record<FoodCategory, CategoryForecast>;
   };
 }
 

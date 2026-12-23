@@ -63,7 +63,10 @@ const feedFields: { category: FoodCategory; name: string; label: string }[] = [
 export function SettingsPage({ view, actions }: { view: SettingsView; actions: SettingsActions }) {
   return (
     <>
-      <PageHeader title="设置" subtitle="数据备份与本地存储" />
+      <PageHeader title="设置" subtitle="数据备份与本地存储">
+        <path d="M51 53L63 57V62Q63 68 51 69Q39 68 39 62V57Z" fill="#F9E5CA" stroke="#C99569" strokeWidth="1.3" strokeLinejoin="round" />
+        <path d="M46 61L50 65L57 58" fill="none" stroke="#B78053" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      </PageHeader>
       <div className="settings-panel">
         <BackupCard view={view} actions={actions} />
         <ExportCard actions={actions} />

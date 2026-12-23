@@ -498,6 +498,7 @@
     followToday = date === Utils.getLocalTodayStr();
   }
 
+  App.clearPantryFilters = clearPantryFilters;
   function clearPantryFilters() {
     var st = MP.state;
     st.statusFilter = 'in_stock';
@@ -1211,6 +1212,7 @@
       document.body.classList.add('pantry-detail-open');
       UI.showModal('pantryDetailBackdrop', 'closePantryDetailBtn');
     }
+    App.openPantryDetail = openPantryDetail;
     function openPantryDetail(id) {
       var detail = UI.renderPantryDetail(id);
       if (!detail) { UI.showToast('该批次已不存在，请刷新列表'); return; }
@@ -2258,31 +2260,7 @@
       }
     });
 
-    // 7. Stats View Interactions & Drill-Down Filtering to Pantry
-    document.getElementById('statsSubTabSwitch').addEventListener('click', function (ev) {
-      var btn = ev.target.closest('[data-stats-subtab]');
-      if (!btn) return;
-      st.statsSubTab = btn.getAttribute('data-stats-subtab');
-      Stats.renderStatsView();
-    });
-
-    global.addEventListener('resize', function () {
-      Stats.syncCareExpandability();
-      Stats.syncFeedingRankExpandability();
-    });
-    document.getElementById('effectReserveGrid').addEventListener('click', function (ev) {
-      var button = ev.target.closest('[data-effect-reserve]');
-      if (button) Stats.toggleEffect(button.dataset.effectReserve);
-    });
-    document.getElementById('effectReserveList').addEventListener('click', function (ev) {
-      if (ev.target.closest('[data-effect-all]')) { Stats.toggleEffectList(); return; }
-      var button = ev.target.closest('[data-effect-product]');
-      if (button) openPantryDetail(button.dataset.effectProduct);
-    });
-    document.getElementById('expiryMonthTimelineList').addEventListener('click', function (ev) {
-      if (ev.target.closest('[data-toggle-timeline]')) Stats.toggleTimeline();
-    });
-
+    // 7. 分析页和设置页跳到其他页面的链接（data-forecast-action）、丢弃过期库存
     document.addEventListener('click', function (ev) {
       var action = ev.target.closest('[data-forecast-action]');
       if (!action) return;
@@ -2329,33 +2307,13 @@
       }
     });
 
-    document.getElementById('categoryStatsGrid').addEventListener('click', function (ev) {
-      var btn = ev.target.closest('[data-jump-cat]');
-      if (!btn) return;
-      var catKey = btn.getAttribute('data-jump-cat');
-      clearPantryFilters();
-      st.catFilter = catKey;
-      if (btn.dataset.packageStatus === 'expiring') {
-        st.statusFilter = 'expiring';
-        st.pantryHealthFilter = 'expiring_packages';
-      } else if (btn.dataset.packageStatus === 'opened') {
-        st.pantryHealthFilter = 'opened';
-      }
-      UI.renderAll();
-      UI.switchTab('pantry');
-      UI.showToast('已筛选分类：' + (MP.CATEGORIES[catKey] ? MP.CATEGORIES[catKey].label : catKey));
-    });
-
     document.getElementById('snackCanFilterBtn').addEventListener('click', function () {
       st.snackCanFilter = !st.snackCanFilter;
       st.pantryPage = 1;
       UI.renderAll();
     });
 
-    function openExpiredDiscard(btn) {
-      var id = btn.dataset.discardItem;
-      var flavorId = btn.dataset.discardFlavor || '';
-      var opened = btn.dataset.discardOpened === 'true';
+    App.discardExpired = function (id, flavorId, opened) {
       var item = st.items.find(function (entry) { return entry.id === id; });
       if (!item) { UI.showToast('库存批次已不存在，请刷新后重试'); return; }
       var shared = Domain.hasSharedSeal(item);
@@ -2403,123 +2361,8 @@
         }, { discard: { quantity: max, unit: unit, fixed: shared || opened,
           card: { category: item.category, item: item, cover: MP.getItemCoverSrc(item), name: cardName, meta: cardFacts.join(' · ') },
           whole: shared || Boolean(flavor) || (Number.isInteger(max) && Boolean(item.purchasePackaging || Domain.isPackageUnit(unit))) } });
-    }
-    document.getElementById('feedingExpiredList').addEventListener('click', function (ev) {
-      var discard = ev.target.closest('[data-discard-item]');
-      if (discard) { openExpiredDiscard(discard); return; }
-    });
-
-    document.getElementById('palGroupSwitch').addEventListener('click', function (ev) {
-      var btn = ev.target.closest('[data-pal-group]');
-      if (!btn || btn.getAttribute('data-pal-group') === st.statsPalGroup) return;
-      st.statsPalGroup = btn.getAttribute('data-pal-group');
-      st.statsTierTab = 'all';
-      st.tierPage = 1;
-      Stats.renderStatsView();
-    });
-    document.getElementById('palTierTabBar').addEventListener('click', function (ev) {
-      var btn = ev.target.closest('[data-tier-tab]');
-      if (!btn) return;
-      var tier = btn.getAttribute('data-tier-tab');
-      st.statsTierTab = st.statsTierTab === tier ? 'all' : tier;
-      st.tierPage = 1;
-      Stats.renderStatsView();
-    });
-    document.getElementById('clearPalFilterBtn').addEventListener('click', function () {
-      st.statsTierTab = 'all';
-      st.tierPage = 1;
-      Stats.renderStatsView();
-      document.querySelector('#palTierTabBar [data-tier-tab]').focus();
-    });
-    bindListPageButtons('tierPaginationBar', 'palTierCardsList', 'tierPage', Stats.renderStatsView);
-
-    document.getElementById('recent30PrefBox').addEventListener('click', function (ev) {
-      var summary = ev.target.closest('.feeding-rank-detail > summary');
-      if (!summary || summary.parentElement.open) return;
-      var truncated = Array.from(summary.querySelectorAll('.feeding-rank-brand, .feeding-rank-name, .feeding-rank-spec'))
-        .some(function (text) { return text.scrollWidth > text.clientWidth; });
-      if (!truncated) ev.preventDefault();
-    });
-    document.getElementById('recent30PrefBox').addEventListener('toggle', function (ev) {
-      if (ev.target.matches('.feeding-rank-more')) Stats.syncFeedingRankExpandability();
-    }, true);
-
-    document.getElementById('brandScopeBar').addEventListener('click', function (ev) {
-      var btn = ev.target.closest('[data-brand-scope]');
-      if (!btn) return;
-      st.brandScopeFilter = btn.getAttribute('data-brand-scope');
-      st.brandShowAll = false;
-      st.brandOpen = '';
-      Stats.renderStatsView();
-    });
-    document.getElementById('brandCurrencyBar').addEventListener('click', function (ev) {
-      var btn = ev.target.closest('[data-brand-currency]');
-      if (!btn || btn.getAttribute('aria-pressed') === 'true') return;
-      st.brandCurrency = btn.getAttribute('data-brand-currency');
-      st.brandShowAll = false;
-      st.brandOpen = '';
-      Stats.renderStatsView();
-    });
-    document.getElementById('brandSortBtn').addEventListener('click', function () {
-      st.brandSort = st.brandSort === 'spend' ? 'stock' : 'spend';
-      st.brandShowAll = false;
-      st.brandOpen = '';
-      Stats.renderStatsView();
-    });
-    document.getElementById('brandShowAllBtn').addEventListener('click', function () {
-      st.brandShowAll = !st.brandShowAll;
-      if (!st.brandShowAll) st.brandOpen = '';
-      Stats.renderStatsView();
-    });
-    document.getElementById('brandStatsList').addEventListener('click', function (ev) {
-      var btn = ev.target.closest('[data-brand-toggle]');
-      if (!btn) return;
-      var brand = btn.getAttribute('data-brand-toggle');
-      st.brandOpen = st.brandOpen === brand ? '' : brand;
-      this.querySelectorAll('[data-brand-toggle]').forEach(function (toggle) {
-        var open = toggle.getAttribute('data-brand-toggle') === st.brandOpen;
-        var panel = toggle.nextElementSibling;
-        toggle.setAttribute('aria-expanded', String(open));
-        panel.setAttribute('aria-hidden', String(!open));
-        panel.toggleAttribute('inert', !open);
-      });
-    });
-
-    document.getElementById('palTierCardsList').addEventListener('click', function (ev) {
-      var toggle = ev.target.closest('[data-pal-toggle]');
-      if (toggle) {
-        var open = toggle.getAttribute('aria-expanded') !== 'true';
-        var key = toggle.getAttribute('data-pal-toggle');
-        st.palExpandedGroups = st.palExpandedGroups || new Set();
-        if (open) st.palExpandedGroups.add(key); else st.palExpandedGroups.delete(key);
-        toggle.setAttribute('aria-expanded', String(open));
-        toggle.closest('.pal-record-group').querySelector('.pal-batch-list').hidden = !open;
-        return;
-      }
-      var btn = ev.target.closest('[data-tier-restock]');
-      if (!btn) return;
-      var target = st.items.find(function (x) { return x.id === btn.getAttribute('data-tier-restock'); });
-      if (target) UI.openRestockModal(target, { blankDates: btn.hasAttribute('data-tier-multi') });
-    });
-
-    function handlePriorityFeed(ev) {
-      var expired = ev.target.closest('[data-discard-item]');
-      if (expired) {
-        openExpiredDiscard(expired);
-        return;
-      }
-      var btn = ev.target.closest('[data-priority-feed]');
-      if (!btn) return;
-      UI.openFeedModal(btn.getAttribute('data-priority-feed'));
-      if (btn.dataset.priorityFlavor) {
-        var select = document.getElementById('feedFlavorSelect');
-        select.value = btn.dataset.priorityFlavor;
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-    }
-    document.getElementById('priorityFeedList').addEventListener('click', handlePriorityFeed);
-    document.getElementById('feedingTaskList').addEventListener('click', handlePriorityFeed);
-
+    };
+    bindListPageButtons('tierPaginationBar', 'palTierCardsList', 'tierPage', function () { Stats.renderStatsView(); });
 
     document.getElementById('dailyMedReminders').addEventListener('click', function (ev) {
       var button = ev.target.closest('[data-record-reminder]');
@@ -3778,6 +3621,7 @@
       node.setAttribute('href', '#ui-' + MP.ICON_OPEN);
     });
     UI.initModalAccessibility();
+    UI.mountStatsView();
     UI.mountSettingsView();
     if (MP.CatProfileUI) MP.CatProfileUI.bindEvents();
     App.bindEvents();

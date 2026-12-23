@@ -1,0 +1,251 @@
+// 喂养分析页要显示的内容。文字都已经格式化好，组件只管排版。
+
+export type StatsTab = 'stock' | 'pal' | 'brand';
+export type Currency = 'CNY' | 'JPY';
+
+export interface StatsView {
+  /** 数据来源对不上：三个子页都不显示。 */
+  blocked: boolean;
+  tab: StatsTab;
+  stock: StockView;
+  pal: PalView;
+  brand: BrandView;
+}
+
+// ---- 消耗与到期 ----
+
+export interface StockView {
+  attentionCount: string;
+  risks: RiskTask[];
+  expired: { count: string; summary: string; tasks: ExpiredTask[] };
+  priority: PriorityEntry[];
+  /** 在库价值，每个币种一个。 */
+  values: { currency: Currency; amount: string; unit: string }[];
+  mainNotes: MainNote[];
+  miniNotes: MiniNote[];
+  effects: EffectReserve;
+  timeline: Timeline;
+}
+
+export interface RiskTask {
+  itemId: string;
+  brand: string;
+  name: string;
+  opening: boolean;
+  days: string;
+  dailyGrams: string;
+  neededDays: string;
+  /** 预计浪费的克数；不会浪费时是 null，改为显示余量。 */
+  wasteGrams: string | null;
+  remainingGrams: string;
+  estimated: boolean;
+  /** 能喂的那一件；都过期了是 null。 */
+  feedable: { flavorId?: string } | null;
+  /** 已经在「接下来先喂」里，不重复放按钮。 */
+  inPriority: boolean;
+}
+
+export interface ExpiredTask {
+  key: string;
+  itemId: string;
+  flavorId?: string;
+  opened: boolean;
+  brand: string;
+  name: string;
+  quantity: string;
+  days: string;
+}
+
+export interface PriorityEntry {
+  key: string;
+  itemId: string;
+  flavorId?: string;
+  brand: string;
+  name: string;
+  opened: boolean;
+  atRisk: boolean;
+  reason: string;
+}
+
+export type MainNoteNotice =
+  | { kind: 'set-daily' }
+  | { kind: 'text'; text: string }
+  | { kind: 'missing-weight'; text: string; firstId: string }
+  /** rate 是「按每天 N 克」的量；算不出天数时是空字符串。 */
+  | { kind: 'freeze-estimate' | 'dry-estimate'; rate: string }
+  | { kind: 'remainder'; itemId: string };
+
+export interface MainNote {
+  category: 'dry' | 'can' | 'freeze';
+  label: string;
+  iconHtml: string;
+  urgent: boolean;
+  expiring: string;
+  opened: string;
+  days: { value: string; text: string; tone: string; level: 'ok' | 'soon' | 'urgent' } | null;
+  total: string;
+  usage: string;
+  average: string;
+  notices: MainNoteNotice[];
+}
+
+export interface MiniNote {
+  category: 'treat' | 'supp' | 'med' | 'supplies';
+  label: string;
+  detail: string;
+  /** 各单位的数量，多于两种时从多到少；没有库存时是空数组。 */
+  quantities: string[];
+}
+
+export interface EffectReserve {
+  count: string;
+  badges: { tag: string; badgeHtml: string; selected: boolean }[];
+  selected: {
+    tag: string;
+    style: Record<string, string>;
+    fill: string;
+    stroke: string;
+    total: string;
+    expandable: boolean;
+    expanded: boolean;
+    products: { itemId: string; brand: string; name: string; unknown: boolean; quantity: string }[];
+  } | null;
+}
+
+export interface TimelineProduct { id: string; brand: string; name: string; isMedicine: boolean; date: string }
+
+export interface Timeline {
+  badge: string;
+  months: { key: string; title: string; year: string; month: string; tone: string; count: string; days: string; products: TimelineProduct[] }[];
+  expanded: boolean;
+  totalText: string;
+}
+
+// ---- 适口性档案 ----
+
+export type PalGroup = 'food' | 'supp' | 'med';
+export type Tier = 'love' | 'ok' | 'coax' | 'meh';
+
+export interface PalView {
+  total: string;
+  groups: { key: PalGroup; label: string; count: string; active: boolean; empty: boolean }[];
+  tiers: { key: Tier; label: string; emoji: string; count: number; active: boolean }[];
+  distributionLabel: string;
+  filter: { tier: Tier; label: string; summary: string } | null;
+  reviewCount: string;
+  records: RatingGroup[];
+  empty: { message: string; emoji: string; iconHtml: string } | null;
+}
+
+export interface RatingGroup {
+  key: string;
+  restockId: string;
+  title: string;
+  fullTitle: string;
+  brand: string;
+  cover: { src: string; photoId?: string; category?: string };
+  emoji: string;
+  emojiLabel: string;
+  previousEmoji: string;
+  stock: StockLabel;
+  inStock: boolean;
+  /** 只有一批时可能有的「批次 N」。 */
+  batchLabel: string;
+  changed: boolean;
+  expanded: boolean;
+  /** 多于一批时才有。 */
+  batches: RatingBatch[];
+}
+
+export interface StockLabel { faceHtml: string; text: string; empty: boolean }
+
+export interface RatingBatch {
+  number: number;
+  emoji: string;
+  emojiLabel: string;
+  trend: '' | 'up' | 'down';
+  inStock: boolean;
+  stock: StockLabel;
+  produced: string;
+  expires: string;
+  expiryTone: '' | 'is-soon' | 'is-expired';
+}
+
+// ---- 品牌与偏好 ----
+
+export type BrandScope = 'all' | 'food' | 'supp' | 'med' | 'supplies';
+export type FoodKey = 'dry' | 'can' | 'freeze' | 'treat' | 'other';
+
+export interface BrandView {
+  feedCount: string;
+  /** 没有喂食记录时的提示。 */
+  feedEmpty: { message: string; small: boolean } | null;
+  foods: FoodPreference[];
+  care: CareSummary[];
+  scopes: { key: BrandScope; label: string; count: string; active: boolean; empty: boolean }[];
+  sortingByStock: boolean;
+  currency: Currency;
+  note: string;
+  total: string;
+  brands: BrandEntry[];
+  brandsEmpty: string;
+  /** 多于 6 个品牌时的「显示全部」按钮。 */
+  showAll: { expanded: boolean; label: string } | null;
+}
+
+export interface FoodPreference {
+  key: FoodKey;
+  label: string;
+  iconHtml: string;
+  count: number;
+  share: string;
+  summary: string;
+  summaryTitle: string;
+  products: { key: string; brand: string; name: string; spec: string; count: string }[];
+}
+
+export interface CareSummary {
+  kind: 'med' | 'nursing' | 'supp';
+  label: string;
+  icon: string;
+  count: string;
+  /** 从多到少，用在收起时的一行。 */
+  ranked: { name: string; count: string }[];
+  /** 展开后的列表。 */
+  items: { name: string; count: string; iconHtml: string }[];
+}
+
+export interface BrandEntry {
+  name: string;
+  initial: string;
+  tone: number;
+  medal: '' | 'gold' | 'silver' | 'bronze';
+  stock: string;
+  spend: string;
+  /** 0–100；没有金额时是 null。 */
+  percent: number | null;
+  percentLabel: string;
+  open: boolean;
+  products: { key: string; iconHtml: string; name: string; stock: string; tone: '' | 'is-low' | 'has-stock' }[];
+}
+
+export interface StatsActions {
+  selectTab(tab: StatsTab): void;
+  feed(itemId: string, flavorId?: string): void;
+  discardExpired(itemId: string, flavorId: string, opened: boolean): void;
+  showCategory(category: string, status?: 'expiring' | 'opened'): void;
+  toggleEffect(tag: string): void;
+  toggleEffectList(): void;
+  openProduct(itemId: string): void;
+  toggleTimeline(): void;
+  selectPalGroup(group: PalGroup): void;
+  toggleTier(tier: Tier): void;
+  clearTier(): void;
+  toggleBatches(key: string): void;
+  restock(itemId: string, multipleBatches: boolean): void;
+  selectScope(scope: BrandScope): void;
+  toggleSort(): void;
+  selectCurrency(currency: Currency): void;
+  toggleShowAll(): void;
+  toggleBrand(brand: string): void;
+}

@@ -128,7 +128,6 @@
     }
     if (tabName === 'stats') {
       Stats.syncCareExpandability();
-      Stats.syncFeedingRankExpandability();
     }
     window.scrollTo(0, 0);
   };

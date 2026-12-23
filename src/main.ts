@@ -2,6 +2,8 @@
 
 import { installForecast } from './legacy/forecast';
 import { installSettings } from './legacy/settings';
+import { installStats } from './legacy/stats';
 
 installForecast();
 installSettings();
+installStats();

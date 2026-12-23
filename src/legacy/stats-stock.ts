@@ -1,0 +1,363 @@
+// 整理「消耗与到期」要显示的内容。库存和效期的规则在旧的 domain.js 里，这里只做挑选、排序和措辞。
+
+import type { ExpiryRisk } from '../core/forecast';
+import type { MainNote, MainNoteNotice, MiniNote, StockView, TimelineProduct } from '../ui/stats/types';
+import type { LegacyApp, LegacyFlavor, LegacyItem, StockEntry } from './globals';
+
+export interface StockToggles { selectedEffect: string; effectListExpanded: boolean; timelineExpanded: boolean }
+type Metrics = ReturnType<LegacyApp['Stats']['computeOverviewMetrics']>;
+type Forecasts = ReturnType<LegacyApp['Forecast']['compute']>;
+
+const mainCategories = ['dry', 'can', 'freeze'] as const;
+const miniCategories = ['treat', 'supp', 'med', 'supplies'] as const;
+const effectOrder = ['日常营养', '排毛', '美毛', '补水', '泌尿', '清新口气', '体内驱虫', '体外驱虫'];
+const effectListPreview = 5;
+
+/** 开封余量填了一个 0 到 1 之间的数才算知道。 */
+const knownFraction = (fraction: number | undefined): fraction is number => fraction !== undefined && fraction > 0 && fraction < 1;
+const quantityOf = (item: LegacyItem) => Number(item.quantity) || 0;
+
+export function formatUnits({ Utils }: LegacyApp, totals: Record<string, number>): string {
+  return Object.entries(totals).map(([unit, quantity]) => Utils.formatQuantity(quantity, unit)).join(' · ');
+}
+
+export function buildStockView(app: LegacyApp, metrics: Metrics, today: string, toggles: StockToggles): StockView {
+  const { state, Utils, Forecast } = app;
+  const forecasts = Forecast.compute(state.items, state.stockHistory, state.settings.dailyFeedGrams, today, today);
+  const expired = expiredTasks(app);
+  const risks = riskTasks(app, forecasts, today);
+  const feedNext = priorityEntries(app, risks.byItem).slice(0, 3);
+  const inPriority = new Set(feedNext.map(entry => entry.itemId));
+  return {
+    attentionCount: Utils.formatQuantity(risks.tasks.length + expired.tasks.length, '项'),
+    risks: risks.tasks.map(task => ({ ...task, inPriority: inPriority.has(task.itemId) })),
+    expired,
+    priority: feedNext,
+    values: stockValues(app, metrics),
+    mainNotes: mainCategories.map(category => mainNote(app, category, metrics, forecasts, today)),
+    miniNotes: miniNotes(app, metrics),
+    effects: effects(app, toggles),
+    timeline: timeline(app, today, toggles.timelineExpanded)
+  };
+}
+
+const displayName = ({ item, flavor }: { item: LegacyItem; flavor: LegacyFlavor | null }) =>
+  item.name + (flavor && item.flavors!.length > 1 ? ' · ' + flavor.name : '');
+
+function stockValues({ Utils }: LegacyApp, { groupTotals }: Metrics): StockView['values'] {
+  const total = (key: 'cny' | 'jpy') => groupTotals.food[key] + groupTotals.supp[key] + groupTotals.med[key] + groupTotals.supplies[key];
+  return ([['CNY', total('cny')], ['JPY', total('jpy')]] as const).filter(([, amount]) => amount > 0).map(([currency, amount]) => {
+    const text = Utils.formatMoney(amount, currency);
+    return { currency, amount: text.slice(0, -1), unit: text.slice(-1) };
+  });
+}
+
+// ---- 需要处理 ----
+
+function expiredTasks(app: LegacyApp): StockView['expired'] {
+  const { state, Domain, Utils } = app;
+  const warningDays = Number(state.settings.warnDays) || 60;
+  const rows = state.items.filter(item => item.quantity > 0).flatMap((item): (StockEntry & { shared?: boolean })[] => {
+    const entries = Domain.stockExpiryEntries(item);
+    // 共用密封的整盒全过期时，合成一项一起丢。
+    if (Domain.hasSharedSeal(item) && entries.length && entries.every(entry => entry.evaluation.status === 'expired')) {
+      return [{ item, flavor: null, opened: Boolean(item.isOpened), quantity: item.quantity, evaluation: Domain.evaluateItem(item), shared: true }];
+    }
+    return entries;
+  }).filter(entry => entry.evaluation.status === 'expired').map(entry => {
+    const { expDays, openRemaining } = entry.evaluation;
+    const byDate = expDays !== null && expDays <= warningDays ? expDays : null;
+    const byOpening = openRemaining !== null && openRemaining <= Math.min(10, warningDays) ? openRemaining : null;
+    const opening = byOpening !== null && (byDate === null || byOpening < byDate);
+    const days = opening ? byOpening : byDate;
+    // null 按 0 算，和原来的比较方式一致
+    return { ...entry, opening, days, rank: (days ?? 0) < 0 ? 0 : opening ? 2 : 1 };
+  }).sort((a, b) => a.rank - b.rank || (a.days ?? 0) - (b.days ?? 0));
+
+  const totals: Record<string, number> = Object.create(null);
+  for (const { item, quantity } of rows) {
+    const unit = item.unit || '件';
+    if (Number(quantity) > 0) totals[unit] = Utils.round2((totals[unit] || 0) + Number(quantity));
+  }
+  const first = rows[0]?.item;
+  return {
+    count: Utils.formatQuantity(rows.length, '项') + '已过期',
+    summary: first ? [first.brand, first.name].filter(Boolean).join(' ') + (rows.length > 1 ? ' 等' : '') + ' · 共 ' + formatUnits(app, totals) : '',
+    tasks: rows.map((entry, index) => ({
+      key: [entry.item.id, entry.flavor?.id ?? '', entry.opened, index].join('|'),
+      itemId: entry.item.id,
+      flavorId: entry.flavor?.id,
+      opened: entry.opened,
+      brand: entry.item.brand,
+      name: displayName(entry) + (entry.shared ? ' · 共用密封整盒' : ''),
+      quantity: Utils.formatQuantity(entry.quantity, entry.item.unit || '件'),
+      days: Utils.formatExpiryShort(entry.days, entry.opening)
+    }))
+  };
+}
+
+/** 同一口味有一件开封的已经过期，要先处理它，不能接着开新的。 */
+const blockedByExpiredOpen = (entry: StockEntry, entries: StockEntry[]) =>
+  !entry.opened && entries.some(other => other.flavor === entry.flavor && other.opened && other.evaluation.status === 'expired');
+
+function riskTasks({ state, Domain, Utils, Forecast }: LegacyApp, forecasts: Forecasts, today: string) {
+  const byItem = new Map<string, ExpiryRisk>();
+  const tasks = state.items.filter(item => item.quantity > 0).flatMap(item => {
+    const forecast = (forecasts as Partial<Record<string, Forecasts['dry']>>)[item.category];
+    const stock = Forecast.batchStock(item, today);
+    if (!forecast?.dailyGrams || !stock?.grams || !Utils.countsAsMeal(item)) return [];
+    const entries = Domain.stockExpiryEntries(item);
+    const available = entries.filter(entry => entry.evaluation.status !== 'expired');
+    const estimate = Forecast.expiryRisk(item, forecast.dailyGrams, today);
+    const risk = estimate?.atRisk ? estimate : null;
+    if (risk) byItem.set(item.id, risk);
+    const near = available.filter(entry => entry.evaluation.status === 'expiring')
+      .sort((a, b) => a.evaluation.effectiveDays - b.evaluation.effectiveDays)[0]?.evaluation;
+    if (!risk && !near) return [];
+    const feedable = available.filter(entry => !blockedByExpiredOpen(entry, entries))
+      .sort((a, b) => Number(b.opened) - Number(a.opened))[0];
+    return [{ item, risk, near, feedable, stock: { grams: stock.grams, estimated: stock.estimated }, rate: forecast.dailyGrams }];
+  }).sort((a, b) => Number(Boolean(b.risk)) - Number(Boolean(a.risk)) ||
+    (a.risk && b.risk ? b.risk.leftoverGrams - a.risk.leftoverGrams || a.risk.daysRemaining - b.risk.daysRemaining
+      : a.near && b.near ? a.near.effectiveDays - b.near.effectiveDays : 0));
+  return {
+    byItem,
+    tasks: tasks.map(({ item, risk, near, feedable, stock, rate }) => ({
+      itemId: item.id,
+      brand: item.brand,
+      name: item.name,
+      opening: risk ? risk.deadline === 'opened' : near!.openRemaining !== null && near!.openRemaining <= (near!.expDays ?? Infinity),
+      days: Utils.formatNumber(Math.max(0, risk ? risk.daysRemaining : near!.effectiveDays)),
+      dailyGrams: Utils.formatNumber(rate, 2),
+      neededDays: Utils.formatNumber(Math.ceil(stock.grams / rate)),
+      wasteGrams: risk ? Utils.formatNumber(risk.leftoverGrams, 0) : null,
+      remainingGrams: Utils.formatNumber(stock.grams, 0),
+      estimated: stock.estimated,
+      feedable: feedable ? { flavorId: feedable.flavor?.id } : null
+    }))
+  };
+}
+
+// ---- 接下来先喂 ----
+
+function priorityEntries({ state, Domain, Utils, getCategoryGroup }: LegacyApp, risks: Map<string, ExpiryRisk>): StockView['priority'] {
+  return state.items.filter(item => {
+    const group = getCategoryGroup(item.category);
+    return quantityOf(item) > 0 && (group === 'food' || group === 'supp') && Utils.countsAsMeal(item);
+  }).flatMap(item => {
+    const entries = Domain.stockExpiryEntries(item);
+    return entries.filter(entry => entry.evaluation.status !== 'expired' && !blockedByExpiredOpen(entry, entries));
+  }).sort((a, b) => {
+    const riskA = risks.get(a.item.id);
+    const riskB = risks.get(b.item.id);
+    const expiry = (entry: StockEntry) => entry.evaluation.expDays ?? Infinity;
+    return Number(Boolean(riskB)) - Number(Boolean(riskA)) ||
+      (riskA && riskB ? riskB.leftoverGrams - riskA.leftoverGrams || riskA.daysRemaining - riskB.daysRemaining : 0) ||
+      Number(b.opened) - Number(a.opened) || (expiry(a) === expiry(b) ? 0 : expiry(a) - expiry(b));
+  }).map(entry => {
+    const { item, flavor, opened } = entry;
+    const { expDays, openRemaining } = entry.evaluation;
+    const byOpening = opened && openRemaining !== null && (expDays === null || openRemaining < expDays);
+    return {
+      key: [item.id, flavor?.id ?? '', opened].join('|'),
+      itemId: item.id,
+      flavorId: flavor?.id,
+      brand: item.brand,
+      name: displayName(entry),
+      opened,
+      atRisk: risks.has(item.id),
+      reason: (opened ? '已开封 · ' : '未拆封 · ') + (byOpening ? Utils.formatExpiryShort(openRemaining, true)
+        : expDays === null ? (opened ? '未填写开封保鲜期' : '未填写到期日期') : Utils.formatExpiryShort(expDays, false))
+    };
+  });
+}
+
+// ---- 粮仓储备 ----
+
+function mainNote(app: LegacyApp, category: MainNote['category'], { catStats }: Metrics, forecasts: Forecasts, today: string): MainNote {
+  const { state, Domain, Utils, CATEGORIES } = app;
+  const stock = catStats[category];
+  const data = forecasts[category];
+  const items = state.items.filter(item => item.category === category && !Utils.isSnackCan(item));
+  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+  const opened = sum(Object.values(Domain.summarizeStockQuantity(items).units).map(row => row.opened));
+  const expiring = sum(Object.values(Domain.summarizeStockDetailStatuses(items)).map(row => row.expiring));
+  const { tone } = Utils.formatDays(data.days);
+  const resultTone = { expired: 'urgent', urgent: 'urgent', warning: 'low', fresh: 'enough', unknown: 'unknown' }[tone];
+
+  const notices: MainNoteNotice[] = [];
+  if (data.days === null) {
+    if (!data.dailyGrams) notices.push({ kind: 'set-daily' });
+    else if (!data.samples || data.realStock) notices.push({ kind: 'text', text: '暂无可换算库存' });
+  }
+  if (data.samples) notices.push({ kind: 'text', text: '示例库存未计入预测' });
+  if (data.missing.length) {
+    const count = Utils.formatQuantity(data.missing.length, '批');
+    notices.push(category === 'can'
+      ? { kind: 'missing-weight', text: `有 ${count}湿粮未填净含量，未计入预测`, firstId: data.missing[0]! }
+      : { kind: 'text', text: `有 ${count}规格无法折算，未计入预测` });
+  }
+  if (data.estimated) {
+    if (category === 'can') {
+      const missing = missingWetRemainder(app, today);
+      if (missing) notices.push({ kind: 'remainder', itemId: missing.id });
+    } else {
+      notices.push({ kind: `${category}-estimate`, rate: data.days === null ? '' : Utils.formatQuantity(data.dailyGrams, '克') });
+    }
+  }
+
+  return {
+    category,
+    label: CATEGORIES[category].label,
+    iconHtml: Utils.getCategoryIcon(category, 16),
+    urgent: resultTone === 'urgent',
+    expiring: expiring ? Utils.formatNumber(expiring) : '',
+    opened: opened ? Utils.formatNumber(opened) : '',
+    days: data.days === null ? null : {
+      value: Utils.formatNumber(Math.abs(Math.round(data.days))),
+      text: Utils.formatDays(data.days).text,
+      tone: resultTone,
+      level: data.days >= 7 ? 'ok' : data.days >= 3 ? 'soon' : 'urgent'
+    },
+    total: data.grams > 0 ? `共 ${Utils.formatQuantity(Math.round(data.grams), '克')}${data.missing.length ? '（已换算）' : ''}`
+      : data.samples && !data.realStock ? '示例库存' : data.missing.length ? '待补填' : formatUnits(app, stock.stockByUnit) || '无库存',
+    usage: Utils.formatQuantity(stock.skus, '批') + (data.dailyGrams ? ` · ${Utils.formatQuantity(data.dailyGrams, '克')}/天` : ''),
+    average: Object.entries(stock.durationByUnit).map(([unit, { days, quantity }]) =>
+      `每${unit}约 ${Utils.formatDays(Math.max(1, Math.round(days / quantity))).text}`).join(' · '),
+    notices
+  };
+}
+
+/** 第一批开封了却没填余量的湿粮。 */
+function missingWetRemainder({ state, Domain, Utils, Forecast }: LegacyApp, today: string): LegacyItem | undefined {
+  return state.items.find(item => {
+    if (item.category !== 'can' || !Utils.countsAsMeal(item) || item.isSample || !(Number(item.quantity) > 0) ||
+        !Forecast.unitGrams(item) || isPast(Utils.diffDaysFromToday(item.expDate, today))) return false;
+    // 没写开封日期或保鲜天数时算不出来（null），按还没过期处理
+    const fresh = (openedDate: string | undefined) => !isPast(Utils.openShelfDaysRemaining(openedDate, item.openDaysLimit, today));
+    const shared = Domain.hasSharedSeal(item);
+    if (shared && item.isOpened && !fresh(item.openedDate)) return false;
+    if (!item.flavors?.length) return Boolean(item.isOpened) && fresh(item.openedDate) && !knownFraction(item.openRemainFraction);
+    const opened = item.flavors.filter(flavor => flavor.quantity > 0 && flavor.openedDate);
+    if (item.isOpened && !opened.length) return true;
+    return opened.some(flavor => (shared || fresh(flavor.openedDate)) && !knownFraction(flavor.openRemainFraction));
+  });
+}
+
+const isPast = (days: number | null) => days !== null && days < 0;
+
+function miniNotes(app: LegacyApp, { catStats }: Metrics): MiniNote[] {
+  const { Utils, CATEGORIES } = app;
+  return miniCategories.map(category => {
+    const { skus, stockByUnit } = catStats[category];
+    const units = Object.entries(stockByUnit);
+    if (units.length > 2) units.sort(([, a], [, b]) => b - a);
+    return {
+      category,
+      label: CATEGORIES[category].label,
+      detail: category === 'treat' ? treatWeight(app) : category === 'supplies' ? supplyDetail(app, skus) : '',
+      quantities: skus ? units.map(([unit, quantity]) => Utils.formatQuantity(quantity, unit)) : []
+    };
+  });
+}
+
+/** 开封的那几部分：有口味的按口味算，没有的整件算一份。 */
+const openedParts = (item: LegacyItem) => item.flavors?.length
+  ? item.flavors.filter(flavor => flavor.quantity > 0 && flavor.openedDate) : item.isOpened ? [item] : [];
+
+function treatWeight({ state, Utils, Forecast }: LegacyApp): string {
+  let grams = 0;
+  let known = 0;
+  let missing = 0;
+  for (const item of state.items) {
+    if (item.category !== 'treat' || !(item.quantity > 0)) continue;
+    const weight = Forecast.unitGrams(item);
+    if (!weight) { missing++; continue; }
+    const used = openedParts(item).reduce((sum, part) => sum + (knownFraction(part.openRemainFraction) ? 1 - part.openRemainFraction : 0), 0);
+    grams += Math.max(0, item.quantity - used) * weight;
+    known++;
+  }
+  if (!known) return missing ? '未填克重' : '';
+  return `共 ${Utils.formatQuantity(Math.round(grams), '克')}${missing ? ' · 部分未填克重' : ''}`;
+}
+
+function supplyDetail({ state, Domain, Utils }: LegacyApp, batches: number): string {
+  const estimates = Domain.getSupplyUsageEstimates(state.items, state.stockHistory);
+  const fastest = estimates.filter(entry => entry.remainingDays !== null && Number(entry.averageCycleDays) > 0)
+    .sort((a, b) => a.remainingDays! - b.remainingDays!)[0];
+  const parts: string[] = [];
+  if (estimates.length) parts.push(Utils.formatQuantity(estimates.length, '种'));
+  if (fastest) {
+    parts.push(Utils.formatNumber(fastest.remainingDays!) + '天', Utils.formatQuantity(batches, '批'), fastest.item.name + '最先用完' +
+      (estimates.some(entry => entry.quantity > 0 && entry.remainingDays === null) ? '（仅限可估算商品）' : ''));
+  } else if (estimates.some(entry => entry.openedCount > 1)) parts.push('多批次同时开封，暂不估算');
+  if (estimates.some(entry => entry.sampleCount > 0)) parts.push('示例库存未计入预测');
+  return parts.join(' · ');
+}
+
+// ---- 功效储备 ----
+
+function effects(app: LegacyApp, { selectedEffect, effectListExpanded }: StockToggles): StockView['effects'] {
+  const { state, Stats, Utils } = app;
+  const reserve = Stats.effectReserve(state.items);
+  const rank = (tag: string) => { const index = effectOrder.indexOf(tag); return index < 0 ? effectOrder.length : index; };
+  const products = reserve.get(selectedEffect);
+  const info = products && Utils.effectInfo(selectedEffect);
+  return {
+    count: Utils.formatNumber(reserve.size) + ' 种 · 点徽章看商品',
+    badges: Array.from(reserve)
+      .sort(([a, first], [b, second]) => second.length - first.length || rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0))
+      .map(([tag, rows]) => {
+        const selected = tag === selectedEffect;
+        return { tag, selected, badgeHtml: Utils.effectBadge(tag, { count: Utils.formatNumber(rows.length), selected }) };
+      }),
+    selected: products && info ? {
+      tag: selectedEffect,
+      style: { '--eff-col': info.col, '--eff-bg': info.bg },
+      fill: info.fill,
+      stroke: info.fill + info.extra,
+      total: Utils.formatQuantity(products.length, '款'),
+      expandable: products.length > effectListPreview,
+      expanded: effectListExpanded,
+      products: (effectListExpanded ? products : products.slice(0, effectListPreview)).map(({ item, units, unknown }) =>
+        ({ itemId: item.id, brand: item.brand, name: item.name, unknown, quantity: formatUnits(app, units) }))
+    } : null
+  };
+}
+
+// ---- 未来到期 ----
+
+function timeline({ state, Domain, Utils, getCategoryGroup }: LegacyApp, today: string, expanded: boolean): StockView['timeline'] {
+  const months = new Map<string, { item: LegacyItem; days: number }[]>();
+  for (const item of state.items) {
+    const days = Utils.diffDaysFromToday(item.expDate, today);
+    if (!(quantityOf(item) > 0) || days === null || !Domain.stockExpiryEntries(item).some(entry => entry.evaluation.status !== 'expired')) continue;
+    const month = item.expDate!.slice(0, 7);
+    if (!months.has(month)) months.set(month, []);
+    months.get(month)!.push({ item, days });
+  }
+  const sorted = Array.from(months).sort(([a], [b]) => a.localeCompare(b));
+  const nearest = Array.from(months.values()).flat().filter(({ days }) => days >= 0)
+    .reduce<{ item: LegacyItem; days: number } | null>((best, row) => best && best.days <= row.days ? best : row, null)?.item.expDate;
+  return {
+    badge: (nearest ? `最近 ${nearest.slice(0, 4)}年${Number(nearest.slice(5, 7))}月 · ` : '') + `共 ${Utils.formatNumber(sorted.length)} 个月`,
+    expanded,
+    totalText: Utils.formatQuantity(sorted.length, '条'),
+    months: sorted.map(([month, rows]) => {
+      const days = Math.min(...rows.map(row => row.days));
+      return {
+        key: month,
+        title: Utils.formatMonthLabel(month),
+        year: month.slice(0, 4),
+        month: Utils.formatNumber(Number(month.slice(5, 7))),
+        tone: days < 0 ? 'urgent' : days <= 30 ? 'low' : 'enough',
+        count: Utils.formatQuantity(rows.length, '批'),
+        days: Utils.formatExpiryShort(days, false),
+        products: rows.map(row => row.item).sort((a, b) => a.expDate!.localeCompare(b.expDate!)).map((item): TimelineProduct => ({
+          id: item.id, brand: item.brand, name: item.name, isMedicine: getCategoryGroup(item.category) === 'med',
+          date: Utils.formatListDate(item.expDate, '未填写到期日期')
+        }))
+      };
+    })
+  };
+}

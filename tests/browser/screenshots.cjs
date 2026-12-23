@@ -59,8 +59,28 @@ const screens = {
   '每日-删除记录': async app => { await app.tab('daily'); await app.dailyMenu('delete'); },
   '每日-全部历史': async app => { await app.tab('daily'); await app.page.tap('#jumpToAllDatesBtn'); },
   '分析-消耗与到期': app => app.tab('stats'),
-  '分析-适口性档案': async app => { await app.tab('stats'); await app.page.tap('[data-stats-subtab=pal]'); },
-  '分析-品牌与偏好': async app => { await app.tab('stats'); await app.page.tap('[data-stats-subtab=brand]'); },
+  '分析-适口性档案': app => app.openStats('pal'),
+  '分析-品牌与偏好': app => app.openStats('brand'),
+  '分析-展开全部': async app => {
+    await app.tab('stats');
+    await app.page.tap('.feeding-expired > summary');
+    await app.page.tap('[data-effect-reserve="肠胃"]');
+    await app.page.tap('.feeding-timeline > summary');
+  },
+  '分析-适口性营养品': async app => { await app.openStats('pal'); await app.page.tap('[data-pal-group=supp]'); },
+  '分析-适口性筛选': async app => { await app.openStats('pal'); await app.page.tap('[data-tier-tab=love]'); },
+  '分析-品牌展开': async app => {
+    await app.openStats('brand');
+    await app.page.tap('[data-brand-toggle="小鱼罐头"]');
+  },
+  '分析-品牌按在库排序': async app => { await app.openStats('brand'); await app.page.tap('#brandSortBtn'); },
+  '分析-品牌日元': async app => { await app.openStats('brand'); await app.page.tap('[data-brand-currency=JPY]'); },
+  '分析-品牌只看药品': async app => { await app.openStats('brand'); await app.page.tap('[data-brand-scope=med]'); },
+  '分析-丢弃过期': async app => {
+    await app.tab('stats');
+    await app.page.tap('.feeding-expired > summary');
+    await app.page.tap('[data-discard-item]');
+  },
   '档案-首页': app => app.tab('profile'),
   '档案-编辑': async app => { await app.tab('profile'); await app.page.tap('[data-action=profile-menu]'); await app.page.tap('[data-action=profile-edit]'); },
   '档案-记体重': async app => { await app.tab('profile'); await app.page.tap('[data-action=weight-add]'); },

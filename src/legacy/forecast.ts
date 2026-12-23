@@ -11,7 +11,7 @@ export function installForecast(): void {
     openShelfDaysRemaining: (openedDate, limit, today) => Utils.openShelfDaysRemaining(openedDate, limit, today),
     countsAsMeal: item => Utils.countsAsMeal(item)
   });
-  (app as { Forecast: unknown }).Forecast = {
+  app.Forecast = {
     RESTOCK_DAYS,
     unitGrams,
     batchStock: (item: ForecastItem | null, today?: string) =>

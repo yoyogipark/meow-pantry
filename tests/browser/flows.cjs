@@ -244,6 +244,61 @@ const flows = {
     await app.page.waitFor('#historyModalBackdrop', '新增入库');
   },
 
+  async '喂养分析：处理过期、记喂食、跳转、评价和品牌筛选'(app) {
+    const { page } = app;
+    await app.tab('settings');
+    await app.restoreZip(path.join(__dirname, 'fixtures/pantry-backup.zip'), 'replace');
+    await app.tab('stats');
+    assert.match(await page.text('#feedingAttentionCount'), /^3项$/);
+
+    // 丢弃过期的餐盒：库存扣掉，提醒少一项。
+    await page.tap('.feeding-expired > summary');
+    await page.tap('[data-discard-item]', '鸡肉慕斯餐盒');
+    await app.waitConfirm('丢弃过期库存');
+    await page.tap('[data-discard-step="-1"]');
+    await app.confirm();
+    await app.toast('已丢弃 2盒');
+    assert.match(await page.text('#feedingExpiredSummary'), /共 1盒/);
+
+    // 从「接下来先喂」记一笔，这一行随之更新。
+    await page.tap('#priorityFeedList [data-priority-feed]', undefined, { index: 0 });
+    await app.feedAmount('20g');
+    await app.saveFeed();
+    assert.match(await page.text('#priorityFeedList .priority-row', '三文鱼无谷猫粮'), /已开封/);
+
+    // 功效徽章展开商品，再打开商品详情。
+    await page.tap('[data-effect-reserve="驱虫"]');
+    await page.tap('[data-effect-product]', '外用滴剂');
+    await page.waitFor('#pantryDetailBackdrop', '外用滴剂');
+    await page.tap('#closePantryDetailBtn');
+
+    // 便签跳到库存页并带上筛选。
+    await page.tap('.forecast-tile--treat');
+    await app.cardShows('吞拿鱼猫条', '在库 4');
+    assert.equal(await app.cardText('金枪鱼主食罐'), '');
+
+    await app.openStats('pal');
+    assert.equal(await page.text('#palReviewCount'), '6 条');
+    await page.tap('[data-tier-tab=love]');
+    assert.equal(await page.text('#palReviewCount'), '3 条');
+    await page.tap('#clearPalFilterBtn');
+    assert.equal(await page.text('#palReviewCount'), '6 条');
+    await page.tap('[data-tier-restock]', undefined, { index: 0 });
+    assert.equal(await app.itemFormOpen(), true, '「复购」打开录入表单');
+    await app.closeItemForm();
+    if (await page.has('#confirmModalBackdrop')) await app.cancelConfirm();
+
+    await app.openStats('brand');
+    await page.tap('[data-brand-toggle="小鱼罐头"]');
+    assert.match(await page.text('.brand-list-entry', '小鱼罐头'), /金枪鱼主食罐/);
+    await page.tap('[data-brand-currency=JPY]');
+    assert.match(await page.text('#brandStatsList'), /这个币种还没有品牌/);
+    // 子页和筛选在切换页面后保留。
+    await app.tab('daily');
+    await app.tab('stats');
+    assert.equal(await page.has('#brandStatsList', '这个币种还没有品牌'), true);
+  },
+
   async '断网：能打开、能保存；版本检查出错时仍然拦住'(app) {
     const { page } = app;
     const blocked = () => page.has('#releaseStartupPanel', '无法安全启动');
