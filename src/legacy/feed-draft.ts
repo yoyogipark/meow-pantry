@@ -252,6 +252,9 @@ function firstPortion(app: LegacyApp, item: LegacyItem): string {
   }
 }
 
+/** 默认记到「零食加餐」的商品。主食冻干和没填类型的冻干算正餐。 */
+const isSnack = ({ category, subtype }: LegacyItem) => category === 'treat' || (category === 'freeze' && ['零食冻干', '冻干粉末'].includes(subtype ?? ''));
+
 /** 选中一批商品，带入品牌、品名和份量；传空表示不选。 */
 function chooseItem(app: LegacyApp, draft: FeedDraft, itemId: string): void {
   draft.portionChoice = '';
@@ -268,7 +271,7 @@ function chooseItem(app: LegacyApp, draft: FeedDraft, itemId: string): void {
     if (!draft.editId) {
       if (item.category === 'med') draft.slot = 'care';
       else if (!draft.slotChosen && app.isFoodCategory(item.category)) {
-        draft.slot = item.category === 'treat' || item.category === 'freeze' ? 'snack' : app.Utils.getCurrentMealSlot();
+        draft.slot = isSnack(item) ? 'snack' : app.Utils.getCurrentMealSlot();
       }
     }
     draft.brand = item.brand || '';

@@ -7802,6 +7802,20 @@ async function run() {
   assert.equal(el('toastEl').textContent, '已撤销');
   console.log('Opening-only feed undo and compact toast pass');
 
+  // ---- 默认餐次：主食冻干是正餐 ----
+  const now = utils.getCurrentMealSlot();
+  assert.notEqual(now, 'snack');
+  for (const [category, subtype, slot] of [
+    ['freeze', '主食冻干', now], ['freeze', '', now], ['freeze', '零食冻干', 'snack'], ['freeze', '冻干粉末', 'snack'],
+    ['treat', '猫条', 'snack'], ['dry', '', now], ['can', '罐头', now]
+  ]) {
+    const food = make('meal-slot', 2, '袋', { category, subtype, unit_net_weight_g: 100 });
+    reset(food);
+    ui.openFeedModal(food.id, today);
+    assert.equal(el('feedMealSlot').value, slot, category + ':' + subtype);
+    ui.closeFeedModal();
+  }
+
   // ---- 组合包装内包装 / 编辑总数 ----
   reset();
   ui.openAddModal();
