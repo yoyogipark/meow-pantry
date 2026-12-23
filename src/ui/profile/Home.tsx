@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { displayDate } from '../../core/dates';
 import { UiIcon } from '../components/UiIcon';
 import { cx } from '../cx';
+import type { MedicalActions } from '../medical/types';
 import { PassportBook } from '../passport/PassportBook';
 import { useRemeasure } from '../useRemeasure';
 import { layoutFridge } from './fridgeLayout';
@@ -93,7 +94,7 @@ function Fridge({ view, actions }: { view: FridgeView; actions: ProfileActions }
   );
 }
 
-export function Home({ view, actions, children }: { view: HomeView; actions: ProfileActions; children?: ReactNode }) {
+export function Home({ view, actions, medical, children }: { view: HomeView; actions: ProfileActions; medical: MedicalActions; children?: ReactNode }) {
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <div id="profileContent"
@@ -125,7 +126,7 @@ export function Home({ view, actions, children }: { view: HomeView; actions: Pro
         {view.fridge && <Fridge view={view.fridge} actions={actions} />}
         {view.passport && <PassportBook view={view.passport.book} page={view.passport.page} onPageChange={actions.setPassportPage} />}
         <WeightCard view={view.weight} theme={view.theme} actions={actions} />
-        <MedicalCard view={view.medical} theme={view.theme} actions={actions} />
+        <MedicalCard view={view.medical} theme={view.theme} actions={medical} />
       </div>
       {children}
     </div>

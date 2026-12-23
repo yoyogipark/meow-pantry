@@ -1,4 +1,5 @@
 import type { WeightChart, WeightRange } from '../../core/weight-chart';
+import type { MedicalScreen } from '../medical/types';
 import type { PassportView } from '../passport/types';
 
 export type ProfileTheme = 'fridge' | 'passport';
@@ -92,8 +93,7 @@ export type ProfileScreen =
   | { kind: 'home'; home: HomeView; weightSheet: WeightSheetView | null }
   | { kind: 'editor'; editor: EditorView }
   | { kind: 'history'; history: WeightHistoryView }
-  /** 就医页面还由旧代码画在同一个位置。 */
-  | { kind: 'medical' };
+  | MedicalScreen;
 
 export interface ProfileActions {
   create(): void;
@@ -116,7 +116,6 @@ export interface ProfileActions {
   removePhoto(): void;
   addInsurancePhotos(files: File[]): void;
   removeInsurancePhoto(id: string): void;
-  openMedical(action: 'medical-add' | 'medical-detail' | 'medical-history', id?: string): void;
 }
 
 /** 弹窗和整页表单共用的行为，由 js/modal.js 提供（DESIGN-SYSTEM.md §21、§22）。 */

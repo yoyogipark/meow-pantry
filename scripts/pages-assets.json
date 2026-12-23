@@ -15,7 +15,6 @@
     "js/ui-settings.js",
     "js/cat-profile.js",
     "js/medical-record.js",
-    "js/ui-profile.js",
     "js/app.js"
   ],
   "modules": ["js/backup-archive.mjs", "js/business-root.mjs", "js/protocol2-authority.mjs", "js/protocol2-reader.mjs", "js/protocol2-writer.mjs", "js/root-canonical.mjs", "js/sha256.mjs", "js/sha256-vendor.mjs"]

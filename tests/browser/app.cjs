@@ -183,7 +183,12 @@ function createApp(page) {
       await app.toast('猫咪档案已保存');
     },
     profileMode: () => page.evaluate(() => document.querySelector('#viewProfile').dataset.profileMode),
-    systemBack: () => page.evaluate(() => { history.back(); }),
+    // 等浏览器真正返回，再等页面处理完。
+    systemBack: () => page.evaluate(() => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('没有收到系统返回')), 5000);
+      addEventListener('popstate', () => { clearTimeout(timer); setTimeout(resolve, 100); }, { once: true });
+      history.back();
+    })),
     async addMedical({ type, title, hospital, cost, followUp }) {
       await page.tap('[data-action=medical-add]', '记就医');
       await page.choose('[name=visitType]', await page.evaluate(label =>
@@ -195,6 +200,24 @@ function createApp(page) {
       await page.tap('.medical-save');
       await app.toast('就医记录已保存');
     },
+    async medicalPhotos(count) {
+      const loaded = () => page.evaluate(() => document.querySelectorAll('#medicalForm .medical-attachment-thumbnail').length);
+      const before = await loaded();
+      await page.upload('[data-medical-file=photo]', Array(count).fill(samplePhoto));
+      await poll(async () => await loaded() === before + count, '就医照片加进表单');
+    },
+    async saveMedical() {
+      await page.tap('.medical-save');
+      await app.toast('就医记录已保存');
+    },
+    async openMedical(title) {
+      await app.tab('profile');
+      await page.tap('[data-action=medical-history]');
+      await page.tap('.medical-timeline [data-action=medical-detail]', title);
+    },
+    openMedicalGroups: () => page.evaluate(() => {
+      document.querySelectorAll('#medicalForm details').forEach(group => { group.open = true; });
+    }),
     leaveMedical: () => page.tap('[data-action=medical-back-history]'),
 
     // ---- 设置和备份 ----

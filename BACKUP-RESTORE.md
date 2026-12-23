@@ -7,7 +7,7 @@
 - **线上的完整备份格式是 ZIP**（格式版本 1，`formatVersion: 1`）。设置页的「立即备份」导出 ZIP，导入同时支持 ZIP 和旧版 JSON。已核对 `main` 分支包含该实现、线上页面为 v785（2026-12-23）；iPhone 实机的完整导出 / 导入验收没有记录在本文。
 - **就医记录当前只允许上传照片，不支持上传 PDF 或其他任意附件。**代码仍以 `attachments` 作为猫咪档案照片和就医照片的底层仓库/API 命名；这不代表存在通用附件上传功能。
 - 界面渲染代码仍识别旧数据中的 PDF MIME 类型；这是兼容显示路径，不表示当前允许新增 PDF 或其他文档。
-- 上传限制可由 [js/ui-profile.js](./js/ui-profile.js) 的 `medicalAttachmentEditorBody` / `addMedicalAttachments` 和 [js/medical-record.js](./js/medical-record.js) 的 `MP.MedicalAttachments.prepare` 核对；旧 PDF 的展示兼容在 `renderMedicalAttachments`。
+- 上传限制可由 [src/legacy/medical-photos.ts](./src/legacy/medical-photos.ts) 的 `MedicalPhotos.add` 和 [js/medical-record.js](./js/medical-record.js) 的 `MP.MedicalAttachments.prepare` 核对；旧 PDF 的展示兼容在 `renderMedicalAttachments`。
 - **已有的 JSON v4 备份仍可导入**。设置页只有完整 ZIP 一个导出入口，轻量 JSON、兼容 JSON 的导出入口已移除。
 - 格式分工：**ZIP 用于完整备份；轻量 JSON 只能用于合并；JSON v1–v4 只作为导入格式保留**。兼容 JSON、轻量 JSON 的底层导出函数还在代码里，但设置页没有入口。
 - 所有业务数据均为本地数据。浏览器存储、镜像和本地快照都不能替代另存到设备之外的备份文件。

@@ -64,8 +64,8 @@
           feedModalBackdrop: UI.requestCloseFeedModal,
           historyModalBackdrop: UI.closeStockHistoryModal,
           photoPreviewBackdrop: UI.closeLightbox,
-          medicalPhotoBackdrop: MP.CatProfileUI && MP.CatProfileUI.closeMedicalPhoto,
-          followUpSheetBackdrop: MP.CatProfileUI && MP.CatProfileUI.closeFollowUpSheet
+          medicalPhotoBackdrop: function () { MP.CatProfileUI.closeMedicalPhoto(); },
+          followUpSheetBackdrop: function () { MP.CatProfileUI.closeFollowUpSheet(); }
         };
         if (closers[modal.id]) closers[modal.id]();
         return;

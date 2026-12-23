@@ -1,14 +1,18 @@
-// 把猫咪档案页接到旧代码上。首页、编辑、体重由新代码显示；就医页面还由 js/ui-profile.js 画在 #profileContent 里。
+// 把猫咪档案页接到旧代码上：决定现在显示哪一页，处理档案和体重的操作。就医在 medical.tsx。
 
 import { weightText, type WeightRange } from '../core/weight-chart';
 import { pageMounter } from '../ui/mountPage';
 import { ProfilePage } from '../ui/profile/ProfilePage';
 import type { FormShell, HomeView, ProfileActions, ProfileScreen, ProfileTheme, WeightSheetView } from '../ui/profile/types';
-import { legacyApp, type LegacyCat, type LegacyCatProfileUI, type ProfileMode } from './globals';
-import { buildMedicalCard, medicalListTag, medicalReminder, medicalRows } from './medical-rows';
+import { legacyApp, type LegacyCat } from './globals';
+import { createMedical, type MedicalMode } from './medical';
+import { buildMedicalCard } from './medical-rows';
 import { ProfileEditor } from './profile-editor';
 import { photoCache } from './profile-photos';
 import { ageText, buildFridge, buildPassport, buildWeightCard, buildWeightHistory, buildWeightSheet, weightsOf } from './profile-view';
+
+type ProfileMode = 'home' | 'edit' | 'weight' | 'history' | MedicalMode;
+const isMedical = (mode: ProfileMode): mode is MedicalMode => mode.startsWith('medical-');
 
 export function installProfile(): void {
   const app = legacyApp();
@@ -56,7 +60,7 @@ export function installProfile(): void {
     if (mode === 'edit' && editor) return { kind: 'editor', editor: editor.view(photos) };
     if (!cat) return { kind: 'empty' };
     if (mode === 'history') return { kind: 'history', history: buildWeightHistory(app, cat) };
-    if (mode.startsWith('medical')) return { kind: 'medical' };
+    if (isMedical(mode)) return medical.screen(mode, cat);
     return { kind: 'home', home: buildHome(cat), weightSheet: mode === 'weight' ? weightSheet : null };
   }
 
@@ -71,14 +75,13 @@ export function installProfile(): void {
     if (shownMode !== mode && !section.classList.contains('hidden-view') && window.scrollY > 0) window.scrollTo(0, 0);
     shownMode = mode;
     const screen = buildScreen(cat);
-    mount(<ProfilePage screen={screen} shell={shell} actions={actions} />);
-    if (screen.kind === 'medical') { ui.renderMedical(); return; }
-    ui.leaveMedical();
+    mount(<ProfilePage screen={screen} shell={shell} actions={actions} medical={medical} />);
     app.UI.syncNoteFields(section);
-    if (screen.kind !== 'editor') app.UI.leavePage();
+    if (!['editor', 'medical-detail', 'medical-edit'].includes(screen.kind)) app.UI.leavePage();
   }
 
   function show(next: ProfileMode): void {
+    if (!isMedical(next)) medical.close();
     mode = next;
     menuOpen = false;
     render();
@@ -95,10 +98,16 @@ export function installProfile(): void {
 
   function leaveForm(changed: boolean, stay?: () => void): void {
     if (!changed && !(mode === 'edit' && editor?.photosChanged())) { closeForm(); return; }
-    app.UI.openConfirm('放弃这次修改？', '已填写的内容还没有保存，放弃后无法找回。', '继续编辑', () => stay?.(), {
-      confirmTone: 'accent', unsaved: true, alternativeLabel: '放弃修改', onAlternative: closeForm, onCancel: stay
+    askToDiscard({ title: '放弃这次修改？', message: '已填写的内容还没有保存，放弃后无法找回。', discard: '放弃修改' }, closeForm, stay);
+  }
+
+  function askToDiscard({ title, message, discard }: { title: string; message: string; discard: string }, onDiscard: () => void, stay?: () => void): void {
+    app.UI.openConfirm(title, message, '继续编辑', () => stay?.(), {
+      confirmTone: 'accent', unsaved: true, alternativeLabel: discard, onAlternative: onDiscard, onCancel: stay
     });
   }
+
+  const medical = createMedical(app, { currentCat, show, update: render, askToDiscard });
 
   function openEditor(cat: LegacyCat | null): void {
     editor = new ProfileEditor(app, ++opened, cat, render);
@@ -186,20 +195,19 @@ export function installProfile(): void {
     choosePhoto: file => editor!.choosePhoto(file),
     removePhoto: () => editor!.removePhoto(),
     addInsurancePhotos: files => editor!.addInsurancePhotos(files),
-    removeInsurancePhoto: id => editor!.removeInsurancePhoto(id),
-    openMedical: (action, id) => ui.openMedical(action, id)
+    removeInsurancePhoto: id => editor!.removeInsurancePhoto(id)
   };
 
-  // ui-profile.js 比 bundle.js 晚加载，会接着用这个对象，补上就医的几个函数。
-  const ui = app.CatProfileUI ??= {} as LegacyCatProfileUI;
-  Object.assign(ui, {
-    mount() { mount(<ProfilePage screen={{ kind: 'blank' }} shell={shell} actions={actions} />); },
-    render,
-    getMode: () => mode,
-    setMode(next: ProfileMode) { mode = next; },
-    currentCat,
-    medicalRows: cat => medicalRows(app, cat),
-    medicalReminder: row => medicalReminder(app, row),
-    medicalListTag: row => medicalListTag(app, row)
-  } satisfies Partial<LegacyCatProfileUI>);
+  app.CatProfileUI = {
+    mount() {
+      mount(<ProfilePage screen={{ kind: 'blank' }} shell={shell} actions={actions} medical={medical} />);
+      medical.mountDialogs();
+    },
+    render() {
+      medical.refresh();
+      render();
+    },
+    closeMedicalPhoto: medical.closePhoto,
+    closeFollowUpSheet: medical.closeFollowUp
+  };
 }

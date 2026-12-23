@@ -3554,7 +3554,6 @@
     UI.mountStatsView();
     UI.mountSettingsView();
     MP.CatProfileUI.mount();
-    MP.CatProfileUI.bindEvents();
     App.bindEvents();
     Utils.watchPhotoViews();
     UI.refreshPhotoViews = function () { UI.renderAll(); };

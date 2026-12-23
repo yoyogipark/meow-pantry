@@ -512,7 +512,7 @@ JS 里还有少量没迁移的行内样式，按页面逐页改，改完用截�
   - 吊绳在标题卡右侧（避开左边的返回按钮），从返回行顶部连到标题卡，长度 = `--page-bar-h + --subpage-gap + 1px`，位置只写在 `css/controls.css`一处；一级页面的吊绳仍在左侧。
   - 子页面标题卡顶部 = 返回行顶部 + `--page-bar-h` + `--subpage-gap`（46px），所有子页相同。
 - 概要一行写数量或范围：就医历史「猫名 · 共 N 条就医记录」，体重历史「猫名 · 从 首次日期 开始记录」，历史记录「共 N 天有记录」。
-- 就医历史用 `ui-profile.js` 的 `subpageHeader(title, backAction, backLabel, subtitle)` 生成，体重历史在 `src/ui/profile/WeightHistory.tsx`；每日记录的历史页写在 `index.html` `#dailyHistory`，类名相同。
+- 就医历史在 `src/ui/medical/History.tsx`，体重历史在 `src/ui/profile/WeightHistory.tsx`；每日记录的历史页写在 `index.html` `#dailyHistory`，类名相同。
 
 > 底部导航（`.bottom-nav` / `.nav-tab`）全 App 只有一套样式（`css/styles.css`，选中色 `--color-primary`、红点 `--danger` 系）。页面可以按需隐藏它，但不要在某个页面里单独改它的底色、选中色或红点色（档案首页原来的 `--pd` 棕色覆盖已删除）。
 

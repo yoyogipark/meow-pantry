@@ -351,6 +351,111 @@ const flows = {
     await page.waitFor('.profile-empty-card');
   },
 
+  async '就医：照片、理赔、同步体重、复诊、系统返回、删除'(app) {
+    const { page } = app;
+    const value = css => page.evaluate(selector => document.querySelector(selector).value, css);
+    const count = css => page.evaluate(selector => document.querySelectorAll(selector).length, css);
+    await app.clearSamples();
+    await app.tab('profile');
+    await app.createCat({ name: '团子' });
+
+    // 必填没填时停在表单；明细相加得到总费用。
+    await page.tap('.cp-btn[data-action=medical-add]');
+    await page.tap('.medical-save');
+    await page.waitFor('#medical-error-visitType', '请填写就诊类型');
+    await page.waitFor('#medical-error-title', '请填写就诊原因');
+    await page.choose('[name=visitType]', '疾病就诊');
+    await page.waitGone('#medical-error-visitType');
+    await page.type('[name=title]', '趾间炎');
+    await page.type('[name=weightKg]', '4.2');
+    await page.tap('[data-action=medical-reveal]', '医嘱');
+    await page.type('[name=advice]', '每天消毒');
+    await page.tap('[data-action=medical-expense-add]');
+    await page.type('[name=expenseName]', '检查费');
+    await page.type('[name=expenseAmount]', '7315.5');
+    assert.equal(await value('[name=totalCost]'), '7,315.5');
+    await page.choose('[name=insuranceStatus]', '审核中');
+    await app.medicalPhotos(2);
+    await page.tap('.medical-save');
+    await app.waitConfirm('同步到体重记录');
+    await app.confirm();
+    await app.toast('就医记录已保存');
+    for (const part of ['趾间炎', '7,315.5', '审核中', '每天消毒', '2 张', '不需要复诊']) await page.waitFor('.medical-detail-page', part);
+
+    // 大图：切换，按 Esc 关闭。
+    await page.waitFor('.medical-photo-tile:nth-child(1) img');
+    await page.waitFor('.medical-photo-tile:nth-child(2) img');
+    await page.tap('.medical-photo-tile:nth-child(1) [data-action=medical-photo-view]');
+    await page.waitFor('#medicalPhotoTitle', '照片 1 / 2');
+    await page.swipe('#medicalPhotoImage', -160, 0);
+    await page.waitFor('#medicalPhotoTitle', '照片 2 / 2');
+    await page.tap('#medicalPhotoPrev');
+    await page.waitFor('#medicalPhotoTitle', '照片 1 / 2');
+    await page.tap('#closeMedicalPhotoBtn');
+    await page.waitGone('#medicalPhotoTitle');
+
+    // 复诊：下滑关闭不保存；选 3 天后保存；标记已复诊。
+    await page.tap('[data-action=medical-follow-up-add]');
+    await page.swipe('#followUpSheetTitle', 0, 200);
+    await page.waitGone('#followUpSheetTitle');
+    await page.tap('[data-action=medical-follow-up-add]');
+    await page.tap('[data-follow-up-offset="3"]');
+    await page.tap('#followUpSheetSave');
+    await app.toast('复诊已添加');
+    await page.waitFor('[data-medical-card=followup]', '还有 3 天');
+    await page.tap('[data-action=medical-complete]');
+    await page.waitFor('[data-medical-card=followup]', '已复诊');
+
+    // 编辑：移除照片后按系统返回，放弃就恢复；没改动直接返回。
+    await page.tap('[data-action=medical-edit]');
+    await page.waitFor('[data-medical-summary=photos]', '2 张');
+    await app.openMedicalGroups();
+    await page.tap('[data-action=medical-attachment-remove]');
+    await app.waitConfirm('移除这张照片');
+    await app.confirm();
+    await page.waitGone('#medicalForm .medical-photo-tile:nth-child(2)');
+    await app.systemBack();
+    await app.waitConfirm('放弃修改');
+    await app.confirm();
+    assert.equal(await app.profileMode(), 'medical-edit');
+    await app.systemBack();
+    await app.waitConfirm('放弃修改');
+    await app.cancelConfirm();
+    await page.waitFor('.medical-detail-page', '2 张');
+    await page.tap('[data-action=medical-edit]');
+    await app.systemBack();
+    await page.waitFor('.medical-detail-page');
+
+    // 已到账：显示赔付和自付；重新打开应用后都还在。
+    await page.tap('[data-action=medical-edit]');
+    await app.openMedicalGroups();
+    await page.choose('[name=insuranceStatus]', '已到账');
+    await page.type('[name=paidAmount]', '5000');
+    await app.saveMedical();
+    await page.waitFor('.medical-claim-result', '赔付 CN¥5,000 · 自付 CN¥2,315.5');
+    await app.reload();
+    await app.tab('profile');
+    assert.match(await app.bodyText(), /4\.2 ?kg/);
+    await app.openMedical('趾间炎');
+    await page.waitFor('.medical-detail-page .medical-attachment-thumbnail');
+    assert.equal(await count('.medical-detail-page .medical-attachment-thumbnail'), 2);
+
+    // 搜索和筛选，删除时把同步的体重一起删掉。
+    await app.leaveMedical();
+    await page.type('[data-medical-filter=keyword]', '找不到');
+    await page.waitFor('.medical-history-empty', '没有符合条件');
+    await page.type('[data-medical-filter=keyword]', '消毒');
+    await page.tap('.medical-timeline [data-action=medical-detail]', '趾间炎');
+    await page.tap('[data-action=medical-edit]');
+    await page.tap('[data-action=medical-delete]');
+    await app.confirm();
+    await app.waitConfirm('删除关联的体重记录');
+    await app.confirm();
+    await app.toast('就医记录已删除');
+    await page.tap('[data-action=medical-home]');
+    await page.waitFor('.profile-chart-empty', '还没有体重记录');
+  },
+
   async '设置：预警天数、币种、每日喂食量会保存并影响统计'(app) {
     await app.clearSamples();
     await app.addDry();

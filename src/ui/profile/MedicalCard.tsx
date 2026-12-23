@@ -1,11 +1,12 @@
-// 首页的就医卡。点进去的页面还由旧代码（js/ui-profile.js）画。
+// 首页的就医卡。
 
 import type { ReactNode } from 'react';
 import { cx } from '../cx';
 import { UiIcon } from '../components/UiIcon';
 import { PawPrint } from './LineIcon';
-import { CardPin } from './parts';
-import type { MedicalCardView, ProfileActions, ProfileTheme } from './types';
+import { CardPin, PaperHoles } from './parts';
+import type { MedicalActions } from '../medical/types';
+import type { MedicalCardView, ProfileTheme } from './types';
 
 function Plaster() {
   return (
@@ -17,10 +18,10 @@ function Plaster() {
   );
 }
 
-export function MedicalCard({ view, theme, actions }: { view: MedicalCardView; theme: ProfileTheme; actions: ProfileActions }) {
+export function MedicalCard({ view, theme, actions }: { view: MedicalCardView; theme: ProfileTheme; actions: MedicalActions }) {
   const fridge = theme === 'fridge';
   const { latest } = view;
-  const open = (id: string) => () => actions.openMedical('medical-detail', id);
+  const open = (id: string) => () => actions.openDetail(id);
   const count = (value: number, label: ReactNode, tone: string) => (
     <div className={cx('cp-stat cp-stat--' + tone, !fridge && !value && 'is-empty')}>
       <strong className={value ? undefined : 'is-zero'}>{value}</strong><span>{label}</span>
@@ -34,7 +35,7 @@ export function MedicalCard({ view, theme, actions }: { view: MedicalCardView; t
     </div>
   );
   const empty = !latest && (
-    <div className="cp-empty"><span>还没有就医记录</span><button type="button" data-action="medical-add" onClick={() => actions.openMedical('medical-add')}>记录就医</button></div>
+    <div className="cp-empty"><span>还没有就医记录</span><button type="button" data-action="medical-add" onClick={actions.add}>记录就医</button></div>
   );
   const reminders = view.reminders.map(reminder => (
     <button key={reminder.id} type="button" className="cp-reminder" data-action="medical-detail" data-id={reminder.id} onClick={open(reminder.id)}>{reminder.text}</button>
@@ -42,18 +43,16 @@ export function MedicalCard({ view, theme, actions }: { view: MedicalCardView; t
   const tag = latest?.tag && <span className={'cp-state cp-state--' + latest.tag.tone}>{latest.tag.text}</span>;
   const history = latest && (
     <div className="cp-medical-foot">
-      <button type="button" className="cp-link" data-action="medical-history" onClick={() => actions.openMedical('medical-history')}>{'就医历史 '}<UiIcon name="chevron-right" /></button>
+      <button type="button" className="cp-link" data-action="medical-history" onClick={actions.openHistory}>{'就医历史 '}<UiIcon name="chevron-right" /></button>
     </div>
   );
   const title = latest ? latest.title + ' · ' + latest.date : '';
   return (
     <section className={cx('cp-card cp-card--' + theme + ' cp-medical', !latest && 'cp-medical--empty')} aria-label="就医记录">
-      {fridge ? <CardPin tone="green" /> : (
-        <><span className="cp-holes" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(hole => <span key={hole} />)}</span><span className="cp-margin" aria-hidden="true" /></>
-      )}
+      {fridge ? <CardPin tone="green" /> : <PaperHoles count={6} />}
       <div className="cp-head">
         {fridge ? <div className="cp-title"><Plaster /><h3>就医记录</h3></div> : <h3>就医记录</h3>}
-        <button type="button" className="cp-btn" data-action="medical-add" onClick={() => actions.openMedical('medical-add')}><span aria-hidden="true">+</span>{' 记就医'}</button>
+        <button type="button" className="cp-btn" data-action="medical-add" onClick={actions.add}><span aria-hidden="true">+</span>{' 记就医'}</button>
       </div>
       {fridge ? <>{stats}{empty}{reminders}</> : reminders}
       {fridge && latest && (

@@ -103,6 +103,16 @@ const screens = {
   '档案-体重历史': async app => { await app.tab('profile'); await app.page.tap('[data-action=weight-history]'); },
   '就医-历史': async app => { await app.tab('profile'); await app.page.tap('[data-action=medical-history]'); },
   '就医-详情': async app => { await app.tab('profile'); await app.page.tap('[data-action=medical-history]'); await app.page.tap('[data-action=medical-detail]', '脚趾发红'); },
+  '就医-筛选': async app => { await app.tab('profile'); await app.page.tap('[data-action=medical-history]'); await app.page.tap('[data-action=medical-filter-toggle]'); await app.page.tap('[data-filter=type][data-value=疫苗接种]'); },
+  '就医-编辑': async app => { await app.openMedical('脚趾发红'); await app.page.tap('[data-action=medical-edit]'); await app.openMedicalGroups(); },
+  '就医-编辑理赔': async app => {
+    await app.openMedical('脚趾发红');
+    await app.page.tap('[data-action=medical-edit]');
+    await app.openMedicalGroups();
+    await app.page.choose('[name=insuranceStatus]', '已到账');
+    await app.page.tap('[data-action=medical-expense-add]');
+    await app.page.tap('[data-action=medical-reveal]');
+  },
   '就医-新建': async app => { await app.tab('profile'); await app.page.tap('[data-action=medical-add]', '记就医'); },
   '设置-首页': app => app.tab('settings'),
   '设置-清空确认': async app => { await app.tab('settings'); await app.page.tap('#clearAllDataBtn'); },

@@ -26,6 +26,12 @@ interface LegacyUtils {
   formatFileSize(bytes: number): string;
   formatDecimal(value: number, minDigits: number, maxDigits: number): string;
   formatMoney(price: number, currency: Currency): string;
+  /** 允许千分位；不是数字就是 null。 */
+  parseAmount(value: unknown): number | null;
+  formatCurrency(value: unknown, currency: string | undefined, options?: { plain: boolean }): string;
+  currencySymbol(currency: string): string;
+  /** 2026-12-04 · 周五 */
+  formatDateWeekday(date: string): string;
   formatDays(days: number | null): { text: string; tone: 'expired' | 'urgent' | 'warning' | 'fresh' | 'unknown' };
   formatExpiryShort(days: number | null, opening: boolean): string;
   formatMonthLabel(month: string): string;
@@ -241,15 +247,43 @@ export interface LegacyWeight { id: string; catId: string; date: string; weightK
 export interface LegacyVisit {
   id: string;
   catId: string;
+  revision?: string;
   title: string;
   visitDate: string;
+  visitType?: string;
   createdAt?: string | number;
+  hospital?: string;
+  reason?: string;
+  diagnosis?: string;
+  examItems?: string;
+  examResults?: string;
+  treatment?: string;
+  prescriptions?: string;
+  advice?: string;
+  notes?: string;
+  weightKg?: number | null;
+  /** 从这次就医同步出去的体重记录。 */
+  weightRecordId?: string;
+  currency?: string;
+  totalCost?: number | null;
+  expenses?: { name: string; amount: number | null }[];
+  insuranceStatus?: string;
+  claimDate?: string;
+  claimNumber?: string;
+  paidAmount?: number | null;
+  paidDate?: string;
+  insurancePercentSnapshot?: number | null;
   recoveryStatus?: string;
   followUpDate?: string;
-  reminderDays?: number | string | null;
+  reminderDays?: number | null;
   reminderCompleted?: boolean;
+  attachmentIds?: string[];
+  attachmentGroups?: PhotoGroup[];
   _mpUnrestoredAttachments?: unknown;
 }
+
+/** 就医照片的类别和大小；一组一张。 */
+export interface PhotoGroup { kind: 'photo' | 'report' | 'receipt'; attachmentIds: string[]; byteSize: number }
 
 export interface LegacyState {
   items: LegacyItem[];
@@ -294,6 +328,8 @@ export interface PendingBackupExport { token: BackupToken; name: string }
 
 type Done = (ok: boolean) => void;
 
+export interface LegacyAttachment { blob: Blob; fileName?: string; mimeType: string; byteSize: number }
+
 export interface LegacyStorage {
   canMutate(): boolean;
   notifyWriteBlocked(): void;
@@ -301,12 +337,13 @@ export interface LegacyStorage {
   saveToStorage(silent?: boolean, done?: Done, options?: { requireComplete?: boolean; recoveryPoint?: unknown }): void;
   captureConfirmation(): Confirmation;
   confirmationStillCurrent(confirmation: Confirmation): boolean;
-  getUnrestoredMedicalAttachments?(): Promise<unknown[]>;
+  /** 备份里没带回来的就医照片。 */
+  getUnrestoredMedicalAttachments(): Promise<{ recordId: string; attachmentId: string }[]>;
   /** 照片：选好先暂存，保存档案时一起写入。 */
   attachments: {
-    stage(photo: { fileName: string; mimeType: string; blob: Blob }): Promise<{ id: string }>;
+    stage(photo: { fileName: string; mimeType: string; blob: Blob }): Promise<{ id: string; byteSize: number }>;
     discardStage(id: string): void;
-    read(id: string): Promise<{ blob: Blob }>;
+    read(id: string): Promise<LegacyAttachment>;
   };
   exportZipBackup(done: (handedOff: boolean, token: BackupToken | string) => void): void;
   exportItemsCsv(): unknown;
@@ -327,7 +364,7 @@ export interface ConfirmOptions {
   /** 「放弃修改」的样式。 */
   unsaved?: boolean;
   onCancel?(): void;
-  facts?: { label: string; value: string; long?: boolean }[];
+  facts?: { label: string; value: string; long?: boolean; accent?: boolean }[];
 }
 
 /** 一条记录的份量：primary 是显示的文字，secondary 是换算出来的「约 43 克」。 */
@@ -358,6 +395,9 @@ export interface LegacyUI {
   logStorageDiagnostics(preview: boolean, writable: boolean): void;
   pendingBackupExport?: PendingBackupExport | null;
   // 整页表单和弹窗（js/modal.js）
+  /** 打开弹窗，焦点放在 focusId 上。 */
+  showModal(id: string, focusId: string): void;
+  hideModal(id: string): void;
   mountFormFloatBack(options: Parameters<FormShell['mountFloatBack']>[0]): { disconnect(): void } | null;
   bindScrollDivider: FormShell['bindScrollDivider'];
   bindSheetSwipeClose: FormShell['bindSwipeClose'];
@@ -396,28 +436,37 @@ export interface LegacyCatProfile {
   deleteWeight(id: string, done: Saved): void;
 }
 
-export type ProfileMode = 'home' | 'edit' | 'weight' | 'history' | 'medical-history' | 'medical-detail' | 'medical-edit';
+/** 就医记录的保存规则（js/medical-record.js）。 */
+export interface LegacyMedical {
+  normalizeInsuranceStatus(status: string | undefined): string;
+  /** 自付 = 总费用 − 赔付；缺一项就是 null。 */
+  selfPaid(visit: LegacyVisit): number | null;
+  /** 有问题时返回说明。 */
+  validate(visit: object): string;
+  save(visit: object, options: { weightAction: WeightAction; attachmentIds?: string[]; attachmentGroups?: PhotoGroup[] }, done: Saved<LegacyVisit>): void;
+  remove(id: string, options: { deleteWeight: boolean }, done: Saved): void;
+  changeStatus(id: string, change: { reminderCompleted: boolean }, done: Saved): void;
+}
+/** 就医里的体重要不要同步到体重记录。 */
+export type WeightAction = 'keep' | 'sync' | 'delete';
 
-/** 档案页：上半由新代码提供，下半（就医）还在 js/ui-profile.js。 */
+/** 由新代码提供；js/app.js、js/ui.js、js/modal.js 会用到。 */
 export interface LegacyCatProfileUI {
   mount(): void;
   render(): void;
-  getMode(): ProfileMode;
-  setMode(mode: ProfileMode): void;
-  currentCat(): LegacyCat | null;
-  medicalRows(cat: LegacyCat): LegacyVisit[];
-  medicalReminder(row: LegacyVisit): string;
-  medicalListTag(row: LegacyVisit): { text: string; tone: string; pill: string } | null;
-
-  renderMedical(): void;
-  /** 离开就医页面时释放照片。 */
-  leaveMedical(): void;
-  openMedical(action: string, id?: string): void;
+  closeMedicalPhoto(): void;
+  closeFollowUpSheet(): void;
 }
 
 export interface LegacyApp {
   CatProfile: LegacyCatProfile;
   CatProfileUI: LegacyCatProfileUI;
+  Medical: LegacyMedical;
+  MedicalAttachments: {
+    maxBytes: number;
+    /** 检查并压缩；original 为 true 时保留原图。 */
+    prepare(file: File, kind: 'photo', original: boolean): Promise<{ blob: Blob; fileName: string }>;
+  };
   CATEGORIES: Record<Category, { label: string; group: CategoryGroup }>;
   getCategoryGroup(category: string): CategoryGroup;
   getItemCoverSrc(item: LogProduct): string;

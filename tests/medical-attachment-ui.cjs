@@ -34,7 +34,7 @@ async function main() {
     const root = window.document.querySelector('#viewProfile');
     root.querySelector('[data-action="medical-add"]').click();
     const form = root.querySelector('#medicalForm');
-    assert.equal(form.querySelector('[data-medical-photo-count]').textContent, '未填写');
+    assert.equal(form.querySelector('[data-medical-group="photos"] [data-medical-count]').textContent, '未填写');
     assert.ok(form.querySelector('.medical-attachment-picker [data-medical-file="photo"]'));
     assert.equal(form.querySelector('[data-medical-attachment-list]').textContent, '');
     form.querySelector('[name="visitType"]').value = '复诊';
@@ -55,7 +55,7 @@ async function main() {
     await waitFor(() => root.querySelector('[data-medical-attachment-progress]').textContent.includes('已暂存'), 'staging');
     assert.equal(staged.length, 1);
     await waitFor(() => root.querySelector('[data-medical-attachment-list] [data-action="medical-photo-view"]'), 'attachment thumbnail');
-    assert.equal(form.querySelector('[data-medical-photo-count]').textContent, '已填 1 项');
+    assert.equal(form.querySelector('[data-medical-group="photos"] [data-medical-count]').textContent, '已填 1 项');
     assert.equal(form.querySelector('[data-medical-summary="photos"]').textContent, '1 张');
     assert.equal(root.querySelector('.medical-photo-name'), null, 'the editor grid shows no file names');
     assert.equal(form.querySelector('.medical-attachment-grid').lastElementChild, form.querySelector('.medical-attachment-picker'),
@@ -102,7 +102,7 @@ async function main() {
     thumb.click();
     const viewer = window.document.getElementById('medicalPhotoBackdrop');
     assert.equal(viewer.classList.contains('hidden-view'), false);
-    assert.equal(window.document.getElementById('medicalPhotoImage').getAttribute('src'), thumb.dataset.src);
+    assert.equal(window.document.getElementById('medicalPhotoImage').getAttribute('src'), thumb.querySelector('img').getAttribute('src'));
     assert.equal(window.document.getElementById('medicalPhotoNext').hidden, true, 'a single photo has no paging buttons');
     window.document.getElementById('closeMedicalPhotoBtn').click();
     assert.equal(viewer.classList.contains('hidden-view'), true);
@@ -112,10 +112,10 @@ async function main() {
     root.querySelector('[data-action="medical-attachment-remove"]').click();
     assert.equal(window.document.getElementById('confirmTitle').textContent, '移除这张照片？', 'uses the shared confirm sheet');
     window.document.getElementById('confirmCancelBtn').click();
-    assert.equal(root.querySelector('[data-medical-photo-count]').textContent, '已填 1 项', 'declining keeps the photo');
+    assert.equal(root.querySelector('[data-medical-group="photos"] [data-medical-count]').textContent, '已填 1 项', 'declining keeps the photo');
     root.querySelector('[data-action="medical-attachment-remove"]').click();
     window.document.getElementById('confirmOkBtn').click();
-    assert.equal(root.querySelector('[data-medical-photo-count]').textContent, '未填写');
+    assert.equal(root.querySelector('[data-medical-group="photos"] [data-medical-count]').textContent, '未填写');
     root.querySelector('[data-action="medical-back-detail"]').click();
     window.document.getElementById('confirmCancelBtn').click();
     assert.equal(mp.state.medicalRecords[0].attachmentIds.length, 1, 'discarding the draft preserves references');

@@ -9,13 +9,14 @@ module.exports = function openProfile(app) {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', error => { throw error; });
   virtualConsole.sendTo(console, { omitJSDOMErrors: true });
-  const { window } = new JSDOM('<section id="viewProfile"></section>', { url: 'https://test.example', runScripts: 'outside-only', virtualConsole });
+  const { window } = new JSDOM('<section id="viewProfile"></section><div id="followUpSheetBackdrop" class="hidden-view"></div><div id="medicalPhotoBackdrop" class="hidden-view"></div>', { url: 'https://test.example', runScripts: 'outside-only', virtualConsole });
   window.structuredClone = structuredClone;
   window.confirm = () => true;
   window.MeowPantry = app;
   const nothing = () => {};
   app.UI = {
     enterPage: nothing, leavePage: nothing, mountFormFloatBack: () => null, bindScrollDivider: nothing, bindSheetSwipeClose: nothing, syncNoteFields: nothing,
+    showModal: id => window.document.getElementById(id).classList.remove('hidden-view'), hideModal: id => window.document.getElementById(id).classList.add('hidden-view'),
     // confirm() 为 true 表示用户选了「删除」或「放弃修改」
     openConfirm(title, message, _okLabel, onConfirm, options = {}) {
       const agreed = window.confirm(title + '\n' + message);
@@ -24,9 +25,8 @@ module.exports = function openProfile(app) {
     },
     ...app.UI
   };
-  for (const file of ['js/bundle.js', 'js/cat-profile.js', 'js/medical-record.js', 'js/ui-profile.js']) window.eval(read(file));
+  for (const file of ['js/bundle.js', 'js/cat-profile.js', 'js/medical-record.js']) window.eval(read(file));
   app.CatProfileUI.mount();
-  app.CatProfileUI.bindEvents();
   app.CatProfileUI.render();
   return window;
 };
