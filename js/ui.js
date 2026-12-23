@@ -138,7 +138,7 @@
     daily: function () { UI.renderDailyView(); },
     stats: function () { Stats.renderStatsView(); },
     settings: function () { UI.renderSettingsView(); },
-    profile: function () { if (MP.CatProfileUI) MP.CatProfileUI.render(); }
+    profile: function () { MP.CatProfileUI.render(); }
   };
 
   function renderTab(tabName, options) {

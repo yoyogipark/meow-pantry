@@ -1,11 +1,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const {JSDOM} = require('jsdom');
+const openProfile = require('./profile-fixture.cjs');
 
-const dom = new JSDOM('<section id="viewProfile"><div id="profileContent"></div></section>');
-const document = dom.window.document;
-const root = document.querySelector('#profileContent');
 let nextId = 0;
 let failSave = false;
 let confirmations = [];
@@ -19,49 +16,43 @@ const realUtils = (() => {
   vm.runInNewContext(fs.readFileSync('js/utils.js', 'utf8'), sandbox, {filename: 'js/utils.js'});
   return sandbox.MeowPantry.Utils;
 })();
-const context = {
-  document, FormData: dom.window.FormData, structuredClone, console,
-  confirm: message => { confirmMessages.push(message); return confirmations.length ? confirmations.shift() : true; },
-  MeowPantry: {
-    Utils: {
-      escapeHtml: value => String(value).replace(/[&<>"']/g, ch =>
-        ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch])),
-      getLocalTodayStr: () => '2024-06-15',
-      normalizeDateStr: value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? value : '',
-      uiIcon: () => '',
-      iconTile: () => '',
-      deleteRow: realUtils.deleteRow,
-      noteField: realUtils.noteField,
-      noteView: realUtils.noteView,
-      parseAmount: realUtils.parseAmount,
-      formatCurrency: realUtils.formatCurrency,
-      currencySymbol: realUtils.currencySymbol,
-      formatDateWeekday: realUtils.formatDateWeekday,
-      getWeekdayName: realUtils.getWeekdayName
-    },
-    state: {cats: [cat], medicalRecords: [], weightRecords: [], settings: {defaultCurrency: 'CNY'}},
-    Storage: {
-      canMutate: () => true,
-      validMedicalAttachmentGroups: () => true,
-      getUnrestoredMedicalAttachments: async () => [],
-      attachments: {createId: () => 'fictional-' + (++nextId)},
-      saveToStorage(_silent, callback) { callback(!failSave); }
-    },
-    UI: {
-      showToast: message => messages.push(message),
-      catStockIcon: expression => '<svg class="cat-stock-icon" viewBox="0 0 32 24">' +
-        '<path class="cat-stock-face"/><g class="cat-stock-expression" data-expression="' +
-        expression + '"></g></svg>'
-    }
+const context = openProfile({
+  Utils: {
+    escapeHtml: value => String(value).replace(/[&<>"']/g, ch =>
+      ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch])),
+    getLocalTodayStr: () => '2024-06-15',
+    normalizeDateStr: value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? value : '',
+    uiIcon: () => '',
+    iconTile: () => '',
+    deleteRow: realUtils.deleteRow,
+    noteField: realUtils.noteField,
+    noteView: realUtils.noteView,
+    parseAmount: realUtils.parseAmount,
+    formatCurrency: realUtils.formatCurrency,
+    currencySymbol: realUtils.currencySymbol,
+    formatDateWeekday: realUtils.formatDateWeekday,
+    getWeekdayName: realUtils.getWeekdayName
+  },
+  state: {cats: [cat], medicalRecords: [], weightRecords: [], settings: {defaultCurrency: 'CNY'}},
+  Storage: {
+    canMutate: () => true,
+    validMedicalAttachmentGroups: () => true,
+    getUnrestoredMedicalAttachments: async () => [],
+    attachments: {createId: () => 'fictional-' + (++nextId)},
+    saveToStorage(_silent, callback) { callback(!failSave); }
+  },
+  UI: {
+    showToast: message => messages.push(message),
+    catStockIcon: expression => '<svg class="cat-stock-icon" viewBox="0 0 32 24">' +
+      '<path class="cat-stock-face"/><g class="cat-stock-expression" data-expression="' +
+      expression + '"></g></svg>'
   }
-};
-context.globalThis = context;
-for (const file of ['js/cat-profile.js', 'js/medical-record.js', 'js/ui-profile.js']) {
-  vm.runInNewContext(fs.readFileSync(file, 'utf8'), context, {filename: file});
-}
+});
+context.confirm = message => { confirmMessages.push(message); return confirmations.length ? confirmations.shift() : true; };
+const dom = {window: context};
+const document = context.document;
+const root = document.querySelector('#viewProfile');
 const MP = context.MeowPantry;
-MP.CatProfileUI.bindEvents();
-MP.CatProfileUI.render();
 const click = action => {
   const element = root.querySelector(`[data-action="${action}"]`);
   assert.ok(element, `missing ${action}`);
@@ -290,7 +281,7 @@ const setStatus = (fieldName, value) => {
   probe.dataset.medicalStatus = fieldName;
   probe.dataset.id = MP.state.medicalRecords[0].id;
   probe.innerHTML = '<option value="' + value + '" selected>' + value + '</option>';
-  root.appendChild(probe);
+  root.querySelector('#profileContent').appendChild(probe);
   change(probe);
   probe.remove();
 };
@@ -544,11 +535,14 @@ assert.equal(MP.state.cats.length, 1);
 {
   const opened = [];
   deletionMessage = '';
+  const openConfirm = MP.UI.openConfirm;
   MP.UI.openConfirm = (title, message, okLabel, onConfirm) => opened.push({title, message, okLabel, onConfirm});
   click('profile-delete');
-  root.insertAdjacentHTML('beforeend', '<button data-action="weight-delete" data-id="fictional-weight"></button>');
+  click('profile-back');
+  click('weight-history');
+  root.querySelector('[data-action="weight-edit"][data-id="fictional-weight"]').click();
   click('weight-delete');
-  delete MP.UI.openConfirm;
+  MP.UI.openConfirm = openConfirm;
   assert.equal(deletionMessage, '');
   assert.equal(opened[0].title, '删除「' + cat.name + '」的档案？');
   assert.match(opened[0].message, /3 条体重记录、7 条就医记录会一起删除/);
@@ -556,7 +550,6 @@ assert.equal(MP.state.cats.length, 1);
   assert.match(opened[1].message, /^2024-06-01 · 4/);
   assert.equal(MP.state.cats.length, 1, 'nothing is deleted before confirming');
   assert.ok(MP.state.weightRecords.some(row => row.id === 'fictional-weight'));
-  root.querySelector('[data-action="weight-delete"][data-id="fictional-weight"]').remove();
 }
 click('profile-back');
 const medicalApi = MP.Medical;
@@ -636,6 +629,7 @@ async function attachmentStatusChecks() {
   root.querySelector('.medical-followup-add').click();
   const followupGroup = root.querySelector('[data-medical-group="followup"]');
   assert.ok(followupGroup && followupGroup.open, 'the follow-up card opens');
+  await new Promise(resolve => setTimeout(resolve, 80)); // 页面切换完才滚动
   assert.equal(scrolled, followupGroup, 'and scrolls into view');
   assert.equal(root.querySelector('[data-medical-group="fee"]').open, true, 'empty cards still open');
   delete dom.window.HTMLElement.prototype.scrollIntoView;
@@ -719,7 +713,7 @@ async function attachmentStatusChecks() {
   field('notes').value = '改了一点';
   confirmations = [false];
   click('medical-back-detail');
-  assert.deepEqual(confirmMessages, ['刚才改的内容不会保存']);
+  assert.deepEqual(confirmMessages, ['放弃修改？\n刚才改的内容不会保存']);
   assert.equal(field('notes').value, '改了一点', 'continuing keeps the draft');
   confirmations = [true];
   click('medical-back-detail');

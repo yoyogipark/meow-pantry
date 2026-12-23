@@ -149,6 +149,17 @@ function createApp(page) {
       await page.tap('[type=submit]', '保存档案');
       await app.toast('猫咪档案已保存');
     },
+    async openProfileEditor() {
+      await app.tab('profile');
+      await page.tap('[data-action=profile-menu]');
+      await page.tap('[data-action=profile-edit]');
+    },
+    async passport() {
+      await app.tab('profile');
+      await page.tap('[data-action=profile-menu]');
+      await page.tap('[data-action=profile-theme][data-theme=passport]');
+      await page.waitFor('.growth-passport-book');
+    },
     async addWeight(kilograms, date) {
       await page.tap('[data-action=weight-add]');
       if (date) await page.choose('[name=date]', date);
@@ -156,6 +167,23 @@ function createApp(page) {
       await page.tap('[type=submit]', '保存体重');
       await app.toast('体重记录已保存');
     },
+    async catPhoto() {
+      await page.upload('#catPhotoInput', [samplePhoto]);
+      await page.waitFor('.profile-photo-picture img');
+    },
+    async insurancePhoto() {
+      if (!await page.has('.insurance-photo-row')) await page.tap('.profile-insurance-editor > summary');
+      const count = () => page.evaluate(() => document.querySelectorAll('.insurance-photo-tile img').length);
+      const before = await count();
+      await page.upload('#insurancePhotoInput', [samplePhoto]);
+      await poll(async () => await count() === before + 1, '保险照片加进表单');
+    },
+    async saveProfile() {
+      await page.tap('.profile-save-button');
+      await app.toast('猫咪档案已保存');
+    },
+    profileMode: () => page.evaluate(() => document.querySelector('#viewProfile').dataset.profileMode),
+    systemBack: () => page.evaluate(() => { history.back(); }),
     async addMedical({ type, title, hospital, cost, followUp }) {
       await page.tap('[data-action=medical-add]', '记就医');
       await page.choose('[name=visitType]', await page.evaluate(label =>

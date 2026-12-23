@@ -1,6 +1,7 @@
 // 旧代码（js/*.js）都挂在 window.MeowPantry 上。新代码只通过这个目录接触它，
 // 旧模块换完一个，就从这里删掉一段。这里只声明新代码用到的部分。
 
+import type { FormShell } from '../ui/profile/types';
 import type { BatchStock, CategoryForecast, ExpiryRisk, FoodCategory, ForecastFlavor, ForecastItem } from '../core/forecast';
 
 interface LegacyUtils {
@@ -33,6 +34,8 @@ interface LegacyUtils {
   normalizeDateStr(date: string | undefined): string;
   round2(value: number): number;
   isSnackCan(item: LegacyItem): boolean;
+  /** 照片压缩到合适大小；读不出来时给 null。 */
+  compressImageFile(file: File, done: (result: { dataUrl: string } | null) => void): void;
   /** 下面几个返回 HTML，用 <Markup> 显示。 */
   getCategoryIcon(category: string, size?: number): string;
   nursingProjectIcon(project: string): string;
@@ -199,6 +202,7 @@ export interface LegacySettings {
   warnDays: number;
   defaultCurrency: Currency;
   dailyFeedGrams: Record<FoodCategory, number>;
+  profileTheme?: string;
   lastBackupDate: string;
   lastCompleteBackupAt: string;
   lastJsonExportAt: string;
@@ -206,13 +210,54 @@ export interface LegacySettings {
   unsavedChangesCount: number;
 }
 
+export interface LegacyCat {
+  id: string;
+  name: string;
+  breed?: string;
+  sex?: 'female' | 'male' | 'unknown' | '';
+  coatColor?: string;
+  birthDate?: string;
+  arrivalDate?: string;
+  sterilized?: boolean;
+  sterilizationDate?: string;
+  chipNumber?: string;
+  allergies?: string;
+  notes?: string;
+  insuranceCompany?: string;
+  insurancePercent?: number | string;
+  insuranceContractNumber?: string;
+  insuranceProduct?: string;
+  insuranceStartDate?: string;
+  insuranceEndDate?: string;
+  photoAttachmentId?: string;
+  insuranceAttachmentIds?: string[];
+  /** 这份档案用到的所有照片。 */
+  attachmentIds?: string[];
+}
+
+export interface LegacyWeight { id: string; catId: string; date: string; weightKg: number; note?: string; recordedAt?: number }
+
+/** 一次就医。 */
+export interface LegacyVisit {
+  id: string;
+  catId: string;
+  title: string;
+  visitDate: string;
+  createdAt?: string | number;
+  recoveryStatus?: string;
+  followUpDate?: string;
+  reminderDays?: number | string | null;
+  reminderCompleted?: boolean;
+  _mpUnrestoredAttachments?: unknown;
+}
+
 export interface LegacyState {
   items: LegacyItem[];
   logs: LegacyLog[];
   stockHistory: unknown[];
-  cats: unknown[];
-  weightRecords: unknown[];
-  medicalRecords: { _mpUnrestoredAttachments?: unknown }[];
+  cats: LegacyCat[];
+  weightRecords: LegacyWeight[];
+  medicalRecords: LegacyVisit[];
   settings: LegacySettings;
   storageHealth: { hasPreRestoreSnapshot?: boolean; preRestoreSnapshotTime?: string };
   activeTab: string;
@@ -257,6 +302,12 @@ export interface LegacyStorage {
   captureConfirmation(): Confirmation;
   confirmationStillCurrent(confirmation: Confirmation): boolean;
   getUnrestoredMedicalAttachments?(): Promise<unknown[]>;
+  /** 照片：选好先暂存，保存档案时一起写入。 */
+  attachments: {
+    stage(photo: { fileName: string; mimeType: string; blob: Blob }): Promise<{ id: string }>;
+    discardStage(id: string): void;
+    read(id: string): Promise<{ blob: Blob }>;
+  };
   exportZipBackup(done: (handedOff: boolean, token: BackupToken | string) => void): void;
   exportItemsCsv(): unknown;
   exportLogsCsv(): unknown;
@@ -272,6 +323,9 @@ export interface ConfirmOptions {
   alternativeLabel?: string;
   backupConfirm?: boolean;
   onAlternative?(): void;
+  confirmTone?: 'accent';
+  /** 「放弃修改」的样式。 */
+  unsaved?: boolean;
   onCancel?(): void;
   facts?: { label: string; value: string; long?: boolean }[];
 }
@@ -303,6 +357,14 @@ export interface LegacyUI {
   estimateBackupSize(preview: boolean, writable: boolean, show: (bytes: number) => void): void;
   logStorageDiagnostics(preview: boolean, writable: boolean): void;
   pendingBackupExport?: PendingBackupExport | null;
+  // 整页表单和弹窗（js/modal.js）
+  mountFormFloatBack(options: Parameters<FormShell['mountFloatBack']>[0]): { disconnect(): void } | null;
+  bindScrollDivider: FormShell['bindScrollDivider'];
+  bindSheetSwipeClose: FormShell['bindSwipeClose'];
+  syncNoteFields(root: Element): void;
+  /** 进入整页表单；按系统返回时调用 onBack，stay() 表示留在这一页。 */
+  enterPage(id: string, onBack: (control: { stay(): void }) => void): void;
+  leavePage(): void;
   // 由新代码提供
   getFeedingAmount(log: LegacyLog): FeedingAmount;
   /** 页面从隐藏变为显示后，重新按宽度调整。 */
@@ -319,7 +381,43 @@ export interface LegacyUI {
   renderSettingsView?(): void;
 }
 
+type Saved<T = never> = (ok: boolean, error?: string, record?: T) => void;
+
+export interface LegacyCatProfile {
+  ageAt(birthDate: string, today: string): { years: number; months: number } | null;
+  birthdayCountdown(birthDate: string, today: string): { date: string; days: number } | null;
+  birthdayStamps(birthDate: string, today: string): { age: number; date: string }[];
+  daysSince(date: string, today: string): number | null;
+  /** 从新到旧。 */
+  sortWeights(records: LegacyWeight[]): LegacyWeight[];
+  saveProfile(profile: Omit<LegacyCat, 'id'> & { id?: string }, done: Saved<LegacyCat>): void;
+  deleteProfile(catId: string, done: Saved): void;
+  saveWeight(record: Record<string, unknown>, done: Saved): void;
+  deleteWeight(id: string, done: Saved): void;
+}
+
+export type ProfileMode = 'home' | 'edit' | 'weight' | 'history' | 'medical-history' | 'medical-detail' | 'medical-edit';
+
+/** 档案页：上半由新代码提供，下半（就医）还在 js/ui-profile.js。 */
+export interface LegacyCatProfileUI {
+  mount(): void;
+  render(): void;
+  getMode(): ProfileMode;
+  setMode(mode: ProfileMode): void;
+  currentCat(): LegacyCat | null;
+  medicalRows(cat: LegacyCat): LegacyVisit[];
+  medicalReminder(row: LegacyVisit): string;
+  medicalListTag(row: LegacyVisit): { text: string; tone: string; pill: string } | null;
+
+  renderMedical(): void;
+  /** 离开就医页面时释放照片。 */
+  leaveMedical(): void;
+  openMedical(action: string, id?: string): void;
+}
+
 export interface LegacyApp {
+  CatProfile: LegacyCatProfile;
+  CatProfileUI: LegacyCatProfileUI;
   CATEGORIES: Record<Category, { label: string; group: CategoryGroup }>;
   getCategoryGroup(category: string): CategoryGroup;
   getItemCoverSrc(item: LogProduct): string;

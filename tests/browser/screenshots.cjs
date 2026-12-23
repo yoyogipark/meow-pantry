@@ -89,7 +89,16 @@ const screens = {
     await app.page.tap('[data-discard-item]');
   },
   '档案-首页': app => app.tab('profile'),
-  '档案-编辑': async app => { await app.tab('profile'); await app.page.tap('[data-action=profile-menu]'); await app.page.tap('[data-action=profile-edit]'); },
+  '档案-编辑': app => app.openProfileEditor(),
+  '档案-创建': async app => { await app.tab('settings'); await app.clearAll(); await app.tab('profile'); await app.page.tap('[data-action=profile-create]'); },
+  '档案-菜单': async app => { await app.tab('profile'); await app.page.tap('[data-action=profile-menu]'); },
+  '档案-近3个月': async app => { await app.tab('profile'); await app.page.tap('[data-range=m3]'); },
+  '档案-编辑展开': async app => {
+    await app.openProfileEditor();
+    await app.page.tap('.profile-more-editor > summary');
+    await app.page.tap('.profile-insurance-editor > summary');
+  },
+  '档案-编辑体重': async app => { await app.tab('profile'); await app.page.tap('[data-action=weight-history]'); await app.page.tap('[data-action=weight-edit]', undefined, { index: 1 }); },
   '档案-记体重': async app => { await app.tab('profile'); await app.page.tap('[data-action=weight-add]'); },
   '档案-体重历史': async app => { await app.tab('profile'); await app.page.tap('[data-action=weight-history]'); },
   '就医-历史': async app => { await app.tab('profile'); await app.page.tap('[data-action=medical-history]'); },
@@ -98,9 +107,11 @@ const screens = {
   '设置-首页': app => app.tab('settings'),
   '设置-清空确认': async app => { await app.tab('settings'); await app.page.tap('#clearAllDataBtn'); },
   '设置-导入确认': async app => { await app.tab('settings'); await app.page.upload('#importJsonInput', [fixture]); await app.waitConfirm('导入备份恢复'); },
-  // 下面两个会改动数据，放在最后。
+  // 下面几个会改动数据，放在最后（换主题也会保存一次）。
   '设置-待备份': async app => { await app.tab('settings'); await app.currency('JPY'); },
-  '设置-备份待确认': async app => { await app.tab('settings'); await app.exportZip(); await app.cancelConfirm(); }
+  '设置-备份待确认': async app => { await app.tab('settings'); await app.exportZip(); await app.cancelConfirm(); },
+  '护照-身份页': app => app.passport(),
+  '护照-印章页': async app => { await app.passport(); await app.page.tap('[data-page-index="1"]'); await app.page.waitGone('.is-turning'); }
 };
 
 // 把视口拉高到装得下全部内容再截图，长页面和长表单不会被截断；底部面板保持手机高度。
@@ -147,6 +158,7 @@ async function captureAll(directory, only, save) {
     const theme = dark ? '深色' : '浅色';
     const { page, close } = await launch({ directory, width, height, scale: 2, dark, resetClock: true });
     const app = createApp(page);
+    let cleared = false;
     const shoot = async (name, prepare, wanted) => {
       try {
         await prepare(app);
@@ -164,6 +176,12 @@ async function captureAll(directory, only, save) {
       await app.restoreZip(fixture, 'replace');
       for (const name of list) {
         const prepare = screens[name];
+        if (cleared) { // 上一个画面清空了数据
+          await app.reload();
+          await app.tab('settings');
+          await app.restoreZip(fixture, 'replace');
+        }
+        cleared = name === '档案-创建';
         await app.reload();
         await shoot(name, prepare, true);
         if (name.startsWith('粮仓-极简')) { // 视图偏好会被记住，改回去

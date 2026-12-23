@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const openProfile = require('./profile-fixture.cjs');
 const { JSDOM } = require('jsdom');
 
 let id = 0;
@@ -14,7 +15,7 @@ const denormalizeFonts = (css) => css
   .replace(/var\(--palette-([0-9a-f]{6,8})\)/g, (all, hex) => '#' + hex.toUpperCase());
 const profileStyles = denormalizeFonts(fs.readFileSync('css/profile.css', 'utf8'));
 const sharedStyles = denormalizeFonts(fs.readFileSync('css/styles.css', 'utf8'));
-const profileUiSource = fs.readFileSync('js/ui-profile.js', 'utf8');
+const passportSource = ['artwork', 'layout', 'pages', 'book'].map(name => fs.readFileSync(`src/ui/passport/${name}.ts`, 'utf8')).join('\n');
 const appDocument = new JSDOM(fs.readFileSync('index.html', 'utf8')).window.document;
 assert.match(profileStyles, /\.profile-theme-menu\s*\{[^}]*position:\s*absolute/);
 assert.match(profileStyles, /\.profile-empty-stage\s*\{[^}]*display:\s*block;[^}]*overflow:\s*visible/);
@@ -94,33 +95,33 @@ assert.match(profileStyles, /\.passport-event-stamp--sterilization\s*\{\s*--pass
 assert.match(profileStyles, /\.passport-event-stamp--birthday-age-1\s*\{\s*--passport-stamp-ink:\s*#A05C76/);
 assert.match(profileStyles, /\.passport-event-stamp--birthday-age-2\s*\{\s*--passport-stamp-ink:\s*#A85C3E/);
 assert.match(profileStyles, /\.passport-event-stamp--health-check\s*\{\s*--passport-stamp-ink:\s*#6E8052/);
-assert.match(profileUiSource, /MILESTONE COLLECTION/);
-assert.match(profileUiSource, /<h3>成长印记<\/h3>/);
-assert.match(profileUiSource, /baseFrequency="\.68" numOctaves="3" seed="24"/);
-assert.match(profileUiSource, /0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1\.65 -\.05" result="grain-mask"/);
-assert.match(profileUiSource, /offset="0%" stop-color="var\(--passport-stamp-ink\)" stop-opacity="\.62"/);
-assert.match(profileUiSource, /offset="10%" stop-color="var\(--passport-stamp-ink\)"/);
-assert.match(profileUiSource, /passportStampTextureFilter\(passportSealFilterId\(suffix\)\)/);
-assert.match(profileUiSource, /'<defs>' \+ passportStampTextureFilter\(filterId\) \+ '<\/defs>'/,
+assert.match(passportSource, /MILESTONE COLLECTION/);
+assert.match(passportSource, /<h3>成长印记<\/h3>/);
+assert.match(passportSource, /baseFrequency="\.68" numOctaves="3" seed="24"/);
+assert.match(passportSource, /0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1\.65 -\.05" result="grain-mask"/);
+assert.match(passportSource, /offset="0%" stop-color="var\(--passport-stamp-ink\)" stop-opacity="\.62"/);
+assert.match(passportSource, /offset="10%" stop-color="var\(--passport-stamp-ink\)"/);
+assert.match(passportSource, /'identity', suffix, stampTextureFilter\(filterId\)/);
+assert.match(passportSource, /<defs>\$\{stampTextureFilter\(filterId\)\}<\/defs>/,
   'passport seal and milestone stamps share one texture filter generator');
 assert.doesNotMatch(profileStyles, /growth-passport-curl-handle|clip-path:\s*polygon/);
 assert.match(profileStyles, /\.passport-stamp-heading\s*\{[^}]*align-items:\s*center; justify-content:\s*space-between;[^}]*flex-wrap:\s*nowrap/);
 assert.match(profileStyles, /\.growth-passport-section-label\s*\{[^}]*font-size:\s*9px; font-weight:\s*400;[^}]*letter-spacing:\s*2px; line-height:\s*1\.4; white-space:\s*nowrap/);
 assert.match(profileStyles, /#viewProfile \.profile-passport-paper--stamps \.passport-stamp-heading > h3\s*\{[^}]*font-family:\s*inherit; font-size:\s*9px[^;]*; font-weight:\s*400; letter-spacing:\s*2px/);
 assert.match(profileStyles, /\.passport-stamp-caption\s*\{[^}]*position:\s*relative !important; flex:\s*0 0 auto; margin:\s*0 13px 5px !important/);
-assert.match(profileUiSource, /PASSPORT_STAMPS_PER_PAGE = 5/);
-assert.match(profileUiSource, /viewBox="0 0 340 220"/);
-assert.match(profileUiSource, /Math\.sqrt\(PASSPORT_STAMP_REFERENCE_AREA \/ visibleArea\)/);
-assert.match(profileUiSource, /var viewWidth = Math\.ceil\(svgRect\.width \/ svgRect\.height \* viewHeight\)/);
-assert.match(profileUiSource, /function placeNext\(index\)/);
-assert.doesNotMatch(profileUiSource, /growth-passport-curl-handle|passportHandles/);
-assert.match(profileUiSource, /aria-keyshortcuts="Enter Space"/);
-assert.match(profileUiSource, /function advancePassportPage\(\)/);
+assert.match(passportSource, /stampsPerPage = 5/);
+assert.match(passportSource, /viewBox="0 0 340 220"/);
+assert.match(passportSource, /Math\.sqrt\(referenceArea \/ area\)/);
+assert.match(passportSource, /const width = Math\.ceil\(svgWidth \/ svgHeight \* viewHeight\)/);
+assert.match(passportSource, /const placeNext = \(index: number\)/);
+assert.doesNotMatch(passportSource, /growth-passport-curl-handle|passportHandles/);
+assert.match(passportSource, /aria-keyshortcuts="Enter Space"/);
+assert.match(passportSource, /advance\(\): void/);
 assert.doesNotMatch(profileStyles, /\.profile-growth-passport-link/);
-assert.match(profileUiSource, /var angle = -180 \* state\.progress/);
-assert.match(profileUiSource, /animatePassportTurn\(1, 560\)/);
-assert.match(profileUiSource, /function passportTurnPageContent\(/);
-assert.match(profileUiSource, /underlay\.style\.height = flipHeight \+ 'px'/);
+assert.match(passportSource, /rotateX\(\$\{\(-180 \* progress\)/);
+assert.match(passportSource, /turnDuration = 560/);
+assert.match(passportSource, /function turningPage\(/);
+assert.match(passportSource, /underlay\.style\.height = height/);
 assert.doesNotMatch(profileStyles, /\.profile-home-shortcuts/);
 assert.match(profileStyles, /--bg:\s*#FBF7F2;[\s\S]*?--hero:\s*linear-gradient\(135deg,\s*#FFF6EC,\s*#FFFFFF\)/);
 assert.match(profileStyles, /--bg:\s*#1E1A17;[\s\S]*?--hero:\s*linear-gradient\(135deg,\s*#33281F,\s*#2A2521\)/);
@@ -156,8 +157,8 @@ assert.match(profileStyles, /\.profile-sticky\s*\{[^}]*box-shadow:\s*0 4px 10px 
 assert.match(profileStyles, /\.profile-magnet--age\s*\{[^}]*width:\s*12px;[^}]*background:\s*radial-gradient/);
 assert.match(profileStyles, /@media \(max-width: 380px\) \{[\s\S]*?\.profile-passport-stamp \{ right:\s*12px; bottom:\s*6px; width:\s*52px; height:\s*52px; \}/);
 assert.match(profileStyles, /@media \(max-width: 380px\) \{[\s\S]*?\.profile-passport-mrz-line \{ padding-right:\s*var\(--space-8\); \}/);
-assert.match(profileUiSource, /padEnd\(44, '<'\)/);
-assert.match(profileUiSource, /<path d="M0 6C6 0 12 0 18 6S30 12 36 6"/,
+assert.match(passportSource, /padEnd\(44, '<'\)/);
+assert.match(passportSource, /<path d="M0 6C6 0 12 0 18 6S30 12 36 6"/,
   'passport wave pattern starts and ends at the same height within one full tile');
 assert.match(profileStyles, /\.profile-home-heading-title\s*\{\s*min-width:\s*0;\s*margin-left:\s*5px;[^}]*transform:\s*translateY\(1px\);/);
 assert.match(profileStyles, /@media \(max-width: 380px\) \{\s*\.profile-home-heading-title \{ margin-left: 9px; \}/);
@@ -165,8 +166,6 @@ assert.match(profileStyles, /\.cp-range\s*\{[^}]*border-radius:\s*var\(--radius-
 assert.match(profileStyles, /\.cp-range button\s*\{[^}]*font-size:\s*13px/);
 assert.match(profileStyles, /\.profile-edit-backdrop\s*\{[^}]*position:\s*fixed/);
 assert.match(profileStyles, /\.profile-edit-sheet \.profile-form-actions\s*\{[^}]*position:\s*sticky/);
-assert.doesNotMatch(profileUiSource, /profile-edit-sheet" role="dialog"/, 'edit shares the create page, not a sheet');
-assert.match(profileUiSource, /name="pinyin"[^>]+readonly/);
 assert.match(profileStyles, /--cp-chart-line:\s*#F0A878/);
 assert.match(profileStyles, /\.cp-card--passport \.profile-chart-line\s*\{\s*stroke:\s*var\(--cp-chart-line\);\s*stroke-width:\s*4px/);
 assert.doesNotMatch(profileStyles, /\.profile-chart-area\s*\{[^}]*fill:/);
@@ -270,75 +269,63 @@ profile.deleteProfile(catId, (ok) => { assert.equal(ok, false); });
 assert.deepEqual(JSON.parse(JSON.stringify(state.cats)), JSON.parse(JSON.stringify(priorCats)));
 assert.deepEqual(JSON.parse(JSON.stringify(state.weightRecords)), JSON.parse(JSON.stringify(priorWeights)));
 
-const dom = new JSDOM('<section id="viewProfile"><div id="profileContent"></div></section>');
 let stagedPhotoInput = null;
 let photoCommit = null;
 let uiId = 0;
 let uiToday = '2024-02-28';
-const uiContext = {
-  document: dom.window.document,
-  console,
-  structuredClone,
-  Blob: dom.window.Blob,
-  FormData: dom.window.FormData,
-  confirm: () => true,
-  atob: dom.window.atob.bind(dom.window),
-  URL: dom.window.URL,
-  MeowPantry: {
-    Utils: {
-      escapeHtml: value => String(value).replace(/[&<>"']/g, character => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      })[character]),
-      getLocalTodayStr: () => uiToday,
-      uiIcon: name => '<svg class="ui-icon"><use href="#ui-' + name + '"></use></svg>',
-      ...(() => {
-        const sandbox = {console};
-        sandbox.globalThis = sandbox;
-        vm.runInNewContext(fs.readFileSync('js/utils.js', 'utf8'), sandbox, {filename: 'js/utils.js'});
-        const {deleteRow, noteField, noteView} = sandbox.MeowPantry.Utils;
-        return {deleteRow, noteField, noteView};
-      })(),
-      compressImageFile: (_file, callback) => callback({
-        dataUrl: 'data:image/jpeg;base64,ZmFrZS1waG90bw=='
-      })
+const uiContext = openProfile({
+  Utils: {
+    escapeHtml: value => String(value).replace(/[&<>"']/g, character => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]),
+    getLocalTodayStr: () => uiToday,
+    uiIcon: name => '<svg class="ui-icon"><use href="#ui-' + name + '"></use></svg>',
+    ...(() => {
+      const sandbox = {console};
+      sandbox.globalThis = sandbox;
+      vm.runInNewContext(fs.readFileSync('js/utils.js', 'utf8'), sandbox, {filename: 'js/utils.js'});
+      const {deleteRow, noteField, noteView} = sandbox.MeowPantry.Utils;
+      return {deleteRow, noteField, noteView};
+    })(),
+    compressImageFile: (_file, callback) => callback({
+      dataUrl: 'data:image/jpeg;base64,ZmFrZS1waG90bw=='
+    })
+  },
+  Storage: {
+    canMutate: () => true,
+    notifyWriteBlocked() {},
+    saveToStorage(_silent, callback) {
+      photoCommit = structuredClone(uiContext.MeowPantry.state.cats[0]);
+      callback(true);
     },
-    Storage: {
-      canMutate: () => true,
-      notifyWriteBlocked() {},
-      saveToStorage(_silent, callback) {
-        photoCommit = structuredClone(uiContext.MeowPantry.state.cats[0]);
-        callback(true);
+    attachments: {
+      createId: () => 'ui-generated-' + (++uiId),
+      async stage(input) {
+        stagedPhotoInput = input;
+        return {id: 'ui-profile-photo'};
       },
-      attachments: {
-        createId: () => 'ui-generated-' + (++uiId),
-        async stage(input) {
-          stagedPhotoInput = input;
-          return {id: 'ui-profile-photo'};
-        },
-        async read() {
-          return {blob: new dom.window.Blob(['fictional image'], {type: 'image/jpeg'})};
-        },
-        discardStage() {}
-      }
-    },
-    UI: {
-      showToast() {},
-      catStockIcon(expression) {
-        return '<svg class="cat-stock-icon" viewBox="0 0 32 24"><path class="cat-stock-face"/>' +
-          '<g class="cat-stock-expression" data-expression="' + expression + '"></g></svg>';
-      }
-    },
-    state: { cats: [], weightRecords: [], settings: {} }
-  }
-};
-uiContext.globalThis = uiContext;
+      async read() {
+        return {blob: new uiContext.Blob(['fictional image'], {type: 'image/jpeg'})};
+      },
+      discardStage() {}
+    }
+  },
+  UI: {
+    showToast() {},
+    catStockIcon(expression) {
+      return '<svg class="cat-stock-icon" viewBox="0 0 32 24"><path class="cat-stock-face"/>' +
+        '<g class="cat-stock-expression" data-expression="' + expression + '"></g></svg>';
+    }
+  },
+  state: { cats: [], weightRecords: [], settings: {} }
+});
+const dom = {window: uiContext};
+uiContext.document.head.innerHTML = '<style>.profile-passport-document { border: 1px solid }</style>'; // 护照高度要减去边框
 uiContext.URL.createObjectURL = () => 'blob:fictional-profile-photo';
 uiContext.URL.revokeObjectURL = () => {};
-vm.runInNewContext(fs.readFileSync('js/cat-profile.js', 'utf8'), uiContext, { filename: 'js/cat-profile.js (UI fixture)' });
-vm.runInNewContext(fs.readFileSync('js/ui-profile.js', 'utf8'), uiContext, { filename: 'js/ui-profile.js' });
-uiContext.MeowPantry.CatProfileUI.bindEvents();
-uiContext.MeowPantry.CatProfileUI.render();
-const profileRoot = dom.window.document.querySelector('#profileContent');
+const profileRoot = uiContext.document.querySelector('#viewProfile');
+/** 组件自己的状态要等一拍才更新；重画一次就能马上看到。 */
+const settle = () => uiContext.MeowPantry.CatProfileUI.render();
 function openProfileThemeChoices() {
   profileRoot.querySelector('[data-action="profile-menu"]').click();
   assert.equal(profileRoot.querySelector('[data-action="profile-theme-menu"]'), null, 'themes are picked in one tap, without a submenu');
@@ -417,6 +404,7 @@ profileName.value = '';
 profileName.dispatchEvent(new dom.window.Event('input', {bubbles: true}));
 assert.equal(profileSaveButton.disabled, true);
 profileName.dispatchEvent(new dom.window.Event('invalid', {cancelable: true}));
+settle();
 assert.equal(profileForm.querySelector('#profileNameError').hidden, false);
 assert.equal(profileName.getAttribute('aria-invalid'), 'true');
 profileName.value = '团子';
@@ -428,6 +416,7 @@ profileName.dispatchEvent(new dom.window.Event('input', {bubbles: true}));
 profileName.dispatchEvent(new dom.window.KeyboardEvent('keydown', {
   key: 'Enter', bubbles: true, cancelable: true
 }));
+settle();
 assert.equal(profileForm.querySelector('#profileNameError').hidden, false,
   'an empty-name submit attempt still explains why saving is unavailable');
 profileName.value = '团子';
@@ -885,6 +874,8 @@ const turnTimeouts = [];
 const turnFrames = [];
 const cancelledTimeouts = [];
 const cancelledFrames = [];
+const timing = Object.fromEntries(['getComputedStyle', 'setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame']
+  .map(name => [name, uiContext[name]]));
 uiContext.setTimeout = callback => (turnTimeouts.push(callback), turnTimeouts.length);
 uiContext.clearTimeout = id => cancelledTimeouts.push(id);
 uiContext.requestAnimationFrame = callback => (turnFrames.push(callback), turnFrames.length);
@@ -942,11 +933,7 @@ uiContext.MeowPantry.CatProfileUI.render();
 turnTimeouts[3]();
 assert.equal(profileRoot.querySelector('.growth-passport-book').dataset.page, '0',
   'interrupting an in-progress turn restores its original indicator');
-delete uiContext.getComputedStyle;
-delete uiContext.setTimeout;
-delete uiContext.clearTimeout;
-delete uiContext.requestAnimationFrame;
-delete uiContext.cancelAnimationFrame;
+Object.assign(uiContext, timing);
 const rerenderedPassportBook = profileRoot.querySelector('.growth-passport-book');
 const rerenderedPassportSpread = profileRoot.querySelector('.growth-passport-spread');
 profileRoot.querySelector('[data-action="passport-page-dot"][data-page-index="0"]').click();
@@ -1383,11 +1370,13 @@ uiContext.MeowPantry.CatProfileUI.render();
   assert.equal(profileRoot.querySelector('.profile-photo-polaroid-caption').textContent, '', 'a saved photo leaves the white edge blank');
   assert.equal(profileRoot.querySelector('.profile-photo-help'), null);
   profileRoot.querySelector('.profile-photo-camera').click();
+  settle();
   const savedPhotoMenu = profileRoot.querySelector('.profile-photo-options');
   assert.equal(savedPhotoMenu.hidden, false);
   assert.deepEqual([...savedPhotoMenu.querySelectorAll('button')].map(button => button.textContent.trim()),
     ['更换照片', '移除照片'], 'existing photos expose replace and remove actions from the camera menu');
-  profileRoot.dispatchEvent(new dom.window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+  profileRoot.querySelector('.profile-photo-camera').dispatchEvent(new dom.window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+  settle();
   assert.equal(savedPhotoMenu.hidden, true, 'Escape closes the photo action menu');
   assert.equal(profileRoot.querySelector('.profile-insurance-editor summary .profile-editor-summary-end small').textContent, '未填写',
     'empty collapsed insurance fields read 未填写');

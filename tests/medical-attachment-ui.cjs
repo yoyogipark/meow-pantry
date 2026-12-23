@@ -31,7 +31,7 @@ async function main() {
     const cat = await call(mp.CatProfile.saveProfile, {name: '虚构附件测试猫'});
     assert.equal(cat.ok, true, cat.error);
     mp.CatProfileUI.render();
-    const root = window.document.querySelector('#profileContent');
+    const root = window.document.querySelector('#viewProfile');
     root.querySelector('[data-action="medical-add"]').click();
     const form = root.querySelector('#medicalForm');
     assert.equal(form.querySelector('[data-medical-photo-count]').textContent, '未填写');

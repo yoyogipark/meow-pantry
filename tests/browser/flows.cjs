@@ -250,6 +250,107 @@ const flows = {
     for (const part of ['团子·3岁7个月', '较上次+0.2kg', '脚趾发红', '1本年就诊', '1待复诊']) assert.ok(text.includes(part), '档案页应有「' + part + '」：' + text);
   },
 
+  async '猫咪档案：照片、系统返回、护照、改体重、删除'(app) {
+    const { page } = app;
+    const value = css => page.evaluate(selector => document.querySelector(selector).value, css);
+    const homePhoto = '.profile-fridge-photo img';
+    await app.clearSamples();
+    await app.tab('profile');
+    await app.createCat({ name: '团子', birthDate: '2023-05-01' });
+
+    // 名字清空不能保存；选照片不影响已经填的内容；按系统返回先问，选继续编辑就都还在。
+    await app.openProfileEditor();
+    await page.type('[name=name]', ' ');
+    await page.tap('.profile-save-button');
+    await app.toast('请填写猫咪名字');
+    assert.equal(await app.profileMode(), 'edit');
+    await page.type('[name=name]', '小团子');
+    await page.type('[name=breed]', '英短');
+    await app.catPhoto();
+    await app.insurancePhoto();
+    assert.equal(await value('[name=breed]'), '英短');
+    await app.systemBack();
+    await app.waitConfirm('放弃这次修改');
+    await app.confirm();
+    assert.equal(await app.profileMode(), 'edit');
+    assert.equal(await value('[name=breed]'), '英短');
+    await app.systemBack();
+    await app.waitConfirm('放弃这次修改');
+    await app.cancelConfirm();
+    await page.waitFor('.profile-home');
+    assert.equal(await page.has(homePhoto), false, '放弃后没有照片');
+    assert.match(await app.bodyText(), /团子 · 3岁7个月/);
+
+    // 没有改动就直接返回；保存的照片重新打开后还在，移除后没有。
+    await app.openProfileEditor();
+    await app.systemBack();
+    await page.waitFor('.profile-home');
+    await app.openProfileEditor();
+    await app.catPhoto();
+    await app.insurancePhoto();
+    await app.insurancePhoto();
+    await app.saveProfile();
+    await page.waitFor(homePhoto);
+    await app.reload();
+    await app.tab('profile');
+    await page.waitFor(homePhoto);
+    await app.openProfileEditor();
+    await page.tap('.profile-insurance-editor > summary');
+    await page.waitFor('.insurance-photo-tile img');
+    await page.tap('.insurance-photo-remove');
+    await page.tap('.profile-photo-camera');
+    await page.tap('[data-action=profile-photo-remove]');
+    await app.saveProfile();
+    await page.waitGone(homePhoto);
+    await app.openProfileEditor();
+    await page.tap('.profile-insurance-editor > summary');
+    await page.waitFor('.insurance-photo-tile img');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.insurance-photo-tile').length), 1);
+    await page.tap('.back-pill');
+    await page.waitFor('.profile-home');
+
+    // 体重：从历史里修改和删除，下滑关闭弹窗。
+    await app.addWeight('4', '2026-11-01');
+    await app.addWeight('4.2');
+    await page.tap('[data-action=weight-history]');
+    await page.tap('[data-action=weight-edit]', '2026-11-01');
+    await page.type('[name=weightKg]', '3.9');
+    await page.tap('[type=submit]', '保存体重');
+    await app.toast('体重记录已保存');
+    assert.match(await app.bodyText(), /较上次 \+0\.3 kg/);
+    await page.tap('[data-action=weight-history]');
+    await page.tap('[data-action=weight-edit]', '2026-11-01');
+    await page.tap('[data-action=weight-delete]');
+    await app.confirm();
+    await app.toast('体重记录已删除');
+    await page.waitFor('.profile-chart-single-note');
+    await page.tap('.cp-btn[data-action=weight-add]');
+    await page.swipe('.weight-sheet .profile-editor-title-row', 0, 220);
+    await page.waitGone('.weight-sheet');
+
+    // 护照：翻到印章页，记体重再回来还在这一页；重新打开应用回到冰箱贴。
+    await app.passport();
+    await page.tap('.profile-passport-document');
+    await page.waitFor('.growth-passport-current .passport-stamp-canvas');
+    await page.waitGone('.is-turning');
+    await app.addWeight('4.3');
+    await page.waitFor('.growth-passport-current .passport-stamp-canvas');
+    await app.reload();
+    await app.tab('profile');
+    await page.waitFor('.profile-home--fridge');
+
+    await app.addMedical({ type: '疾病', title: '脚趾发红', hospital: '流程动物医院' });
+    await app.systemBack();
+    await page.waitGone('.medical-detail-page');
+    await app.tab('profile');
+    if (await app.profileMode() !== 'home') await page.tap('[data-action=medical-home]');
+    await app.openProfileEditor();
+    await page.tap('[data-action=profile-delete]');
+    await app.confirm();
+    await app.toast('猫咪档案及关联体重、就医记录已删除');
+    await page.waitFor('.profile-empty-card');
+  },
+
   async '设置：预警天数、币种、每日喂食量会保存并影响统计'(app) {
     await app.clearSamples();
     await app.addDry();

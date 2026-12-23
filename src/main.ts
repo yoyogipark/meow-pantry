@@ -2,6 +2,7 @@
 
 import { installDaily } from './legacy/daily';
 import { installForecast } from './legacy/forecast';
+import { installProfile } from './legacy/profile';
 import { installSettings } from './legacy/settings';
 import { installStats } from './legacy/stats';
 
@@ -9,3 +10,4 @@ installForecast();
 installSettings();
 installStats();
 installDaily();
+installProfile();
