@@ -4,7 +4,7 @@
     "js/covers.js",
     "js/constants.js",
     "js/utils.js",
-    "js/forecast.js",
+    "js/bundle.js",
     "js/domain.js",
     "js/authority-budget.js",
     "js/storage.js",

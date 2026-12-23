@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 require('../js/utils.js');
-require('../js/forecast.js');
+require('../js/bundle.js');
 
 const { Forecast } = globalThis.MeowPantry;
 const today = '2026-11-19';

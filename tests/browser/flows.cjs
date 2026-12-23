@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { launch, root } = require('./harness.cjs');
+const { launch, root, runParallel } = require('./harness.cjs');
 const { createApp } = require('./app.cjs');
 
 const flows = {
@@ -279,7 +279,7 @@ async function run() {
   const names = Object.keys(flows).filter(name => name.includes(filter));
   assert.ok(names.length, '没有名称包含「' + filter + '」的流程');
   const failures = [];
-  for (const name of names) {
+  await runParallel(names.map(name => async () => {
     const started = Date.now();
     const { page, close } = await launch({ directory });
     try {
@@ -289,15 +289,15 @@ async function run() {
       console.log(`ok    ${((Date.now() - started) / 1000).toFixed(1).padStart(5)}s  ${name}`);
     } catch (error) {
       failures.push(name);
-      const file = path.join(os.tmpdir(), 'meow-flow-failure-' + failures.length + '.png');
+      const file = path.join(os.tmpdir(), 'meow-flow-failure-' + (Object.keys(flows).indexOf(name) + 1) + '.png');
       await page.screenshot().then(image => fs.writeFileSync(file, image)).catch(() => {});
       console.error(`FAIL  ${name}\n${error.message}\n页面错误：${JSON.stringify(page.errors)}\n当时的画面：${file}`);
     } finally {
       await close();
     }
-  }
+  }));
   console.log(`\n${names.length - failures.length}/${names.length} 个流程通过`);
   if (failures.length) process.exitCode = 1;
 }
 
-run().catch(error => { console.error(error); process.exitCode = 1; });
+run().catch(error => { console.error(error); process.exitCode = 1; }).then(() => process.exit());

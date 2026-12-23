@@ -40,6 +40,14 @@ async function poll(check, description, timeout = 10000) {
   throw new Error('等待超时：' + description);
 }
 
+// 同时跑几个浏览器：最多用一半的 CPU 核，且不超过 4 个，避免互相抢资源造成误报。
+async function runParallel(tasks, limit = Math.min(4, Math.max(1, os.cpus().length >> 1))) {
+  const queue = tasks.slice();
+  await Promise.all(Array.from({ length: Math.min(limit, queue.length) }, async () => {
+    while (queue.length) await queue.shift()();
+  }));
+}
+
 async function connect(url) {
   if (typeof WebSocket === 'undefined') throw new Error('浏览器测试需要 Node 22 或更新版本');
   const socket = new WebSocket(url);
@@ -94,7 +102,7 @@ function pageFind({ css, text, exact, index }) {
 
 const describe = target => (target.text === undefined ? '' : `「${target.text}」`) + target.css;
 
-async function launch({ directory = root, width = 393, height = 852, scale = 1, dark = false } = {}) {
+async function launch({ directory = root, width = 393, height = 852, scale = 1, dark = false, resetClock = false } = {}) {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'meow-browser-'));
   const downloads = path.join(temporary, 'downloads');
   fs.mkdirSync(downloads);
@@ -117,9 +125,14 @@ async function launch({ directory = root, width = 393, height = 852, scale = 1, 
   let client;
 
   async function close() {
+    // 让 Chrome 自己退出并断开连接；直接杀掉进程的话，Node 会为没关好的连接再等 5 分钟。
+    if (client) client.send('Browser.close').catch(() => {});
+    else chrome.kill();
+    if (await Promise.race([exited.then(() => true), delay(5000)]) !== true) {
+      chrome.kill('SIGKILL');
+      await exited;
+    }
     if (client) client.close();
-    chrome.kill();
-    await Promise.race([exited, delay(5000)]);
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
     fs.rmSync(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
@@ -150,9 +163,10 @@ async function launch({ directory = root, width = 393, height = 852, scale = 1, 
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: true });
     await send('Emulation.setTouchEmulationEnabled', { enabled: false });
     // 时间从固定时刻开始往前走；重新打开页面也不会倒退，否则新记录会排到旧记录前面。
+    // 截图用 resetClock：每次打开页面都回到固定时刻，画面上的时间不随运行快慢变化。
     const offset = FIXED_NOW - Date.now();
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
-      const RealDate = Date, offset = ${offset};
+      const RealDate = Date, offset = ${resetClock ? `${FIXED_NOW} - RealDate.now()` : offset};
       window.Date = class Date extends RealDate {
         constructor(...args) { super(...(args.length ? args : [RealDate.now() + offset])); }
         static now() { return RealDate.now() + offset; }
@@ -187,6 +201,9 @@ async function launch({ directory = root, width = 393, height = 852, scale = 1, 
       async ready() {
         await poll(() => page.evaluate(() => document.readyState === 'complete' &&
           Boolean(document.querySelector('.bottom-nav'))).catch(() => false), '页面打开');
+        await page.settle();
+        // 首次打开时，顶部的存储提示显示约 4 秒后消失，整页会上移；等它消失再操作，否则可能点空。
+        await page.waitGone('#storageWriteWarning');
         await page.settle();
       },
       // 等画面停下来：连续几次页面内容和位置都没变，且没有进行中的动画。
@@ -317,4 +334,4 @@ async function launch({ directory = root, width = 393, height = 852, scale = 1, 
   }
 }
 
-module.exports = { FIXED_NOW, launch, poll, root };
+module.exports = { FIXED_NOW, launch, poll, root, runParallel };

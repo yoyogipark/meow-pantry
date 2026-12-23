@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { launch, root } = require('./harness.cjs');
+const { launch, root, runParallel } = require('./harness.cjs');
 const { createApp } = require('./app.cjs');
 
 const baseline = path.join(__dirname, 'baseline');
@@ -104,9 +104,15 @@ async function capture(page) {
 
 async function captureAll(directory, only, save) {
   let count = 0;
-  for (const dark of [false, true]) {
+  // 浅色、深色各分成两半同时截；第一半负责载入数据之前的画面。
+  const names = Object.keys(screens).filter(name => name.includes(only));
+  const half = Math.ceil(names.length / 2);
+  const parts = [false, true].flatMap(dark => [
+    { dark, empty: true, list: names.slice(0, half) }, { dark, empty: false, list: names.slice(half) }
+  ]);
+  await runParallel(parts.map(({ dark, empty, list }) => async () => {
     const theme = dark ? '深色' : '浅色';
-    const { page, close } = await launch({ directory, width, height, scale: 2, dark });
+    const { page, close } = await launch({ directory, width, height, scale: 2, dark, resetClock: true });
     const app = createApp(page);
     const shoot = async (name, prepare, wanted) => {
       try {
@@ -120,11 +126,11 @@ async function captureAll(directory, only, save) {
     };
     try {
       await page.open();
-      for (const [name, prepare] of Object.entries(emptyScreens)) await shoot(name, prepare, name.includes(only));
+      for (const [name, prepare] of Object.entries(emptyScreens)) await shoot(name, prepare, empty && name.includes(only));
       await app.tab('settings');
       await app.restoreZip(fixture, 'replace');
-      for (const [name, prepare] of Object.entries(screens)) {
-        if (!name.includes(only)) continue;
+      for (const name of list) {
+        const prepare = screens[name];
         await app.reload();
         await shoot(name, prepare, true);
         if (name.startsWith('粮仓-极简')) { // 视图偏好会被记住，改回去
@@ -136,7 +142,7 @@ async function captureAll(directory, only, save) {
     } finally {
       await close();
     }
-  }
+  }));
   return count;
 }
 
@@ -206,4 +212,4 @@ async function run() {
   process.exitCode = 1;
 }
 
-run().catch(error => { console.error(error.message); process.exitCode = 1; });
+run().catch(error => { console.error(error.message); process.exitCode = 1; }).then(() => process.exit());

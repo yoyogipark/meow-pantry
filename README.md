@@ -75,7 +75,7 @@
 │   ├── covers.js               # 离线分类插画资源包（零外部图片请求）
 │   ├── constants.js            # 存储键名、商品分类元数据与流水枚举
 │   ├── utils.js                # 日期校验、数字与金额格式化、规格解析
-│   ├── forecast.js             # 库存消耗预测
+│   ├── bundle.js               # 由 src/ 打包生成，不手改（npm run build）
 │   ├── domain.js               # 核心状态、数据清洗迁移、分顿扣减、归档同步与库存流水
 │   ├── authority-budget.js     # 权威提交的容量预算
 │   ├── storage.js              # IndexedDB 主库、照片 Blob、精简备用副本、备份与恢复
@@ -90,6 +90,10 @@
 │   ├── ui-profile.js           # 猫咪档案、体重、就医与护照界面
 │   ├── app.js                  # 事件绑定、表单提交与 Service Worker 更新
 │   └── *.mjs                   # 按需加载的模块：协议 2 读写、业务数据根、备份压缩包与 SHA-256
+├── src/                        # 新代码（TypeScript），逐步替换 js/ 里的旧代码
+│   ├── core/                   # 计算规则，不碰页面和存储
+│   ├── legacy/                 # 和旧代码之间的接口
+│   └── main.ts                 # 打包入口
 ├── scripts/                    # 版本同步、样式检查、测试运行、局域网预览与 Pages 发布脚本
 ├── tests/                      # 自动化测试
 ├── AGENTS.md                   # 协作规则与局域网预览流程
@@ -118,7 +122,7 @@ python3 -m http.server 8000
 npm run serve:preview -- .
 ```
 
-测试需要 Node.js 18 或更高版本：
+测试和打包需要 Node.js 20.19 以上（22 系列需要 22.12 以上）：
 
 ```bash
 npm ci
@@ -126,6 +130,12 @@ npm ci
 
 ```bash
 npm test
+```
+
+改了 `src/` 里的代码，要重新打包并把 `js/bundle.js` 一起提交；`npm test` 会检查类型，以及打包结果是不是最新的：
+
+```bash
+npm run build
 ```
 
 改动样式后另外检查字体、颜色、间距、圆角和变量：

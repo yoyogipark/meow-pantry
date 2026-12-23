@@ -33,7 +33,9 @@
 | --- | --- |
 | 只改样式（CSS） | `npm run check:typography`、`node tests/cat-profile.cjs`、截图；不用跑全部测试 |
 | JS、HTML 或业务逻辑 | `npm test`（已包含 `check:typography`）；改了样式再加截图 |
+| `src/` 里的新代码（TypeScript） | 先 `npm run build` 更新 `js/bundle.js`（打包产物，不手改），再 `npm test`；另跑 `npm run test:flows` 和 `npm run shots:compare` |
 | 只改文档 | `npm run check:typography`（会检查 § 引用）；不升版本、不发布 |
 
 - 截图：改了颜色、底色或边框，浅色和深色都要看，包括平时看不到的状态。
+- 流程测试、截图对比和 `npm run test:release-runtime:chrome` 都会启动 Chrome。发布测试要单独跑，和别的一起跑会误报。
 - 检查没通过或没跑，在回复里直接说明。

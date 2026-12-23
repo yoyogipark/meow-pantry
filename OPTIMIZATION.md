@@ -22,7 +22,7 @@
 - 同款真实用品与示例用品并存时，预测只使用真实库存及真实流水。
 - 旧备份、无关联商品的流水和备份恢复均有针对性测试，不误删或误归类真实记录。
 
-**入口**：[日用品估算](./js/domain.js)、[食品预测](./js/forecast.js)、[分析页面](./js/stats.js)、[库存一致性测试](./tests/stock-consistency.cjs)。
+**入口**：[日用品估算](./js/domain.js)、[食品预测](./src/core/forecast.ts)、[分析页面](./js/stats.js)、[库存一致性测试](./tests/stock-consistency.cjs)。
 
 ### 2. 明确商品分组与规格等价规则（已完成）
 

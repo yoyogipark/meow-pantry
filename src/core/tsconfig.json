@@ -1,0 +1,6 @@
+{
+  // core 只放计算规则：没有 DOM 类型，所以一旦用到 window、document 或存储，类型检查就会报错。
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "lib": ["ES2022"] },
+  "include": ["."]
+}
