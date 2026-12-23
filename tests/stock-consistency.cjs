@@ -5177,6 +5177,8 @@ async function run() {
   state.settings.lastCompleteBackupAt = '';
   ui.renderSettingsView();
   assert.equal(w.document.querySelector('#viewSettings .page-title').textContent, '设置');
+  assert.match(w.document.querySelector('#viewSettings .settings-backup-help').textContent,
+    /数据仅保存在本机，请定期备份到电脑或云盘/, 'backup guidance remains available in settings');
   assert.equal(el('settingsZipBackupBtn').classList.contains('ios-btn-primary'), true);
   assert.equal(el('settingsZipBackupBtn').querySelector('span').textContent.trim(), '立即备份');
   assert.ok(el('settingsZipBackupBtn').querySelector('[data-lucide="download"]'));

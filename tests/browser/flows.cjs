@@ -218,8 +218,30 @@ const flows = {
     await app.reload();
     await app.tab('settings');
     assert.deepEqual(await app.settings(), expected);
+    await app.dailyFeed('can', '1.5');
+    assert.equal((await app.settings()).can, '80', '不接受小数，退回原来的值');
     await app.tab('stats');
     assert.match(await app.bodyText(), /60 ?克\/天/);
+
+    // 改预警天数后，「现在有 N 批临期」要马上跟着变。
+    await app.tab('pantry');
+    await app.addCan({ name: '快到期的罐', produced: '2025-03-12' }); // 2027-03-11 到期，还有 99 天
+    await app.tab('settings');
+    assert.match(await app.warnImpact(), /没有临期批次/);
+    await app.warnDays(120);
+    assert.match(await app.warnImpact(), /现在有 1 批临期/);
+    await app.page.tap('#warnImpactLine');
+    await app.cardShows('快到期的罐');
+
+    // 导出后选「稍后确认」，备份卡片里可以补确认。
+    await app.tab('settings');
+    await app.exportZip();
+    await app.cancelConfirm();
+    await app.page.tap('#confirmPendingBackupBtn');
+    await app.toast('已记录你确认保存');
+    assert.match(await app.page.text('#backupLatestStatus'), /已备份/);
+    await app.page.tap('#settingsOpenHistoryBtn');
+    await app.page.waitFor('#historyModalBackdrop', '新增入库');
   },
 
   async '断网：能打开、能保存；版本检查出错时仍然拦住'(app) {

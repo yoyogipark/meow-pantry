@@ -178,6 +178,13 @@
       product ? product.inStockQty : 0);
   };
 
+  // 设置页「现在有 N 批临期」，和临期状态卡同一个口径。
+  UI.countExpiringBatches = withRenderCache(function () {
+    return Domain.archiveViewItems(MP.state.items).filter(function (it) {
+      return evaluate(it).status !== 'empty' && itemHasStatus(it, 'expiring');
+    }).length;
+  });
+
   UI.renderStatusCounts = withRenderCache(function () {
     var st = MP.state;
     var cStock = 0;
@@ -208,14 +215,6 @@
       }
     });
     var cEmpty = Domain.groupEmptyItemsByProduct(emptyItems).length;
-    var warnImpact = document.getElementById('warnImpactLine');
-    if (warnImpact) {
-      document.getElementById('warnImpactText').innerHTML = cExpiring > 0
-        ? '按这个设置，现在有 <b id="warnImpactCount">' + Utils.formatNumber(cExpiring) + '</b> 批临期'
-        : '按这个设置，现在没有临期批次';
-      warnImpact.classList.toggle('is-empty', cExpiring === 0);
-      warnImpact.disabled = cExpiring === 0;
-    }
     document.getElementById('pantryStockSummary').textContent =
       '口粮 ' + Utils.formatQuantity(foodProducts.size, '款') + ' · ' + Utils.formatQuantity(brands.size, '个品牌');
 

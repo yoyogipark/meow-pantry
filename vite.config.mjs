@@ -4,6 +4,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   publicDir: false,
+  define: { 'process.env.NODE_ENV': JSON.stringify('production') }, // 用 React 的正式版
   build: {
     outDir: 'js',
     emptyOutDir: false, // js/ 里还有旧代码，不能清空

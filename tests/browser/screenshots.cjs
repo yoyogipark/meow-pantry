@@ -24,7 +24,8 @@ const emptyScreens = {
   '空-粮仓库存': app => app.clearSamples(),
   '空-每日记录': app => app.tab('daily'),
   '空-喂养分析': app => app.tab('stats'),
-  '空-猫咪档案': app => app.tab('profile')
+  '空-猫咪档案': app => app.tab('profile'),
+  '空-设置': app => app.tab('settings')
 };
 
 // 每个画面都从重新打开的页面开始，互不影响；只打开，不保存。
@@ -69,13 +70,18 @@ const screens = {
   '就医-新建': async app => { await app.tab('profile'); await app.page.tap('[data-action=medical-add]', '记就医'); },
   '设置-首页': app => app.tab('settings'),
   '设置-清空确认': async app => { await app.tab('settings'); await app.page.tap('#clearAllDataBtn'); },
-  '设置-导入确认': async app => { await app.tab('settings'); await app.page.upload('#importJsonInput', [fixture]); await app.waitConfirm('导入备份恢复'); }
+  '设置-导入确认': async app => { await app.tab('settings'); await app.page.upload('#importJsonInput', [fixture]); await app.waitConfirm('导入备份恢复'); },
+  // 下面两个会改动数据，放在最后。
+  '设置-待备份': async app => { await app.tab('settings'); await app.currency('JPY'); },
+  '设置-备份待确认': async app => { await app.tab('settings'); await app.exportZip(); await app.cancelConfirm(); }
 };
 
 // 把视口拉高到装得下全部内容再截图，长页面和长表单不会被截断；底部面板保持手机高度。
 async function capture(page) {
   await page.waitGone('#toastEl');
   await page.waitGone('#pantryHistoryHint.is-visible');
+  // 手机没有鼠标悬停：把鼠标移到左上角空白处，避免刚点过的按钮停在悬停颜色上。
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1, button: 'none' });
   await page.evaluate(() => {
     const style = document.createElement('style');
     style.textContent = '*{caret-color:transparent!important}';

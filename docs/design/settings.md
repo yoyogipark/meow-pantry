@@ -2,6 +2,8 @@
 
 > 从 `DESIGN-SYSTEM.md` 拆出，§ 编号不变；通用规则（颜色、按钮、弹窗、间距、滚动等）仍以 `DESIGN-SYSTEM.md` 和 `TYPOGRAPHY.md` 为准。
 
+页面结构在 `src/ui/settings/SettingsPage.tsx`（React），样式仍在 `css/`。
+
 ## 7. 页面卡片（设置页为例）
 
 - 卡片：宽度、圆角、描边、阴影按 §14 共通规范；设置页卡片内边距 16。

@@ -181,9 +181,6 @@ assert.match(narrowProfileStyles, /\.profile-editor-page \.profile-editor-card\s
 assert.match(narrowProfileStyles, /\.profile-passport-info\s*\{\s*gap:\s*var\(--space-8\);\s*\}/);
 assert.doesNotMatch(narrowProfileStyles, /\.profile-photo-polaroid\s*\{/,
   'the editor portrait keeps its requested size at narrow widths');
-assert.match(appDocument.querySelector('.settings-backup-help').textContent,
-  /数据仅保存在本机，请定期备份到电脑或云盘/,
-  'photo persistence and backup guidance remains available in settings');
 const navIcons = [...appDocument.querySelectorAll('.bottom-nav .nav-icon')];
 assert.equal(navIcons.length, 4);
 for (const icon of navIcons) {

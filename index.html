@@ -7,10 +7,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="喵喵粮仓">
   <meta name="color-scheme" content="light dark">
-  <meta name="application-version" content="796">
+  <meta name="application-version" content="797">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EE">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1E1B18">
-  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v796</title>
+  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v797</title>
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
@@ -21,13 +21,13 @@
   <link rel="modulepreload" href="./js/business-root.mjs">
   <link rel="modulepreload" href="./js/sha256.mjs">
   <link rel="modulepreload" href="./js/sha256-vendor.mjs">
-  <link rel="stylesheet" href="./css/tokens.css?v=796">
-  <link rel="stylesheet" href="./css/styles.css?v=796">
-  <link rel="stylesheet" href="./css/profile.css?v=796">
-  <link rel="stylesheet" href="./css/controls.css?v=796">
-  <link rel="stylesheet" href="./css/pantry.css?v=796">
-  <link rel="stylesheet" href="./css/stock-form.css?v=796">
-  <link rel="stylesheet" href="./css/daily.css?v=796">
+  <link rel="stylesheet" href="./css/tokens.css?v=797">
+  <link rel="stylesheet" href="./css/styles.css?v=797">
+  <link rel="stylesheet" href="./css/profile.css?v=797">
+  <link rel="stylesheet" href="./css/controls.css?v=797">
+  <link rel="stylesheet" href="./css/pantry.css?v=797">
+  <link rel="stylesheet" href="./css/stock-form.css?v=797">
+  <link rel="stylesheet" href="./css/daily.css?v=797">
 </head>
 <body>
   <section id="releaseStartupPanel" class="ios-card release-panel release-panel--lg" hidden role="status" aria-live="polite"
@@ -631,139 +631,8 @@
     </section>
 
     <!-- ==================== SETTINGS & BACKUP ==================== -->
-    <section id="viewSettings" class="hidden-view">
-      <header class="page-header page-hero-card page-hero-header hang-tag">
-        <div class="page-header__copy page-hero-copy"><h2 class="page-title">设置</h2><p class="daily-support">数据备份与本地存储</p></div>
-        <span class="page-hero-cat" aria-hidden="true">
-          <svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg">
-            <use href="#header-cat-face"/>
-            <path d="M51 53L63 57V62Q63 68 51 69Q39 68 39 62V57Z" fill="#F9E5CA" stroke="#C99569" stroke-width="1.3" stroke-linejoin="round"/>
-            <path d="M46 61L50 65L57 58" fill="none" stroke="#B78053" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-            <use href="#header-cat-paws"/>
-          </svg>
-        </span>
-      </header>
-      <div class="settings-panel">
-        <section class="ios-card settings-section settings-backup-card" aria-labelledby="settingsBackupTitle">
-          <div class="settings-heading settings-backup-heading">
-            <div class="settings-card-head"><h2 id="settingsBackupTitle" class="settings-card-title"><svg class="settings-icon" data-lucide="shield-check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span>备份与恢复</span></h2><p class="settings-card-sub">备份到文件，或从备份文件恢复</p></div>
-          </div>
-          <section id="backupStatusCard" class="backup-status-card" aria-label="备份状态">
-            <div class="backup-status-copy" role="status">
-              <svg class="settings-icon settings-backup-warning" data-lucide="circle-alert" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0zM12 8v4m0 4h.01"/></svg><svg class="settings-icon settings-backup-bell" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><svg class="settings-icon settings-backup-ready" data-lucide="check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
-              <p id="backupStatusTitle"></p>
-              <p id="backupStatusTime"></p>
-            </div>
-          </section>
-          <div id="backupLatestStatus" class="backup-latest-status hidden-view" role="status">
-            <svg class="settings-icon" data-lucide="circle-check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
-            <span id="backupLatestStatusText"></span>
-            <span id="backupLatestStatusTime"></span>
-          </div>
-          <p id="backupStatusIssue" class="backup-status-issue hidden-view" role="status"></p>
-          <div class="settings-backup-actions">
-            <button id="settingsZipBackupBtn" type="button" class="ios-btn ios-btn-primary settings-backup-primary"><svg class="settings-icon settings-backup-action-icon" data-lucide="download" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg><span>立即备份</span></button>
-            <button id="openBackupRestoreBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon settings-backup-action-icon" data-lucide="upload" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg><span>导入与恢复</span></button>
-            <input id="importJsonInput" type="file" accept=".json,application/json,.zip,application/zip" class="hidden-view">
-          </div>
-          <p id="backupFileEstimate" class="settings-backup-estimate hidden-view"></p>
-          <p class="daily-support settings-backup-help">数据仅保存在本机，请定期备份到电脑或云盘。</p>
-          <div id="pendingBackupNotice" class="settings-snapshot hidden-view">
-            <div><strong>刚才的备份待确认</strong><p id="pendingBackupText" class="settings-card-description"></p></div>
-            <button id="confirmPendingBackupBtn" type="button" class="ios-btn-text">确认已保存</button>
-          </div>
-          <div id="restoreJobsNotice" class="settings-snapshot hidden-view">
-            <div><strong>未完成的恢复暂存</strong><p id="restoreJobsText" class="settings-card-description"></p></div>
-            <button id="discardRestoreJobsBtn" type="button" class="ios-btn-text">清除暂存</button>
-          </div>
-          <div id="undoOverwriteWrap" class="settings-snapshot hidden-view">
-            <div class="settings-snapshot-info">
-              <span class="settings-snapshot-badge"><svg class="settings-icon settings-snapshot-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 5v7h7m2-5v5l3 2"/></svg></span>
-              <strong>上次操作前快照</strong>
-              <span id="undoSnapshotTimeText" class="settings-card-description"></span>
-            </div>
-            <button id="undoOverwriteBtn" type="button" class="ios-btn ios-btn-tint ios-btn-s">撤销上次操作</button>
-          </div>
-        </section>
-
-        <section class="ios-card settings-section" aria-labelledby="settingsExportTitle">
-          <div class="settings-card-head"><h2 id="settingsExportTitle" class="settings-card-title"><svg class="settings-icon" data-lucide="file-text" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>导出与记录</span></h2><p class="settings-card-sub">导出为文件，或复制到剪贴板</p></div>
-          <div class="settings-action-list settings-export-grid">
-            <button id="exportCsvBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon " data-lucide="file-spreadsheet" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><rect x="8" y="12" width="8" height="6" rx="1"/><path d="M8 15h8m-4-3v6"/></svg><span>库存盘点 <small class="settings-ext">.csv</small></span></button>
-            <button id="exportLogsCsvBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon" data-lucide="file-utensils" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M8 11v3a2 2 0 0 0 4 0v-3m-2 0v8m6-8c-1 1-2 3-2 5h2m0-5v8"/></svg><span>每日记录 <small class="settings-ext">.csv</small></span></button>
-            <button id="copySummaryBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon " data-lucide="clipboard-copy" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v3M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4m2-7h8m-3-3 3 3-3 3"/></svg><span>复制在库清单</span></button>
-            <button id="settingsOpenHistoryBtn" type="button" class="ios-btn ios-btn-secondary"><svg class="settings-icon " data-lucide="history" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 5v7h7m2-5v5l3 2"/></svg><span>库存操作历史</span></button>
-          </div>
-        </section>
-
-        <section class="ios-card settings-section" aria-labelledby="settingsPreferencesTitle">
-          <div class="settings-card-head"><h2 id="settingsPreferencesTitle" class="settings-card-title"><svg class="settings-icon" data-lucide="sliders-horizontal" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h7m4 0h7M3 12h3m4 0h11M3 18h11m4 0h3M10 4v4m-4 2v4m8 2v4"/></svg><span>偏好设置</span></h2><p class="settings-card-sub">影响库存天数与到期提醒</p></div>
-          <div class="settings-preferences-card">
-          <section id="dailyFeedSettings" class="settings-preference daily-feed-settings">
-            <div class="daily-feed-heading"><h3 class="settings-card-title">每日喂食量</h3><p class="settings-pref-sub">用来计算可用天数</p></div>
-            <div class="daily-feed-grid">
-              <div class="daily-feed-field">
-                <label for="dailyFeedDry">猫粮</label>
-                <div class="daily-feed-input">
-                  <div class="daily-feed-value">
-                    <input id="dailyFeedDry" data-daily-feed="dry" aria-describedby="dailyFeedUnitDry" class="ios-input" type="text" inputmode="numeric" pattern="[0-9]+" autocomplete="off">
-                    <span class="daily-feed-display" aria-hidden="true"></span>
-                  </div>
-                  <span id="dailyFeedUnitDry" aria-label="克/天">g</span>
-                </div>
-              </div>
-              <div class="daily-feed-field">
-                <label for="dailyFeedCan">湿粮</label>
-                <div class="daily-feed-input">
-                  <div class="daily-feed-value">
-                    <input id="dailyFeedCan" data-daily-feed="can" aria-describedby="dailyFeedUnitCan" class="ios-input" type="text" inputmode="numeric" pattern="[0-9]+" autocomplete="off">
-                    <span class="daily-feed-display" aria-hidden="true"></span>
-                  </div>
-                  <span id="dailyFeedUnitCan" aria-label="克/天">g</span>
-                </div>
-              </div>
-              <div class="daily-feed-field">
-                <label for="dailyFeedFreeze">冻干</label>
-                <div class="daily-feed-input">
-                  <div class="daily-feed-value">
-                    <input id="dailyFeedFreeze" data-daily-feed="freeze" aria-describedby="dailyFeedUnitFreeze" class="ios-input" type="text" inputmode="numeric" pattern="[0-9]+" autocomplete="off">
-                    <span class="daily-feed-display" aria-hidden="true"></span>
-                  </div>
-                  <span id="dailyFeedUnitFreeze" aria-label="克/天">g</span>
-                </div>
-              </div>
-            </div>
-            <div id="settingsWeightAlert" class="forecast-alert hidden-view" role="status"></div>
-          </section>
-
-          <div class="settings-preference settings-preference-row">
-            <h3 class="settings-card-title"><svg class="settings-icon " data-lucide="clock" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>临期预警</span></h3>
-            <p class="settings-pref-sub">未开封提前提醒 · 开封后剩 10 天内提醒</p>
-            <div id="warnDaysGroup" class="seg" role="group" aria-label="临期预警">
-              <button type="button" data-warn-days="30" aria-pressed="false">30天</button>
-              <button type="button" data-warn-days="60" aria-pressed="false">60天</button>
-              <button type="button" data-warn-days="90" aria-pressed="false">90天</button>
-              <button type="button" data-warn-days="120" aria-pressed="false">120天</button>
-            </div>
-            <button id="warnImpactLine" type="button" class="settings-warn-impact"><span id="warnImpactText">按这个设置，现在有 <b id="warnImpactCount">0</b> 批临期</span><span class="settings-warn-impact-link">查看 ›</span></button>
-          </div>
-          <div class="settings-preference settings-preference-row">
-            <h3 class="settings-card-title"><svg class="settings-icon " data-lucide="coins" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="6"/><path d="M16 9a6 6 0 1 1-7 7"/></svg><span>默认币种</span></h3>
-            <p class="settings-pref-sub">新增商品时的价格单位</p>
-            <div id="defaultCurrencyGroup" class="seg" role="group" aria-label="默认币种">
-              <button type="button" data-def-currency="CNY" aria-pressed="false">人民币（元）</button>
-              <button type="button" data-def-currency="JPY" aria-pressed="false">日元（円）</button>
-            </div>
-          </div>
-          </div>
-        </section>
-        <button id="clearAllDataBtn" type="button" class="settings-danger-action">
-          <span class="settings-danger-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 11v5m4-5v5"/></svg></span>
-          <span class="settings-danger-copy"><strong>清空全部数据</strong><small>会删除本机所有记录，操作前请先备份</small></span>
-          <svg class="settings-danger-chevron" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
-        </button>
-      </div>
-    </section>
+    <!-- 内容由 src/ui/settings/SettingsPage.tsx 生成 -->
+    <section id="viewSettings" class="hidden-view"></section>
   </div>
 
   <!-- ==================== UNIFIED 4 BOTTOM NAVIGATION TABS ==================== -->
@@ -1690,22 +1559,22 @@
   </div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=796"></script>
-  <script src="./js/constants.js?v=796"></script>
-  <script src="./js/utils.js?v=796"></script>
-  <script src="./js/bundle.js?v=796"></script>
-  <script src="./js/domain.js?v=796"></script>
-  <script src="./js/authority-budget.js?v=796"></script>
-  <script src="./js/storage.js?v=796"></script>
-  <script src="./js/stats.js?v=796"></script>
-  <script src="./js/modal.js?v=796"></script>
-  <script src="./js/ui.js?v=796"></script>
-  <script src="./js/ui-pantry.js?v=796"></script>
-  <script src="./js/ui-daily.js?v=796"></script>
-  <script src="./js/ui-settings.js?v=796"></script>
-  <script src="./js/cat-profile.js?v=796"></script>
-  <script src="./js/medical-record.js?v=796"></script>
-  <script src="./js/ui-profile.js?v=796"></script>
-  <script src="./js/app.js?v=796"></script>
+  <script src="./js/covers.js?v=797"></script>
+  <script src="./js/constants.js?v=797"></script>
+  <script src="./js/utils.js?v=797"></script>
+  <script src="./js/bundle.js?v=797"></script>
+  <script src="./js/domain.js?v=797"></script>
+  <script src="./js/authority-budget.js?v=797"></script>
+  <script src="./js/storage.js?v=797"></script>
+  <script src="./js/stats.js?v=797"></script>
+  <script src="./js/modal.js?v=797"></script>
+  <script src="./js/ui.js?v=797"></script>
+  <script src="./js/ui-pantry.js?v=797"></script>
+  <script src="./js/ui-daily.js?v=797"></script>
+  <script src="./js/ui-settings.js?v=797"></script>
+  <script src="./js/cat-profile.js?v=797"></script>
+  <script src="./js/medical-record.js?v=797"></script>
+  <script src="./js/ui-profile.js?v=797"></script>
+  <script src="./js/app.js?v=797"></script>
 </body>
 </html>

@@ -178,13 +178,18 @@ function createApp(page) {
       const name = await poll(() => fs.readdirSync(page.downloads).find(file => pattern.test(file)), '下载 ' + pattern);
       return path.join(page.downloads, name);
     },
-    async backupZip() {
+    async exportZip() {
       await page.tap('#settingsZipBackupBtn');
       const file = await app.downloaded(/\.zip$/);
-      await page.waitFor('#confirmTitle', '备份文件存好了吗');
+      await app.waitConfirm('备份文件存好了吗');
+      return file;
+    },
+    async backupZip() {
+      const file = await app.exportZip();
       await app.confirm();
       return file;
     },
+    warnImpact: () => page.text('#warnImpactLine'),
     async restoreZip(file, mode) {
       await page.upload('#importJsonInput', [file]);
       await page.waitFor('#confirmTitle', '导入备份恢复');
