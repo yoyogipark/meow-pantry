@@ -339,7 +339,8 @@ function timeline({ state, Domain, Utils, getCategoryGroup }: LegacyApp, today: 
   const nearest = Array.from(months.values()).flat().filter(({ days }) => days >= 0)
     .reduce<{ item: LegacyItem; days: number } | null>((best, row) => best && best.days <= row.days ? best : row, null)?.item.expDate;
   return {
-    badge: (nearest ? `最近 ${nearest.slice(0, 4)}年${Number(nearest.slice(5, 7))}月 · ` : '') + `共 ${Utils.formatNumber(sorted.length)} 个月`,
+    nearest: nearest ? `最近 ${nearest.slice(0, 4)}年${Number(nearest.slice(5, 7))}月` : '',
+    total: `共 ${Utils.formatNumber(sorted.length)} 个月`,
     expanded,
     totalText: Utils.formatQuantity(sorted.length, '条'),
     months: sorted.map(([month, rows]) => {

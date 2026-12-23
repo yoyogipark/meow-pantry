@@ -120,7 +120,9 @@ export interface EffectReserve {
 export interface TimelineProduct { id: string; brand: string; name: string; isMedicine: boolean; date: string }
 
 export interface Timeline {
-  badge: string;
+  /** 最近一个到期的月份；没有就是空字符串。 */
+  nearest: string;
+  total: string;
   months: { key: string; title: string; year: string; month: string; tone: string; count: string; days: string; products: TimelineProduct[] }[];
   expanded: boolean;
   totalText: string;

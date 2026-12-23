@@ -79,7 +79,9 @@ export function StockPanel({ view, actions }: { view: StockView; actions: StatsA
       <details className="ios-card feeding-extra feeding-timeline">
         <summary className="analysis-card-heading">
           <CardIcon name="calendar" tone="freeze" /><span className="analysis-card-title">未来到期时间轴</span>
-          {' '}<small id="expiryTimelineCountBadge" className="analysis-card-meta">{view.timeline.badge}</small>
+          {' '}<small id="expiryTimelineCountBadge" className="analysis-card-meta">
+            {view.timeline.nearest}<span className={cx(view.timeline.nearest && 'feeding-timeline-total')}>{(view.timeline.nearest && ' · ') + view.timeline.total}</span>
+          </small>
         </summary>
         <div id="expiryMonthTimelineList"><TimelineList timeline={view.timeline} onToggle={actions.toggleTimeline} /></div>
       </details>

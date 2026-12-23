@@ -4922,7 +4922,10 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewStats #statsSubViewStock .feeding-timeline > summary > small { flex: 0 1 auto; margin: 0; padding: 0 var(--space-8); height: 20px; display: inline-flex; align-items: center; border-radius: var(--radius-10); background: var(--secondary-bg); color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-heavy); line-height: 1; white-space: nowrap; }
 #viewStats #statsSubViewStock .feeding-timeline > summary { align-items: center; }
 #viewStats #statsSubViewStock .feeding-timeline > summary > svg, #viewStats #statsSubViewStock .feeding-timeline > summary::after { margin-top: 0; }
-#viewStats #statsSubViewStock .feeding-timeline > summary > .analysis-card-title { flex: 1; }
+#viewStats #statsSubViewStock .feeding-timeline > summary > .analysis-card-title { flex: 1 0 auto; }
+#viewStats #statsSubViewStock .feeding-timeline > summary > small > span { color: inherit; font: inherit; white-space: pre; }
+/* 窄屏放不下「· 共 N 个月」，只留最近的月份，标题才不会被盖住 */
+@media (max-width: 389px) { #viewStats #statsSubViewStock .feeding-timeline-total { display: none; } }
 
 /* StitchPad（§20.6）：三页 Tab 下方第一块，数值只来自共通组件；这里只压过页面卡片的通用规则。
    上内边距 22 = 14 + 8：索引签压住 pad 上沿 10px，补 8px 才能让标题文字顶部离签底约 16px */
