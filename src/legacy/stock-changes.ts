@@ -4,8 +4,8 @@ import { evenShares } from '../core/stock-form';
 import type { DateMode } from '../ui/stock/types';
 import type { Category, LegacyApp, LegacyItem } from './globals';
 import {
-  countedFlavor, currentItem, defaultOpenLimit, defaultShelf, flavorRow, isEditing, measuredByVolume, outerUnits, packCanChange, quantityFromPack,
-  readPackaging, settle, unitChoices, usedPieces, useSubtypeOf, type FlavorRow, type StockDraft
+  countedFlavor, currentItem, defaultOpenLimit, defaultShelf, flavorRow, formOptions, isEditing, measuredByVolume, packCanChange, quantityFromPack,
+  readPackaging, settle, settleOuter, unitChoices, usedPieces, useSubtypeOf, type FlavorRow, type StockDraft
 } from './stock-draft';
 
 type Tell = (message: string) => void;
@@ -118,7 +118,11 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
   /** 营养品和药品按克、毫升或毫克填；换了单位，原来的数字就不能用了。 */
   function settleWeightUnit(): void {
     const { category, subtype } = draft;
-    if (category === 'supplies' && !app.SUPPLY_SPEC_UNITS.includes(draft.weightUnit)) draft.weightUnit = '克';
+    if (category === 'supplies') {
+      const { specUnits } = formOptions(app, draft), known = app.SUPPLY_SPEC_UNITS.includes(draft.weightUnit);
+      // 还没填规格时用这个类型的第一个单位，例如湿巾按「片」
+      if (!known || (!editing && !draft.weight && !draft.weightUnitChosen)) draft.weightUnit = specUnits![0]!;
+    }
     if (!measuredByVolume(category)) return;
     const units = weightUnits(category), previous = draft.weightUnit, known = units.includes(previous);
     const liquid = subtype === (category === 'supp' ? '液体' : '滴剂/液体');
@@ -130,6 +134,7 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
   }
   function changeSubtype(): void {
     draft.subtypes[draft.category] = draft.subtype === '__custom__' ? draft.customSubtype.trim() : draft.subtype;
+    settleOuter(app, draft);
     draft.unit = unitChoices(app, draft, !editing).unit;
     settleWeightUnit();
     settle(app, draft);
@@ -164,6 +169,7 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
       }
     }
     useSubtypeOf(app, draft);
+    settleOuter(app, draft);
     draft.unit = unitChoices(app, draft, !editing).unit;
     settle(app, draft);
     settleWeightUnit();
@@ -211,7 +217,7 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
     },
     fieldPackCount() { draft.packTouched = true; },
     fieldPackSize() { draft.packTouched = true; },
-    fieldPackOuterUnit() { draft.packTouched = true; },
+    fieldPackOuterUnit() { draft.packTouched = draft.outerChosen = true; },
     fieldQty: limitQuantity,
     fieldNetWeightUnit: changeWeightUnit,
     fieldUsageUnit(previous) {
@@ -230,8 +236,12 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
   return {
     byInput, byChange, computeDate, fillWeight, fillFromSameProduct, confirmProduced, selectCategory,
     selectDateMode(mode: DateMode) { draft.dateMode = mode; },
-    pickWeight(grams: string) {
-      draft.weight = grams;
+    pickWeight(size: string) {
+      draft.weight = size;
+      if (measuredByVolume(draft.category)) {
+        draft.weightUnit = formOptions(app, draft).specUnit ?? '克';
+        draft.weightUnitChosen = true;
+      }
       draft.weightTyped = true;
     },
     pickWeightUnit(unit: string) {
@@ -282,4 +292,3 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
 }
 
 export const weightUnits = (category: Category) => category === 'med' ? ['克', '毫升', '毫克'] : ['克', '毫升'];
-export const outerUnitChoices = (draft: StockDraft) => draft.oldOuter ? [...outerUnits, draft.oldOuter] : outerUnits;

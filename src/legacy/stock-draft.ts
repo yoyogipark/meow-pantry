@@ -49,6 +49,8 @@ export interface StockDraft extends StockValues {
   /** 旧商品用过、现在不能选的外包装。 */
   oldOuter: string;
   packTouched: boolean;
+  /** 外包装是用户选的，或者商品原有的。 */
+  outerChosen: boolean;
   quantityFlash: number;
   /** 打开时的总价和件数：没改过就保留原来的单价，不因为四舍五入变动。 */
   opening: { total: number; pieces: number };
@@ -74,8 +76,6 @@ export interface StockDraft extends StockValues {
   attempted: boolean;
   moreOpen: boolean;
 }
-
-export const outerUnits = ['盒', '箱', '包', '袋', '桶'];
 
 export const isEditing = (draft: StockDraft) => draft.mode === 'edit';
 export const currentItem = (app: LegacyApp, draft: StockDraft) => draft.id ? app.state.items.find(item => item.id === draft.id) : undefined;
@@ -113,7 +113,7 @@ export function shownQuantity(app: LegacyApp, draft: StockDraft): string {
 
 export function defaultSubtype(app: LegacyApp, category: Category): string {
   const config = app.FOOD_SUBTYPES[category];
-  return config.innerUnits || config.optional ? '' : config.options[0] ?? '';
+  return config.mustChoose || config.optional ? '' : config.options[0] ?? '';
 }
 
 /** 按分类换上类型：选过的优先；旧商品的自定义类型放进输入框。 */
@@ -145,7 +145,7 @@ function blankDraft(app: LegacyApp, category: Category): StockDraft {
     subtype: '', customSubtype: '', subtypes: {}, oldSubtype: '',
     unit: defaults.defaultUnit, unitChosen: false,
     weight: '', weightTyped: false, weightUnit: category === 'supplies' || measuredByVolume(category) ? '克' : '', weightUnitChosen: false,
-    packaged: false, packCount: '1', packOuter: '盒', packSize: '8', seal: 'independent', oldOuter: '', packTouched: false, mixed: false,
+    packaged: false, packCount: '1', packOuter: '盒', packSize: '8', seal: 'independent', oldOuter: '', outerChosen: false, packTouched: false, mixed: false,
     quantity: '1', quantityFlash: 0, price: '', currency: 'CNY', opening: { total: 0, pieces: 1 },
     usageUnit: '', usageAmount: '', usageKey: '', usageDrafts: {}, usageOpen: false,
     dateMode: 'production', produced: '', expires: '', producedConfirmed: false, producedPending: false, expiresTyped: false,
@@ -164,8 +164,7 @@ export function newDraft(app: LegacyApp, category: Category): StockDraft {
   const draft = blankDraft(app, category);
   draft.currency = currencyOf(app, app.state.settings.defaultCurrency);
   useSubtypeOf(app, draft);
-  const { innerUnits, defaultInnerUnit } = app.FOOD_SUBTYPES[category];
-  if (innerUnits) draft.unit = innerUnits[draft.subtype] || defaultInnerUnit!;
+  draft.unit = unitChoices(app, draft, true).unit;
   settle(app, draft);
   return draft;
 }
@@ -192,7 +191,8 @@ function draftFrom(app: LegacyApp, item: LegacyItem, mode: 'edit' | 'restock'): 
   }
   if (pack) {
     Object.assign(draft, { packaged: true, packCount: String(pack.count), packOuter: pack.outerUnit, packSize: String(pack.size), seal: pack.seal === 'shared' ? 'shared' : 'independent' });
-    draft.oldOuter = outerUnits.includes(pack.outerUnit) ? '' : pack.outerUnit;
+    draft.outerChosen = true;
+    draft.oldOuter = outerUnitChoices(app, draft).includes(pack.outerUnit) ? '' : pack.outerUnit;
     draft.mixed = Boolean(item.flavors);
     draft.flavors = (item.flavors ?? []).map(flavor => flavorRow(app, flavor, item, editing));
   }
@@ -289,14 +289,30 @@ export const flavorAdjustments = (draft: StockDraft) => draft.flavors.filter(row
 
 const ruleOf = (app: LegacyApp, { category, subtype }: StockDraft) => app.ITEM_FORM_RULES[category]?.[subtype] ?? {};
 
+/** 这个类型的选项；类型没有单独规定的，用整个类别的。 */
+export const formOptions = (app: LegacyApp, draft: StockDraft) => ({ ...app.ITEM_FORM_OPTIONS[draft.category], ...ruleOf(app, draft) });
+
+/** 可选的外包装。类型只有一种内包装时，外包装不能和它相同。 */
+export function outerUnitChoices(app: LegacyApp, draft: StockDraft): string[] {
+  const { units, outerUnits } = formOptions(app, draft);
+  const choices = outerUnits.filter(outer => units.length > 1 || outer !== units[0]);
+  return draft.oldOuter ? [...choices, draft.oldOuter] : choices;
+}
+/** 用户没选过外包装时默认用「盒」；和默认的内包装相同就换一个，例如餐盒装在「箱」里。 */
+export function settleOuter(app: LegacyApp, draft: StockDraft): void {
+  const choices = outerUnitChoices(app, draft);
+  if (isEditing(draft) || !choices.length || (draft.outerChosen && choices.includes(draft.packOuter))) return;
+  const inner = formOptions(app, draft).units[0];
+  draft.packOuter = ['盒', ...choices].find(outer => outer !== inner && choices.includes(outer))!;
+}
+
 /** 可选的包装单位，以及应该选中哪个。reset 表示类型或分类刚换过，按新的默认值选。 */
 export function unitChoices(app: LegacyApp, draft: StockDraft, reset = false): { unit: string; choices: { unit: string; old: boolean }[] } {
-  const { category, source, packaged, packOuter } = draft;
-  const rule = ruleOf(app, draft), editing = isEditing(draft);
-  const allowed = rule.units ?? app.ITEM_FORM_CATEGORY_UNITS[category] ?? app.ITEM_FORM_DEFAULTS.units;
+  const { category, source, packaged, packOuter } = draft, editing = isEditing(draft);
+  const { units: allowed } = formOptions(app, draft);
   // 内包装不能和外包装相同
   const units = allowed.filter(unit => !packaged || unit !== packOuter);
-  const fallback = rule.defaultUnit || (!draft.subtype && app.FOOD_SUBTYPES[category].defaultInnerUnit) || app.CATEGORIES[category].defaultUnit;
+  const fallback = allowed[0]!;
   let unit = draft.unit;
   if (reset) {
     if (!(draft.unitChosen && !editing && unit)) unit = fallback;
@@ -366,6 +382,7 @@ export function settle(app: LegacyApp, draft: StockDraft): void {
     if (!draft.packaged) draft.mixed = false;
     if (!mixing(draft)) draft.flavors = [];
   }
+  settleOuter(app, draft);
   draft.unit = unitChoices(app, draft).unit;
   settleUsage(app, draft);
   const { historical, flavorDates } = openingState(app, draft);

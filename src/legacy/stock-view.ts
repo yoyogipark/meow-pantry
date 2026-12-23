@@ -6,9 +6,9 @@ import type { LegacyApp } from './globals';
 import { openingDateProblem } from './open-date';
 import { buildStockBar, coverOf, productQuantities } from './pantry-cards';
 import { categoryIds } from './pantry-query';
-import { outerUnitChoices, weightUnits } from './stock-changes';
+import { weightUnits } from './stock-changes';
 import {
-  allocatedFlavors, countedFlavor, currentItem, flavorAdjustments, flavorCountInvalid, isEditing, measuredByVolume, openingState, packCanChange,
+  allocatedFlavors, countedFlavor, currentItem, flavorAdjustments, flavorCountInvalid, formOptions, isEditing, measuredByVolume, openingState, outerUnitChoices, packCanChange,
   pricedPieces, quantityFromPack, readPackaging, shownQuantity, unitChoices, usageRules, usedPieces, type StockDraft
 } from './stock-draft';
 
@@ -29,8 +29,10 @@ function buildProduct(app: LegacyApp, draft: StockDraft): Parts<'categoryNote' |
   const { category, subtype, weight, weightUnit } = draft;
   const { items } = app.state;
   const supplies = category === 'supplies', editing = isEditing(draft), config = app.FOOD_SUBTYPES[category];
-  const specUnits = app.SUPPLY_SPEC_UNITS;
-  const grams = measuredByVolume(category) && weightUnit !== '克' ? [] : app.STOCK_WEIGHT_PRESETS[category === 'can' ? 'can_' + draft.usage : category] ?? [];
+  const { specs = [], specUnit = '克', specUnits = [] } = formOptions(app, draft);
+  // 这个类型不常用、但已经选了的单位也留着
+  const supplyUnits = specUnits.includes(weightUnit) || !app.SUPPLY_SPEC_UNITS.includes(weightUnit) ? specUnits : [...specUnits, weightUnit];
+  const sizes = Array.isArray(specs) ? specs : specs[draft.usage], sameUnit = !measuredByVolume(category) || weightUnit === specUnit;
   return {
     categoryNote: '类别：' + app.CATEGORIES[category].label, usage: draft.usage,
     brands: unique(items.filter(item => !supplies || item.category === 'supplies').map(item => item.brand).concat(supplies ? [] : app.COMMON_BRANDS)).slice(0, quickPickLimit),
@@ -44,12 +46,12 @@ function buildProduct(app: LegacyApp, draft: StockDraft): Parts<'categoryNote' |
     },
     weight: {
       label: weightLabel(draft), required: weightRequired(app, draft), placeholder: category === 'can' && subtype === '餐包' ? '40 / 50' : weightExamples[category],
-      units: supplies ? [...specUnits.map(plain), ...specUnits.includes(weightUnit) ? [] : [{ value: weightUnit, label: weightUnit + '（旧单位，请选择容量单位）' }]]
+      units: supplies ? [...supplyUnits.map(plain), ...supplyUnits.includes(weightUnit) ? [] : [{ value: weightUnit, label: weightUnit + '（旧单位，请选择容量单位）' }]]
         : measuredByVolume(category) ? weightUnits(category).map(plain) : null,
       presets: {
         label: supplies ? '常用单位' : '常用规格', byUnit: supplies,
         choices: supplies ? specUnits.map(value => ({ value, label: value, active: value === weightUnit }))
-          : grams.map(value => ({ value: String(value), label: value >= 1000 ? app.Utils.formatNumber(value / 1000) + '千克' : value + '克', active: Number(weight) === value }))
+          : sizes.map(value => ({ value: String(value), label: value >= 1000 ? app.Utils.formatNumber(value / 1000) + '千克' : value + specUnit, active: sameUnit && Number(weight) === value }))
       }
     }
   };
@@ -124,7 +126,7 @@ function buildQuantity(app: LegacyApp, draft: StockDraft): Parts<'units' | 'unit
     priceHint: !priced ? '' : `单${unit}约 ` + (draft.currency === 'JPY' ? Utils.formatMoney(unitPrice, draft.currency)
       : unitPrice.toLocaleString('en-US', { style: 'currency', currency: 'CNY', currencyDisplay: 'narrowSymbol' })),
     packLocked: { toggle: editing, outer: !packaged || editing, numbers: !packaged || (editing && !canChange) },
-    outerUnits: outerUnitChoices(draft).map(plain), packNote,
+    outerUnits: outerUnitChoices(app, draft).map(plain), packNote,
     seal: { value: draft.seal, locked: !packaged || editing, help: draft.seal === 'shared' ? `整${packOuter}共用一个开封保鲜期` : `每${unit || '件'}单独算开封保鲜期` },
     mixedLocked: !packaged || editing,
     unitChange: unitChanged ? `单位已由 ${item.unit} 改为 ${unit}：数量 ${Utils.formatNumber(Number(item.quantity) || 0)} 不变，请确认` +
@@ -163,8 +165,7 @@ function buildDates(app: LegacyApp, draft: StockDraft): Parts<'dates' | 'opening
       mode: dateMode, optional: supplies, canChooseMode: oneField, canDerive: !editing, showProduced: !oneField || !byExpiry, showExpires: !oneField || byExpiry,
       producedPending: draft.producedPending, expiresEstimated: Boolean(draft.expiresComputed && expires === draft.expiresComputed),
       expiryTier: days === null ? '' : Utils.expiryTier(days, Number(app.state.settings.warnDays) || 60), expiryDays: byExpiry || editing ? daysText : '',
-      presets: (category === 'dry' ? [12, 18, 21, 24] : category === 'can' ? [18, 24, 36] : [12, 24, 36])
-        .map(months => ({ months, active: draft.shelfUnit === 'months' && shelf === String(months) })),
+      presets: app.ITEM_FORM_OPTIONS[category].shelfMonths.map(months => ({ months, active: draft.shelfUnit === 'months' && shelf === String(months) })),
       derived: {
         title: byExpiry ? '生产日期' : '到期日', days: !byExpiry && derivedDate ? daysText : '', date: derivedDate, estimated: byExpiry,
         note: byExpiry ? computed ? '推算' : derivedDate ? '' : '填保质期后推算' : derivedDate ? '' : '自动计算'

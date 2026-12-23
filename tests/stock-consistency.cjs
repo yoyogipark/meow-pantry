@@ -951,26 +951,31 @@ async function run() {
   reset();
   ui.openAddModal();
   const usageBar = el('stockUsageMode');
-  const presetGrams = () => Array.from(el('stockWeightPresetOptions').querySelectorAll('[data-preset-grams]'), b => Number(b.dataset.presetGrams));
+  const presetWeights = () => Array.from(el('stockWeightPresetOptions').querySelectorAll('[data-preset-weight]'), b => Number(b.dataset.presetWeight));
   el('modalCatSelector').querySelector('[data-form-cat="dry"]').click();
   assert.equal(usageBar.classList.contains('hidden-view'), true, 'usage switch is hidden outside 湿粮');
   el('modalCatSelector').querySelector('[data-form-cat="can"]').click();
   assert.equal(usageBar.classList.contains('hidden-view'), false, 'usage switch shows for 湿粮');
   assert.equal(usageBar.closest('.stock-form-card-head').querySelector('#stockSectionInfoTitle').textContent, '商品信息');
   assert.equal(usageBar.querySelector('[aria-pressed="true"]').dataset.stockUsage, 'main', 'defaults to 主食');
-  assert.deepEqual(presetGrams(), [40, 50, 85, 100]);
+  assert.deepEqual(presetWeights(), [40, 50, 85, 100, 170]);
+  set('fieldSubtype', '餐盒');
+  assert.deepEqual(presetWeights(), [40, 50, 85, 100]);
+  set('fieldSubtype', '餐包');
+  assert.deepEqual(presetWeights(), [40, 50, 85]);
   set('fieldSubtype', '罐头');
+  assert.deepEqual(presetWeights(), [50, 85, 100, 170]);
   set('fieldBrand', '测试牌');
   set('fieldName', '零食罐用途');
   set('fieldNetWeight', '70');
   usageBar.querySelector('[data-stock-usage="snack"]').click();
-  assert.deepEqual(presetGrams(), [30, 50, 70]);
+  assert.deepEqual(presetWeights(), [70, 85]);
   assert.equal(el('fieldBrand').value, '测试牌');
   assert.equal(el('fieldName').value, '零食罐用途');
   assert.equal(el('fieldNetWeight').value, '70', 'filled values are kept when switching usage');
-  assert.equal(el('stockWeightPresetOptions').querySelector('[aria-pressed="true"]').dataset.presetGrams, '70');
+  assert.equal(el('stockWeightPresetOptions').querySelector('[aria-pressed="true"]').dataset.presetWeight, '70');
   usageBar.querySelector('[data-stock-usage="main"]').click();
-  assert.deepEqual(presetGrams(), [40, 50, 85, 100]);
+  assert.deepEqual(presetWeights(), [50, 85, 100, 170]);
   usageBar.querySelector('[data-stock-usage="snack"]').click();
   set('fieldUnit', '罐');
   set('fieldNetWeight', '70');
@@ -1283,7 +1288,7 @@ async function run() {
   ui.openAddModal();
   const chooseForm = (category, subtype) => {
     el('modalCatSelector').querySelector('[data-form-cat="' + category + '"]').click();
-    if (subtype) set('fieldSubtype', subtype);
+    set('fieldSubtype', subtype);
   };
   for (const [category, subtype] of [['dry', ''], ['can', '餐盒'], ['freeze', '主食冻干'], ['supplies', '猫砂']]) {
     chooseForm(category, subtype);
@@ -1384,26 +1389,77 @@ async function run() {
   ui.openAddModal();
   const visibleUnits = () => Array.from(el('fieldUnit').options, option => option.value);
   for (const [category, subtype, units, selected] of [
-    ['dry', '', ['袋', '罐', '包', '盒'], '袋'],
+    ['dry', '', ['袋', '包'], '袋'],
+    ['can', '罐头', ['罐'], '罐'],
+    ['can', '餐盒', ['盒', '杯'], '盒'],
+    ['can', '餐包', ['包'], '包'],
+    ['can', '', ['罐', '盒', '杯', '包'], '罐'],
     ['treat', '猫条', ['支'], '支'],
     ['treat', '肉干', ['袋', '包'], '袋'],
-    ['treat', '饼干', ['袋', '包'], '袋'],
+    ['treat', '饼干', ['袋', '包', '盒'], '袋'],
     ['treat', '洁齿', ['袋', '包'], '袋'],
-    ['treat', '奶制品', ['袋', '包'], '袋'],
-    ['treat', '其他', ['袋', '包'], '袋'],
-    ['freeze', '主食冻干', ['袋', '包'], '袋'],
-    ['freeze', '零食冻干', ['袋', '包'], '袋'],
-    ['freeze', '冻干粉末', ['袋', '包', '瓶'], '袋'],
-    ['supp', '片剂', ['片', '粒', '包'], '片'],
-    ['supp', '胶囊', ['粒', '包'], '粒'],
-    ['med', '片剂', ['片', '粒', '包'], '片'],
-    ['med', '胶囊', ['粒', '包'], '粒']
+    ['treat', '奶制品', ['盒', '瓶', '罐', '包', '袋'], '盒'],
+    ['treat', '其他', ['袋', '包', '盒', '罐', '支'], '袋'],
+    ['treat', '', ['袋', '包', '盒', '罐', '支'], '袋'],
+    ['freeze', '主食冻干', ['袋', '包', '罐'], '袋'],
+    ['freeze', '零食冻干', ['袋', '包', '罐'], '袋'],
+    ['freeze', '冻干粉末', ['袋', '包', '瓶', '罐'], '袋'],
+    ['supp', '粉剂', ['瓶', '罐', '盒', '袋', '包'], '瓶'],
+    ['supp', '膏剂', ['支', '瓶', '罐'], '支'],
+    ['supp', '液体', ['瓶', '支', '包'], '瓶'],
+    ['supp', '片剂', ['片', '粒'], '片'],
+    ['supp', '胶囊', ['粒'], '粒'],
+    ['supp', '', ['瓶', '罐', '支', '盒', '袋', '包', '片', '粒'], '瓶'],
+    ['med', '片剂', ['片', '粒'], '片'],
+    ['med', '胶囊', ['粒'], '粒'],
+    ['med', '膏剂', ['支', '瓶'], '支'],
+    ['med', '滴剂/液体', ['支', '瓶'], '支'],
+    ['med', '', ['支', '瓶', '盒', '包', '片', '粒'], '支'],
+    ['supplies', '猫砂', ['袋', '包', '盒'], '袋'],
+    ['supplies', '清洁用品', ['瓶', '包', '袋'], '瓶'],
+    ['supplies', '一次性用品', ['包', '盒', '袋'], '包'],
+    ['supplies', '配件耗材', ['盒', '包', '袋'], '盒'],
+    ['supplies', '', ['袋', '包', '盒', '瓶'], '袋']
   ]) {
     chooseForm(category, subtype);
     assert.deepEqual(visibleUnits(), units, category + ':' + subtype);
     assert.equal(el('fieldUnit').value, selected);
     assert.equal(el('fieldUnit').disabled, false);
   }
+  // 常用规格、保质期和外包装也只列这个类型的
+  const texts = id => Array.from(el(id).querySelectorAll('button'), button => button.textContent);
+  const outerUnits = () => Array.from(el('fieldPackOuterUnit').options, option => option.value);
+  for (const [category, subtype, weights, months, outers] of [
+    ['dry', '', ['400克', '1.5千克', '1.8千克', '4.5千克', '5.4千克'], [12, 18, 21, 24], ['箱', '袋', '盒']],
+    ['can', '罐头', ['50克', '85克', '100克', '170克'], [18, 24, 36], ['箱', '盒', '包']],
+    ['can', '餐包', ['40克', '50克', '85克'], [18, 24, 36], ['箱', '盒']],
+    ['freeze', '主食冻干', ['100克', '150克', '320克', '500克'], [12, 18, 24], ['盒', '箱', '袋', '桶']],
+    ['treat', '猫条', ['12克', '14克', '15克'], [12, 18, 24], ['盒', '袋', '桶', '箱']],
+    ['supp', '膏剂', ['50克', '120克'], [12, 18, 24, 36], ['盒', '箱', '袋', '包']],
+    ['supp', '液体', ['30毫升', '60毫升', '100毫升'], [12, 18, 24, 36], ['盒', '箱', '袋', '包']],
+    ['supp', '片剂', [], [12, 18, 24, 36], ['盒', '箱', '袋', '包']],
+    ['med', '滴剂/液体', ['0.75毫升', '1毫升', '5毫升', '10毫升'], [18, 24, 36], ['盒', '箱', '袋', '包']],
+    ['med', '胶囊', [], [18, 24, 36], ['盒', '箱', '袋', '包']],
+    ['supplies', '猫砂', ['千克', '克', '升'], [12, 24, 36], []],
+    ['supplies', '一次性用品', ['片', '张'], [12, 24, 36], []]
+  ]) {
+    chooseForm(category, subtype);
+    const name = category + ':' + subtype;
+    assert.deepEqual(texts('stockWeightPresetOptions'), weights, name);
+    assert.deepEqual(texts('shelfPresetsBar'), months.map(value => value + '个月'), name);
+    assert.deepEqual(outerUnits(), outers, name);
+    if (category === 'supplies') assert.equal(el('fieldNetWeightUnit').value, weights[0], name);
+  }
+  // 已经填了规格：换类型时单位不变，不常用的也留在列表里
+  chooseForm('supplies', '猫砂');
+  set('fieldNetWeight', '6');
+  el('fieldNetWeight').dispatchEvent(new w.Event('input', { bubbles: true }));
+  set('fieldNetWeightUnit', '升');
+  set('fieldSubtype', '一次性用品');
+  assert.equal(el('fieldNetWeightUnit').value, '升');
+  assert.equal(el('fieldNetWeight').value, '6');
+  ui.closeItemModal();
+  ui.openAddModal();
   chooseForm('treat', '猫条');
   assert.ok(el('stockUsageConfig').classList.contains('hidden-view'));
   const innerPackage = el('stockInnerPackage');
@@ -1433,7 +1489,7 @@ async function run() {
   assert.equal(el('stockUsageHelp').textContent, '填写后可按勺自动扣库存');
   el('fieldPackagingEnabled').click();
   set('fieldPackOuterUnit', '袋');
-  assert.deepEqual(visibleUnits(), ['包', '瓶']);
+  assert.deepEqual(visibleUnits(), ['包', '瓶', '罐']);
   assert.equal(el('fieldUnit').value, '包');
   set('fieldPackOuterUnit', '盒');
   assert.ok(!visibleUnits().includes('盒'));
@@ -1669,7 +1725,7 @@ async function run() {
   assert.ok(el('toastEl').classList.contains('hidden-view'));
   console.log('Automatic deduction, previews and safe undo pass');
 
-  item = make('box', 2, '盒', { category: 'freeze', purchasePackaging: { count: 1, outerUnit: '盒', size: 4 }, unit_net_weight_g: 50, price: 3 });
+  item = make('box', 2, '盒', { category: 'can', purchasePackaging: { count: 1, outerUnit: '盒', size: 4 }, unit_net_weight_g: 50, price: 3 });
   const boxArchive = make('empty_box', 0, '盒', { sourceBatchId: 'box' });
   const otherItem = make('other-unit', 1, '罐');
   reset(item, boxArchive, otherItem);
@@ -5817,7 +5873,7 @@ async function run() {
   assert.equal(el('fieldQty').required, true);
   assert.equal(el('fieldQty').value, '1');
   assert.equal(el('fieldUnit').value, '袋');
-  assert.ok(['袋', '包', '瓶', '支', '盒'].every(unit => Array.from(el('fieldUnit').options, option => option.value).includes(unit)));
+  assert.deepEqual(Array.from(el('fieldUnit').options, option => option.value), ['袋', '包', '盒', '瓶']);
   assert.ok(!el('fieldQty').closest('#stockQuantityGrid > div').classList.contains('hidden-view'));
   assert.ok(el('palatabilityFieldWrap').classList.contains('hidden-view'));
   assert.ok(el('stockFlavorRatingSection').classList.contains('hidden-view'));
@@ -7017,7 +7073,7 @@ async function run() {
   set('fieldSubtype', '液体');
   assert.equal(el('fieldNetWeightUnit').value, '毫升');
   assert.ok(!el('fieldNetWeightUnit').classList.contains('hidden-view'));
-  assert.ok(el('stockWeightPresets').classList.contains('hidden-view'));
+  assert.deepEqual(texts('stockWeightPresetOptions'), ['30毫升', '60毫升', '100毫升']);
   set('fieldBrand', '规格测试');
   set('fieldName', '磷虾油 15ml');
   set('fieldNetWeight', '15');
@@ -7048,7 +7104,9 @@ async function run() {
   assert.equal(el('fieldNetWeight').value, '15');
   set('fieldNetWeightUnit', '克');
   assert.equal(el('fieldNetWeight').value, '');
-  assert.ok(!el('stockWeightPresets').classList.contains('hidden-view'));
+  el('stockWeightPresetOptions').querySelector('[data-preset-weight="30"]').click();
+  assert.equal(el('fieldNetWeight').value, '30');
+  assert.equal(el('fieldNetWeightUnit').value, '毫升', '点常用规格连单位一起选好');
   ui.closeItemModal();
 
   const legacyLiquid = make('legacy-liquid', 1, '瓶', { category: 'supp', subtype: '液体', unit_net_weight_g: 15 });
@@ -7750,12 +7808,13 @@ async function run() {
   assert.equal(el('fieldQty').value, '8');
   assert.ok(!/组合包装/.test(el('stockFormMissingList').textContent));
   set('fieldSubtype', '餐盒');
-  assert.equal(el('fieldPackOuterUnit').value, '盒');
-  assert.notEqual(el('fieldUnit').value, '盒');
+  assert.equal(el('fieldPackOuterUnit').value, '箱', '默认外包装避开和内包装相同');
+  assert.equal(el('fieldUnit').value, '盒');
+  set('fieldPackOuterUnit', '盒');
+  assert.equal(el('fieldUnit').value, '杯');
   set('fieldSubtype', '餐包');
   assert.equal(el('fieldUnit').value, '包');
-  set('fieldPackOuterUnit', '包');
-  assert.notEqual(el('fieldUnit').value, '包');
+  assert.ok(!Array.from(el('fieldPackOuterUnit').options).some(option => option.value === '包'), '只有一种内包装时不能选同样的外包装');
   el('stockPackSealMode').querySelector('[data-pack-seal="independent"]').click();
   ui.closeItemModal?.();
 

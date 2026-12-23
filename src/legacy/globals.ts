@@ -707,6 +707,14 @@ export interface LegacyCatProfileUI {
   closeFollowUpSheet(): void;
 }
 
+/** 录入商品时可选的单位和规格，说明见 js/constants.js。 */
+export interface ItemFormOptions {
+  units?: string[];
+  specs?: number[] | { main: number[]; snack: number[] };
+  specUnit?: string;
+  specUnits?: string[];
+}
+
 export interface LegacyApp {
   CatProfile: LegacyCatProfile;
   CatProfileUI: LegacyCatProfileUI;
@@ -719,12 +727,14 @@ export interface LegacyApp {
   CATEGORIES: Record<Category, { label: string; group: CategoryGroup; defaultUnit: string; defaultOpenDays: number; defaultShelfMonths: number | null }>;
   // 商品表单的选项（js/constants.js）
   FOOD_SUBTYPES: Record<Category, {
-    label: string; options: string[]; custom?: boolean; optional?: boolean; hidden?: boolean; innerUnits?: Record<string, string>; defaultInnerUnit?: string;
+    label: string; options: string[]; custom?: boolean; optional?: boolean; hidden?: boolean;
+    /** 必须由用户选，不预先选第一个。 */
+    mustChoose?: boolean;
   }>;
   ITEM_FORM_DEFAULTS: { units: string[] };
-  ITEM_FORM_CATEGORY_UNITS: Partial<Record<Category, string[]>>;
-  ITEM_FORM_RULES: Partial<Record<Category, Record<string, {
-    units?: string[]; defaultUnit?: string; conversionLayout?: 'none' | 'inline' | 'collapsible'; feedUnit?: string; help?: string; selectLiquidUnit?: boolean;
+  ITEM_FORM_OPTIONS: Record<Category, ItemFormOptions & { units: string[]; outerUnits: string[]; shelfMonths: number[] }>;
+  ITEM_FORM_RULES: Partial<Record<Category, Record<string, ItemFormOptions & {
+    conversionLayout?: 'none' | 'inline' | 'collapsible'; feedUnit?: string; help?: string; selectLiquidUnit?: boolean;
   }>>>;
   /** 流水的操作名、图标和归类。 */
   STOCK_ACTION_META: Partial<Record<string, { label: string; icon: string; group: string }>>;
@@ -738,7 +748,6 @@ export interface LegacyApp {
   /** 护理项目建议多少天做一次。 */
   NURSING_REMINDER_DAYS: Partial<Record<string, number>>;
   SUPPLY_SPEC_UNITS: string[];
-  STOCK_WEIGHT_PRESETS: Partial<Record<string, number[]>>;
   COMMON_BRANDS: string[];
   COMMON_LOCATIONS: string[];
   MAX_ITEM_IMAGES: number;

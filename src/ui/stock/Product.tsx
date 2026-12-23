@@ -100,7 +100,7 @@ export function Product({ view, actions, shell }: { view: StockFormView; actions
         <LabeledPicks id="stockWeightPresets" labelId="stockWeightPresetLabel" optionsId="stockWeightPresetOptions" label={weight.presets.label} hidden={!weight.presets.choices.length} shell={shell}>
           {weight.presets.choices.map(({ value, label, active }) => weight.presets.byUnit
             ? <button key={value} type="button" data-spec-unit={value} className="quick-pick-chip" aria-pressed={active} onClick={() => actions.pickWeightUnit(value)}>{label}</button>
-            : <button key={value} type="button" data-preset-grams={value} className="quick-pick-chip" aria-pressed={active} onClick={() => actions.pickWeight(value)}>{label}</button>)}
+            : <button key={value} type="button" data-preset-weight={value} className="quick-pick-chip" aria-pressed={active} onClick={() => actions.pickWeight(value)}>{label}</button>)}
         </LabeledPicks>
       </div>
     </section>

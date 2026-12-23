@@ -73,6 +73,9 @@ const screens = {
   },
   '录入-共用密封': async app => { await app.openAddForm('can'); await app.page.tap('.purchase-packaging-toggle', '组合包装'); await app.page.type('#fieldPackCount', '2'); await app.page.tap('[data-pack-seal=shared]'); },
   '录入-生产日期推算': async app => { await app.openAddForm(); await app.fillItem({ produced: '2026-11-01' }); await app.page.tap('[data-preset-months="12"]'); },
+  '录入-湿粮餐盒组合包装': async app => { await app.openAddForm(); await app.page.tap('[data-form-cat=can]'); await app.page.choose('#fieldSubtype', '餐盒'); await app.page.tap('#fieldPackagingEnabled'); },
+  '录入-冻干规格': async app => { await app.openAddForm(); await app.page.tap('[data-form-cat=freeze]'); },
+  '录入-药品滴剂': async app => { await app.openAddForm(); await app.page.tap('[data-form-cat=med]'); await app.page.choose('#fieldSubtype', '滴剂/液体'); },
   '录入-到期日期推算': async app => { await app.openAddForm(); await app.page.tap('[data-stock-date=expiry]'); await app.page.choose('#fieldExpDate', '2026-12-20'); await app.page.tap('[data-preset-months="18"]'); },
   '录入-更多信息': async app => { await app.openAddForm(); await app.page.tap('#stockFormMore > summary'); await app.page.tap('[data-pal=love]'); await app.page.type('#fieldLocation', '储物柜'); },
   '录入-选功效': async app => {
