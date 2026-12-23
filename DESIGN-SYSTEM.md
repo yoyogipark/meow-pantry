@@ -400,7 +400,7 @@ JS 里还有少量没迁移的行内样式，按页面逐页改，改完用截�
 | --- | --- |
 | 宽度 | 和卡片同宽：左右都停在页面边距线上（卡片里的横滑行停在卡片内边距线上），**不伸出到屏幕边** |
 | 两端渐隐 | 左右各一条 `--scroll-row-fade`（24px）的渐隐，用容器的 `::before` / `::after`（sticky 贴在可见边缘，`pointer-events: none`），**不用 `mask-image`**（iOS Safari 截长图会变黑块）。颜色渐变到 `--fade-bg`：放在页面上用页面背景色（`--page-bg`），放在卡片里用卡片背景色，按这一行实际所在背景在容器上赋值 |
-| 显示逻辑 | 默认隐藏，由 `UI.bindScrollFade`（`js/modal.js`）加 `.fade-left` / `.fade-right` 控制。容器首尾各放一个 1px 哨兵（`.scroll-sentinel`），`IntersectionObserver`（root 为该容器，threshold 1）判断两端是否完全可见；不监听 scroll，不算 scrollLeft / scrollWidth。内容不需要滚动时两侧都没有渐隐；重新渲染会清掉哨兵，由 MutationObserver 补回 |
+| 显示逻辑 | 默认隐藏，由 `UI.bindScrollFade`（`js/modal.js`）加 `.fade-left` / `.fade-right` 控制。容器首尾各放一个 1px 哨兵（`.scroll-sentinel`），`IntersectionObserver`（root 为该容器，threshold 1）判断两端是否完全可见；不监听 scroll，不算 scrollLeft / scrollWidth。整行被隐藏时（切到别的页面）保持原来的渐隐，重新显示时再量一次；内容不需要滚动时两侧都没有渐隐；重新渲染会清掉哨兵，由 MutationObserver 补回 |
 | 结尾留白 | 右侧 `::after` 本身占 24px 位置，就是结尾留白：滑到底时最后一个 chip 完整停在渐隐区左边 |
 | 左端 | 滑动后才出现左渐隐；在最左端时第一个 chip 贴着对齐线 |
 | 间距 | chip 之间 `--scroll-row-gap`（6px） |

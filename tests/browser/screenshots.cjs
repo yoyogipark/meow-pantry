@@ -196,6 +196,7 @@ const screens = {
     await app.page.waitFor('#restoreProgressPercent', '51%');
   },
   // 下面几个会改动数据，放在最后（换主题也会保存一次）。
+  '设置-喂食量三位数': async app => { await app.tab('settings'); for (const [id, value] of [['Dry', '120'], ['Can', '1250'], ['Freeze', '8']]) await app.page.evaluate((id, value) => { const field = document.getElementById('dailyFeed' + id); field.focus(); field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); field.blur(); }, id, value); },
   '设置-待备份': async app => { await app.tab('settings'); await app.currency('JPY'); },
   '设置-备份待确认': async app => { await app.tab('settings'); await app.exportZip(); await app.cancelConfirm(); },
   '护照-身份页': app => app.passport(),

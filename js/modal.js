@@ -290,6 +290,32 @@
      row; an IntersectionObserver rooted at the row (threshold 1) says whether each end is fully visible, and the row gets
      .fade-left / .fade-right accordingly. Re-render (innerHTML) drops the sentinels, so a MutationObserver puts them back. */
   var scrollFades = new WeakMap();
+  // 首尾哨兵是否露出来，决定 host 的左右渐隐。整行被隐藏时（切到别的页面）两个哨兵都会报「看不见」：
+  // 这时保持原样，否则切回来的一瞬间左边会闪一下渐隐；重新显示时再量一次。
+  function watchRowEnds(scroller, host, startOf, endOf, threshold) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!scroller.clientWidth || (entry.rootBounds && entry.rootBounds.width === 0)) return;
+        var visible = entry.isIntersecting && entry.intersectionRatio >= 0.99;
+        host.classList.toggle(entry.target === startOf ? 'fade-left' : 'fade-right', !visible);
+      });
+    }, { root: scroller, threshold: threshold });
+    function measure() {
+      io.disconnect();
+      io.observe(startOf);
+      io.observe(endOf);
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      var hidden = false;
+      new ResizeObserver(function () {
+        var shown = scroller.clientWidth > 0;
+        if (shown && hidden) measure();
+        hidden = !shown;
+      }).observe(scroller);
+    }
+    return measure;
+  }
+
   UI.bindScrollFade = function (row) {
     if (!row || scrollFades.has(row) || typeof IntersectionObserver === 'undefined' || typeof MutationObserver === 'undefined') return;
     var start = document.createElement('span');
@@ -299,27 +325,20 @@
       pair[0].setAttribute('data-sentinel', pair[1]);
       pair[0].setAttribute('aria-hidden', 'true');
     });
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        var visible = entry.isIntersecting && entry.intersectionRatio >= 0.99;
-        row.classList.toggle(entry.target === start ? 'fade-left' : 'fade-right', !visible);
-      });
-    }, { root: row, threshold: [0.99, 1] });
+    var measure = watchRowEnds(row, row, start, end, [0.99, 1]);
     var mo;
     function attach() {
       if (mo) mo.disconnect();
       if (row.firstChild !== start) row.insertBefore(start, row.firstChild);
       if (row.lastChild !== end) row.appendChild(end);
-      io.disconnect();
-      io.observe(start);
-      io.observe(end);
+      measure();
       if (mo) mo.observe(row, { childList: true });
     }
     mo = new MutationObserver(function () {
       if (row.firstChild !== start || row.lastChild !== end) attach();
     });
     attach();
-    scrollFades.set(row, { io: io, mo: mo, start: start, end: end });
+    scrollFades.set(row, { mo: mo, start: start, end: end });
   };
   UI.bindScrollFades = function () {
     document.querySelectorAll('.filter-chips, #dailyQuickFeedTrack, #feedPortionChips').forEach(UI.bindScrollFade);
@@ -345,12 +364,7 @@
       spacerEnd: make('hscroll-spacer', 'data-spacer', 'end'),
       sentinelEnd: make('hscroll-sentinel', 'data-sentinel', 'end')
     };
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        var visible = entry.isIntersecting && entry.intersectionRatio >= 0.99;
-        outer.classList.toggle(entry.target === nodes.sentinelStart ? 'fade-left' : 'fade-right', !visible);
-      });
-    }, { root: track, rootMargin: '0px', threshold: [0.99] });
+    var measure = watchRowEnds(track, outer, nodes.sentinelStart, nodes.sentinelEnd, [0.99]);
     var mo;
     function intact() {
       return track.firstChild === nodes.sentinelStart && track.firstChild.nextSibling === nodes.spacerStart &&
@@ -361,14 +375,12 @@
       [nodes.sentinelStart, nodes.spacerStart].reverse().forEach(function (node) { track.insertBefore(node, track.firstChild); });
       track.appendChild(nodes.spacerEnd);
       track.appendChild(nodes.sentinelEnd);
-      io.disconnect();
-      io.observe(nodes.sentinelStart);
-      io.observe(nodes.sentinelEnd);
+      measure();
       mo.observe(track, { childList: true });
     }
     mo = new MutationObserver(function () { if (!intact()) attach(); });
     attach();
-    hscrolls.set(outer, { io: io, mo: mo, nodes: nodes, track: track });
+    hscrolls.set(outer, { mo: mo, nodes: nodes, track: track });
   };
   UI.bindHScrolls = function () {
     document.querySelectorAll('.hscroll').forEach(UI.bindHScroll);

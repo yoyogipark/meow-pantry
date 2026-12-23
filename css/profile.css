@@ -4265,7 +4265,8 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewSettings #dailyFeedSettings label { color: var(--text-chip); font-size: var(--fs-body); font-weight: var(--fw-bold); margin: 0; }
 #viewSettings #dailyFeedSettings .daily-feed-input { height: 42px; box-sizing: border-box; padding-top: var(--space-6); border-bottom-color: var(--input-underline); }
 #viewSettings #dailyFeedSettings .daily-feed-input > span { color: var(--text-muted); font-size: var(--fs-body); }
-#viewSettings #dailyFeedSettings .daily-feed-value { color: var(--text-title); width: 2.6ch; }
+/* 宽度跟着位数走（--digits 由 CommitInput 写），单位紧跟在数字后面 */
+#viewSettings #dailyFeedSettings .daily-feed-value { color: var(--text-title); width: calc((var(--digits, 2) + .6) * 1ch); }
 #viewSettings #dailyFeedSettings input { min-height: 0; padding: 0; color: var(--text-title); font-size: var(--fs-page); font-weight: var(--fw-heavy); }
 #viewSettings #dailyFeedSettings .daily-feed-display { padding: 0; }
 
