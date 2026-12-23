@@ -55,6 +55,41 @@ const screens = {
   '录入-必填没填': async app => { await app.openAddForm(); await app.submitItem(); },
   '录入-放弃修改': async app => { await app.openAddForm(); await app.fillItem({ brand: '写了一半' }); await app.closeItemForm(); },
   '编辑-有照片': async app => { await app.search('北岸'); await app.cardMenu('edit'); },
+  '录入-冻干粉末': async app => { await app.openAddForm('freeze'); await app.fillItem({ subtype: '冻干粉末' }); await app.page.tap('#fieldUsagePerItem'); },
+  '录入-营养品膏剂': async app => { await app.openAddForm('supp'); await app.fillItem({ subtype: '膏剂', grams: '60' }); await app.page.tap('#stockUsageSummary'); },
+  '录入-自定义药品': async app => { await app.openAddForm('med'); await app.fillItem({ subtype: '自定义' }); },
+  '录入-组合包装': async app => { await app.openAddForm('can'); await app.page.tap('.purchase-packaging-toggle', '组合包装'); await app.fillItem({ price: '96' }); },
+  '录入-混合口味': async app => {
+    await app.openAddForm('can');
+    await app.page.tap('.purchase-packaging-toggle', '组合包装');
+    await app.page.tap('.purchase-packaging-toggle', '混合口味');
+    await app.page.tap('[data-suggest-flavor=鸡肉]');
+    await app.page.tap('[data-suggest-flavor=三文鱼]');
+    await app.page.tap('#addFlavorBtn');
+    await app.page.tap('[data-flavor-distribute]');
+  },
+  '录入-共用密封': async app => { await app.openAddForm('can'); await app.page.tap('.purchase-packaging-toggle', '组合包装'); await app.page.type('#fieldPackCount', '2'); await app.page.tap('[data-pack-seal=shared]'); },
+  '录入-生产日期推算': async app => { await app.openAddForm(); await app.fillItem({ produced: '2026-11-01' }); await app.page.tap('[data-preset-months="12"]'); },
+  '录入-到期日期推算': async app => { await app.openAddForm(); await app.page.tap('[data-stock-date=expiry]'); await app.page.choose('#fieldExpDate', '2026-12-20'); await app.page.tap('[data-preset-months="18"]'); },
+  '录入-更多信息': async app => { await app.openAddForm(); await app.page.tap('#stockFormMore > summary'); await app.page.tap('[data-pal=love]'); await app.page.type('#fieldLocation', '储物柜'); },
+  '录入-选功效': async app => {
+    await app.openAddForm('supp');
+    await app.page.tap('#stockFormMore > summary');
+    await app.page.tap('#openEffectPickerBtn');
+    await app.page.tap('[data-effect-pick=补水]');
+    await app.page.tap('[data-effect-pick=美毛]');
+    await app.page.tap('[data-effect-new]');
+  },
+  '录入-营养品接受度': async app => { await app.openAddForm('supp'); await app.page.tap('#stockFormMore > summary'); await app.page.tap('[data-pal=coax]'); },
+  '录入-用药反应': async app => { await app.openAddForm('med'); await app.page.tap('#stockFormMore > summary'); await app.page.tap('[data-pal=meh]'); },
+  '录入-日用品更多': async app => { await app.openAddForm('supplies'); await app.page.tap('#stockFormMore > summary'); await app.page.tap('#stockFormMore [data-note-add]'); await app.page.type('#fieldNotes', '粉尘少'); },
+  '录入-有照片': async app => { await app.openAddForm(); await app.attachItemPhoto(); await app.toastGone(); },
+  '编辑-已开封': async app => { await app.search('鸡肉全期'); await app.cardMenu('edit'); await app.page.tap('#fieldOpenLimit'); },
+  '编辑-旧猫条': async app => { await app.search('吞拿鱼'); await app.cardMenu('edit'); await app.page.tap('#fieldUsagePerItem'); },
+  '编辑-改单位': async app => { await app.search('吞拿鱼'); await app.cardMenu('edit'); await app.page.choose('#fieldUnit', '支'); await app.page.tap('#fieldPrice'); },
+  '编辑-日用品': async app => { await app.page.tap('[data-cat=supplies]'); await app.cardMenu('edit'); await app.page.tap('#stockFormMore > summary'); },
+  '编辑-最下面': async app => { await app.search('外用滴剂'); await app.cardMenu('edit'); await app.page.tap('#stockFormMore > summary'); await app.page.tap('#fieldBatch'); },
+  '复购-带入资料': async app => { await app.search('金枪鱼'); await app.cardMenu('edit'); await app.page.tap('#cloneBatchFromEditBtn'); await app.toastGone(); },
   '弹窗-确认核销': async app => { await app.search('猫条'); await app.cardMenu('mark-empty'); },
   '弹窗-删除商品': async app => { await app.search('猫条'); await app.cardMenu('delete'); },
   '喂食-已开封': async app => { await app.search('金枪鱼'); await app.openFeedFromCard(); },

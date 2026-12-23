@@ -43,7 +43,18 @@ interface LegacyUtils {
   round2(value: number): number;
   isSnackCan(item: LegacyItem): boolean;
   /** 照片压缩到合适大小；读不出来时给 null。 */
-  compressImageFile(file: File, done: (result: { dataUrl: string } | null) => void): void;
+  compressImageFile(file: File, done: (result: { dataUrl: string; kb: number } | null) => void): void;
+  /** 算不出来时为空。 */
+  calculateExpiryDate(produced: string, shelf: string, unit: string): string;
+  calculateProductionDate(expires: string, shelf: string, unit: string): string;
+  openShelfEndDate(openedDate: string, limit: number): string;
+  /** 2026年12月2日 */
+  formatCnDateText(date: string): string;
+  requiresUnitWeight(category: Category): boolean;
+  isPresetEffect(tag: string): boolean;
+  getCustomEffects(): { name: string; col: string }[];
+  addCustomEffect(name: string, color: string): void;
+  removeCustomEffect(name: string): void;
   /** 湿粮零食罐归到「零食」。 */
   pantryCategory(item: LegacyItem): Category;
   formatInventoryItemSpec(item: LegacyItem): string;
@@ -58,9 +69,10 @@ interface LegacyUtils {
   /** 下面几个返回 HTML，用 <Markup> 显示。 */
   getCategoryIcon(category: string, size?: number): string;
   nursingProjectIcon(project: string): string;
-  effectBadge(tag: string, options: { count: string; selected: boolean }): string;
+  effectBadge(tag: string, options: { count?: string; small?: boolean; selected: boolean }): string;
+  effectChip(tag: string, className: string): string;
   /** 返回 <img> 的属性：src="…" data-photo-id="…" data-photo-category="…" */
-  photoAttributes(src: string, item: LogProduct): string;
+  photoAttributes(src: string, item: Partial<LogProduct>): string;
   effectInfo(tag: string): { col: string; bg: string; fill: string; extra: string };
   /** 按 state[pageKey] 取出当前页，并直接更新翻页条。 */
   paginateList<T>(entries: T[], state: LegacyState, pageKey: 'tierPage' | 'pantryPage', pager: HTMLElement): T[];
@@ -69,7 +81,7 @@ interface LegacyUtils {
 export type Category = 'dry' | 'can' | 'freeze' | 'treat' | 'supp' | 'med' | 'supplies';
 export type CategoryGroup = 'food' | 'supp' | 'med' | 'supplies';
 
-export interface LegacyFlavor extends ForecastFlavor { id: string; name: string; palatability?: string }
+export interface LegacyFlavor extends ForecastFlavor { id: string; name: string; palatability?: string; perPack?: number; spec?: string }
 
 export interface LegacyItem extends ForecastItem {
   id: string;
@@ -93,6 +105,23 @@ export interface LegacyItem extends ForecastItem {
   manualFeedArchive?: boolean;
   palatability?: string;
   purchasePackaging?: { count: number; size: number; outerUnit: string; seal?: string } | null;
+  /** 液体、毫克和日用品按自己的单位填规格。 */
+  unit_spec_value?: number | null;
+  unit_spec_unit?: string;
+  /** 湿粮：正餐还是零食。 */
+  usage?: string;
+  feedUsageUnit?: string;
+  feedUsagePerItem?: number | null;
+  effectTags?: string[];
+  /** 旧数据的规格写在备注里。 */
+  legacySpecInNotes?: boolean;
+  portionRevision?: string;
+  /** 归档来自哪一批。 */
+  sourceBatchId?: string;
+  images?: string[];
+  photoIds?: string[];
+  imageData?: string;
+  image?: string;
   shelfLifeValue?: number;
   shelfLifeUnit?: 'days' | 'months';
   notes?: string;
@@ -162,7 +191,42 @@ export interface StockEntry {
   evaluation: ItemEvaluation;
 }
 
+/** 一条库存流水。 */
+export interface StockEvent {
+  action: string;
+  itemId: string;
+  category: Category;
+  brand: string;
+  name: string;
+  unit?: string;
+  deltaText: string;
+  beforeQty?: number;
+  afterQty?: number;
+  note: string;
+  openingDate?: string;
+  supplyEvent?: 'opening_changed' | 'history_dates_changed';
+}
+type Packaging = NonNullable<LegacyItem['purchasePackaging']>;
+
 export interface LegacyDomain {
+  /** 补齐、整理成标准的商品记录。 */
+  sanitizeItem(raw: object): LegacyItem;
+  /** 填得不对时为 null。 */
+  validatePackaging(raw: { count: unknown; outerUnit: string; size: unknown; seal?: string }, unit: string): Packaging | null;
+  validateFlavors(rows: object[], pack: Packaging, quantity: number, isArchive: boolean): LegacyFlavor[] | null;
+  findFlavor(item: LegacyItem, flavorId: string): LegacyFlavor | undefined;
+  adjustFlavorStock(item: LegacyItem, flavor: LegacyFlavor, whole: number, percent: number, reason: string): boolean;
+  /** 单位能不能直接更正；不能时返回原因。 */
+  stockUnitCorrectionError(item: LegacyItem, unit: string): string;
+  syncStockUnitCorrection(item: LegacyItem, previousUnit: string): boolean;
+  appendStockHistory(event: StockEvent): void;
+  createStockArchive(item: LegacyItem, photosKnown: boolean, date: string | undefined, openedDate: string | undefined): LegacyItem | null;
+  isFirstStockArchive(item: LegacyItem): boolean;
+  /** 归档跟着改名字、规格等。 */
+  syncLinkedArchiveForActiveItem(item: LegacyItem, previous: LegacyItem): void;
+  preserveArchiveIdentityOnEdit(previous: LegacyItem, edited: LegacyItem): void;
+  /** 这一批的照片留着给「撤销核销」用。 */
+  isArchiveUndoBatch(item: LegacyItem, items: LegacyItem[], logs: LegacyLog[], history: unknown[]): boolean;
   stockExpiryEntries(item: LegacyItem): StockEntry[];
   evaluateItem(item: LegacyItem): ItemEvaluation;
   hasSharedSeal(item: LegacyItem): boolean;
@@ -354,6 +418,10 @@ export interface LegacyState {
   statsPalGroup: string;
   statsTierTab: string;
   tierPage: number;
+  /** 商品表单里的照片；压缩期间换了表单，编号就会变。 */
+  formImages: string[];
+  photoUploadToken: number;
+  photoUploadPending: boolean;
   /** 展开的评价分组；第一次展开时才有。 */
   palExpandedGroups?: Set<string>;
   brandScopeFilter: 'all' | CategoryGroup;
@@ -374,8 +442,6 @@ export interface BackupToken {
 
 export interface PendingBackupExport { token: BackupToken; name: string }
 
-type Done = (ok: boolean) => void;
-
 export interface LegacyAttachment { blob: Blob; fileName?: string; mimeType: string; byteSize: number }
 
 export interface LegacyStorage {
@@ -386,7 +452,10 @@ export interface LegacyStorage {
   isPhotoReadOnly(): boolean;
   /** 左滑提示只出现一次；这次可以显示时 recorded 为 true。 */
   recordCompactSwipeHint(done: (recorded: boolean) => void): void;
-  saveToStorage(silent?: boolean, done?: Done, options?: { requireComplete?: boolean; recoveryPoint?: unknown }): void;
+  saveToStorage(silent?: boolean, done?: (ok: boolean, outcome: string, revision: number) => void,
+    options?: { requireComplete?: boolean; recoveryPoint?: unknown; snapshot?: unknown }): void;
+  getSaveState(): { memoryRevision: number };
+  recordSaveRollback(revision: number): void;
   captureConfirmation(): Confirmation;
   confirmationStillCurrent(confirmation: Confirmation): boolean;
   /** 备份里没带回来的就医照片。 */
@@ -404,7 +473,7 @@ export interface LegacyStorage {
   backupExportTokenCurrent(token: BackupToken): boolean;
   getPreparedRestoreJobs(): Promise<{ jobId: string; state: string }[]>;
   discardRestoreJob(jobId: string): Promise<unknown>;
-  savePreRestoreSnapshot(done: (ok: boolean, snapshot?: unknown, error?: string) => void): void;
+  savePreRestoreSnapshot(done: (ok: boolean, snapshot?: unknown, error?: string) => void, options?: { defer: boolean }): void;
   restorePreRestoreSnapshot(done: (ok: boolean, writeFailed?: boolean) => void, confirmation: Confirmation): void;
 }
 
@@ -431,7 +500,6 @@ export interface LegacyUI {
   showRestoreProgress(kind: 'export'): void;
   hideRestoreProgress(): void;
   isBackupBannerSnoozed(): boolean;
-  openAddModal(): void;
   /** 每种口味还剩多少；remaining 为 true 时返回 HTML。 */
   flavorStockText(item: LegacyItem, plain: boolean, remaining: boolean): string;
   purchasePackagingLabel(pack: NonNullable<LegacyItem['purchasePackaging']>, unit: string | undefined): string;
@@ -442,7 +510,6 @@ export interface LegacyUI {
   /** 把「半罐」「1/2袋」换成占一件的比例。 */
   parseFeedPortion(text: string, item: { unit?: string; feedUsageUnit?: string; feedUsagePerItem?: number }):
     { valid?: boolean; finish?: boolean; fraction?: number };
-  openRestockModal(item: LegacyItem, options: { blankDates: boolean }): void;
   /** 估算备份大小；算好时调用 show（可能是立即，也可能稍后，也可能不调用）。 */
   estimateBackupSize(preview: boolean, writable: boolean, show: (bytes: number) => void): void;
   logStorageDiagnostics(preview: boolean, writable: boolean): void;
@@ -451,7 +518,8 @@ export interface LegacyUI {
   /** 打开弹窗，焦点放在 focusId 上。 */
   showModal(id: string, focusId: string): void;
   hideModal(id: string): void;
-  mountFormFloatBack(options: Parameters<FormShell['mountFloatBack']>[0]): { disconnect(): void } | null;
+  mountFormFloatBack(options: { button: HTMLElement; tag: HTMLElement; anchor?: HTMLElement; root?: HTMLElement; onBack(): void }): { disconnect(): void } | null;
+  bindHScroll(outer: HTMLElement): void;
   bindScrollDivider: FormShell['bindScrollDivider'];
   bindSheetSwipeClose: FormShell['bindSwipeClose'];
   syncNoteFields(root: Element): void;
@@ -468,8 +536,17 @@ export interface LegacyUI {
   closePantryDetail?(): void;
   /** 打开「批次详情」弹窗。 */
   openPantryBatch?(itemId: string): void;
-  /** 编辑商品页顶部的三个小猫头。 */
-  showEditStockBar?(itemId: string): void;
+  mountStockForm?(): void;
+  openAddModal?(): void;
+  /** focusId：打开后定位到哪个输入框。 */
+  openEditModal?(itemId: string, focusId?: string): void;
+  /** 同款再买一批；blankDates 表示不带生产日期。 */
+  openRestockModal?(item: LegacyItem | undefined, options?: { blankDates: boolean }): void;
+  closeItemModal?(): void;
+  /** 有没保存的内容时先问。 */
+  requestCloseItemModal?(stay?: () => void): void;
+  /** 照片在别处变了之后重画。 */
+  syncModalPhotoUI?(): void;
   mountDailyView?(): void;
   renderDailyView?(): void;
   renderMedReminderBanner?(): void;
@@ -528,13 +605,31 @@ export interface LegacyApp {
     /** 检查并压缩；original 为 true 时保留原图。 */
     prepare(file: File, kind: 'photo', original: boolean): Promise<{ blob: Blob; fileName: string }>;
   };
-  CATEGORIES: Record<Category, { label: string; group: CategoryGroup }>;
+  CATEGORIES: Record<Category, { label: string; group: CategoryGroup; defaultUnit: string; defaultOpenDays: number; defaultShelfMonths: number | null }>;
+  // 商品表单的选项（js/constants.js）
+  FOOD_SUBTYPES: Record<Category, {
+    label: string; options: string[]; custom?: boolean; optional?: boolean; hidden?: boolean; innerUnits?: Record<string, string>; defaultInnerUnit?: string;
+  }>;
+  ITEM_FORM_DEFAULTS: { units: string[] };
+  ITEM_FORM_CATEGORY_UNITS: Partial<Record<Category, string[]>>;
+  ITEM_FORM_RULES: Partial<Record<Category, Record<string, {
+    units?: string[]; defaultUnit?: string; conversionLayout?: 'none' | 'inline' | 'collapsible'; feedUnit?: string; help?: string; selectLiquidUnit?: boolean;
+  }>>>;
+  FEED_USAGE_UNITS: string[];
+  SUPPLY_SPEC_UNITS: string[];
+  STOCK_WEIGHT_PRESETS: Partial<Record<string, number[]>>;
+  COMMON_BRANDS: string[];
+  COMMON_LOCATIONS: string[];
+  MAX_ITEM_IMAGES: number;
+  EFFECT_ICONS: {
+    groups: string[]; aliases: Partial<Record<string, string>>; items: { name: string; group: string }[]; custom: { maxLength: number; col: string; colors: string[] };
+  };
   getCategoryGroup(category: string): CategoryGroup;
-  getItemCoverSrc(item: LogProduct): string;
+  getItemCoverSrc(item: Partial<LogProduct>): string;
   getItemImages(item: LegacyItem): string[];
   /** 「开封」用的图标名。 */
   ICON_OPEN: string;
-  CURRENCIES: Record<string, { unitWord: string }>;
+  CURRENCIES: Record<string, { unitWord: string; decimals: number; step: string; placeholder: string }>;
   getMedicationOutcomeInfo(outcome: string, category: string): { label: string; emoji: string };
   isFoodCategory(category: string): boolean;
   /** 没评价过时为 null。 */

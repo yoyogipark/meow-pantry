@@ -2,6 +2,6 @@
 
 export interface Cover { src: string; photoId?: string; category?: string }
 
-export function Photo({ cover, alt = '' }: { cover: Cover; alt?: string }) {
-  return <img key={cover.photoId ?? cover.src} src={cover.src} data-photo-id={cover.photoId} data-photo-category={cover.category} alt={alt} />;
+export function Photo({ cover, alt = '', id }: { cover: Cover; alt?: string; id?: string }) {
+  return <img key={cover.photoId ?? cover.src} id={id} src={cover.src} data-photo-id={cover.photoId} data-photo-category={cover.category} alt={alt} />;
 }

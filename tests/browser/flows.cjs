@@ -111,6 +111,42 @@ const flows = {
     await app.cardShows('三文鱼罐', '在库 3', '开封 0');
   },
 
+  async '录入：组合包装、混合口味、照片，复购，系统返回先确认'(app) {
+    await app.clearSamples();
+    await app.openAddForm('can');
+    await app.fillItem({ brand: '流程牌', name: '什锦罐', subtype: '罐头', grams: '85', price: '96', produced: '2026-11-01' });
+    await app.packItems({ count: '2', size: '6' });
+    await app.mixFlavors('鸡肉', '三文鱼');
+    assert.match(await app.flavorSummary(), /已分配 0\/12 罐 · 还差 12 罐/);
+    await app.submitItem();
+    assert.equal(await app.itemFormOpen(), true, '口味没分完时不能保存');
+    await app.shareFlavorsEvenly();
+    assert.match(await app.flavorSummary(), /已分配 12\/12 罐/);
+    await app.attachItemPhoto();
+    await app.saveItem();
+    await app.cardShows('什锦罐', '8.00元/罐', '在库 12');
+    await app.reload();
+    await app.cardShows('什锦罐', '8.00元/罐', '在库 12');
+
+    // 保存过之后，什么都没改就能直接离开，也能用系统返回离开
+    await app.cardMenu('edit');
+    assert.equal(await app.itemField('fieldQty'), '12');
+    await app.systemBack();
+    assert.equal(await app.itemFormOpen(), false, '没有改动时系统返回直接关闭');
+
+    // 有改动时先问
+    await app.cardMenu('edit');
+    await app.fillItem({ brand: '改到一半' });
+    await app.systemBack();
+    assert.match(await app.confirmTitle(), /放弃这次修改/);
+    await app.confirm(); // 继续编辑
+    assert.equal(await app.itemField('fieldBrand'), '改到一半', '继续编辑时内容还在');
+    await app.systemBack();
+    await app.leaveWithoutSaving();
+    assert.equal(await app.itemFormOpen(), false);
+    await app.cardShows('什锦罐', '流程牌');
+  },
+
   async '喂整罐、全部核销、流水、复购入库'(app) {
     await app.clearSamples();
     await app.addCan();

@@ -38,8 +38,10 @@ async function edit(w, id, photos, confirm, quantity, fields = {}) {
   ui.openEditModal(id);
   state.formImages = photos.slice();
   ui.syncModalPhotoUI();
-  if (quantity !== undefined) el('fieldQty').value = String(quantity);
-  for (const [field, value] of Object.entries(fields)) el(field).value = value;
+  for (const [field, value] of Object.entries({ ...fields, ...(quantity !== undefined && { fieldQty: String(quantity) }) })) {
+    el(field).value = value;
+    el(field).dispatchEvent(new w.Event('input', { bubbles: true }));
+  }
   const original = storage.saveToStorage;
   let complete;
   const saved = new Promise(resolve => { complete = resolve; });
@@ -223,7 +225,7 @@ async function manualMixedAndDiscard() {
     assert.deepEqual(await itemPhotos(w, find('empty_legacy-history')), []);
     assert.equal(domain.recordConsumedUnits(find('manual'), 1, day), 1);
     assert.equal(await save(storage), true);
-    await edit(w, 'manual', w.MeowPantry.getItemImages(find('manual')), undefined, 0);
+    await edit(w, 'manual', w.MeowPantry.getItemImages(find('manual')), undefined, 0, { fieldOpenedDate: day });
     assert.equal(find('manual').quantity, 0);
     assert.deepEqual(await itemPhotos(w, find('empty_manual')), [a, b]);
     assert.equal(find('empty_manual').consumedCount, 2);

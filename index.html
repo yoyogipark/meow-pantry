@@ -7,10 +7,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="喵喵粮仓">
   <meta name="color-scheme" content="light dark">
-  <meta name="application-version" content="802">
+  <meta name="application-version" content="803">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EE">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1E1B18">
-  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v802</title>
+  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v803</title>
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
@@ -21,13 +21,13 @@
   <link rel="modulepreload" href="./js/business-root.mjs">
   <link rel="modulepreload" href="./js/sha256.mjs">
   <link rel="modulepreload" href="./js/sha256-vendor.mjs">
-  <link rel="stylesheet" href="./css/tokens.css?v=802">
-  <link rel="stylesheet" href="./css/styles.css?v=802">
-  <link rel="stylesheet" href="./css/profile.css?v=802">
-  <link rel="stylesheet" href="./css/controls.css?v=802">
-  <link rel="stylesheet" href="./css/pantry.css?v=802">
-  <link rel="stylesheet" href="./css/stock-form.css?v=802">
-  <link rel="stylesheet" href="./css/daily.css?v=802">
+  <link rel="stylesheet" href="./css/tokens.css?v=803">
+  <link rel="stylesheet" href="./css/styles.css?v=803">
+  <link rel="stylesheet" href="./css/profile.css?v=803">
+  <link rel="stylesheet" href="./css/controls.css?v=803">
+  <link rel="stylesheet" href="./css/pantry.css?v=803">
+  <link rel="stylesheet" href="./css/stock-form.css?v=803">
+  <link rel="stylesheet" href="./css/daily.css?v=803">
 </head>
 <body>
   <section id="releaseStartupPanel" class="ios-card release-panel release-panel--lg" hidden role="status" aria-live="polite"
@@ -310,416 +310,7 @@
   <!-- ==================== ADD / EDIT ITEM MODAL ==================== -->
   <div id="pantryDetailBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="pantryDetailTitle"></div>
 
-  <div id="itemModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div class="modal-sheet stock-form-sheet">
-      <button id="itemFloatBack" type="button" class="form-float-back" aria-label="返回库存" aria-hidden="true" tabindex="-1"><svg class="ui-icon" width="20" height="20" aria-hidden="true"><use href="#ui-chevron-left"></use></svg></button>
-      <div class="form-page-bar">
-        <button id="closeItemModalBtn" type="button" class="back-pill" aria-label="返回库存"><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-left"></use></svg><span>返回库存</span></button>
-      </div>
-      <header class="page-header page-hero-card page-hero-header hang-tag form-hang-tag">
-        <div class="page-header__copy page-hero-copy form-tag-create">
-          <h2 id="modalTitle" class="page-title">录入商品</h2>
-          <p class="daily-support">带 * 的是必填，填完即可保存</p>
-        </div>
-        <div id="stockEditHead" class="stock-edit-head form-tag-edit hidden-view">
-          <div class="page-header__copy page-hero-copy stock-edit-copy">
-            <p id="stockEditName" class="page-title"></p>
-            <p id="stockEditMeta" class="daily-support"></p>
-          </div>
-          <div id="stockEditStock" class="stock-edit-stock" aria-label="库存概况"></div>
-        </div>
-        <span class="page-hero-cat form-tag-create" aria-hidden="true">
-          <svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg">
-            <use href="#header-cat-face"/>
-            <rect x="18" y="56" width="66" height="13" rx="2" fill="#E9C69D" stroke="#C99569" stroke-width="1.3"/>
-            <path d="M18 59H84M51 59V69" fill="none" stroke="#C99569" stroke-width="1.3"/>
-            <rect x="43" y="61" width="16" height="5" rx="1.5" fill="#F9E5CA"/>
-            <use href="#header-cat-paws"/>
-          </svg>
-        </span>
-      </header>
-
-      <div class="stock-form-progress">
-        <div id="stockFormProgressTrack" class="stock-form-progress-track">
-          <progress id="requiredProgress" max="4" value="0" aria-label="必填项目进度"></progress>
-          <span class="stock-form-progress-paw" aria-hidden="true"></span>
-        </div>
-        <span id="requiredProgressText">必填 0/4</span>
-        <button id="stockDateMissing" type="button" class="stock-form-link hidden-view">日期尚未填写，前往填写</button>
-      </div>
-      <form id="itemForm" novalidate>
-        <div class="stock-form-body">
-        <input type="hidden" id="fieldId">
-        <input type="hidden" id="fieldIsRestockMode" value="">
-
-        <div>
-          <div class="stock-form-category-strip"><div id="modalCatSelector" class="stock-form-chips no-scrollbar" aria-label="商品分类，可横向滑动">
-            <button type="button" data-form-cat="dry" class="pill-chip active"><span data-category-icon="dry"></span> 猫粮</button>
-            <button type="button" data-form-cat="can" class="pill-chip"><span data-category-icon="can"></span> 湿粮</button>
-            <button type="button" data-form-cat="freeze" class="pill-chip"><span data-category-icon="freeze"></span> 冻干</button>
-            <button type="button" data-form-cat="treat" class="pill-chip"><span data-category-icon="treat"></span> 零食</button>
-            <button type="button" data-form-cat="supp" class="pill-chip"><span data-category-icon="supp"></span> 营养品</button>
-            <button type="button" data-form-cat="med" class="pill-chip"><span data-category-icon="med"></span> 药品</button>
-            <button type="button" data-form-cat="supplies" class="pill-chip"><span data-category-icon="supplies"></span> 日用品</button>
-          </div></div>
-        </div>
-
-        <section class="stock-form-section" aria-labelledby="stockSectionInfoTitle">
-          <div class="stock-form-card-head">
-            <h3 id="stockSectionInfoTitle" class="stock-form-section-title">商品信息</h3>
-            <span id="stockFormCategoryNote" class="stock-form-card-aside"></span>
-            <div id="stockUsageMode" class="hidden-view" role="group" aria-label="湿粮用途" data-usage="main">
-              <button type="button" data-stock-usage="main" aria-pressed="true">主食</button>
-              <button type="button" data-stock-usage="snack" aria-pressed="false">零食</button>
-            </div>
-          </div>
-        <div class="stock-form-photo">
-          <img id="formPhotoPreview" src="./icon-192.png" alt="商品配图预览">
-          <div class="stock-form-photo-copy">
-            <div class="stock-form-photo-title">包装实拍 <span class="stock-form-photo-optional">选填<span class="stock-form-photo-sep"> · </span></span><span class="stock-form-photo-count"><span id="formPhotoFull" class="hidden-view">拍满啦 · </span><span id="formPhotoCount" aria-label="照片张数">0/6</span></span></div>
-            <div id="photoCompressHint" role="status">不拍就用默认插画，第一张当封面</div>
-          </div>
-          <button id="pickPhotoBtn" type="button" class="stock-photo-add"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3v10.5H4z"/><circle cx="12" cy="13.3" r="3.3"/></svg><span class="stock-photo-add-row">拍照</span><span class="stock-photo-add-tile"><span aria-hidden="true">+</span>添加</span></button>
-        </div>
-        <div class="stock-photo-strip" aria-label="商品照片，点击缩略图设为封面，可横向滑动">
-          <div id="formPhotoThumbs" class="stock-photo-thumbs"></div>
-        </div>
-        <input id="fieldPhotoInput" type="file" accept="image/*" multiple class="hidden-view">
-        <p class="stock-form-note">最多 6 张；新照片将压缩后保存在本机。</p>
-
-        <!-- Brand + Quick Brand Chips -->
-        <div>
-          <label for="fieldBrand">品牌 <span class="stock-form-required">*</span></label>
-          <input id="fieldBrand" type="text" required placeholder="例如：渴望 Orijen / 巅峰 Ziwi / 红狗 / 大宠爱" class="ios-input">
-          <div class="quick-pick hscroll"><div id="quickBrandChips" class="quick-pick-row hscroll-track" role="group" aria-label="品牌快捷选择，可横向滑动"></div></div>
-        </div>
-
-        <div>
-          <label for="fieldName"><span id="stockFormNameLabel">品名 / 口味配方</span> <span class="stock-form-required">*</span></label>
-          <input id="fieldName" type="text" required placeholder="如：鸡肉无谷配方" class="ios-input" aria-describedby="stockNameSpecHint">
-          <p id="stockNameSpecHint" class="stock-form-note hidden-view" role="status">品名含规格时，请核对下方净含量；建议将规格单独填写。</p>
-        </div>
-
-        <div id="itemPackageWeight" class="stock-form-grid stock-form-two">
-          <div id="itemSubtypeWrap" class="hidden-view">
-            <label for="fieldSubtype"><span id="itemSubtypeLabel"></span></label>
-            <select id="fieldSubtype" class="ios-input"></select>
-            <input id="fieldSubtypeCustom" class="ios-input hidden-view" type="text" maxlength="60" placeholder="填写自定义类型" aria-label="自定义商品类型">
-          </div>
-          <div id="netWeightField" class="hidden-view">
-            <label for="fieldNetWeight"><span id="fieldNetWeightLabel">单件净含量</span> <span id="netWeightRequired" class="stock-form-required">*</span></label>
-            <div class="stock-form-suffix stock-form-spec-input">
-              <input id="fieldNetWeight" aria-describedby="netWeightUnit" class="ios-input" type="number" min="0" step="any" inputmode="decimal">
-              <span id="netWeightUnit">克</span>
-              <select id="fieldNetWeightUnit" class="ios-input hidden-view" aria-label="每份规格单位">
-              </select>
-            </div>
-          </div>
-          <div id="stockWeightPresets" class="quick-pick quick-pick--labeled hidden-view"><span id="stockWeightPresetLabel" class="quick-pick-label">常用规格</span><div class="hscroll"><div class="quick-pick-row hscroll-track" role="group" aria-labelledby="stockWeightPresetLabel">
-            <div id="stockWeightPresetOptions" class="quick-pick-options"></div>
-          </div></div></div>
-        </div>
-        </section>
-
-        <div id="stockPurchasePackaging" class="purchase-packaging stock-form-card">
-          <div class="stock-form-card-head">
-            <h3 class="stock-form-section-title">数量与价格</h3>
-          </div>
-          <label class="purchase-packaging-toggle">
-            <span><svg class="ui-icon" width="18" height="18" aria-hidden="true"><use href="#ui-package"></use></svg>组合包装</span><input id="fieldPackagingEnabled" type="checkbox" role="switch">
-          </label>
-          <div id="stockQuantityGrid" class="stock-form-grid">
-            <div>
-              <label for="fieldQty"><span id="fieldQtyLabel">入库数量</span> <span id="stockQuantityRequired" class="stock-form-required">*</span><span id="stockQtyFormula" class="stock-form-label-hint"></span></label>
-              <div class="stock-form-suffix stock-form-stepper">
-                <button type="button" class="stock-stepper-btn is-minus" data-qty-step="-1" aria-label="减少一件">−</button>
-                <input id="fieldQty" type="number" min="0" step="0.01" inputmode="decimal" required value="1" class="ios-input">
-                <span id="stockQuantityUnit" aria-hidden="true">袋</span>
-                <button type="button" class="stock-stepper-btn is-plus" data-qty-step="1" aria-label="增加一件">+</button>
-              </div>
-            </div>
-            <div class="stock-form-price">
-              <label for="fieldPrice">总价</label>
-              <div class="stock-form-price-row">
-                <div class="stock-form-price-input">
-                  <input id="fieldPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" class="ios-input" aria-describedby="modalUnitPriceHint">
-                  <select id="priceCurrencyUnit" class="ios-input" aria-label="总价币种">
-                    <option value="CNY" label="元">元</option>
-                    <option value="JPY" label="円">円</option>
-                  </select>
-                </div>
-                <p id="modalUnitPriceHint" class="stock-form-note" role="status"></p>
-              </div>
-            </div>
-            <div id="stockInnerPackage">
-              <label id="stockInnerPackageLabel" for="fieldUnit">包装</label>
-              <select id="fieldUnit" class="ios-input">
-                <option value="袋">袋</option>
-                <option value="罐">罐</option>
-                <option value="包">包</option>
-                <option value="盒">盒</option>
-                <option value="支">支</option>
-                <option value="粒">粒</option>
-                <option value="片">片</option>
-                <option value="瓶">瓶</option>
-                <option value="杯">杯</option>
-              </select>
-              <output id="stockLockedUnit" class="ios-input hidden-view" aria-labelledby="stockInnerPackageLabel">—</output>
-            </div>
-          </div>
-          <div id="purchasePackagingFields" class="hidden-view">
-            <div id="stockPackGrid" class="purchase-packaging-grid">
-              <div><label for="fieldPackCount">购买数量 · 外包装 <span class="stock-form-required">*</span></label>
-                <div class="stock-form-combo">
-                  <input id="fieldPackCount" type="number" min="1" step="1" inputmode="numeric" value="1" class="ios-input">
-                  <select id="fieldPackOuterUnit" class="ios-input" aria-label="外包装">
-                    <option value="盒">盒</option><option value="箱">箱</option><option value="包">包</option>
-                    <option value="袋">袋</option><option value="桶">桶</option>
-                  </select>
-                </div>
-              </div>
-              <div><label for="fieldPackSize"><span id="stockPackSizeLabel">每盒件数</span> · 内包装 <span class="stock-form-required">*</span></label>
-                <div id="stockPackSizeCombo" class="stock-form-combo">
-                  <input id="fieldPackSize" type="number" min="1" step="1" inputmode="numeric" value="8" class="ios-input">
-                  <span id="stockPackSizeUnit" aria-hidden="true"></span>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div id="stockPackOptions" class="hidden-view">
-            <p id="purchasePackagingPreview" class="purchase-packaging-preview" role="status"></p>
-            <div class="stock-pack-seal-section">
-              <div class="stock-pack-seal-heading">
-                <span class="stock-form-pack-label">密封方式</span>
-                <p id="packSealHelp" class="purchase-packaging-note"></p>
-              </div>
-              <div>
-                <div id="stockPackSealMode" role="group" aria-label="密封方式">
-                  <button id="packSealIndependentBtn" type="button" data-pack-seal="independent" aria-pressed="true">各件独立密封</button>
-                  <button type="button" data-pack-seal="shared" aria-pressed="false">整盒共用密封</button>
-                </div>
-              </div>
-              <input id="fieldPackSeal" type="hidden" value="independent">
-            </div>
-            <div class="stock-pack-option-card stock-pack-flavor-card">
-              <div class="stock-form-flavor-heading">
-                <label class="purchase-packaging-toggle stock-form-pack-label">
-                  <span>混合口味<small class="stock-form-flavor-sub">一盒多种口味</small></span><input id="fieldMixedFlavors" type="checkbox" role="switch">
-                </label>
-              </div>
-              <div id="flavorFields" class="hidden-view">
-                <div id="flavorProgress" aria-hidden="true"></div>
-                <div id="flavorRows"></div>
-                <div id="flavorQuickActions">
-                  <div class="stock-form-flavor-actions">
-                    <button type="button" class="stock-form-link" data-flavor-distribute="even">平均分配</button>
-                    <p id="flavorSummary" role="status" tabindex="-1"></p>
-                  </div>
-                  <div id="flavorSuggestions"></div>
-                </div>
-                <label id="flavorReasonWrap" class="hidden-view">调整原因（选填）
-                  <input id="adjustFlavorReason" class="ios-input" maxlength="100" placeholder="盘点少了 / 送人了 / 过期">
-                </label>
-              </div>
-            </div>
-          </div>
-        </div>
-        <p id="unitChangeHint" class="stock-form-unit-change hidden-view" role="status"></p>
-        <details id="stockUsageConfig" class="stock-form-card">
-          <summary id="stockUsageSummary"><span>使用单位与换算</span><span id="stockUsageStatus" class="stock-form-more-hint">未设置</span></summary>
-          <div class="stock-form-grid stock-form-two">
-            <div id="stockUsageUnitField">
-              <label for="fieldUsageUnit">投喂单位</label>
-              <select id="fieldUsageUnit" class="ios-input">
-                <option value="">使用默认单位</option>
-                <option value="支">支</option><option value="粒">粒</option><option value="个">个</option>
-                <option value="块">块</option><option value="勺">勺</option><option value="片">片</option><option value="滴">滴</option>
-                <option value="g">g</option><option value="ml">ml</option><option value="份">份</option>
-              </select>
-            </div>
-            <div>
-              <label id="stockUsageAmountLabel" for="fieldUsagePerItem">每件包含多少使用单位</label>
-              <input id="fieldUsagePerItem" class="ios-input" type="number" min="0" step="any" inputmode="decimal" placeholder="如 30">
-            </div>
-          </div>
-          <p id="stockUsageHelp" class="stock-form-note">未填写换算时仅记录，不按该单位扣库存。</p>
-        </details>
-        <div id="stockFormDates" class="stock-form-dates" data-mode="production">
-          <div class="stock-form-card-head">
-            <h3 class="stock-form-section-title">日期与保鲜</h3>
-            <div id="stockDateMode" role="group" aria-label="日期类型">
-              <button type="button" data-stock-date="production">填生产日期</button>
-              <button type="button" data-stock-date="expiry">填到期日期</button>
-            </div>
-          </div>
-          <div id="stockDateHeading" class="stock-form-date-heading">
-            <span class="stock-form-date-label">日期 <span id="stockDateRequired" class="stock-form-required">*</span></span>
-            <span id="stockDateHint" class="stock-form-note">填写到期日期，或生产日期加保质期</span>
-          </div>
-          <div class="stock-form-date-grid">
-            <div id="stockProductionField">
-              <label for="fieldProdDate">生产日期 <span class="stock-form-required stock-date-star">*</span><span id="productionDatePending" class="hidden-view">待确认</span></label>
-              <div class="ios-date-wrap"><span id="fieldProdDateText" class="ios-date-display">选择日期</span><svg class="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#stock-calendar-icon"></use></svg><input id="fieldProdDate" type="date"></div>
-            </div>
-            <div id="stockExpiryField">
-              <label for="fieldExpDate">到期日期 <span class="stock-form-required stock-date-star">*</span><span id="fieldExpDateEstimate" class="stock-form-note hidden-view">推算</span><span id="stockExpiryDays" class="stock-form-label-hint"></span></label>
-              <div class="ios-date-wrap"><span id="fieldExpDateText" class="ios-date-display">选择日期</span><span id="fieldExpDateInlineEstimate" class="stock-form-note hidden-view" aria-hidden="true">推算</span><svg class="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#stock-calendar-icon"></use></svg><input id="fieldExpDate" type="date"></div>
-            </div>
-            <div id="stockShelfField">
-              <label for="fieldShelfValue">保质期</label>
-              <div class="stock-form-shelf-input">
-                <input id="fieldShelfValue" type="number" min="1" max="3650" inputmode="numeric" class="ios-input">
-                <select id="fieldShelfUnit" aria-label="保质期单位" class="ios-input">
-                  <option value="months">个月</option><option value="days">天</option><option value="years">年</option>
-                </select>
-              </div>
-            </div>
-            <div id="shelfPresetsBar" class="quick-pick quick-pick--labeled"><span id="stockShelfPresetLabel" class="quick-pick-label">常用保质期</span><div class="hscroll"><div class="quick-pick-row hscroll-track" role="group" aria-labelledby="stockShelfPresetLabel">
-              <div id="stockShelfPresetOptions" class="quick-pick-options"></div>
-            </div></div></div>
-            <div id="openLimitColWrap">
-              <label for="fieldOpenLimit">开封后保鲜期</label>
-              <div class="stock-form-suffix">
-                <input id="fieldOpenLimit" type="number" min="1" max="365" inputmode="numeric" class="ios-input">
-                <span aria-hidden="true">天</span>
-              </div>
-            </div>
-            <div id="stockDerivedField" aria-live="polite">
-              <label id="stockDerivedLabel"><span id="stockDerivedTitle">到期日</span><span id="stockDerivedDays" class="stock-form-label-hint"></span></label>
-              <div id="stockDerivedValue" class="stock-derived-cell is-empty"><span class="stock-derived-date">—</span><span class="stock-derived-note">自动计算</span></div>
-            </div>
-          </div>
-          <p id="stockDateEstimate" class="stock-form-note" role="status"><span id="stockDateEstimateBadge" class="hidden-view">推算</span> <span id="stockDateEstimateText">填保质期后自动推算</span></p>
-          <button id="calcProdFromExpBtn" type="button" class="stock-form-link">根据到期日期反推生产日期</button>
-          <span id="dateCalcHint" class="stock-form-note" role="status"></span>
-        </div>
-
-        <div id="batchOpeningCard" class="stock-form-opened">
-          <h3 class="stock-form-section-title">开封信息</h3>
-          <div class="stock-form-opening-header">
-            <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2M12 15v2"/></svg>
-            <div>
-              <div id="openedCheckboxTitle">已开封 0</div>
-              <div id="openingSubtitle" class="stock-form-note">单独计算开封保鲜期</div>
-            </div>
-            <input id="fieldIsOpened" type="checkbox" role="switch" aria-label="已开封" aria-checked="false" aria-controls="openedExtraFields">
-          </div>
-          <div id="openedExtraFields" class="stock-form-grid stock-form-two hidden-view">
-            <div>
-              <label for="fieldOpenedDate">开封日期</label>
-              <div class="ios-date-wrap"><span id="fieldOpenedDateText" class="ios-date-display">选择日期</span><svg class="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#stock-calendar-icon"></use></svg><input id="fieldOpenedDate" type="date" aria-describedby="openedDateError"></div>
-            </div>
-            <div id="freshUntilCol">
-              <div class="stock-form-fresh-label"><label for="fieldFreshUntil">保鲜截止日期</label><span id="openingDaysLeft" role="status"></span></div>
-              <input id="fieldFreshUntil" type="text" class="ios-input" readonly value="—">
-            </div>
-            <div id="finishedDateColWrap" class="hidden-view">
-              <label for="fieldFinishedDate">核销日期</label>
-              <div class="ios-date-wrap"><span id="fieldFinishedDateText" class="ios-date-display">选择日期</span><svg class="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#stock-calendar-icon"></use></svg><input id="fieldFinishedDate" type="date"></div>
-            </div>
-          </div>
-          <p id="openedDateError" class="stock-form-opening-error" role="status"></p>
-          <p id="openedDateWarning" class="stock-form-opening-warning" role="status"></p>
-        </div>
-
-        <details id="stockFormMore">
-          <summary><span>更多信息</span><span id="stockMoreSummary" class="stock-form-more-hint">未填写</span></summary>
-          <div class="stock-form-more-body">
-            <div id="stockFlavorRatingSection" class="hidden-view" role="group" aria-labelledby="stockFlavorRatingTitle">
-              <h3 id="stockFlavorRatingTitle">猫咪适口性</h3>
-              <div id="stockFlavorRatings"></div>
-            </div>
-            <!-- Palatability / Acceptance / Medicine Tolerance -->
-            <div id="palatabilityFieldWrap">
-              <label id="palatabilityFieldTitle"><svg class="ui-icon" width="20" height="20" aria-hidden="true"><use href="#feed-paw"></use></svg>猫咪适口性记录</label>
-              <div id="palatabilityGroup" class="grid-safe">
-                <button type="button" data-pal="" class="pill-chip active"><span class="palatability-emoji" aria-hidden="true">❔</span>未测</button>
-                <button type="button" data-pal="love" id="palBtnLove" class="pill-chip"><span class="palatability-emoji" aria-hidden="true">😍</span>超爱</button>
-                <button type="button" data-pal="ok" id="palBtnOk" class="pill-chip"><span class="palatability-emoji" aria-hidden="true">😋</span>正常</button>
-                <button type="button" data-pal="coax" id="palBtnCoax" class="pill-chip"><span class="palatability-emoji" aria-hidden="true">😐</span>需哄</button>
-                <button type="button" data-pal="meh" id="palBtnMeh" class="pill-chip"><span class="palatability-emoji" aria-hidden="true">😣</span>不吃</button>
-              </div>
-            </div>
-
-            <!-- Location & Channel/Batch：上下排列，各带一行 QuickPickRow -->
-            <div>
-              <label for="fieldLocation">存放位置</label>
-              <input id="fieldLocation" type="text" placeholder="如：储物柜 / 冰箱" class="ios-input">
-              <div class="quick-pick hscroll"><div id="quickLocationChips" class="quick-pick-row hscroll-track" role="group" aria-label="常用存放位置"></div></div>
-              <div id="locationSuggestion" class="stock-form-note" aria-live="polite"></div>
-            </div>
-            <div>
-              <label for="fieldBatch">购入渠道</label>
-              <input id="fieldBatch" type="text" placeholder="如：旗舰店" class="ios-input">
-              <div class="quick-pick hscroll"><div id="quickBatchChips" class="quick-pick-row hscroll-track" role="group" aria-label="常用购入渠道"></div></div>
-            </div>
-            <div id="stockEffectTagsField" class="effect-field">
-              <button id="openEffectPickerBtn" type="button" class="effect-field-row" aria-expanded="false" aria-controls="effectPickerPanel">
-                <span id="stockEffectBody" class="effect-field-body">
-                  <span id="stockEffectLabel" class="effect-field-label">功效</span>
-                  <span id="stockEffectCount" class="effect-field-count" hidden>已选 0</span>
-                  <span id="stockEffectHint" class="effect-field-hint">点击选择</span>
-                  <span id="stockEffectTags" class="effect-field-chips" role="group" aria-labelledby="stockEffectLabel"></span>
-                  <span class="effect-field-add" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
-                </span>
-              </button>
-              <div class="effect-expand">
-                <div id="effectPickerPanel" class="effect-picker-panel" inert>
-                  <div id="effectPickerTabs" class="effect-picker-tabs no-scrollbar" role="group" aria-label="功效分组"></div>
-                  <div id="effectPickerGrid" class="effect-picker-grid effect-badge-grid"></div>
-                  <div class="effect-expand effect-create-wrap">
-                    <div class="effect-create-inner"><div id="effectCreateCard" class="effect-create-card" inert>
-                      <input id="fieldEffectCustom" type="text" class="ios-input" maxlength="6" placeholder="功效名称，≤6字" aria-label="自定义功效名称" autocomplete="off">
-                      <div id="effectCreateColors" class="effect-picker-colors" role="group" aria-label="颜色"></div>
-                      <button id="addEffectCustomBtn" type="button" class="ios-btn ios-btn-primary effect-add-btn">添加</button>
-                    </div></div>
-                  </div>
-                  <div class="effect-picker-foot">
-                    <span id="effectPickerCount" class="effect-picker-count" aria-live="polite">已选 0 个</span>
-                    <button id="effectPickerDoneBtn" type="button" class="ios-btn-text">收起</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="note-field is-empty" data-note-field>
-              <button type="button" class="note-field-add" data-note-add><span aria-hidden="true">+</span>添加备注</button>
-              <div class="note-field-head"><span id="fieldNotesLabel">备注</span><button type="button" class="note-field-done" data-note-done>完成</button></div>
-              <div class="note-field-box">
-                <textarea id="fieldNotes" rows="1" aria-labelledby="fieldNotesLabel" data-note-max="200" placeholder="如：需兑温水骗水、换粮7日过渡用..." class="note-field-input"></textarea>
-                <span class="note-field-count" data-note-count>0/200</span>
-                <button type="button" class="note-field-edit" data-note-edit aria-label="编辑备注"><svg class="ui-icon" width="15" height="15" aria-hidden="true"><use href="#ui-pencil"></use></svg></button>
-              </div>
-            </div>
-            <div id="stockPackagingSupplementField">
-              <label id="fieldSpecLabel" for="fieldSpec">包装补充</label>
-              <input id="fieldSpec" type="text" placeholder="如：每袋独立密封" class="ios-input" aria-describedby="fieldSpecHelp">
-              <p id="fieldSpecHelp" class="stock-form-note">补充包装版本或密封方式。</p>
-            </div>
-
-          </div>
-        </details>
-
-        <div id="cloneBatchFromEditWrap" class="hidden-view">
-          <button id="cloneBatchFromEditBtn" type="button">
-            <svg class="stock-form-clone-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5V4H6a2 2 0 0 0-2 2v10h1m6-2h6m-3-3v6"/></svg>
-            <span><span class="stock-form-clone-title">新买了一批同款？</span><span class="stock-form-note">带入资料新建独立批次，保留原批次</span></span>
-            <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
-          </button>
-        </div>
-        <button id="deleteItemFromEditBtn" type="button" class="delete-row hidden-view" data-action="delete"><span class="icon-tile icon-tile--danger" aria-hidden="true"><svg class="ui-icon" width="20" height="20" aria-hidden="true"><use href="#ui-trash-2"></use></svg></span><span class="delete-row-copy"><strong>删除这批商品</strong><small>删除后不能恢复</small></span><svg class="ui-icon" width="16" height="16" aria-hidden="true"><use href="#ui-chevron-right"></use></svg></button>
-
-        </div>
-        <div class="stock-form-footer">
-          <div id="stockFormMissing" class="stock-form-missing hidden-view" role="status">
-            <span class="stock-form-missing-dot" aria-hidden="true"></span>
-            <span class="stock-form-missing-text">还差 <span id="stockFormMissingCount">0</span> 项：<b id="stockFormMissingList"></b></span>
-            <button id="stockFormMissingGo" type="button" class="stock-form-missing-go">去填写 ›</button>
-          </div>
-          <button id="saveItemBtn" type="submit" class="ios-btn ios-btn-primary">保存记录</button>
-        </div>
-      </form>
-    </div>
-  </div>
+  <div id="itemModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></div>
 
   <!-- ==================== QUICK FEED LOG MODAL (记喂食弹窗) ==================== -->
   <div id="feedModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="feedModalTitle">
@@ -1156,19 +747,19 @@
   <div id="medicalPhotoBackdrop" class="modal-backdrop medical-photo-viewer hidden-view" role="dialog" aria-modal="true" aria-labelledby="medicalPhotoTitle"></div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=802"></script>
-  <script src="./js/constants.js?v=802"></script>
-  <script src="./js/utils.js?v=802"></script>
-  <script src="./js/bundle.js?v=802"></script>
-  <script src="./js/domain.js?v=802"></script>
-  <script src="./js/authority-budget.js?v=802"></script>
-  <script src="./js/storage.js?v=802"></script>
-  <script src="./js/stats.js?v=802"></script>
-  <script src="./js/modal.js?v=802"></script>
-  <script src="./js/ui.js?v=802"></script>
-  <script src="./js/ui-settings.js?v=802"></script>
-  <script src="./js/cat-profile.js?v=802"></script>
-  <script src="./js/medical-record.js?v=802"></script>
-  <script src="./js/app.js?v=802"></script>
+  <script src="./js/covers.js?v=803"></script>
+  <script src="./js/constants.js?v=803"></script>
+  <script src="./js/utils.js?v=803"></script>
+  <script src="./js/bundle.js?v=803"></script>
+  <script src="./js/domain.js?v=803"></script>
+  <script src="./js/authority-budget.js?v=803"></script>
+  <script src="./js/storage.js?v=803"></script>
+  <script src="./js/stats.js?v=803"></script>
+  <script src="./js/modal.js?v=803"></script>
+  <script src="./js/ui.js?v=803"></script>
+  <script src="./js/ui-settings.js?v=803"></script>
+  <script src="./js/cat-profile.js?v=803"></script>
+  <script src="./js/medical-record.js?v=803"></script>
+  <script src="./js/app.js?v=803"></script>
 </body>
 </html>

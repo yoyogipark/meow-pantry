@@ -6,10 +6,12 @@ import { installPantry } from './legacy/pantry';
 import { installProfile } from './legacy/profile';
 import { installSettings } from './legacy/settings';
 import { installStats } from './legacy/stats';
+import { installStockForm } from './legacy/stock-form';
 
 installForecast();
 installSettings();
 installStats();
 installDaily();
 installPantry();
+installStockForm();
 installProfile();

@@ -3,12 +3,11 @@
 
 import { BatchSheet } from '../ui/pantry/BatchSheet';
 import { PantryPage } from '../ui/pantry/PantryPage';
-import { StockBar } from '../ui/pantry/parts';
 import type { ListCard, PantryActions, PantryList, PantryTransient, PantryView } from '../ui/pantry/types';
 import { pageMounter } from '../ui/mountPage';
 import { legacyApp } from './globals';
 import { buildArchivedCompactRow, buildRedeemedCard, buildRedeemedRow } from './pantry-archive';
-import { buildCompactRow, buildDetailCard, buildStockBar, productQuantities } from './pantry-cards';
+import { buildCompactRow, buildDetailCard, productQuantities } from './pantry-cards';
 import { brandNames, buildCategories, buildSummary, categoryIds, findEntries, latestFinish, resultText, sorting, StockReader, type PantryEntry } from './pantry-query';
 
 const idle: PantryTransient = { menu: '', tip: '', openRow: '', swipeHint: false };
@@ -17,7 +16,7 @@ const tipDuration = 2000;
 export function installPantry(): void {
   const app = legacyApp();
   const { Utils } = app;
-  const mount = pageMounter('viewPantry'), mountSheet = pageMounter('pantryDetailBackdrop'), mountStockBar = pageMounter('stockEditStock');
+  const mount = pageMounter('viewPantry'), mountSheet = pageMounter('pantryDetailBackdrop');
   let view: PantryView | null = null;
   let ui = idle;
   let sheetCard: ListCard | null = null;
@@ -159,7 +158,7 @@ export function installPantry(): void {
   }
 
   const actions: PantryActions = {
-    add: () => app.UI.openAddModal(),
+    add: () => app.UI.openAddModal?.(),
     toggleStatus(status) {
       const { state, Storage } = app;
       const next = state.statusFilter === status ? 'all' : status; // 再点一次取消
@@ -227,11 +226,7 @@ export function installPantry(): void {
     },
     renderPantry: render,
     closePantryDetail: closeSheet,
-    openPantryBatch: openBatch,
-    showEditStockBar(itemId: string) {
-      const item = app.state.items.find(entry => entry.id === itemId);
-      mountStockBar(item ? <StockBar view={buildStockBar(app, item, productQuantities(app)(item))} /> : null);
-    }
+    openPantryBatch: openBatch
   } satisfies Partial<typeof app.UI>);
 }
 

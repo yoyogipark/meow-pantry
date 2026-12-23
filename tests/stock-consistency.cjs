@@ -1449,9 +1449,15 @@ async function run() {
   ui.openEditModal(legacySpec.id);
   assert.ok(el('stockPackagingSupplementField').classList.contains('hidden-view'));
   const effect = name => Array.from(el('stockEffectTags').querySelectorAll('.effect-chip .ec-name')).find(node => node.textContent === name);
-  ui.toggleFormEffectTag('拌粮');
-  assert.ok(effect('拌粮'));
+  const createEffect = name => {
+    el('effectPickerGrid').querySelector('[data-effect-new]').click();
+    el('fieldEffectCustom').value = name;
+    el('fieldEffectCustom').dispatchEvent(new w.Event('input', { bubbles: true }));
+    el('addEffectCustomBtn').click();
+  };
   el('openEffectPickerBtn').click();
+  createEffect('拌粮');
+  assert.ok(effect('拌粮'));
   assert.ok(el('stockEffectTagsField').classList.contains('is-open'));
   assert.equal(el('openEffectPickerBtn').getAttribute('aria-expanded'), 'true');
   assert.equal(el('effectPickerGrid').querySelectorAll('.effect-picker-cell').length > 19, true);
@@ -3663,14 +3669,14 @@ async function run() {
   const tinyTrack = el('brandStatsList').querySelector('[data-brand-toggle="小品牌"] .brand-spend-track');
   assert.match(tinyTrack.getAttribute('aria-label'), /小于 0\.01%/);
   assert.ok(tinyTrack.querySelector('span'));
-  ui.syncModalCurrencyUI('JPY');
+  set('priceCurrencyUnit', 'JPY');
   assert.equal(el('priceCurrencyUnit').value, 'JPY');
   assert.equal(el('fieldPrice').step, '1');
-  ui.syncModalCurrencyUI('CNY');
+  set('priceCurrencyUnit', 'CNY');
   assert.equal(el('priceCurrencyUnit').value, 'CNY');
   assert.equal(el('fieldPrice').step, '0.01');
   assert.equal(el('fieldPrice').placeholder, '0.00');
-  ui.syncModalCurrencyUI('JPY');
+  set('priceCurrencyUnit', 'JPY');
   assert.equal(el('fieldPrice').placeholder, '0');
   // 新增商品表单取设置里的默认币种；复购沿用原批次币种
   state.settings.defaultCurrency = 'JPY';
@@ -3899,7 +3905,6 @@ async function run() {
   assert.equal(el('fieldUnit').value, '盒');
   set('fieldSubtype', '');
   assert.equal(el('fieldUnit').value, '罐');
-  assert.equal(el('stockLockedUnit').classList.contains('hidden-view'), true);
   assert.equal(el('fieldNetWeightLabel').textContent, '每罐净含量');
   set('fieldSubtype', '罐头');
   set('fieldBrand', oldBundle.brand);
@@ -5671,9 +5676,9 @@ async function run() {
   ui.closeFeedModal();
 
   ui.openEditModal(ratedMix.id);
-  const ratings = w.document.querySelectorAll('#stockFlavorRatings [data-flavor-pal]');
-  assert.deepEqual(Array.from(ratings, field => field.value), ['coax', 'ok']);
-  const firstRatingPicker = ratings[0].parentElement.querySelector('details');
+  const ratingPickers = w.document.querySelectorAll('#stockFlavorRatings details');
+  assert.deepEqual(Array.from(ratingPickers, picker => picker.querySelector('[aria-pressed="true"]').dataset.flavorRate), ['coax', 'ok']);
+  const firstRatingPicker = ratingPickers[0];
   firstRatingPicker.querySelector('summary').click();
   assert.equal(firstRatingPicker.open, true);
   firstRatingPicker.querySelector('[data-flavor-rate="ok"]').click();
@@ -5682,7 +5687,7 @@ async function run() {
   el('itemForm').requestSubmit();
   assert.equal(w.MeowPantry.getPalatabilityBadgeInfo(byId(ratedMix.id)).key, 'ok');
   ui.openEditModal(ratedMix.id);
-  w.document.querySelector('#stockFlavorRatings [data-flavor-pal]').value = '';
+  w.document.querySelector('#stockFlavorRatings [data-flavor-rate=""]').click();
   el('itemForm').requestSubmit();
   assert.equal(byId(ratedMix.id).flavors[0].palatability, '');
   assert.equal(w.MeowPantry.getPalatabilityBadgeInfo(byId(ratedMix.id)).label, '口味分化');
@@ -5758,7 +5763,7 @@ async function run() {
   assert.equal(el('fieldUnit').value, '袋');
   assert.ok(['袋', '包', '瓶', '支', '盒'].every(unit => Array.from(el('fieldUnit').options, option => option.value).includes(unit)));
   assert.ok(!el('fieldQty').closest('#stockQuantityGrid > div').classList.contains('hidden-view'));
-  assert.equal(el('palatabilityFieldWrap').hidden, true);
+  assert.ok(el('palatabilityFieldWrap').classList.contains('hidden-view'));
   assert.ok(el('stockFlavorRatingSection').classList.contains('hidden-view'));
   assert.ok(el('fieldPackagingEnabled').closest('.purchase-packaging-toggle').classList.contains('hidden-view'));
   assert.equal(el('fieldPackagingEnabled').checked, false);
@@ -5804,7 +5809,7 @@ async function run() {
   el('fieldBrand').dispatchEvent(new w.Event('input', { bubbles: true }));
   assert.deepEqual(Array.from(el('quickBrandChips').children, button => button.textContent), ['喵洁', '洁耳']);
   supply.location = '';
-  ui.renderQuickLocationChips();
+  el('fieldLocation').dispatchEvent(new w.Event('input', { bubbles: true }));
   assert.ok(el('quickLocationChips').parentElement.classList.contains('hidden-view'));
   supply.location = '日用品柜';
   set('fieldBrand', '');

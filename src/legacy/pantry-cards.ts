@@ -9,7 +9,7 @@ import type {
 import type { LegacyApp, LegacyItem } from './globals';
 import { warningDays, type StockReader } from './pantry-query';
 
-export function coverOf(app: LegacyApp, item: LegacyItem): Cover {
+export function coverOf(app: LegacyApp, item: Partial<LegacyItem>): Cover {
   const attributes = parseAttributes(app.Utils.photoAttributes(app.getItemCoverSrc(item), item));
   return { src: attributes.src ?? '', photoId: attributes['data-photo-id'], category: attributes['data-photo-category'] };
 }

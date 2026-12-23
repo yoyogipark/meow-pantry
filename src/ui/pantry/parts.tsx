@@ -1,6 +1,6 @@
 // 库存卡片共用的小部件。
 
-import { useEffect, useLayoutEffect, useRef, type PointerEvent, type RefObject } from 'react';
+import { useEffect, useRef, type PointerEvent } from 'react';
 import { CatFace } from '../components/CatFace';
 import { UiIcon } from '../components/UiIcon';
 import { cx } from '../cx';
@@ -109,9 +109,4 @@ function useLongPress(run: () => void) {
     },
     onPointerUp: cancel, onPointerCancel: cancel, onPointerLeave: cancel
   };
-}
-
-/** 外部代码（渐隐效果）也在改这个元素的类名，所以只加减自己的，不整个替换。 */
-export function useToggledClass(element: RefObject<HTMLElement | null>, name: string, on: boolean): void {
-  useLayoutEffect(() => { element.current!.classList.toggle(name, on); }, [on]);
 }

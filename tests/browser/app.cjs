@@ -18,6 +18,7 @@ function createApp(page) {
       return page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
     },
     toast: text => page.waitFor('#toastEl', text),
+    toastGone: () => page.waitGone('#toastEl'),
     undoFromToast: () => page.tap('#toastEl button', '撤销'),
     async clearSamples() {
       await page.tap('#clearSamplesBtn');
@@ -59,6 +60,19 @@ function createApp(page) {
     addCan: fields => app.addItem({ category: 'can', brand: '流程牌', name: '三文鱼罐', subtype: '罐头', grams: '85', quantity: '3', produced: '2026-10-01', ...fields }),
     closeItemForm: () => page.tap('#closeItemModalBtn'),
     itemFormOpen: () => page.has('#itemForm'),
+    async packItems({ count, size }) {
+      if (!(await page.evaluate(() => document.querySelector('#fieldPackagingEnabled').checked))) await page.tap('.purchase-packaging-toggle', '组合包装');
+      await page.type('#fieldPackCount', count);
+      await page.type('#fieldPackSize', size);
+    },
+    async mixFlavors(...names) {
+      await page.tap('.purchase-packaging-toggle', '混合口味');
+      for (const name of names) await page.tap(`[data-suggest-flavor=${name}]`);
+    },
+    shareFlavorsEvenly: () => page.tap('[data-flavor-distribute]'),
+    flavorSummary: () => page.text('#flavorSummary'),
+    itemField: id => page.evaluate(name => document.getElementById(name).value, id),
+    leaveWithoutSaving: () => page.tap('#confirmCancelBtn', '放弃修改'),
     missingFields: () => page.text('#stockFormMissing'),
     async attachItemPhoto() {
       await page.upload('#fieldPhotoInput', [samplePhoto]);

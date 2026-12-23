@@ -2027,11 +2027,8 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 }
 #itemForm #stockPackSealMode button:disabled { opacity: .55; cursor: default; }
 #purchasePackagingPreview { color: var(--status-warning-text); font-size: var(--fs-support); }
-#itemForm #fieldQty[readonly], #itemForm #stockLockedUnit { background: var(--secondary-bg); }
+#itemForm #fieldQty[readonly] { background: var(--secondary-bg); }
 #itemForm #fieldQty[readonly] { text-align: start; }
-#itemForm #stockLockedUnit {
-  display: flex; align-items: center; border-radius: var(--radius-10); color: var(--text-muted);
-}
 #stockPackSizeUnit:empty, #stockQuantityUnit:empty { display: none; }
 #itemForm #fieldPackSize { padding-inline-end: 5px !important; }
 #itemForm .stock-form-suffix:has(#stockPackSizeUnit:not(:empty)) #fieldPackSize { padding-inline-end: 27px !important; }

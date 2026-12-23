@@ -99,7 +99,7 @@ export function installStats(): void {
     },
     restock(itemId, multipleBatches) {
       const item = app.state.items.find(entry => entry.id === itemId);
-      if (item) app.UI.openRestockModal(item, { blankDates: multipleBatches });
+      if (item) app.UI.openRestockModal?.(item, { blankDates: multipleBatches });
     },
     selectScope(scope) { Object.assign(app.state, { brandScopeFilter: scope, brandShowAll: false, brandOpen: '' }); update(); },
     toggleSort() {
