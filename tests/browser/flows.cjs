@@ -222,6 +222,43 @@ const flows = {
     assert.match(await app.bodyText(), /60 ?克\/天/);
   },
 
+  async '断网：能打开、能保存；版本检查出错时仍然拦住'(app) {
+    const { page } = app;
+    const blocked = () => page.has('#releaseStartupPanel', '无法安全启动');
+    await page.offlineReady();
+    await app.clearSamples();
+    await app.addCan();
+    await app.reload();
+
+    // 服务器报错不等于断网。
+    page.serverErrors.set('/release-current.json', 500);
+    await app.reload();
+    assert.equal(await blocked(), true, '服务器返回 500 时要拦住');
+    page.serverErrors.set('/release-current.json', 504);
+    await app.reload();
+    assert.equal(await blocked(), true, '服务器自己返回 504 时也要拦住');
+    page.serverErrors.clear();
+    await page.tap('#releaseStartupRetry');
+    await app.cardShows('三文鱼罐', '在库 3');
+
+    await page.goOffline();
+    await app.reload();
+    assert.equal(await blocked(), false, '断网时应能打开');
+    await app.cardShows('三文鱼罐', '在库 3');
+    await app.openFeedFromCard();
+    await app.saveFeed();
+    await app.reload();
+    await app.cardShows('三文鱼罐', '开封余 1/2罐');
+    await app.tab('daily');
+    assert.equal(await app.dailyRowCount(), 1);
+
+    // 页面由需要核验的版本包控制时，断网也不能绕过核验。
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+      Object.defineProperty(navigator.serviceWorker, 'controller', { get: () => ({ scriptURL: location.origin + '/install-git-test.js' }) });` });
+    await app.reload();
+    assert.equal(await blocked(), true, '版本包控制的页面断网时要拦住');
+  },
+
   async '备份：导出 ZIP、清空、撤销清空、从 ZIP 恢复'(app) {
     await app.clearSamples();
     await app.openAddForm();
@@ -281,7 +318,7 @@ async function run() {
   const failures = [];
   await runParallel(names.map(name => async () => {
     const started = Date.now();
-    const { page, close } = await launch({ directory });
+    const { page, close } = await launch({ directory, offlineCache: name.startsWith('断网') });
     try {
       await page.open();
       await flows[name](createApp(page));

@@ -102,11 +102,25 @@ function pageFind({ css, text, exact, index }) {
 
 const describe = target => (target.text === undefined ? '' : `「${target.text}」`) + target.css;
 
-async function launch({ directory = root, width = 393, height = 852, scale = 1, dark = false, resetClock = false } = {}) {
+async function launch({ directory = root, width = 393, height = 852, scale = 1, dark = false, resetClock = false, offlineCache = false } = {}) {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'meow-browser-'));
   const downloads = path.join(temporary, 'downloads');
   fs.mkdirSync(downloads);
   const server = createPreviewServer(directory);
+  // 让某个地址返回错误状态：page.serverErrors.set('/release-current.json', 500)
+  const serverErrors = new Map();
+  const [serve] = server.listeners('request');
+  server.removeAllListeners('request');
+  server.on('request', (request, response) => {
+    const status = serverErrors.get(request.url.split('?')[0]);
+    if (status) response.writeHead(status).end();
+    else serve(request, response);
+  });
+  const stopServer = async () => {
+    if (!server.listening) return;
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  };
   await new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', resolve);
@@ -133,8 +147,7 @@ async function launch({ directory = root, width = 393, height = 852, scale = 1, 
       await exited;
     }
     if (client) client.close();
-    server.closeAllConnections();
-    await new Promise(resolve => server.close(resolve));
+    await stopServer();
     fs.rmSync(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 
@@ -157,7 +170,7 @@ async function launch({ directory = root, width = 393, height = 852, scale = 1, 
     await send('Runtime.enable');
     await send('DOM.enable');
     await send('Network.enable');
-    await send('Network.setBypassServiceWorker', { bypass: true });
+    await send('Network.setBypassServiceWorker', { bypass: !offlineCache });
     await send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Tokyo' });
     await send('Emulation.setLocaleOverride', { locale: 'zh-CN' });
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: true });
@@ -174,7 +187,14 @@ async function launch({ directory = root, width = 393, height = 852, scale = 1, 
     })()` });
 
     const page = {
-      origin, downloads, errors, send,
+      origin, downloads, errors, send, serverErrors,
+      // 离线缓存装好并接管页面（要用 offlineCache: true 启动）。
+      offlineReady: () => poll(() => page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.getRegistration();
+        return registration?.active?.state === 'activated' && Boolean(navigator.serviceWorker.controller);
+      }), '离线缓存就绪', 20000),
+      // 直接关掉服务器，之后所有网络请求都会失败。
+      goOffline: stopServer,
       async evaluate(fn, ...args) {
         const expression = typeof fn === 'string' ? fn : `(${fn})(...${JSON.stringify(args)})`;
         const { result, exceptionDetails } = await send('Runtime.evaluate',

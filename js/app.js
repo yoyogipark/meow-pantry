@@ -133,6 +133,12 @@
       cache: 'no-store', redirect: 'error', credentials: 'same-origin'
     });
     if (response.status === 404 && allowMissing) return null;
+    // sw.js 在断网时用 504「Offline」代替响应；服务器自己返回的 504 没有这个标记。
+    if (response.status === 504 && response.statusText === 'Offline') {
+      var offline = new Error('当前没有网络，无法检查发布指针');
+      offline.offline = true;
+      throw offline;
+    }
     if (response.status !== 200 || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '')) {
       throw new Error('发布指针响应未通过状态或 MIME 检查');
     }
@@ -260,6 +266,12 @@
       (error && error.message ? ' (' + error.message + ')' : ''), true);
   }
 
+  // 普通版本由 sw.js 缓存；切换到版本包后，页面改由 install-*.js 控制，必须先通过核验。
+  function controlledByPlainWorker() {
+    var controller = navigator.serviceWorker && navigator.serviceWorker.controller;
+    return Boolean(controller) && controller.scriptURL === new URL('sw.js', releaseScopeUrl).href;
+  }
+
   async function startStableEntry() {
     releaseScopeUrl = new URL('./', location.href).href;
     if (typeof fetch !== 'function') {
@@ -289,6 +301,11 @@
       document.getElementById('releaseUpdateMessage').textContent =
         '候选发布包已完成安装；选择“保存并更新”切换，或稍后继续使用当前版本。';
     } catch (error) {
+      if (error && error.offline && controlledByPlainWorker()) {
+        setLaunchScreen(false, '', '', false);
+        App.init();
+        return;
+      }
       console.warn('Release bootstrap blocked', error);
       showStartupFailure(error);
     }
