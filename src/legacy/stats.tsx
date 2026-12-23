@@ -1,6 +1,7 @@
 // 把喂养分析页接到旧代码上。旧代码照旧调用 Stats.renderStatsView()，调用返回时页面已经更新。
 // 当前子页、筛选和展开状态仍放在 MeowPantry.state 里，和其他页面共用。
 
+import { askDiscard } from './item-actions';
 import type { StatsActions, StatsView } from '../ui/stats/types';
 import { pageMounter } from '../ui/mountPage';
 import { StatsPage } from '../ui/stats/StatsPage';
@@ -57,7 +58,7 @@ export function installStats(): void {
       select.value = flavorId;
       select.dispatchEvent(new Event('change', { bubbles: true }));
     },
-    discardExpired: (itemId, flavorId, opened) => app.App.discardExpired(itemId, flavorId, opened),
+    discardExpired: (itemId, flavorId, opened) => askDiscard(app, itemId, flavorId, opened),
     showCategory(category, status) {
       const { state, UI, CATEGORIES } = app;
       app.App.clearPantryFilters();

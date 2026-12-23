@@ -1,7 +1,7 @@
 // 旧代码（js/*.js）都挂在 window.MeowPantry 上。新代码只通过这个目录接触它，
 // 旧模块换完一个，就从这里删掉一段。这里只声明新代码用到的部分。
 
-import type { CardAction, Tier } from '../ui/pantry/types';
+import type { Tier } from '../ui/pantry/types';
 import type { ConfirmFact } from '../ui/dialogs/types';
 import type { FormShell } from '../ui/profile/types';
 import type { Portion, PortionItem } from './feed-portion';
@@ -81,7 +81,9 @@ interface LegacyUtils {
   formatInventoryItemSpec(item: LegacyItem): string;
   diffDaysBetween(from: string, to: string): number | null;
   /** 「余半罐」；没记录时为空。 */
-  formatRemainFractionText(fraction: unknown, unit: string, display: boolean): string;
+  formatRemainFractionText(fraction: unknown, unit: string, display?: boolean): string;
+  /** 在份量后面加上换算的克数，例如「剩余1/2罐（约43g）」。 */
+  computePortionGramLabel(label: string, fraction: number, spec: string): string;
   formatOpeningExpiry(days: number | null): string;
   formatPercent(value: number): string;
   formatPer100gPrice(price: unknown, currency: string | undefined, grams: unknown): string;
@@ -149,7 +151,7 @@ export interface LegacyItem extends ForecastItem {
   finishedDate?: string;
   archivedOpenedDate?: string;
   isSample?: boolean;
-  medicationUsageEvents?: { date: string; quantity: number; mode?: string; pending?: boolean }[];
+  medicationUsageEvents?: { id?: string; date: string; quantity: number; mode?: string; pending?: boolean }[];
 }
 
 /** 同款核销过的几批合在一起。 */
@@ -250,6 +252,9 @@ export interface StockEvent {
   beforeQty?: number;
   afterQty?: number;
   note: string;
+  /** 不写就是今天。 */
+  date?: string;
+  isSample?: boolean;
   openingDate?: string;
   supplyEvent?: 'opening_changed' | 'history_dates_changed';
 }
@@ -277,6 +282,13 @@ export interface LegacyDomain {
   stockUnitCorrectionError(item: LegacyItem, unit: string): string;
   syncStockUnitCorrection(item: LegacyItem, previousUnit: string): boolean;
   appendStockHistory(event: StockEvent): void;
+  /** 核销几件，返回实际核销的件数。 */
+  recordConsumedUnits(item: LegacyItem, quantity: number, date: string, note: string, adjustment: string | null, usageMode: string | undefined): number;
+  /** 把记录扣掉的库存退回去；库存后来又变过、退不了时返回 false。 */
+  revertConsumedFromLog(log: LegacyLog): boolean;
+  discardExpiredStock(item: LegacyItem, flavorId: string, opened: boolean, quantity: number): { error?: string; quantity?: number };
+  /** 一件就是一顿，例如一罐、一支。 */
+  isSingleServingUnit(item: LegacyItem): boolean;
   createStockArchive(item: LegacyItem, photosKnown: boolean, date: string | undefined, openedDate: string | undefined): LegacyItem | null;
   isFirstStockArchive(item: LegacyItem): boolean;
   /** 归档跟着改名字、规格等。 */
@@ -583,7 +595,8 @@ export interface MedicalConflict { id: string; local: LegacyVisit; incoming: Leg
 export interface FeedingAmount { primary: string; secondary?: string; grams: number | null; estimated?: boolean }
 
 export interface LegacyUI {
-  showToast(message: string, icon?: string): void;
+  /** placement 为 'bottom' 时显示在底部；action 是提示里的按钮。 */
+  showToast(message: string, icon?: string, placement?: string, action?: { label: string; onClick(): void }): void;
   openConfirm(title: string, message: string, okLabel: string, onConfirm: ConfirmResult, options?: ConfirmOptions): void;
   switchTab(tab: string): void;
   renderAll(options?: { resetMissingCategory?: boolean }): void;
@@ -777,17 +790,8 @@ export interface LegacyApp {
     importBackupFile(file: File, done: () => void): void;
     clearPantryFilters(): void;
     selectLogDate(date: string): void;
-    /** 记开封并写流水；已经开封时返回 false。 */
-    recordItemOpened(item: LegacyItem, date: string): boolean;
-    recordFlavorOpened(item: LegacyItem, flavor: LegacyFlavor, date: string): boolean;
-    /** 「已记录…」提示，带撤销。undoOpening 是只记了开封时的退回方法。 */
-    showFeedSavedToast(logId: string, undoOpening: (() => boolean) | null): void;
-    deleteFeedingLog(logId: string): void;
-    /** 开封、核销、删除、编辑、看流水等。 */
-    itemAction(action: CardAction, itemId: string): void;
     /** 切换详细 / 极简，并记住。 */
     selectPantryDisplay(display: 'card' | 'compact'): void;
-    discardExpired(itemId: string, flavorId: string, opened: boolean): void;
   };
   Forecast: {
     RESTOCK_DAYS: number;

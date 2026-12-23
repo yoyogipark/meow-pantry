@@ -1,6 +1,7 @@
 // 把记录弹窗（喂食、用药、营养品、护理）接到旧代码上：打开、关闭，以及保存前后要问用户的事。
 // 输入框以页面上的内容为准：每次操作先读出来，套用规则，再重画。
 
+import { showSavedToast } from './log-actions';
 import { pageMounter } from '../ui/mountPage';
 import { FeedForm } from '../ui/feed/FeedForm';
 import type { BatchView, FeedActions, FeedMode, FeedShell, FeedValues } from '../ui/feed/types';
@@ -155,7 +156,7 @@ export function installFeedForm(): void {
     if (result.blocked) return;
     const { log, undoOpening, finished } = result;
     Storage.saveToStorage(false, ok => {
-      if (ok && !(finished && log.portionChange)) app.App.showFeedSavedToast(log.id, undoOpening);
+      if (ok && !(finished && log.portionChange)) showSavedToast(app, log.id, undoOpening);
     });
     done();
     if (finished) askToFinish(log, finished, undoOpening);
@@ -164,7 +165,7 @@ export function installFeedForm(): void {
     const unit = item.unit || (item.category === 'med' ? '支' : '袋'), units = plan.sealedUnits ?? 1;
     app.UI.openConfirm(`这${units > 1 ? ' ' + units : ''}${unit}已用完，是否核销？`, '核销后将减少库存并更新归档。', '确认核销', () => {
       if (!finish()) return;
-      app.Storage.saveToStorage(false, ok => { if (ok) app.App.showFeedSavedToast(log.id, undoOpening); });
+      app.Storage.saveToStorage(false, ok => { if (ok) showSavedToast(app, log.id, undoOpening); });
       app.UI.renderAll();
     }, { confirmTone: 'accent', alternativeLabel: '暂不' });
   }

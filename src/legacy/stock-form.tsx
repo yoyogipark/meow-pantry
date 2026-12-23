@@ -1,6 +1,7 @@
 // 把录入 / 编辑商品表单接到旧代码上：打开、关闭、照片，以及保存前要问用户的事。
 // 输入框以页面上的内容为准：每次操作先读出来，套用规则，再重画。
 
+import { runItemAction } from './item-actions';
 import { similarLocation } from '../core/stock-form';
 import { pageMounter } from '../ui/mountPage';
 import { StockForm, syncCategories } from '../ui/stock/StockForm';
@@ -332,7 +333,7 @@ export function installStockForm(): void {
     pressed() { dirty = true; },
     back: () => requestClose(),
     save: () => save(),
-    remove: () => app.App.itemAction('delete', draft.id),
+    remove: () => runItemAction(app, 'delete', draft.id),
     buyAgain: () => openRestock(app.state.items.find(item => item.id === draft.id)),
     selectCategory(category) {
       act(changes => changes.selectCategory(category));

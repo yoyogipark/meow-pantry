@@ -1,5 +1,6 @@
 // 保存一条记录：检查内容、找出要再确认的地方、扣库存和记开封。询问用户的部分在 feed-form.tsx。
 
+import { openItem } from '../actions/stock';
 import type { FeedMode } from '../ui/feed/types';
 import { amountInUse, chosenFlavor, chosenItem, deduction, feedMode, otherProject, portionInUse, type FeedDraft } from './feed-draft';
 import type { FeedingChange, FeedingPlan, LegacyApp, LegacyItem, LegacyLog } from './globals';
@@ -183,7 +184,7 @@ export function addFeed(app: LegacyApp, draft: FeedDraft, feed: CheckedFeed): St
       if (plan.rollover && canOpen && !draft.open) return { problem: '请先打开开封开关，再扣减库存' };
       if (!plan.rollover && opens && !flavor && !item.isOpened) {
         beforeOpening = { revision: item.portionRevision || '', opened: false, openedDate: '', fraction: 0 };
-        app.App.recordItemOpened(item, date);
+        openItem(app, item, date);
       } else if (!plan.rollover && opens && flavor) {
         beforeOpening = { revision: flavor.revision, openedDate: flavor.openedDate, fraction: flavor.openRemainFraction, sharedOpenedDate: item.isOpened ? item.openedDate : '' };
         if (!Domain.openFlavor(item, flavor, date)) return { problem: '无法记录开封，请先检查库存状态' };
@@ -198,7 +199,7 @@ export function addFeed(app: LegacyApp, draft: FeedDraft, feed: CheckedFeed): St
     } else if (opens) {
       if (draft.rollover) return { problem: '请先开启库存扣减，用完旧余量后才能开新件' };
       undoOpening = openingUndo(app, item, flavor?.id);
-      if (!(flavor ? Domain.openFlavor(item, flavor, date) : app.App.recordItemOpened(item, date))) return { problem: '无法记录开封，请先检查库存状态' };
+      if (!(flavor ? Domain.openFlavor(item, flavor, date) : openItem(app, item, date))) return { problem: '无法记录开封，请先检查库存状态' };
     }
   } else if (!feed.homemade && draft.fromDaily && draft.manual) item = manualArchive(app, feed);
 

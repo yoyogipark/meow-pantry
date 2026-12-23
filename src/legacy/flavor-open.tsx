@@ -1,5 +1,7 @@
 // 混合口味的商品记开封：选口味和日期。
 
+import { openFlavor } from '../actions/stock';
+import { toastOpened } from './item-actions';
 import { pageMounter } from '../ui/mountPage';
 import { FlavorOpenSheet, type FlavorOpenActions } from '../ui/dialogs/FlavorOpenSheet';
 import { legacyApp, type LegacyItem } from './globals';
@@ -41,7 +43,11 @@ export function installFlavorOpen(): void {
     },
     open() {
       const item = currentItem(), flavor = item && app.Domain.findFlavor(item, flavorId);
-      if (item && flavor && date && app.App.recordFlavorOpened(item, flavor, date)) close();
+      if (!item || !flavor || !date) return;
+      const openedDate = date;
+      if (!openFlavor(app, item, flavor, openedDate, ok => { if (ok) toastOpened(app, openedDate); })) return;
+      app.UI.renderAll();
+      close();
     },
     close,
     bindSwipeClose: (sheet, onClose) => app.UI.bindSheetSwipeClose(sheet, onClose)

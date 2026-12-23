@@ -6978,6 +6978,13 @@ async function run() {
   assert.match(el('dailyQuickFeedBox').textContent, /快捷投喂/);
   const forecastBeforeDiscard = w.MeowPantry.Forecast.compute(state.items, state.stockHistory, state.settings.dailyFeedGrams, today).can;
   assert.equal(el('priorityFeedList').querySelector('[data-discard-item]'), null);
+  // 页面还没刷新、口味已经没了：不能当成「不分口味」继续丢弃
+  const { flavors: mixedFlavors, isOpened: mixedOpened, openedDate: mixedDate } = byId('discard-mixed');
+  Object.assign(byId('discard-mixed'), { flavors: null, isOpened: true, openedDate: utils.shiftDaysFromToday(-5) });
+  el('feedingExpiredList').querySelector('[data-discard-item="discard-mixed"][data-discard-flavor="old"]').click();
+  assert.ok(el('confirmModalBackdrop').classList.contains('hidden-view'));
+  assert.match(el('toastEl').textContent, /库存或效期已变化/);
+  Object.assign(byId('discard-mixed'), { flavors: mixedFlavors, isOpened: mixedOpened, openedDate: mixedDate });
   el('feedingExpiredList').querySelector('[data-discard-item="discard-mixed"][data-discard-flavor="old"]').click();
   assert.match(el('confirmMessage').textContent, /旧口味.*已开封/);
   assert.equal(el('confirmDiscardQuantity').readOnly, true);

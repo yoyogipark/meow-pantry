@@ -1,6 +1,7 @@
 // 把粮仓库存页接到旧代码上。筛选条件仍放在 state 里，别的页面跳过来时会直接改。
-// 开封、核销、删除等改数据的操作还在 js/app.js（App.itemAction）。
+// 开封、核销、删除等操作在 item-actions.ts。
 
+import { runItemAction } from './item-actions';
 import { BatchSheet } from '../ui/pantry/BatchSheet';
 import { PantryPage } from '../ui/pantry/PantryPage';
 import type { ListCard, PantryActions, PantryList, PantryTransient, PantryView } from '../ui/pantry/types';
@@ -183,7 +184,7 @@ export function installPantry(): void {
     card(action, itemId) {
       if (sheetCard && action !== 'log-feed') closeSheet();
       setUi({ menu: '', openRow: '' });
-      app.App.itemAction(action, itemId);
+      runItemAction(app, action, itemId);
     },
     openBatch,
     openRedeemed,

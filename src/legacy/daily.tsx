@@ -1,5 +1,6 @@
 // 把每日记录页接到旧代码上。旧代码照旧调用 UI.renderDailyView() 等函数，调用返回时页面已经更新。
 
+import { askDeleteLog } from './log-actions';
 import type { DailyActions, HistoryFilter } from '../ui/daily/types';
 import { DailyPage } from '../ui/daily/DailyPage';
 import { pageMounter } from '../ui/mountPage';
@@ -118,7 +119,7 @@ export function installDaily(): void {
     },
     selectDay(date) { selectDate(date); update(); focusSelectedDay(); },
     editLog: logId => app.UI.openEditFeedModal?.(logId),
-    deleteLog: logId => app.App.deleteFeedingLog(logId),
+    deleteLog: logId => askDeleteLog(app, logId),
     recordReminder(logId) {
       const log = app.state.logs.find(entry => entry.id === logId);
       if (log) app.UI.openFeedFromReminder?.(log);
