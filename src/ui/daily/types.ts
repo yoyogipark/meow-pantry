@@ -1,0 +1,141 @@
+// 每日记录页要显示的内容。文字都已经格式化好，组件只管排版。
+
+export type RecordType = 'food' | 'medication' | 'nursing';
+export type HistoryFilter = 'all' | RecordType;
+export type ReminderTone = '' | 'warning' | 'danger';
+
+export interface DailyHomeView {
+  dateLabel: string;
+  week: WeekView;
+  quickFeed: { itemId: string; label: string }[];
+  /** 字符串表示不能统计的原因。 */
+  totals: DayTotals | string;
+  counts: string;
+  /** 字符串表示记录读不出来。 */
+  records: DailyRecord[] | string;
+  isToday: boolean;
+}
+
+export interface WeekView {
+  title: string;
+  isLatest: boolean;
+  includesToday: boolean;
+  /** 每日记录读不出来时不显示日期。 */
+  hidden: boolean;
+  days: { date: string; weekday: string; day: number; label: string; hasRecord: boolean; selected: boolean }[];
+}
+
+export interface DayTotals {
+  title: string;
+  isToday: boolean;
+  /** 过去的日期显示「12月1日 · 已结束」。 */
+  dateTag: string;
+  cells: TotalCell[];
+  treatGrams: string;
+  unknown: string;
+  /** 一个目标都没设。 */
+  noTargets: boolean;
+}
+
+export interface TotalCell {
+  category: 'dry' | 'can' | 'freeze';
+  label: string;
+  grams: string;
+  isZero: boolean;
+  /** 例如「/50克」；没设目标时是空字符串。 */
+  target: string;
+  over: string;
+  percent: number;
+  /** 过去的日期才有。 */
+  status: { key: 'ok' | 'low' | 'over' | 'none'; label: string; note: string } | null;
+}
+
+export interface DailyRecord {
+  key: string;
+  logId: string;
+  type: RecordType;
+  name: string;
+  tooltip: string;
+  cover: { src: string; photoId?: string; category?: string } | null;
+  nursingIconHtml: string;
+  outcome: Outcome | null;
+  metaIcon: string;
+  meta: string;
+  reminder: RecordReminder | null;
+  note: string;
+  amount: { number: string; unit: string; converted: string };
+  time: { label: string; title: string; nextDay: boolean } | null;
+}
+
+export interface Outcome { label: string; emoji: string }
+export interface RecordReminder { tone: ReminderTone; date: string; suffix: string }
+
+export interface RemindersView {
+  title: string;
+  overdue: string;
+  summary: string;
+  tone: ReminderTone;
+  entries: Reminder[];
+}
+
+export interface Reminder {
+  logId: string;
+  tone: ReminderTone;
+  state: 'overdue' | 'today' | 'future';
+  /** 药品和营养品是 null，用听诊器图标。 */
+  nursingIconHtml: string | null;
+  brand: string;
+  name: string;
+  /** 一次做几项护理时，每项带自己的图标。 */
+  projects: { name: string; iconHtml: string }[];
+  status: string;
+  dates: string;
+}
+
+export interface HistoryView {
+  count: string;
+  filter: HistoryFilter;
+  emptyTypes: RecordType[];
+  /** 字符串表示记录读不出来。 */
+  months: { key: string; title: string; count: string; days: HistoryDay[] }[] | string;
+  emptyText: string;
+  hasMore: boolean;
+}
+
+export interface HistoryDay {
+  date: string;
+  day: number;
+  weekday: string;
+  isToday: boolean;
+  foods: { totals: string; status: { key: 'ok' | 'low' | 'over'; label: string } | null; times: string; firstName: string; more: string; clock: string } | null;
+  /** 「全部」里的一行文字。 */
+  medication: string;
+  nursing: string;
+  /** 只看用药或护理时，每条单独显示。 */
+  blocks: HistoryBlock[];
+}
+
+export interface HistoryBlock {
+  name: string;
+  outcome: Outcome | null;
+  amount: string;
+  detail: string;
+  time: string;
+  reminder: RecordReminder | null;
+}
+
+export interface DailyActions {
+  add(): void;
+  feed(itemId: string): void;
+  shiftWeek(days: number): void;
+  goToday(): void;
+  selectDay(date: string): void;
+  editLog(logId: string): void;
+  deleteLog(logId: string): void;
+  recordReminder(logId: string): void;
+  openHistory(): void;
+  closeHistory(): void;
+  filterHistory(filter: HistoryFilter): void;
+  loadMore(): void;
+  openHistoryDay(date: string): void;
+}

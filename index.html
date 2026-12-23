@@ -7,10 +7,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="喵喵粮仓">
   <meta name="color-scheme" content="light dark">
-  <meta name="application-version" content="798">
+  <meta name="application-version" content="799">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EE">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1E1B18">
-  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v798</title>
+  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v799</title>
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
@@ -21,13 +21,13 @@
   <link rel="modulepreload" href="./js/business-root.mjs">
   <link rel="modulepreload" href="./js/sha256.mjs">
   <link rel="modulepreload" href="./js/sha256-vendor.mjs">
-  <link rel="stylesheet" href="./css/tokens.css?v=798">
-  <link rel="stylesheet" href="./css/styles.css?v=798">
-  <link rel="stylesheet" href="./css/profile.css?v=798">
-  <link rel="stylesheet" href="./css/controls.css?v=798">
-  <link rel="stylesheet" href="./css/pantry.css?v=798">
-  <link rel="stylesheet" href="./css/stock-form.css?v=798">
-  <link rel="stylesheet" href="./css/daily.css?v=798">
+  <link rel="stylesheet" href="./css/tokens.css?v=799">
+  <link rel="stylesheet" href="./css/styles.css?v=799">
+  <link rel="stylesheet" href="./css/profile.css?v=799">
+  <link rel="stylesheet" href="./css/controls.css?v=799">
+  <link rel="stylesheet" href="./css/pantry.css?v=799">
+  <link rel="stylesheet" href="./css/stock-form.css?v=799">
+  <link rel="stylesheet" href="./css/daily.css?v=799">
 </head>
 <body>
   <section id="releaseStartupPanel" class="ios-card release-panel release-panel--lg" hidden role="status" aria-live="polite"
@@ -357,78 +357,8 @@
     </main>
 
     <!-- ==================== TAB 2: 每日记录 (DAILY FEEDING LOG) ==================== -->
-    <section id="viewDaily" class="hidden-view">
-      <div id="dailyHome">
-        <div class="daily-stack">
-          <header class="daily-calendar-header page-hero-header page-hero-header--action hang-tag">
-            <div class="daily-calendar-copy page-hero-copy">
-              <h2 class="page-title">每日记录</h2>
-              <p id="dailyDateLabel" class="daily-support"></p>
-            </div>
-            <span class="page-hero-cat" aria-hidden="true">
-              <svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg">
-                <use href="#header-cat-face"/>
-                <use href="#header-cat-paws"/>
-              </svg>
-            </span>
-            <button id="openQuickFeedBtn" type="button" class="btn-feed page-hero-action" aria-label="记录"><svg class="btn-feed__icon" width="14" height="14" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>记录</span></button>
-          </header>
-          <section class="daily-week daily-calendar-card page-hero-card calendar-tray" aria-label="选择记录日期">
-            <div class="daily-week-heading">
-              <button id="dailyPrevWeek" type="button" class="daily-icon-btn" aria-label="上一周"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
-              <button id="dailyWeekTitle" type="button" class="daily-week-title" aria-label="查看全部历史记录">
-                <span id="dailyWeekTitleText"></span>
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
-              </button>
-              <button id="dailyNextWeek" type="button" class="daily-icon-btn" aria-label="下一周"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
-              <div id="dailyPastWeek" class="hidden-view">
-                <button id="goTodayBtn" type="button" class="ios-btn-text" aria-label="回到今天">今天</button>
-                <span id="dailyPastDate" class="hidden-view"></span>
-              </div>
-            </div>
-            <div id="dailyWeekDays" class="daily-week-days"></div>
-          </section>
-
-          <section id="dailyMedReminders" class="hidden-view" aria-label="护理与用药提醒"></section>
-          <div id="dailyQuickFeedBox"></div>
-          <section id="dailyTotals" class="ios-card daily-card" aria-label="喂食合计"></section>
-
-          <section class="daily-detail-card" aria-labelledby="dailyDetailTitle">
-            <div class="daily-heading daily-detail-heading">
-              <h3 id="dailyDetailTitle" class="daily-section-title">当日明细</h3>
-              <span id="dailyTotalCountBadge" class="daily-detail-count"></span>
-            </div>
-            <div id="dailyFeedTimeline"></div>
-            <div class="daily-heading daily-detail-footer">
-              <span class="daily-support">更早的记录</span>
-              <button id="jumpToAllDatesBtn" type="button" class="ios-btn-text">查看全部历史 ›</button>
-            </div>
-          </section>
-        </div>
-      </div>
-
-      <div id="dailyHistory" class="daily-stack hidden-view">
-        <div class="subpage-header">
-          <div class="form-page-bar"><button id="dailyHistoryBack" type="button" class="back-pill subpage-back" aria-label="返回每日记录"><svg class="ui-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg><span>返回每日记录</span></button></div>
-          <header class="page-header page-hero-card page-hero-header hang-tag subpage-tag">
-            <div class="page-header__copy page-hero-copy">
-              <h2 class="page-title">历史记录</h2>
-              <p id="dailyHistoryCount" class="daily-support"></p>
-            </div>
-            <span class="page-hero-cat" aria-hidden="true"><svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg"><use href="#header-cat-face"/><use href="#header-cat-paws"/></svg></span>
-          </header>
-        </div>
-        <div id="dailyHistoryFilters" class="filter-chips no-scrollbar" role="group" aria-label="历史记录筛选">
-          <button type="button" data-daily-history-filter="all" class="pill-chip">全部</button>
-          <button type="button" data-daily-history-filter="food" class="pill-chip">喂食</button>
-          <button type="button" data-daily-history-filter="medication" class="pill-chip">用药</button>
-          <button type="button" data-daily-history-filter="nursing" class="pill-chip">护理</button>
-        </div>
-        <div id="dailyHistoryList" class="daily-stack"></div>
-        <button id="dailyHistoryMore" type="button" class="ios-btn ios-btn-secondary">加载更多</button>
-        <p id="dailyHistoryEnd" class="daily-support daily-history-end">已显示全部</p>
-      </div>
-    </section>
+    <!-- 内容由 src/ui/daily/DailyPage.tsx 生成 -->
+    <section id="viewDaily" class="hidden-view"></section>
 
     <!-- ==================== TAB 3: 喂养分析 (FEEDING ANALYTICS) ==================== -->
     <!-- 内容由 src/ui/stats/StatsPage.tsx 生成 -->
@@ -1382,22 +1312,21 @@
   </div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=798"></script>
-  <script src="./js/constants.js?v=798"></script>
-  <script src="./js/utils.js?v=798"></script>
-  <script src="./js/bundle.js?v=798"></script>
-  <script src="./js/domain.js?v=798"></script>
-  <script src="./js/authority-budget.js?v=798"></script>
-  <script src="./js/storage.js?v=798"></script>
-  <script src="./js/stats.js?v=798"></script>
-  <script src="./js/modal.js?v=798"></script>
-  <script src="./js/ui.js?v=798"></script>
-  <script src="./js/ui-pantry.js?v=798"></script>
-  <script src="./js/ui-daily.js?v=798"></script>
-  <script src="./js/ui-settings.js?v=798"></script>
-  <script src="./js/cat-profile.js?v=798"></script>
-  <script src="./js/medical-record.js?v=798"></script>
-  <script src="./js/ui-profile.js?v=798"></script>
-  <script src="./js/app.js?v=798"></script>
+  <script src="./js/covers.js?v=799"></script>
+  <script src="./js/constants.js?v=799"></script>
+  <script src="./js/utils.js?v=799"></script>
+  <script src="./js/bundle.js?v=799"></script>
+  <script src="./js/domain.js?v=799"></script>
+  <script src="./js/authority-budget.js?v=799"></script>
+  <script src="./js/storage.js?v=799"></script>
+  <script src="./js/stats.js?v=799"></script>
+  <script src="./js/modal.js?v=799"></script>
+  <script src="./js/ui.js?v=799"></script>
+  <script src="./js/ui-pantry.js?v=799"></script>
+  <script src="./js/ui-settings.js?v=799"></script>
+  <script src="./js/cat-profile.js?v=799"></script>
+  <script src="./js/medical-record.js?v=799"></script>
+  <script src="./js/ui-profile.js?v=799"></script>
+  <script src="./js/app.js?v=799"></script>
 </body>
 </html>

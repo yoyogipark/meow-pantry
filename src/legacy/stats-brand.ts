@@ -47,7 +47,7 @@ function foodPreferences(app: LegacyApp, logs: LegacyLog[], today: string): Food
     if (product === log && log.itemId) id = JSON.stringify([id, log.itemId]); // 商品已删除：按原批次分开算
     const row = group.products.get(id);
     if (row) row.count++;
-    else group.products.set(id, { brand: product.brand, name: product.name, spec: Utils.formatItemSpec(product), count: 1 });
+    else group.products.set(id, { brand: product.brand ?? '', name: product.name, spec: Utils.formatItemSpec(product), count: 1 });
   }
   // 零食和其他按「今天以前有喂食记录的天数」算日均
   const pastDates = new Set(logs.map(log => log.date).filter(date => date && date < today));

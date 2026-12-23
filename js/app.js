@@ -493,6 +493,7 @@
     startStableEntry();
   };
 
+  App.selectLogDate = selectLogDate;
   function selectLogDate(date) {
     MP.state.selectedLogDate = date;
     followToday = date === Utils.getLocalTodayStr();
@@ -511,6 +512,7 @@
     document.getElementById('searchInput').value = '';
   }
 
+  App.deleteFeedingLog = handleDeleteFeedingLog;
   function handleDeleteFeedingLog(logId) {
     var st = MP.state;
     var targetLog = st.logs.find(function (lg) { return lg.id === logId; });
@@ -1416,14 +1418,6 @@
     });
 
     // 5. Daily Feeding Log Controls & Quick Feed
-    document.getElementById('openQuickFeedBtn').addEventListener('click', function () {
-      UI.openFeedModal('', st.dailyDateSelected ? st.selectedLogDate : undefined, false, false, true);
-    });
-    document.getElementById('dailyQuickFeedBox').addEventListener('click', function (ev) {
-      var btn = ev.target.closest('[data-quick-feed-item]');
-      if (!btn) return;
-      UI.openFeedModal(btn.getAttribute('data-quick-feed-item'), st.dailyDateSelected ? st.selectedLogDate : undefined, false, false, true);
-    });
     document.getElementById('closeFeedModalBtn').addEventListener('click', UI.requestCloseFeedModal);
     document.getElementById('feedModalBackdrop').addEventListener('click', function (ev) {
       if (ev.target === document.getElementById('feedModalBackdrop')) UI.requestCloseFeedModal();
@@ -1453,66 +1447,6 @@
       onBack: function () { UI.requestCloseItemModal(); }
     });
 
-    ['dailyPrevWeek', 'dailyNextWeek'].forEach(function (id, index) {
-      document.getElementById(id).addEventListener('click', function () {
-        st.dailyDateSelected = true;
-        selectLogDate(UI.shiftDailyWeek(index ? 7 : -7));
-        UI.renderDailyView();
-      });
-    });
-    document.getElementById('goTodayBtn').addEventListener('click', function () {
-      st.dailyDateSelected = true;
-      var today = Utils.getLocalTodayStr();
-      selectLogDate(today);
-      UI.syncDailyWeek(today, true);
-      UI.renderDailyView();
-      document.querySelector('#dailyWeekDays [aria-current="date"]').focus();
-    });
-    document.getElementById('dailyWeekDays').addEventListener('click', function (ev) {
-      var day = ev.target.closest('[data-daily-date]');
-      if (!day) return;
-      st.dailyDateSelected = true;
-      selectLogDate(day.dataset.dailyDate);
-      UI.renderDailyView();
-      document.querySelector('#dailyWeekDays [aria-current="date"]').focus();
-    });
-
-    document.getElementById('dailyFeedTimeline').addEventListener('click', function (ev) {
-      var addBtn = ev.target.closest('[data-daily-add]');
-      if (addBtn) { UI.openFeedModal('', st.dailyDateSelected ? st.selectedLogDate : undefined, false, false, true); return; }
-      var action = ev.target.closest('[data-edit-log], [data-del-log]');
-      if (action) {
-        var menu = action.closest('details');
-        menu.open = false;
-        menu.querySelector('summary').focus();
-      }
-      var editBtn = ev.target.closest('[data-edit-log]');
-      if (editBtn) {
-        UI.openEditFeedModal(editBtn.getAttribute('data-edit-log'));
-        return;
-      }
-      var delBtn = ev.target.closest('[data-del-log]');
-      if (delBtn) handleDeleteFeedingLog(delBtn.getAttribute('data-del-log'));
-    });
-
-    window.addEventListener('resize', UI.syncDailyQuickFeedFade);
-    document.getElementById('dailyWeekTitle').addEventListener('click', UI.openDailyHistory);
-    document.getElementById('jumpToAllDatesBtn').addEventListener('click', UI.openDailyHistory);
-    document.getElementById('dailyHistoryBack').addEventListener('click', UI.closeDailyHistory);
-    document.getElementById('dailyHistoryMore').addEventListener('click', UI.loadMoreDailyHistory);
-    document.getElementById('dailyHistoryFilters').addEventListener('click', function (ev) {
-      var btn = ev.target.closest('[data-daily-history-filter]');
-      if (btn) UI.filterDailyHistory(btn.dataset.dailyHistoryFilter);
-    });
-    document.getElementById('dailyHistoryList').addEventListener('click', function (ev) {
-      var btn = ev.target.closest('[data-daily-history-date]');
-      if (!btn) return;
-      st.dailyDateSelected = true;
-      selectLogDate(btn.dataset.dailyHistoryDate);
-      UI.syncDailyWeek(st.selectedLogDate);
-      UI.closeDailyHistory();
-      document.querySelector('#dailyWeekDays [aria-current="date"]').focus();
-    });
     document.addEventListener('click', function (ev) {
       document.querySelectorAll('.daily-record-menu[open]').forEach(function (menu) {
         if (!menu.contains(ev.target)) menu.open = false;
@@ -2364,11 +2298,6 @@
     };
     bindListPageButtons('tierPaginationBar', 'palTierCardsList', 'tierPage', function () { Stats.renderStatsView(); });
 
-    document.getElementById('dailyMedReminders').addEventListener('click', function (ev) {
-      var button = ev.target.closest('[data-record-reminder]');
-      var log = button && st.logs.find(function (entry) { return entry.id === button.dataset.recordReminder; });
-      if (log) UI.openFeedFromReminder(log);
-    });
     // 8. Stock Operation History Modal Controls
     var historyButton = document.getElementById('openStockHistoryBtn');
     var historyPressTimer;
@@ -3621,6 +3550,7 @@
       node.setAttribute('href', '#ui-' + MP.ICON_OPEN);
     });
     UI.initModalAccessibility();
+    UI.mountDailyView();
     UI.mountStatsView();
     UI.mountSettingsView();
     if (MP.CatProfileUI) MP.CatProfileUI.bindEvents();

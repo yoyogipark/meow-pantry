@@ -177,6 +177,16 @@ async function main() {
   const badDependency = structuredClone(a.manifest);
   badDependency.dependencies[0].reference = '../../another/index.html';
   await assert.rejects(setup(packageFrom(badDependency)).install(), /escaped release directory/);
+  // 声明的脚本要和包里 js/ 下的 .js 文件完全对应：少一个、换成别的都不行。
+  for (const change of [
+    scripts => scripts.slice(1),
+    scripts => [...scripts.slice(1), 'sw.js'],
+    scripts => [...scripts, 'sw.js']
+  ]) {
+    const wrongScripts = structuredClone(a.manifest);
+    wrongScripts.roles.classicScripts = change(wrongScripts.roles.classicScripts);
+    await assert.rejects(setup(packageFrom(wrongScripts)).install(), /Invalid resource roles/);
+  }
 
   for (const isAffected of [url => url.endsWith('/' + missing), url => url.endsWith(marker)]) {
     const caches = new CacheStorage();

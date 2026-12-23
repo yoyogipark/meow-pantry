@@ -92,7 +92,7 @@ const flows = {
 
     // 改份量只改记录，不动已经扣过的库存。
     await app.dailyMenu('edit');
-    await app.feedAmount('50g');
+    await app.feedAmount('50'); // 只填数字，沿用原来的克
     await app.saveFeed();
     assert.match(await app.dailyRow('三文鱼罐'), /50 ?克/);
     await app.tab('pantry');
@@ -190,6 +190,50 @@ const flows = {
     assert.equal(await app.dailyRowCount(), 0);
     await app.pickDay('2026-12-02');
     assert.equal(await app.dailyRowCount(), 1);
+  },
+
+  async '每日记录：提醒、翻周、历史筛选、回到那一天'(app) {
+    const { page } = app;
+    await app.tab('settings');
+    await app.restoreZip(path.join(__dirname, 'fixtures/pantry-backup.zip'), 'replace');
+    await app.tab('daily');
+    assert.equal(await app.dailyRowCount(), 4);
+
+    // 从提醒记一次用药，提醒随之消失。
+    await page.tap('.daily-care-reminder-summary');
+    await page.tap('[data-record-reminder]');
+    await page.choose('#feedMedicationUsageMode', 'single');
+    await app.saveFeed();
+    await app.waitConfirm('是否核销');
+    await app.confirm();
+    await page.waitGone('.med-reminder-group');
+    assert.match(await app.dailyRow('外用滴剂'), /用药/);
+
+    await page.tap('#dailyPrevWeek');
+    assert.match(await page.text('#dailyWeekTitleText'), /11\/19–11\/25|11月 · 19–25日/);
+    await page.tap('#goTodayBtn');
+    assert.match(await page.text('#dailyWeekTitleText'), /11\/26–12\/2/);
+
+    await app.openHistory('nursing');
+    assert.match(await page.text('#dailyHistoryCount'), /护理 · 共 1 天有记录/);
+    await page.tap('[data-daily-history-filter=food]');
+    await page.tap('#dailyHistoryMore');
+    assert.match(await page.text('#dailyHistoryEnd'), /已显示全部/);
+    await page.tap('[data-daily-history-date="2026-11-20"]');
+    assert.match(await page.text('#dailyDateLabel'), /11月20日/);
+    assert.equal(await app.dailyRowCount(), 2);
+
+    // 选过日期后，新记录记到那一天。
+    await page.tap('[data-quick-feed-item]', '鸡肉全期猫粮');
+    await app.feedAmount('5g');
+    await app.saveFeed();
+    assert.equal(await app.dailyRowCount(), 3);
+    await app.reload();
+    await app.tab('daily');
+    await app.openHistory('food');
+    await page.tap('#dailyHistoryMore');
+    await page.tap('[data-daily-history-date="2026-11-20"]');
+    assert.equal(await app.dailyRowCount(), 3);
   },
 
   async '猫咪档案：新建、体重、就医'(app) {

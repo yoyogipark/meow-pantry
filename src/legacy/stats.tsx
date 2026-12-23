@@ -1,9 +1,8 @@
 // 把喂养分析页接到旧代码上。旧代码照旧调用 Stats.renderStatsView()，调用返回时页面已经更新。
 // 当前子页、筛选和展开状态仍放在 MeowPantry.state 里，和其他页面共用。
 
-import { flushSync } from 'react-dom';
-import { createRoot, type Root } from 'react-dom/client';
 import type { StatsActions, StatsView } from '../ui/stats/types';
+import { pageMounter } from '../ui/mountPage';
 import { StatsPage } from '../ui/stats/StatsPage';
 import { remeasureAll } from '../ui/useRemeasure';
 import { legacyApp } from './globals';
@@ -21,14 +20,11 @@ const emptyStats = {
 
 export function installStats(): void {
   const app = legacyApp();
-  let root: Root | null = null;
+  const mount = pageMounter('viewStats');
   let view: StatsView = { blocked: false, tab: 'stock', ...emptyStats };
   const toggles: StockToggles = { selectedEffect: '', effectListExpanded: false, timelineExpanded: false };
 
-  function show(): void {
-    root ??= createRoot(document.getElementById('viewStats')!);
-    flushSync(() => root!.render(<StatsPage view={view} actions={actions} />));
-  }
+  const show = () => mount(<StatsPage view={view} actions={actions} />);
 
   function render(): void {
     const { state, Storage, Stats, Utils } = app;

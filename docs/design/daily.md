@@ -2,6 +2,8 @@
 
 > 从 `DESIGN-SYSTEM.md` 拆出，§ 编号不变；通用规则（颜色、按钮、弹窗、间距、滚动等）仍以 `DESIGN-SYSTEM.md` 和 `TYPOGRAPHY.md` 为准。
 
+页面结构在 `src/ui/daily/`（React），显示内容由 `src/legacy/daily-*.ts` 整理，样式仍在 `css/`。喂食弹窗还在 `index.html` 和 `js/ui.js`。
+
 ## 12. 每日记录页（方案 D，`css/daily.css`）
 
 - 页面底色 `--page-bg`（含滚动到底的空白）；底色上不加点点、渐变或纹理。左右边距和吊牌按 §13 共通规范，与其他页一致。

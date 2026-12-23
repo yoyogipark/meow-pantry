@@ -122,13 +122,7 @@
     if (tabRenderers[tabName] && (staleTabs.has(tabName) || tabName === 'settings' || tabName === 'profile')) {
       renderTab(tabName);
     }
-    if (tabName === 'daily') {
-      UI.syncDailyQuickFeedFade();
-      UI.syncDailyRecordTimes();
-    }
-    if (tabName === 'stats') {
-      Stats.syncCareExpandability();
-    }
+    UI.remeasure();
     window.scrollTo(0, 0);
   };
 
@@ -1103,6 +1097,9 @@
 
   UI.defaultFeedUnit = function (item, category) {
     category = item?.category || category;
+    // 编辑记录时沿用原来的单位：原来记「30g」，只改成「50」就是 50g，不会变成 50 罐。换了商品时只沿用克。
+    var recorded = document.getElementById('feedAmountInput').dataset;
+    if (recorded.recordedUnit && (recorded.recordedUnit === 'g' || (item?.id || '') === recorded.recordedItem)) return recorded.recordedUnit;
     if (category === 'dry') return 'g';
     if (!item) return '';
     if (category === 'can') return UI.feedUnitMode(item) === 'g' ? 'g' : (item.unit || '');
@@ -1551,6 +1548,7 @@
     document.getElementById('feedMedicationUsageMode').value = '';
     document.getElementById('feedCustomReminderDays').value = '';
     document.getElementById('feedAmountInput').placeholder = '如 1/2、1/3、40g';
+    delete document.getElementById('feedAmountInput').dataset.recordedUnit;
     delete document.getElementById('feedFlavorPal').dataset.manual;
     UI.syncFeedFlavor(null);
     syncPortionChips(null);
@@ -1674,9 +1672,16 @@
     document.getElementById('feedBrandInput').value = lg.brand || '';
     document.getElementById('feedNameInput').value = lg.name || '';
     document.getElementById('feedAmountInput').value = lg.amount || '';
+    delete document.getElementById('feedAmountInput').dataset.recordedUnit;
     var legacyAmount = UI.normalizeFeedAmount(lg.amount, linkedBatch, lg.category, false);
     if (MP.isFoodCategory(lg.category) && !legacyAmount.value) document.getElementById('feedAmountInput').dataset.requireExplicitUnit = 'true';
     else delete document.getElementById('feedAmountInput').dataset.requireExplicitUnit;
+    var recordedUnit = MP.isFoodCategory(lg.category) && legacyAmount.value ? legacyAmount.value.replace(/^(?:半|[\d./]+)/, '') : '';
+    // 千克不沿用：把「1kg」改成「50」多半是想写克
+    if (recordedUnit && !/^(kg|千克)$/i.test(recordedUnit)) {
+      document.getElementById('feedAmountInput').dataset.recordedUnit = /^(g|克)$/i.test(recordedUnit) ? 'g' : recordedUnit;
+      document.getElementById('feedAmountInput').dataset.recordedItem = lg.itemId || '';
+    }
     delete document.getElementById('feedDeductStock').dataset.userOff;
     document.getElementById('feedNoteInput').value = lg.note || '';
     delete document.getElementById('feedForm').dataset.reminderSourceId;

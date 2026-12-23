@@ -1,11 +1,10 @@
 // 把设置页接到旧代码上：从 MeowPantry 取数据、交给 SettingsPage 显示，并提供点击后的处理。
 // 旧代码照旧调用 UI.renderSettingsView()，调用返回时页面已经更新。
 
-import { flushSync } from 'react-dom';
-import { createRoot, type Root } from 'react-dom/client';
 import { clearAllData, setDailyFeed, setDefaultCurrency, setWarnDays } from '../actions/settings';
 import { backupStatus, formatDateTime, formatSnapshotTime, type BackupStatus, type BackupStatusInput } from '../core/backup-status';
 import type { FoodCategory } from '../core/forecast';
+import { pageMounter } from '../ui/mountPage';
 import { SettingsPage, type SettingsActions, type SettingsView } from '../ui/settings/SettingsPage';
 import { legacyApp, type BackupToken } from './globals';
 
@@ -13,7 +12,7 @@ const messageOf = (error: unknown) => (error instanceof Error && error.message) 
 
 export function installSettings(): void {
   const app = legacyApp();
-  let root: Root | null = null;
+  const mount = pageMounter('viewSettings');
   let clearing = false;
   // 需要等待才知道的内容，拿到后重新显示。
   let medicalPhotos: BackupStatusInput['medicalPhotos'] = 'none';
@@ -76,9 +75,7 @@ export function installSettings(): void {
   }
 
   function show(backup = currentBackup()): void {
-    root ??= createRoot(document.getElementById('viewSettings')!);
-    const view = currentView(backup);
-    flushSync(() => root!.render(<SettingsPage view={view} actions={actions} />));
+    mount(<SettingsPage view={currentView(backup)} actions={actions} />);
   }
 
   // 设置按钮上的小圆点和首页横幅还是旧页面的元素，跟着备份状态一起更新。

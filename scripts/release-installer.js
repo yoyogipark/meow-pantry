@@ -128,11 +128,13 @@ function createReleaseInstaller(descriptor, { scope, caches, fetch, crypto, Resp
     }
     check(descriptor.files.every(path => files.has(path)), 'Invalid required resource set');
     const { roles } = manifest;
+    // Every packaged js/*.js must be declared as a classic script, and nothing else.
+    const scriptCount = [...files.keys()].filter(file => /^js\/.*\.js$/.test(file)).length;
     check(roles?.entry === 'index.html' && roles.worker === 'sw.js' && roles.webManifest === 'manifest.json' &&
       [roles.entry, roles.worker, roles.webManifest].every(file => files.has(file)) &&
-      Array.isArray(roles.classicScripts) && roles.classicScripts.length === 17 &&
+      Array.isArray(roles.classicScripts) && roles.classicScripts.length === scriptCount &&
       new Set(roles.classicScripts).size === roles.classicScripts.length &&
-      roles.classicScripts.every(file => file.endsWith('.js') && files.has(file)) &&
+      roles.classicScripts.every(file => /^js\/.*\.js$/.test(file) && files.has(file)) &&
       Array.isArray(roles.modules) && new Set(roles.modules).size === roles.modules.length &&
       roles.modules.every(file => file.endsWith('.mjs') && files.has(file)), 'Invalid resource roles');
 

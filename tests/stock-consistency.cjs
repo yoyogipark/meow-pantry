@@ -7479,6 +7479,23 @@ async function run() {
   assert.equal(historicalUnitless.amount, '12克');
   assert.equal(unitDry.openRemainFraction, remainingAfterDeduction);
   assert.equal(state.logs.length, 1);
+  // 编辑时只填数字，沿用原来的单位；不沿用千克。
+  for (const [recorded, typed, expected, label] of [['12g', '20', '20g', '克'], ['1袋', '2', '2袋', '袋'], ['1kg', '50', '50g', '克']]) {
+    historicalUnitless.amount = recorded;
+    ui.openEditFeedModal(historicalUnitless.id);
+    assert.equal(el('feedAmountDefaultUnit').textContent, '默认：' + label);
+    set('feedAmountInput', typed);
+    el('feedForm').requestSubmit();
+    if (!el('confirmModalBackdrop').classList.contains('hidden-view')) el('confirmOkBtn').click();
+    assert.equal(historicalUnitless.amount, expected, recorded + ' → ' + typed);
+  }
+  // 编辑过的单位不会带到下一条新记录。
+  historicalUnitless.amount = '1袋';
+  ui.openEditFeedModal(historicalUnitless.id);
+  ui.closeFeedModal();
+  ui.openFeedModal(unitDry.id, today);
+  assert.equal(el('feedAmountDefaultUnit').textContent, '默认：克');
+  ui.closeFeedModal();
   historicalUnitless.amount = '0';
   ui.openEditFeedModal(historicalUnitless.id);
   set('feedAmountInput', '2');

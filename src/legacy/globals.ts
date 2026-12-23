@@ -8,6 +8,18 @@ interface LegacyUtils {
   openShelfDaysRemaining(openedDate: string | undefined, limit: number | undefined, today: string): number | null;
   countsAsMeal(item: ForecastItem): boolean;
   getLocalTodayStr(): string;
+  /** 护理和提醒用的「今天」。 */
+  getTodayStr(): string;
+  /** 喂食用的「今天」：凌晨算前一天。 */
+  getFeedingDate(): string;
+  shiftDaysFromDate(date: string, days: number): string;
+  getWeekdayName(date: string): string;
+  formatSentenceDate(date: string): string;
+  formatFeedingDate(date: string): string;
+  formatRelativeYearDate(date: string | undefined, today: string): string;
+  normalizeFeedingDateTime(value: unknown): string;
+  normalizeMealSlot(slot: unknown): string;
+  mealSlotOptions(): { id: string; label: string; icon: string }[];
   formatNumber(value: number, maxDigits?: number): string;
   formatQuantity(value: number, unit: string): string;
   formatFileSize(bytes: number): string;
@@ -17,7 +29,7 @@ interface LegacyUtils {
   formatExpiryShort(days: number | null, opening: boolean): string;
   formatMonthLabel(month: string): string;
   formatListDate(date: string | undefined, fallback: string): string;
-  formatItemSpec(item: LegacyItem | LegacyLog): string;
+  formatItemSpec(item: LogProduct): string;
   normalizeDateStr(date: string | undefined): string;
   round2(value: number): number;
   isSnackCan(item: LegacyItem): boolean;
@@ -26,7 +38,7 @@ interface LegacyUtils {
   nursingProjectIcon(project: string): string;
   effectBadge(tag: string, options: { count: string; selected: boolean }): string;
   /** 返回 <img> 的属性：src="…" data-photo-id="…" data-photo-category="…" */
-  photoAttributes(src: string, item: LegacyItem): string;
+  photoAttributes(src: string, item: LogProduct): string;
   effectInfo(tag: string): { col: string; bg: string; fill: string; extra: string };
   /** 按 state[pageKey] 取出当前页，并直接更新翻页条。 */
   paginateList<T>(entries: T[], state: LegacyState, pageKey: 'tierPage', pager: HTMLElement): T[];
@@ -47,6 +59,10 @@ export interface LegacyItem extends ForecastItem {
   price?: number;
   currency?: Currency;
   prodDate?: string;
+  subtype?: string;
+  spec?: string;
+  batchCode?: string;
+  location?: string;
   flavors?: LegacyFlavor[] | null;
   eatenCount?: number;
   consumedCount?: number;
@@ -62,8 +78,30 @@ export interface LegacyLog {
   brand: string;
   name: string;
   itemId: string;
+  amount?: string;
+  note?: string;
+  mealSlot?: string;
+  subtype?: string;
+  flavorName?: string;
+  /** 实际喂食时间，例如 2026-12-02T18:20。 */
+  fedAt?: string;
+  /** 旧版本留下的时间。 */
+  time?: unknown;
+  timestamp?: unknown;
   careProjects?: string[];
   careOther?: string;
+  medicationOutcome?: string;
+  nextDueDate?: string;
+  reminderDays?: number;
+  reminderDone?: boolean;
+  deductedUnit?: number;
+  deductedFrac?: number;
+  /** 记录时商品的规格，商品改了或删了也能换算。 */
+  productSpec?: string;
+  productUnit?: string;
+  productUnitWeightGrams?: number;
+  productFeedUsageUnit?: string;
+  productFeedUsagePerItem?: number;
 }
 
 export interface ItemEvaluation {
@@ -72,6 +110,10 @@ export interface ItemEvaluation {
   openRemaining: number | null;
   effectiveDays: number;
 }
+
+/** 记录对应的商品；商品已删除时就是记录自己。 */
+export type LogProduct = (LegacyItem | LegacyLog | { brand?: string; name: string; category: Category }) &
+  Partial<Pick<LegacyItem, 'unit' | 'spec' | 'subtype'>> & { unit_net_weight_g?: unknown };
 
 /** 一批库存里到期日不同的一部分（按口味、是否开封分开）。 */
 export interface StockEntry {
@@ -93,8 +135,12 @@ export interface LegacyDomain {
   getSupplyUsageEstimates(items: LegacyItem[], history: unknown[]): {
     item: LegacyItem; quantity: number; remainingDays: number | null; averageCycleDays: number | null; openedCount: number; sampleCount: number;
   }[];
-  resolveLogProduct(log: LegacyLog, keepLog?: boolean): LegacyItem | LegacyLog;
-  getProductGroupKey(item: LegacyItem | LegacyLog): string;
+  resolveLogProduct(log: LegacyLog, forRanking?: boolean): LogProduct;
+  getCareType(log: LegacyLog): 'nursing' | 'medication' | '';
+  nursingLabel(log: LegacyLog): string;
+  /** 零食罐不算正餐。 */
+  logCountsAsMeal(log: LegacyLog): boolean;
+  getProductGroupKey(item: LogProduct): string;
 }
 
 export interface CategoryStats {
@@ -174,6 +220,9 @@ export interface LegacyState {
   pantryHealthFilter: string;
   pantryPage: number;
   catFilter: string;
+  selectedLogDate: string;
+  /** 用户自己选过日期：新记录就记到那一天。 */
+  dailyDateSelected?: boolean;
   statsSubTab: 'stock' | 'pal' | 'brand';
   statsPalGroup: string;
   statsTierTab: string;
@@ -203,7 +252,7 @@ type Done = (ok: boolean) => void;
 export interface LegacyStorage {
   canMutate(): boolean;
   notifyWriteBlocked(): void;
-  getPreviewSources(): { settings?: string; mixed?: boolean } | null;
+  getPreviewSources(): { settings?: string; logs?: string; mixed?: boolean } | null;
   saveToStorage(silent?: boolean, done?: Done, options?: { requireComplete?: boolean; recoveryPoint?: unknown }): void;
   captureConfirmation(): Confirmation;
   confirmationStillCurrent(confirmation: Confirmation): boolean;
@@ -227,6 +276,9 @@ export interface ConfirmOptions {
   facts?: { label: string; value: string; long?: boolean }[];
 }
 
+/** 一条记录的份量：primary 是显示的文字，secondary 是换算出来的「约 43 克」。 */
+export interface FeedingAmount { primary: string; secondary?: string; grams: number | null; estimated?: boolean }
+
 export interface LegacyUI {
   showToast(message: string, icon?: string): void;
   openConfirm(title: string, message: string, okLabel: string, onConfirm: () => void, options?: ConfirmOptions): void;
@@ -237,16 +289,31 @@ export interface LegacyUI {
   hideRestoreProgress(): void;
   isBackupBannerSnoozed(): boolean;
   countExpiringBatches(): number;
-  getFeedingAmount(log: LegacyLog): { grams: number | null };
   stockMood(quantity: number, unit: string): string;
   catFace(kind: 'stock', mood: string): string;
-  openFeedModal(itemId: string): void;
+  /** date 不传时用当前时间；fromDaily 表示从每日记录页打开。 */
+  openFeedModal(itemId: string, date?: string, reopen?: boolean, manual?: boolean, fromDaily?: boolean): void;
+  openEditFeedModal(logId: string): void;
+  openFeedFromReminder(log: LegacyLog): void;
+  /** 把「半罐」「1/2袋」换成占一件的比例。 */
+  parseFeedPortion(text: string, item: { unit?: string; feedUsageUnit?: string; feedUsagePerItem?: number }):
+    { valid?: boolean; finish?: boolean; fraction?: number };
   openRestockModal(item: LegacyItem, options: { blankDates: boolean }): void;
   /** 估算备份大小；算好时调用 show（可能是立即，也可能稍后，也可能不调用）。 */
   estimateBackupSize(preview: boolean, writable: boolean, show: (bytes: number) => void): void;
   logStorageDiagnostics(preview: boolean, writable: boolean): void;
   pendingBackupExport?: PendingBackupExport | null;
   // 由新代码提供
+  getFeedingAmount(log: LegacyLog): FeedingAmount;
+  /** 页面从隐藏变为显示后，重新按宽度调整。 */
+  remeasure?(): void;
+  mountDailyView?(): void;
+  renderDailyView?(): void;
+  renderMedReminderBanner?(): void;
+  syncDailyWeek?(date: string, reset?: boolean): void;
+  openDailyHistory?(): void;
+  closeDailyHistory?(): void;
+  filterDailyHistory?(filter: string): void;
   mountStatsView?(): void;
   mountSettingsView?(): void;
   renderSettingsView?(): void;
@@ -255,7 +322,9 @@ export interface LegacyUI {
 export interface LegacyApp {
   CATEGORIES: Record<Category, { label: string; group: CategoryGroup }>;
   getCategoryGroup(category: string): CategoryGroup;
-  getItemCoverSrc(item: LegacyItem): string;
+  getItemCoverSrc(item: LogProduct): string;
+  getMedicationOutcomeInfo(outcome: string, category: string): { label: string; emoji: string };
+  isFoodCategory(category: string): boolean;
   getPalatabilityBadgeInfo(item: { category: string; palatability: string }): { label: string; emoji?: string };
   getPalatabilityEmoji(key: string): string;
   Utils: LegacyUtils;
@@ -269,6 +338,8 @@ export interface LegacyApp {
     copyTextSummary(): void;
     importBackupFile(file: File, done: () => void): void;
     clearPantryFilters(): void;
+    selectLogDate(date: string): void;
+    deleteFeedingLog(logId: string): void;
     openPantryDetail(itemId: string): void;
     discardExpired(itemId: string, flavorId: string, opened: boolean): void;
   };

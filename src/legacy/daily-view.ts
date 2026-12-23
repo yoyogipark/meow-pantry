@@ -1,0 +1,259 @@
+// 整理每日记录首页要显示的内容：日历、快捷投喂、合计、明细。
+
+import { parseAttributes } from '../ui/components/Markup';
+import type { DailyHomeView, DailyRecord, DayTotals, RecordReminder, RecordType, ReminderTone, TotalCell, WeekView } from '../ui/daily/types';
+import { isFoodLog, logProduct } from './feeding-amount';
+import type { FeedingAmount, LegacyApp, LegacyLog, LogProduct } from './globals';
+
+export const staples = ['dry', 'can', 'freeze'] as const;
+export const recordTypes: Record<RecordType, string> = { food: '喂食', medication: '用药', nursing: '护理' };
+/** 还有几天以内的提醒算「快到了」。 */
+export const reminderWindow = 7;
+
+// ---- 首页和历史页共用 ----
+
+export function recordType({ Domain }: LegacyApp, log: LegacyLog): RecordType {
+  const care = Domain.getCareType(log);
+  if (log.careProjects?.length || log.careOther || care === 'nursing') return 'nursing';
+  return care === 'medication' ? 'medication' : 'food';
+}
+
+/** 零食用途的湿粮归到「零食」合计，不计入湿粮口粮。 */
+export const mealCategory = ({ Domain }: LegacyApp, log: LegacyLog) => Domain.logCountsAsMeal(log) ? log.category : 'treat';
+
+export function knownBrand(product: LogProduct): string {
+  const brand = String(product.brand || '').trim();
+  return brand === '未命名' || brand === '未命名品牌' ? '' : brand;
+}
+
+export const nursingProjects = (log: LegacyLog, fallback = '护理') => log.careProjects?.length ? log.careProjects : [log.careOther || fallback];
+
+const pad = (value: number) => String(value).padStart(2, '0');
+
+/** 旧记录里写的时间，换成当天的秒数。 */
+export function clockSeconds(log: LegacyLog): number | null {
+  let raw = typeof log.time === 'string' ? log.time : '';
+  if (!raw && typeof log.timestamp === 'string' && log.timestamp.slice(0, 10) === log.date) raw = log.timestamp.slice(11);
+  const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(raw);
+  if (!match) return null;
+  const [hours, minutes, seconds] = [Number(match[1]), Number(match[2]), Number(match[3] || 0)];
+  return hours > 23 || minutes > 59 || seconds > 59 ? null : hours * 3600 + minutes * 60 + seconds;
+}
+
+/** 记录编号里带有创建时间。 */
+export function createdAt(log: LegacyLog): Date | null {
+  const match = /^log_(\d{13})_\d{1,4}$/.exec(typeof log.id === 'string' ? log.id : '');
+  return match ? new Date(Number(match[1])) : null;
+}
+export const timeLabel = (date: Date) => pad(date.getHours()) + ':' + pad(date.getMinutes());
+
+export const feedingTime = (app: LegacyApp, log: LegacyLog) => isFoodLog(app, log) ? app.Utils.normalizeFeedingDateTime(log.fedAt) : '';
+
+export const reminderTone = (days: number): ReminderTone => days < 0 ? 'danger' : days <= reminderWindow ? 'warning' : '';
+export const reminderStatus = (days: number) => days < 0 ? `已逾期 ${-days} 天` : days === 0 ? '今天' : `还有 ${days} 天`;
+
+export function careReminder({ Utils }: LegacyApp, log: LegacyLog, type: RecordType, today: string): RecordReminder | null {
+  const date = Utils.formatRelativeYearDate(log.nextDueDate, today);
+  const days = Utils.diffDaysFromToday(log.nextDueDate, today);
+  if (!date || days === null) return null;
+  const tone = reminderTone(days);
+  if (type === 'nursing') return { tone, date, suffix: days === 0 ? '今天' : days > 0 ? days + '天后' : `已逾期 ${-days} 天` };
+  return { tone, date, suffix: tone ? reminderStatus(days) : (log.reminderDays ?? 0) > 0 ? log.reminderDays + '天后' : '' };
+}
+
+/** 营养品、药品和护理才有提醒。 */
+export const isCareLog = ({ getCategoryGroup, Domain }: LegacyApp, log: LegacyLog) =>
+  Domain.getCareType(log) === 'nursing' || ['supp', 'med'].includes(getCategoryGroup(log.category)) || log.mealSlot === 'care';
+
+export const dateLabel = ({ Utils }: LegacyApp, date: string) => Utils.formatSentenceDate(date) + ' ' + Utils.getWeekdayName(date);
+
+// ---- 首页 ----
+
+const unreadable = '每日记录无法核对。';
+
+export function buildHomeView(app: LegacyApp, logsByDate: Map<string, LegacyLog[]>, selected: string, today: string, weekEnd: string): DailyHomeView {
+  const { Storage, UI } = app;
+  const preview = Storage.getPreviewSources();
+  const isToday = selected === today;
+  const home = { dateLabel: dateLabel(app, selected), week: weekView(app, logsByDate, selected, today, weekEnd), isToday };
+  if (preview?.logs === '无法核对') {
+    return { ...home, week: { ...home.week, hidden: true }, quickFeed: [], totals: unreadable, counts: '无法核对', records: unreadable };
+  }
+  // 新的记录存在前面；明细按先后顺序显示
+  const logs = (logsByDate.get(selected) || []).slice().reverse();
+  const counts = { food: 0, medication: 0, nursing: 0 };
+  for (const log of logs) counts[recordType(app, log)]++;
+  return {
+    ...home,
+    quickFeed: preview?.mixed ? [] : quickFeed(app),
+    totals: preview?.mixed ? '数据来源不一致或无法核对，统计暂不可用。' : dayTotals(app, logs, selected, isToday),
+    counts: (Object.keys(recordTypes) as RecordType[]).filter(type => counts[type])
+      .map(type => `${recordTypes[type]} ${app.Utils.formatQuantity(counts[type], '次')}`).join(' · '),
+    records: sortedRecords(app, logs).flatMap(log => dailyRecords(app, log, UI.getFeedingAmount(log)))
+  };
+}
+
+function weekView(app: LegacyApp, logsByDate: Map<string, LegacyLog[]>, selected: string, today: string, end: string): WeekView {
+  const { Utils } = app;
+  const start = Utils.shiftDaysFromDate(end, -6);
+  return {
+    title: weekTitle(start, end),
+    isLatest: end >= today,
+    includesToday: start <= today && today <= end,
+    hidden: false,
+    days: Array.from({ length: 7 }, (_, index) => {
+      const date = Utils.shiftDaysFromDate(start, index);
+      const count = logsByDate.get(date)?.length ?? 0;
+      return {
+        date, weekday: Utils.getWeekdayName(date).slice(-1), day: Number(date.slice(-2)),
+        label: `${dateLabel(app, date)}，${Utils.formatQuantity(count, '条记录')}`, hasRecord: count > 0, selected: date === selected
+      };
+    })
+  };
+}
+
+function weekTitle(start: string, end: string): string {
+  const [startYear, startMonth, startDay] = start.split('-').map(Number);
+  const [endYear, endMonth, endDay] = end.split('-').map(Number);
+  if (startYear !== endYear) return `${startYear}/${startMonth}/${startDay}–${endYear}/${endMonth}/${endDay}`;
+  if (startMonth !== endMonth) return `${startYear}年 · ${startMonth}/${startDay}–${endMonth}/${endDay}`;
+  return `${startYear}年${startMonth}月 · ${startDay}–${endDay}日`;
+}
+
+function quickFeed(app: LegacyApp): DailyHomeView['quickFeed'] {
+  const { state, Domain, getCategoryGroup, isFoodCategory } = app;
+  const rows = state.items.filter(item => getCategoryGroup(item.category) !== 'supplies').map(item => {
+    const expired = Domain.stockExpiryEntries(item).map(entry => entry.evaluation.status === 'expired');
+    // 开封且知道余量的最前，其次开封的，再次食品
+    const score = (item.isOpened ? ((item.openRemainFraction ?? 0) > 0 ? 100 : 60) : 0) + (isFoodCategory(item.category) ? 20 : 0);
+    return { item, score, days: Domain.evaluateItem(item).effectiveDays, usable: expired.includes(false), partlyExpired: expired.includes(true) };
+  }).filter(row => row.usable).sort((a, b) => b.score - a.score || a.days - b.days);
+  return rows.slice(0, 5).map(({ item, partlyExpired }) => {
+    const sameName = rows.filter(row => row.item.name === item.name);
+    let label = item.name;
+    if (sameName.length > 1) {
+      label += ` · 批次 ${sameName.findIndex(row => row.item === item) + 1}` + (item.batchCode ? ' · 购入渠道 ' + item.batchCode
+        : item.expDate ? ' · 到期日期 ' + item.expDate : item.location ? ' · ' + item.location : '');
+    }
+    return { itemId: item.id, label: label + (partlyExpired ? ' · 含已过期开封件' : '') };
+  });
+}
+
+function dayTotals(app: LegacyApp, logs: LegacyLog[], selected: string, isToday: boolean): DayTotals {
+  const { state, Utils, UI, CATEGORIES } = app;
+  const totals = { dry: 0, can: 0, freeze: 0, treat: 0 };
+  let unknown = 0;
+  for (const log of logs) {
+    const category = mealCategory(app, log);
+    if (!isFoodLog(app, log) || !(category in totals)) continue;
+    const { grams } = UI.getFeedingAmount(log);
+    if (grams === null) unknown++;
+    else totals[category as keyof typeof totals] += grams;
+  }
+  const targets = state.settings.dailyFeedGrams || {};
+  const isYesterday = !isToday && selected === Utils.shiftDaysFromDate(Utils.getTodayStr(), -1);
+  return {
+    title: isToday ? '今日合计' : isYesterday ? '昨日合计' : '当日合计',
+    isToday,
+    dateTag: isToday ? '' : Utils.formatFeedingDate(selected) + ' · 已结束',
+    cells: staples.map((category): TotalCell => {
+      const eaten = totals[category];
+      const target = Number(targets[category]);
+      const hasTarget = target > 0;
+      const over = hasTarget && eaten > target ? '超' + Utils.formatQuantity(eaten - target, '克') : '';
+      const percent = Math.round(eaten / target * 100) + '%';
+      return {
+        category,
+        label: CATEGORIES[category].label,
+        grams: Utils.formatNumber(eaten, 0),
+        isZero: !(eaten > 0),
+        target: hasTarget ? '/' + Utils.formatQuantity(target, '克') : '',
+        over,
+        percent: hasTarget ? Math.min(100, eaten / target * 100) : 0,
+        status: isToday || !hasTarget ? null : eaten <= 0 ? { key: 'none', label: '未喂', note: '—' }
+          : over ? { key: 'over', label: '超量', note: over }
+            : eaten >= target * 0.9 ? { key: 'ok', label: '达标', note: percent } : { key: 'low', label: '偏少', note: percent }
+      };
+    }),
+    treatGrams: totals.treat > 0 ? Utils.formatNumber(totals.treat, 0) : '',
+    unknown: unknown ? Utils.formatQuantity(unknown, '条') + '份量无法换算，未计入合计' : '',
+    noTargets: !staples.some(category => Number(targets[category]) > 0)
+  };
+}
+
+/** 按时间先后；没有时间的排后面，按餐次排。 */
+function sortedRecords(app: LegacyApp, logs: LegacyLog[]): LegacyLog[] {
+  const { Utils } = app;
+  const slots = Utils.mealSlotOptions().map(slot => slot.id).filter(id => id !== 'care').concat('other');
+  const rank = (log: LegacyLog) => {
+    const type = recordType(app, log);
+    if (type !== 'food') return slots.length + (type === 'nursing' ? 1 : 0);
+    const index = slots.indexOf(Utils.normalizeMealSlot(log.mealSlot));
+    return index < 0 ? slots.indexOf('other') : index;
+  };
+  const time = (log: LegacyLog) => {
+    const fed = feedingTime(app, log);
+    if (fed) return fed + ':00';
+    const created = createdAt(log);
+    if (created) return `${created.getFullYear()}-${pad(created.getMonth() + 1)}-${pad(created.getDate())}T${timeLabel(created)}:${pad(created.getSeconds())}`;
+    const seconds = clockSeconds(log);
+    const date = Utils.normalizeDateStr(log.date);
+    return seconds !== null && date ? `${date}T${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds % 3600 / 60))}:${pad(seconds % 60)}` : '';
+  };
+  const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+  return logs.map(log => ({ log, time: time(log), rank: rank(log) })).sort((a, b) =>
+    (a.time && b.time ? compare(a.time, b.time) : a.time ? -1 : b.time ? 1 : a.rank - b.rank) ||
+    compare(String(a.log.id || ''), String(b.log.id || '')) || compare(JSON.stringify(a.log), JSON.stringify(b.log))).map(row => row.log);
+}
+
+/** 一次做几项护理时，每项显示一行。 */
+function dailyRecords(app: LegacyApp, log: LegacyLog, amount: FeedingAmount): DailyRecord[] {
+  const { Utils, state } = app;
+  const type = recordType(app, log);
+  const product = logProduct(app, log);
+  const brand = knownBrand(product);
+  const slot = Utils.mealSlotOptions().find(option => option.id === Utils.normalizeMealSlot(log.mealSlot));
+  const shownAmount = type === 'nursing' ? String(log.amount || '').trim() || '1次' : dailyAmount(app, log, amount);
+  const converted = type === 'nursing' ? amount.secondary ?? '' : showsConversion(app, log) ? amount.secondary ?? '' : '';
+  const parts = /^((?:约)?(?:\d[\d,]*(?:\.\d+)?(?:\/\d+)?|半))(\s*[a-zA-Z一-鿿].*)$/.exec(shownAmount);
+  const cover = type === 'nursing' ? null : coverOf(app, log);
+  const record = (name: string, index: number): DailyRecord => ({
+    key: [log.id, state.logs.indexOf(log), index].join('|'),
+    logId: log.id,
+    type,
+    name,
+    tooltip: [name, log.note].filter(Boolean).join(' · '),
+    cover,
+    nursingIconHtml: type === 'nursing' ? Utils.nursingProjectIcon(name) : '',
+    outcome: type === 'medication' && log.medicationOutcome ? app.getMedicationOutcomeInfo(log.medicationOutcome, product.category) : null,
+    metaIcon: type === 'food' ? slot?.icon || 'utensils' : 'stethoscope',
+    meta: type === 'food' ? [slot?.label || '其他', brand].filter(Boolean).join(' · ') : brand,
+    reminder: type === 'nursing' || isCareLog(app, log) ? careReminder(app, log, type, Utils.getTodayStr()) : null,
+    note: String(log.note ?? '').trim(),
+    amount: parts ? { number: parts[1]!, unit: parts[2]!, converted } : { number: shownAmount, unit: '', converted },
+    time: recordTime(app, log)
+  });
+  if (type !== 'nursing') return [record(product.name, 0)];
+  const projects = log.careProjects?.filter(Boolean) ?? [];
+  return (projects.length ? projects : [log.careOther || '护理']).map(record);
+}
+
+// 明细里零食和其他食品按原样显示份量，不换算成克
+const showsConversion = (app: LegacyApp, log: LegacyLog) => !isFoodLog(app, log) || (staples as readonly string[]).includes(log.category);
+const dailyAmount = (app: LegacyApp, log: LegacyLog, amount: FeedingAmount) =>
+  showsConversion(app, log) || /^(约\s*)?\d+(?:\.\d+)?\s*(kg|千克|g|克)$/i.test(String(log.amount || '').trim()) ? amount.primary : String(log.amount || '').trim();
+
+function coverOf(app: LegacyApp, log: LegacyLog): DailyRecord['cover'] {
+  const product = logProduct(app, log, true);
+  const attributes = parseAttributes(app.Utils.photoAttributes(app.getItemCoverSrc(product), product));
+  return { src: attributes.src ?? '', photoId: attributes['data-photo-id'], category: attributes['data-photo-category'] };
+}
+
+function recordTime(app: LegacyApp, log: LegacyLog): DailyRecord['time'] {
+  const fed = feedingTime(app, log);
+  if (fed) {
+    return { label: '喂食 ' + fed.slice(11), title: '实际喂食时间：' + fed.replace('T', ' '), nextDay: fed.slice(0, 10) === app.Utils.shiftDaysFromDate(log.date, 1) };
+  }
+  const created = createdAt(log);
+  return created && { label: '记录 ' + timeLabel(created), title: '由记录 ID 推算的创建时间；实际喂食时间未知', nextDay: false };
+}

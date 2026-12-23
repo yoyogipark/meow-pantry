@@ -128,6 +128,11 @@ function createApp(page) {
       await app.openDailyMenu();
       await page.tap(action === 'edit' ? '[data-edit-log]' : '[data-del-log]');
     },
+    async openHistory(filter) {
+      await app.tab('daily');
+      await page.tap('#jumpToAllDatesBtn');
+      if (filter) await page.tap(`[data-daily-history-filter=${filter}]`);
+    },
     pickDay: date => page.tap(`[data-daily-date="${date}"]`),
 
     // ---- 喂养分析 ----
