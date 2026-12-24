@@ -721,6 +721,7 @@ export interface LegacyUI {
   mountStatsView?(): void;
   mountSettingsView?(): void;
   renderSettingsView?(): void;
+  refreshBackupReminders?(): void;
 }
 
 type Saved<T = never> = (ok: boolean, error?: string, record?: T) => void;

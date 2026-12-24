@@ -47,6 +47,7 @@ export function installNavigation(): void {
     const resetCategory = Boolean(options?.resetMissingCategory);
     find('sampleBanner').classList.toggle('hidden-view', !app.state.items.some(item => item.isSample));
     app.UI.renderMedReminderBanner!();
+    app.UI.refreshBackupReminders?.();
     for (const tab of tabNames) {
       stale.add(tab);
       // 重置分类会改 catFilter，不能等到切回粮仓时再做

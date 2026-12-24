@@ -10,7 +10,7 @@
 2. 上次备份超过 7 天：「已 N 天没有备份」。
 3. 待备份的保存达到 30 次：「有 N 次保存还没备份」。
 
-点「稍后」后 3 天内不再显示，记录保存在本机（localStorage `meow-pantry:backup-banner-snooze-until`），不随下一次保存重新弹出。横幅只在库存首页显示，其他页面只用齿轮上的红点提醒。
+打开应用、每次保存和重画页面时都会重新判断（`UI.refreshBackupReminders`），齿轮红点也一起更新。点「稍后」后 3 天内不再显示，记录保存在本机（localStorage `meow-pantry:backup-banner-snooze-until`），不随下一次保存重新弹出。横幅只在库存首页显示，其他页面只用齿轮上的红点提醒。
 
 ### 6.1 库存卡片：保质期盒与开封盒（`css/pantry.css`，「旧版风格方案」）
 

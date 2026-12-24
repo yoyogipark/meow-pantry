@@ -762,7 +762,7 @@
         await probe.decode();
       } catch (error) {
         global.URL.revokeObjectURL(url);
-        throw error;
+        throw await MP.Storage.photoDecodeError(blob, error);
       }
       photoUrls.set(id, url);
       return url;
@@ -798,7 +798,7 @@
       return active.get(image) === entry && image.isConnected && image.dataset.photoId === entry.id;
     }
 
-    // 只在照片确实读不出来时才显示分类插画。
+    // 只在照片坏了，或试了多次仍读不出来时才显示分类插画。
     function showDefaultCover(image) {
       image.src = MP.getDefaultCoverSrc({ category: image.dataset.photoCategory });
     }
@@ -828,14 +828,24 @@
         return;
       }
       entry.loading = true;
+      read(image, entry, 0);
+    }
+
+    function read(image, entry, attempt) {
       readPhotoUrl(entry.id).then(function (url) {
         if (current(image, entry)) {
           image.src = url;
           if (visibility) visibility.unobserve(image);
         }
         trimCache();
-      }).catch(function () {
+      }).catch(function (error) {
         if (!current(image, entry)) return;
+        // 可能只是暂时读不出来：先留着加载中的底色，过一会儿再读。
+        var delay = MP.Storage.photoRetryDelay(error, attempt);
+        if (delay) {
+          global.setTimeout(function () { if (current(image, entry)) read(image, entry, attempt + 1); }, delay);
+          return;
+        }
         entry.failed = true;
         showDefaultCover(image);
         MP.Storage.reportPhotoError();
@@ -872,6 +882,8 @@
     });
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-photo-id'] });
     walk(document.body, observe);
+    /** 照片又能读了：把已经换成插画的重新读一遍。 */
+    Utils.reloadFailedPhotos = function () { walk(document.body, observe); };
     global.addEventListener('pagehide', function () {
       active.forEach(function (_, image) {
         release(image);

@@ -155,19 +155,20 @@ export function installFeedForm(): void {
     }
     if (result.blocked) return;
     const { log, undoOpening, finished } = result;
-    Storage.saveToStorage(false, ok => {
-      if (ok && !(finished && log.portionChange)) showSavedToast(app, log.id, undoOpening);
-    });
+    // 要问是否核销时，「已记录」等选完再显示，不盖住问题。
+    let saved = false, asking = Boolean(finished);
+    const showSaved = () => { if (saved && !asking) showSavedToast(app, log.id, undoOpening); };
+    Storage.saveToStorage(false, ok => { saved = ok; showSaved(); });
     done();
-    if (finished) askToFinish(log, finished, undoOpening);
+    if (finished) askToFinish(log, finished, undoOpening, () => { asking = false; showSaved(); });
   }
-  function askToFinish(log: LegacyLog, { item, plan, finish }: FinishedPack, undoOpening: (() => boolean) | null): void {
+  function askToFinish(log: LegacyLog, { item, plan, finish }: FinishedPack, undoOpening: (() => boolean) | null, onSkip: () => void): void {
     const unit = item.unit || (item.category === 'med' ? '支' : '袋'), units = plan.sealedUnits ?? 1;
     app.UI.openConfirm(`这${units > 1 ? ' ' + units : ''}${unit}已用完，是否核销？`, '核销后将减少库存并更新归档。', '确认核销', () => {
       if (!finish()) return;
       app.Storage.saveToStorage(false, ok => { if (ok) showSavedToast(app, log.id, undoOpening); });
       app.UI.renderAll();
-    }, { confirmTone: 'accent', alternativeLabel: '暂不' });
+    }, { confirmTone: 'accent', alternativeLabel: '暂不', onAlternative: onSkip, onCancel: onSkip });
   }
 
   // ---- 操作 ----

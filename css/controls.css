@@ -169,6 +169,8 @@
   font-weight: var(--fw-heavy);
   box-shadow: var(--shadow-hairline);
 }
+/* 整页表单和带保存按钮的弹窗：提示条放在保存按钮上方，不挡标题和返回；--toast-bar-offset 由 UI.showToast 量出 */
+.toast-box.toast-box--bar { top: auto; bottom: calc(var(--toast-bar-offset, 0px) + var(--space-12)); }
 #quickBackupNowBtn.ios-btn { font-weight: var(--fw-heavy); }
 #quickBackupNowBtn.ios-btn:hover { text-decoration: none; }
 .save-protection--compact .ios-btn-secondary.ios-btn-s { margin-block: var(--space-4); }
@@ -830,6 +832,14 @@ html body .delete-row.delete-row.delete-row:active { background: var(--ghost-pre
 .release-panel.release-panel--lg { padding: 18px; }
 .release-message.release-message--tight { margin-bottom: var(--space-12); }
 .storage-banner { padding: var(--space-8) var(--space-12); text-align: center; font-size: var(--fs-support); }
+.photo-read-notice {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-10);
+  margin: var(--space-8) 0 var(--space-12); padding: var(--space-10) var(--space-12); border: 1px solid var(--tone-soon-border); border-radius: var(--radius-16); background: var(--tone-soon-bg); color: var(--tone-soon-text);
+}
+.photo-read-notice.hidden-view { display: none; }
+.photo-read-notice > svg { color: var(--tone-soon-bar); }
+.photo-read-notice__copy { display: grid; font-size: var(--fs-support); line-height: 1.5; }
+.photo-read-notice__copy strong { font-size: var(--fs-body); font-weight: var(--fw-heavy); line-height: 1.4; }
 .storage-banner.storage-banner--accent { background: var(--accent-soft); color: var(--accent-strong); }
 .ios-input--card.ios-input--auto { width: auto; }
 #feedModalBackdrop #feedForm .ios-input.ios-input--card.ios-input--card { background-color: var(--card-bg); }

@@ -157,7 +157,10 @@ const flows = {
     await app.confirm();
     await app.feedSaved();
     await app.waitConfirm('已用完，是否核销');
+    await app.page.settle();
+    assert.equal(await app.page.has('#toastEl'), false, '提示条不盖住核销的问题');
     await app.confirm();
+    await app.toast('已记录 三文鱼罐');
     await app.cardShows('三文鱼罐', '在库 2', '已用 1');
 
     await app.cardMenu('mark-empty');
@@ -569,6 +572,51 @@ const flows = {
     await app.page.waitFor('#historyModalBackdrop', '新增入库');
   },
 
+  async '提示条不挡弹窗：先问核销再提示，表单里放在保存按钮上方'(app) {
+    const boxes = () => app.page.evaluate(() => {
+      const box = selector => { const r = document.querySelector(selector).getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; };
+      return { toast: box('#toastEl'), bar: box('.stock-form-footer') };
+    });
+    await app.clearSamples();
+    await app.addCan();
+    await app.openFeedFromCard();
+    await app.feedPortion('1罐');
+    await app.submitFeed();
+    await app.confirm(); // 超过每日目标，仍然保存
+    await app.waitConfirm('已用完，是否核销');
+    await app.cancelConfirm(); // 暂不
+    await app.toast('已记录 三文鱼罐');
+    await app.openFeedFromCard();
+    assert.equal(await app.page.has('#toastEl'), false, '旧提示条不带进新弹窗');
+    await app.page.tap('#closeFeedModalBtn');
+
+    await app.cardMenu('edit');
+    await app.page.tap('#cloneBatchFromEditBtn');
+    await app.toast('已带入同款资料');
+    const { toast, bar } = await boxes();
+    assert.ok(toast.bottom <= bar.top && bar.top - toast.bottom < 24, JSON.stringify({ toast, bar }));
+  },
+
+  async '备份提醒：不进设置页也会出现，「稍后」后不再显示'(app) {
+    const dot = () => app.page.has('#backupNoticeDot');
+    await app.clearSamples();
+    for (let count = 1; count <= 5; count++) await app.addDry({ name: '第' + count + '袋' });
+    await app.page.waitFor('#unbackedBanner', '还没有备份过，已有'); // 保存后马上出现
+    assert.equal(await dot(), true);
+    await app.reload();
+    await app.page.waitFor('#unbackedBanner', '还没有备份过，已有'); // 重新打开就有
+    assert.equal(await dot(), true);
+    await app.page.tap('#dismissBackupBannerBtn');
+    await app.reload();
+    assert.equal(await app.page.has('#unbackedBanner'), false);
+    assert.equal(await dot(), true);
+    await app.tab('settings');
+    await app.backupZip();
+    await app.toast('已记录你确认保存');
+    await app.reload();
+    assert.equal(await dot(), false, '备份后没有红点');
+  },
+
   async '喂养分析：处理过期、记喂食、跳转、评价和品牌筛选'(app) {
     const { page } = app;
     await app.tab('settings');
@@ -700,6 +748,9 @@ const flows = {
         .filter(img => img.src.startsWith('blob:') && img.naturalWidth > 0).length);
       return pages;
     };
+    // 备份前首页有备份提醒，备份后没有；先点「稍后」，下面才好比较其他内容。
+    await app.tab('pantry');
+    await app.page.tap('#dismissBackupBannerBtn');
     const before = await everything();
     assert.equal(before.photos, 1, '自己拍的照片应显示出来');
 

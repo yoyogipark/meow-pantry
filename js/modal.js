@@ -23,6 +23,8 @@
   UI.showModal = function (modalId, preferredFocusId) {
     var modal = document.getElementById(modalId);
     if (!modal) return;
+    // 上一步留下的提示条不带进新弹窗，免得盖住里面的内容
+    if (UI.hideToast) UI.hideToast();
     modalReturnFocus.set(modal, document.activeElement);
     modal.classList.remove('hidden-view');
     document.body.classList.add('modal-open');

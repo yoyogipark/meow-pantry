@@ -455,7 +455,7 @@
         return;
       }
       if (      target.matches('a[download]') ||
-      target.matches('#retryFullSaveBtn, #exportPreservedMemoryBtn, #rereadStorageBtn, #inspectStorageSourcesBtn, #retryStorageReadBtn, #confirmCancelBtn, #closeItemModalBtn, #closeFeedModalBtn, #closeFlavorOpenModalBtn, #navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnProfile, #navBtnSettings, ' +
+      target.matches('#retryFullSaveBtn, #exportPreservedMemoryBtn, #rereadStorageBtn, #inspectStorageSourcesBtn, #retryStorageReadBtn, #retryPhotoReadBtn, #confirmCancelBtn, #closeItemModalBtn, #closeFeedModalBtn, #closeFlavorOpenModalBtn, #navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnProfile, #navBtnSettings, ' +
             '[data-action="preview-img"], [data-action="item-history"], [data-action="archive-history"], ' +
             '[data-action="card-menu"], [data-compact-detail], [data-redeemed-detail], [data-stock-detail], [data-compact-tip], [data-shelf-progress], [data-open-progress], ' +
             '#closeLightboxBtn, #lightboxDots [data-photo-index], #closePantryDetailBtn, #closeHistoryModalBtn, #dailyHistoryBack, ' +
@@ -484,6 +484,7 @@
     document.getElementById('retryStorageReadBtn').addEventListener('click', function () {
       if (!Storage.isSessionProtected()) Storage.loadFromStorage(function () { UI.renderAll(); }, { retry: true });
     });
+    document.getElementById('retryPhotoReadBtn').addEventListener('click', function () { recheckPhotos(true); });
     document.getElementById('retryFullSaveBtn').addEventListener('click', function () {
       Storage.retryFullSave(function (ok) {
         if (!ok) return;
@@ -657,6 +658,17 @@
     else window.addEventListener('load', register);
   };
 
+  // 因为照片读不出来而暂停保存时，再读一次。asked：用户点了「重新读取」，没成功也要说一声。
+  function recheckPhotos(asked) {
+    Storage.recheckUnreadablePhotos(function (result) {
+      if (result === 'intact') {
+        UI.renderAll();
+        Utils.reloadFailedPhotos();
+        UI.showToast('照片已能正常读取，可以继续保存');
+      } else if (asked && result === 'unreadable') UI.showToast('还是读不出来，请过一会儿再试');
+    });
+  }
+
   function refreshToday() {
     var today = Utils.getLocalTodayStr();
     var expiryToday = Utils.getLocalTodayStr();
@@ -712,6 +724,7 @@
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) {
         Storage.checkExternalUpdate();
+        if (Storage.isPhotoPaused()) recheckPhotos(false);
         if (!refreshToday()) UI.renderAll();
       }
     });

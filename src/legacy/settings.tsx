@@ -20,6 +20,8 @@ export function installSettings(): void {
   // 需要等待才知道的内容，拿到后重新显示。
   let medicalPhotos: BackupStatusInput['medicalPhotos'] = 'none';
   let medicalRequest = 0;
+  // 上次核验过的那批未恢复附件；换了一批才需要重新核验。
+  let medicalChecked = '';
   let sizeRequest = 0;
   let backupSize = '';
   let restoreJobs = '';
@@ -105,15 +107,42 @@ export function installSettings(): void {
     updateReminders(backup);
   }
 
+  /** 就医照片有没有缺；要等的部分返回一个函数，由调用的地方决定何时开始。 */
+  function checkMedicalPhotos(done: () => void, force: boolean): () => void {
+    const { state, Storage } = app;
+    const pending = Storage.getPreviewSources() ? [] : state.medicalRecords.filter(row =>
+      Array.isArray(row._mpUnrestoredAttachments) && row._mpUnrestoredAttachments.length);
+    const key = pending.length ? JSON.stringify(pending.map(row => [row.id, row._mpUnrestoredAttachments])) : '';
+    if (!force && key === medicalChecked) return () => {};
+    const request = ++medicalRequest;
+    medicalChecked = key;
+    medicalPhotos = key ? 'checking' : 'none';
+    return () => {
+      if (!key || !Storage.getUnrestoredMedicalAttachments) return;
+      const confirmation = Storage.captureConfirmation();
+      const finish = (result: number | 'failed') => {
+        // 等结果时页面可能已经关掉
+        if (typeof document === 'undefined' || request !== medicalRequest) return;
+        if (!Storage.confirmationStillCurrent(confirmation)) { medicalChecked = ''; return; }
+        medicalPhotos = result;
+        done();
+      };
+      Storage.getUnrestoredMedicalAttachments().then(missing => finish(missing.length), () => finish('failed'));
+    };
+  }
+
+  /** 只更新首页横幅和齿轮红点，不画设置页；打开应用、保存和重画时都会调用。 */
+  function refreshReminders(): void {
+    const start = checkMedicalPhotos(refreshReminders, false);
+    updateReminders(currentBackup());
+    start();
+  }
+
   function render(): void {
-    const { state, Storage, UI, Utils } = app;
+    const { Storage, UI, Utils } = app;
     const preview = Boolean(Storage.getPreviewSources());
     const writable = Storage.canMutate();
-
-    const request = ++medicalRequest;
-    const incomplete = !preview && state.medicalRecords.some(row =>
-      Array.isArray(row._mpUnrestoredAttachments) && row._mpUnrestoredAttachments.length);
-    medicalPhotos = incomplete ? 'checking' : 'none';
+    const startMedicalCheck = checkMedicalPhotos(refresh, true);
 
     // 大小可能已经算过，会立即给出；否则算好后再补上。
     const size = ++sizeRequest;
@@ -128,15 +157,7 @@ export function installSettings(): void {
     refresh();
     shown = true;
 
-    if (incomplete && Storage.getUnrestoredMedicalAttachments) {
-      const confirmation = Storage.captureConfirmation();
-      const finish = (result: number | 'failed') => {
-        if (request !== medicalRequest || !Storage.confirmationStillCurrent(confirmation)) return;
-        medicalPhotos = result;
-        refresh();
-      };
-      Storage.getUnrestoredMedicalAttachments().then(missing => finish(missing.length), () => finish('failed'));
-    }
+    startMedicalCheck();
 
     const showJobs = (text: string) => {
       if (typeof document === 'undefined' || text === restoreJobs) return;
@@ -300,4 +321,5 @@ export function installSettings(): void {
   app.UI ??= {} as typeof app.UI;
   app.UI.mountSettingsView = () => show();
   app.UI.renderSettingsView = render;
+  app.UI.refreshBackupReminders = refreshReminders;
 }

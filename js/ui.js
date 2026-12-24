@@ -7,6 +7,31 @@
 
   var toastTimer = null;
 
+  UI.hideToast = function () {
+    var el = document.getElementById('toastEl');
+    if (el) el.classList.add('hidden-view');
+    clearTimeout(toastTimer);
+  };
+
+  function shown(el) { return el.getClientRects().length > 0; }
+
+  // 最上面的弹窗或整页表单里固定在底部的保存按钮栏；没有就是 null。键盘弹出时底部看不见，也算没有。
+  function saveBar(modal) {
+    var root = modal || document.getElementById('viewProfile');
+    if (!root || document.body.classList.contains('has-keyboard')) return null;
+    return Array.prototype.filter.call(root.querySelectorAll('.stock-form-footer, .feed-form-footer, .fm-bar'), shown).pop() || null;
+  }
+
+  // 有弹窗时提示条不挡弹窗：有保存按钮的放在按钮上方，其他弹窗都从底部出来，放在屏幕顶部。
+  function placeToast(el, placement) {
+    var modal = Array.prototype.filter.call(document.querySelectorAll('.modal-backdrop[role="dialog"]'), shown).pop();
+    var bar = saveBar(modal);
+    el.classList.toggle('toast-box--bar', Boolean(bar));
+    // 按钮栏都贴着屏幕底部，所以只看它的高度；弹窗还在滑出来时量位置会不准
+    if (bar) el.style.setProperty('--toast-bar-offset', bar.offsetHeight + 'px');
+    el.classList.toggle('toast-box--bottom', placement === 'bottom' && !bar && !modal);
+  }
+
   UI.showToast = function (msg, icon, placement, action) {
     var el = document.getElementById('toastEl');
     if (!el) return;
@@ -22,13 +47,12 @@
       button.textContent = action.label;
       button.addEventListener('click', function () {
         button.disabled = true;
-        el.classList.add('hidden-view');
-        clearTimeout(toastTimer);
+        UI.hideToast();
         action.onClick();
       }, { once: true });
       el.appendChild(button);
     }
-    el.classList.toggle('toast-box--bottom', placement === 'bottom');
+    placeToast(el, placement);
     el.classList.remove('hidden-view');
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
