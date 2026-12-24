@@ -2,20 +2,21 @@
 
 import { memo, useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { Markup } from '../components/Markup';
+import type { Cover } from '../components/Photo';
 import { UiIcon } from '../components/UiIcon';
 import { cx } from '../cx';
 import { useRemeasure, useRemeasureOnResize } from '../useRemeasure';
 import { ReminderLine } from './Reminder';
-import type { DailyActions, DailyRecord } from './types';
+import type { DailyActions, DailyAsk, DailyRecord } from './types';
 
-export const RecordList = memo(function RecordList({ records, isToday, actions }: { records: DailyRecord[] | string; isToday: boolean; actions: DailyActions }) {
+export const RecordList = memo(function RecordList({ records, isToday, actions }: { records: (DailyRecord | DailyAsk)[] | string; isToday: boolean; actions: DailyActions }) {
   const timeline = useRef<HTMLDivElement>(null);
   useRemeasureOnResize(timeline);
   return (
     <div id="dailyFeedTimeline" ref={timeline}>
       {typeof records === 'string' ? records : records.length ? (
         <div className="daily-record-card">
-          <ul className="daily-records">{records.map(record => <Record key={record.key} record={record} actions={actions} />)}</ul>
+          <ul className="daily-records">{records.map(record => 'ask' in record ? <Ask key={record.key} ask={record} actions={actions} /> : <Record key={record.key} record={record} actions={actions} />)}</ul>
         </div>
       ) : (
         <div className="empty-state daily-empty">
@@ -26,6 +27,27 @@ export const RecordList = memo(function RecordList({ records, isToday, actions }
     </div>
   );
 });
+
+// 照片由 Utils.watchPhotoViews 读出来后直接换 src；换了照片就重建元素
+function Thumb({ cover }: { cover: Cover }) {
+  return <img className="daily-record-thumb" src={cover.src} data-photo-id={cover.photoId} data-photo-category={cover.category} alt="" loading="lazy" />;
+}
+
+function Ask({ ask, actions }: { ask: DailyAsk; actions: DailyActions }) {
+  return (
+    <li className="daily-record daily-record--ask">
+      <span className="daily-record-timeline" aria-hidden="true"><svg className="ui-icon" width="16" height="16" aria-hidden="true"><use href="#feed-paw-solid" /></svg></span>
+      <div className="daily-record-content">
+        <Thumb cover={ask.cover} />
+        <div className="daily-record-copy">
+          <p className="daily-card-title daily-record-name">{ask.name}</p>
+          <p className="daily-support daily-ask-note">还没选是哪一罐，没扣库存</p>
+        </div>
+        <button type="button" className="ios-btn ios-btn-secondary ios-btn-s" data-daily-ask={ask.ask} onClick={() => actions.plan.answer(ask.ask)}>选一罐</button>
+      </div>
+    </li>
+  );
+}
 
 function Record({ record, actions }: { record: DailyRecord; actions: DailyActions }) {
   const row = useRef<HTMLLIElement>(null);
@@ -43,9 +65,7 @@ function Record({ record, actions }: { record: DailyRecord; actions: DailyAction
       </span>
       <div className="daily-record-content">
         {record.cover
-          // 照片由 Utils.watchPhotoViews 读出来后直接换 src；换了照片就重建元素
-          ? <img key={record.cover.photoId ?? record.cover.src} className="daily-record-thumb" src={record.cover.src} data-photo-id={record.cover.photoId}
-              data-photo-category={record.cover.category} alt="" loading="lazy" />
+          ? <Thumb key={record.cover.photoId ?? record.cover.src} cover={record.cover} />
           : <span className="daily-record-thumb daily-record-thumb--nursing" aria-hidden="true"><Markup html={record.nursingIconHtml} /></span>}
         <div className="daily-record-copy">
           {type === 'medication' ? (

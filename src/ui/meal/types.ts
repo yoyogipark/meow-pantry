@@ -11,6 +11,8 @@ export interface TodayPlan {
   trip: string;
   /** 只有一份餐单时为空，不显示标签。 */
   plans: { id: string; name: string; selected: boolean; iconHtml: string }[];
+  /** 照常喂不用记：昨天补了什么；没有就是空的。 */
+  news: string;
   /** 大便签以外的几顿。 */
   others: MealMini[];
   /** 只剩一张小便签，放在大便签右边。换着看哪一顿都不变，免得高度跳。 */
@@ -27,6 +29,8 @@ export interface MealMini {
   fed: boolean;
   /** 后面的那顿已经开始了，这顿还没记。 */
   late: boolean;
+  /** 打开了「照常喂不用记」：没记也会按餐单补上，不催。 */
+  usual: boolean;
   /** 喂过的写几点，没喂的写份量。 */
   value: { number: string; unit: string };
 }
@@ -88,6 +92,8 @@ export interface PlanPageView {
   renaming: boolean;
   total: string;
   canStop: boolean;
+  /** 照常喂不用记。 */
+  auto: boolean;
 }
 export interface MealSheetView { key: number; title: string; heading: string; late: string; time: string; timeText: string; foods: FoodRowView[]; saveLabel: string; ready: boolean }
 export interface PickerView { key: number; title: string; message: string; options: { id: string; cover: Cover; name: string; detail: string }[]; chosen: string; ok: string }
@@ -132,6 +138,10 @@ export interface PlanCardActions {
   comeBack(): void;
   /** 喂养说明图。 */
   guide(): void;
+  /** 看昨天补了什么。 */
+  seeNews(): void;
+  /** 正在看的那天，这一顿喂的是哪一罐。 */
+  answer(slot: PlanSlot): void;
   setUp(): void;
   closeHint(): void;
   choosePlan(id: string): void;
@@ -165,6 +175,7 @@ export interface PlanPageActions extends FoodActions {
   toggleAddingMeal(): void;
   addMeal(slot: PlanSlot): void;
   stop(): void;
+  setAuto(on: boolean): void;
 }
 export interface MealSheetActions extends FoodActions { close(): void; save(): void; changeTime(time: string): void; addFood(): void }
 export interface PickerActions { choose(id: string): void; confirm(): void; close(): void }

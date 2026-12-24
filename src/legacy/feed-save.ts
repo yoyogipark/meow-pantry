@@ -131,6 +131,7 @@ export function updateFeed(app: LegacyApp, draft: FeedDraft, feed: CheckedFeed):
   const log = app.state.logs.find(entry => entry.id === draft.editId);
   if (!log) return false;
   const deducted = Boolean(log.deductedUnit || log.deductedFrac), food = feed.mode === 'food';
+  if (log.auto) log.auto = false;
   const keepsDeduction = log.amount !== feed.amount && Boolean(log.portionChange || log.flavorChange || deducted);
   log.date = feed.date;
   if (food && feed.fedAt) log.fedAt = feed.fedAt;

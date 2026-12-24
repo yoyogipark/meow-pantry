@@ -15,7 +15,7 @@ import type { LegacyApp, LegacyFlavor, LegacyItem, LegacyLog } from './globals';
 
 export const slotNames: Record<RowSlot, string> = { snack: '零食', breakfast: '早餐', lunch: '午餐', afternoon: '下午餐', dinner: '晚餐', late_night: '夜宵' };
 /** 每个时段从几点开始，和 Utils.getCurrentMealSlot 一致。 */
-const slotStarts: Record<PlanSlot, number> = { breakfast: 3, lunch: 11, afternoon: 14, dinner: 18, late_night: 21 };
+export const slotStarts: Record<PlanSlot, number> = { breakfast: 3, lunch: 11, afternoon: 14, dinner: 18, late_night: 21 };
 
 /**
  * 刚选好、还没写进数据的餐单。数据一改就必须马上保存，否则会触发只读保护；
@@ -160,8 +160,11 @@ const sizeOf = (app: LegacyApp, food: PlanFood, item: LegacyItem) =>
 
 export interface MealEntry { food: PlanFood; picked: string }
 export interface RecordedMeal { logs: LegacyLog[]; /** 有的份量换算不了，只记了喂食。 */ undeducted: boolean; /** 用到了过期的。 */ expired: boolean; undo(): boolean }
+/** 补记过去的某一天：不写几点喂的。auto：是程序补的，不是用户自己选的。 */
+export interface PastDay { date: string; auto: boolean }
+let pastCount = 0;
 
-function draftFor(app: LegacyApp, slot: RowSlot, food: PlanFood, choice: StockChoice, amount: string, time: string): FeedDraft {
+function draftFor(app: LegacyApp, slot: RowSlot, food: PlanFood, choice: StockChoice, amount: string, time: string, past?: PastDay): FeedDraft {
   const draft = newFeedDraft(app, { itemId: choice.item.id, fromDaily: true });
   if (choice.flavor) {
     draft.flavorId = choice.flavor.id;
@@ -169,19 +172,20 @@ function draftFor(app: LegacyApp, slot: RowSlot, food: PlanFood, choice: StockCh
   }
   Object.assign(draft, { slot, slotChosen: true, lastFoodSlot: slot, amount, automatic: false, deduct: true, note: food.soaked ? '泡水' : '' });
   if (time) draft.time = time;
+  if (past) Object.assign(draft, { time: '', timeDate: '', date: past.date, dateChosen: true });
   settleDate(app, draft);
   settlePortion(app, draft);
   return draft;
 }
 
 /** 这批里这次扣多少：一次最多一件，开着的不够又没有新的时先吃完它。没有能扣的就是 null。 */
-function nextPortion(app: LegacyApp, slot: RowSlot, food: PlanFood, choice: StockChoice, rest: number, time: string): { draft: FeedDraft; used: number } | null {
+function nextPortion(app: LegacyApp, slot: RowSlot, food: PlanFood, choice: StockChoice, rest: number, time: string, past?: PastDay): { draft: FeedDraft; used: number } | null {
   const { item, left } = choice, size = sizeOf(app, food, item), byPiece = food.unit === 'piece';
   const full = size ? Math.min(size, rest) : rest, remainder = left * size;
   for (const amount of remainder && remainder < full ? [full, remainder] : [full]) {
     const grams = Math.round(amount * 10) / 10, counted = Math.round(amount * 100) / 100;
     if (!byPiece && !(grams > 0)) continue;
-    const draft = draftFor(app, slot, food, choice, byPiece ? withGrams(app, pieceText(app, amount, item.unit || '件'), amount, item) : food.unit === 'count' ? counted + food.countUnit! : grams + 'g', time);
+    const draft = draftFor(app, slot, food, choice, byPiece ? withGrams(app, pieceText(app, amount, item.unit || '件'), amount, item) : food.unit === 'count' ? counted + food.countUnit! : grams + 'g', time, past);
     // 1/3 罐这类写不成小数的余量，按文字换算回来的为准
     const used = byPiece ? parsePortion(app, draft.amount, item).fraction || amount : amount;
     if (!deduction(app, draft).reason && draft.deduct) return { draft, used };
@@ -192,7 +196,7 @@ function nextPortion(app: LegacyApp, slot: RowSlot, food: PlanFood, choice: Stoc
 export const keep = ({ state }: LegacyApp) => structuredClone({ items: state.items, logs: state.logs, stockHistory: state.stockHistory });
 
 /** 每样都从对应的库存里扣。有一样记不了，就全部不记。 */
-export function recordMeal(app: LegacyApp, slot: RowSlot, entries: readonly MealEntry[], time = ''): { problem: string } | RecordedMeal {
+export function recordMeal(app: LegacyApp, slot: RowSlot, entries: readonly MealEntry[], time = '', past?: PastDay): { problem: string } | RecordedMeal {
   const { state } = app, before = keep(app), ids: string[] = [];
   const openings = new Map<string, () => boolean>();
   let undeducted = false, expired = false;
@@ -204,6 +208,8 @@ export function recordMeal(app: LegacyApp, slot: RowSlot, entries: readonly Meal
     if (result.blocked) return '这样食物暂时记不了，请用「＋」单独记录';
     // 餐单说好了一次记好：正好吃完一件时直接核销，不再单独问
     result.finished?.finish();
+    // 编号里的时间是补记的时间，不是喂的时间：换一种编号，免得被当成几点记的
+    if (past) Object.assign(result.log, { id: `log_past_${Date.now()}_${++pastCount}`, auto: past.auto });
     if (result.undoOpening) openings.set(result.log.id, result.undoOpening);
     ids.push(result.log.id);
     return '';
@@ -215,12 +221,12 @@ export function recordMeal(app: LegacyApp, slot: RowSlot, entries: readonly Meal
       if (!choices.length || step > 20) return `${food.name || app.CATEGORIES[food.category].label}的库存不够，请点「有变化」调整`;
       let portion: ReturnType<typeof nextPortion> = null;
       let from = choices[0]!;
-      for (from of choices) if ((portion = nextPortion(app, slot, food, from, rest, time))) break;
+      for (from of choices) if ((portion = nextPortion(app, slot, food, from, rest, time, past))) break;
       if (!portion) {
         // 没填净含量，克数换算不了：照旧只记喂食
         const [choice] = choices;
         if (step || sizeOf(app, food, choice!.item)) return `${choiceName(choice!)}的库存不够，请点「有变化」调整`;
-        const draft = draftFor(app, slot, food, choice!, Math.round(rest * 10) / 10 + (food.unit === 'count' ? food.countUnit! : 'g'), time);
+        const draft = draftFor(app, slot, food, choice!, Math.round(rest * 10) / 10 + (food.unit === 'count' ? food.countUnit! : 'g'), time, past);
         draft.deduct = draft.open = false;
         undeducted = true;
         expired ||= !!choice!.expired;

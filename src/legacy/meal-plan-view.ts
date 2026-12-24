@@ -3,6 +3,7 @@
 import { eatenAway, mealSlots, planCategories, planOn, type MealPlan, type PlanFood, type PlanMeal, type RowSlot } from '../core/meal-plan';
 import type { Cover } from '../ui/components/Photo';
 import type { FoodRowView, MealMini, TodayPlan, TodayFood } from '../ui/meal/types';
+import { newsText } from './auto-feed';
 import type { LegacyApp, LegacyItem } from './globals';
 import { amountText, bookOf, choiceName, choicesFor, fedOn, hasStarted, isLate, mealsToday, pieceText, sameProduct, slotNames, snacksOn, stockChoices, whyMissing, type StockChoice } from './meal-plan';
 import { unitGrams, usageUnitOf } from './feed-portion';
@@ -86,15 +87,18 @@ export function buildPlanCard(app: LegacyApp, viewing: RowSlot | '', trip: strin
   const foods = shown?.foods.map((food, index) => todayFood(app, food, foodKey(shown.slot, index)));
   if (shown === snack && foods?.length === 1 && !foods[0]!.note && given.length) foods[0]!.note = `今天给过 ${given.length} 次`;
   return {
-    kind: 'today', trip,
+    kind: 'today', trip, news: newsText(app, book),
     plans: book.plans.length > 1 ? book.plans.map(plan => ({ id: plan.id, name: plan.name, selected: plan === current || plan.id === current.id, iconHtml: planIcon(app, plan) })) : [],
     photos: planPhotos(app, book.plans, book.snacks),
     side: !!shown && rows.length === 2 && [...waiting, ...snack ? [snack] : []].every(meal => meal.foods.length === 1),
     others: rows.filter(meal => meal !== shown).map(({ slot, foods: [food, ...more] }): MealMini => {
       const logs = slot === 'snack' ? given.length ? given : undefined : fed.get(slot), time = logs?.map(log => Utils.normalizeFeedingDateTime(log.fedAt).slice(11)).find(Boolean);
-      if (!logs && slot !== 'snack' && away.includes(slot)) return { slot, label: slotNames[slot], fed: true, late: false, value: { number: '出门', unit: '' } };
+      if (!logs && slot !== 'snack' && away.includes(slot)) return { slot, label: slotNames[slot], fed: true, late: false, usual: false, value: { number: '出门', unit: '' } };
+      const late = !logs && isLate(app, slot, meals.map(meal => meal.slot));
       return {
-        slot, label: slotNames[slot], fed: !!logs, late: !logs && isLate(app, slot, meals.map(meal => meal.slot)),
+        slot, label: slotNames[slot], fed: !!logs, late,
+        // 罐头要选是哪一罐，不会自动补，照旧提醒
+        usual: late && !!book.auto && [food, ...more].every(one => one && (one.category !== 'can' || one.name)),
         value: logs || !food ? { number: time || '已喂', unit: '' } : more.length ? { number: String(more.length + 1), unit: '样' } : splitAmount(amountText(app, food, choicesFor(app, food)[0]?.item.unit))
       };
     }),

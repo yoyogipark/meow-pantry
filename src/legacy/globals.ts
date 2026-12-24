@@ -176,6 +176,8 @@ export interface LegacyLog {
   flavorName?: string;
   /** 实际喂食时间，例如 2026-12-02T18:20。 */
   fedAt?: string;
+  /** 按餐单补上的是 true；补上以后用户改过，或者自己选了哪一罐的是 false。 */
+  auto?: boolean;
   /** 旧版本留下的时间。 */
   time?: unknown;
   timestamp?: unknown;
@@ -741,6 +743,8 @@ export interface LegacyUI {
   closeMealPicker?(): void;
   /** 不问就全部关掉：重新读取数据时用。 */
   closeMealPlan?(): void;
+  /** 照常喂不用记：补上昨天为止没记的几顿。 */
+  fillMissedMeals?(): void;
 }
 
 type Saved<T = never> = (ok: boolean, error?: string, record?: T) => void;

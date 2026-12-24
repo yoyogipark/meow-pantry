@@ -677,6 +677,8 @@ async function run() {
   });
   reset(rolloverMix);
   ui.openFeedModal(rolloverMix.id, today);
+  const flavorTexts = () => Array.from(el('feedFlavorSelect').options, option => option.textContent).slice(1);
+  assert.deepEqual(flavorTexts(), ['鸡 · 余1杯 + 1/2杯', '鱼 · 余1杯'], '开着的那杯只写实际剩的，不当成一整杯');
   set('feedFlavorSelect', 'one');
   set('feedAmountInput', '75g');
   assert.equal(el('feedSplitAutoInfo').textContent, '上一杯剩 25g 将用完，再开新杯扣 50g');

@@ -297,7 +297,7 @@ export function installSettings(): void {
       const { Storage, UI } = app;
       const confirmation = Storage.captureConfirmation();
       const setClearing = (busy: boolean) => { clearing = busy; show(); };
-      UI.openConfirm('清空全部本地数据？', '将清空库存、每日记录、流水，以及猫咪档案、体重和就医记录；提醒天数、币种、每日喂食量等偏好设置会保留。' +
+      UI.openConfirm('清空全部本地数据？', '将清空库存、每日记录、流水、喂食餐单，以及猫咪档案、体重和就医记录；提醒天数、币种、每日喂食量等偏好设置会保留。' +
         '清空前会自动保留一份本地恢复快照，可在设置页撤销；也建议先导出完整备份。', '确认清空', () => {
         clearAllData(app, confirmation, {
           started: () => setClearing(true),

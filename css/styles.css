@@ -1866,17 +1866,17 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   color: var(--text-main); font-size: var(--fs-body); cursor: pointer;
 }
 .purchase-packaging-toggle > span { display: flex; align-items: center; gap: var(--space-6); }
-#itemForm .purchase-packaging-toggle input, #feedForm #feedDeductStock, .date-sheet .date-sheet-switch input {
+#itemForm .purchase-packaging-toggle input, #feedForm #feedDeductStock, :is(.date-sheet, .meal-auto-card) .date-sheet-switch input {
   appearance: none; position: relative; width: 36px; height: 22px; margin: 0;
   flex: none; border: 1px solid var(--border-warm); border-radius: var(--radius-pill);
   background: var(--stock-switch-off); cursor: pointer;
 }
-#itemForm .purchase-packaging-toggle input::after, #feedForm #feedDeductStock::after, .date-sheet .date-sheet-switch input::after {
+#itemForm .purchase-packaging-toggle input::after, #feedForm #feedDeductStock::after, :is(.date-sheet, .meal-auto-card) .date-sheet-switch input::after {
   content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
   border-radius: 50%; background: var(--stock-switch-thumb);
 }
-#itemForm .purchase-packaging-toggle input:checked, #feedForm #feedDeductStock:checked, .date-sheet .date-sheet-switch input:checked { background: var(--accent-fill); border-color: var(--accent); }
-#itemForm .purchase-packaging-toggle input:checked::after, #feedForm #feedDeductStock:checked::after, .date-sheet .date-sheet-switch input:checked::after { left: auto; right: 2px; background: var(--text-on-accent); }
+#itemForm .purchase-packaging-toggle input:checked, #feedForm #feedDeductStock:checked, :is(.date-sheet, .meal-auto-card) .date-sheet-switch input:checked { background: var(--accent-fill); border-color: var(--accent); }
+#itemForm .purchase-packaging-toggle input:checked::after, #feedForm #feedDeductStock:checked::after, :is(.date-sheet, .meal-auto-card) .date-sheet-switch input:checked::after { left: auto; right: 2px; background: var(--text-on-accent); }
 #itemForm .purchase-packaging-toggle input:disabled, #feedForm #feedDeductStock:disabled { opacity: .55; cursor: default; }
 #stockPackGrid {
   grid-template-columns: repeat(3, minmax(0, 1fr));

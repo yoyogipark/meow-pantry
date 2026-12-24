@@ -1,11 +1,14 @@
 // 整理每日记录首页要显示的内容：日历、快捷投喂、合计、明细。
 
 import { parseAttributes } from '../ui/components/Markup';
-import type { DailyHomeView, DailyRecord, DayTotals, RecordReminder, RecordType, ReminderTone, TotalCell, WeekView } from '../ui/daily/types';
+import type { PlanSlot } from '../core/meal-plan';
+import type { DailyAsk, DailyHomeView, DailyRecord, DayTotals, RecordReminder, RecordType, ReminderTone, TotalCell, WeekView } from '../ui/daily/types';
+import { asksOn } from './auto-feed';
 import { isSnack } from './feed-draft';
 import { isFoodLog, logProduct } from './feeding-amount';
 import type { FeedingAmount, LegacyApp, LegacyLog, LogProduct } from './globals';
-import { dayTargets, isAway, plannedOn } from './meal-plan';
+import { dayTargets, isAway, plannedOn, slotNames, slotStarts } from './meal-plan';
+import { foodCover } from './meal-plan-view';
 
 export const staples = ['dry', 'can', 'freeze'] as const;
 export const recordTypes: Record<RecordType, string> = { food: '喂食', medication: '用药', nursing: '护理' };
@@ -77,7 +80,7 @@ export const dateLabel = ({ Utils }: LegacyApp, date: string) => Utils.formatSen
 const unreadable = '每日记录无法核对。';
 
 export function buildHomeView(app: LegacyApp, logsByDate: Map<string, LegacyLog[]>, selected: string, today: string, weekEnd: string): Omit<DailyHomeView, 'mealPlan'> {
-  const { Storage, UI } = app;
+  const { Storage } = app;
   const preview = Storage.getPreviewSources();
   const isToday = selected === today;
   const home = { dateLabel: dateLabel(app, selected), week: weekView(app, logsByDate, selected, today, weekEnd), isToday };
@@ -94,7 +97,7 @@ export function buildHomeView(app: LegacyApp, logsByDate: Map<string, LegacyLog[
     totals: preview?.mixed ? '数据来源不一致或无法核对，统计暂不可用。' : dayTotals(app, logs, selected, isToday),
     counts: (Object.keys(recordTypes) as RecordType[]).filter(type => counts[type])
       .map(type => `${recordTypes[type]} ${app.Utils.formatQuantity(counts[type], '次')}`).join(' · '),
-    records: sortedRecords(app, logs).flatMap(log => dailyRecords(app, log, UI.getFeedingAmount(log)))
+    records: withAsks(app, logs, selected)
   };
 }
 
@@ -188,6 +191,16 @@ function dayTotals(app: LegacyApp, logs: LegacyLog[], selected: string, isToday:
   };
 }
 
+/** 还没选是哪一罐的那几顿，排在各自的餐次里。 */
+function withAsks(app: LegacyApp, logs: LegacyLog[], date: string): (DailyRecord | DailyAsk)[] {
+  const asks = new Map(asksOn(app, date).map(ask => ['ask_' + ask.slot, ask]));
+  const holders = Array.from(asks, ([id, { slot }]) => ({ id, date, mealSlot: slot, auto: false, category: 'can', brand: '', name: '', itemId: '' }) as LegacyLog);
+  return sortedRecords(app, [...logs, ...holders]).flatMap((log): (DailyRecord | DailyAsk)[] => {
+    const ask = asks.get(log.id);
+    return ask ? [{ key: log.id, ask: ask.slot, name: slotNames[ask.slot] + '的罐头', cover: foodCover(app, ask.food, undefined) }] : dailyRecords(app, log, app.UI.getFeedingAmount(log));
+  });
+}
+
 /** 按时间先后；没有时间的排后面，按餐次排。 */
 function sortedRecords(app: LegacyApp, logs: LegacyLog[]): LegacyLog[] {
   const { Utils } = app;
@@ -201,6 +214,8 @@ function sortedRecords(app: LegacyApp, logs: LegacyLog[]): LegacyLog[] {
   const time = (log: LegacyLog) => {
     const fed = feedingTime(app, log);
     if (fed) return fed + ':00';
+    // 补上的不知道几点喂的，按那一餐开始的时间排
+    if (log.auto !== undefined) return `${log.date}T${pad(slotStarts[Utils.normalizeMealSlot(log.mealSlot) as PlanSlot] ?? 23)}:00:00`;
     const created = createdAt(log);
     if (created) return `${created.getFullYear()}-${pad(created.getMonth() + 1)}-${pad(created.getDate())}T${timeLabel(created)}:${pad(created.getSeconds())}`;
     const seconds = clockSeconds(log);
@@ -261,6 +276,7 @@ function recordTime(app: LegacyApp, log: LegacyLog): DailyRecord['time'] {
   if (fed) {
     return { label: '喂食 ' + fed.slice(11), title: '实际喂食时间：' + fed.replace('T', ' '), nextDay: fed.slice(0, 10) === app.Utils.shiftDaysFromDate(log.date, 1) };
   }
+  if (log.auto) return { label: '按餐单补', title: '这一顿没有记，按餐单补上的', nextDay: false };
   const created = createdAt(log);
   return created && { label: '记录 ' + timeLabel(created), title: '由记录 ID 推算的创建时间；实际喂食时间未知', nextDay: false };
 }

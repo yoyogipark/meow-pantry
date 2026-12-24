@@ -49,8 +49,14 @@ export type TripPlace = typeof tripPlaces[number];
 export interface Trip { from: string; to: string; place: TripPlace; planId: string; slots?: PlanSlot[] }
 /** 喂养说明图上自己填的内容，下次接着用。visits：有人上门喂时一天来几次。 */
 export interface Guide { phone: string; notes: string; places: boolean; care: boolean; visits: 1 | 2 }
+/** 没写死是哪款的罐头：等用户选那顿喂的是哪一罐。 */
+export interface AskedCan { date: string; slot: PlanSlot; food: PlanFood }
+/** 补过的一天。short：库存不够、没补上的几顿；plans：按哪几份餐单补的，记名字。 */
+export interface FilledDay { date: string; slots: PlanSlot[]; short: PlanSlot[]; plans: string[] }
+/** 照常喂不用记。from：从哪天开始补；done：已经补到哪天；news：还没告诉用户的。 */
+export interface AutoFeed { from: string; done: string; asks: AskedCan[]; news: FilledDay[] }
 /** snacks：每天给的零食，每份餐单共用。trip：定好还没回来的；trips：以前出过的门。 */
-export interface PlanBook { version: 1; enabled: boolean; hintClosed: boolean; plans: MealPlan[]; days: PlanDay[]; snacks: PlanFood[]; trip: Trip | null; trips: Trip[]; guide?: Guide }
+export interface PlanBook { version: 1; enabled: boolean; hintClosed: boolean; plans: MealPlan[]; days: PlanDay[]; snacks: PlanFood[]; trip: Trip | null; trips: Trip[]; guide?: Guide; auto?: AutoFeed }
 
 export const maxPlans = 5;
 export const maxNameLength = 6;
@@ -106,6 +112,16 @@ function readTrip(raw: unknown): Trip | null {
   const slots = Array.isArray(raw.slots) ? raw.slots.filter(isSlot) : [];
   return { from: raw.from, to: raw.to, place: raw.place as TripPlace, planId: text(raw.planId), ...slots.length && { slots } };
 }
+const readSlots = (raw: unknown) => Array.isArray(raw) ? mealSlots.filter(slot => raw.includes(slot)) : [];
+function readAuto(raw: unknown): AutoFeed | null {
+  if (!object(raw) || !validDate(raw.from) || !validDate(raw.done)) return null;
+  const list = (value: unknown) => Array.isArray(value) ? value.filter(object).slice(-40) : [];
+  return {
+    from: raw.from, done: raw.done,
+    asks: list(raw.asks).flatMap(({ date, slot, food }) => { const known = readFood(food); return known && validDate(date) && isSlot(slot) ? [{ date, slot, food: known }] : []; }),
+    news: list(raw.news).flatMap(({ date, slots, short, plans }) => validDate(date) ? [{ date, slots: readSlots(slots), short: readSlots(short), plans: (Array.isArray(plans) ? plans : []).map(name => text(name).slice(0, maxNameLength)).filter(Boolean) }] : [])
+  };
+}
 /** 设置里存的餐单。没有、看不懂或来自更新的版本时，当作没设置。 */
 export function readBook(raw: unknown): PlanBook {
   const book: PlanBook = { version: 1, enabled: false, hintClosed: false, plans: [], days: [], snacks: [], trip: null, trips: [] };
@@ -120,6 +136,8 @@ export function readBook(raw: unknown): PlanBook {
   book.enabled = raw.enabled === true && book.plans.length > 0;
   book.trip = book.enabled ? readTrip(raw.trip) : null;
   if (object(raw.guide)) book.guide = { phone: text(raw.guide.phone).slice(0, 30), notes: text(raw.guide.notes).slice(0, 300), places: raw.guide.places !== false, care: raw.guide.care !== false, visits: raw.guide.visits === 1 ? 1 : 2 };
+  const auto = readAuto(raw.auto);
+  if (auto) book.auto = auto;
   book.trips = (Array.isArray(raw.trips) ? raw.trips : []).map(readTrip).filter(trip => trip !== null).slice(-maxTrips);
   return book;
 }
@@ -140,12 +158,13 @@ export function planOn(book: PlanBook, date: string): MealPlan | null {
   const id = dayEntry(book, date)?.planId;
   return book.plans.find(plan => plan.id === id) ?? book.plans[0] ?? null;
 }
-/** 这一天这一顿按哪份算。 */
-export function mealOn(book: PlanBook, date: string, slot: PlanSlot): PlanMeal | null {
-  const plan = planOn(book, date), entry = dayEntry(book, date);
+/** 这一天这一顿按哪份算：中途换过餐单时，喂过的几顿仍按原来那份。 */
+export function planFor(book: PlanBook, date: string, slot: PlanSlot): MealPlan | null {
+  const entry = dayEntry(book, date);
   const kept = entry?.date === date ? book.plans.find(known => known.id === entry.slots?.[slot]) : undefined;
-  return (kept ?? plan)?.meals.find(meal => meal.slot === slot) ?? null;
+  return kept ?? planOn(book, date);
 }
+export const mealOn = (book: PlanBook, date: string, slot: PlanSlot): PlanMeal | null => planFor(book, date, slot)?.meals.find(meal => meal.slot === slot) ?? null;
 export function putDay(book: PlanBook, day: PlanDay): void {
   book.days = [...book.days.filter(known => known.date !== day.date), day].sort((a, b) => a.date < b.date ? -1 : 1).slice(-maxDays);
 }
@@ -160,6 +179,13 @@ export const awayOn = (book: PlanBook, date: string): boolean =>
 export const eatenAway = (book: PlanBook, date: string): readonly PlanSlot[] => book.trips.filter(trip => trip.to === date).flatMap(trip => trip.slots ?? []);
 
 const sameFood = (a: PlanFood, b: PlanFood) => a.category === b.category && a.brand === b.brand && a.name === b.name && a.unit === b.unit && (a.unit !== 'scoop' || a.scoopGrams === b.scoopGrams);
+/** 过去这一天，餐单里有、却没记的几顿。停用餐单的日子和出门的日子不算；回来那天只看回来以后的。 */
+export function missedMeals(book: PlanBook, date: string, fed: readonly PlanSlot[]): PlanMeal[] {
+  const outside = eatenAway(book, date);
+  if (!dayEntry(book, date)?.planId || awayOn(book, date) && !outside.length) return [];
+  return mealSlots.flatMap(slot => fed.includes(slot) || outside.includes(slot) ? [] : mealOn(book, date, slot) ?? []);
+}
+
 /** 几顿加起来，每样一共多少；按勺的换成克，scoops 时仍写几勺。 */
 export function addUp(meals: readonly PlanMeal[], scoops = false): PlanFood[] {
   const totals: PlanFood[] = [];

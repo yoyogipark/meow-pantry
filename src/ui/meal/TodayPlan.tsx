@@ -52,6 +52,7 @@ export const TodayPlanCard = memo(function TodayPlanCard({ view, actions }: { vi
           )}
           {view.photos.length > 0 && <div className={cx('meal-preload', !view.current && 'meal-preload--bare')} aria-hidden="true">{view.photos.map(cover => <Photo key={cover.photoId} cover={cover} instant />)}</div>}
         </div>
+        {view.news && <div className="meal-news"><span>{view.news}</span><button id="seeMealNewsBtn" type="button" className="ios-btn-text" onClick={actions.seeNews}>看看 ›</button></div>}
       </div>
     </section>
   );
@@ -62,12 +63,12 @@ export function Cross() {
 }
 
 function Mini({ meal, onView }: { meal: MealMini; onView(): void }) {
-  const { label, fed, late, value } = meal;
+  const { label, fed, late, usual, value } = meal;
   return (
-    <button type="button" className={cx('note note--mini meal-mini', fed && 'meal-mini--fed', late && 'meal-mini--late')} data-meal-row={meal.slot} aria-label={`${label}，${fed ? '已喂' : late ? '还没记' : '还没喂'}，${value.number}${value.unit}`} onClick={onView}>
+    <button type="button" className={cx('note note--mini meal-mini', fed && 'meal-mini--fed', late && 'meal-mini--late')} data-meal-row={meal.slot} aria-label={`${label}，${fed ? '已喂' : usual ? '照常' : late ? '还没记' : '还没喂'}，${value.number}${value.unit}`} onClick={onView}>
       {meal.slot === 'snack' ? <HeartMagnet /> : <i className="magnet" />}
       <i className="note-fold" />
-      <span className="meal-mini-name">{label}{late && <span className="meal-late">还没记</span>}</span>
+      <span className="meal-mini-name">{label}{late && <span className={cx('meal-late', usual && 'meal-late--usual')}>{usual ? '照常' : '还没记'}</span>}</span>
       <span className="meal-mini-value">
         {fed && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>}
         {value.number}{value.unit && <small>{value.unit}</small>}

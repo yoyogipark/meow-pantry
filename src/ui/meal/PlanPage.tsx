@@ -70,6 +70,12 @@ export function PlanPage({ view, actions, shell }: { view: PlanPageView; actions
           {view.snacks.map((food, index) => <FoodRow key={index} food={food} actions={actions} />)}
           {!view.snacks.length && <p className="meal-sub">每天都给的零食写在这里，今日餐单上点一下就能记</p>}
         </section>
+        <section className="meal-card meal-auto-card">
+          <label className="date-sheet-switch">
+            <span>照常喂不用记<small>没记的几顿，第二天按餐单补上</small></span>
+            <input id="autoFeedSwitch" type="checkbox" role="switch" checked={view.auto} onChange={event => actions.setAuto(event.target.checked)} />
+          </label>
+        </section>
         <p className="meal-sub meal-page-note">保存后代替设置里的「每日喂食量」</p>
         {(view.plans.length > 1 || view.canStop) && (
           <div className="meal-page-links">

@@ -96,6 +96,21 @@ async function load() {
 
   assert.deepEqual(planTargets(plan('x', ['breakfast', dry(2, { unit: 'scoop', scoopGrams: 12.5 }), can(0.5)], ['dinner', can(40, { unit: 'g' })]).meals, () => 85), { dry: 25, can: 82.5, freeze: 0 });
 
+  // 照常喂不用记：过去的日子里，餐单有、却没记的几顿
+  assert.deepEqual(['breakfast', 'dinner'].map(slot => core.planFor(book, '2026-12-04', slot).id), ['粮', '罐']);
+  const missed = (source, date, ...slots) => core.missedMeals(source, date, slots).map(meal => meal.slot);
+  assert.deepEqual(missed(book, '2026-12-03', 'dinner'), ['breakfast']);
+  assert.deepEqual(core.missedMeals(book, '2026-12-04', []).map(meal => meal.foods[0].category), ['dry', 'can'], '中途换过餐单的那天，各顿按各自那份');
+  assert.deepEqual(missed(book, '2026-12-01'), [], '启用餐单以前的不算');
+  const stopped = readBook(structuredClone(book));
+  putDay(stopped, { date: '2026-12-07', planId: '', targets });
+  assert.deepEqual(missed(stopped, '2026-12-08'), [], '停用的日子不算');
+  const gone = { ...readBook(structuredClone(book)), trips: [{ from: '2026-12-03', to: '2026-12-05', place: 'home', planId: '粮', slots: ['breakfast'] }] };
+  assert.deepEqual([missed(gone, '2026-12-04'), missed(gone, '2026-12-05')], [[], ['dinner']], '出门的日子不算；回来那天只看回来以后的');
+  const auto = { from: '2026-12-01', done: '2026-12-02', asks: [{ date: '2026-12-02', slot: 'dinner', food: can(0.5) }], news: [{ date: '2026-12-02', slots: ['lunch'], short: [], plans: ['猫粮'] }] };
+  assert.deepEqual(readBook({ version: 1, auto }).auto, auto, '备份里带着');
+  assert.equal(readBook({ version: 1, auto: { from: '昨天' } }).auto, undefined);
+
   // 每天大约吃多少
   assert.deepEqual(dailyAverage([targets], [wet, wet, wet]), targets, '只有一份餐单就按它算');
   assert.deepEqual(dailyAverage([targets, wet], [wet, wet]), { dry: 25, can: 85, freeze: 0 }, '记录不到 3 天，取几份的平均');

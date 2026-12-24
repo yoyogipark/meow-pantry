@@ -394,6 +394,13 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .meal-others > :nth-child(4) { z-index: 2; }
 .meal-mini-name { position: relative; }
 .meal-late { position: absolute; top: -4px; left: calc(100% - 7px); padding: 0 3px; border-radius: var(--radius-6); background: var(--meal-frame); box-shadow: var(--mood-note-shadow); color: var(--tone-expired-text); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 1.6; white-space: nowrap; transform: rotate(9deg); }
+.meal-late--usual { color: var(--text-muted); font-weight: var(--fw-semibold); }
+/* 还没选是哪一罐：按钮占住份量和菜单的位置，靠右居中 */
+#viewDaily .daily-record--ask .ios-btn { grid-column: 3 / -1; grid-row: 1 / span 2; margin-right: var(--space-6); }
+#viewDaily .daily-record--ask .daily-ask-note { grid-column: 2; grid-row: 2; line-height: 16px; }
+/* 照常喂不用记：昨天补了什么，看过就没有了 */
+.meal-news { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); margin-top: var(--space-10); color: var(--text-muted); font-size: var(--fs-support); line-height: 1.45; }
+.meal-news .ios-btn-text { flex: none; font-size: var(--fs-support); }
 /* 只剩一顿：并排放；一顿好几样时太挤，改成下面一条 */
 /* 一整条很长，歪一点点就够，不然两头会碰到缝线 */
 .meal-notes:not(.meal-notes--side) > .meal-others--one > .meal-mini { --note-tilt: -.5deg; }
@@ -485,6 +492,8 @@ html body #mealPlanBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin:
 .meal-section-head h3 { flex: 1; margin: 0; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
 .meal-snack-card h3 .meal-sub { margin-left: var(--space-4); }
 .meal-empty { width: 100%; padding: var(--space-10) 0; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-support); text-align: left; cursor: pointer; }
+.meal-auto-card .date-sheet-switch { min-height: 0; margin: 0; padding: 0; border: 0; }
+.meal-auto-card small { font-size: var(--fs-support); }
 .meal-page-note { text-align: center; }
 .meal-page-links { display: flex; justify-content: center; gap: var(--space-24); }
 .meal-page-links .ios-btn-text { min-height: 36px; font-size: var(--fs-body); }

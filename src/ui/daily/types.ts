@@ -1,5 +1,7 @@
 // 每日记录页要显示的内容。文字都已经格式化好，组件只管排版。
 
+import type { PlanSlot } from '../../core/meal-plan';
+import type { Cover } from '../components/Photo';
 import type { PlanCardActions, PlanCardView } from '../meal/types';
 
 export type RecordType = 'food' | 'medication' | 'nursing';
@@ -16,7 +18,7 @@ export interface DailyHomeView {
   totals: DayTotals | string;
   counts: string;
   /** 字符串表示记录读不出来。 */
-  records: DailyRecord[] | string;
+  records: (DailyRecord | DailyAsk)[] | string;
   isToday: boolean;
 }
 
@@ -58,6 +60,8 @@ export interface TotalCell {
   status: { key: 'ok' | 'low' | 'over' | 'none'; label: string; note: string } | null;
 }
 
+/** 按餐单该喂罐头、却没记：等用户选是哪一罐。 */
+export interface DailyAsk { key: string; ask: PlanSlot; name: string; cover: Cover }
 export interface DailyRecord {
   key: string;
   logId: string;

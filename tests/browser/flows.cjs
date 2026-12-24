@@ -1160,6 +1160,119 @@ const flows = {
     assert.equal(both.split(' ').filter(text => ['猫粮', '冻干'].includes(text)).length, 0, '不用再写一遍是哪种：' + both);
   },
 
+  async '照常喂不用记：第二天按餐单补上，罐头选是哪罐，删掉的不再补'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addDry();
+    await app.addCan({ name: '先到期的罐', produced: '2026-09-01' });
+    await app.addCan({ name: '晚到期的罐', produced: '2026-11-01' });
+    await app.tab('daily');
+    await app.openMealPlan();
+    await page.tap('#autoFeedSwitch');
+    await app.saveMealPlan();
+    await app.toast('喂食餐单已保存');
+    const auto = () => page.evaluate(() => MeowPantry.state.settings.mealPlans.auto);
+    assert.deepEqual(await auto(), { from: '2026-12-02', done: '2026-12-01', asks: [], news: [] }, '从今天算起');
+    await app.reload();
+    assert.equal(await page.evaluate(() => MeowPantry.state.logs.length), 0, '以前的日子不动');
+
+    // 当成前天就打开了：早餐自己记过，午餐猫粮、晚餐罐头没记
+    await page.evaluate(() => new Promise(resolve => {
+      const { state, Storage } = MeowPantry, book = state.settings.mealPlans, dry = state.items.find(item => item.category === 'dry');
+      const food = { category: 'dry', brand: dry.brand, name: dry.name, amount: 25, unit: 'g', scoopGrams: 0, soaked: false };
+      book.plans[0].meals = [{ slot: 'breakfast', foods: [food] }, { slot: 'lunch', foods: [food] }, { slot: 'dinner', foods: [{ category: 'can', brand: '', name: '', amount: 1, unit: 'piece', scoopGrams: 0, soaked: false }] }];
+      book.days = [{ ...book.days[0], date: '2026-12-01' }];
+      Object.assign(book.auto, { from: '2026-12-01', done: '2026-11-30' });
+      state.logs = [{ id: 'log_1', date: '2026-12-01', fedAt: '2026-12-01T07:40', mealSlot: 'breakfast', category: 'dry', brand: dry.brand, name: dry.name, itemId: '', amount: '25g' }];
+      Storage.saveToStorage(false, resolve);
+    }));
+    await app.reload();
+    await app.tab('daily');
+    const news = () => page.evaluate(() => document.querySelector('.meal-news span')?.textContent ?? '');
+    assert.equal(await news(), '昨天午餐没记，已按餐单补上');
+    // 有几份餐单时写明按哪份补的
+    const named = await page.evaluate(() => {
+      const { state, UI } = MeowPantry, [plan] = state.settings.mealPlans.plans;
+      state.settings.mealPlans.plans.push({ ...plan, id: 'other', name: '罐头' });
+      UI.renderDailyView();
+      const said = document.querySelector('.meal-news span').textContent;
+      state.settings.mealPlans.plans.pop();
+      UI.renderDailyView();
+      return [said, plan.name];
+    });
+    assert.equal(named[0], `昨天午餐没记，已按「${named[1]}」餐单补上`);
+    assert.match(await app.todayMeal('breakfast'), /照常/, '今天过了时间的不催');
+    await page.tap('#seeMealNewsBtn');
+    const rows = () => page.evaluate(() => Array.from(document.querySelectorAll('#dailyFeedTimeline .daily-record'), row => row.innerText.replace(/\s+/g, ' ').trim()));
+    const [breakfast, lunch, dinner, ...more] = await rows();
+    assert.match(breakfast, /25 ?克 喂食 07:40/);
+    assert.match(lunch, /25 ?克 按餐单补/);
+    assert.match(dinner, /晚餐的罐头 还没选是哪一罐，没扣库存 选一罐/);
+    assert.deepEqual(more, []);
+    const stock = () => page.evaluate(() => MeowPantry.state.items.filter(item => item.quantity > 0).map(item => [item.name, item.quantity, Math.round((item.openRemainFraction || 0) * 100)]));
+    const filled = await stock();
+    assert.ok(filled.some(([name, , left]) => name === '鸡肉猫粮' && left > 0 && left < 100), '猫粮扣了：' + JSON.stringify(filled));
+
+    // 选是哪一罐：扣那一罐，撤销后重新问
+    await page.tap('[data-daily-ask=dinner]');
+    await app.pickMealOption('晚到期的罐');
+    await app.toast('已补上晚餐');
+    assert.match((await rows())[2], /晚到期的罐/);
+    assert.deepEqual((await stock()).find(([name]) => name === '晚到期的罐')[1], 2);
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    assert.match((await rows())[2], /选一罐/);
+    assert.deepEqual(await stock(), filled);
+    await page.tap('[data-daily-ask=dinner]');
+    await app.pickMealOption('这顿没喂罐头');
+    assert.equal((await rows()).length, 2);
+    await app.toastGone();
+
+    // 删掉补的：库存退回，重新打开也不再补；看过的那行不再出现
+    await page.evaluate(() => document.querySelectorAll('#dailyFeedTimeline [data-del-log]')[1].click());
+    await page.tap('#confirmOkBtn');
+    await app.toast('已删除记录并退回对应库存余量');
+    await app.reload();
+    await app.tab('daily');
+    assert.equal(await news(), '');
+    assert.equal(await page.evaluate(() => MeowPantry.state.logs.length), 1);
+    assert.deepEqual([(await auto()).done, (await auto()).asks], ['2026-12-01', []]);
+
+    // 几天都没选：选完一顿接着问下一顿，中途关掉就留着；一次撤销
+    await page.evaluate(() => new Promise(resolve => {
+      const { auto } = MeowPantry.state.settings.mealPlans, food = { category: 'can', brand: '', name: '', amount: 1, unit: 'piece', scoopGrams: 0, soaked: false };
+      auto.asks = ['2026-11-29', '2026-11-30', '2026-12-01'].map(date => ({ date, slot: 'dinner', food }));
+      MeowPantry.Storage.saveToStorage(false, () => { MeowPantry.App.selectLogDate('2026-12-01'); MeowPantry.UI.renderAll(); resolve(); });
+    }));
+    const cans = () => page.evaluate(() => MeowPantry.state.logs.filter(log => log.category === 'can').map(log => log.date + ' ' + log.name).sort());
+    const title = () => page.evaluate(() => document.querySelector('#mealPickerBackdrop h3').textContent);
+    const choose = async name => { await page.tap('.meal-picker-option', name); await page.tap('#confirmMealPickerBtn'); };
+    const full = await stock();
+    await page.tap('[data-daily-ask=dinner]');
+    assert.equal(await title(), '12月1日晚餐喂的是哪一罐？');
+    await choose('晚到期的罐');
+    await page.waitFor('#mealPickerBackdrop h3', '11月29日晚餐喂的是哪一罐？');
+    await choose('先到期的罐');
+    await page.waitFor('#mealPickerBackdrop h3', '11月30日晚餐喂的是哪一罐？');
+    await page.evaluate(() => MeowPantry.UI.closeMealPicker());
+    await app.toast('已补上 2 顿');
+    assert.deepEqual(await cans(), ['2026-11-29 先到期的罐', '2026-12-01 晚到期的罐']);
+    assert.deepEqual((await auto()).asks.map(ask => ask.date), ['2026-11-30'], '没选的留着');
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    assert.deepEqual([await cans(), await stock(), (await auto()).asks.length], [[], full, 3]);
+    await app.toastGone();
+    await app.reload();
+    await app.tab('daily');
+
+    // 关掉以后不再补
+    await app.openMealPlan();
+    await page.tap('#autoFeedSwitch');
+    await app.saveMealPlan();
+    assert.equal(await auto(), undefined);
+    assert.match(await app.todayMeal('breakfast'), /还没记/);
+  },
+
   async '记护理：自定义的提醒日期选了就留住'(app) {
     await app.openQuickFeed();
     await app.feedKind('nursing');
@@ -1355,6 +1468,13 @@ const flows = {
     await app.tab('profile');
     await app.createCat({ name: '团子', birthDate: '2023-05-01' });
     await app.addWeight('4.2');
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.saveMealPlan();
+    await app.toast('喂食餐单已保存');
+    const mealPlans = () => app.page.evaluate(() => MeowPantry.state.settings.mealPlans);
+    const plans = await mealPlans();
+    assert.equal(plans.enabled, true);
 
     const everything = async () => {
       await app.reload();
@@ -1380,18 +1500,22 @@ const flows = {
     await app.clearAll();
     await app.tab('pantry');
     assert.equal(await app.statusCount('stock'), 0);
+    await app.reload();
+    assert.equal(await mealPlans(), undefined, '餐单也清空');
 
     await app.tab('settings');
     await app.undoOverwrite();
     await app.confirm();
     await app.toast('已撤销上次操作');
     assert.deepEqual(await everything(), before, '撤销清空后和清空前一样');
+    assert.deepEqual(await mealPlans(), plans);
 
     await app.tab('settings');
     await app.clearAll();
     await app.restoreZip(zip, 'replace');
     await app.toast('恢复');
     assert.deepEqual(await everything(), before, '从 ZIP 恢复后和备份前一样');
+    assert.deepEqual(await mealPlans(), plans);
   }
 };
 

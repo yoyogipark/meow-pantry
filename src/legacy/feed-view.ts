@@ -94,8 +94,10 @@ function buildStock(app: LegacyApp, draft: FeedDraft, batches: BatchView[]): Par
       shown: hasFlavor, fixed: Boolean(draft.oldFlavor),
       options: [plain('', '请选择口味'), ...draft.oldFlavor ? [plain(draft.oldFlavor.id, draft.oldFlavor.name)] : (item?.flavors ?? []).map(flavor => {
         const stale = Domain.stockExpiryEntries(item!).some(entry => entry.flavor === flavor && entry.opened && entry.evaluation.openRemaining !== null && entry.evaluation.openRemaining < 0);
-        const left = countsBySticks(item) && flavor.quantity > 0 ? stockLeft(flavor) : flavor.quantity;
-        return plain(flavor.id, flavor.name + ' · 余' + Utils.formatQuantity(left, item!.unit!) + (stale ? ' · 开封已过期，请先处理' : ''));
+        // 开着的那件只写实际剩的，和没分口味的商品一样：「余1罐 + 1/2罐」
+        const left = countsBySticks(item) && flavor.quantity > 0 ? '余' + Utils.formatQuantity(stockLeft(flavor), item!.unit!)
+          : Utils.formatStockBalance({ unit: item!.unit, isOpened: true, quantity: flavor.quantity, openRemainFraction: flavor.openRemainFraction } as LegacyItem).replace('余 ', '余');
+        return plain(flavor.id, flavor.name + ' · ' + left + (stale ? ' · 开封已过期，请先处理' : ''));
       })]
     },
     expired: { shown: expired || openExpired, text: expired ? '这一袋已过期，不建议继续喂食' : '这一袋开封保鲜期已过，不建议继续喂食', canSwap: !draft.fixedProduct },

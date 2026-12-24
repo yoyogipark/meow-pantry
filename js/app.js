@@ -712,6 +712,7 @@
     UI.refreshPhotoViews = function () { UI.renderAll(); };
     Storage.loadFromStorage(function () {
       UI.renderAll();
+      UI.fillMissedMeals();
       // Unpublished restore staging left by a closed page holds a full copy of photos and attachments.
       if (Storage.sweepOrphanRestoreJobs) Storage.sweepOrphanRestoreJobs().then(function (removed) {
         if (removed) UI.renderSettingsView();
@@ -730,10 +731,14 @@
         Storage.checkExternalUpdate();
         if (Storage.isPhotoPaused()) recheckPhotos(false);
         if (!refreshToday()) UI.renderAll();
+        // 等别处的更新先核对完
+        window.setTimeout(UI.fillMissedMeals, 1500);
       }
     });
     window.setInterval(function () {
-      if (!document.hidden) refreshToday();
+      if (document.hidden) return;
+      refreshToday();
+      UI.fillMissedMeals();
     }, 60000);
   };
 
