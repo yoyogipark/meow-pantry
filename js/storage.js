@@ -543,7 +543,7 @@
             var blob = request.result;
             if (!blob || blob.size !== Number(id.split(':')[1]) ||
                 !/^image\//i.test(blob.type) || typeof blob.slice !== 'function') {
-              reject(new Error('照片缺失或内容已损坏。'));
+              reject(attachmentError('photo-damaged', '照片缺失或内容已损坏。'));
             } else resolve(blob);
           };
           tx.onabort = function () { reject(new Error('照片读取失败。')); };
@@ -1103,13 +1103,24 @@
   async function decodePhotoBlob(blob) {
     // Decode straight from the Blob; only an environment without object URLs pays for a Base64 copy.
     if (!global.URL || typeof global.URL.createObjectURL !== 'function') {
-      await decodePhoto(await photoDataUrl(blob));
+      var data = await photoDataUrl(blob);
+      try { await decodePhoto(data); }
+      catch (error) { throw await Storage.photoDecodeError(blob, error); }
       return;
     }
     var url = global.URL.createObjectURL(blob);
     try { await decodePhoto(url); }
+    catch (error) { throw await Storage.photoDecodeError(blob, error); }
     finally { global.URL.revokeObjectURL(url); }
   }
+
+  // 照片打不开时分清原因：内容读得出来，才是图片本身的问题；读不出来的可能只是暂时的。
+  Storage.photoDecodeError = async function (blob, error) {
+    var readable = false;
+    try { readable = (await blob.arrayBuffer()).byteLength === blob.size; }
+    catch (readError) { /* 内容没读出来 */ }
+    return attachmentError(readable ? 'photo-undecodable' : 'photo-unreadable', (error && error.message) || '照片无法打开。', error);
+  };
 
   // Every referenced photo must exist and decode. Stored photos decode from their Blob (no Base64 copy), a few at
   // a time. `checked` (optional) collects sources already verified during one operation, such as a restore, so
@@ -1182,6 +1193,28 @@
   }
 
   var STARTUP_CONTENT_CHECK_DELAY = 1500;
+  // 暂时读不出来的文件：约 30 秒内逐次放慢重试。能读出内容却打不开的照片再试两次，缺失或内容不符的再试一次。
+  var UNREADABLE_RETRY_DELAYS = [1000, 2000, 4000, 8000, 15000];
+  var UNDECODABLE_RETRY_DELAYS = [1000, 3000];
+  var DAMAGED_RETRY_DELAYS = [1000];
+  var contentCheckRunning = false;
+  // 有照片或附件一直读不出来而暂停保存时的状态：{checks, names, busy}；其他时候是 null。
+  var photoPause = null;
+
+  // 'damaged'：缺失或内容不符；'undecodable'：内容能读出来，但不是能打开的图片；'unreadable'：这一次没读出来，不代表坏了。
+  function readProblem(error) {
+    var code = error && error.code;
+    if (code === 'photo-undecodable') return 'undecodable';
+    return ['photo-damaged', 'not-found', 'digest-mismatch', 'invalid-attachment', 'invalid-reference'].includes(code)
+      ? 'damaged' : 'unreadable';
+  }
+
+  // 显示照片时用：第 attempt 次（从 0 数）失败后隔多久再读；0 表示不用再试。
+  Storage.photoRetryDelay = function (error, attempt) {
+    var problem = readProblem(error);
+    return (problem === 'unreadable' ? UNREADABLE_RETRY_DELAYS :
+      problem === 'undecodable' ? UNDECODABLE_RETRY_DELAYS : [])[attempt] || 0;
+  };
 
   // Resolves once the page is visible and no save or restore is running; false when a newer load replaced this one.
   async function startupCheckMayRun(generation, delay) {
@@ -1193,71 +1226,158 @@
     return generation === startupReadGeneration && !photoReadOnly;
   }
 
-  function damageMessage(names) {
-    var shown = names.slice(0, 3).join('、') + (names.length > 3 ? '等 ' + names.length + ' 处' : '');
-    return '照片或就医附件已损坏，已暂停写入' + (shown ? '：' + shown : '') + '。请保留原数据。';
+  function shortNames(names) {
+    return names.slice(0, 3).join('、') + (names.length > 3 ? '等 ' + names.length + ' 处' : '');
   }
 
-  async function listDamagedFiles(items, records, checks) {
-    var names = new Set();
-    for (var item of items) {
-      for (var src of storedPhotoSources([item])) {
-        if (checks.photos.has(src)) continue;
-        try {
+  function damageMessage(names) {
+    return '照片或就医附件已损坏，已暂停写入' + (names.length ? '：' + shortNames(names) : '') + '。请保留原数据。';
+  }
+
+  // Every photo and medical record still to be verified, with the name shown to the user.
+  function contentFiles(items, records, checks) {
+    var files = new Map();
+    (items || []).forEach(function (item) {
+      storedPhotoSources([item]).forEach(function (src) {
+        if (checks.photos.has(src)) return;
+        var name = '「' + [item.brand, item.name].filter(Boolean).join(' ') + '」的照片';
+        if (files.has(src)) { files.get(src).names.push(name); return; }
+        files.set(src, {names: [name], check: async function () {
           await decodePhotoBlob(await Storage.readPhoto(src.slice(MP.PHOTO_REF_PREFIX.length)));
           checks.photos.add(src);
-        } catch (error) { names.add('「' + [item.brand, item.name].filter(Boolean).join(' ') + '」的照片'); }
-      }
-    }
-    for (var record of records || []) {
-      try { await verifyMedicalAttachments([record], checks.attachments); }
-      catch (error) { names.add('就医记录「' + [record.visitDate, record.title].filter(Boolean).join(' ') + '」的附件'); }
-    }
-    return Array.from(names);
+        }});
+      });
+    });
+    (records || []).forEach(function (record) {
+      files.set('medical:' + record.id, {
+        names: ['就医记录「' + [record.visitDate, record.title].filter(Boolean).join(' ') + '」的附件'],
+        check: function () { return verifyMedicalAttachments([record], checks.attachments); }
+      });
+    });
+    return files;
   }
 
-  // Second half of the startup check: full decode and SHA-256, one file at a time so the page stays responsive.
-  // Damage found here leads to the same read-only protection as damage found before the first render.
-  async function verifyStartupContent(generation, snapshot) {
-    var checks = newIntegrityChecks();
-    async function intact(getItems, getRecords) {
-      for (var src of storedPhotoSources(getItems())) {
-        if (checks.photos.has(src)) continue;
-        // One retry: iOS can drop the connection while the app is in the background.
-        for (var attempt = 0; attempt < 2; attempt++) {
-          if (!await startupCheckMayRun(generation, attempt ? 1000 : 0)) return null;
-          // An edit or restore may have dropped this photo since the list was made.
-          if (!storedPhotoSources(getItems()).includes(src)) break;
-          try {
-            await decodePhotoBlob(await Storage.readPhoto(src.slice(MP.PHOTO_REF_PREFIX.length)));
-            checks.photos.add(src);
-            break;
-          } catch (error) { if (attempt) return false; }
+  // Full decode and SHA-256, one file at a time so the page stays responsive. Damage is confirmed on the spot and ends
+  // the check; files that cannot be read right now are left for the next round. Resolves to null when mayRun says stop.
+  async function inspectContent(getItems, getRecords, checks, mayRun, retryDelays) {
+    var waiting = null;
+    for (var round = 0; round <= retryDelays.length; round++) {
+      if (round && !await mayRun(retryDelays[round - 1])) return null;
+      var failed = new Map();
+      for (var key of Array.from(contentFiles(getItems(), getRecords(), checks).keys())) {
+        if (waiting && !waiting.has(key)) continue;
+        var delay = 0;
+        for (var attempt = 0; ; attempt++) {
+          if (!await mayRun(delay)) return null;
+          // An edit or restore may have dropped this file since the list was made.
+          var file = contentFiles(getItems(), getRecords(), checks).get(key);
+          if (!file) break;
+          var problem;
+          try { await file.check(); break; }
+          catch (error) { problem = readProblem(error); }
+          if (problem === 'unreadable') { failed.set(key, file.names); break; }
+          delay = (problem === 'undecodable' ? UNDECODABLE_RETRY_DELAYS : DAMAGED_RETRY_DELAYS)[attempt];
+          if (!delay) return {status: 'damaged', names: file.names};
         }
       }
-      for (var retry = 0; retry < 2; retry++) {
-        if (!await startupCheckMayRun(generation, retry ? 1000 : 0)) return null;
-        try { await verifyMedicalAttachments(getRecords(), checks.attachments); break; }
-        catch (error) { if (retry) return false; }
-      }
-      return true;
+      if (!failed.size) return {status: 'intact', names: []};
+      waiting = failed;
     }
+    return {status: 'unreadable', names: Array.from(new Set(Array.from(waiting.values()).flat()))};
+  }
 
-    if (!await startupCheckMayRun(generation, STARTUP_CONTENT_CHECK_DELAY)) return;
-    var mainIntact = await intact(function () { return MP.state.items; }, function () { return MP.state.medicalRecords; });
-    if (mainIntact === null || !await startupCheckMayRun(generation)) return;
-    if (!mainIntact) {
-      MP.state.storageHealth.authorityReadStatus = 'integrity-error';
-      protectData(damageMessage([]));
-      renderSaveProtection();
-      // Writing has stopped; now find every damaged file so the notice can say what to look at.
-      var damaged = await listDamagedFiles(MP.state.items, MP.state.medicalRecords, checks);
-      if (generation === startupReadGeneration && damaged.length) protectData(damageMessage(damaged));
+  // Writing stops at once; then every damaged file is found so the notice can say what to look at.
+  async function protectDamagedContent(generation, checks) {
+    MP.state.storageHealth.authorityReadStatus = 'integrity-error';
+    protectData(damageMessage([]));
+    renderSaveProtection();
+    var names = new Set();
+    for (var file of contentFiles(MP.state.items, MP.state.medicalRecords, checks).values()) {
+      try { await file.check(); }
+      catch (error) { if (readProblem(error) !== 'unreadable') file.names.forEach(function (name) { names.add(name); }); }
+    }
+    if (generation === startupReadGeneration && names.size) protectData(damageMessage(Array.from(names)));
+  }
+
+  function renderPhotoPause() {
+    var document = global.document;
+    var notice = document && document.getElementById('photoReadNotice');
+    if (!notice) return;
+    notice.classList.toggle('hidden-view', !photoPause);
+    if (!photoPause) return;
+    document.getElementById('photoReadNoticeText').textContent =
+      shortNames(photoPause.names) + '。已有数据都还在，请先不要清除浏览器数据。';
+    var button = document.getElementById('retryPhotoReadBtn');
+    button.disabled = photoPause.busy;
+    button.textContent = photoPause.busy ? '正在读取…' : '重新读取';
+  }
+
+  function clearPhotoPause() {
+    if (!photoPause) return;
+    photoPause = null;
+    renderPhotoPause();
+  }
+
+  // 数据本身已经核对过，只是有文件一直读不出来：暂停保存，页面照常显示，等能读出来再继续。
+  function pauseForUnreadable(names, checks) {
+    showStorageWriteWarning('');
+    photoReadOnly = true;
+    photoPause = {checks: checks, names: names, busy: false};
+    MP.state.storageHealth.authorityReadStatus = 'content-unreadable';
+    renderPhotoPause();
+    renderSaveProtection();
+    if (!MP.UI) return;
+    if (MP.state.activeTab === 'settings' && MP.UI.renderSettingsView) MP.UI.renderSettingsView();
+    else if (MP.UI.refreshBackupReminders) MP.UI.refreshBackupReminders();
+  }
+
+  Storage.isPhotoPaused = function () { return Boolean(photoPause); };
+
+  // 「重新读取」和切回应用时用。done 收到 'intact'（已恢复保存）、'unreadable' 或 'damaged'；没有开始或中途换了数据时不调用。
+  Storage.recheckUnreadablePhotos = async function (done) {
+    var pause = photoPause;
+    if (!pause || pause.busy || loading || retrying || savesInFlight || pendingRestore) return;
+    pause.busy = true;
+    renderPhotoPause();
+    var result = await inspectContent(function () { return MP.state.items; }, function () { return MP.state.medicalRecords; },
+      pause.checks, async function (delay) {
+        await new Promise(function (resolve) { global.setTimeout(resolve, delay || 0); });
+        return photoPause === pause;
+      }, UNREADABLE_RETRY_DELAYS.slice(0, 2));
+    if (!result || photoPause !== pause) return;
+    pause.busy = false;
+    if (result.status === 'damaged') {
+      protectDamagedContent(startupReadGeneration, pause.checks);
+      done('damaged');
       return;
     }
+    if (result.status === 'unreadable') pause.names = result.names;
+    renderPhotoPause();
+    if (result.status === 'unreadable') { done('unreadable'); return; }
+    // 暂停期间别的页面可能保存过，所以重新读一遍数据，而不是直接恢复保存。
+    Storage.loadFromStorage(function () { done(Storage.canMutate() ? 'intact' : 'unreadable'); }, { retry: true });
+  };
+
+  // Second half of the startup check. Damage found here leads to the same read-only protection as damage found before
+  // the first render; files that stay unreadable only pause saving.
+  async function verifyStartupContent(generation, snapshot) {
+    var checks = newIntegrityChecks();
+    function mayRun(delay) { return startupCheckMayRun(generation, delay); }
+
+    if (!await mayRun(STARTUP_CONTENT_CHECK_DELAY)) return;
+    contentCheckRunning = true;
+    var main;
+    try {
+      main = await inspectContent(function () { return MP.state.items; }, function () { return MP.state.medicalRecords; },
+        checks, mayRun, UNREADABLE_RETRY_DELAYS);
+      if (!main || !await mayRun()) return;
+    } finally { contentCheckRunning = false; }
+    if (main.status === 'damaged') { await protectDamagedContent(generation, checks); return; }
+    if (main.status === 'unreadable') { pauseForUnreadable(main.names, checks); return; }
     if (!snapshot) return;
-    var snapshotIntact = await intact(function () { return snapshot.items; }, function () { return snapshot.medicalRecords; });
-    if (snapshotIntact !== false || !await startupCheckMayRun(generation)) return;
+    var saved = await inspectContent(function () { return snapshot.items; }, function () { return snapshot.medicalRecords; },
+      checks, mayRun, UNREADABLE_RETRY_DELAYS);
+    if (!saved || saved.status === 'intact' || !await mayRun()) return;
     // A later save may have replaced this recovery point; only the one that was checked can be reported.
     if (snapshotBaseline !== stableJson(snapshot)) return;
     snapshotUnsafe = true;
@@ -1267,6 +1387,8 @@
   }
 
   function reportPhotoError(message) {
+    // 启动检查还在重试时先不提示，由它给出结论。
+    if (!message && contentCheckRunning) return;
     showStorageWriteWarning(message || '照片读取或解码失败，原有照片引用已保留。');
   }
   Storage.reportPhotoError = reportPhotoError;
@@ -2253,8 +2375,11 @@
   Storage.isLoading = function () { return loading; };
   Storage.isMigrationPending = function () { return protocol2MigrationPending; };
   Storage.notifyPhotoReadOnly = function () {
-    if (MP.UI && MP.UI.showToast) MP.UI.showToast('当前处于只读保护，操作未保存。');
+    if (MP.UI && MP.UI.showToast) MP.UI.showToast(readOnlyMessage());
   };
+  function readOnlyMessage() {
+    return photoPause ? '有照片暂时读不出来，已暂停保存' : '当前处于只读保护，操作未保存。';
+  }
 
   function writeBlockMessage(silent, duringRestore) {
     if (!budgetDependency()) return '权威数据预算依赖不可用，已暂停读取和写入。';
@@ -2269,7 +2394,7 @@
       if (!silent && MP.UI && MP.UI.showToast) MP.UI.showToast(protectedMessage);
       return protectedMessage;
     }
-    var message = photoReadOnly ? '当前处于只读保护，操作未保存。' : '正在读取数据，请稍候。';
+    var message = photoReadOnly ? readOnlyMessage() : '正在读取数据，请稍候。';
     if (!silent && MP.UI && MP.UI.showToast) MP.UI.showToast(message);
     return message;
   }
@@ -2310,6 +2435,7 @@
   };
 
   function protectPhotos(hasOldPhotos, newerLegacyData, reason) {
+    clearPhotoPause();
     photoReadOnly = true;
     showStorageWriteWarning(photoWarning + (hasOldPhotos
       ? ' 预览的照片可能是旧版本，未保存成功的新照片无法从这里找回。' : ' 暂时无法核对原有照片。') +
@@ -2318,6 +2444,7 @@
   }
 
   function protectData(reason) {
+    clearPhotoPause();
     photoReadOnly = true;
     showStorageWriteWarning(photoWarning + ' ' + reason);
   }
@@ -2631,6 +2758,8 @@
       if (requireComplete) fullCommitPending = false;
       if (typeof onComplete === 'function') onComplete(ok, outcome, revision);
     }, false, null, options && options.snapshot, options && options.recoveryPoint);
+    // 待备份次数在上面已经加好，首页横幅和齿轮红点跟着更新。
+    if (MP.UI && MP.UI.refreshBackupReminders) MP.UI.refreshBackupReminders();
   };
 
   Storage.recordSaveRollback = function (revision) {
@@ -3676,7 +3805,7 @@
     if (protocol1Fenced && !protocol2Writable) {
       return { items: '无法核对', logs: '无法核对', stockHistory: '无法核对', settings: '无法核对', mixed: true };
     }
-    if (previewSources || !photoReadOnly) return previewSources;
+    if (previewSources || !photoReadOnly || photoPause) return previewSources;
     var source = '本页内存数据（未重新核对）';
     return { items: source, logs: source, stockHistory: source, settings: source, mixed: true };
   };
@@ -3717,6 +3846,7 @@
     legacyLocalFingerprint = null;
     legacySplitFingerprint = null;
     photoReadOnly = false;
+    clearPhotoPause();
     previewSources = null;
     renderSaveProtection();
     var st = MP.state;

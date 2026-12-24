@@ -63,7 +63,7 @@
     var row = normalized(input);
     if (!validDate(row.visitDate) || row.visitDate > Utils.getLocalTodayStr()) return '就诊日期无效或晚于今天。';
     if (!types.includes(row.visitType)) return '请选择就诊类型。';
-    if (typeof row.title !== 'string' || !row.title.trim()) return '请填写就诊标题。';
+    if (typeof row.title !== 'string' || !row.title.trim()) return '请填写就诊原因。';
     if (!recovery.includes(row.recoveryStatus)) return '请选择有效的康复状态。';
     if (!insurance.includes(row.insuranceStatus)) return '请选择有效的理赔状态。';
     if (!['JPY', 'CNY'].includes(row.currency)) return '请选择有效的币种。';

@@ -75,21 +75,24 @@
 │   ├── covers.js               # 离线分类插画资源包（零外部图片请求）
 │   ├── constants.js            # 存储键名、商品分类元数据与流水枚举
 │   ├── utils.js                # 日期校验、数字与金额格式化、规格解析
-│   ├── forecast.js             # 库存消耗预测
+│   ├── bundle.js               # 由 src/ 打包生成，不手改（npm run build）
 │   ├── domain.js               # 核心状态、数据清洗迁移、分顿扣减、归档同步与库存流水
 │   ├── authority-budget.js     # 权威提交的容量预算
 │   ├── storage.js              # IndexedDB 主库、照片 Blob、精简备用副本、备份与恢复
-│   ├── stats.js                # 喂养分析统计
+│   ├── stats.js                # 统计计算（库存页和喂养分析页共用）
 │   ├── modal.js                # 弹窗生命周期、焦点恢复、整页表单与滚动锁定
-│   ├── ui.js                   # 页面切换、公共视图协调、商品表单与库存流水
-│   ├── ui-pantry.js            # 粮仓库存页
-│   ├── ui-daily.js             # 每日记录与历史
-│   ├── ui-settings.js          # 设置页、备份提醒与存储状态
+│   ├── ui.js                   # 提示气泡、口味库存文字和桌面图标
+│   ├── ui-settings.js          # 设置页未迁移的部分：备份大小估算、存储诊断
 │   ├── cat-profile.js          # 猫咪档案与体重的数据规则、日期计算
 │   ├── medical-record.js       # 就医记录的数据规则
-│   ├── ui-profile.js           # 猫咪档案、体重、就医与护照界面
-│   ├── app.js                  # 事件绑定、表单提交与 Service Worker 更新
+│   ├── app.js                  # 启动、保存出问题时的提示栏与 Service Worker 更新
 │   └── *.mjs                   # 按需加载的模块：协议 2 读写、业务数据根、备份压缩包与 SHA-256
+├── src/                        # 新代码（TypeScript），逐步替换 js/ 里的旧代码
+│   ├── core/                   # 计算规则，不碰页面和存储
+│   ├── actions/                # 操作：改数据并保存，不碰页面
+│   ├── ui/                     # React 页面、表单、弹窗和通用组件
+│   ├── legacy/                 # 和旧代码之间的接口
+│   └── main.ts                 # 打包入口
 ├── scripts/                    # 版本同步、样式检查、测试运行、局域网预览与 Pages 发布脚本
 ├── tests/                      # 自动化测试
 ├── AGENTS.md                   # 协作规则与局域网预览流程
@@ -118,7 +121,7 @@ python3 -m http.server 8000
 npm run serve:preview -- .
 ```
 
-测试需要 Node.js 18 或更高版本：
+测试和打包需要 Node.js 20.19 以上（22 系列需要 22.12 以上）：
 
 ```bash
 npm ci
@@ -128,11 +131,38 @@ npm ci
 npm test
 ```
 
+改了 `src/` 里的代码，要重新打包并把 `js/bundle.js` 一起提交；`npm test` 会检查类型，以及打包结果是不是最新的：
+
+```bash
+npm run build
+```
+
 改动样式后另外检查字体、颜色、间距、圆角和变量：
 
 ```bash
 npm run check:typography
 ```
+
+### 流程测试和截图对比
+
+这两项在真实 Chrome 里操作页面，需要本机装有 Chrome 和 Node.js 22 以上，不包含在 `npm test` 里。它们只看界面，不调用应用内部函数，用来保证换界面实现后，功能和外观与原来一致。
+
+```bash
+npm run test:flows
+```
+
+截图对比先在改动之前存一份基准图，改完再比较。基准图和电脑的字体渲染有关，所以不进 Git；需要时切回旧版本重新生成：
+
+```bash
+npm run shots:save
+```
+
+```bash
+npm run shots:compare
+```
+
+- 按钮的位置或名字变了，改 `tests/browser/app.cjs`；流程的期望结果在 `tests/browser/flows.cjs`。
+- 命令后加 `-- --dir=<目录>` 可以测其他目录里的构建结果，截图加 `-- --only=<名称>` 只处理部分画面。
 
 改界面前先读 [TYPOGRAPHY.md](TYPOGRAPHY.md)、[DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) 和所改页面的 [docs/design/](docs/design/)。
 

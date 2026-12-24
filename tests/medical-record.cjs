@@ -53,7 +53,7 @@ for (const ids of [['same', 'same'], ['bad/id'], Array(41).fill('id')]) {
   assert.equal(saves, before);
 }
 for (const [patch, message] of [
-  [{visitDate: '2026-12-11'}, /日期/], [{visitType: ''}, /类型/], [{title: ''}, /标题/],
+  [{visitDate: '2026-12-11'}, /日期/], [{visitType: ''}, /类型/], [{title: ''}, /就诊原因/],
   [{followUpDate: '2026-11-30'}, /复诊/], [{totalCost: '-1'}, /金额/],
   [{paidAmount: '1001'}, /赔付/], [{totalCost: '', paidAmount: '1'}, /总费用/],
   [{expenses: [null]}, /明细/], [{expenses: [{name: '', amount: '1'}]}, /费用/],

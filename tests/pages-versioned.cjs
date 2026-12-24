@@ -93,9 +93,9 @@ try {
   const baseline = bytes(original);
   assert.deepEqual(bytes(readRelease(second, a)), baseline);
   const identity = verifyManifest(original, a, { kind: 'workspace', baseCommit: head });
-  assert.equal(identity.files.length, 37);
-  assert.equal(identity.precache.length, 38);
-  assert.equal(identity.roles.classicScripts.length, 17);
+  assert.equal(identity.files.length, 34);
+  assert.equal(identity.precache.length, 35);
+  assert.equal(identity.roles.classicScripts.length, 14);
   assert.ok(identity.dependencies.some(edge => edge.from === 'js/storage.js' && edge.to === 'js/protocol2-authority.mjs'));
   assert.ok(identity.dependencies.some(edge => edge.from === 'js/storage.js' && edge.to === 'js/protocol2-writer.mjs'));
   assert.ok(identity.dependencies.some(edge => edge.from === 'js/storage.js' && edge.to === 'js/sha256.mjs'));
@@ -138,13 +138,14 @@ try {
   assert.equal(fs.readdirSync(path.join(output, 'releases')).length, 5);
 
   const references = path.join(temporary, 'reference-contract');
-  const image = '<img id="formPhotoPreview" src="./icon-192.png"';
+  const image = '<img src="./icon-192.png"';
+  const addImage = raw => {
+    assert.ok(raw.includes('</body>'));
+    return raw.replace('</body>', image + '></body>');
+  };
   const across = '../' + b + '/icon-192.png';
   const cssAcross = '../../' + b + '/icon-512.png';
-  const htmlSrcset = raw => {
-    assert.ok(raw.includes(image));
-    return raw.replace(image, image + ' srcset="' + across + '?probe=html 1x"');
-  };
+  const htmlSrcset = raw => addImage(raw).replace(image, image + ' srcset="' + across + '?probe=html 1x"');
   const cssEscape = raw => raw + '\nbody { background-image: u\\72l("' + cssAcross + '?probe=css"); }\n';
   const appendHtml = markup => raw => {
     assert.ok(raw.includes('</body>'));
@@ -174,7 +175,7 @@ try {
     ['index.html', appendHtml('<select><option style="background:url(' + across + ')">Probe</option></select>'),
       /Unsupported HTML option attribute: style/],
     ['index.html', htmlSrcset, /Unsupported HTML resource attribute: srcset on img/],
-    ['index.html', raw => raw.replace(image, image.replace('./icon-192.png', across)), /Resource escapes the release directory from index.html/],
+    ['index.html', raw => addImage(raw).replace(image, image.replace('./icon-192.png', across)), /Resource escapes the release directory from index.html/],
     ['index.html', raw => raw.replace('</head>', '<link rel="preload" href="./icon-192.png" imagesrcset="' + across + '"></head>'),
       /Unsupported HTML link relation: preload/],
     ['index.html', raw => raw.replace('</head>', '<base href="../"></head>'), /HTML base override/],
@@ -182,7 +183,7 @@ try {
       /Unsupported HTML resource element: picture/],
     ['index.html', raw => raw.replace('</head>', '<style>body{background:url(' + across + ')}</style></head>'),
       /Resource escapes the release directory from index.html/],
-    ['index.html', raw => raw.replace(image, image + ' style="background:url(' + across + ')"'),
+    ['index.html', raw => addImage(raw).replace(image, image + ' style="background:url(' + across + ')"'),
       /Resource escapes the release directory from index.html/],
     ['index.html', raw => raw.replace('href="#header-cat-face"', 'href="' + across + '"'),
       /Unsupported HTML resource attribute: href on use/],
@@ -203,7 +204,7 @@ try {
   const htmlPositive = raw => appendHtml('<!-- ' + inertMarkup + ' --><textarea>' + inertMarkup + '</textarea>' +
     '<p>&lt;template shadowrootmode="closed"&gt;</p><svg><use href="#header-cat-face"></use></svg>' +
     '<select><!-- <img src="ignored"> --><optgroup label="Options"><option>&lt;img src="text"&gt;</option></optgroup></select>')(
-    raw.replace('</head>', '<style>body{background:url(./icon-512.png)}</style></head>')
+    addImage(raw).replace('</head>', '<style>body{background:url(./icon-512.png)}</style></head>')
       .replace(image, image.replace('./icon-192.png', './icon-192.png?closure=1') + ' style="background:URL(./icon-192.png)"'));
   const cssPositive = raw => '@import/**/"./tokens.css' + assetQuery + '";\n' + raw +
     '\n/* u\\72l("../../ignored.png") is a comment. */\n' +

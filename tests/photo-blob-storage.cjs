@@ -188,7 +188,12 @@ async function run() {
   };
   page.URL.createObjectURL = value => value.url;
   page.URL.revokeObjectURL = url => revoked.push(url);
-  const show = id => page.MeowPantry.Utils.setPhotoSource(img, page.MeowPantry.PHOTO_REF_PREFIX + id, active);
+  // 同一个 <img> 换成另一张照片。
+  const show = id => {
+    const next = page.document.createElement('div');
+    next.innerHTML = '<img ' + page.MeowPantry.Utils.photoAttributes(page.MeowPantry.PHOTO_REF_PREFIX + id, active) + '>';
+    for (const { name, value } of next.firstElementChild.attributes) img.setAttribute(name, value);
+  };
   show(first);
   assert.notEqual(img.getAttribute('src'), fallback, 'a photo that is still loading is not shown as the default cover');
   page.document.body.append(img);
@@ -227,15 +232,29 @@ async function run() {
   assert.deepEqual(revoked, ['blob:new-photo']);
   assert.equal(img.getAttribute('src'), 'blob:old-photo');
   many.remove();
-  // Only a photo that really cannot be read falls back to the default cover.
+  // A read that fails for now keeps the loading background and is tried again; it is not shown as the default cover.
+  const pageTimeout = page.setTimeout;
+  const retries = [];
+  page.setTimeout = (run, delay) => { retries.push({ run, delay }); return 0; };
   storage.readPhoto = () => Promise.reject(new Error('unreadable'));
+  show('slow-photo:1');
+  await viewTurn();
+  assert.notEqual(img.getAttribute('src'), fallback);
+  assert.deepEqual(retries.map(retry => retry.delay), [1000]);
+  storage.readPhoto = () => Promise.resolve({ url: 'blob:slow-photo' });
+  retries.pop().run();
+  await viewTurn();
+  assert.equal(img.getAttribute('src'), 'blob:slow-photo');
+  page.setTimeout = pageTimeout;
+  // Only a photo that is really damaged falls back to the default cover at once.
+  storage.readPhoto = () => Promise.reject(Object.assign(new Error('missing'), { code: 'photo-damaged' }));
   show('missing-photo:1');
   await viewTurn();
   assert.equal(img.getAttribute('src'), fallback);
   img.remove();
   await viewTurn();
   page.dispatchEvent(new page.Event('pagehide'));
-  assert.equal(new Set(revoked).size, 82, 'leaving the page releases every cached photo');
+  assert.equal(new Set(revoked).size, 83, 'leaving the page releases every cached photo');
   storage.readPhoto = originalRead;
   delete page.URL.createObjectURL;
   delete page.URL.revokeObjectURL;
@@ -280,6 +299,49 @@ async function run() {
   assert.match(undecodable.document.getElementById('storageWriteWarning').textContent, /照片或就医附件已损坏/);
   assert.ok(undecodable.MeowPantry.state.items.length > 0, 'protection keeps the loaded data visible');
   undecodable.close();
+
+  // 读取失败不等于坏了：恢复得快就什么都不提示；约 30 秒后仍读不出来才暂停保存，读得出来后可以继续。
+  for (const recovers of [true, false]) {
+    let failing = true, reads = 0;
+    const unread = await boot(env, true, false, window => {
+      Object.defineProperty(window.document, 'hidden', { configurable: true, value: false });
+      const { setTimeout } = window; // 重试间隔缩到 1/100，测试不用真的等 30 秒；开始前的 1.5 秒不变
+      window.setTimeout = (run, delay, ...args) => setTimeout(run, delay >= 1000 && delay !== 1500 ? delay / 100 : delay, ...args);
+    }), store = unread.MeowPantry.Storage, read = store.readPhoto;
+    const notice = unread.document.getElementById('photoReadNotice');
+    store.readPhoto = id => {
+      reads++;
+      if (recovers && reads > 3) failing = false;
+      return failing ? Promise.reject(new Error('照片读取失败。')) : read(id);
+    };
+    if (recovers) {
+      await waitFor(() => !failing, 'retries until the photo can be read');
+      await new Promise(resolve => setTimeout(resolve, 200));
+      assert.equal(store.canMutate(), true);
+      assert.ok(notice.classList.contains('hidden-view'));
+    } else {
+      assert.equal(store.canMutate(), true, 'saving still works while reads are retried');
+      await waitFor(() => store.isPhotoPaused(), 'saving pauses when a photo stays unreadable');
+      assert.equal(store.canMutate(), false);
+      assert.equal(unread.MeowPantry.state.storageHealth.authorityReadStatus, 'content-unreadable');
+      assert.ok(!notice.classList.contains('hidden-view'));
+      assert.match(notice.textContent, /有照片暂时读不出来，已暂停保存「.+」的照片.*已有数据都还在/);
+      assert.equal(store.getPreviewSources(), null, 'the loaded data was verified and is shown as usual');
+      const button = unread.document.getElementById('retryPhotoReadBtn');
+      button.click();
+      assert.equal(button.disabled, true);
+      await waitFor(() => !button.disabled, 'a failed recheck');
+      assert.equal(store.isPhotoPaused(), true);
+      failing = false;
+      button.click();
+      await waitFor(() => store.canMutate(), 'saving resumes once the photo can be read');
+      assert.ok(notice.classList.contains('hidden-view'));
+      assert.equal(unread.MeowPantry.state.storageHealth.authorityReadStatus, 'protocol2-ready');
+      assert.equal((await saved(store)).ok, true);
+    }
+    assert.doesNotMatch(unread.document.getElementById('storageWriteWarning').textContent, /损坏/);
+    unread.close();
+  }
   page.close();
   env.db.close();
   await assert.rejects(reopen(env, 2), { name: 'VersionError' });

@@ -3995,6 +3995,9 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop #feedForm :is(.ios-input, .ios-date-wrap):not(.feed-card-date *) {
   height: 46px; min-height: 46px; max-height: 46px; padding-block: 0; border: 1px solid var(--card-border-warm); border-radius: var(--radius-16); background: var(--record-bg); color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-medium);
 }
+/* 份量单位切换：和左边的输入框同高、同圆角、同描边 */
+#feedModalBackdrop #feedForm .feed-unit-switch { box-sizing: border-box; height: 42px; padding: 3px; border: 1px solid var(--card-border-warm); border-radius: var(--radius-16); }
+#feedModalBackdrop #feedForm .feed-unit-switch > button { min-width: 40px; height: 34px; border-radius: calc(var(--radius-16) - 4px); font-size: var(--fs-emph); }
 #feedModalBackdrop #feedForm .ios-input::placeholder { color: var(--text-faint); }
 #feedModalBackdrop #feedForm .feed-date-meal-row { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--space-10); }
 #feedModalBackdrop #feedForm .feed-meal-picker > summary { color: var(--text-title); font-size: var(--fs-emph); }
@@ -4265,7 +4268,8 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewSettings #dailyFeedSettings label { color: var(--text-chip); font-size: var(--fs-body); font-weight: var(--fw-bold); margin: 0; }
 #viewSettings #dailyFeedSettings .daily-feed-input { height: 42px; box-sizing: border-box; padding-top: var(--space-6); border-bottom-color: var(--input-underline); }
 #viewSettings #dailyFeedSettings .daily-feed-input > span { color: var(--text-muted); font-size: var(--fs-body); }
-#viewSettings #dailyFeedSettings .daily-feed-value { color: var(--text-title); width: 2.6ch; }
+/* 宽度跟着位数走（--digits 由 CommitInput 写），单位紧跟在数字后面 */
+#viewSettings #dailyFeedSettings .daily-feed-value { color: var(--text-title); width: calc((var(--digits, 2) + .6) * 1ch); }
 #viewSettings #dailyFeedSettings input { min-height: 0; padding: 0; color: var(--text-title); font-size: var(--fs-page); font-weight: var(--fw-heavy); }
 #viewSettings #dailyFeedSettings .daily-feed-display { padding: 0; }
 

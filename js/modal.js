@@ -5,9 +5,6 @@
   var UI = MP.UI = MP.UI || {};
   var modalReturnFocus = new WeakMap();
   var modalAccessibilityReady = false;
-  var pendingConfirmFn = null;
-  var pendingAlternativeFn = null;
-  var pendingCancelFn = null;
 
   function getVisibleModals() {
     return Array.prototype.filter.call(document.querySelectorAll('.modal-backdrop[role="dialog"]'), function (modal) {
@@ -26,6 +23,8 @@
   UI.showModal = function (modalId, preferredFocusId) {
     var modal = document.getElementById(modalId);
     if (!modal) return;
+    // 上一步留下的提示条不带进新弹窗，免得盖住里面的内容
+    if (UI.hideToast) UI.hideToast();
     modalReturnFocus.set(modal, document.activeElement);
     modal.classList.remove('hidden-view');
     document.body.classList.add('modal-open');
@@ -64,8 +63,8 @@
           feedModalBackdrop: UI.requestCloseFeedModal,
           historyModalBackdrop: UI.closeStockHistoryModal,
           photoPreviewBackdrop: UI.closeLightbox,
-          medicalPhotoBackdrop: MP.CatProfileUI && MP.CatProfileUI.closeMedicalPhoto,
-          followUpSheetBackdrop: MP.CatProfileUI && MP.CatProfileUI.closeFollowUpSheet
+          medicalPhotoBackdrop: function () { MP.CatProfileUI.closeMedicalPhoto(); },
+          followUpSheetBackdrop: function () { MP.CatProfileUI.closeFollowUpSheet(); }
         };
         if (closers[modal.id]) closers[modal.id]();
         return;
@@ -86,16 +85,6 @@
         first.focus();
       }
     });
-  };
-
-  UI.syncRedemptionPortion = function () {
-    var stock = document.getElementById('confirmStockQuantity');
-    var input = document.getElementById('confirmMealQuantity');
-    var multiple = Number(stock.value) > 1;
-    var visible = multiple && document.getElementById('confirmExtraCheckbox').checked;
-    document.getElementById('confirmMealQuantityWrap').classList.toggle('hidden-view', !visible);
-    input.max = multiple ? stock.value : '';
-    input.value = '';
   };
 
   /* ===== 滚动与固定（DESIGN-SYSTEM.md §22）：整页表单 / 弹窗共用，不要每页单独写 ===== */
@@ -303,6 +292,32 @@
      row; an IntersectionObserver rooted at the row (threshold 1) says whether each end is fully visible, and the row gets
      .fade-left / .fade-right accordingly. Re-render (innerHTML) drops the sentinels, so a MutationObserver puts them back. */
   var scrollFades = new WeakMap();
+  // 首尾哨兵是否露出来，决定 host 的左右渐隐。整行被隐藏时（切到别的页面）两个哨兵都会报「看不见」：
+  // 这时保持原样，否则切回来的一瞬间左边会闪一下渐隐；重新显示时再量一次。
+  function watchRowEnds(scroller, host, startOf, endOf, threshold) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!scroller.clientWidth || (entry.rootBounds && entry.rootBounds.width === 0)) return;
+        var visible = entry.isIntersecting && entry.intersectionRatio >= 0.99;
+        host.classList.toggle(entry.target === startOf ? 'fade-left' : 'fade-right', !visible);
+      });
+    }, { root: scroller, threshold: threshold });
+    function measure() {
+      io.disconnect();
+      io.observe(startOf);
+      io.observe(endOf);
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      var hidden = false;
+      new ResizeObserver(function () {
+        var shown = scroller.clientWidth > 0;
+        if (shown && hidden) measure();
+        hidden = !shown;
+      }).observe(scroller);
+    }
+    return measure;
+  }
+
   UI.bindScrollFade = function (row) {
     if (!row || scrollFades.has(row) || typeof IntersectionObserver === 'undefined' || typeof MutationObserver === 'undefined') return;
     var start = document.createElement('span');
@@ -312,27 +327,20 @@
       pair[0].setAttribute('data-sentinel', pair[1]);
       pair[0].setAttribute('aria-hidden', 'true');
     });
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        var visible = entry.isIntersecting && entry.intersectionRatio >= 0.99;
-        row.classList.toggle(entry.target === start ? 'fade-left' : 'fade-right', !visible);
-      });
-    }, { root: row, threshold: [0.99, 1] });
+    var measure = watchRowEnds(row, row, start, end, [0.99, 1]);
     var mo;
     function attach() {
       if (mo) mo.disconnect();
       if (row.firstChild !== start) row.insertBefore(start, row.firstChild);
       if (row.lastChild !== end) row.appendChild(end);
-      io.disconnect();
-      io.observe(start);
-      io.observe(end);
+      measure();
       if (mo) mo.observe(row, { childList: true });
     }
     mo = new MutationObserver(function () {
       if (row.firstChild !== start || row.lastChild !== end) attach();
     });
     attach();
-    scrollFades.set(row, { io: io, mo: mo, start: start, end: end });
+    scrollFades.set(row, { mo: mo, start: start, end: end });
   };
   UI.bindScrollFades = function () {
     document.querySelectorAll('.filter-chips, #dailyQuickFeedTrack, #feedPortionChips').forEach(UI.bindScrollFade);
@@ -358,12 +366,7 @@
       spacerEnd: make('hscroll-spacer', 'data-spacer', 'end'),
       sentinelEnd: make('hscroll-sentinel', 'data-sentinel', 'end')
     };
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        var visible = entry.isIntersecting && entry.intersectionRatio >= 0.99;
-        outer.classList.toggle(entry.target === nodes.sentinelStart ? 'fade-left' : 'fade-right', !visible);
-      });
-    }, { root: track, rootMargin: '0px', threshold: [0.99] });
+    var measure = watchRowEnds(track, outer, nodes.sentinelStart, nodes.sentinelEnd, [0.99]);
     var mo;
     function intact() {
       return track.firstChild === nodes.sentinelStart && track.firstChild.nextSibling === nodes.spacerStart &&
@@ -374,14 +377,12 @@
       [nodes.sentinelStart, nodes.spacerStart].reverse().forEach(function (node) { track.insertBefore(node, track.firstChild); });
       track.appendChild(nodes.spacerEnd);
       track.appendChild(nodes.sentinelEnd);
-      io.disconnect();
-      io.observe(nodes.sentinelStart);
-      io.observe(nodes.sentinelEnd);
+      measure();
       mo.observe(track, { childList: true });
     }
     mo = new MutationObserver(function () { if (!intact()) attach(); });
     attach();
-    hscrolls.set(outer, { io: io, mo: mo, nodes: nodes, track: track });
+    hscrolls.set(outer, { mo: mo, nodes: nodes, track: track });
   };
   UI.bindHScrolls = function () {
     document.querySelectorAll('.hscroll').forEach(UI.bindHScroll);
@@ -402,209 +403,5 @@
       var dy = touch.clientY - startY, dx = touch.clientX - startX;
       if (dy > 90 && dy > Math.abs(dx) * 1.5) onClose();
     }, { passive: true });
-  };
-
-  UI.openConfirm = function (title, message, okLabel, onConfirm, extraOpt) {
-    extraOpt = extraOpt || {};
-    var deleteLog = extraOpt.deleteLog;
-    var discardOpt = extraOpt.discard;
-    var backupConfirm = Boolean(extraOpt.backupConfirm);
-    var accentConfirm = backupConfirm || extraOpt.confirmTone === 'accent';
-    var openDateItem = extraOpt.openDateItem;
-    var confirmBackdrop = document.getElementById('confirmModalBackdrop');
-    confirmBackdrop.classList.toggle('confirm-delete-log', Boolean(deleteLog));
-    confirmBackdrop.classList.toggle('confirm-open-action', extraOpt.confirmTone === 'accent');
-    confirmBackdrop.classList.toggle('confirm-backup', backupConfirm);
-    confirmBackdrop.classList.toggle('confirm-unsaved', Boolean(extraOpt.unsaved));
-    confirmBackdrop.classList.toggle('confirm-discard', Boolean(discardOpt));
-    var subtitle = confirmBackdrop.querySelector('.delete-log-subtitle');
-    subtitle.textContent = discardOpt ? '只扣库存，不记录喂食，丢掉后不能撤回' : deleteLog ? '删除后无法恢复' : '';
-    // Product row shared by 删除喂食记录 and 丢弃过期库存: photo (or the category's drawing), name, one line of facts.
-    var record = deleteLog || (discardOpt && discardOpt.card);
-    confirmBackdrop.querySelector('.delete-log-record').classList.toggle('hidden-view', !record);
-    if (record) {
-      document.getElementById('deleteLogCategoryIcon').innerHTML = record.cover
-        ? '<img ' + MP.Utils.photoAttributes(record.cover, record.item) + ' alt="">' : MP.Utils.getCategoryIcon(record.category);
-      document.getElementById('deleteLogName').textContent = record.name;
-      document.getElementById('deleteLogMeta').textContent = record.meta;
-      document.getElementById('deleteLogAmount').innerHTML = deleteLog
-        ? MP.Utils.escapeHtml(deleteLog.amount) : '<span class="pill pill--m pill--danger">已过期</span>';
-    }
-    document.getElementById('deleteLogRestoreAmount').textContent = deleteLog ? deleteLog.restore : '';
-    // Read-only facts the question is about: [{label, value, note, accent, long}], one row each; long puts the value on its own line (DESIGN-SYSTEM.md §5.0).
-    var facts = extraOpt.facts || [];
-    var factList = document.getElementById('confirmFacts');
-    factList.innerHTML = facts.map(function (fact) {
-      return '<div class="sheet-card-row confirm-fact' + (fact.long ? ' is-long' : '') + '"><span>' + MP.Utils.escapeHtml(fact.label) + '</span><strong' +
-        (fact.accent ? ' class="is-accent"' : '') + '>' + MP.Utils.escapeHtml(fact.value) +
-        (fact.note ? '<small>' + MP.Utils.escapeHtml(fact.note) + '</small>' : '') + '</strong></div>';
-    }).join('');
-    factList.classList.toggle('hidden-view', !facts.length);
-    document.getElementById('confirmTitle').textContent = title;
-    document.getElementById('confirmMessage').textContent = message;
-    document.getElementById('confirmOkBtn').textContent = okLabel || '确定';
-    document.getElementById('confirmOkBtn').disabled = false;
-    document.getElementById('confirmOkBtn').classList.toggle('ios-btn-primary', accentConfirm);
-    document.getElementById('confirmOkBtn').classList.toggle('ios-btn-danger-solid', !accentConfirm);
-    var extraWrap = document.getElementById('confirmExtraOptionWrap');
-    var extraChk = document.getElementById('confirmExtraCheckbox');
-    var extraLbl = document.getElementById('confirmExtraLabel');
-    if (extraOpt && extraOpt.label) {
-      extraWrap.classList.remove('hidden-view');
-      extraChk.checked = Boolean(extraOpt.defaultChecked);
-      extraLbl.innerHTML = MP.Utils.iconLabel(extraOpt.icon, extraOpt.label);
-    } else {
-      extraWrap.classList.add('hidden-view');
-      extraChk.checked = false;
-    }
-    var stock = document.getElementById('confirmStockQuantity');
-    var redemption = extraOpt && extraOpt.redemption;
-    stock.options.length = 0;
-    if (redemption) {
-      if (redemption.quantity > 1 && !redemption.all) stock.add(new Option('1' + redemption.unit, '1'));
-      stock.add(new Option('全部 ' + redemption.quantity + redemption.unit, redemption.quantity));
-    }
-    document.getElementById('confirmStockQuantityWrap').classList.toggle('hidden-view', !redemption || stock.options.length < 2);
-    document.getElementById('confirmMealQuantityLabel').textContent = redemption
-      ? '实际' + (extraOpt.medicationUsageMode ? '用' : '吃') + '了几' + redemption.unit : '';
-    document.getElementById('confirmMedicationUsageModeWrap').classList.toggle('hidden-view', !extraOpt.medicationUsageMode);
-    document.getElementById('confirmMedicationUsageMode').value = '';
-    var discard = extraOpt && extraOpt.discard;
-    var discardWrap = document.getElementById('confirmDiscardQuantityWrap');
-    var discardInput = document.getElementById('confirmDiscardQuantity');
-    discardWrap.classList.toggle('hidden-view', !discard);
-    if (discard) {
-      document.getElementById('confirmDiscardQuantityLabel').textContent = '丢弃数量';
-      discardInput.value = String(discard.quantity);
-      discardInput.max = String(discard.quantity);
-      discardInput.min = discard.whole ? '1' : '0.01';
-      discardInput.step = discard.whole ? '1' : '0.01';
-      discardInput.readOnly = Boolean(discard.fixed);
-      document.getElementById('confirmDiscardMax').textContent = '最多 ' + MP.Utils.formatQuantity(discard.quantity, discard.unit);
-      document.getElementById('confirmDiscardUnit').textContent = discard.unit || '';
-      UI.syncDiscardStepper();
-    }
-    var restoreWrap = document.getElementById('confirmRestoreModeWrap');
-    restoreWrap.classList.toggle('hidden-view', !(extraOpt && extraOpt.restoreMode));
-    if (extraOpt && extraOpt.restoreMode) restoreWrap.querySelector('[value="merge"]').checked = true;
-    var openDateWrap = document.getElementById('confirmOpenDateWrap');
-    confirmBackdrop.classList.toggle('confirm-open-date', Boolean(openDateItem));
-    if (openDateItem) {
-      var openCategory = MP.CATEGORIES[openDateItem.category];
-      subtitle.textContent = [[openDateItem.name, MP.Utils.formatInventoryItemSpec(openDateItem)].filter(Boolean).join(' '),
-        openCategory && openCategory.label].filter(Boolean).join(' · ');
-      openDateWrap.classList.remove('hidden-view');
-      UI.prepareOpenDatePicker(openDateWrap, extraOpt.openDateItem, extraOpt.openDate || MP.Utils.getTodayStr());
-    } else {
-      openDateWrap.classList.add('hidden-view');
-      openDateWrap.dataset.itemId = '';
-    }
-    UI.syncRedemptionPortion();
-    var optionRow = document.getElementById('confirmOptionRow');
-    optionRow.classList.toggle('hidden-view', !optionRow.querySelector(':scope > :not(.hidden-view)'));
-    var card = document.getElementById('confirmCard');
-    card.classList.toggle('hidden-view', !card.querySelector(':scope > :not(.hidden-view)'));
-    pendingConfirmFn = onConfirm;
-    pendingAlternativeFn = extraOpt && extraOpt.onAlternative;
-    pendingCancelFn = extraOpt && extraOpt.onCancel;
-    document.getElementById('confirmCancelBtn').textContent = (extraOpt && extraOpt.alternativeLabel) || '取消';
-    UI.showModal('confirmModalBackdrop', (discard || (extraOpt && extraOpt.restoreMode)) ? 'confirmCancelBtn' : 'confirmOkBtn');
-  };
-
-  UI.syncDiscardStepper = function () {
-    var input = document.getElementById('confirmDiscardQuantity');
-    var value = Number(input.value);
-    var min = Number(input.min) || 0;
-    var max = Number(input.max);
-    var buttons = document.querySelectorAll('#confirmDiscardQuantityWrap [data-discard-step]');
-    buttons[0].disabled = input.readOnly || !(value > min);
-    buttons[1].disabled = input.readOnly || !(value < max);
-  };
-
-  document.addEventListener('click', function (ev) {
-    var button = ev.target.closest && ev.target.closest('[data-discard-step]');
-    if (!button || button.disabled) return;
-    var input = document.getElementById('confirmDiscardQuantity');
-    var step = Number(input.step) || 1;
-    var next = Number(input.value) + Number(button.dataset.discardStep) * step;
-    next = Math.min(Number(input.max), Math.max(Number(input.min), Math.round(next * 100) / 100));
-    input.value = String(next);
-    UI.syncDiscardStepper();
-  });
-  document.addEventListener('input', function (ev) {
-    if (ev.target && ev.target.id === 'confirmDiscardQuantity') UI.syncDiscardStepper();
-  });
-
-  UI.closeConfirm = function () {
-    var onCancel = pendingCancelFn;
-    pendingConfirmFn = null;
-    pendingAlternativeFn = null;
-    pendingCancelFn = null;
-    UI.hideModal('confirmModalBackdrop');
-    if (onCancel) onCancel();
-  };
-
-  UI.chooseConfirmAlternative = function () {
-    if (MP.Storage && !MP.Storage.canMutate()) {
-      UI.closeConfirm();
-      return;
-    }
-    var alternative = pendingAlternativeFn;
-    pendingCancelFn = null;
-    UI.closeConfirm();
-    if (alternative) alternative();
-  };
-
-  UI.consumePendingConfirm = function () {
-    var fn = pendingConfirmFn;
-    if (!fn || (MP.Storage && !MP.Storage.canMutate())) return;
-    var checked = document.getElementById('confirmExtraCheckbox').checked;
-    var quantity = Number(document.getElementById('confirmStockQuantity').value);
-    var modeWrap = document.getElementById('confirmMedicationUsageModeWrap');
-    var mode = document.getElementById('confirmMedicationUsageMode');
-    if (!modeWrap.classList.contains('hidden-view') && !mode.value) {
-      UI.showToast('请选择用药方式');
-      mode.focus();
-      return;
-    }
-    var discardWrap = document.getElementById('confirmDiscardQuantityWrap');
-    if (!discardWrap.classList.contains('hidden-view')) {
-      var discardInput = document.getElementById('confirmDiscardQuantity');
-      quantity = Number(discardInput.value);
-      if (!discardInput.checkValidity() || !Number.isFinite(quantity) || quantity <= 0) {
-        UI.showToast('请填写有效的丢弃数量');
-        discardInput.focus();
-        return;
-      }
-    }
-    var restoreWrap = document.getElementById('confirmRestoreModeWrap');
-    if (!restoreWrap.classList.contains('hidden-view')) {
-      checked = restoreWrap.querySelector('[name="confirmRestoreMode"]:checked').value === 'merge';
-    }
-    var mealInput = document.getElementById('confirmMealQuantity');
-    var mealQuantity = checked && quantity > 1 ? Number(mealInput.value) : quantity;
-    var openDateWrap = document.getElementById('confirmOpenDateWrap');
-    var openDate = '';
-    if (!openDateWrap.classList.contains('hidden-view')) {
-      var item = MP.state.items.find(function (entry) { return entry.id === openDateWrap.dataset.itemId; });
-      var result = UI.syncOpenDatePicker(openDateWrap, item);
-      if (result.error) {
-        openDateWrap.querySelector('[data-open-date-input]').focus();
-        return;
-      }
-      openDate = result.date;
-    }
-    if (!discardWrap.classList.contains('hidden-view')) mealQuantity = quantity;
-    if (checked && !document.getElementById('confirmExtraOptionWrap').classList.contains('hidden-view') &&
-        quantity > 1 && (!Number.isInteger(mealQuantity) || mealQuantity < 1 || mealQuantity > quantity)) {
-      UI.showToast('请填写实际补记件数，不能超过核销数量');
-      mealInput.focus();
-      return;
-    }
-    pendingCancelFn = null;
-    UI.closeConfirm();
-    if (openDate) fn(checked, quantity, mealQuantity, openDate);
-    else if (!modeWrap.classList.contains('hidden-view')) fn(checked, quantity, mealQuantity, mode.value);
-    else fn(checked, quantity, mealQuantity);
   };
 })(typeof window !== 'undefined' ? window : globalThis);

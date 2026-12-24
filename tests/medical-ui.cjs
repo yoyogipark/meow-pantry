@@ -1,16 +1,14 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const {JSDOM} = require('jsdom');
+const openProfile = require('./profile-fixture.cjs');
 
-const dom = new JSDOM('<section id="viewProfile"><div id="profileContent"></div></section>');
-const document = dom.window.document;
-const root = document.querySelector('#profileContent');
 let nextId = 0;
 let failSave = false;
 let confirmations = [];
 let confirmMessages = [];
 let messages = [];
+let swipeClose = null;
 const cat = {id: 'cat-fictional', name: '虚构小猫', allergies: '虚构过敏', insurancePercent: null};
 // The shared money / date formatters come from the real utils.js (same functions the app uses).
 const realUtils = (() => {
@@ -19,49 +17,44 @@ const realUtils = (() => {
   vm.runInNewContext(fs.readFileSync('js/utils.js', 'utf8'), sandbox, {filename: 'js/utils.js'});
   return sandbox.MeowPantry.Utils;
 })();
-const context = {
-  document, FormData: dom.window.FormData, structuredClone, console,
-  confirm: message => { confirmMessages.push(message); return confirmations.length ? confirmations.shift() : true; },
-  MeowPantry: {
-    Utils: {
-      escapeHtml: value => String(value).replace(/[&<>"']/g, ch =>
-        ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch])),
-      getLocalTodayStr: () => '2024-06-15',
-      normalizeDateStr: value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? value : '',
-      uiIcon: () => '',
-      iconTile: () => '',
-      deleteRow: realUtils.deleteRow,
-      noteField: realUtils.noteField,
-      noteView: realUtils.noteView,
-      parseAmount: realUtils.parseAmount,
-      formatCurrency: realUtils.formatCurrency,
-      currencySymbol: realUtils.currencySymbol,
-      formatDateWeekday: realUtils.formatDateWeekday,
-      getWeekdayName: realUtils.getWeekdayName
+const context = openProfile({
+  Utils: {
+    escapeHtml: value => String(value).replace(/[&<>"']/g, ch =>
+      ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch])),
+    getLocalTodayStr: () => '2024-06-15',
+    normalizeDateStr: value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? value : '',
+    uiIcon: () => '',
+    parseAmount: realUtils.parseAmount,
+    formatCurrency: realUtils.formatCurrency,
+    currencySymbol: realUtils.currencySymbol,
+    formatDateWeekday: realUtils.formatDateWeekday,
+    getWeekdayName: realUtils.getWeekdayName
+  },
+  state: {cats: [cat], medicalRecords: [], weightRecords: [], settings: {defaultCurrency: 'CNY'}},
+  Storage: {
+    canMutate: () => true,
+    validMedicalAttachmentGroups: () => true,
+    getUnrestoredMedicalAttachments: async () => [],
+    attachments: {
+      createId: () => 'fictional-' + (++nextId),
+      read: async () => { throw Object.assign(new Error('missing'), {code: 'not-found'}); },
+      discardStage() {}
     },
-    state: {cats: [cat], medicalRecords: [], weightRecords: [], settings: {defaultCurrency: 'CNY'}},
-    Storage: {
-      canMutate: () => true,
-      validMedicalAttachmentGroups: () => true,
-      getUnrestoredMedicalAttachments: async () => [],
-      attachments: {createId: () => 'fictional-' + (++nextId)},
-      saveToStorage(_silent, callback) { callback(!failSave); }
-    },
-    UI: {
-      showToast: message => messages.push(message),
-      catStockIcon: expression => '<svg class="cat-stock-icon" viewBox="0 0 32 24">' +
-        '<path class="cat-stock-face"/><g class="cat-stock-expression" data-expression="' +
-        expression + '"></g></svg>'
-    }
+    saveToStorage(_silent, callback) { callback(!failSave); }
+  },
+  UI: {
+    showToast: message => messages.push(message),
+    bindSheetSwipeClose(node, onClose) { if (node.id === 'followUpSheetBackdrop') swipeClose = onClose; },
+    catStockIcon: expression => '<svg class="cat-stock-icon" viewBox="0 0 32 24">' +
+      '<path class="cat-stock-face"/><g class="cat-stock-expression" data-expression="' +
+      expression + '"></g></svg>'
   }
-};
-context.globalThis = context;
-for (const file of ['js/cat-profile.js', 'js/medical-record.js', 'js/ui-profile.js']) {
-  vm.runInNewContext(fs.readFileSync(file, 'utf8'), context, {filename: file});
-}
+});
+context.confirm = message => { confirmMessages.push(message); return confirmations.length ? confirmations.shift() : true; };
+const dom = {window: context};
+const document = context.document;
+const root = document.querySelector('#viewProfile');
 const MP = context.MeowPantry;
-MP.CatProfileUI.bindEvents();
-MP.CatProfileUI.render();
 const click = action => {
   const element = root.querySelector(`[data-action="${action}"]`);
   assert.ok(element, `missing ${action}`);
@@ -94,7 +87,7 @@ assert.ok([...root.querySelectorAll('#medicalForm > details')].every(e =>
   e.querySelector(':scope > summary .medical-group-summary')));
 assert.deepEqual([...root.querySelectorAll('#medicalForm > details')].map(e => e.open), [true, true, true, true, true],
   'a new record opens basic info and every section that is still empty');
-assert.deepEqual([...root.querySelectorAll('[data-medical-count]')].map(e => e.textContent), ['已填 1 项', '未填写', '未填写', '未填写'],
+assert.deepEqual([...root.querySelectorAll('[data-medical-count]')].map(e => e.textContent), ['已填 1 项', '未填写', '未填写', '未填写', '未填写'],
   'every section, including basic info, shows its filled count');
 assert.equal(root.querySelectorAll('#medicalForm > details .medical-group-count').length, 5);
 assert.deepEqual([...field('visitType').options].map(option => option.textContent),
@@ -284,15 +277,12 @@ saved.totalCost = 100;
 MP.CatProfileUI.render();
 cat.insurancePercent = 80;
 
-// The detail page now shows statuses as read-only tags; the change handler stays reachable through this probe.
+// 详情页的状态只能看，要在编辑页改。
 const setStatus = (fieldName, value) => {
-  const probe = root.ownerDocument.createElement('select');
-  probe.dataset.medicalStatus = fieldName;
-  probe.dataset.id = MP.state.medicalRecords[0].id;
-  probe.innerHTML = '<option value="' + value + '" selected>' + value + '</option>';
-  root.appendChild(probe);
-  change(probe);
-  probe.remove();
+  click('medical-edit');
+  field(fieldName).value = value;
+  change(field(fieldName));
+  submit();
 };
 assert.equal(root.querySelector('[data-medical-status]'), null, 'the detail page has no status dropdowns');
 confirmMessages = [];
@@ -402,11 +392,11 @@ filter.dispatchEvent(new dom.window.CompositionEvent('compositionend', {bubbles:
 filter = root.querySelector('[data-medical-filter="keyword"]');
 assert.equal(filter.value, '虚构');
 filter.value = '找不到';
-change(filter);
+filter.dispatchEvent(new dom.window.InputEvent('input', {bubbles: true}));
 assert.match(root.textContent, /没有符合条件/);
 filter = root.querySelector('[data-medical-filter="keyword"]');
 filter.value = '';
-change(filter);
+filter.dispatchEvent(new dom.window.InputEvent('input', {bubbles: true}));
 click('medical-detail');
 click('medical-complete');
 assert.equal(MP.state.medicalRecords.find(r => r.title === '第二次虚构检查').reminderCompleted, true);
@@ -544,11 +534,14 @@ assert.equal(MP.state.cats.length, 1);
 {
   const opened = [];
   deletionMessage = '';
+  const openConfirm = MP.UI.openConfirm;
   MP.UI.openConfirm = (title, message, okLabel, onConfirm) => opened.push({title, message, okLabel, onConfirm});
   click('profile-delete');
-  root.insertAdjacentHTML('beforeend', '<button data-action="weight-delete" data-id="fictional-weight"></button>');
+  click('profile-back');
+  click('weight-history');
+  root.querySelector('[data-action="weight-edit"][data-id="fictional-weight"]').click();
   click('weight-delete');
-  delete MP.UI.openConfirm;
+  MP.UI.openConfirm = openConfirm;
   assert.equal(deletionMessage, '');
   assert.equal(opened[0].title, '删除「' + cat.name + '」的档案？');
   assert.match(opened[0].message, /3 条体重记录、7 条就医记录会一起删除/);
@@ -556,17 +549,11 @@ assert.equal(MP.state.cats.length, 1);
   assert.match(opened[1].message, /^2024-06-01 · 4/);
   assert.equal(MP.state.cats.length, 1, 'nothing is deleted before confirming');
   assert.ok(MP.state.weightRecords.some(row => row.id === 'fictional-weight'));
-  root.querySelector('[data-action="weight-delete"][data-id="fictional-weight"]').remove();
 }
 click('profile-back');
-const medicalApi = MP.Medical;
-delete MP.Medical;
 click('medical-add');
 field('visitType').value = '其他';
-field('title').value = '未连接的草稿';
-submit();
-assert.equal(field('title').value, '未连接的草稿');
-assert.match(messages.at(-1), /暂不可用/);
+field('title').value = '放弃的草稿';
 
 async function attachmentStatusChecks() {
   context.confirm = () => true;
@@ -577,18 +564,18 @@ async function attachmentStatusChecks() {
   record.attachmentIds = ['missing-test-attachment'];
   MP.Storage.getUnrestoredMedicalAttachments = async () => [{recordId: record.id}];
   detail.click();
-  await Promise.resolve();
+  await new Promise(resolve => setTimeout(resolve, 0));
   assert.match(root.querySelector('[data-medical-attachment-status]').textContent, /附件未恢复：1 个/);
   MP.Storage.getUnrestoredMedicalAttachments = async () => { throw new Error('test corruption'); };
   MP.CatProfileUI.render();
-  await Promise.resolve();
+  await new Promise(resolve => setTimeout(resolve, 0));
   assert.match(root.querySelector('[data-medical-attachment-status]').textContent, /无法核验/);
   let finish;
   MP.Storage.getUnrestoredMedicalAttachments = () => new Promise(resolve => { finish = resolve; });
   MP.CatProfileUI.render();
   click('medical-back-history');
   finish([{recordId: record.id}]);
-  await Promise.resolve();
+  await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(root.querySelector('[data-medical-attachment-status]'), null, 'late results do not update a different view');
   record.visitType = '绝育手术';
   MP.CatProfileUI.render();
@@ -610,7 +597,6 @@ async function attachmentStatusChecks() {
   click('medical-back-history');
 
   // Hidden "not applicable" tag, single dash when nothing is known, and the vaccination detail layout.
-  MP.Medical = medicalApi;
   MP.Medical.save({catId: cat.id, title: '虚构疫苗', visitDate: '2024-06-02', visitType: '疫苗接种', currency: 'CNY',
     totalCost: null, insuranceStatus: '不适用', recoveryStatus: '不适用', expenses: [], reminderDays: null,
     reminderCompleted: false}, {weightAction: 'keep'}, (ok, error) => assert.equal(ok, true, error));
@@ -619,7 +605,7 @@ async function attachmentStatusChecks() {
   assert.equal(vaccineCard.querySelector('.medical-status-pill'), null, 'the not-applicable claim tag is not listed');
   const unknownFilter = root.querySelector('[data-medical-filter="keyword"]');
   unknownFilter.value = '虚构疫苗';
-  change(unknownFilter);
+  unknownFilter.dispatchEvent(new dom.window.InputEvent('input', {bubbles: true}));
   assert.equal(root.querySelectorAll('.medical-stat--total [data-currency]').length, 0);
   assert.equal(root.querySelector('.medical-stat--total .medical-stat-value').textContent, '—', 'one dash when nothing is known');
   assert.match(root.querySelector('.medical-month-head').textContent, /筛选结果 1 条/);
@@ -630,15 +616,8 @@ async function attachmentStatusChecks() {
   assert.deepEqual([...root.querySelectorAll('.medical-detail-group .medical-group-title')].map(e => e.textContent), ['复诊'],
     'cards without content are not rendered; follow-up folds into one line');
   assert.match(root.querySelector('.medical-followup-compact').textContent, /复诊不需要复诊/);
-  // 「+」opens the editor, expands the follow-up card and scrolls to it
-  let scrolled = null;
-  dom.window.HTMLElement.prototype.scrollIntoView = function () { scrolled = this; };
-  root.querySelector('.medical-followup-add').click();
-  const followupGroup = root.querySelector('[data-medical-group="followup"]');
-  assert.ok(followupGroup && followupGroup.open, 'the follow-up card opens');
-  assert.equal(scrolled, followupGroup, 'and scrolls into view');
+  click('medical-edit');
   assert.equal(root.querySelector('[data-medical-group="fee"]').open, true, 'empty cards still open');
-  delete dom.window.HTMLElement.prototype.scrollIntoView;
   assert.equal(root.querySelector('#profileFormTitle').nextElementSibling.textContent, '2024-06-02',
     'the editor subtitle names the record being edited');
   assert.ok(field('recoveryStatus') && field('insuranceStatus'), 'the statuses stay editable');
@@ -719,7 +698,7 @@ async function attachmentStatusChecks() {
   field('notes').value = '改了一点';
   confirmations = [false];
   click('medical-back-detail');
-  assert.deepEqual(confirmMessages, ['刚才改的内容不会保存']);
+  assert.deepEqual(confirmMessages, ['放弃修改？\n刚才改的内容不会保存']);
   assert.equal(field('notes').value, '改了一点', 'continuing keeps the draft');
   confirmations = [true];
   click('medical-back-detail');
@@ -730,18 +709,13 @@ async function attachmentStatusChecks() {
   assert.equal(MP.state.medicalRecords.find(row => row.id === vaccine.id).insuranceStatus, '未申请');
   assert.equal(MP.Medical.validate(Object.assign({}, vaccine, {insuranceStatus: '已到账', paidDate: 'not-a-date'})), '到账日期无效。');
 
-  // 「+」opens the 添加复诊 sheet (same markup as index.html); saving swaps in the calendar block without a full re-render.
-  const sheetHtml = /<div id="followUpSheetBackdrop"[\s\S]*?\n  <\/div>\n/.exec(fs.readFileSync('index.html', 'utf8'))[0];
-  document.body.insertAdjacentHTML('beforeend', sheetHtml);
+  // 「+」opens the 添加复诊 sheet; saving swaps in the calendar block and leaves the rest of the page alone.
   const sheet = document.getElementById('followUpSheetBackdrop');
-  MP.UI.showModal = id => document.getElementById(id).classList.remove('hidden-view');
-  MP.UI.hideModal = id => document.getElementById(id).classList.add('hidden-view');
   const sheetRecord = MP.state.medicalRecords.find(row => row.title === '虚构疫苗');
   Object.assign(sheetRecord, {followUpDate: '', reminderDays: null, reminderCompleted: false});
   MP.CatProfileUI.render();
   const heroBefore = root.querySelector('.medical-hero');
-  let swipeClose = null;
-  MP.UI.bindSheetSwipeClose = (node, onClose) => { assert.ok(node.querySelector('.sheet-swipe-zone')); swipeClose = onClose; };
+  assert.ok(sheet.querySelector('.sheet-swipe-zone'));
   root.querySelector('.medical-followup-add').click();
   swipeClose();
   assert.equal(sheet.classList.contains('hidden-view'), true, 'pulling the sheet down closes it');
@@ -755,10 +729,14 @@ async function attachmentStatusChecks() {
   assert.equal(document.getElementById('followUpSheetDate').value, '2024-06-22', 'defaults to one week later');
   assert.equal(sheet.querySelector('[data-follow-up-offset="7"]').getAttribute('aria-pressed'), 'true');
   assert.equal(document.getElementById('followUpSheetRemind').checked, true);
-  document.getElementById('followUpSheetDate').value = '2024-06-01';
-  document.getElementById('followUpSheetDate').dispatchEvent(new dom.window.Event('change'));
+  const settle = () => MP.CatProfileUI.render(); // 组件自己的状态要等一拍；重画一次就能马上看到
+  const dateInput = document.getElementById('followUpSheetDate');
+  Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(dateInput, '2024-06-01');
+  dateInput.dispatchEvent(new dom.window.Event('input', {bubbles: true}));
+  settle();
   assert.equal(document.getElementById('followUpSheetSave').disabled, true, 'a date before the visit cannot be saved');
   sheet.querySelector('[data-follow-up-offset="3"]').click();
+  settle();
   assert.equal(document.getElementById('followUpSheetDate').value, '2024-06-18');
   assert.equal(document.getElementById('followUpSheetSave').disabled, false);
   document.getElementById('followUpSheetCancel').click();
@@ -766,6 +744,7 @@ async function attachmentStatusChecks() {
   assert.equal(MP.state.medicalRecords.find(row => row.id === sheetRecord.id).followUpDate, '');
   root.querySelector('.medical-followup-add').click();
   sheet.querySelector('[data-follow-up-offset="3"]').click();
+  settle();
   document.getElementById('followUpSheetSave').click();
   const updated = MP.state.medicalRecords.find(row => row.id === sheetRecord.id);
   assert.equal(updated.followUpDate, '2024-06-18');

@@ -173,7 +173,7 @@
 #itemModalBackdrop #itemForm .stock-form-note { color: var(--muted); font-size: var(--fs-support); }
 
 /* ---------- Inputs (42px) ---------- */
-#itemModalBackdrop #itemForm .stock-form-body :is(input.ios-input, select.ios-input, textarea.ios-input, output.ios-input, .ios-date-wrap) {
+#itemModalBackdrop #itemForm .stock-form-body :is(input.ios-input, select.ios-input, textarea.ios-input, .ios-date-wrap) {
   box-sizing: border-box;
   height: 42px;
   min-height: 42px;
@@ -235,8 +235,7 @@
 /* Combo: number | unit button */
 #itemModalBackdrop #itemForm .stock-form-combo input.ios-input { flex: 1; min-width: 0; padding: 0 var(--space-10) 0 var(--space-14); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
 #itemModalBackdrop #itemForm .stock-form-combo::after { content: none; }
-#itemModalBackdrop #itemForm .stock-form-combo select.ios-input,
-#itemModalBackdrop #itemForm .stock-form-combo output.ios-input {
+#itemModalBackdrop #itemForm .stock-form-combo select.ios-input {
   flex: none;
   width: 70px;
   height: 34px;

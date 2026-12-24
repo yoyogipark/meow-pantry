@@ -1,5 +1,5 @@
 // 全 App 唯一的版本号。升级用 npm run version:pwa（自动 +1，并同步 index.html），其他地方不要手写版本号。
-const APP_VERSION = 795;
+const APP_VERSION = 820;
 const CACHE_PREFIX = 'meow-pantry-pwa-';
 const CACHE_NAME = CACHE_PREFIX + 'v' + APP_VERSION;
 const CORE_ASSETS = [
@@ -18,7 +18,7 @@ const CORE_ASSETS = [
   `./js/covers.js?v=${APP_VERSION}`,
   `./js/constants.js?v=${APP_VERSION}`,
   `./js/utils.js?v=${APP_VERSION}`,
-  `./js/forecast.js?v=${APP_VERSION}`,
+  `./js/bundle.js?v=${APP_VERSION}`,
   `./js/domain.js?v=${APP_VERSION}`,
   `./js/storage.js?v=${APP_VERSION}`,
   `./js/authority-budget.js?v=${APP_VERSION}`,
@@ -34,12 +34,9 @@ const CORE_ASSETS = [
   `./js/stats.js?v=${APP_VERSION}`,
   `./js/modal.js?v=${APP_VERSION}`,
   `./js/ui.js?v=${APP_VERSION}`,
-  `./js/ui-pantry.js?v=${APP_VERSION}`,
-  `./js/ui-daily.js?v=${APP_VERSION}`,
   `./js/ui-settings.js?v=${APP_VERSION}`,
   `./js/cat-profile.js?v=${APP_VERSION}`,
   `./js/medical-record.js?v=${APP_VERSION}`,
-  `./js/ui-profile.js?v=${APP_VERSION}`,
   `./js/app.js?v=${APP_VERSION}`
 ];
 

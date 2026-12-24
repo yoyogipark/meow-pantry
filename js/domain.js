@@ -70,12 +70,9 @@
     historyPage: 1,
     historyPageSize: 15,
     backupBannerDismissedCount: -1,
-    formCat: 'dry',
-    formPal: '',
     formImages: [],
     photoUploadToken: 0,
-    photoUploadPending: false,
-    formCurrency: 'CNY'
+    photoUploadPending: false
   };
 
   // ==================== SCHEMA SANITIZERS & MIGRATORS (NON-DESTRUCTIVE) ====================
