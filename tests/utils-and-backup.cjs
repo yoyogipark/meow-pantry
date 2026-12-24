@@ -50,10 +50,10 @@ assert.equal(Utils.normalizeDateStr('2023-02-29'), '');
 assert.equal(Utils.normalizeDateStr('2026-02-31'), '');
 for (const [parts, expected] of [
   [[2026, 11, 1, 0, 17], '2026-11-30'],
-  [[2026, 11, 1, 2, 59], '2026-11-30'],
-  [[2026, 11, 1, 3, 0], '2026-12-01'],
+  [[2026, 11, 1, 1, 59], '2026-11-30'],
+  [[2026, 11, 1, 2, 0], '2026-12-01'],
   [[2027, 0, 1, 0, 17], '2026-12-31'],
-  [[2024, 2, 1, 2, 59], '2024-02-29']
+  [[2024, 2, 1, 1, 59], '2024-02-29']
 ]) {
   const date = new Date(...parts);
   assert.equal(Utils.getFeedingDate(date), expected);
@@ -62,8 +62,8 @@ for (const [parts, expected] of [
 assert.equal(Utils.normalizeFeedingDateTime('2026-02-31T02:00'), '');
 assert.equal(Utils.normalizeFeedingDateTime('2026-12-01T24:00'), '');
 assert.equal(Utils.normalizeFeedingDateTime('2026-12-01T02:60'), '');
-assert.equal(Utils.getFeedingDateFromTime('2026-12-02T02:59'), '2026-12-01');
-assert.equal(Utils.getFeedingDateFromTime('2026-12-02T03:00'), '2026-12-02');
+assert.equal(Utils.getFeedingDateFromTime('2026-12-02T01:59'), '2026-12-01');
+assert.equal(Utils.getFeedingDateFromTime('2026-12-02T02:00'), '2026-12-02');
 assert.equal(Utils.getFeedingDateFromTime('2027-01-01T01:03'), '2026-12-31');
 assert.equal(Utils.formatFeedingDateTime('2026-12-02T01:03'), '12月2日 01:03');
 assert.equal(Utils.formatFeedingDate('2026-12-31', '2027-01-01'), '2026年12月31日');
@@ -137,14 +137,14 @@ assert.deepEqual(Array.from(Utils.mealSlotOptions(), slot => slot.label),
 assert.deepEqual(Array.from(Utils.mealSlotOptions().filter(slot => ['breakfast', 'afternoon', 'dinner', 'late_night'].includes(slot.id)), slot => slot.icon),
   ['sunrise', 'cloud-sun', 'utensils', 'moon']);
 assert.equal(Utils.formatMealSlot('afternoon'), '下午');
-for (const [hour, expected] of [[0, 'late_night'], [2, 'late_night'], [3, 'breakfast'], [10, 'breakfast'],
+for (const [hour, expected] of [[0, 'late_night'], [1, 'late_night'], [2, 'breakfast'], [10, 'breakfast'],
   [11, 'lunch'], [13, 'lunch'], [14, 'afternoon'], [17, 'afternoon'], [18, 'dinner'], [20, 'dinner'], [21, 'late_night'], [23, 'late_night']]) {
   sandbox.Date = class extends Date { getHours() { return hour; } };
   assert.equal(Utils.getCurrentMealSlot(), expected);
 }
 sandbox.Date = Date;
 for (const [time, expected] of [
-  ['02:59', 'late_night'], ['03:00', 'breakfast'], ['10:59', 'breakfast'], ['11:00', 'lunch'],
+  ['01:59', 'late_night'], ['02:00', 'breakfast'], ['10:59', 'breakfast'], ['11:00', 'lunch'],
   ['13:59', 'lunch'], ['14:00', 'afternoon'], ['17:59', 'afternoon'], ['18:00', 'dinner'],
   ['20:59', 'dinner'], ['21:00', 'late_night']
 ]) assert.equal(Utils.getMealSlotFromDateTime('2026-12-02T' + time), expected, time);

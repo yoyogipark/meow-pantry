@@ -16,7 +16,7 @@ import type { LegacyApp, LegacyFlavor, LegacyItem, LegacyLog } from './globals';
 
 export const slotNames: Record<RowSlot, string> = { snack: '零食', breakfast: '早餐', lunch: '午餐', afternoon: '下午餐', dinner: '晚餐', late_night: '夜宵' };
 /** 每个时段从几点开始，和 Utils.getCurrentMealSlot 一致。 */
-export const slotStarts: Record<PlanSlot, number> = { breakfast: 3, lunch: 11, afternoon: 14, dinner: 18, late_night: 21 };
+export const slotStarts: Record<PlanSlot, number> = { breakfast: 2, lunch: 11, afternoon: 14, dinner: 18, late_night: 21 };
 
 /**
  * 刚选好、还没写进数据的餐单。数据一改就必须马上保存，否则会触发只读保护；

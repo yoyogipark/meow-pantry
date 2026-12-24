@@ -1,7 +1,7 @@
 // 「日期与保鲜」和编辑时的「开封信息」。
 
 import { cx } from '../cx';
-import { DateBox, Icon, LabeledPicks, Required, Segments, Select } from './parts';
+import { DateBox, Icon, LabeledPicks, Required, Segments } from './parts';
 import type { StockActions, StockFormView, StockShell } from './types';
 
 export function Dates({ view, values, actions, shell }: { view: StockFormView['dates']; values: StockFormView['values']; actions: StockActions; shell: StockShell }) {
@@ -31,9 +31,10 @@ export function Dates({ view, values, actions, shell }: { view: StockFormView['d
         </div>
         <div id="stockShelfField">
           <label htmlFor="fieldShelfValue">保质期</label>
-          <div className="stock-form-shelf-input">
+          {/* 保质期都按月填；以前按天存过的照原样显示 */}
+          <div className="stock-form-suffix">
             <input id="fieldShelfValue" type="number" min="1" max="3650" inputMode="numeric" className="ios-input" placeholder={mode === 'expiry' && view.canDerive ? '选填' : ''} value={values.shelf} />
-            <Select id="fieldShelfUnit" label="保质期单位" value={values.shelfUnit} choices={[{ value: 'months', label: '个月' }, { value: 'days', label: '天' }, { value: 'years', label: '年' }]} />
+            <span>{values.shelfUnit === 'days' ? '天' : '个月'}</span><input id="fieldShelfUnit" type="hidden" value={values.shelfUnit} />
           </div>
         </div>
         <LabeledPicks id="shelfPresetsBar" labelId="stockShelfPresetLabel" optionsId="stockShelfPresetOptions" label="常用保质期" shell={shell}>

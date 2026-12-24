@@ -82,8 +82,9 @@ const unreadable = '每日记录无法核对。';
 export function buildHomeView(app: LegacyApp, logsByDate: Map<string, LegacyLog[]>, selected: string, today: string, weekEnd: string): Omit<DailyHomeView, 'mealPlan'> {
   const { Storage } = app;
   const preview = Storage.getPreviewSources();
-  const isToday = selected === today;
-  const home = { dateLabel: dateLabel(app, selected), week: weekView(app, logsByDate, selected, today, weekEnd), isToday };
+  // 凌晨 2 点前，前一天还在喂，也按今天显示
+  const feeding = app.Utils.getFeedingDate(), isToday = selected === today || selected === feeding;
+  const home = { dateLabel: dateLabel(app, selected), week: weekView(app, logsByDate, selected, today, weekEnd), isToday, beforeDawn: selected === today && feeding < today && !preview ? { date: feeding, text: `凌晨 ${app.FEEDING_DAY_START_HOUR} 点前喂的，还算 ${app.Utils.formatFeedingDate(feeding)}的` } : null };
   if (preview?.logs === '无法核对') {
     return { ...home, week: { ...home.week, hidden: true }, quickFeed: [], totals: unreadable, counts: '无法核对', records: unreadable };
   }
@@ -163,7 +164,7 @@ function dayTotals(app: LegacyApp, logs: LegacyLog[], selected: string, isToday:
   return {
     title: isToday ? '今日合计' : isYesterday ? '昨日合计' : '当日合计',
     isToday,
-    dateTag: isToday ? '' : Utils.formatFeedingDate(selected) + (away ? ' · 出门' : ' · 已结束'),
+    dateTag: isToday ? selected < Utils.getLocalTodayStr() ? `算到凌晨 ${app.FEEDING_DAY_START_HOUR} 点` : '' : Utils.formatFeedingDate(selected) + (away ? ' · 出门' : ' · 已结束'),
     cells: staples.map((category): TotalCell => {
       const eaten = totals[category];
       const target = Number(targets[category]);

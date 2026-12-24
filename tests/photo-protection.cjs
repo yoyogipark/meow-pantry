@@ -1271,6 +1271,9 @@ async function run() {
       }
       window.document.getElementById('closePantryDetailBtn').click();
       window.document.getElementById('navBtnDaily').click();
+      // 凌晨 2 点前默认停在前一天，这里要看日历上的今天
+      window.MeowPantry.App.selectLogDate(today);
+      window.MeowPantry.UI.renderDailyView();
       for (const selector of ['[data-edit-log]', '[data-del-log]']) {
         const button = window.document.querySelector('#dailyFeedTimeline ' + selector);
         assert.ok(button, 'daily timeline contains ' + selector);

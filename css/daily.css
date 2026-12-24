@@ -373,6 +373,11 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .meal-late { position: absolute; top: -4px; left: calc(100% - 7px); padding: 0 3px; border-radius: var(--radius-6); background: var(--meal-frame); box-shadow: var(--mood-note-shadow); color: var(--tone-expired-text); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 1.6; white-space: nowrap; transform: rotate(9deg); }
 .meal-late--usual { color: var(--text-muted); font-weight: var(--fw-semibold); }
 
+/* 凌晨 2 点前看日历上的今天：餐单在前一天 */
+.daily-before-dawn { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-4) var(--space-6); color: var(--text-muted); font-size: var(--fs-body); }
+.daily-before-dawn > .ui-icon { flex: none; color: var(--meal-ink-mauve); }
+.daily-before-dawn > span { flex: 1; min-width: 0; }
+.daily-before-dawn > .ios-btn-text { flex: none; font-size: var(--fs-body); }
 /* ===== 当日明细：猫爪足迹串起一天，按时间排，不给每条加框 ===== */
 .daily-records { margin: 0; padding: 0; list-style: none; }
 .daily-record {

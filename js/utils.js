@@ -295,7 +295,7 @@
   };
 
   function mealSlotFromHour(hr) {
-    if (hr < 3 || hr >= 21) return 'late_night';
+    if (hr < MP.FEEDING_DAY_START_HOUR || hr >= 21) return 'late_night';
     if (hr < 11) return 'breakfast';
     if (hr < 14) return 'lunch';
     if (hr < 18) return 'afternoon';

@@ -27,9 +27,9 @@ export function installDaily(): void {
   let view: { home: DailyHomeView; history: ReturnType<typeof buildHistoryView> };
   let reminders: ReturnType<typeof buildRemindersView> = null;
 
-  /** 餐单只管今天；凌晨 3 点前还算前一天。数据读不出来时不显示。 */
-  const showsPlan = (today: string) => [today, Utils.getFeedingDate()].includes(selectedDate()) && !app.Storage.getPreviewSources();
-  const selectedDate = () => app.state.selectedLogDate || Utils.getLocalTodayStr();
+  /** 餐单只管今天；凌晨 2 点前还算前一天，那时日历上的今天不放餐单，只写一行说明。数据读不出来时不显示。 */
+  const showsPlan = () => selectedDate() === Utils.getFeedingDate() && !app.Storage.getPreviewSources();
+  const selectedDate = () => app.state.selectedLogDate || Utils.getFeedingDate();
 
   function buildView(logs: LegacyLog[]) {
     const byDate = new Map<string, LegacyLog[]>();
@@ -41,7 +41,7 @@ export function installDaily(): void {
     // 只重算看得见的那个视图，另一个留着上次的内容
     if (!view || !showingHistory) syncWeek(selectedDate());
     return {
-      home: view && showingHistory ? view.home : { ...buildHomeView(app, byDate, selectedDate(), today, weekEnd), mealPlan: showsPlan(today) ? mealPlan.view() : null },
+      home: view && showingHistory ? view.home : { ...buildHomeView(app, byDate, selectedDate(), today, weekEnd), mealPlan: showsPlan() ? mealPlan.view() : null },
       history: view && !showingHistory ? view.history : buildHistoryView(app, byDate, historyFilter, historyLimit, today)
     };
   }
@@ -116,9 +116,8 @@ export function installDaily(): void {
       update();
     },
     goToday() {
-      const today = Utils.getLocalTodayStr();
-      selectDate(today);
-      syncWeek(today, true);
+      selectDate(Utils.getFeedingDate());
+      syncWeek(Utils.getLocalTodayStr(), true);
       update();
       focusSelectedDay();
     },

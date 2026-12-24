@@ -189,7 +189,7 @@
 #itemModalBackdrop #itemForm .stock-form-body :is(input.ios-input, select.ios-input, textarea.ios-input):focus,
 #itemModalBackdrop #itemForm .ios-date-wrap:focus-within { border: 1.5px solid var(--orange); outline: 0; }
 #itemModalBackdrop #itemForm .ios-date-wrap { display: flex; align-items: center; justify-content: space-between; }
-#itemModalBackdrop #itemForm .ios-date-display { color: var(--ink); font-size: var(--fs-emph); white-space: nowrap; }
+#itemModalBackdrop #itemForm .ios-date-display { padding: 0 var(--space-20) 0 0; color: var(--ink); font-size: var(--fs-emph); white-space: nowrap; }
 #itemModalBackdrop #itemForm .stock-date-icon { width: 18px; height: 18px; color: var(--muted); }
 /* Suffix fields: one box, the unit sits inside */
 #itemModalBackdrop #itemForm .stock-form-suffix {
@@ -205,7 +205,6 @@
 #itemModalBackdrop #itemForm .stock-form-suffix:focus-within { border: 1.5px solid var(--orange); }
 #itemModalBackdrop #itemForm .stock-form-suffix input.ios-input { flex: 1; min-width: 0; height: 40px; min-height: 40px; border: 0; background: transparent; }
 #itemModalBackdrop #itemForm .stock-form-suffix > span { flex: none; padding-right: var(--space-14); color: var(--muted); font-size: var(--fs-body); }
-#itemModalBackdrop #itemForm .stock-form-shelf-input,
 #itemModalBackdrop #itemForm .stock-form-price-input,
 #itemModalBackdrop #itemForm .stock-form-combo {
   display: flex;
@@ -217,15 +216,15 @@
   background: var(--field-bg);
   overflow: hidden;
 }
-#itemModalBackdrop #itemForm :is(.stock-form-shelf-input, .stock-form-price-input, .stock-form-combo):focus-within { border: 1.5px solid var(--orange); }
-#itemModalBackdrop #itemForm :is(.stock-form-shelf-input, .stock-form-price-input, .stock-form-combo) :is(input.ios-input, select.ios-input) {
+#itemModalBackdrop #itemForm :is(.stock-form-price-input, .stock-form-combo):focus-within { border: 1.5px solid var(--orange); }
+#itemModalBackdrop #itemForm :is(.stock-form-price-input, .stock-form-combo) :is(input.ios-input, select.ios-input) {
   height: 40px;
   min-height: 40px;
   border: 0;
   background-color: transparent;
 }
-#itemModalBackdrop #itemForm :is(.stock-form-shelf-input, .stock-form-price-input) input.ios-input { flex: 1; min-width: 0; }
-#itemModalBackdrop #itemForm :is(.stock-form-shelf-input, .stock-form-price-input) select.ios-input {
+#itemModalBackdrop #itemForm .stock-form-price-input input.ios-input { flex: 1; min-width: 0; }
+#itemModalBackdrop #itemForm .stock-form-price-input select.ios-input {
   flex: none;
   width: auto;
   padding: 0 26px 0 var(--space-4);

@@ -1274,6 +1274,35 @@ const flows = {
     assert.match(await app.todayMeal('breakfast'), /还没记/);
   },
 
+  async '凌晨 2 点前：餐单只在前一天，默认停在那天，到点自动换'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addDry();
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.saveMealPlan();
+    await app.toast('喂食餐单已保存');
+    // 把钟拨到 12 月 3 日凌晨 1 点左右
+    const shift = `(() => { const Before = Date; window.shiftClock = ${13 * 3600e3 - 30 * 60e3}; window.Date = class Date extends Before { constructor(...args) { super(...(args.length ? args : [Before.now() + window.shiftClock])); } static now() { return Before.now() + window.shiftClock; } }; })()`;
+    const { identifier } = await page.send('Page.addScriptToEvaluateOnNewDocument', { source: shift });
+    try {
+      await app.reload();
+      await app.tab('daily');
+      const look = () => page.evaluate(() => [MeowPantry.state.selectedLogDate, Boolean(document.querySelector('#dailyMealPlan')), document.querySelector('#dailyTotals .daily-card-title').textContent,
+        document.querySelector('.daily-total-datetag')?.textContent ?? '', document.querySelector('.daily-before-dawn span')?.textContent ?? '']);
+      assert.deepEqual(await look(), ['2026-12-02', true, '今日合计', '算到凌晨 2 点', ''], '还算 12 月 2 日');
+      await page.tap('[data-daily-date="2026-12-03"]');
+      assert.deepEqual(await look(), ['2026-12-03', false, '今日合计', '', '凌晨 2 点前喂的，还算 12月2日的'], '日历上的今天不放同一张餐单');
+      await page.tap('#seeFeedingDayBtn');
+      assert.equal((await look())[0], '2026-12-02');
+      // 到了 2 点自动换到新的一天
+      await page.evaluate(() => { window.shiftClock += 2 * 3600e3; document.dispatchEvent(new Event('visibilitychange')); });
+      assert.deepEqual(await look(), ['2026-12-03', true, '今日合计', '', '']);
+      await page.tap('[data-daily-date="2026-12-02"]');
+      assert.deepEqual((await look()).slice(1, 4), [false, '昨日合计', '12月2日 · 已结束']);
+    } finally { await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier }); }
+  },
+
   async '一勺多重：写一处，算着该吃完先问，吃完时倒推，能撤销'(app) {
     const { page } = app;
     await app.clearSamples();

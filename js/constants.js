@@ -14,7 +14,7 @@
   // 「开封」动作的唯一图标（剪刀）：卡片菜单「记开封」、确认开封面板、开封记录都引用它。
   // 「冻干」分类的立方体图标表示分类，不是开封，不用这个。
   MP.ICON_OPEN = 'scissors';
-  MP.FEEDING_DAY_START_HOUR = 3;
+  MP.FEEDING_DAY_START_HOUR = 2;
   MP.FEED_DUPLICATE_WINDOW_MINUTES = 5;
   MP.FEED_RECENT_PORTION_SAMPLE_SIZE = 10;
   MP.FEED_RECENT_PORTION_LIMIT_MULTIPLIER = 2;

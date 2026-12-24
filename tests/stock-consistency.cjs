@@ -4679,8 +4679,8 @@ async function run() {
       state.selectedLogDate = '2026-12-01';
       for (const [parts, expected] of [
         [[2026, 11, 1, 0, 17], '2026-11-30'],
-        [[2026, 11, 1, 2, 59], '2026-11-30'],
-        [[2026, 11, 1, 3, 0], '2026-12-01'],
+        [[2026, 11, 1, 1, 59], '2026-11-30'],
+        [[2026, 11, 1, 2, 0], '2026-12-01'],
         [[2027, 0, 1, 0, 17], '2026-12-31']
       ]) {
         localNow = new OriginalDate(...parts).getTime();
@@ -4695,7 +4695,7 @@ async function run() {
           state.selectedLogDate = previousSelection;
         }
         ui.openFeedModal(midnightFood.id);
-        assert.equal(el('feedDateInput').value, expected, 'form uses device-local 03:00 boundary');
+        assert.equal(el('feedDateInput').value, expected, 'form uses device-local 02:00 boundary');
         assert.equal(el('feedActualTime').value, utils.getNowDateTimeStr().replace(' ', 'T'));
         ui.closeFeedModal();
       }
@@ -4724,7 +4724,7 @@ async function run() {
       await settle();
       ui.openEditFeedModal(midnightLog.id);
       set('feedActualTime', '2026-12-01T00:10');
-      assert.equal(el('feedDateInput').value, '2026-11-30', 'changing the feeding date applies the 03:00 boundary');
+      assert.equal(el('feedDateInput').value, '2026-11-30', 'changing the feeding date applies the 02:00 boundary');
       el('feedForm').requestSubmit();
       await settle();
       assert.equal(midnightLog.date, '2026-11-30');
@@ -4806,7 +4806,13 @@ async function run() {
       assert.deepEqual(json(state.logs).slice().reverse(), JSON.parse(rawLogs), 'rendering does not modify actual-time data');
       const totals = Array.from(el('dailyTotals').querySelectorAll('[data-consumed-grams]'), node => node.textContent);
       assert.deepEqual(totals, ['68', '12', '2']);
-      assert.equal(el('dailyTotals').querySelector('.daily-total-over'), null, 'historical detail never compares against the current target');
+      const totalsHead = () => ['.daily-card-title', '.daily-total-datetag', '.daily-total-over'].map(css => el('dailyTotals').querySelector(css)?.textContent ?? '');
+      assert.deepEqual(totalsHead(), ['今日合计', '算到凌晨 2 点', '超18克'], '凌晨 2 点前，前一天还没结束');
+      localNow = new OriginalDate(2026, 11, 1, 2, 0).getTime();
+      ui.renderDailyView();
+      assert.equal(totalsHead()[2], '', 'historical detail never compares against the current target');
+      localNow = new OriginalDate(2026, 11, 1, 0, 17).getTime();
+      ui.renderDailyView();
       const analysis = w.MeowPantry.Stats.computeOverviewMetrics(state.items, [
         ...state.logs,
         log('outside-window', { date: '2026-10-01', fedAt: '2026-12-01T00:17', category: 'dry', amount: '99g' })
@@ -7442,8 +7448,9 @@ async function run() {
   set('fieldBrand', '效期测试');
   set('fieldName', '年保质期');
   set('fieldNetWeight', '1000');
-  set('fieldShelfUnit', 'years');
-  set('fieldShelfValue', '1');
+  assert.equal(el('stockShelfField').querySelector('select'), null, '保质期只按月填，不用选单位');
+  assert.equal(el('stockShelfField').querySelector('.stock-form-suffix > span').textContent, '个月');
+  set('fieldShelfValue', '12');
   set('fieldProdDate', '2026-01-01');
   assert.equal(el('fieldExpDate').value, '2026-12-31');
   assert.ok(!el('stockDateEstimateBadge').classList.contains('hidden-view'));
@@ -7453,7 +7460,7 @@ async function run() {
   assert.ok(el('fieldExpDateEstimate').classList.contains('hidden-view'));
   el('stockDateMode').querySelector('[data-stock-date="production"]').click();
   set('fieldProdDate', '2026-01-02');
-  set('fieldShelfValue', '2');
+  set('fieldShelfValue', '24');
   assert.equal(el('fieldExpDate').value, '2027-01-01');
   el('itemForm').requestSubmit();
   await settle();
@@ -7496,6 +7503,19 @@ async function run() {
   el('itemForm').requestSubmit();
   await settle();
   assert.equal(byId(legacyDate.id).expDate, '2027-01-01');
+  const legacyDays = make('legacy-days', 1, '袋', { category: 'dry', unit_net_weight_g: 1000, prodDate: '2026-01-01', shelfLifeValue: 90, shelfLifeUnit: 'days', expDate: '2026-04-01' });
+  reset(legacyDays);
+  ui.openEditModal(legacyDays.id);
+  const shelfUnit = () => el('stockShelfField').querySelector('.stock-form-suffix > span').textContent;
+  assert.equal(shelfUnit(), '天', '以前按天存的照原样显示');
+  set('fieldNotes', '按天的不变');
+  el('itemForm').requestSubmit();
+  await settle();
+  assert.deepEqual([byId(legacyDays.id).shelfLifeValue, byId(legacyDays.id).shelfLifeUnit, byId(legacyDays.id).expDate], [90, 'days', '2026-04-01']);
+  ui.openEditModal(legacyDays.id);
+  el('stockShelfPresetOptions').querySelector('[data-preset-months="12"]').click();
+  assert.deepEqual([shelfUnit(), el('fieldShelfUnit').value], ['个月', 'months'], '点常用保质期就换成按月');
+  ui.closeItemModal();
 
   const originalToday = utils.getTodayStr;
   const originalLocalToday = utils.getLocalTodayStr;
@@ -7724,7 +7744,7 @@ async function run() {
   assert.deepEqual(Array.from(el('feedMealChoices').querySelectorAll('[data-meal-slot]'), node => node.dataset.mealSlot),
     ['breakfast', 'lunch', 'afternoon', 'dinner', 'late_night', 'snack', 'care']);
   for (const [time, expected] of [
-    ['02:59', 'late_night'], ['03:00', 'breakfast'], ['10:59', 'breakfast'], ['11:00', 'lunch'],
+    ['01:59', 'late_night'], ['02:00', 'breakfast'], ['10:59', 'breakfast'], ['11:00', 'lunch'],
     ['13:59', 'lunch'], ['14:00', 'afternoon'], ['17:59', 'afternoon'], ['18:00', 'dinner'],
     ['20:59', 'dinner'], ['21:00', 'late_night']
   ]) {

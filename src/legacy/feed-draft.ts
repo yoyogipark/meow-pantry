@@ -345,7 +345,7 @@ export function settleKind(app: LegacyApp, draft: FeedDraft): void {
   settleDate(app, draft);
 }
 
-/** 归属日期跟着喂食时间走：凌晨 3 点前算前一天。用户自己选过就不动，除非时间换到了另一天。 */
+/** 归属日期跟着喂食时间走：凌晨 2 点前算前一天。用户自己选过就不动，除非时间换到了另一天。 */
 export function settleDate(app: LegacyApp, draft: FeedDraft): void {
   const { Utils } = app, care = draft.slot === 'care';
   const day = Utils.normalizeFeedingDateTime(draft.time).slice(0, 10);

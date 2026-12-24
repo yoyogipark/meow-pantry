@@ -27,7 +27,7 @@ interface LegacyUtils {
   mealSlotOptions(): { id: string; label: string; icon: string }[];
   getCurrentMealSlot(): string;
   getMealSlotFromDateTime(time: string): string;
-  /** 凌晨 3 点前算前一天。 */
+  /** 凌晨 2 点前算前一天。 */
   getFeedingDateFromTime(time: string): string;
   formatFeedingDateTime(time: string): string;
   /** 2026-12-02 18:20 */

@@ -115,14 +115,13 @@ export function checkStock(app: LegacyApp, draft: StockDraft): Problem | Checked
   const total = Number(draft.price) || 0, pieces = pricedPieces(packaging, quantity);
   const samePrice = original && total === draft.opening.total && pieces === draft.opening.pieces;
   if (original && flavors) flavors = ratedFlavors(draft, flavors);
-  const years = draft.shelfUnit === 'years';
   const record = Domain.sanitizeItem({
     id: id || 'item_' + Date.now() + '_' + Math.floor(Math.random() * 1000), category, brand: draft.brand.trim(), name: draft.name.trim(), spec: draft.spec.trim(),
     unit_net_weight_g: supplies || volume ? null : grams, unit_spec_value: ownUnit ? weight : null, unit_spec_unit: ownUnit ? weightUnit : '',
     subtype: draft.subtype === '__custom__' ? draft.customSubtype.trim() : draft.subtype, usage: category === 'can' ? draft.usage : undefined,
     feedUsageUnit: usageUnit, feedUsagePerItem: usageAmount, legacySpecInNotes: draft.specFromNotes, effectTags: [...draft.effects],
     quantity, unit, purchasePackaging: packaging, flavors, price: samePrice ? original.price : total / pieces, currency: draft.currency,
-    prodDate: produced, expDate: expires, shelfLifeValue: draft.shelf ? Number(draft.shelf) * (years ? 12 : 1) : '', shelfLifeUnit: years ? 'months' : draft.shelfUnit,
+    prodDate: produced, expDate: expires, shelfLifeValue: draft.shelf ? Number(draft.shelf) : '', shelfLifeUnit: draft.shelfUnit,
     isOpened, openedDate: flavors && original && quantity > 0 ? original.openedDate : openedDate, archivedOpenedDate: quantity <= 0 ? openedDate : '',
     finishedDate: quantity <= 0 ? finished || Utils.getTodayStr() : '', openDaysLimit: draft.openLimit === '' ? null : Number(draft.openLimit),
     palatability: flavors || supplies ? undefined : draft.palatability, location: draft.location.trim(), batchCode: draft.channel.trim(), notes: draft.notes.trim(),

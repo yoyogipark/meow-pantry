@@ -1999,13 +1999,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 #stockDateEstimateBadge { padding: var(--space-2) 5px; border-radius: var(--radius-6); background: var(--status-neutral-bg); }
 #itemForm #stockDateEstimate.is-expired { color: var(--status-warning-text) !important; }
 
-.stock-form-shelf-input { position: relative; }
-#itemForm .stock-form-shelf-input input { padding-inline-end: 73px; }
-#itemForm .stock-form-shelf-input select {
-  position: absolute; inset: 50% 0 auto auto; width: 71px; transform: translateY(-50%);
-  border: 0; border-radius: var(--radius-10); background-color: transparent;
-  color: var(--text-muted); font-size: var(--stock-unit-font-size);
-}
 #stockWeightPresets button { padding-inline: var(--space-6); }
 @media (max-width: 374px) {
   #stockWeightPresets {

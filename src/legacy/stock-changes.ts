@@ -227,8 +227,7 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
     },
     fieldIsOpened() { if (draft.opened) draft.openedDate ||= Utils.getTodayStr(); },
     fieldProdDate: changeProduced,
-    fieldExpDate: changeExpires,
-    fieldShelfUnit: changeShelf
+    fieldExpDate: changeExpires
   };
 
   const findFlavor = (id: string) => draft.flavors.find(row => row.id === id)!;

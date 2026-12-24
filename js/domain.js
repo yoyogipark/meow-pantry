@@ -33,7 +33,7 @@
     cats: [],
     weightRecords: [],
     medicalRecords: [],
-    selectedLogDate: Utils.getLocalTodayStr(),
+    selectedLogDate: Utils.getFeedingDate(),
     settings: Domain.createDefaultSettings(),
     storageHealth: {
       idbAvailable: false,

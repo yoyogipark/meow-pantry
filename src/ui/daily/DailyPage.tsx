@@ -1,6 +1,7 @@
 // 每日记录页：首页和历史记录两个视图。数据由 src/legacy/daily-*.ts 整理，样式沿用 css/ 里的类名和 ID（docs/design/daily.md）。
 
 import { memo, useLayoutEffect, useRef } from 'react';
+import { UiIcon } from '../components/UiIcon';
 import { cx } from '../cx';
 import { TodayPlanCard } from '../meal/TodayPlan';
 import { useRemeasure } from '../useRemeasure';
@@ -34,6 +35,9 @@ export function DailyPage({ home, reminders, history, showingHistory, actions }:
           </header>
           <Week week={home.week} actions={actions} />
           <Reminders view={reminders} onRecord={actions.recordReminder} />
+          {home.beforeDawn && (
+            <div className="daily-before-dawn"><UiIcon name="moon" size={18} /><span>{home.beforeDawn.text}</span><button id="seeFeedingDayBtn" type="button" className="ios-btn-text" onClick={() => actions.selectDay(home.beforeDawn!.date)}>去看 ›</button></div>
+          )}
           <TodayPlanCard view={home.mealPlan} actions={actions.plan} />
           <QuickFeed items={home.quickFeed} onFeed={actions.feed} />
           <Totals totals={home.totals} />

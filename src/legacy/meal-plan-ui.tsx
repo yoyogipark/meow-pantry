@@ -529,7 +529,7 @@ export function installMealPlan(): MealPlanCard {
       document.querySelector('.daily-detail-card')?.scrollIntoView?.({ block: 'center' });
     },
     answer(slot) {
-      const asked = asksOn(app, app.state.selectedLogDate || app.Utils.getLocalTodayStr()).find(ask => ask.slot === slot);
+      const asked = asksOn(app, app.state.selectedLogDate || today()).find(ask => ask.slot === slot);
       if (asked) answer(asked);
     },
     closeHint() {

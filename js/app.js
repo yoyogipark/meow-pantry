@@ -10,7 +10,7 @@
   var App = MP.App = {};
 
   var lastActiveDayStr = Utils.getLocalTodayStr();
-  var lastExpiryDayStr = Utils.getLocalTodayStr();
+  var lastFeedingDayStr = Utils.getFeedingDate();
   var followToday = true;
   var releaseAppInitialized = false;
   var releaseManagedRegistration = false;
@@ -432,7 +432,7 @@
   App.selectLogDate = selectLogDate;
   function selectLogDate(date) {
     MP.state.selectedLogDate = date;
-    followToday = date === Utils.getLocalTodayStr();
+    followToday = date === Utils.getFeedingDate();
   }
 
   App.bindEvents = function () {
@@ -673,13 +673,14 @@
 
   function refreshToday() {
     var today = Utils.getLocalTodayStr();
-    var expiryToday = Utils.getLocalTodayStr();
-    if (today === lastActiveDayStr && expiryToday === lastExpiryDayStr) return false;
-    var changedDay = today !== lastActiveDayStr;
+    var feedingDay = Utils.getFeedingDate();
+    if (today === lastActiveDayStr && feedingDay === lastFeedingDayStr) return false;
+    // 过了零点日历多一天，但喂食还算前一天：到凌晨 2 点才换过去
+    var wasFollowing = followToday;
     lastActiveDayStr = today;
-    lastExpiryDayStr = expiryToday;
-    if (changedDay && followToday) {
-      selectLogDate(today);
+    lastFeedingDayStr = feedingDay;
+    if (wasFollowing) {
+      selectLogDate(feedingDay);
       UI.syncDailyWeek(today, true);
     }
     UI.renderAll();

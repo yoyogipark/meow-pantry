@@ -20,6 +20,8 @@ export interface DailyHomeView {
   /** 字符串表示记录读不出来。 */
   records: (DailyRecord | DailyAsk)[] | string;
   isToday: boolean;
+  /** 凌晨 2 点前看日历上的今天：喂食还算前一天。 */
+  beforeDawn: { date: string; text: string } | null;
 }
 
 export interface WeekView {

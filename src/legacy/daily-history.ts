@@ -82,7 +82,8 @@ function foodSummary(app: LegacyApp, foods: LegacyLog[], date: string, today: st
   }
   return {
     totals: foodTotals(app, foods),
-    status: targetStatus(app, foods, date, today),
+    // 凌晨 2 点前，前一天还没喂完，先不下结论
+    status: targetStatus(app, foods, date, date === app.Utils.getFeedingDate() ? date : today),
     times: app.Utils.formatQuantity(foods.length, '次'),
     firstName: names.values().next().value ?? '',
     more: names.size > 1 ? ` 等${names.size}种` : '',
