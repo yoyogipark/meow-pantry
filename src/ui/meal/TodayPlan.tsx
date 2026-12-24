@@ -3,6 +3,7 @@
 
 import { memo, useLayoutEffect, useRef } from 'react';
 import { CatMagnet } from '../components/CatMagnet';
+import { HeartMagnet } from '../components/HeartMagnet';
 import { Markup } from '../components/Markup';
 import { Photo } from '../components/Photo';
 import { UiIcon } from '../components/UiIcon';
@@ -24,7 +25,7 @@ export const TodayPlanCard = memo(function TodayPlanCard({ view, actions }: { vi
   return (
     <section id="dailyMealPlan" className={cx('meal-today', view.plans.length > 0 && 'has-tabs')} aria-labelledby="dailyMealPlanTitle">
       {view.plans.length > 0 && (
-        <div className="index-tabs meal-tabs" role="group" aria-label="今天用哪份餐单">
+        <div className={cx('index-tabs meal-tabs', view.plans.length === 5 && 'meal-tabs--5')} role="group" aria-label="今天用哪份餐单">
           {view.plans.map(plan => (
             <button key={plan.id} type="button" className={cx('index-tab', plan.selected && 'active')} data-meal-plan={plan.id} aria-pressed={plan.selected} onClick={() => actions.choosePlan(plan.id)}>
               <Markup html={plan.iconHtml} /><span>{plan.name}</span>
@@ -37,10 +38,10 @@ export const TodayPlanCard = memo(function TodayPlanCard({ view, actions }: { vi
           <h3 id="dailyMealPlanTitle" className="meal-title">今日餐单</h3>
           <button id="editMealPlanBtn" type="button" className="ios-btn-text" onClick={actions.setUp}>修改 ›</button>
         </div>
-        <div className={cx('meal-notes', view.side && 'meal-notes--side')}>
+        <div className={cx('meal-notes', view.side && 'meal-notes--side', !view.current && 'meal-notes--bare')}>
           {view.current && <Current meal={view.current} actions={actions} />}
           {view.others.length > 0 && (
-            <div className={cx('meal-others', view.others.length === 1 && 'meal-others--one')}>
+            <div className={cx('meal-others', view.others.length === 1 ? 'meal-others--one' : 'meal-others--' + view.others.length)}>
               {view.others.map(meal => <Mini key={meal.slot} meal={meal} onView={() => actions.view(meal.slot)} />)}
             </div>
           )}
@@ -58,11 +59,10 @@ export function Cross() {
 function Mini({ meal, onView }: { meal: MealMini; onView(): void }) {
   const { label, fed, late, value } = meal;
   return (
-    <button type="button" className={cx('note note--mini meal-mini', fed && 'meal-mini--fed')} data-meal-row={meal.slot} aria-label={`${label}，${fed ? '已喂' : late ? '还没记' : '还没喂'}，${value.number}${value.unit}`} onClick={onView}>
-      <i className="magnet" />
-      {late && <span className="meal-late">还没记</span>}
+    <button type="button" className={cx('note note--mini meal-mini', fed && 'meal-mini--fed', late && 'meal-mini--late')} data-meal-row={meal.slot} aria-label={`${label}，${fed ? '已喂' : late ? '还没记' : '还没喂'}，${value.number}${value.unit}`} onClick={onView}>
+      {meal.slot === 'snack' ? <HeartMagnet /> : <i className="magnet" />}
       <i className="note-fold" />
-      <span className="meal-mini-name">{label}</span>
+      <span className="meal-mini-name">{label}{late && <span className="meal-late">还没记</span>}</span>
       <span className="meal-mini-value">
         {fed && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>}
         {value.number}{value.unit && <small>{value.unit}</small>}
@@ -94,7 +94,7 @@ function Current({ meal, actions }: { meal: CurrentMeal; actions: PlanCardAction
   const { slot, foods } = meal, only = foods.length === 1 ? foods[0]! : null, missing = foods.find(food => food.missing);
   const ref = useFit();
   return (
-    <div ref={ref} className="note meal-now" data-meal-card={slot}>
+    <div ref={ref} className={cx('note meal-now', !only && 'meal-now--pair')} data-meal-card={slot}>
       <CatMagnet />
       <i className="note-fold" aria-hidden="true" />
       {/* 按位置复用：换餐单或换一顿时，同一张照片不重新加载 */}
@@ -104,7 +104,7 @@ function Current({ meal, actions }: { meal: CurrentMeal; actions: PlanCardAction
         {only
           ? <>
             {only.amount.number && <div className={cx('meal-amount', only.amount.number.length > 2 && 'meal-amount--long')}>{only.amount.number}<small>{only.amount.unit}</small></div>}
-            <div className="meal-product" title={only.name}>{only.name}</div>
+            <div className={cx('meal-product', only.note && only.amount.number && 'meal-product--noted')} title={only.name}>{only.name}</div>
             {only.note && <Note food={only} below />}
           </>
           : foods.map((food, index) => (

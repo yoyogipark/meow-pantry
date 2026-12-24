@@ -133,7 +133,7 @@ assert.deepEqual(Array.from(mealBackup.logs, log => log.mealSlot),
   ['dinner', 'dinner', 'dinner', 'lunch', '自定义餐次', 'late_night', 'late_night', 'snack', 'afternoon']);
 assert.equal(Utils.formatMealSlot('dinner'), '晚饭');
 assert.deepEqual(Array.from(Utils.mealSlotOptions(), slot => slot.label),
-  ['早上', '中午', '下午', '晚上', '夜宵', '零食加餐', '用药／护理']);
+  ['早上', '中午', '下午', '晚上', '夜宵', '零食', '用药／护理']);
 assert.deepEqual(Array.from(Utils.mealSlotOptions().filter(slot => ['breakfast', 'afternoon', 'dinner', 'late_night'].includes(slot.id)), slot => slot.icon),
   ['sunrise', 'cloud-sun', 'utensils', 'moon']);
 assert.equal(Utils.formatMealSlot('afternoon'), '下午');

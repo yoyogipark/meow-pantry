@@ -784,7 +784,7 @@ const flows = {
     await app.saveMealPlan();
     assert.match(await app.todayPlan(), /猫粮 罐头 混合/);
     assert.match(await app.todayMeal('lunch'), /记午餐/, '到点的那顿在大便签上');
-    assert.match(await app.todayMeal('breakfast'), /^还没记 早餐/, '过了时间还没记的贴一张小白条');
+    assert.match(await app.todayMeal('breakfast'), /^早餐 还没记/, '过了时间还没记的贴一张小白条');
     assert.match(await app.todayMeal('dinner'), /^晚餐 25 ?克$/);
     const height = await app.mealNoteHeight();
     await app.viewMeal('dinner');
@@ -916,6 +916,72 @@ const flows = {
     assert.equal(await app.page.has('.meal-now'), false);
     assert.equal(await preloaded(), 1);
     assert.equal(await exposed(), 0, '没有大便签盖着时看不见');
+  },
+
+  async '餐单：零食写一次，每份都有；不算正餐，能记好几次'(app) {
+    await app.clearSamples();
+    await app.addDry();
+    await app.addCan();
+    await app.addItem({ category: 'freeze', brand: '奖励牌', name: '三文鱼块', subtype: '零食冻干', grams: '70', quantity: '1', produced: '2026-11-01' });
+    await app.page.evaluate(() => new Promise(resolve => {
+      const { state, Storage } = MeowPantry;
+      Object.assign(state.items.find(item => item.name === '三文鱼块'), { feedUsageUnit: '块', feedUsagePerItem: 10 });
+      Storage.saveToStorage(false, resolve);
+    }));
+    await app.tab('daily');
+    await app.openMealPlan();
+    // 正餐里选不到零食，零食里选不到正餐
+    await app.page.tap('[data-add-food=dinner]');
+    assert.doesNotMatch(await app.page.text('.meal-picker-options'), /三文鱼块/);
+    await app.page.tap('#closeMealPickerBtn');
+    await app.page.tap('[data-add-food=snack]');
+    assert.doesNotMatch(await app.page.text('.meal-picker-options'), /鸡肉猫粮|三文鱼罐/);
+    await app.pickMealOption('三文鱼块');
+    assert.match(await app.planMeal('snack'), /零食 每份餐单都有.*三文鱼块 .*零食冻干/);
+    assert.equal(await app.page.evaluate(() => document.querySelector('[data-plan-meal=snack] .meal-stepper-value input').value), '1');
+    assert.doesNotMatch(await app.planTotal(), /冻干/, '合计里没有零食');
+    await app.addMealPlan('can');
+    assert.match(await app.planMeal('snack'), /三文鱼块/, '换一份餐单，零食还在');
+    await app.saveMealPlan();
+    assert.match(await app.todayMeal('snack'), /^零食 1 ?块$/);
+    assert.match(await app.dailyTotal('冻干'), /^冻干 0 ?克$/, '零食不设正餐目标');
+
+    await app.viewMeal('snack');
+    assert.match(await app.todayMeal('snack'), /零食 .*1 ?块 三文鱼块 记零食/);
+    await app.recordMeal('snack');
+    await app.toast('已记录零食 · 1样');
+    assert.match(await app.dailyRow('三文鱼块'), /零食 · 奖励牌 约7 ?克/);
+    assert.match(await app.dailyTotal('冻干'), /^冻干 0 ?克$/, '零食冻干不混进冻干合计');
+    assert.match(await app.page.text('#dailyTotals'), /零食 .*7 ?克/);
+    assert.match(await app.todayMeal('snack'), /^零食 12:\d\d$/);
+    assert.doesNotMatch(await app.todayMeal('breakfast'), /12:\d\d/, '不算喂过早餐');
+
+    // 排法跟着张数走。不能靠 :has() 数：iPhone 换便签后会数错，5 张也分成两排
+    assert.equal(await app.page.evaluate(() => {
+      const row = document.querySelector('.meal-others');
+      return row.classList.contains(row.children.length === 1 ? 'meal-others--one' : 'meal-others--' + row.children.length);
+    }), true);
+    assert.equal(await app.page.evaluate(() => [...document.styleSheets].flatMap(sheet => [...sheet.cssRules]).flatMap(rule => [rule, ...rule.cssRules || []])
+      .some(rule => /\.meal-[^,]*:has\(/.test(rule.selectorText || ''))), false, '餐单样式不用 :has()');
+
+    // 再奖励一次，撤销后只剩一次
+    await app.viewMeal('snack');
+    assert.match(await app.todayMeal('snack'), /今天给过 1 次.*记零食/);
+    await app.recordMeal('snack');
+    await app.page.waitFor('.daily-detail-card', '喂食 2次');
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    assert.equal(await app.dailyRowCount(), 1);
+    assert.equal(await app.page.evaluate(() => MeowPantry.state.items.find(item => item.name === '三文鱼块').openRemainFraction), 0.9, '10 块吃了 1 块');
+
+    await app.choosePlan('罐头');
+    assert.match(await app.todayMeal('snack'), /^零食 12:\d\d$/, '每份餐单都有');
+    // 去掉以后就不显示
+    await app.openMealPlan();
+    await app.page.tap('[data-plan-meal=snack] .meal-remove');
+    await app.saveMealPlan();
+    assert.equal(await app.page.has('[data-meal-row=snack]'), false);
+    assert.equal(await app.dailyRowCount(), 1, '记录还在');
   },
 
   async '餐单：过期的只提醒，照样能记'(app) {

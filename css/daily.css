@@ -312,15 +312,16 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .meal-tabs .index-tab.active { background: var(--page-card-bg); }
 .meal-tabs .index-tab > svg { width: 15px; height: 15px; margin: 0; }
 .meal-tabs .index-tab > span { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
-.meal-tabs:has(.index-tab:nth-child(5)) .index-tab > svg { display: none; }
+.meal-tabs--5 .index-tab > svg { display: none; }
 [data-meal-row="breakfast"], [data-meal-card="breakfast"] { --meal-paper: var(--meal-paper-yellow); --meal-ink: var(--meal-ink-yellow); --cat-head: var(--cat-head-yellow); --magnet-main: var(--cat-head-yellow); }
 [data-meal-row="lunch"], [data-meal-card="lunch"] { --meal-paper: var(--meal-paper-orange); --meal-ink: var(--meal-ink-orange); --cat-head: var(--cat-head-orange); --magnet-main: var(--cat-head-orange); }
 [data-meal-row="afternoon"], [data-meal-card="afternoon"] { --meal-paper: var(--meal-paper-green); --meal-ink: var(--meal-ink-green); --cat-head: var(--magnet-green); --magnet-main: var(--magnet-green); }
 [data-meal-row="dinner"], [data-meal-card="dinner"] { --meal-paper: var(--meal-paper-blue); --meal-ink: var(--meal-ink-blue); --cat-head: var(--cat-head-blue); --magnet-main: var(--cat-head-blue); }
 [data-meal-row="late_night"], [data-meal-card="late_night"] { --meal-paper: var(--meal-paper-mauve); --meal-ink: var(--meal-ink-mauve); --cat-head: var(--meal-magnet-mauve); --magnet-main: var(--meal-magnet-mauve); }
+[data-meal-row="snack"], [data-meal-card="snack"] { --meal-paper: var(--meal-paper-pink); --meal-ink: var(--meal-ink-pink); --cat-head: var(--magnet-pink); }
 /* 小猫磁铁坐在标题和「修改」中间的空里，所以间距比别处小 */
 .meal-today-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-10); margin-bottom: var(--space-8); }
-.meal-today-head + .meal-notes:not(:has(.meal-now)) { margin-top: var(--space-14); }
+.meal-today-head + .meal-notes--bare { margin-top: var(--space-14); }
 .meal-today-head .ios-btn-text { font-size: var(--fs-support); }
 /* 换餐单要用的照片：叠在大便签底下，被它盖住（真的画出来，浏览器才会保留解码好的图） */
 .meal-notes { position: relative; }
@@ -365,47 +366,68 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .meal-now--long .meal-product { font-size: var(--fs-caption); -webkit-line-clamp: 3; line-height: 1.16; }
 .meal-now--long .meal-line > span:first-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: var(--fs-caption); line-height: 1.16; overflow-wrap: anywhere; white-space: normal; }
 .meal-now--long .meal-photos--pair { display: none; }
-.meal-now--long:has(.meal-photos--pair) { grid-template-columns: minmax(0, 1fr) auto; }
+.meal-now--long.meal-now--pair { grid-template-columns: minmax(0, 1fr) auto; }
 /* 其他几顿：小便签，小磁铁 */
 .meal-others { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--space-10); }
 .meal-now + .meal-others { margin-top: var(--space-14); }
+/* 六张一排太窄，分两排。张数由 TodayPlan.tsx 写进 class：iPhone 上用 :has() 数，换便签后会数错 */
+.meal-others--6 { grid-auto-columns: auto; grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--space-14); }
 .meal-mini { display: grid; width: 100%; min-height: 46px; padding: var(--space-8) var(--space-2) var(--space-4); align-content: center; justify-items: center; background-color: color-mix(in srgb, var(--meal-paper) 80%, var(--page-card-bg)); font: inherit; cursor: pointer; }
 .meal-mini-name { color: var(--text-body); font-size: var(--fs-support); line-height: 1.3; }
 .meal-mini-value { display: inline-flex; align-items: baseline; color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); font-variant-numeric: tabular-nums; line-height: 1.25; white-space: nowrap; }
 .meal-mini-value small { margin-left: 1px; font-size: var(--fs-support); font-weight: var(--fw-semibold); }
 .meal-mini-value svg { align-self: center; width: 12px; height: 12px; margin-right: var(--space-2); color: var(--tone-fresh-text); }
 .meal-mini--fed { background-color: color-mix(in srgb, var(--meal-paper) 42%, var(--page-card-bg)); }
-.meal-mini--fed .magnet { opacity: .6; }
+.meal-mini--fed :is(.magnet, .heart-magnet) { opacity: .6; }
 .meal-mini--fed .meal-mini-name { color: var(--text-muted); }
 .meal-mini--fed .meal-mini-value { color: var(--text-muted); font-size: var(--fs-body); font-weight: var(--fw-medium); line-height: 20px; }
-.meal-late { position: absolute; z-index: 3; top: -10px; right: -6px; padding: 0 var(--space-4); border-radius: var(--radius-6); background: var(--meal-frame); box-shadow: var(--mood-note-shadow); color: var(--tone-expired-text); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 1.6; white-space: nowrap; transform: rotate(-7deg); }
+/* 「还没记」贴在小磁铁下面、「餐」字上，左高右低：可以盖住半个「餐」，不挡磁铁；右边伸出便签，所以前面的便签要压在后面的上面 */
+.meal-others { isolation: isolate; }
+.meal-others > :nth-child(1) { z-index: 5; }
+.meal-others > :nth-child(2) { z-index: 4; }
+.meal-others > :nth-child(3) { z-index: 3; }
+.meal-others > :nth-child(4) { z-index: 2; }
+.meal-mini-name { position: relative; }
+.meal-late { position: absolute; top: -4px; left: calc(100% - 7px); padding: 0 3px; border-radius: var(--radius-6); background: var(--meal-frame); box-shadow: var(--mood-note-shadow); color: var(--tone-expired-text); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 1.6; white-space: nowrap; transform: rotate(9deg); }
 /* 只剩一顿：并排放；一顿好几样时太挤，改成下面一条 */
 /* 一整条很长，歪一点点就够，不然两头会碰到缝线 */
 .meal-notes:not(.meal-notes--side) > .meal-others--one > .meal-mini { --note-tilt: -.5deg; }
+/* 小屏上五张一排：「✓ 07:40」要放得下 */
+@media (max-width: 359px) {
+  .meal-others--5 { gap: var(--space-6); }
+  /* 「还没记」再往上，放进大小便签之间的空隙，不压旁边的餐名 */
+  .meal-others--5 .meal-mini-name { position: static; }
+  .meal-others--5 .meal-late { top: -10px; left: calc(50% + 7px); transform: rotate(5deg); }
+  .meal-others--5 .meal-mini--fed .meal-mini-value { font-size: var(--fs-support); }
+  .meal-others--5 .meal-mini-value svg { width: 10px; height: 10px; margin-right: 0; }
+}
 .meal-others--one .meal-mini { display: flex; min-height: 40px; align-items: center; justify-content: center; gap: var(--space-8); }
+/* 一整条时份量就在名字右边，标签排在两者中间 */
+.meal-others--one .meal-late { position: static; display: inline-block; margin-left: var(--space-6); }
 @media (min-width: 360px) {
   .meal-notes--side { display: grid; grid-template-columns: minmax(0, 1fr) 74px; gap: 11px; }
   .meal-notes--side > .meal-others { margin-top: 0; }
   .meal-notes--side .meal-mini { display: grid; gap: 0; }
+  .meal-notes--side .meal-late { position: absolute; margin-left: 0; }
   .meal-notes--side .meal-now { gap: var(--space-10); padding-right: var(--space-10); padding-left: var(--space-10); }
   .meal-notes--side .meal-photos img { width: 46px; height: 46px; }
   .meal-notes--side .meal-now:not(.meal-now--long) .meal-now-head .meal-note { display: none; }
   .meal-notes--side .meal-now:not(.meal-now--long) .meal-note--below { display: block; font-size: var(--fs-caption); }
   .meal-notes--side .meal-now--long .meal-photos { display: none; }
   .meal-notes--side .meal-now--long { grid-template-columns: minmax(0, 1fr) auto; }
-  .meal-notes--side .meal-now:not(.meal-now--long) .meal-amount + .meal-product:has(+ .meal-note--below) { -webkit-line-clamp: 1; }
+  .meal-notes--side .meal-now:not(.meal-now--long) .meal-product--noted { -webkit-line-clamp: 1; }
   .meal-notes--side .meal-amount--long { font-size: var(--fs-display); }
   .meal-notes--side .meal-actions .ios-btn { padding: 0 var(--space-12); }
 }
 @media (max-width: 359px) {
   .meal-photos img { width: 46px; height: 46px; }
   .meal-photos--pair { display: none; }
-  .meal-now:has(.meal-photos--pair) { grid-template-columns: minmax(0, 1fr) auto; }
+  .meal-now--pair { grid-template-columns: minmax(0, 1fr) auto; }
   .meal-now:not(.meal-now--long) .meal-now-head .meal-note { display: none; }
   .meal-now:not(.meal-now--long) .meal-note--below { display: block; font-size: var(--fs-caption); }
   .meal-now--long .meal-photos { display: none; }
   .meal-now--long { grid-template-columns: minmax(0, 1fr) auto; }
-  .meal-now:not(.meal-now--long) .meal-amount + .meal-product:has(+ .meal-note--below) { -webkit-line-clamp: 1; }
+  .meal-now:not(.meal-now--long) .meal-product--noted { -webkit-line-clamp: 1; }
 }
 
 /* 一样食物的份量（餐单页和「有变化」） */
@@ -457,6 +479,7 @@ html body #mealPlanBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin:
 .meal-section-head { display: flex; align-items: center; gap: var(--space-8); min-height: 24px; }
 .meal-section-head > .ui-icon { color: var(--color-primary-text); }
 .meal-section-head h3 { flex: 1; margin: 0; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
+.meal-snack-card h3 .meal-sub { margin-left: var(--space-4); }
 .meal-empty { width: 100%; padding: var(--space-10) 0; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-support); text-align: left; cursor: pointer; }
 .meal-page-note { text-align: center; }
 .meal-page-links { display: flex; justify-content: center; gap: var(--space-24); }

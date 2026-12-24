@@ -4519,7 +4519,7 @@ async function run() {
   assert.equal(el('dailyFeedTimeline').querySelector('.daily-record-group'), null);
   assert.match(el('dailyFeedTimeline').querySelector('.daily-reminder').textContent, /下次 \d{4}年/);
   assert.deepEqual(Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-record-meta'), node => node.textContent),
-    ['中午', '中午', '晚上', '零食加餐 · 测试牌', '大宠爱用药']);
+    ['中午', '中午', '晚上', '零食 · 测试牌', '大宠爱用药']);
   const medicationRow = el('dailyFeedTimeline').querySelector('.daily-record--medication');
   assert.equal(medicationRow.querySelector('.daily-record-tag').textContent, '用药');
   assert.equal(medicationRow.querySelector('.daily-medication-outcome').getAttribute('aria-label'), '顺利');
@@ -4576,7 +4576,7 @@ async function run() {
   ];
   ui.renderDailyView();
   assert.deepEqual(Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-record-meta'), node => node.textContent),
-    ['夜宵', '零食加餐']);
+    ['夜宵', '零食']);
   assert.deepEqual(Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-card-title'), node => node.textContent),
     ['夜宵湿粮', '加餐零食']);
   assert.match(el('dailyTotalCountBadge').textContent, /喂食 2次/);

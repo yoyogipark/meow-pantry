@@ -36,6 +36,17 @@ async function load() {
   assert.equal(readBook({ version: 1, enabled: true, plans: [] }).enabled, false, '没有内容就不算启用');
   assert.deepEqual(readBook(JSON.parse(JSON.stringify(messy))), messy, '存下来再读一样');
 
+  // 零食：每份餐单共用一份，要写明是哪款；不算进正餐目标
+  const treat = (extra = {}) => ({ category: 'treat', brand: '牌', name: '猫条', amount: 1, unit: 'piece', scoopGrams: 0, soaked: false, snack: true, ...extra });
+  const rewarded = readBook({
+    version: 1, enabled: true, plans: [plan('a', ['breakfast', dry(25)])],
+    snacks: [treat(), treat({ category: 'freeze', name: '三文鱼', unit: 'count', countUnit: '块' }), treat({ name: '' }), treat({ category: 'dry' }), treat({ amount: 0 }), treat({ unit: 'count' }), null, 3]
+  });
+  assert.deepEqual(rewarded.snacks, [treat(), treat({ category: 'freeze', name: '三文鱼', unit: 'count', countUnit: '块' }), treat({ unit: 'g' })], '没写哪款、正餐、没有份量的丢掉；没写单位名的按克');
+  assert.deepEqual(readBook(JSON.parse(JSON.stringify(rewarded))), rewarded);
+  assert.deepEqual(messy.snacks, [], '以前存的餐单没有零食，照常能读');
+  assert.deepEqual(planTargets([{ slot: 'breakfast', foods: [dry(25), treat({ category: 'freeze', amount: 7, unit: 'g' })] }], () => 0), { dry: 25, can: 0, freeze: 0 });
+
   // 默认接着用昨天那份；中途换餐单时，喂过的几顿仍按原来的
   const book = readBook({ version: 1, enabled: true, plans: [plan('粮', ['breakfast', dry(25)], ['dinner', dry(25)]), plan('罐', ['breakfast', can(1)], ['dinner', can(1)])] });
   const targets = { dry: 50, can: 0, freeze: 0 }, wet = { dry: 0, can: 170, freeze: 0 };

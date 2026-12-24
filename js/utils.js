@@ -266,7 +266,7 @@
     { id: 'afternoon', label: '下午', display: '下午', icon: 'cloud-sun', legacy: [] },
     { id: 'dinner', label: '晚饭', display: '晚上', icon: 'utensils', legacy: ['晚饭', '🌙 晚饭'] },
     { id: 'late_night', label: '夜宵', display: '夜宵', icon: 'moon', legacy: ['夜宵'] },
-    { id: 'snack', label: '加餐/零食', display: '零食加餐', icon: 'cookie', legacy: ['加餐/零食', '🍪 加餐/零食'] },
+    { id: 'snack', label: '加餐/零食', display: '零食', icon: 'cookie', legacy: ['加餐/零食', '🍪 加餐/零食'] },
     { id: 'care', label: '用药/护理', display: '用药／护理', icon: 'stethoscope', legacy: ['用药/护理', '🩺 用药/护理'] },
     { id: 'other', label: '其他', display: '其他', icon: '', legacy: ['其他', '投喂', '🍽️ 投喂'] }
   ];

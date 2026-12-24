@@ -1,6 +1,6 @@
 // 喂食餐单的画面：今日餐单卡片、餐单页、「有变化」弹窗、选择弹窗。文字都已经格式化好。
 
-import type { PlanSlot, PlanUnit } from '../../core/meal-plan';
+import type { PlanSlot, PlanUnit, RowSlot } from '../../core/meal-plan';
 import type { Cover } from '../components/Photo';
 
 /** 每日记录里的卡片。没设餐单时是 'setup'；不显示时是 null。 */
@@ -19,7 +19,7 @@ export interface TodayPlan {
 }
 /** 一张小便签。 */
 export interface MealMini {
-  slot: PlanSlot;
+  slot: RowSlot;
   label: string;
   fed: boolean;
   /** 后面的那顿已经开始了，这顿还没记。 */
@@ -28,7 +28,7 @@ export interface MealMini {
   value: { number: string; unit: string };
 }
 export interface CurrentMeal {
-  slot: PlanSlot;
+  slot: RowSlot;
   label: string;
   icon: string;
   foods: TodayFood[];
@@ -78,25 +78,27 @@ export interface PlanPageView {
   adding: boolean;
   name: string;
   meals: MealCardView[];
+  /** 每天给的零食，每份餐单共用。 */
+  snacks: FoodRowView[];
   slots: { slot: PlanSlot; label: string }[];
   addingMeal: boolean;
   renaming: boolean;
   total: string;
   canStop: boolean;
 }
-export interface MealSheetView { key: number; title: string; late: string; time: string; timeText: string; foods: FoodRowView[]; saveLabel: string; ready: boolean }
+export interface MealSheetView { key: number; title: string; heading: string; late: string; time: string; timeText: string; foods: FoodRowView[]; saveLabel: string; ready: boolean }
 export interface PickerView { key: number; title: string; message: string; options: { id: string; cover: Cover; name: string; detail: string }[]; chosen: string; ok: string }
 
 export interface PlanCardActions {
   setUp(): void;
   closeHint(): void;
   choosePlan(id: string): void;
-  /** 点小便签：没喂的换到大便签上，喂过的跳到当日明细。 */
-  view(slot: PlanSlot): void;
-  record(slot: PlanSlot): void;
-  adjust(slot: PlanSlot): void;
+  /** 点小便签：没喂的和零食换到大便签上，喂过的跳到当日明细。 */
+  view(slot: RowSlot): void;
+  record(slot: RowSlot): void;
+  adjust(slot: RowSlot): void;
   /** 这款没有了，换一款。 */
-  replace(slot: PlanSlot, key: string): void;
+  replace(slot: RowSlot, key: string): void;
 }
 export interface FoodActions {
   step(key: string, direction: 1 | -1): void;
@@ -116,7 +118,7 @@ export interface PlanPageActions extends FoodActions {
   rename(name: string): void;
   toggleRenaming(): void;
   removePlan(): void;
-  addFood(slot: PlanSlot): void;
+  addFood(slot: RowSlot): void;
   removeMeal(slot: PlanSlot): void;
   toggleAddingMeal(): void;
   addMeal(slot: PlanSlot): void;

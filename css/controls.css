@@ -422,6 +422,10 @@ html body #feedForm.feed-care-mode #feedPortionChips .scroll-sentinel { display:
   box-shadow: var(--magnet-bevel), var(--magnet-shadow);
 }
 .note--mini .magnet { --magnet-size: 11px; }
+/* 小爱心冰箱贴 */
+.heart-magnet { position: absolute; top: -8px; left: 50%; z-index: 2; margin-left: -8.5px; pointer-events: none; filter: var(--drop-shadow-magnet); }
+.heart-magnet-body { fill: var(--magnet-pink); }
+.heart-magnet-shine { fill: none; stroke: var(--cat-head-shine); stroke-linecap: round; stroke-width: 2; opacity: .55; }
 /* 猫头冰箱贴：颜色用 --cat-head */
 .cat-magnet { position: absolute; top: -11px; left: 50%; z-index: 2; margin-left: -13px; pointer-events: none; filter: var(--drop-shadow-magnet); }
 .cat-magnet-body { fill: var(--cat-head, var(--cat-head-orange)); }

@@ -2,6 +2,7 @@
 
 import { parseAttributes } from '../ui/components/Markup';
 import type { DailyHomeView, DailyRecord, DayTotals, RecordReminder, RecordType, ReminderTone, TotalCell, WeekView } from '../ui/daily/types';
+import { isSnack } from './feed-draft';
 import { isFoodLog, logProduct } from './feeding-amount';
 import type { FeedingAmount, LegacyApp, LegacyLog, LogProduct } from './globals';
 import { dayTargets, plannedOn } from './meal-plan';
@@ -19,8 +20,11 @@ export function recordType({ Domain }: LegacyApp, log: LegacyLog): RecordType {
   return care === 'medication' ? 'medication' : 'food';
 }
 
-/** 零食用途的湿粮归到「零食」合计，不计入湿粮口粮。 */
-export const mealCategory = ({ Domain }: LegacyApp, log: LegacyLog) => Domain.logCountsAsMeal(log) ? log.category : 'treat';
+/** 零食罐、零食冻干和冻干粉末归到「零食」合计，不计入湿粮、冻干口粮。 */
+export function mealCategory({ Domain }: LegacyApp, log: LegacyLog): LegacyLog['category'] {
+  const snack = !Domain.logCountsAsMeal(log) || (log.category === 'freeze' && isSnack({ category: 'freeze', subtype: Domain.resolveLogProduct(log, true).subtype || log.subtype }));
+  return snack ? 'treat' : log.category;
+}
 
 export function knownBrand(product: LogProduct): string {
   const brand = String(product.brand || '').trim();

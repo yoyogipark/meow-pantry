@@ -62,6 +62,14 @@ export function PlanPage({ view, actions, shell }: { view: PlanPageView; actions
             </div>
           )}
         </section>
+        <section className="meal-card meal-snack-card" data-plan-meal="snack" aria-labelledby="mealSnackTitle">
+          <div className="meal-section-head">
+            <UiIcon name="cookie" size={20} /><h3 id="mealSnackTitle">零食 <span className="meal-sub">每份餐单都有</span></h3>
+            <button type="button" className="ios-btn-text" data-add-food="snack" onClick={() => actions.addFood('snack')}>＋ 加一样</button>
+          </div>
+          {view.snacks.map((food, index) => <FoodRow key={index} food={food} actions={actions} />)}
+          {!view.snacks.length && <p className="meal-sub">每天都给的零食写在这里，今日餐单上点一下就能记</p>}
+        </section>
         <p className="meal-sub meal-page-note">保存后代替设置里的「每日喂食量」</p>
         {(view.plans.length > 1 || view.canStop) && (
           <div className="meal-page-links">

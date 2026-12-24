@@ -4,13 +4,16 @@ import type { FoodCategory } from './forecast';
 
 export const mealSlots = ['breakfast', 'lunch', 'afternoon', 'dinner', 'late_night'] as const;
 export type PlanSlot = typeof mealSlots[number];
+/** 今日餐单上的一格：几顿正餐，加上零食。 */
+export type RowSlot = PlanSlot | 'snack';
 export const planCategories = ['dry', 'can', 'freeze'] as const satisfies readonly FoodCategory[];
-/** piece：按件（罐、盒）。 */
-export type PlanUnit = 'g' | 'scoop' | 'piece';
+/** piece：按件（罐、盒、支）。count：按投喂单位（块、粒），只有零食用。 */
+export type PlanUnit = 'g' | 'scoop' | 'piece' | 'count';
 export type Targets = Record<FoodCategory, number>;
 
 export interface PlanFood {
-  category: FoodCategory;
+  /** 'treat' 只出现在零食里。 */
+  category: FoodCategory | 'treat';
   /** 湿粮不写死是哪款时，品牌和品名都为空。 */
   brand: string;
   name: string;
@@ -20,6 +23,10 @@ export interface PlanFood {
   scoopGrams: number;
   /** 冻干泡水吃；份量仍按干重。 */
   soaked: boolean;
+  /** 零食：不算正餐目标，只从零食库存里挑。 */
+  snack?: true;
+  /** 按投喂单位时，单位叫什么（块、粒）。 */
+  countUnit?: string;
 }
 export interface PlanMeal { slot: PlanSlot; foods: PlanFood[] }
 export interface MealPlan { id: string; name: string; meals: PlanMeal[] }
@@ -34,7 +41,8 @@ export interface PlanDay {
   /** 这一天实际的目标，例如开的罐头大小不同。只管这一天。 */
   dayTargets?: Targets;
 }
-export interface PlanBook { version: 1; enabled: boolean; hintClosed: boolean; plans: MealPlan[]; days: PlanDay[] }
+/** snacks：每天给的零食，每份餐单共用。 */
+export interface PlanBook { version: 1; enabled: boolean; hintClosed: boolean; plans: MealPlan[]; days: PlanDay[]; snacks: PlanFood[] }
 
 export const maxPlans = 5;
 export const maxNameLength = 6;
@@ -56,6 +64,11 @@ function readFood(raw: unknown): PlanFood | null {
   const wet = raw.category === 'can', scoopGrams = positive(raw.scoopGrams);
   const unit: PlanUnit = wet ? raw.unit === 'g' ? 'g' : 'piece' : raw.unit === 'scoop' && scoopGrams ? 'scoop' : 'g';
   return { category: raw.category, brand: text(raw.brand), name: text(raw.name), amount: positive(raw.amount), unit, scoopGrams, soaked: raw.category === 'freeze' && raw.soaked === true };
+}
+function readSnack(raw: unknown): PlanFood | null {
+  if (!object(raw) || !(isCategory(raw.category) && raw.category !== 'dry' || raw.category === 'treat') || !text(raw.name) || !positive(raw.amount)) return null;
+  const countUnit = text(raw.countUnit).slice(0, 4), unit: PlanUnit = raw.unit === 'piece' ? 'piece' : raw.unit === 'count' && countUnit ? 'count' : 'g';
+  return { category: raw.category, brand: text(raw.brand), name: text(raw.name), amount: positive(raw.amount), unit, scoopGrams: 0, soaked: false, snack: true, ...countUnit && { countUnit } };
 }
 function readPlan(raw: unknown): MealPlan | null {
   if (!object(raw) || !text(raw.id) || !Array.isArray(raw.meals)) return null;
@@ -81,7 +94,7 @@ function readDay(raw: unknown): PlanDay | null {
 }
 /** 设置里存的餐单。没有、看不懂或来自更新的版本时，当作没设置。 */
 export function readBook(raw: unknown): PlanBook {
-  const book: PlanBook = { version: 1, enabled: false, hintClosed: false, plans: [], days: [] };
+  const book: PlanBook = { version: 1, enabled: false, hintClosed: false, plans: [], days: [], snacks: [] };
   if (!object(raw) || raw.version !== 1) return book;
   book.hintClosed = raw.hintClosed === true;
   for (const plan of Array.isArray(raw.plans) ? raw.plans.map(readPlan) : []) {
@@ -89,6 +102,7 @@ export function readBook(raw: unknown): PlanBook {
   }
   const days = new Map((Array.isArray(raw.days) ? raw.days : []).map(readDay).filter(day => day !== null).map(day => [day.date, day]));
   book.days = Array.from(days.values()).sort((a, b) => a.date < b.date ? -1 : 1);
+  book.snacks = (Array.isArray(raw.snacks) ? raw.snacks : []).map(readSnack).filter(food => food !== null).slice(0, maxFoods);
   book.enabled = raw.enabled === true && book.plans.length > 0;
   return book;
 }
@@ -127,7 +141,7 @@ export const foodGrams = (food: PlanFood, pieceGrams: number) =>
 /** 一天合计多少克。pieceGrams 给出一罐多重；不知道时按 0。 */
 export function planTargets(meals: readonly PlanMeal[], pieceGrams: (food: PlanFood, slot: PlanSlot) => number): Targets {
   const targets = noTargets();
-  for (const meal of meals) for (const food of meal.foods) targets[food.category] += foodGrams(food, pieceGrams(food, meal.slot));
+  for (const meal of meals) for (const food of meal.foods) if (food.category !== 'treat' && !food.snack) targets[food.category] += foodGrams(food, pieceGrams(food, meal.slot));
   for (const category of planCategories) targets[category] = Math.round(targets[category] * 10) / 10;
   return targets;
 }

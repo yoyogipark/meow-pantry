@@ -31,7 +31,7 @@ export function MealSheet({ view, actions, shell }: { view: MealSheetView; actio
           <div className="meal-time ios-input"><span>{view.timeText}</span><CalendarIcon /><input id="mealRecordTime" type="datetime-local" step="60" value={view.time} onChange={event => actions.changeTime(event.currentTarget.value)} /></div>
         </section>
         <section className="meal-card">
-          <div className="meal-card-head"><h4 className="meal-title">这顿吃什么</h4><span className="meal-sub">只改这一次，餐单不变</span></div>
+          <div className="meal-card-head"><h4 className="meal-title">{view.heading}</h4><span className="meal-sub">只改这一次，餐单不变</span></div>
           {view.foods.map(food => <FoodRow key={food.key} food={food} actions={actions} />)}
           <button id="addMealRecordFoodBtn" type="button" className="meal-add" onClick={actions.addFood}>＋ 加一样</button>
         </section>
