@@ -325,6 +325,8 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 /* 换餐单要用的照片：叠在大便签底下，被它盖住（真的画出来，浏览器才会保留解码好的图） */
 .meal-notes { position: relative; }
 .meal-preload { position: absolute; top: 18px; left: 18px; width: 60px; height: 60px; pointer-events: none; }
+/* 都喂完时没有大便签盖着：继续读照片，但不能看见 */
+.meal-preload--bare { opacity: 0; }
 .meal-preload img { position: absolute; inset: 0; width: 60px; height: 60px; object-fit: cover; }
 .meal-now, .meal-others { z-index: 1; }
 /* 现在这顿：大便签，猫头磁铁。纸色调淡，橙色按钮才显眼。
@@ -378,6 +380,8 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .meal-mini--fed .meal-mini-value { color: var(--text-muted); font-size: var(--fs-body); font-weight: var(--fw-medium); line-height: 20px; }
 .meal-late { position: absolute; z-index: 3; top: -10px; right: -6px; padding: 0 var(--space-4); border-radius: var(--radius-6); background: var(--meal-frame); box-shadow: var(--mood-note-shadow); color: var(--tone-expired-text); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 1.6; white-space: nowrap; transform: rotate(-7deg); }
 /* 只剩一顿：并排放；一顿好几样时太挤，改成下面一条 */
+/* 一整条很长，歪一点点就够，不然两头会碰到缝线 */
+.meal-notes:not(.meal-notes--side) > .meal-others--one > .meal-mini { --note-tilt: -.5deg; }
 .meal-others--one .meal-mini { display: flex; min-height: 40px; align-items: center; justify-content: center; gap: var(--space-8); }
 @media (min-width: 360px) {
   .meal-notes--side { display: grid; grid-template-columns: minmax(0, 1fr) 74px; gap: 11px; }

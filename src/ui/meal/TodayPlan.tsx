@@ -44,7 +44,7 @@ export const TodayPlanCard = memo(function TodayPlanCard({ view, actions }: { vi
               {view.others.map(meal => <Mini key={meal.slot} meal={meal} onView={() => actions.view(meal.slot)} />)}
             </div>
           )}
-          {view.photos.length > 0 && <div className="meal-preload" aria-hidden="true">{view.photos.map(cover => <Photo key={cover.photoId} cover={cover} instant />)}</div>}
+          {view.photos.length > 0 && <div className={cx('meal-preload', !view.current && 'meal-preload--bare')} aria-hidden="true">{view.photos.map(cover => <Photo key={cover.photoId} cover={cover} instant />)}</div>}
         </div>
       </div>
     </section>

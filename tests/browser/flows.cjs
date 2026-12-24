@@ -881,6 +881,43 @@ const flows = {
     await app.cardShows('还没存上的猫粮', '在库 2');
   },
 
+  async '餐单：都喂完后，预读的照片不露出来'(app) {
+    await app.clearSamples();
+    await app.addDry();
+    await app.page.evaluate(() => new Promise(resolve => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 80;
+      canvas.getContext('2d').fillRect(0, 0, 80, 80);
+      const { state, Storage, UI } = MeowPantry;
+      delete state.items[0].photoIds;
+      state.items[0].images = [canvas.toDataURL('image/jpeg')];
+      Storage.saveToStorage(false, () => { UI.renderAll(); resolve(); });
+    }));
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.saveMealPlan();
+    // 照片要么被大便签整张盖住，要么看不见
+    const exposed = () => app.page.evaluate(() => {
+      const note = document.querySelector('.meal-now')?.getBoundingClientRect();
+      return Array.from(document.querySelectorAll('.meal-preload img')).filter(image => {
+        const box = image.getBoundingClientRect();
+        const covered = note && box.left >= note.left && box.right <= note.right && box.top >= note.top && box.bottom <= note.bottom;
+        return !covered && getComputedStyle(image.parentElement).opacity !== '0';
+      }).length;
+    });
+    const preloaded = () => app.page.evaluate(() => document.querySelectorAll('.meal-preload img').length);
+    assert.equal(await preloaded(), 1);
+    assert.equal(await exposed(), 0);
+    for (const slot of ['breakfast', 'dinner']) {
+      await app.recordMeal(slot);
+      await app.toast('已记录');
+      if (slot === 'breakfast') await app.toastGone();
+    }
+    assert.equal(await app.page.has('.meal-now'), false);
+    assert.equal(await preloaded(), 1);
+    assert.equal(await exposed(), 0, '没有大便签盖着时看不见');
+  },
+
   async '餐单：过期的只提醒，照样能记'(app) {
     await app.clearSamples();
     await app.addDry({ name: '过期猫粮', produced: '2022-01-01' });
