@@ -737,7 +737,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   --meal-paper-yellow: var(--note-paper-yellow); --meal-paper-orange: var(--note-paper-orange); --meal-paper-green: var(--note-paper-green); --meal-paper-blue: var(--note-paper-blue); --meal-paper-mauve: #F2E7EB; --meal-paper-pink: var(--note-paper-pink);
   --meal-ink-yellow: #A87B12; --meal-ink-orange: #CC641F; --meal-ink-green: #5E8638; --meal-ink-blue: #3F75AE; --meal-ink-mauve: #8E6379; --meal-ink-pink: #C2607A; --meal-magnet-mauve: #C39CB0;
   --meal-frame: #FFFFFF;
-  --coin-bg: #F7D774; --coin-line: #E3B341; --coin-ink: var(--tone-soon-text);
+  --pack-body: #FFFDF8; --pack-food: #F3B56B; --pack-line: #B98A5A; --pack-top: #F3E3CB; --coin-bg: #F7D774; --coin-line: #E3B341; --coin-ink: var(--tone-soon-text);
   --text-tab-idle: #A08C7A; --text-tab-count-idle: #B7A290; --text-tab-count-active: #B8531A;
   --highlighter: #FFD39E;
   --mood-note-shadow: 0 2px 6px rgba(120, 80, 40, .08);
@@ -757,7 +757,7 @@ html:has(#viewSettings:not(.hidden-view)) {
     --meal-frame: #4A4038;
     --note-shadow: 0 4px 8px rgba(0, 0, 0, .4);
     --note-fold-color: rgba(0, 0, 0, .25);
-    --coin-bg: #8A6A1E; --coin-line: #C9A03A;
+    --pack-body: #3A312A; --pack-food: #C98645; --pack-line: #B8957A; --pack-top: #4B3E34; --coin-bg: #8A6A1E; --coin-line: #C9A03A;
     --text-tab-idle: #8F8173; --text-tab-count-idle: #6F6157; --text-tab-count-active: #F7A56B;
     --highlighter: rgba(240, 132, 58, .35);
     --mood-note-shadow: 0 2px 6px rgba(0, 0, 0, .3);

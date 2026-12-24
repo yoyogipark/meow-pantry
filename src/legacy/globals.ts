@@ -284,7 +284,7 @@ export interface LegacyDomain {
   /** 单位能不能直接更正；不能时返回原因。 */
   stockUnitCorrectionError(item: LegacyItem, unit: string): string;
   syncStockUnitCorrection(item: LegacyItem, previousUnit: string): boolean;
-  appendStockHistory(event: StockEvent): void;
+  appendStockHistory(event: StockEvent): LegacyHistory | undefined;
   /** 核销几件，返回实际核销的件数。 */
   recordConsumedUnits(item: LegacyItem, quantity: number, date: string, note: string, adjustment: string | null, usageMode: string | undefined): number;
   /** 把记录扣掉的库存退回去；库存后来又变过、退不了时返回 false。 */
@@ -681,6 +681,10 @@ export interface LegacyUI {
   mountFlavorOpen?(): void;
   openFlavorOpenModal?(item: LegacyItem): void;
   closeFlavorOpenModal?(): void;
+  mountLeftSheet?(): void;
+  /** 打开「还剩多少？」。 */
+  openLeftSheet?(item: LegacyItem): void;
+  closeLeftSheet?(): void;
   mountHistory?(): void;
   /** itemId 为空时显示全部；byProduct 表示同款的几批合在一起。 */
   openStockHistoryModal?(itemId: string, byProduct?: boolean): void;

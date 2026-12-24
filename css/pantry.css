@@ -201,6 +201,7 @@
   color: var(--tier-text);
 }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock .detail-card-open-summary { display: flex; justify-content: space-between; gap: var(--space-8); white-space: nowrap; }
+:is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock .detail-card-stock-text b { font-weight: var(--fw-heavy); }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock .detail-card-open-progress { margin-top: var(--space-2); }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-stock .detail-card-open-progress-label {
   flex-wrap: nowrap;

@@ -25,6 +25,7 @@ export function runItemAction(app: LegacyApp, action: CardAction, id: string): v
       if (item.flavors) UI.openFlavorOpenModal?.(item);
       else askOpen(app, item);
       break;
+    case 'change-left': UI.openLeftSheet?.(item); break;
     case 'consume-one':
     case 'mark-empty':
       if (item.flavors) {

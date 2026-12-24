@@ -7,6 +7,7 @@ import type {
   CardMenuView, CompactRowView, DatePanelView, DetailCardView, OpenProgressView, OpenStockView, RatingView, StockBarView, SupplyCardView, Tier
 } from '../ui/pantry/types';
 import type { LegacyApp, LegacyItem } from './globals';
+import { canChangeLeft, leftText } from './stock-left';
 import { warningDays, type StockReader } from './pantry-query';
 
 /** 一张照片，或者分类的默认插画。 */
@@ -98,7 +99,8 @@ export function buildMenu(app: LegacyApp, item: LegacyItem): CardMenuView {
   return {
     canOpen, openIcon: app.ICON_OPEN, openTitle: item.category === 'supplies' ? '开封' : '记开封',
     openHint: '从在库拆 1 ' + (shared && item.purchasePackaging?.outerUnit || unitOf(item)),
-    canFinish: stocked && item.category !== 'supplies' // 日用品有自己的「记用完」按钮
+    // 日用品有自己的「记用完」按钮
+    finish: !stocked || item.category === 'supplies' ? null : canChangeLeft(app, item, openStock(app, item).countable) ? 'left' : 'all'
   };
 }
 
@@ -167,7 +169,7 @@ function buildOpened(app: LegacyApp, item: LegacyItem, stock: OpenStock, days: n
       }))
     };
   }
-  return { ...box, entries: [{ flavor: '', stock: stock.text, date: stock.dates.join(' · '), progress: openProgress(app, item, days) }] };
+  return { ...box, entries: [{ flavor: '', stock: stock.countable === 1 && leftText(app, item) || stock.text, date: stock.dates.join(' · '), progress: openProgress(app, item, days) }] };
 }
 
 function buildPrice(app: LegacyApp, item: LegacyItem): string {

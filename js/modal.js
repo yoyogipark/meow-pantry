@@ -59,6 +59,7 @@
           pantryDetailBackdrop: UI.closePantryDetail,
           confirmModalBackdrop: UI.closeConfirm,
           flavorOpenModalBackdrop: UI.closeFlavorOpenModal,
+          leftSheetBackdrop: UI.closeLeftSheet,
           itemModalBackdrop: UI.requestCloseItemModal,
           feedModalBackdrop: UI.requestCloseFeedModal,
           mealPlanBackdrop: function () { UI.requestCloseMealPlan(); },

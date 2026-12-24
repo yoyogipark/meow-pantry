@@ -60,7 +60,7 @@ function OpenBox({ id, view, context }: { id: string; view: OpenStockView; conte
   );
 }
 function OneOpened({ stock, date, children }: { stock: string; date: ReactNode; children: ReactNode }) {
-  return <><div className="detail-card-open-summary"><div><span className="detail-card-stock-text">{stock}</span></div>{date}</div>{children}</>;
+  return <><div className="detail-card-open-summary"><div><span className="detail-card-stock-text">{stock.startsWith('余 ') ? stock.split(/(\d[\d,./]*%?)/).map((part, index) => index % 2 ? <b key={index}>{part}</b> : part) : stock}</span></div>{date}</div>{children}</>;
 }
 
 /** 存放位置和购入渠道：图标加文字，栏目名只给读屏用。 */

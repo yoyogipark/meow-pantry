@@ -2130,7 +2130,7 @@ async function run() {
   const openedMenu = card(confirmOpenItem.id).querySelector('.card-overflow-menu');
   assert.equal(openedMenu.querySelector('[data-action="toggle-open"]'), null, 'nothing unopened: no 记开封 row');
   assert.deepEqual(Array.from(openedMenu.children, node => node.tagName === 'HR' ? 'hr' : node.dataset.action),
-    ['mark-empty', 'edit', 'hr', 'delete'], 'no 记开封 row; 标记已吃完 then 编辑, divider kept');
+    ['change-left', 'edit', 'hr', 'delete'], 'no 记开封 row; 还剩多少 then 编辑, divider kept');
   assert.equal(w.document.body.textContent.includes('没有未开封的了'), false);
   assert.match(await waitForToast(openedToastStart, new RegExp(utils.formatCnDateText(yesterday))),
     new RegExp(utils.formatCnDateText(yesterday)));
@@ -2263,7 +2263,7 @@ async function run() {
   const banner = activeCard.querySelector('.detail-card-open-stock');
   const summary = banner.firstElementChild;
   assert.ok(summary.matches('.detail-card-open-summary'));
-  assert.equal(summary.querySelector('.detail-card-stock-text').textContent, '开封余 1/4罐');
+  assert.equal(summary.querySelector('.detail-card-stock-text').textContent, '余 1/4罐');
   assert.doesNotMatch(summary.textContent, /已用/);
   assert.equal(activeCard.querySelector('.cat-stock-column--opened').getAttribute('aria-label'), '开封 1罐');
   assert.equal(activeCard.querySelector('.cat-stock-column--used').getAttribute('aria-label'), '已用 1罐');
@@ -2316,8 +2316,8 @@ async function run() {
     assert.equal(row.querySelector('.detail-card-open-date').textContent, '开封日期 ' + item.openedDate);
   };
   checkOpenedStock(salmonFins, '已开封 1袋');
-  checkOpenedStock(partlyUsedCan, '开封余 1/4罐');
-  checkOpenedStock(twoDayItem, '开封余 3/4罐');
+  checkOpenedStock(partlyUsedCan, '余 1/4罐');
+  checkOpenedStock(twoDayItem, '余 3/4罐');
   salmonFins.quantity = 3;
   ui.renderPantry();
   checkOpenedStock(salmonFins, '已开封 1袋');

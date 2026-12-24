@@ -695,6 +695,7 @@
     UI.mountConfirm();
     UI.mountRestoreProgress();
     UI.mountFlavorOpen();
+    UI.mountLeftSheet();
     UI.mountHistory();
     UI.mountLightbox();
     UI.mountPantryView();

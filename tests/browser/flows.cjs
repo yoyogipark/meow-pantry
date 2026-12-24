@@ -73,7 +73,7 @@ const flows = {
     await app.openFeedFromCard();
     await app.feedPortion('半罐');
     await app.saveFeed();
-    await app.cardShows('三文鱼罐', '开封余 1/2罐', '在库 3', '开封 1');
+    await app.cardShows('三文鱼罐', '余 1/2罐', '在库 3', '开封 1');
     await app.undoFromToast();
     await app.toast('已撤销');
     await app.cardShows('三文鱼罐', '在库 3', '开封 0');
@@ -85,7 +85,7 @@ const flows = {
     await app.feedAmount('30');
     await app.palatability('love');
     await app.saveFeed();
-    await app.cardShows('三文鱼罐', '开封余 64.7%罐', '开封 1');
+    await app.cardShows('三文鱼罐', '余 64.7% · 55克', '开封 1');
     await app.tab('daily');
     assert.match(await app.dailyRow('三文鱼罐'), /30 ?克/);
     assert.match(await app.dailyTotal('湿粮'), /30 ?克/);
@@ -96,7 +96,7 @@ const flows = {
     await app.saveFeed();
     assert.match(await app.dailyRow('三文鱼罐'), /50 ?克/);
     await app.tab('pantry');
-    await app.cardShows('三文鱼罐', '开封余 64.7%罐');
+    await app.cardShows('三文鱼罐', '余 64.7% · 55克');
 
     await app.reload();
     await app.tab('daily');
@@ -145,6 +145,88 @@ const flows = {
     await app.leaveWithoutSaving();
     assert.equal(await app.itemFormOpen(), false);
     await app.cardShows('什锦罐', '流程牌');
+  },
+
+  async '还剩多少：改余量、撤销、只核销开着的一袋、一次一罐可以补记'(app) {
+    const { page } = app;
+    const dry = () => page.evaluate(() => { const item = MeowPantry.state.items.find(entry => entry.name === '鸡肉猫粮'); return [item.quantity, item.isOpened, item.openRemainFraction]; });
+    await app.clearSamples();
+    await app.addItem({ category: 'dry', brand: '测试牌', name: '鸡肉猫粮', grams: '1500', quantity: '2', produced: '2026-11-01' });
+    await page.evaluate(() => new Promise(resolve => {
+      const { state, Storage, UI } = MeowPantry;
+      Object.assign(state.items.find(item => item.name === '鸡肉猫粮'), { isOpened: true, openedDate: '2026-11-20', openDaysLimit: 45, openRemainFraction: 0.55 });
+      state.settings.dailyFeedGrams.dry = 50;
+      Storage.saveToStorage(false, () => { UI.renderAll(); resolve(); });
+    }));
+    await app.cardShows('鸡肉猫粮', '余 55% · 825克');
+    await app.openCardMenu();
+    assert.match(await page.text('.card-overflow-menu:not(.hidden-view)'), /还剩多少 改余量、吃完了/);
+    await page.tap('[data-action=change-left]');
+    assert.match(await page.text('.left-sheet'), /在库 2 ?袋.*原来 55% · 825克 · 约 16 天/);
+    assert.equal(await page.evaluate(() => document.getElementById('saveLeftBtn').disabled), true, '没改不能保存');
+
+    // 选袋子，或者自己填克数、百分比
+    await page.tap('[data-left="50"]');
+    assert.equal(await page.evaluate(() => document.getElementById('leftAmount').value), '750');
+    assert.match(await page.text('#leftSummary'), /现在 50% · 750克 · 约 15 天/);
+    await page.type('#leftAmount', '1600');
+    assert.match(await page.text('#leftAmountHint'), /太多了，一整袋是 1,?500 克/);
+    assert.equal(await page.evaluate(() => document.getElementById('saveLeftBtn').disabled), true);
+    await page.type('#leftAmount', '600');
+    await page.tap('[data-left-unit="%"]');
+    assert.equal(await page.evaluate(() => document.getElementById('leftAmount').value), '40');
+    await page.tap('#saveLeftBtn');
+    await app.toast('余量已改为 40%');
+    await app.cardShows('鸡肉猫粮', '余 40% · 600克', '在库 2');
+    const history = await app.stockHistory();
+    assert.ok(history.includes('余量校正 55% → 40%（825克 → 600克）'), history);
+    await app.closeHistory();
+    await app.tab('daily');
+    assert.equal(await app.dailyRowCount(), 0, '不算喂食');
+    await app.tab('pantry');
+
+    // 撤销
+    await app.cardMenu('change-left');
+    await page.tap('[data-left="10"]');
+    await page.tap('#saveLeftBtn');
+    await app.toast('余量已改为 10%');
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    assert.deepEqual(await dry(), [2, true, 0.4]);
+
+    // 吃完了：默认只核销开着的一袋
+    await app.cardMenu('change-left');
+    await page.tap('[data-left="0"]');
+    assert.match(await page.text('.left-sheet'), /只这 1 袋 全部 2 ?袋.*核销后在库还有 1 ?袋，没开封/);
+    await page.tap('#saveLeftBtn');
+    await app.toast('已核销 1袋');
+    await app.reload();
+    assert.deepEqual((await dry()).slice(0, 2), [1, false]);
+    // 没开封的还是「标记已吃完」
+    await app.openCardMenu();
+    assert.match(await page.text('.card-overflow-menu:not(.hidden-view)'), /标记已吃完/);
+    await page.tap('.card-overflow-trigger');
+
+    // 全部核销；罐头可以补记到每日记录
+    await app.addCan();
+    await page.evaluate(() => new Promise(resolve => {
+      const { state, Storage, UI } = MeowPantry;
+      Object.assign(state.items.find(item => item.name === '三文鱼罐'), { isOpened: true, openedDate: '2026-12-02', openRemainFraction: 0.5 });
+      Storage.saveToStorage(false, () => { UI.renderAll(); resolve(); });
+    }));
+    await app.search('三文鱼罐');
+    await app.cardMenu('change-left');
+    assert.equal(await page.evaluate(() => document.getElementById('saveLeftBtn').disabled), true, '半罐显示成 43 克，没动过就不算改');
+    await page.tap('[data-left="0"]');
+    await page.tap('[data-left-finish=all]');
+    await page.tap('#leftLogMeal');
+    assert.equal(await page.evaluate(() => document.getElementById('saveLeftBtn').disabled), true, '要填实际吃了几罐');
+    await page.type('#leftPieces', '1');
+    await page.tap('#saveLeftBtn');
+    await app.toast('已核销库存并补记喂食');
+    await app.tab('daily');
+    assert.match(await app.dailyRow('三文鱼罐'), /1\/2罐|43 ?克/);
+    assert.equal(await page.evaluate(() => MeowPantry.state.items.find(item => item.name === '三文鱼罐' && !item.sourceBatchId).quantity), 0);
   },
 
   async '喂整罐、全部核销、流水、复购入库'(app) {
@@ -711,7 +793,7 @@ const flows = {
     await app.openFeedFromCard();
     await app.saveFeed();
     await app.reload();
-    await app.cardShows('三文鱼罐', '开封余 1/2罐');
+    await app.cardShows('三文鱼罐', '余 1/2罐');
     await app.tab('daily');
     assert.equal(await app.dailyRowCount(), 1);
 

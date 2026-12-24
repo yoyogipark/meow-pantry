@@ -60,7 +60,8 @@ export function CardMenu({ id, view, context: { scope, ui, actions } }: { id: st
       <button type="button" className="card-overflow-trigger" data-action="card-menu" data-id={id} aria-label="更多操作" aria-expanded={open} onClick={() => actions.toggleMenu(key)}><UiIcon name="more-vertical" size={20} /></button>
       <div className={cx('card-overflow-menu', !open && 'hidden-view')} role="menu">
         {view.canOpen && row('toggle-open', 'accent', view.openIcon, view.openTitle, view.openHint)}
-        {view.canFinish && row('mark-empty', 'neutral', 'circle-check', '标记已吃完')}
+        {view.finish === 'left' && row('change-left', 'neutral', 'circle-check', '还剩多少', '改余量、吃完了')}
+        {view.finish === 'all' && row('mark-empty', 'neutral', 'circle-check', '标记已吃完')}
         {row('edit', 'neutral', 'pencil', '编辑')}
         <hr />
         {row('delete', 'danger', 'trash-2', '删除')}

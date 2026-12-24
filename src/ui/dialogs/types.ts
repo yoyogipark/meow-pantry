@@ -69,3 +69,24 @@ export interface HistoryView {
 export interface LightboxView { key: number; title: string; photos: Cover[]; name: string; meta: string; index: number }
 
 export interface RestoreProgressView { title: string; step: string; percent: number }
+
+/** 「还剩多少？」弹窗。 */
+export interface LeftView {
+  cover: Cover;
+  name: string;
+  /** 「1.5kg/袋 · 11月12日开封 · 在库 2袋」 */
+  meta: string;
+  unit: string;
+  shape: 'bag' | 'can';
+  choices: { percent: number; label: string; selected: boolean }[];
+  /** units：填了净含量，才能在克和百分比之间切换。 */
+  amount: { value: string; unit: 'g' | '%'; units: boolean; hint: string; error: string };
+  /** 选了「吃完了」。choice：在库不止一件时，问核销几件。 */
+  finish: {
+    choice: { all: boolean; one: string; every: string; hint: string } | null;
+    meal: { checked: boolean; note: string; pieces: string; max: number } | null;
+  } | null;
+  before: string;
+  after: string;
+  ready: boolean;
+}

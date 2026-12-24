@@ -99,7 +99,18 @@ const screens = {
   '复购-带入资料': async app => { await app.search('金枪鱼'); await app.cardMenu('edit'); await app.page.tap('#cloneBatchFromEditBtn'); await app.toastGone(); },
   '弹窗-确认核销': async app => { await app.search('猫条'); await app.cardMenu('mark-empty'); },
   '弹窗-删除商品': async app => { await app.search('猫条'); await app.cardMenu('delete'); },
-  '弹窗-核销并补记': async app => { await app.search('金枪鱼'); await app.cardMenu('mark-empty'); await app.page.tap('#confirmExtraLabel'); },
+  '弹窗-核销并补记': async app => {
+    // 开封的罐头用「还剩多少」，这里要没开封的；只改画面，不保存，免得影响后面的截图
+    await app.page.evaluate(() => {
+      Object.assign(MeowPantry.state.items.find(item => item.name === '金枪鱼主食罐'), { isOpened: false, openedDate: '', openRemainFraction: 0 });
+      MeowPantry.UI.renderAll();
+    });
+    await app.search('金枪鱼');
+    await app.cardMenu('mark-empty');
+    await app.page.tap('#confirmExtraLabel');
+  },
+  '弹窗-还剩多少': async app => { await app.search('鸡肉全期'); await app.cardMenu('change-left'); await app.page.tap('[data-left="50"]'); },
+  '弹窗-吃完了': async app => { await app.search('金枪鱼'); await app.cardMenu('change-left'); await app.page.tap('[data-left="0"]'); await app.page.tap('#leftLogMeal'); },
   '弹窗-记开封': async app => { await app.search('冻干'); await app.cardMenu('toggle-open'); await app.page.tap('[data-open-date-offset="-7"]'); },
   '弹窗-核销药品': async app => { await app.search('外用滴剂'); await app.cardMenu('mark-empty'); },
   '喂食-已开封': async app => { await app.search('金枪鱼'); await app.openFeedFromCard(); },
