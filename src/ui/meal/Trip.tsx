@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { CatMagnet } from '../components/CatMagnet';
 import { Photo } from '../components/Photo';
 import { cx } from '../cx';
-import { useFieldEvent } from '../useFieldEvent';
+import { dateEvents, useFieldEvent } from '../useFieldEvent';
 import type { AwayCardView, BackSheetView, LeaveSheetView, TripPlaceName } from './types';
 
 export interface TripActions {
@@ -83,7 +83,7 @@ function Shell({ title, message, actions, footer, children }: { title: string; m
 /** 整行都能点开系统的日期选择。 */
 function DateRow({ id, label, text, note, value, min, onPick }: { id: string; label: string; text: string; note: string; value: string; min?: string; onPick(date: string): void }) {
   const input = useRef<HTMLInputElement>(null);
-  useFieldEvent(input, ['change'], field => onPick(field.value));
+  useFieldEvent(input, dateEvents, field => onPick(field.value));
   return (
     <label className="trip-row">
       <span>{label}</span><b>{text}<small>{note}</small><i aria-hidden="true">›</i></b>

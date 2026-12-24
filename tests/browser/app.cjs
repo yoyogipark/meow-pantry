@@ -12,6 +12,12 @@ function createApp(page) {
   const app = {
     page,
     tab: name => page.tap(`[data-nav=${name}]`),
+    /** 和手机上选日期一样：先发 input，再发 change。 */
+    pickDate: (id, date) => page.evaluate((field, value) => {
+      const input = document.getElementById(field);
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
+      for (const type of ['input', 'change']) input.dispatchEvent(new Event(type, { bubbles: true }));
+    }, id, date),
     // 整页可见文字；先等只显示几秒的「出入库流水」提示消失。
     async bodyText() {
       await page.waitGone('#pantryHistoryHint.is-visible');

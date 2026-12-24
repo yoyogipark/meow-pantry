@@ -173,7 +173,13 @@ export function installFeedForm(): void {
 
   // ---- 操作 ----
 
+  /** 选日期会先发 input 再发 change；不在 input 时就记下来，日期会先被改回原来的。 */
+  function readReminderDate(): void {
+    const days = app.Utils.diffDaysBetween(draft.date, find('feedCustomReminderDate')!.value) ?? 0;
+    draft.customDays = days > 0 ? String(days) : '';
+  }
   const byInput: Record<string, () => void> = {
+    feedCustomReminderDate: readReminderDate,
     feedAmountInput() {
       const item = chosenItem(app, draft);
       chooseNoPortion(draft);
@@ -186,10 +192,7 @@ export function installFeedForm(): void {
     feedFlavorSelect() { settle(useFlavor(app, draft)); },
     feedFlavorPal() { draft.ratingChosen = true; },
     feedCategorySelect() { settleKind(app, draft); },
-    feedCustomReminderDate() {
-      const days = app.Utils.diffDaysBetween(draft.date, find('feedCustomReminderDate')!.value) ?? 0;
-      draft.customDays = days > 0 ? String(days) : '';
-    },
+    feedCustomReminderDate: readReminderDate,
     feedDeductStock() {
       draft.deductRefused = !draft.deduct;
       if (!draft.deduct && draft.rollover) draft.open = false;

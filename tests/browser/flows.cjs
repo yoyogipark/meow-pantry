@@ -1084,14 +1084,29 @@ const flows = {
     assert.equal(await app.dailyRowCount(), 1, '记录还在');
   },
 
+  async '记护理：自定义的提醒日期选了就留住'(app) {
+    await app.openQuickFeed();
+    await app.feedKind('nursing');
+    await app.page.tap('[data-nursing-reminder=custom]');
+    await app.pickDate('feedCustomReminderDate', '2027-01-15');
+    assert.equal(await app.page.evaluate(() => document.getElementById('feedCustomReminderDate').value), '2027-01-15');
+    assert.match(await app.page.text('#feedReminderPreview'), /将在 2027-01-15 提醒/);
+  },
+
+  async '记开封：手动选的日期不会被改回去'(app) {
+    await app.clearSamples();
+    await app.addDry();
+    await app.cardMenu('toggle-open');
+    await app.pickDate('confirmOpenDateInput', '2026-11-20');
+    assert.match(await app.page.text('#confirmMessage'), /2026年11月20日/);
+    await app.confirm();
+    await app.toast('2026年11月20日');
+    assert.equal(await app.page.evaluate(() => MeowPantry.state.items.find(item => item.name === '鸡肉猫粮').openedDate), '2026-11-20');
+  },
+
   async '出门：算够不够，回来一次扣库存，能撤销，不留喂食记录'(app) {
     const { page } = app;
     const stock = () => page.evaluate(() => ['鸡肉猫粮', '三文鱼罐'].map(name => { const item = MeowPantry.state.items.find(entry => entry.name === name && !entry.sourceBatchId); return [item.quantity, Math.round((item.openRemainFraction || 0) * 1000) / 1000]; }));
-    const pickDate = (id, date) => page.evaluate((field, value) => {
-      const input = document.getElementById(field);
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-    }, id, date);
     await app.clearSamples();
     await app.addDry();
     await app.addCan();
@@ -1109,9 +1124,13 @@ const flows = {
 
     // 5 天要 5 罐，家里只有 3 罐；吃对方的就不用算
     await page.tap('#leaveBtn');
-    await pickDate('tripFrom', '2026-11-30');
-    await pickDate('tripTo', '2026-12-04');
+    await app.pickDate('tripFrom', '2026-11-30');
+    await app.pickDate('tripTo', '2026-12-04');
     assert.match(await page.text('#tripNeeds'), /猫粮大约要 150克 ✓ 够，家里有 500克 湿粮大约要 5罐 还差 2罐/);
+    await app.pickDate('tripTo', '2027-01-20');
+    assert.match(await page.text('.trip-sheet'), /回家 1月20日/, '超过一周、跨年也能选');
+    assert.equal(await page.evaluate(() => document.getElementById('tripTo').value), '2027-01-20');
+    await app.pickDate('tripTo', '2026-12-04');
     await page.tap('[data-trip-place=host]');
     assert.match(await page.text('#tripNeeds'), /家里的库存不动/);
     await page.tap('[data-trip-place=home]');
@@ -1160,7 +1179,7 @@ const flows = {
     // 提前定好，再取消
     await app.tab('daily');
     await page.tap('#leaveBtn');
-    await pickDate('tripFrom', '2026-12-05');
+    await app.pickDate('tripFrom', '2026-12-05');
     await page.tap('#saveTripBtn');
     await app.toast('定好了，12月5日出发');
     assert.equal(await page.text('#leaveBtn'), '3天后');
