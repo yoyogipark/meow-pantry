@@ -3330,6 +3330,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   padding-inline: var(--space-8) var(--space-20);
   border-radius: var(--radius-10); background-color: var(--control-bg);
 }
+#itemForm #stockFlavorRatings .flavor-rating-picker summary.is-placeholder { color: var(--stock-placeholder-color); }
 .flavor-rating-picker summary::-webkit-details-marker { display: none; }
 .flavor-rating-options {
   position: absolute; z-index: 4; inset: calc(100% + 3px) 0 auto;
@@ -4970,6 +4971,12 @@ html body #viewStats .feeding-tabs.feeding-tabs:has(> #statsSubTabSwitch) { disp
   border: 0; border-radius: var(--radius-16); background: none; font: inherit; text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
 /* 单行模式：功效 · 已选N · 全部标签同一行；.is-multi：第一行功效 + 已选N，标签换到第二行 */
+#itemModalBackdrop #itemForm .effect-field.is-empty { border: 1.5px dashed var(--note-dash); background: transparent; }
+#itemModalBackdrop #itemForm .effect-field.is-empty > .effect-field-row { padding: 0 var(--space-14); }
+.effect-field.is-empty .effect-field-body { gap: var(--space-8); min-height: 41px; padding-right: 0; }
+.effect-field.is-empty .effect-field-label { color: var(--text-muted); font-weight: var(--fw-medium); }
+.effect-field.is-empty :is(.effect-field-hint, .effect-field-body > .effect-field-add) { display: none; }
+.effect-field-plus { flex: none; color: var(--text-faint); font-size: var(--fs-heading); line-height: 1; }
 .effect-field-body { position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-6); box-sizing: border-box; min-height: 36px; padding-right: 36px; }
 .effect-field-body.is-multi { flex-wrap: wrap; align-content: flex-start; padding-bottom: var(--space-8); }
 .effect-field-body.is-multi .effect-field-label, .effect-field-body.is-multi .effect-field-count, .effect-field-body.is-multi .effect-field-hint { margin-block: 9px; }

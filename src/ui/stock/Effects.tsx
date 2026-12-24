@@ -46,10 +46,12 @@ export function Effects({ view, name, hidden, actions }: { view: EffectsView; na
     return () => document.removeEventListener('click', close);
   }, [creating]);
   return (
-    <div id="stockEffectTagsField" className={cx('effect-field', hidden && 'hidden-view', open && 'is-open')}>
+    <div id="stockEffectTagsField" className={cx('effect-field', hidden && 'hidden-view', open && 'is-open', !open && !chips.length && 'is-empty')}>
       <button id="openEffectPickerBtn" type="button" className="effect-field-row" aria-expanded={open} aria-controls="effectPickerPanel" onClick={() => actions.open(!open)}>
         <span id="stockEffectBody" className="effect-field-body" ref={body}>
-          <span id="stockEffectLabel" className="effect-field-label">功效</span>
+          {/* 没选过：和「添加备注」一样是虚线框 */}
+          {!open && !chips.length && <span className="effect-field-plus" aria-hidden="true">+</span>}
+          <span id="stockEffectLabel" className="effect-field-label">{!open && !chips.length ? '添加功效' : '功效'}</span>
           <span id="stockEffectCount" className="effect-field-count" hidden={!chips.length}>{'已选 ' + chips.length}</span>
           <span id="stockEffectHint" className="effect-field-hint" hidden={chips.length > 0}>点击选择</span>
           <span id="stockEffectTags" className="effect-field-chips" role="group" aria-labelledby="stockEffectLabel">{chips.map(chip => <Markup key={chip.tag} html={chip.html} />)}</span>

@@ -247,7 +247,6 @@
   color: var(--chip-ink);
   font-size: var(--fs-body);
   font-weight: var(--fw-heavy);
-  box-shadow: -10px 0 0 -9px var(--track);
 }
 #itemModalBackdrop #itemForm .stock-form-combo > span { display: none; }
 
@@ -681,6 +680,7 @@
   border-radius: var(--radius-12);
   background: var(--beige);
 }
+#itemModalBackdrop #itemForm #stockUsageMode { margin-bottom: 0; } /* 和标题行一样高，换类别时下面的内容不跳 */
 #itemModalBackdrop #itemForm :is(#stockDateMode, #stockUsageMode).hidden-view { display: none; }
 #itemModalBackdrop #itemForm :is(#stockDateMode, #stockUsageMode) button {
   height: 24px;
@@ -831,7 +831,7 @@
 #itemModalBackdrop #itemForm #stockFormMore[open] > summary .stock-form-more-hint { font-size: 0; }
 #itemModalBackdrop #itemForm #stockFormMore[open] > summary .stock-form-more-hint::after { content: "收起"; color: var(--orange-text); font-size: var(--fs-support); font-weight: var(--fw-heavy); }
 #itemModalBackdrop #itemForm #stockFormMore[open] > summary::after { background: var(--orange-text); }
-#itemModalBackdrop #itemForm #palatabilityGroup { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+#itemModalBackdrop #itemForm #palatabilityGroup { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 #itemModalBackdrop #itemForm #palatabilityGroup .pill-chip {
   display: flex;
   align-items: center;
@@ -974,7 +974,7 @@ html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin
 #itemModalBackdrop .form-hang-tag .stock-edit-copy { flex: 1; min-width: 0; }
 #itemModalBackdrop .form-hang-tag .stock-edit-copy p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #itemModalBackdrop #itemForm #saveItemBtn { flex: 1 1 100%; width: 100%; }
-#itemModalBackdrop #itemForm .stock-form-missing { flex: 1 1 100%; }
+#itemModalBackdrop #itemForm .stock-form-missing { flex: 1 1 100%; min-width: 0; } /* 缺的项目多时不把整页撑宽 */
 html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { height: auto; min-height: var(--hang-tag-min-height); }
 #itemModalBackdrop .form-page-bar, html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { flex: none; }
 
@@ -1009,3 +1009,5 @@ html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag .stock-e
 }
 /* 备注：和上面的字段隔开（式样见 css/controls.css 第 34 组） */
 #itemModalBackdrop #itemForm .note-field { margin-top: var(--space-12); }
+/* 都还没填时，「添加功效」「添加备注」挨着放 */
+#itemModalBackdrop #itemForm .effect-field:not(.hidden-view) + .note-field.is-empty { margin-top: 0; }

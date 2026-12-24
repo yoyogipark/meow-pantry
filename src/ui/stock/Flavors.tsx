@@ -84,12 +84,12 @@ export function Flavors({ view, actions }: { view: StockFormView; actions: Stock
 
 // ---- 每种口味的适口性 ----
 
-const ratings = [['', '❔', '未测'], ['love', '😍', '超爱'], ['ok', '😋', '正常'], ['coax', '😐', '需哄'], ['meh', '😣', '不吃']] as const;
+const ratings = [['love', '😍', '超爱'], ['ok', '😋', '正常'], ['coax', '😐', '需哄'], ['meh', '😣', '不吃']] as const;
 const RatingLabel = ({ emoji, label }: { emoji: string; label: string }) => <><span className="palatability-emoji" aria-hidden="true">{emoji}</span><span>{label}</span></>;
 
 function FlavorRating({ row, index, onRate }: { row: FlavorRowView; index: number; onRate(key: string): void }) {
   const picker = useRef<HTMLDetailsElement>(null);
-  const [, emoji, label] = ratings.find(([key]) => key === row.rating) ?? ratings[0];
+  const chosen = ratings.find(([key]) => key === row.rating);
   const name = row.name.trim() || '口味 ' + (index + 1);
   const close = () => {
     picker.current!.open = false;
@@ -103,10 +103,10 @@ function FlavorRating({ row, index, onRate }: { row: FlavorRowView; index: numbe
         event.stopPropagation();
         close();
       }}>
-        <summary aria-label={name + '适口性：' + label}><RatingLabel emoji={emoji} label={label} /></summary>
+        <summary className={cx(!chosen && 'is-placeholder')} aria-label={name + '适口性：' + (chosen?.[2] ?? '没选')}>{chosen ? <RatingLabel emoji={chosen[1]} label={chosen[2]} /> : <span>选适口性</span>}</summary>
         <div className="flavor-rating-options" role="group" aria-label="适口性选项">
           {ratings.map(([key, icon, text]) => (
-            <button key={key} type="button" data-flavor-rate={key} aria-pressed={key === row.rating} onClick={() => { onRate(key); close(); }}><RatingLabel emoji={icon} label={text} /></button>
+            <button key={key} type="button" data-flavor-rate={key} aria-pressed={key === row.rating} onClick={() => { onRate(key === row.rating ? '' : key); close(); }}><RatingLabel emoji={icon} label={text} /></button>
           ))}
         </div>
       </details>

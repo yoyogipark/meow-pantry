@@ -1274,6 +1274,43 @@ const flows = {
     assert.match(await app.todayMeal('breakfast'), /还没记/);
   },
 
+  async '录入商品：换类别时照片和品牌的位置不跳'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.openAddForm('dry');
+    const tops = [], categories = await page.evaluate(() => Array.from(document.querySelectorAll('#modalCatSelector [data-form-cat]'), button => button.dataset.formCat));
+    assert.equal(categories.length, 7);
+    for (const category of categories) {
+      await page.tap(`#modalCatSelector [data-form-cat="${category}"]`);
+      tops.push(await page.evaluate(() => ['.stock-form-photo', '#fieldBrand'].map(selector => Math.round(document.querySelector(selector).getBoundingClientRect().top - document.getElementById('modalCatSelector').getBoundingClientRect().top))));
+    }
+    assert.deepEqual(tops, tops.map(() => tops[0]));
+  },
+
+  async '录入更多信息：适口性不选就是没测，再点取消；功效没选时是虚线框'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.openAddForm('dry');
+    await page.tap('#stockFormMore > summary');
+    const chosen = () => page.evaluate(() => Array.from(document.querySelectorAll('#palatabilityGroup [aria-pressed=true]'), button => button.dataset.pal));
+    assert.deepEqual([await page.evaluate(() => document.querySelectorAll('#palatabilityGroup button').length), await chosen()], [4, []]);
+    await page.tap('[data-pal=ok]');
+    assert.deepEqual(await chosen(), ['ok']);
+    await page.tap('[data-pal=ok]');
+    assert.deepEqual(await chosen(), [], '再点一次取消');
+    const effects = () => page.evaluate(() => { const field = document.getElementById('stockEffectTagsField'); return [document.getElementById('stockEffectLabel').textContent, getComputedStyle(field).borderTopStyle]; });
+    assert.deepEqual(await effects(), ['添加功效', 'dashed']);
+    await page.tap('#openEffectPickerBtn');
+    assert.deepEqual(await effects(), ['功效', 'solid']);
+    await page.tap('[data-effect-pick="排毛"]');
+    await page.tap('#openEffectPickerBtn');
+    assert.deepEqual(await effects(), ['功效', 'solid']);
+    await page.tap('#openEffectPickerBtn');
+    await page.tap('[data-effect-pick="排毛"]');
+    await page.tap('#openEffectPickerBtn');
+    assert.deepEqual(await effects(), ['添加功效', 'dashed'], '取消到一个不剩又变回虚线');
+  },
+
   async '凌晨 2 点前：餐单只在前一天，默认停在那天，到点自动换'(app) {
     const { page } = app;
     await app.clearSamples();

@@ -9,14 +9,14 @@ import { FlavorRatings } from './Flavors';
 import { QuickPicks } from './parts';
 import type { StockActions, StockFormView, StockShell } from './types';
 
+/** 没测过就不选；再点一次取消。 */
 function Palatability({ view, onRate }: { view: StockFormView['palatability']; onRate(key: string): void }) {
   return (
     <div id="palatabilityFieldWrap" className={cx(view.hidden && 'hidden-view')}>
       <label id="palatabilityFieldTitle">{view.titleIconHtml && <Markup html={view.titleIconHtml} />}{(view.titleIconHtml && ' ') + view.title}</label>
       <div id="palatabilityGroup" className="grid-safe">
-        <button type="button" data-pal="" className={cx('pill-chip', !view.value && 'active')} onClick={() => onRate('')}><span className="palatability-emoji" aria-hidden="true">❔</span>未测</button>
         {view.choices.map(({ key, emoji, label, medication }) => (
-          <button key={key} type="button" data-pal={key} className={cx('pill-chip', view.value === key && 'active')} onClick={() => onRate(key)}>
+          <button key={key} type="button" data-pal={key} className={cx('pill-chip', view.value === key && 'active')} aria-pressed={view.value === key} onClick={() => onRate(view.value === key ? '' : key)}>
             <span className={medication ? 'medication-outcome-emoji' : 'palatability-emoji'} aria-hidden="true">{emoji}</span>{medication ? <span>{label}</span> : ' ' + label}
           </button>
         ))}

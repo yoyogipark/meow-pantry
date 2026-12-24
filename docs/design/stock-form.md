@@ -37,6 +37,7 @@
 - 布局：单行横滑，高 32、gap 8、不换行、`scroll-snap-type: x proximity`、隐藏滚动条。左边和输入框左缘对齐（左外边距 / 内边距 / `scroll-padding-left` 都为 0）；右边延伸到卡片边缘（右外边距为负的卡片内边距 13，右内边距同值）。滚动和左右渐隐用共通的 `.hscroll` 三层组件（§16，`UI.bindHScroll`）。
 - 选项（`.quick-pick-chip`）：高 30、`padding 0 12`、圆角 `--radius-pill`、1px `--ghost-border`、`--search-bg` 底、`--fs-label` / 700、`--text-chip` 字；选中（`aria-pressed="true"` 或 `.active`，如等于输入框当前值）`--color-primary-soft` 底、`--color-primary` 描边、`--text-tab-count-active` 字。
 - 顺序：按最近录入在前，最多 12 个（品牌、存放位置、购入渠道组件 `QuickPicks`）。
+- 适口性（和营养品接受度、用药反应）只有 4 个选项，一行放下，没有「未测」：没测就不选，再点一次取消。混合口味每种口味的选择框没选时写「选适口性」。
 - 保质期只按月填，单位「个月」写在框里，不给选；以前按天存过的商品照原样显示「天」，点一个常用保质期就换成按月。
 - 常用保质期的选项按分类给：猫粮 12 / 18 / 21 / 24 个月，湿粮 18 / 24 / 36，冻干和零食 12 / 18 / 24，营养品 12 / 18 / 24 / 36，药品 18 / 24 / 36，日用品 12 / 24 / 36；每类的默认值都在选项里（日用品不预填）。
 - 常用规格、常用保质期：左边的标签文字（`.quick-pick-label`，`flex:none`）是这一行的第一个元素，选项容器 `.quick-pick-options` 是 `display: contents`。

@@ -4015,7 +4015,7 @@ async function run() {
   await settle();
   assert.equal(el('fieldProdDate').value, '');
   assert.equal(el('fieldExpDate').value, '');
-  assert.equal(el('palatabilityGroup').querySelector('.active').dataset.pal, '');
+  assert.equal(el('palatabilityGroup').querySelector('.active'), null);
   el('saveItemBtn').click();
   assert.equal(w.document.activeElement, el('fieldBrand'));
   el('modalCatSelector').querySelector('[data-form-cat="can"]').click();
@@ -4147,7 +4147,7 @@ async function run() {
 
   ui.openRestockModal(byId(oldBundle.id));
   await settle();
-  assert.equal(el('palatabilityGroup').querySelector('.active').dataset.pal, '');
+  assert.equal(el('palatabilityGroup').querySelector('.active'), null);
   assert.equal(el('productionDatePending').classList.contains('hidden-view'), false);
   el('fieldPackagingEnabled').click();
   assert.equal(el('fieldMixedFlavors').checked, false);
@@ -5816,7 +5816,9 @@ async function run() {
   el('itemForm').requestSubmit();
   assert.equal(w.MeowPantry.getPalatabilityBadgeInfo(byId(ratedMix.id)).key, 'ok');
   ui.openEditModal(ratedMix.id);
-  w.document.querySelector('#stockFlavorRatings [data-flavor-rate=""]').click();
+  assert.equal(w.document.querySelector('#stockFlavorRatings [data-flavor-rate=""]'), null, '没有「未测」');
+  w.document.querySelector('#stockFlavorRatings [data-flavor-rate="ok"]').click();
+  assert.equal(w.document.querySelector('#stockFlavorRatings summary').textContent, '选适口性', '再点一次取消');
   el('itemForm').requestSubmit();
   assert.equal(byId(ratedMix.id).flavors[0].palatability, '');
   assert.equal(w.MeowPantry.getPalatabilityBadgeInfo(byId(ratedMix.id)).label, '口味分化');
