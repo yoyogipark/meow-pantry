@@ -322,9 +322,86 @@ async function overlappingSaves() {
   env.db.close();
 }
 
+// iPhone 切到后台会中断写到一半的保存：自己再写一次，不报失败，也不丢后面排队的修改
+async function interruptedSaves() {
+  const env = await setup();
+  env.local.delete(keys.local);
+  const window = await boot(env, true);
+  await waitForWritable(window);
+  Object.defineProperty(window.navigator, 'locks', { configurable: true, value: undefined });
+  Object.defineProperty(window.document, 'hidden', { configurable: true, writable: true, value: false });
+  const { state, Storage: storage } = window.MeowPantry;
+  const add = IDBObjectStore.prototype.add;
+  const interrupt = times => {
+    let left = times;
+    IDBObjectStore.prototype.add = function (value, key) {
+      if (left > 0 && typeof key === 'string' && key.startsWith('mp2/')) {
+        left--;
+        throw new DOMException('Attempt to see if key exists in objectstore without an in-progress transaction', 'UnknownError');
+      }
+      return add.call(this, value, key);
+    };
+    return () => left;
+  };
+  try {
+    const remaining = interrupt(1);
+    let alarms = 0;
+    const watch = setInterval(() => { if (storage.isSessionProtected()) alarms++; }, 0);
+    state.items[0].name = '被中断的修改';
+    const first = save(storage);
+    state.items[0].name = '后面排队的修改';
+    const second = save(storage);
+    assert.deepEqual((await Promise.all([first, second])).map(result => result.ok), [true, true]);
+    clearInterval(watch);
+    assert.equal(remaining(), 0, '确实中断过一次');
+    assert.equal(alarms, 0, '自己重试时不报失败');
+
+    // 一直写不进去：照旧进入保护，数据留在页面里，手动重试能存上
+    interrupt(99);
+    state.items[0].name = '一直写不进去的修改';
+    assert.deepEqual(await save(storage), { ok: false, outcome: 'failed' });
+    assert.equal(storage.isSessionProtected(), true);
+    assert.equal(state.storageHealth.writeConflict, false);
+    assert.match(window.document.getElementById('storageWriteWarning').textContent, /写入被系统中断/);
+  } finally {
+    IDBObjectStore.prototype.add = add;
+  }
+  assert.equal(await new Promise(resolve => storage.retryFullSave(resolve)), true);
+  assert.equal(storage.isSessionProtected(), false);
+
+  // 其实写成了、只是没收到结果：认得出来，不会误判成别的页面改过
+  const db = await new Promise(storage.openIDB), transaction = db.transaction.bind(db);
+  let lost = 1;
+  db.transaction = (names, mode) => {
+    const tx = transaction(names, mode);
+    if (mode === 'readwrite' && lost) {
+      lost--;
+      Object.defineProperty(tx, 'oncomplete', { set() { tx.addEventListener('complete', () => tx.lostResult()); } });
+      Object.defineProperty(tx, 'onabort', { set(fn) { tx.lostResult = fn; } });
+      window.document.hidden = true;
+      window.document.dispatchEvent(new window.Event('visibilitychange'));
+      window.document.hidden = false;
+      window.document.dispatchEvent(new window.Event('visibilitychange'));
+    }
+    return tx;
+  };
+  state.items[0].name = '写成了但没收到结果';
+  assert.equal((await save(storage)).ok, true);
+  assert.equal(lost, 0);
+  assert.equal(state.storageHealth.writeConflict, false);
+  state.items[0].name = '之后照常能存';
+  assert.equal((await save(storage)).ok, true);
+  window.close();
+  const restarted = await boot(env, true);
+  assert.equal(restarted.MeowPantry.state.items[0].name, '之后照常能存');
+  restarted.close();
+  env.db.close();
+}
+
 (async () => {
   await mixedMode();
   await overlappingSaves();
+  await interruptedSaves();
   await atomicRestoreAndSnapshots();
   await lockDeadline();
   await recoveryRetryAndDownloadHandoff();

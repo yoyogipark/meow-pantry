@@ -3177,11 +3177,11 @@ async function run() {
     };
     restoreDbTransaction = () => { activeDb.transaction = originalTransaction; };
     assert.equal(await save(), false, 'Photo-stripped fallback is not a complete save');
-    assert.match(el('storageWriteWarning').textContent, /协议 2 保存未完成/);
+    assert.match(el('storageWriteWarning').textContent, /这次没有存上，之前存好的数据没受影响/);
 
     w.Storage.prototype.setItem = originalSetItem;
     assert.equal(await save(), false, 'A full local copy cannot be written while IndexedDB is unavailable');
-    assert.match(el('storageWriteWarning').textContent, /协议 2 保存未完成/);
+    assert.match(el('storageWriteWarning').textContent, /这次没有存上，之前存好的数据没受影响/);
     const savedSnapshot = w.localStorage.getItem(keys.LOCAL_STATE);
     assert.equal((await restore([{ id: 'failed-overwrite', quantity: 1 }], false)).ok, false);
     assert.ok(byId('quota-test'));
@@ -3192,7 +3192,7 @@ async function run() {
     };
     assert.equal(await save(), false, 'Both storage engines failed');
     assert.equal(w.localStorage.getItem(keys.LOCAL_STATE), savedSnapshot);
-    assert.match(el('storageWriteWarning').textContent, /协议 2 保存未完成/);
+    assert.match(el('storageWriteWarning').textContent, /这次没有存上，之前存好的数据没受影响/);
 
     restoreDbTransaction();
     const beforeStorageRecovery = Object.entries(w.localStorage);
