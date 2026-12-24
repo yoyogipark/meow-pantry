@@ -71,8 +71,10 @@ export interface DailyRecord {
   cover: { src: string; photoId?: string; category?: string } | null;
   nursingIconHtml: string;
   outcome: Outcome | null;
-  metaIcon: string;
-  meta: string;
+  /** 猫爪的颜色：哪一顿，或者 medication、nursing。 */
+  slot: string;
+  slotLabel: string;
+  brand: string;
   reminder: RecordReminder | null;
   note: string;
   amount: { number: string; unit: string; converted: string };

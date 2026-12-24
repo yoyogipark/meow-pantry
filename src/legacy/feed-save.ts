@@ -64,7 +64,7 @@ export function checkFeed(app: LegacyApp, draft: FeedDraft): FeedProblem | Check
     if (error) return { message: error, target: 'feedAmountInput', amount: true };
     amount = value;
   }
-  if (category === 'med' && !editId && !usageMode) return { message: '请选择用药方式', target: 'feedMedicationUsageMode' };
+  if (category === 'med' && !editId && !usageMode) return { message: '请选择用药方式', target: 'feedUsageModeChoices' };
   return { ...checked, amount };
 }
 const nursingProjects = ({ projects, other }: FeedDraft) => projects.map(project => project === otherProject ? other.trim() : project).filter(Boolean);

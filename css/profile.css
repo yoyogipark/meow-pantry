@@ -252,8 +252,8 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 .profile-field select.ios-input {
   padding-inline-end: 34px;
   -webkit-appearance: none; appearance: none;
-  background-image: var(--stock-select-arrow, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23807870' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"));
-  background-repeat: no-repeat; background-position: right 10px center; background-size: 14px 14px;
+  background-image: var(--select-arrow);
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 16px 16px;
 }
 .profile-form-grid { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-10); }
 .profile-form-grid > .profile-field { min-width: 0; }
@@ -715,7 +715,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 .growth-passport-flip-face > .profile-passport-paper {
   width: 100%; height: var(--passport-sheet-height, 190px) !important; min-height: 0 !important;
 }
-
 
 @media (max-width: 380px) {
   .profile-empty-card { padding-inline: var(--space-10); }
@@ -3586,20 +3585,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewDaily .daily-detail-card { padding: var(--space-14); border: 1px solid var(--daily-card-border); border-radius: var(--radius-card); background: var(--palette-ffffff); box-shadow: var(--daily-card-shadow); }
 #viewDaily .daily-detail-card #dailyDetailTitle { color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); }
 
-#viewDaily .daily-detail-card .daily-record-card .daily-record { grid-template-columns: 26px minmax(0, 1fr); gap: var(--space-4); }
-#viewDaily .daily-detail-card .daily-record-timeline { color: var(--palette-e8933f); position: relative; display: block; width: 26px; align-self: stretch; }
-#viewDaily .daily-detail-card .daily-record--nursing .daily-record-timeline { color: var(--palette-6ea3e0); }
-#viewDaily .daily-detail-card .daily-record-timeline::before, #viewDaily .daily-detail-card .daily-record-timeline::after { border-left: 2px dashed var(--palette-cfc9a8); opacity: 1; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-content,
-#viewDaily .daily-detail-card .daily-record-card .daily-record--nursing .daily-record-content {
-  padding: 7px var(--space-4) 7px 7px; border: 1px solid var(--palette-f1e4d3); border-radius: var(--radius-input); background: var(--palette-fffaf2);
-}
-#viewDaily .daily-detail-card .daily-record-card .daily-record-name { color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-copy .daily-support { color: var(--text-muted); font-size: var(--fs-support); }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-amount strong { color: var(--text-link); font-size: var(--fs-title); font-weight: var(--fw-heavy); }
-#viewDaily .daily-detail-card .daily-record-card .daily-record--nursing .daily-record-amount strong { color: var(--palette-3f72b8); }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-time { color: var(--text-muted); font-size: var(--fs-caption); }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-more { color: var(--text-faint); }
 #viewDaily .daily-detail-card .daily-reminder { color: var(--palette-a8444e); }
 #viewDaily .daily-detail-footer { margin: var(--space-6) 0 0; }
 #viewDaily .daily-detail-footer .daily-support { color: var(--text-muted); font-size: var(--fs-body); font-weight: var(--fw-bold); }
@@ -3607,30 +3592,15 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 
 @media (prefers-color-scheme: dark) {
   #dailyTotals .daily-card-title, #viewDaily .daily-detail-card #dailyDetailTitle,
-  #dailyTotals .daily-total-values strong, #viewDaily .daily-detail-card .daily-record-card .daily-record-name { color: var(--text-main); }
+  #dailyTotals .daily-total-values strong { color: var(--text-main); }
   #dailyTotals.ios-card, #viewDaily .daily-detail-card { background: var(--card-bg); border-color: var(--border-warm); }
   #dailyTotals .daily-total-track { background: var(--control-bg); }
-  #viewDaily .daily-detail-card .daily-record-card .daily-record-content,
-  #viewDaily .daily-detail-card .daily-record-card .daily-record--nursing .daily-record-content { background: var(--control-bg); border-color: var(--border-warm); }
+  
 
   #dailyQuickFeedTrack .pill-chip { background: var(--card-bg); border-color: var(--border-warm); color: var(--text-main); }
   }
 
 /* daily timeline: one unbroken dashed line, paws centred on it */
-#viewDaily .daily-detail-card .daily-record-card .daily-records { gap: var(--space-6); }
-#viewDaily .daily-detail-card .daily-record-timeline::before { display: none !important; }
-#viewDaily .daily-detail-card .daily-record-timeline::after {
-  content: ""; display: block !important; position: absolute; left: 50%; top: 0; bottom: -6px; width: 0; margin-left: -1px; border-left: 2px dashed var(--palette-cfc9a8); opacity: 1;
-}
-#viewDaily .daily-detail-card .daily-record:first-child .daily-record-timeline::after { top: 18px; }
-#viewDaily .daily-detail-card .daily-record:last-child .daily-record-timeline::after { bottom: auto; height: 18px; }
-#viewDaily .daily-detail-card .daily-record:first-child:last-child .daily-record-timeline::after { display: none !important; }
-#viewDaily .daily-detail-card .daily-record:last-child:not(:first-child) .daily-record-timeline::after { top: 0; }
-#viewDaily .daily-detail-card .daily-record-timeline svg {
-  position: absolute; left: 50%; top: 10px; z-index: 1; box-sizing: content-box; padding: 1px 0; transform: translateX(-50%); background: var(--palette-ffffff);
-}
-
-@media (prefers-color-scheme: dark) { #viewDaily .daily-detail-card .daily-record-timeline svg { background: var(--card-bg); } }
 
 /* daily calendar: dotted tray, see css/daily.css */
 
@@ -3644,69 +3614,23 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 /* 2. quick-feed fade */
 #dailyQuickFeedBox .daily-quick-feed-strip.has-more::after { width: 44px; background: linear-gradient(to right, color-mix(in srgb, var(--palette-f7f1e8) 0%, transparent), var(--palette-f7f1e8)); }
 /* 4. care rows share the food row layout */
-#viewDaily .daily-detail-card .daily-record-thumb--nursing {
-  display: grid; width: 38px; height: 38px; place-items: center; border-radius: var(--radius-12); background: var(--palette-e5effb); color: var(--palette-3f72b8); object-fit: initial;
-}
-#viewDaily .daily-detail-card .daily-record-thumb--nursing svg { width: 20px; height: 20px; color: var(--palette-3f72b8); }
+
 /* 3. time line under the amount */
-#viewDaily .daily-detail-card .daily-record-time { top: calc(100% + 1px); color: var(--text-muted); font-size: var(--fs-caption); line-height: 14px; }
+
 /* 6. solid paws */
-#viewDaily .daily-detail-card .daily-record-timeline svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
+
 @media (prefers-color-scheme: dark) { #dailyQuickFeedBox .daily-quick-feed-strip.has-more::after { background: linear-gradient(to right, transparent, var(--bg-cream)); } }
 /* time line sits in the flow under the amount, so shorter care rows never clip it */
-#viewDaily .daily-detail-card .daily-record-card .daily-record-amount.has-record-time { flex-direction: column; align-items: flex-end; gap: 1px; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-amount.has-record-time .daily-record-time { position: static; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record--time-wrapped .daily-record-content { padding-bottom: 7px; }
 
 /* reminder hint in a record row stays on one line */
-#viewDaily .daily-detail-card .daily-record-card .daily-record--nursing .daily-record-content { grid-template-columns: 38px minmax(0, 1fr) auto 44px; grid-template-columns: 38px minmax(0, 1fr) auto 32px; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-copy .daily-reminder {
-  margin: 0;
-}
 
 /* ===== daily rows: thumbnail geometry, medication row, category colours ===== */
-#viewDaily .daily-detail-card .daily-record-card .daily-record-content,
-#viewDaily .daily-detail-card .daily-record-card .daily-record--nursing .daily-record-content {
-  gap: var(--space-8);
-}
-#viewDaily .daily-detail-card .daily-record-card .daily-record-thumb {
-  box-sizing: border-box; width: 38px; height: 38px; min-width: 38px; flex-shrink: 0; overflow: hidden; border-radius: var(--radius-12); object-fit: cover;
-}
-#viewDaily .daily-detail-card .daily-record-card .daily-record-copy { align-self: center; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-meta {
-  overflow: hidden; white-space: nowrap;
-}
-#viewDaily .daily-detail-card .daily-record-card .daily-record-meta svg { flex: none; width: 14px; height: 14px; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-meta-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#viewDaily .daily-detail-card .daily-record-card .daily-medication-outcome { display: inline-flex; flex: none; align-items: center; gap: var(--space-2); white-space: nowrap; }
-#viewDaily .daily-detail-card .daily-record-card .daily-medication-outcome > span { font-size: var(--fs-support); }
-#viewDaily .daily-detail-card .daily-record-card .daily-medication-outcome .medication-outcome-emoji { font-size: var(--fs-emph); line-height: 1; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-copy .daily-reminder > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#viewDaily .daily-detail-card .daily-record--medication .daily-record-timeline { color: var(--palette-7fa03f); }
-#viewDaily .daily-detail-card .daily-record-card .daily-record--medication .daily-record-amount strong { color: var(--tone-fresh-text); }
+
 /* past days keep the totals card the same height; only the bar is hidden */
 
 /* ===== v4: medication row = 3 lines, food/care rows = 2 lines ===== */
-#viewDaily .daily-detail-card .daily-record-card .daily-record-copy { flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; text-align: left; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-copy > * { max-width: 100%; margin: 0; }
-#viewDaily .daily-detail-card .daily-record-title-line { display: flex; align-items: center; gap: var(--space-6); min-width: 0; max-width: 100%; }
-#viewDaily .daily-detail-card .daily-record-title-line .daily-record-name { flex: 0 1 auto; min-width: 0; }
-#viewDaily .daily-detail-card .daily-record-tag {
-  flex: none; padding: 1px 7px; border-radius: var(--radius-10); background: var(--palette-e6edc6); color: var(--tone-fresh-text); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 14px;
-}
-#viewDaily .daily-detail-card .daily-record-title-line .daily-medication-outcome { flex: none; font-size: var(--fs-emph); line-height: 1; }
+
 /* reminder: icon + date always shown; the "· N days" part wraps out of sight when it does not fit */
-#viewDaily .daily-detail-card .daily-record-card .daily-record-copy .daily-reminder,
-#viewDaily .daily-detail-card .daily-record-card .daily-record--nursing .daily-reminder {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0 var(--space-4); width: 100%; max-height: 16px; padding: 0; overflow: hidden;
-  font-size: var(--fs-support); line-height: 16px; text-align: left; text-overflow: clip; white-space: nowrap;
-}
-#viewDaily .daily-detail-card .daily-record-card .daily-record--nursing .daily-reminder svg,
-#viewDaily .daily-detail-card .daily-record-card .daily-record-copy .daily-reminder svg { position: static; flex: none; width: 13px; height: 13px; margin: 0; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-copy .daily-reminder > .daily-reminder-date { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-copy .daily-reminder > .daily-reminder-suffix { flex: none; margin-left: 0; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-copy .daily-reminder[data-reminder-tone="danger"] { color: var(--palette-a8444e); }
 
 /* ===== v5: calendar type + past-day totals with status badges ===== */
 #viewDaily .daily-calendar-card .daily-week-title { color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-bold); line-height: 20px; }
@@ -3741,37 +3665,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewDaily .daily-detail-card .daily-detail-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); margin: 0 0 var(--space-12); }
 #viewDaily .daily-detail-card .daily-detail-count { min-width: 0; overflow: hidden; color: var(--text-muted); font-size: var(--fs-body); font-weight: var(--fw-semibold); text-overflow: ellipsis; white-space: nowrap; }
 #viewDaily .daily-detail-card .daily-detail-count:empty { display: none; }
-
-#viewDaily .daily-detail-card .daily-record-card .daily-record-content,
-#viewDaily .daily-detail-card .daily-record-card .daily-record--nursing .daily-record-content {
-  display: grid; grid-template-columns: 38px minmax(0, 1fr) auto 24px; grid-template-rows: auto auto auto auto; column-gap: var(--space-8); row-gap: 0; align-items: center;
-}
-#viewDaily .daily-detail-card .daily-record-card .daily-record-copy,
-#viewDaily .daily-detail-card .daily-record-card .daily-record-amount,
-#viewDaily .daily-detail-card .daily-record-card .daily-record-amount.has-record-time { display: contents; position: static; transform: none; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-thumb { grid-column: 1; grid-row: 1 / -1; align-self: center; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-menu { grid-column: 4; grid-row: 1 / -1; align-self: center; justify-self: center; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-name,
-#viewDaily .daily-detail-card .daily-record-card .daily-record-title-line { grid-column: 2; grid-row: 1; min-width: 0; max-width: 100%; justify-self: start; line-height: 20px; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-title-line { display: flex; align-items: center; gap: var(--space-6); }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-title-line .daily-record-name { grid-column: auto; grid-row: auto; flex: 0 1 auto; min-width: 0; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-amount > strong {
-  grid-column: 3; grid-row: 1; justify-self: end; align-self: center; font-size: var(--fs-emph); font-weight: var(--fw-heavy); line-height: 20px; white-space: nowrap;
-}
-#viewDaily .daily-detail-card .daily-record-card .daily-record-amount > .daily-record-time {
-  position: static; grid-column: 3; grid-row: 2; justify-self: end; align-self: center; color: var(--text-muted); font-size: var(--fs-support); line-height: 16px; white-space: nowrap;
-}
-#viewDaily .daily-detail-card .daily-record-card .daily-record-meta {
-  width: 100%;
-  grid-column: 2; grid-row: 2; display: flex; align-items: center; gap: var(--space-4); min-width: 0; max-width: 100%; min-height: 16px; justify-self: start; font-size: var(--fs-support); line-height: 16px;
-}
-#viewDaily .daily-detail-card .daily-record-card .daily-record-meta .daily-record-meta-text { flex: 0 1 auto; min-width: 0; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-meta .daily-record-tag { margin-left: 1px; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-copy .daily-reminder { grid-column: 2; grid-row: 2; justify-self: start; min-width: 0; font-size: var(--fs-support); line-height: 16px; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record--medication .daily-reminder { grid-column: 2 / span 2; grid-row: 3; justify-self: stretch; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record-copy .note-view { grid-column: 2 / span 2; grid-row: 4; margin-top: var(--space-2); line-height: 16px; }
-#viewDaily .daily-detail-card .daily-record-card .note-view > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-#viewDaily .daily-detail-card .daily-record-card .daily-record--medication .daily-record-amount > strong { color: var(--tone-fresh-text); }
 
 /* ===== v7: reminder bar — identical header open/closed, page-scale rows ===== */
 #dailyMedReminders .med-reminder-group { border-radius: var(--radius-22); }
@@ -3973,7 +3866,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop #feedForm .feed-reminder-fields > label, #feedModalBackdrop #feedForm #feedReminderTitle, #feedModalBackdrop #feedForm #feedMedicationUsageModeWrap {
   color: var(--text-title) !important; font-size: var(--fs-body) !important; font-weight: var(--fw-heavy) !important;
 }
-#feedModalBackdrop #feedForm #feedMedicationUsageModeWrap select { margin-top: var(--space-6); font-weight: var(--fw-medium); }
+#feedModalBackdrop #feedForm #feedMedicationUsageModeWrap > div { margin-top: var(--space-6); outline: 0; }
 
 /* ===== v10: product card, amount input, deduct row, meal menu ===== */
 /* 1. batch card — one component for feeding / medication / supplement */
@@ -3982,7 +3875,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
   height: auto; min-height: 68px; max-height: none; padding: var(--space-8) var(--space-12) var(--space-8) var(--space-8);
 }
 #feedModalBackdrop #feedForm #feedStockPickerTrigger:not(.has-stock-selection) { min-height: 46px; padding: 0 var(--space-12) 0 var(--space-14); }
-#feedModalBackdrop #feedForm #feedStockPickerTrigger::after { right: 14px; }
+#feedModalBackdrop #feedForm #feedStockPickerTrigger::after { right: 10px; }
 #feedModalBackdrop .has-stock-selection #feedStockSelection { gap: var(--space-10); padding: 0 22px 0 0; min-width: 0; }
 #feedModalBackdrop .feed-batch-thumb { width: 52px; height: 52px; min-width: 52px; flex: 0 0 52px; border-radius: var(--radius-12); overflow: hidden; }
 #feedModalBackdrop .feed-batch-thumb img { width: 52px; height: 52px; object-fit: cover; flex-shrink: 0; }
@@ -4182,7 +4075,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewSettings .settings-danger-copy small { color: var(--head-muted-raw); font-size: var(--fs-support); line-height: 1.35; }
 #viewSettings .settings-danger-chevron { flex: none; color: var(--palette-c9a59f); }
 
-
 /* ===== v14: settings page aligned to the design board and the button spec ===== */
 :root { --button-radius: var(--radius-pill); }
 #viewSettings .settings-backup-card .settings-backup-actions > .ios-btn.settings-backup-primary:not(.is-quiet) { box-shadow: 0 6px 14px var(--color-primary-shadow); }
@@ -4353,7 +4245,7 @@ html body #viewProfile #medicalForm .medical-group[open] .medical-group-arrow sv
 @media (prefers-reduced-motion: reduce) { html body #viewProfile #medicalForm .medical-group-arrow svg { transition: none; } }
 html body #viewProfile #medicalForm .medical-group { scroll-margin-top: var(--space-16); }
 
-/* --- 编辑页：字段（短字段两列、长字段整行；下拉框右侧上下箭头；单位 / 货币符号在框内）--- */
+/* --- 编辑页：字段（短字段两列、长字段整行；下拉框右侧向下箭头；单位 / 货币符号在框内）--- */
 html body #viewProfile #medicalForm .medical-grid { align-items: start; gap: var(--space-12) var(--space-10); }
 html body #viewProfile #medicalForm .medical-field :is(input.ios-input, select, textarea, .profile-date-control),
 html body #viewProfile #medicalForm .medical-affix {
@@ -4366,12 +4258,9 @@ html body #viewProfile #medicalForm .medical-field textarea.ios-input[rows="1"] 
   height: auto; min-height: var(--medical-field-h); padding: var(--space-10) var(--space-14); line-height: 22px; overflow: hidden; resize: none; white-space: pre-wrap;
 }
 html body #viewProfile #medicalForm .medical-select { position: relative; display: block; min-width: 0; }
-html body #viewProfile #medicalForm .medical-select select {
-  width: 100%; padding: 0 var(--space-16) 0 var(--space-14); padding-right: calc(var(--space-14) + 22px);
-  -webkit-appearance: none; appearance: none; background-image: none; text-overflow: ellipsis;
-}
-html body #viewProfile #medicalForm .medical-select > svg {
-  position: absolute; top: 50%; right: var(--space-12); color: var(--text-muted); pointer-events: none; transform: translateY(-50%);
+html body #viewProfile #medicalForm .medical-select select.ios-input {
+  width: 100%; padding: 0 30px 0 var(--space-14); text-overflow: ellipsis;
+  background-image: var(--select-arrow); background-repeat: no-repeat; background-position: right 10px center; background-size: 16px 16px;
 }
 html body #viewProfile #medicalForm .medical-select select:invalid,
 html body #viewProfile #medicalForm .medical-select select:has(option[value=""]:checked) { color: var(--text-faint); }

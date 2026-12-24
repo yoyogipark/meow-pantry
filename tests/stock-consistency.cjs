@@ -4519,14 +4519,13 @@ async function run() {
   assert.equal(detailRows[3].querySelector('.daily-record-unit').textContent, '罐');
   assert.equal(el('copyPrevDayLogsBtn'), null);
   assert.equal(el('dailyFeedTimeline').querySelector('.daily-record-group'), null);
-  assert.match(el('dailyFeedTimeline').querySelector('.daily-reminder').textContent, /下次 \d{4}年/);
-  assert.deepEqual(Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-record-meta'), node => node.textContent),
-    ['中午', '中午', '晚上', '零食 · 测试牌', '大宠爱用药']);
+  assert.match(el('dailyFeedTimeline').querySelector('.daily-record-next').textContent, /^ · 下次 \d{4}年/);
+  assert.deepEqual(detailRows.map(row => row.querySelector('.daily-record-slot').textContent + (row.querySelector('.daily-record-brand')?.textContent ?? '')),
+    ['中午', '中午', '晚上', '零食 · 测试牌', '用药 · 大宠爱']);
+  assert.deepEqual(detailRows.map(row => row.dataset.slot), ['lunch', 'lunch', 'dinner', 'snack', 'medication'], '猫爪颜色跟着餐次');
   const medicationRow = el('dailyFeedTimeline').querySelector('.daily-record--medication');
-  assert.equal(medicationRow.querySelector('.daily-record-tag').textContent, '用药');
   assert.equal(medicationRow.querySelector('.daily-medication-outcome').getAttribute('aria-label'), '顺利');
   assert.equal(medicationRow.querySelector('.daily-medication-outcome').textContent, '😊');
-  assert.equal(el('dailyFeedTimeline').querySelectorAll('.daily-record-meta use')[2].getAttribute('href'), '#ui-utensils');
   el('dailyPrevWeek').click();
   assert.ok(!el('dailyPastWeek').classList.contains('hidden-view'));
   assert.ok(!el('dailyNextWeek').disabled);
@@ -4656,7 +4655,7 @@ async function run() {
     ui.renderDailyView();
     assert.deepEqual(detailNames(w), expected, 'actual, record and legacy times sort together across meals and care');
     assert.deepEqual(Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-record-time'), node => node.textContent),
-      ['记录 08:00', '喂食 09:00', '记录 10:00', '喂食 21:00', '次日 喂食 00:17']);
+      ['08:00', '09:00', '记录 10:00', '21:00', '次日 00:17']);
     assert.equal(JSON.stringify(state.logs), original, 'chronological rendering does not modify stored data');
     state.logs.reverse();
     ui.renderDailyView();
@@ -4715,7 +4714,7 @@ async function run() {
       assert.equal(midnightFood.openRemainFraction, 0.9);
       const nextDayLabel = el('dailyFeedTimeline').querySelector('.daily-record-next-day');
       assert.equal(nextDayLabel.textContent, '次日');
-      assert.equal(el('dailyFeedTimeline').querySelector('.daily-record-time').textContent, '次日 喂食 00:17');
+      assert.equal(el('dailyFeedTimeline').querySelector('.daily-record-time').textContent, '次日 00:17');
       const stockAfterFeed = json([state.items, state.stockHistory]);
       ui.openEditFeedModal(midnightLog.id);
       set('feedDateInput', '2026-11-29');
@@ -5000,7 +4999,7 @@ async function run() {
       careType: 'nursing', careProjects: ['梳毛'], nextDueDate: yesterday })
   ];
   renderEveryTab();
-  assert.equal(el('dailyFeedTimeline').querySelectorAll('.daily-reminder[data-reminder-tone="danger"]').length, 2);
+  assert.equal(el('dailyFeedTimeline').querySelectorAll('.daily-record-next[data-reminder-tone="danger"]').length, 2);
   assert.equal((el('dailyFeedTimeline').textContent.match(/已逾期 1 天/g) || []).length, 2);
   assert.equal((el('dailyMedReminders').querySelector('.med-reminder-list').textContent.match(/已逾期 1 天/g) || []).length, 2);
   const careBatch = make('care-tablet', 1, '片', { category: 'med' });
@@ -5227,10 +5226,10 @@ async function run() {
   const nursingRows = Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-record--nursing'));
   assert.deepEqual(nursingRows.map(row => row.querySelector('.daily-record-name').textContent), ['梳毛', '擦脚']);
   assert.deepEqual(nursingRows.map(row => row.querySelector('.daily-record-amount strong').textContent), ['1次', '1次']);
-  assert.ok(nursingRows.every(row => /^记录 \d{2}:\d{2}$/.test(row.querySelector('.daily-record-time').textContent)));
+  assert.ok(nursingRows.every(row => /^\d{2}:\d{2}$/.test(row.querySelector('.daily-record-time').textContent)));
   assert.ok(nursingRows.every(row => !row.querySelector('.daily-record-amount svg') &&
     row.querySelector('.daily-record-timeline use').getAttribute('href') === '#feed-paw-solid'));
-  assert.ok(nursingRows.every(row => !row.querySelector('.daily-record-meta')));
+  assert.ok(nursingRows.every(row => row.querySelector('.daily-record-slot').textContent === '护理' && !row.querySelector('.daily-record-brand')));
   assert.ok(nursingRows.every(row => row.querySelector('.daily-record-more use').getAttribute('href') === '#ui-more-vertical'));
   nursingRows[0].querySelector('.daily-record-more').click();
   assert.ok(nursingRows[0].querySelector('.daily-record-menu').open);
@@ -7697,9 +7696,9 @@ async function run() {
   state.logs = [oldMeal, oldMissingMeal, afternoonMeal];
   const mealsBeforeRender = JSON.stringify(state.logs);
   ui.renderDailyView();
-  const mealLabels = Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-record-meta'), node => node.textContent);
+  const mealLabels = Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-record-slot'), node => node.textContent);
   assert.deepEqual(mealLabels, ['其他', '中午', '下午']);
-  assert.equal(el('dailyFeedTimeline').querySelectorAll('.daily-record-meta use')[2].getAttribute('href'), '#ui-cloud-sun');
+  assert.equal(el('dailyFeedTimeline').querySelectorAll('.daily-record')[2].dataset.slot, 'afternoon');
   assert.match(el('dailyTotalCountBadge').textContent, /喂食 3次/);
   assert.equal(JSON.stringify(state.logs), mealsBeforeRender, 'viewing old records does not assign or migrate meal slots');
   const mealRoundTrip = storage.validateAndParseBackup(JSON.stringify((await backup())));

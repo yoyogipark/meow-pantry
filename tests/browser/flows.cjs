@@ -341,7 +341,7 @@ const flows = {
     // 从提醒记一次用药，提醒随之消失。
     await page.tap('.daily-care-reminder-summary');
     await page.tap('[data-record-reminder]');
-    await page.choose('#feedMedicationUsageMode', 'single');
+    await page.tap('#feedUsageModeChoices [data-usage-mode=single]');
     await app.saveFeed();
     await app.waitConfirm('是否核销');
     await app.confirm();
@@ -395,7 +395,7 @@ const flows = {
     await page.type('#feedNameInput', '驱虫滴剂');
     await app.feedAmount('1支');
     await page.tap('[data-outcome=smooth]');
-    await page.choose('#feedMedicationUsageMode', 'single');
+    await page.tap('#feedUsageModeChoices [data-usage-mode=single]');
     await page.tap('[data-medication-reminder="30"]');
     await app.saveFeed();
     assert.match(await app.bodyText(), /驱虫滴剂/);
@@ -845,7 +845,7 @@ const flows = {
     await app.toast('已记录早餐');
     assert.match(await app.todayMeal('breakfast'), /^早餐 12:\d\d$/, '喂过的只写时间');
     assert.equal(await app.fedMeals(), 1);
-    assert.match(await app.dailyRow('鸡肉猫粮'), /25 ?克 .*喂食 12:/);
+    assert.match(await app.dailyRow('鸡肉猫粮'), /12:\d\d .*25 ?克/);
 
     // 晚餐：默认开最先到期的，在「有变化」里换成另一罐
     assert.match(await app.todayMeal('dinner'), /鸡肉猫粮 .*先到期的罐 1 ?罐/);
@@ -928,7 +928,7 @@ const flows = {
     await app.saveMealSheet();
     await app.toast('已记录晚餐');
     assert.match(await app.todayMeal('dinner'), /^晚餐 11:45$/);
-    assert.match(await app.dailyRow('三文鱼罐'), /半 ?罐.*喂食 11:45/);
+    assert.match(await app.dailyRow('三文鱼罐'), /11:45.*半 ?罐/);
     await app.openMealPlan();
     await app.page.tap('[data-plan-tab]', '罐头', { exact: true });
     assert.match(await app.planMeal('dinner'), /1罐/, '餐单不变');
@@ -1050,7 +1050,7 @@ const flows = {
     assert.match(await app.todayMeal('snack'), /零食 .*1 ?块 三文鱼块 记零食/);
     await app.recordMeal('snack');
     await app.toast('已记录零食 · 1样');
-    assert.match(await app.dailyRow('三文鱼块'), /零食 · 奖励牌 约7 ?克/);
+    assert.match(await app.dailyRow('三文鱼块'), /零食 \d\d:\d\d · 奖励牌 约7 ?克/);
     assert.match(await app.dailyTotal('冻干'), /^冻干 0 ?克$/, '零食冻干不混进冻干合计');
     assert.match(await app.page.text('#dailyTotals'), /零食 .*7 ?克/);
     assert.match(await app.todayMeal('snack'), /^零食 12:\d\d$/);
@@ -1206,8 +1206,8 @@ const flows = {
     await page.tap('#seeMealNewsBtn');
     const rows = () => page.evaluate(() => Array.from(document.querySelectorAll('#dailyFeedTimeline .daily-record'), row => row.innerText.replace(/\s+/g, ' ').trim()));
     const [breakfast, lunch, dinner, ...more] = await rows();
-    assert.match(breakfast, /25 ?克 喂食 07:40/);
-    assert.match(lunch, /25 ?克 按餐单补/);
+    assert.match(breakfast, /07:40.* 25 ?克/);
+    assert.match(lunch, /按餐单补.* 25 ?克/);
     assert.match(dinner, /晚餐的罐头 还没选是哪一罐，没扣库存 选一罐/);
     assert.deepEqual(more, []);
     const stock = () => page.evaluate(() => MeowPantry.state.items.filter(item => item.quantity > 0).map(item => [item.name, item.quantity, Math.round((item.openRemainFraction || 0) * 100)]));
@@ -1372,6 +1372,58 @@ const flows = {
     await app.undoFromToast();
     await app.toast('已撤销');
     assert.deepEqual([await stock(), await scoop()], [[2, true, 0.01], [12, false, 12, 12]]);
+  },
+
+  async '记录弹窗的列表：选口味看余量，喂完的不能选；品类、用药方式点一下就好'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addCan({ name: '什锦杯' });
+    await page.evaluate(() => new Promise(resolve => {
+      const { state, Storage, UI } = MeowPantry, item = state.items.find(entry => entry.name === '什锦杯');
+      Object.assign(item, { unit: '杯', quantity: 4, isOpened: false, openedDate: '', openRemainFraction: 0, purchasePackaging: { count: 1, outerUnit: '盒', size: 8 }, flavors: [
+        { id: 'chicken', name: 'Chicken', perPack: 2, quantity: 0 }, { id: 'turkey', name: 'Turkey with Duck', perPack: 2, quantity: 1 },
+        { id: 'lamb', name: 'Lamb', perPack: 2, quantity: 1, openedDate: '2026-12-02', openRemainFraction: 0.5 }, { id: 'game', name: 'Chicken & Game', perPack: 2, quantity: 2 }
+      ] });
+      Storage.saveToStorage(false, () => { UI.renderAll(); UI.openFeedModal(item.id); resolve(); });
+    }));
+    const text = css => page.evaluate(selector => Array.from(document.querySelectorAll(selector), row => [row.innerText.replace(/\s+/g, ' ').replace('✓', '').trim(), row.disabled]), css);
+    const shown = () => page.evaluate(() => document.querySelector('#feedFlavorPickerText').innerText.replace(/\s+/g, ' ').trim());
+    assert.equal(await shown(), '请选择口味', '不替用户选');
+    // 没选就保存：打开列表，不保存
+    await page.evaluate(() => document.getElementById('feedForm').requestSubmit());
+    await app.toast('请选择实际喂食的口味');
+    assert.equal(await page.evaluate(() => document.getElementById('feedFlavorPicker').open), true);
+    assert.deepEqual(await text('#feedFlavorPicker .feed-choice-list button'), [['Lamb 已开封 余1/2杯', false], ['Turkey with Duck 余1杯', false], ['Chicken & Game 余2杯', false], ['Chicken 喂完了', true]]);
+    await page.tap('#feedFlavorPicker [data-choice=lamb]');
+    assert.equal(await page.evaluate(() => document.getElementById('feedFlavorPicker').open), false);
+    assert.equal(await shown(), 'Lamb 已开封 余1/2杯');
+    await page.tap('#feedPortionChips button', '1/4杯');
+    await app.saveFeed();
+    assert.deepEqual(await page.evaluate(() => [MeowPantry.state.logs.length, MeowPantry.state.logs[0]?.flavorName]), [1, 'Lamb']);
+    await app.toastGone();
+
+    // 编辑以前的记录：口味锁定，点不开
+    await page.evaluate(() => MeowPantry.UI.openEditFeedModal(MeowPantry.state.logs[0].id));
+    await page.tap('#feedFlavorPicker > summary');
+    assert.equal(await page.evaluate(() => document.getElementById('feedFlavorPicker').open), false);
+    await page.evaluate(() => MeowPantry.UI.closeFeedModal());
+
+    // 没入库的商品：品类点开选
+    await app.openQuickFeed();
+    await page.tap('#feedStockPickerTrigger');
+    await page.tap('.feed-stock-manual-option', '记录自制');
+    await page.tap('#feedCategoryPicker > summary');
+    assert.equal((await text('#feedCategoryPicker .feed-choice-list button')).some(([label]) => label === '药品'), false, '自制的没有药品');
+    await page.tap('#feedCategoryPicker [data-choice=can]');
+    assert.equal(await app.feedField('feedCategorySelect'), 'can');
+
+    // 用药方式：点一下选好，再点一下取消
+    await app.feedKind('medication');
+    const mode = () => app.feedField('feedMedicationUsageMode');
+    await page.tap('#feedUsageModeChoices [data-usage-mode=continuous]');
+    assert.equal(await mode(), 'continuous');
+    await page.tap('#feedUsageModeChoices [data-usage-mode=continuous]');
+    assert.equal(await mode(), '');
   },
 
   async '记护理：自定义的提醒日期选了就留住'(app) {

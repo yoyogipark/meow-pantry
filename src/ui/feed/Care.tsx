@@ -3,6 +3,7 @@
 import { useRef } from 'react';
 import { Markup } from '../components/Markup';
 import { cx } from '../cx';
+import { usageModes } from '../usageModes';
 import { ChipText, RatingChips, Select } from './parts';
 import type { FeedActions, FeedView } from './types';
 
@@ -40,11 +41,15 @@ export function Outcome({ view, actions }: { view: FeedView; actions: FeedAction
         <Select id="feedMedicationOutcome" hidden value={values.outcome} options={[{ value: '', label: '未记录' }, ...outcomes]} />
         <RatingChips id="feedMedicationOutcomeChoices" labelledBy="feedMedicationOutcomeLabel" attribute="data-outcome" chips={outcomes} medication onSelect={actions.selectOutcome} />
       </div>
-      <label id="feedMedicationUsageModeWrap" className={cx(mode !== 'medication' && 'hidden-view')} htmlFor="feedMedicationUsageMode">
-        {'用药方式 '}
-        <Select id="feedMedicationUsageMode" className="ios-input" value={values.usageMode}
-          options={[{ value: '', label: '请选择' }, { value: 'single', label: '单次使用' }, { value: 'continuous', label: '连续使用' }]} />
-      </label>
+      <div id="feedMedicationUsageModeWrap" className={cx(mode !== 'medication' && 'hidden-view')}>
+        <span id="feedUsageModeLabel" className="feed-meal-label">用药方式</span>
+        <Select id="feedMedicationUsageMode" hidden value={values.usageMode} options={[{ value: '', label: '请选择' }, ...usageModes.map(([value, label]) => ({ value, label }))]} />
+        <div id="feedUsageModeChoices" className="feed-outcome-choices" role="group" aria-labelledby="feedUsageModeLabel" tabIndex={-1}>
+          {usageModes.map(([value, label]) => (
+            <button key={value} type="button" className="care-chip" data-usage-mode={value} aria-pressed={values.usageMode === value} onClick={() => actions.selectUsageMode(values.usageMode === value ? '' : value)}><ChipText text={label} /></button>
+          ))}
+        </div>
+      </div>
     </>
   );
 }

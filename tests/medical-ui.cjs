@@ -95,8 +95,8 @@ assert.deepEqual([...field('visitType').options].map(option => option.textConten
 assert.ok(field('visitType').options[0].disabled && field('visitType').options[0].hidden,
   '请选择 is only a placeholder, not a choice in the list');
 assert.ok([...root.querySelectorAll('#medicalForm select')].every(select =>
-  select.parentElement.matches('.medical-select') && select.parentElement.querySelector('svg')),
-  'every dropdown carries the up/down selector icon');
+  select.parentElement.matches('.medical-select') && select.matches('.ios-input')),
+  'every dropdown uses the shared arrow');
 assert.equal(field('weightKg').getAttribute('inputmode'), 'decimal');
 assert.equal(field('totalCost').getAttribute('inputmode'), 'decimal');
 assert.equal(field('paidAmount').getAttribute('inputmode'), 'decimal');

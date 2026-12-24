@@ -22,7 +22,6 @@ const shapes = {
   plus: <path d="M12 5v14M5 12h14" />,
   filter: <path d="M3 5h18l-7 8.5V19l-4 2v-7.5L3 5Z" />,
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.5h.01" /></>,
-  selector: <path d="m7 15 5 5 5-5M7 9l5-5 5 5" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   clipboard: <><rect x="8" y="2.5" width="8" height="4" rx="1" /><path d="M16 4.5h2a2 2 0 0 1 2 2V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2h2M9 12h6m-6 4h4" /></>,
   file: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8m-8 4h8" /></>,

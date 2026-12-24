@@ -820,6 +820,7 @@ html body .delete-row.delete-row.delete-row:active { background: var(--ghost-pre
 .confirm-sheet-message { white-space: pre-line; margin: 0 0 var(--space-14); color: var(--text-muted); font-size: var(--fs-body); line-height: 1.5; }
 .confirm-field { display: flex; align-items: center; gap: var(--space-10); color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
 .confirm-field.sheet-card-row { justify-content: space-between; }
+.confirm-usage-choices { display: flex; flex: none; gap: var(--space-6); outline: 0; }
 .confirm-field small { display: block; margin-top: var(--space-2); color: var(--text-muted); font-size: var(--fs-body); font-weight: var(--fw-regular); }
 .confirm-field .confirm-field-input { flex: none; width: auto; height: 36px; min-height: 36px; padding: 0 var(--space-14); border: 0; border-radius: var(--radius-pill); background-color: var(--sheet-cream); color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-bold); }
 .confirm-field input.confirm-field-input { width: 88px; text-align: center; }

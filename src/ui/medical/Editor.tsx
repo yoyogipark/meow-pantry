@@ -58,7 +58,7 @@ function DateField(field: Omit<TextProps, 'hint'>) {
   return <Field {...field}><DateControl name={field.name} value={values[field.name] ?? ''} required={field.required} onInvalid={onInvalid} invalid={props['aria-invalid']} describedBy={props['aria-describedby']} /></Field>;
 }
 function Select({ options, ...field }: Omit<TextProps, 'hint'> & { options: ReactNode }) {
-  return <Field {...field}><span className="medical-select"><select className="ios-input" {...useInputProps(field.name, field.required)}>{options}</select><LineIcon name="selector" size={16} /></span></Field>;
+  return <Field {...field}><span className="medical-select"><select className="ios-input" {...useInputProps(field.name, field.required)}>{options}</select></span></Field>;
 }
 const plainOptions = (values: string[]) => values.map(value => <option key={value} value={value}>{value}</option>);
 

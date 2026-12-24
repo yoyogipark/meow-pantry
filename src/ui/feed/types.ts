@@ -31,6 +31,8 @@ export interface FeedValues {
 }
 
 export interface FeedOption { value: string; label: string; hidden?: boolean; disabled?: boolean }
+/** 展开列表里的一行。left：右边写剩多少。 */
+export interface ChoiceRow { value: string; label: string; left?: string; badge?: BatchView['badges'][number] | null; disabled?: boolean }
 /** 小胶囊选项。 */
 export interface ChipView { value: string; label: string; active: boolean }
 export interface RatingChip extends ChipView { emoji: string }
@@ -92,7 +94,7 @@ export interface FeedView {
     count: string;
     manualChoices: { id: string; title: string; note: string }[];
   };
-  flavor: { shown: boolean; fixed: boolean; options: FeedOption[] };
+  flavor: { shown: boolean; fixed: boolean; options: FeedOption[]; /** 开着的在前，喂完的在后。 */ rows: ChoiceRow[] };
   expired: { shown: boolean; text: string; canSwap: boolean };
   manual: {
     shown: boolean; title: string; homemade: boolean; brandRequired: boolean; brandPlaceholder: string; nameLabel: string; nameRequired: boolean; namePlaceholder: string;
@@ -134,6 +136,11 @@ export interface FeedActions {
   chooseDate(): void;
   selectDate(date: string): void;
   selectBatch(id: string): void;
+  selectFlavor(id: string): void;
+  /** 没选口味就保存。 */
+  flavorMissing(): void;
+  selectCategory(category: string): void;
+  selectUsageMode(mode: string): void;
   backToStock(): void;
   toggleProject(): void;
   selectUnit(grams: boolean): void;

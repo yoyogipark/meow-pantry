@@ -267,6 +267,20 @@ export function installFeedForm(): void {
       });
     },
     selectBatch(id) { if (!draft.locked) act(() => changeBatch(app, draft, id)); },
+    selectFlavor(id) {
+      act(() => {
+        draft.flavorId = id;
+        settle(useFlavor(app, draft));
+      });
+    },
+    flavorMissing() { tell('请选择实际喂食的口味'); },
+    selectCategory(category) {
+      act(() => {
+        draft.category = category as typeof draft.category;
+        settleKind(app, draft);
+      });
+    },
+    selectUsageMode(usageMode) { act(() => { draft.usageMode = usageMode; }); },
     backToStock() { act(() => backToStock(app, draft)); },
     toggleProject() {
       act(() => { if (feedMode(draft) === 'nursing' && !draft.reminderChosen) setReminder(draft, suggestedReminder(app, draft)); });

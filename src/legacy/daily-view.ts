@@ -248,8 +248,9 @@ function dailyRecords(app: LegacyApp, log: LegacyLog, amount: FeedingAmount): Da
     cover,
     nursingIconHtml: type === 'nursing' ? Utils.nursingProjectIcon(name) : '',
     outcome: type === 'medication' && log.medicationOutcome ? app.getMedicationOutcomeInfo(log.medicationOutcome, product.category) : null,
-    metaIcon: type === 'food' ? slot?.icon || 'utensils' : 'stethoscope',
-    meta: type === 'food' ? [slot?.label || '其他', brand].filter(Boolean).join(' · ') : brand,
+    slot: type === 'food' ? slot?.id ?? '' : type,
+    slotLabel: type === 'food' ? slot?.label || '其他' : recordTypes[type],
+    brand: type === 'nursing' ? '' : brand,
     reminder: type === 'nursing' || isCareLog(app, log) ? careReminder(app, log, type, Utils.getTodayStr()) : null,
     note: String(log.note ?? '').trim(),
     amount: parts ? { number: parts[1]!, unit: parts[2]!, converted } : { number: shownAmount, unit: '', converted },
@@ -274,9 +275,10 @@ function coverOf(app: LegacyApp, log: LegacyLog): DailyRecord['cover'] {
 function recordTime(app: LegacyApp, log: LegacyLog): DailyRecord['time'] {
   const fed = feedingTime(app, log);
   if (fed) {
-    return { label: '喂食 ' + fed.slice(11), title: '实际喂食时间：' + fed.replace('T', ' '), nextDay: fed.slice(0, 10) === app.Utils.shiftDaysFromDate(log.date, 1) };
+    return { label: fed.slice(11), title: '实际喂食时间：' + fed.replace('T', ' '), nextDay: fed.slice(0, 10) === app.Utils.shiftDaysFromDate(log.date, 1) };
   }
   if (log.auto) return { label: '按餐单补', title: '这一顿没有记，按餐单补上的', nextDay: false };
   const created = createdAt(log);
-  return created && { label: '记录 ' + timeLabel(created), title: '由记录 ID 推算的创建时间；实际喂食时间未知', nextDay: false };
+  // 护理和用药没有单独填时间，就用记录的时间；喂食写明是记录的时间，不是喂的时间
+  return created && { label: (isFoodLog(app, log) ? '记录 ' : '') + timeLabel(created), title: '由记录 ID 推算的创建时间；实际喂食时间未知', nextDay: false };
 }

@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, 
 import { Markup } from '../components/Markup';
 import type { Cover } from '../components/Photo';
 import { cx } from '../cx';
-import type { FeedOption, RatingChip } from './types';
+import type { ChoiceRow, FeedOption, RatingChip } from './types';
 
 export const Stroke = ({ size = 16, width = 2, className, children }: { size?: number; width?: number; className?: string; children: ReactNode }) => (
   <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
@@ -21,6 +21,37 @@ export function Select({ id, value, options, className, hidden, disabled, requir
     <select id={id} className={className} value={value} hidden={hidden} disabled={disabled} required={required}>
       {options.map(option => <option key={option.value} value={option.value} hidden={option.hidden} disabled={option.disabled}>{option.label}</option>)}
     </select>
+  );
+}
+
+/** 点开一张列表来选：选口味、选品类。真正的值在旁边藏着的下拉框里。 */
+export function Choice({ id, labelledBy, placeholder, rows, value, locked, onSelect }: {
+  id: string; labelledBy: string; placeholder: string; rows: ChoiceRow[]; value: string; locked?: boolean; onSelect(value: string): void;
+}) {
+  const picker = useRef<HTMLDetailsElement>(null), chosen = rows.find(row => row.value === value);
+  const text = ({ label, badge, left }: ChoiceRow) => (
+    <>
+      <strong>{label}</strong>
+      {badge && <span className={'feed-batch-status feed-batch-status--' + badge.tone}>{badge.label}</span>}
+      {left && <span className="feed-choice-left">{left}</span>}
+    </>
+  );
+  return (
+    <details id={id} className="feed-meal-picker feed-choice" ref={picker} onKeyDown={closeOnEscape(picker)} onClick={event => { if (locked) event.preventDefault(); }}
+      onToggle={() => { if (picker.current!.open) picker.current!.lastElementChild!.scrollIntoView({ block: 'nearest' }); }}>
+      <summary className={cx('ios-input', !chosen && 'is-placeholder')} aria-labelledby={`${labelledBy} ${id}Text`} aria-disabled={locked} tabIndex={locked ? -1 : 0}>
+        <span id={id + 'Text'} className="feed-choice-row">{chosen ? text(chosen) : placeholder}</span>
+      </summary>
+      <div className="feed-choice-list" role="group" aria-labelledby={labelledBy}>
+        {rows.map(row => (
+          <button key={row.value} type="button" data-choice={row.value} aria-pressed={row.value === value} disabled={row.disabled} onClick={event => {
+            onSelect(row.value);
+            picker.current!.open = false;
+            if (event.detail === 0) picker.current!.querySelector('summary')!.focus();
+          }}>{text(row)}{!row.left && <span className="feed-choice-left" />}<span className="feed-choice-check" aria-hidden="true">✓</span></button>
+        ))}
+      </div>
+    </details>
   );
 }
 

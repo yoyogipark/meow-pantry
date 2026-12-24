@@ -51,7 +51,6 @@
   --icon-button-size: 32px;
   --daily-week-gap: 4px;
   --daily-date-gap: 2px;
-  --daily-amount-max: 100px;
   --daily-history-date-width: 44px;
   --font-date-number: 18px;
   --inline-icon-size: 14px;
@@ -83,6 +82,8 @@ html:has(#viewSettings:not(.hidden-view)) {
   --bg-cream: #F6F3EE;
   --text-main: #2B2622;
   --text-muted: #716960;
+  /* 下拉收起时右边的箭头，全 App 用这一个（DESIGN-SYSTEM.md §4）；颜色写死在图里，深浅色各一份 */
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A7360' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --border-warm: #ECE6DE;
   --danger: #EC4A4A;
   --ok: #206D3E;
@@ -103,6 +104,7 @@ html:has(#viewSettings:not(.hidden-view)) {
     --card-bg: #292420;
     --text-main: #F6F0E9;
     --text-muted: #C6BBB0;
+    --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B9A793' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     --text-weak: #BCADA0;
     --text-support: #CBBCAD;
     --color-primary: #F39150;
@@ -840,7 +842,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-be8069: #be8069;
   --palette-f27a4a: #f27a4a;
   --palette-a0451f: #a0451f;
-  --palette-a9461c: #a9461c;
   --palette-8f4421: #8f4421;
   --palette-7a3b1d: #7a3b1d;
   --palette-a8481a: #a8481a;
@@ -886,9 +887,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-a8927e: #a8927e;
   --palette-756a60: #756a60;
   --palette-fff1e4: #fff1e4;
-  --palette-956334: #956334;
   --palette-f2cfae: #f2cfae;
-  --palette-d2ab86: #d2ab86;
   --palette-b9a592: #b9a592;
   --palette-fbe3cc: #fbe3cc;
   --palette-e8933f: #e8933f;
@@ -900,7 +899,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-302b26: #302b26;
   --palette-987c5f: #987c5f;
   --palette-f2a24f: #f2a24f;
-  --palette-786857: #786857;
   --palette-9d8061: #9d8061;
   --palette-f0e2d3: #f0e2d3;
   --palette-9a5b13: #9a5b13;
@@ -918,7 +916,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-f1e4d3: #f1e4d3;
   --palette-e7d4bb: #e7d4bb;
   --palette-d9cdbd: #d9cdbd;
-  --palette-fffcf8: #fffcf8;
   --palette-e3c9a6: #e3c9a6;
   --palette-c6a77d: #c6a77d;
   --palette-d7be9c: #d7be9c;
@@ -937,7 +934,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-f7f0e5: #f7f0e5;
   --palette-f5eee3: #f5eee3;
   --palette-a18b68: #a18b68;
-  --palette-fffaf2: #fffaf2;
   --palette-d0b88f: #d0b88f;
   --palette-eae6df: #eae6df;
   --palette-b8862b: #b8862b;
@@ -945,7 +941,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-f3dc96: #f3dc96;
   --palette-fbf0ca: #fbf0ca;
   --palette-fffefa: #fffefa;
-  --palette-cfc9a8: #cfc9a8;
   --palette-eef3d3: #eef3d3;
   --palette-e6edc6: #e6edc6;
   --palette-c9db94: #c9db94;
@@ -954,9 +949,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-4a5c26: #4a5c26;
   --palette-7fa03f: #7fa03f;
   --palette-edf2e6: #edf2e6;
-  --palette-9aae86: #9aae86;
   --palette-e4f1d9: #e4f1d9;
-  --palette-657a55: #657a55;
   --palette-9cc38a: #9cc38a;
   --palette-e1f0dd: #e1f0dd;
   --palette-4f7650: #4f7650;
@@ -976,8 +969,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-8fb4dc: #8fb4dc;
   --palette-6ea3e0: #6ea3e0;
   --palette-3f6490: #3f6490;
-  --palette-e5effb: #e5effb;
-  --palette-3f72b8: #3f72b8;
   --palette-4e3b7a: #4e3b7a;
   --palette-cfc2e8: #cfc2e8;
   --palette-f1ecfa: #f1ecfa;

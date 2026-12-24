@@ -115,7 +115,7 @@ export function installConfirm(): void {
       find(id).focus();
     };
     const mode = find('confirmMedicationUsageMode').value;
-    if (options.medicationUsageMode && !mode) { refuse('请选择用药方式', 'confirmMedicationUsageMode'); return; }
+    if (options.medicationUsageMode && !mode) { refuse('请选择用药方式', 'confirmUsageModeChoices'); return; }
     if (options.discard) {
       quantity = Number(discarding);
       if (!find('confirmDiscardQuantity').checkValidity() || !(quantity > 0)) { refuse('请填写有效的丢弃数量', 'confirmDiscardQuantity'); return; }

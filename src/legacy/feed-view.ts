@@ -1,6 +1,6 @@
 // 把草稿整理成记录弹窗要显示的内容。
 
-import type { BatchView, ChipView, FeedOption, FeedView, PortionChip, RatingChip } from '../ui/feed/types';
+import type { BatchView, ChipView, ChoiceRow, FeedOption, FeedView, PortionChip, RatingChip } from '../ui/feed/types';
 import {
   canUseGrams, chosenItem, defaultUnit, deduction, feedMode, homemadeId, inGrams, otherProject, selectableBatches, suggestedReminder, type FeedDraft
 } from './feed-draft';
@@ -61,6 +61,27 @@ function buildBatch(app: LegacyApp, item: LegacyItem): BatchView {
 /** 可以选的批次。打开弹窗、换类型时整理一次就够。 */
 export const buildBatches = (app: LegacyApp, draft: FeedDraft): BatchView[] => selectableBatches(app, feedMode(draft)).map(item => buildBatch(app, item));
 
+/** 混合口味里喂的是哪种：剩多少、开没开封。 */
+function flavorChoices(app: LegacyApp, draft: FeedDraft, item: LegacyItem | undefined): Pick<FeedView['flavor'], 'options' | 'rows'> {
+  const { Utils, Domain } = app, none = plain('', '请选择口味');
+  if (draft.oldFlavor) return { options: [none, plain(draft.oldFlavor.id, draft.oldFlavor.name)], rows: [{ value: draft.oldFlavor.id, label: draft.oldFlavor.name }] };
+  const entries = item ? Domain.stockExpiryEntries(item) : [], unit = item?.unit ?? '';
+  const flavors = (item?.flavors ?? []).map(flavor => {
+    const open = entries.find(entry => entry.flavor === flavor && entry.opened), stale = (open?.evaluation.openRemaining ?? 0) < 0;
+    // 开着的那件只写实际剩的，和没分口味的商品一样：「余1罐 + 1/2罐」
+    const left = countsBySticks(item) && flavor.quantity > 0 ? '余' + Utils.formatQuantity(stockLeft(flavor), unit)
+      : Utils.formatStockBalance({ unit, isOpened: true, quantity: flavor.quantity, openRemainFraction: flavor.openRemainFraction } as LegacyItem).replace('余 ', '余');
+    return { flavor, left, stale, opened: Boolean(open), empty: !(flavor.quantity > 0) };
+  });
+  return {
+    options: [none, ...flavors.map(({ flavor, left, stale }) => plain(flavor.id, flavor.name + ' · ' + left + (stale ? ' · 开封已过期，请先处理' : '')))],
+    rows: flavors.slice().sort((a, b) => Number(a.empty) - Number(b.empty) || Number(b.opened) - Number(a.opened)).map(({ flavor, left, stale, opened, empty }): ChoiceRow => ({
+      value: flavor.id, label: flavor.name, left: empty ? '喂完了' : left, disabled: empty,
+      badge: empty ? null : stale ? { label: '开封已过期', tone: 'danger' } : opened ? { label: '已开封', tone: 'opened' } : null
+    }))
+  };
+}
+
 function cover(app: LegacyApp, item: LegacyItem) {
   const found = coverOf(app, item);
   return found.src ? found : null;
@@ -91,14 +112,7 @@ function buildStock(app: LegacyApp, draft: FeedDraft, batches: BatchView[]): Par
       ]
     },
     flavor: {
-      shown: hasFlavor, fixed: Boolean(draft.oldFlavor),
-      options: [plain('', '请选择口味'), ...draft.oldFlavor ? [plain(draft.oldFlavor.id, draft.oldFlavor.name)] : (item?.flavors ?? []).map(flavor => {
-        const stale = Domain.stockExpiryEntries(item!).some(entry => entry.flavor === flavor && entry.opened && entry.evaluation.openRemaining !== null && entry.evaluation.openRemaining < 0);
-        // 开着的那件只写实际剩的，和没分口味的商品一样：「余1罐 + 1/2罐」
-        const left = countsBySticks(item) && flavor.quantity > 0 ? '余' + Utils.formatQuantity(stockLeft(flavor), item!.unit!)
-          : Utils.formatStockBalance({ unit: item!.unit, isOpened: true, quantity: flavor.quantity, openRemainFraction: flavor.openRemainFraction } as LegacyItem).replace('余 ', '余');
-        return plain(flavor.id, flavor.name + ' · ' + left + (stale ? ' · 开封已过期，请先处理' : ''));
-      })]
+      shown: hasFlavor, fixed: Boolean(draft.oldFlavor), ...flavorChoices(app, draft, item)
     },
     expired: { shown: expired || openExpired, text: expired ? '这一袋已过期，不建议继续喂食' : '这一袋开封保鲜期已过，不建议继续喂食', canSwap: !draft.fixedProduct },
     manual: {
