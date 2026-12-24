@@ -18,9 +18,13 @@
 .ios-btn-l { min-height: 44px; padding-inline: var(--space-20); font-size: var(--fs-emph); }
 .ios-btn-s { height: 28px; min-height: 28px; padding: 0 var(--space-12); font-size: var(--fs-support); gap: var(--space-4); box-shadow: none; }
 
+/* 卡片里「记一顿」的按钮（记喂食、记午餐、换一款）：和粮仓库存卡片的「记喂食」一样大，点按范围 44 */
+.ios-btn-log { position: relative; flex: none; height: 36px; min-width: 78px; min-height: 36px; margin: 0; padding: 0 var(--space-8); border-radius: var(--radius-pill); font-size: var(--fs-body); font-weight: var(--fw-heavy); gap: 5px; white-space: nowrap; }
+.ios-btn-log::after { content: ""; position: absolute; inset: -4px 0; }
+
 /* Primary: solid orange, one per area */
 .ios-btn-primary { box-shadow: 0 6px 14px var(--color-primary-shadow); }
-.ios-btn-primary.ios-btn-s { box-shadow: 0 3px 8px var(--color-primary-shadow); }
+.ios-btn-primary:is(.ios-btn-s, .ios-btn-log) { box-shadow: 0 3px 8px var(--color-primary-shadow); }
 .ios-btn-primary:disabled { background: var(--disabled-bg); color: var(--disabled-text); box-shadow: none; opacity: 1; }
 
 /* Secondary: cream, icons orange */

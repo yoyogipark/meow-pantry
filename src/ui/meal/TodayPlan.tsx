@@ -113,8 +113,8 @@ function Current({ meal, actions }: { meal: CurrentMeal; actions: PlanCardAction
       </div>
       <div className="meal-actions">
         {missing
-          ? <button type="button" className="ios-btn ios-btn-primary" data-meal-replace={slot} onClick={() => actions.replace(slot, missing.key)}>{missing.missing}</button>
-          : <button type="button" className="ios-btn ios-btn-primary" data-meal-record={slot} disabled={!meal.ready} onClick={() => actions.record(slot)}>记{meal.label}</button>}
+          ? <button type="button" className="ios-btn ios-btn-primary ios-btn-log" data-meal-replace={slot} onClick={() => actions.replace(slot, missing.key)}>{missing.missing}</button>
+          : <button type="button" className="ios-btn ios-btn-primary ios-btn-log" data-meal-record={slot} disabled={!meal.ready} onClick={() => actions.record(slot)}>记{meal.label}</button>}
         <button type="button" className="ios-btn-text" data-meal-adjust={slot} onClick={() => actions.adjust(slot)}>有变化 ›</button>
       </div>
     </div>

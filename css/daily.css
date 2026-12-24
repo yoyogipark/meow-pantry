@@ -358,7 +358,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .meal-line b { flex: none; color: var(--text-title); font-size: var(--fs-heading); font-weight: var(--fw-heavy); font-variant-numeric: tabular-nums; }
 .meal-line small { font-size: var(--fs-support); font-weight: var(--fw-semibold); }
 .meal-actions { display: grid; justify-items: center; gap: var(--space-10); }
-.meal-actions .ios-btn { min-width: 72px; min-height: 44px; padding: 0 var(--space-14); border-radius: var(--radius-pill); font-size: var(--fs-emph); white-space: nowrap; }
 .meal-today .meal-actions .ios-btn-text { position: relative; color: var(--text-body); font-size: var(--fs-support); font-weight: var(--fw-semibold); }
 .meal-today .meal-actions .ios-btn-text::after { content: ""; position: absolute; inset: -5px -14px -10px; }
 /* 商品名放不下（TodayPlan.tsx useFit）：字小一点、多一行，高度不变 */
@@ -417,7 +416,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   .meal-notes--side .meal-now--long { grid-template-columns: minmax(0, 1fr) auto; }
   .meal-notes--side .meal-now:not(.meal-now--long) .meal-product--noted { -webkit-line-clamp: 1; }
   .meal-notes--side .meal-amount--long { font-size: var(--fs-display); }
-  .meal-notes--side .meal-actions .ios-btn { padding: 0 var(--space-12); }
 }
 @media (max-width: 359px) {
   .meal-photos img { width: 46px; height: 46px; }

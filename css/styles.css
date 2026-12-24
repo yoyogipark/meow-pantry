@@ -92,19 +92,6 @@ html { scrollbar-gutter: stable; }
   padding: 0;
   gap: var(--space-6);
 }
-.btn-feed--compact {
-  background: transparent;
-  padding: 0;
-}
-.btn-feed--compact .btn-feed__content {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-6);
-  height: 32px;
-  padding-inline: var(--space-8);
-  border-radius: var(--radius-card);
-  background: var(--feed-fill);
-}
 
 .ios-btn:active {
   transform: scale(0.97);
@@ -1369,7 +1356,6 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 #forecastValues > div { min-width: 0; padding: 0 var(--card-gap); }
 #forecastValues > div + div { border-inline-start: var(--border-default-width) solid var(--feeding-border); }
 #forecastValues p { margin: var(--space-2) 0 0; overflow-wrap: anywhere; }
-#forecastValues strong { color: var(--text-main); font-size: var(--font-number); font-weight: var(--fw-medium); }
 .feeding-timeline > summary {
   display: flex; align-items: center; gap: var(--space-6); list-style: none; cursor: pointer;
 }
@@ -4525,7 +4511,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   border: 0; border-radius: 0; background: transparent;
 }
 
-#forecastValues.forecast-values strong { color: var(--text-main); font-size: var(--fs-emph); font-weight: var(--fw-semibold); white-space: nowrap; }
 #forecastValues.forecast-values strong.is-empty { color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); }
 #forecastValues.forecast-values > i { align-self: center; width: 1px; height: 14px; background: var(--border-warm); }
 #viewStats .filter-chips > :is(.pill-chip, .subfilter-chip):not(.active) { background: var(--secondary-bg); }
@@ -4780,9 +4765,11 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewStats .attention-pill { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--space-8); border-radius: var(--radius-pill); background: var(--row-bg); color: var(--row-ink); font-size: var(--fs-caption); font-weight: var(--fw-bold); white-space: pre; }
 #viewStats .attention-pill b { color: inherit; font-size: var(--fs-support); }
 #viewStats .attention-row > .ui-icon { flex: none; }
-#viewStats .attention-row .btn-feed { position: relative; flex: none; height: 30px; margin: 0; border-radius: var(--radius-pill); font-size: var(--fs-support); font-weight: var(--fw-heavy); }
-#viewStats .attention-row .btn-feed::after { content: ""; position: absolute; inset: -7px 0; }
-#viewStats #priorityFeedList > .attention-row:first-child .btn-feed { --feed-fill: var(--color-primary); --feed-ink: var(--text-on-accent); }
+/* 按钮统一后宽了 4px，从中间的空隙里让回来，商品名那一格不变窄 */
+#viewStats .attention-row .btn-feed { margin-left: calc(-1 * var(--space-4)); }
+#viewStats .attention-row .btn-feed:active { --feed-fill: var(--secondary-pressed); }
+#viewStats #priorityFeedList > .attention-row:first-child .btn-feed { --feed-fill: var(--color-primary); --feed-ink: var(--text-on-accent); box-shadow: 0 3px 8px var(--color-primary-shadow); }
+#viewStats #priorityFeedList > .attention-row:first-child .btn-feed:active { --feed-fill: var(--color-primary-hover); }
 /* 几批加起来吃不完：收起时是一叠照片，展开后只留一行小标题，竖线从标题连到最后一批 */
 #viewStats .attention-photo--stack { position: relative; }
 #viewStats .attention-photo--stack img { position: absolute; bottom: -1px; left: 4px; width: 29px; height: 29px; }
@@ -4975,7 +4962,7 @@ html body #viewStats .feeding-tabs.feeding-tabs:has(> #statsSubTabSwitch) { disp
 
 /* 粮仓储备：托盘里 3 张大便签 + 4 张小便签 */
 #viewStats .feeding-overview .reserve-heading { align-items: center; gap: var(--space-8); margin-bottom: 0; }
-#viewStats .feeding-overview .reserve-heading > .analysis-card-title { flex: 1 1 auto; min-width: 0; }
+#viewStats .feeding-overview .reserve-heading > .analysis-card-title { flex: 1 1 auto; white-space: nowrap; }
 #viewStats .feeding-overview #forecastValues.forecast-values { display: flex; flex: 0 1 auto; margin: 0; padding: 0; border: 0; background: none; }
 #viewStats .feeding-overview #forecastValues.forecast-values:empty { display: none; }
 #viewStats .feeding-overview #forecastValues strong.is-empty { color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); }
