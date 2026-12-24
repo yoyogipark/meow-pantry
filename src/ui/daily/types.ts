@@ -115,7 +115,7 @@ export interface HistoryDay {
   day: number;
   weekday: string;
   isToday: boolean;
-  foods: { totals: string; status: { key: 'ok' | 'low' | 'over'; label: string } | null; times: string; firstName: string; more: string; clock: string } | null;
+  foods: { totals: string; status: { key: 'ok' | 'low' | 'over' | 'away'; label: string } | null; times: string; firstName: string; more: string; clock: string } | null;
   /** 「全部」里的一行文字。 */
   medication: string;
   nursing: string;

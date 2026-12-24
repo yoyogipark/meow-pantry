@@ -3,7 +3,7 @@
 import { tookStock } from '../actions/logs';
 import type { FoodCategory } from '../core/forecast';
 import {
-  dailyAverage, dayEntry, mealOn, mealSlots, noTargets, planCategories, planOn, planTargets, putDay, readBook, suggestPlans, targetsOn,
+  awayOn, dailyAverage, dayEntry, mealOn, mealSlots, noTargets, planCategories, planOn, planTargets, putDay, readBook, suggestPlans, targetsOn,
   type FedRow, type MealPlan, type PlanBook, type PlanFood, type PlanMeal, type PlanSlot, type RowSlot, type Targets
 } from '../core/meal-plan';
 import { mealCategory } from './daily-view';
@@ -189,7 +189,7 @@ function nextPortion(app: LegacyApp, slot: RowSlot, food: PlanFood, choice: Stoc
   return null;
 }
 
-const keep = ({ state }: LegacyApp) => structuredClone({ items: state.items, logs: state.logs, stockHistory: state.stockHistory });
+export const keep = ({ state }: LegacyApp) => structuredClone({ items: state.items, logs: state.logs, stockHistory: state.stockHistory });
 
 /** 每样都从对应的库存里扣。有一样记不了，就全部不记。 */
 export function recordMeal(app: LegacyApp, slot: RowSlot, entries: readonly MealEntry[], time = ''): { problem: string } | RecordedMeal {
@@ -290,11 +290,13 @@ function liveTargets(app: LegacyApp, book: PlanBook, today: string): Targets {
 /** 合计和历史拿来比较的目标。没有餐单的日子用设置里的每日喂食量。 */
 export function dayTargets(app: LegacyApp, date: string): Partial<Record<FoodCategory, number>> {
   const book = bookOf(app), planned = targetsOn(book, date);
+  if (awayOn(book, date)) return {};
   if (!planned) return app.state.settings.dailyFeedGrams || {};
   return book.enabled && date === app.Utils.getFeedingDate() ? liveTargets(app, book, date) : planned;
 }
 /** 这一天是不是按餐单比较。 */
 export const plannedOn = (app: LegacyApp, date: string) => targetsOn(bookOf(app), date) !== null;
+export const isAway = (app: LegacyApp, date: string) => awayOn(bookOf(app), date);
 
 /** 今天的目标记下来，过后看历史时还能照当时的比。 */
 export function rememberToday(app: LegacyApp, book: PlanBook): void {
@@ -311,7 +313,7 @@ export function dailyRate(app: LegacyApp): { grams: Partial<Record<FoodCategory,
   if (!book.enabled) return { grams: app.state.settings.dailyFeedGrams, planned: false, average: false };
   const today = app.Utils.getFeedingDate(), from = app.Utils.shiftDaysFromDate(today, -14), eaten = new Map<string, Targets>();
   for (const log of app.state.logs) {
-    const category = log.date >= from && log.date < today ? staple(app, log) : '';
+    const category = log.date >= from && log.date < today && !awayOn(book, log.date) ? staple(app, log) : '';
     if (!category) continue;
     const day = eaten.get(log.date) ?? noTargets();
     day[category] += app.UI.getFeedingAmount(log).grams ?? 0;
@@ -325,7 +327,7 @@ export function dailyRate(app: LegacyApp): { grams: Partial<Record<FoodCategory,
 /** 最近 7 天的记录，从新到旧；今天还没喂完，不算。 */
 export function suggestion(app: LegacyApp): ReturnType<typeof suggestPlans> {
   const { Utils } = app, today = Utils.getFeedingDate(), from = Utils.shiftDaysFromDate(today, -7);
-  const rows = app.state.logs.filter(log => log.date >= from && log.date < today && staple(app, log)).map((log): FedRow => {
+  const rows = app.state.logs.filter(log => log.date >= from && log.date < today && !isAway(app, log.date) && staple(app, log)).map((log): FedRow => {
     const amount = String(log.amount || '').trim(), product = app.Domain.resolveLogProduct(log, true);
     const counted = log.category === 'can' && !/(?:g|克|kg|千克)$/i.test(amount);
     const portion = counted ? parsePortion(app, amount, { unit: log.productUnit || product.unit }) : null;

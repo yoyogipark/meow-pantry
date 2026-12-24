@@ -4,8 +4,11 @@ import type { PlanSlot, PlanUnit, RowSlot } from '../../core/meal-plan';
 import type { Cover } from '../components/Photo';
 
 /** 每日记录里的卡片。没设餐单时是 'setup'；不显示时是 null。 */
-export type PlanCardView = 'setup' | null | TodayPlan;
+export type PlanCardView = 'setup' | null | TodayPlan | AwayCardView;
 export interface TodayPlan {
+  kind: 'today';
+  /** 「出门」按钮上的字；定好了还没出发时是「3天后」。 */
+  trip: string;
   /** 只有一份餐单时为空，不显示标签。 */
   plans: { id: string; name: string; selected: boolean; iconHtml: string }[];
   /** 大便签以外的几顿。 */
@@ -89,7 +92,44 @@ export interface PlanPageView {
 export interface MealSheetView { key: number; title: string; heading: string; late: string; time: string; timeText: string; foods: FoodRowView[]; saveLabel: string; ready: boolean }
 export interface PickerView { key: number; title: string; message: string; options: { id: string; cover: Cover; name: string; detail: string }[]; chosen: string; ok: string }
 
+// ---- 出门 ----
+
+export type TripPlaceName = 'home' | 'carry' | 'host';
+/** 出门中：今日餐单换成这张卡片。 */
+export interface AwayCardView {
+  kind: 'away';
+  /** 「第 2 天」 */
+  day: string;
+  until: string;
+  /** 还有几天；今天回家或已经过了就是空的，只写 word。 */
+  number: string;
+  word: string;
+  place: string;
+  notes: { label: string; number: string; unit: string }[];
+}
+interface TripDateView { value: string; text: string; note: string; min?: string }
+export interface LeaveSheetView {
+  editing: boolean;
+  from: TripDateView;
+  to: TripDateView;
+  days: { days: number; label: string; selected: boolean }[];
+  place: TripPlaceName;
+  planId: string;
+  plans: { id: string; name: string }[];
+  /** enough 是 null 表示算不出。 */
+  needs: { label: string; amount: string; enough: boolean | null; text: string }[];
+}
+export interface BackSheetView {
+  /** field：自己填吃了多少；null 是不用填。 */
+  foods: { key: string; cover: Cover; name: string; detail: string; error: string; canChange: boolean; changing: boolean; field: string | null; unit: string }[];
+  summary: string;
+  ready: boolean;
+}
+
 export interface PlanCardActions {
+  /** 出门：填日期，或者改日期。 */
+  leave(): void;
+  comeBack(): void;
   setUp(): void;
   closeHint(): void;
   choosePlan(id: string): void;

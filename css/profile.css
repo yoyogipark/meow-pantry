@@ -3830,6 +3830,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
   display: inline-block; flex: none; padding: 1px 7px; border-radius: var(--radius-10); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 14px; white-space: nowrap;
 }
 #dailyHistory .daily-history-status[data-status="ok"] { background: var(--history-ok-bg); color: var(--tone-fresh-text); }
+#dailyHistory .daily-history-status[data-status="away"] { background: var(--secondary-bg); color: var(--secondary-text); }
 #dailyHistory .daily-history-status[data-status="low"] { background: var(--history-low-bg); color: var(--tone-soon-text); }
 #dailyHistory .daily-history-status[data-status="over"] { background: var(--history-over-bg); color: var(--tone-soon-text); }
 #dailyHistory .daily-history-today { background: var(--history-today-bg); color: var(--text-link); }

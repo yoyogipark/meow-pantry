@@ -1084,6 +1084,92 @@ const flows = {
     assert.equal(await app.dailyRowCount(), 1, '记录还在');
   },
 
+  async '出门：算够不够，回来一次扣库存，能撤销，不留喂食记录'(app) {
+    const { page } = app;
+    const stock = () => page.evaluate(() => ['鸡肉猫粮', '三文鱼罐'].map(name => { const item = MeowPantry.state.items.find(entry => entry.name === name && !entry.sourceBatchId); return [item.quantity, Math.round((item.openRemainFraction || 0) * 1000) / 1000]; }));
+    const pickDate = (id, date) => page.evaluate((field, value) => {
+      const input = document.getElementById(field);
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }, id, date);
+    await app.clearSamples();
+    await app.addDry();
+    await app.addCan();
+    await page.evaluate(() => new Promise(resolve => {
+      const { state, Storage, UI } = MeowPantry, dry = state.items.find(item => item.name === '鸡肉猫粮');
+      Object.assign(dry, { quantity: 1, unit_net_weight_g: 1000, isOpened: true, openedDate: '2026-11-20', openDaysLimit: 45, openRemainFraction: 0.5 });
+      const food = (category, amount, unit, name = '', brand = '') => ({ category, brand, name, amount, unit, scoopGrams: 0, soaked: false });
+      state.settings.mealPlans = { version: 1, enabled: true, plans: [{ id: 'a', name: '混合', meals: [
+        { slot: 'breakfast', foods: [food('dry', 30, 'g', dry.name, dry.brand)] }, { slot: 'dinner', foods: [food('can', 1, 'piece')] }] }] };
+      Storage.saveToStorage(false, () => { UI.renderAll(); resolve(); });
+    }));
+    const before = await stock();
+    assert.deepEqual(before, [[1, 0.5], [3, 0]]);
+    await app.tab('daily');
+
+    // 5 天要 5 罐，家里只有 3 罐；吃对方的就不用算
+    await page.tap('#leaveBtn');
+    await pickDate('tripFrom', '2026-11-30');
+    await pickDate('tripTo', '2026-12-04');
+    assert.match(await page.text('#tripNeeds'), /猫粮大约要 150克 ✓ 够，家里有 500克 湿粮大约要 5罐 还差 2罐/);
+    await page.tap('[data-trip-place=host]');
+    assert.match(await page.text('#tripNeeds'), /家里的库存不动/);
+    await page.tap('[data-trip-place=home]');
+    await page.tap('#saveTripBtn');
+    await app.toast('路上小心');
+    assert.match(await page.text('#dailyMealPlan'), /出门中 改日期 › 第 3 天 12月4日回家 2 ?天后回家 在家，有人上门喂 回来了/);
+    assert.match(await page.text('#dailyTotals'), /出门，不比目标/);
+    await app.reload();
+    await app.tab('daily');
+    assert.match(await page.text('#dailyMealPlan'), /出门中/, '重新打开还在出门');
+
+    // 今天中午回来：3 顿早餐、2 顿晚餐；看预览不动库存
+    await page.tap('#tripBackBtn');
+    assert.match(await page.text('.trip-sheet'), /鸡肉猫粮 大概剩 41% · 410克.*三文鱼罐 在库还有 1罐/);
+    assert.deepEqual(await stock(), before);
+    await page.tap('#arriveBtn');
+    await app.toast('欢迎回家，库存已对好');
+    assert.deepEqual(await stock(), [[1, 0.41], [1, 0]]);
+    assert.equal(await app.dailyRowCount(), 0, '不留喂食记录');
+    assert.match(await app.todayMeal('breakfast'), /^早餐 出门$/, '已经在外面吃过的不催');
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    assert.deepEqual(await stock(), before);
+    assert.match(await page.text('#dailyMealPlan'), /出门中/);
+
+    // 差得多：罐头直接填，开着的一袋接着用「还剩多少」改
+    await page.tap('#tripBackBtn');
+    await page.tap('[data-trip-food="0"] .seg button', '改一下');
+    await page.tap('[data-trip-food="1"] .seg button', '改一下');
+    await page.type('[data-trip-amount="1"]', '9');
+    assert.match(await page.text('[data-trip-food="1"]'), /没这么多，家里有 3罐/);
+    assert.equal(await page.evaluate(() => document.getElementById('arriveBtn').disabled), true);
+    await page.type('[data-trip-amount="1"]', '1');
+    await page.tap('#arriveBtn');
+    await page.tap('[data-left="25"]');
+    await page.tap('#saveLeftBtn');
+    await app.toast('余量已改为 25%');
+    assert.deepEqual(await stock(), [[1, 0.25], [2, 0]]);
+    await app.reload();
+    assert.deepEqual(await stock(), [[1, 0.25], [2, 0]]);
+    await app.tab('pantry');
+    const history = await app.stockHistory();
+    assert.ok(history.includes('出门 11月30日–12月2日，按餐单算的'), history);
+    await app.closeHistory();
+
+    // 提前定好，再取消
+    await app.tab('daily');
+    await page.tap('#leaveBtn');
+    await pickDate('tripFrom', '2026-12-05');
+    await page.tap('#saveTripBtn');
+    await app.toast('定好了，12月5日出发');
+    assert.equal(await page.text('#leaveBtn'), '3天后');
+    await page.tap('#leaveBtn');
+    await page.tap('#closeTripBtn');
+    await app.toast('已取消出门');
+    assert.equal(await page.text('#leaveBtn'), '出门');
+  },
+
   async '餐单：过期的只提醒，照样能记'(app) {
     await app.clearSamples();
     await app.addDry({ name: '过期猫粮', produced: '2022-01-01' });

@@ -47,6 +47,21 @@ async function load() {
   assert.deepEqual(messy.snacks, [], '以前存的餐单没有零食，照常能读');
   assert.deepEqual(planTargets([{ slot: 'breakfast', foods: [dry(25), treat({ category: 'freeze', amount: 7, unit: 'g' })] }], () => 0), { dry: 25, can: 0, freeze: 0 });
 
+  // 出门：看不懂的丢掉；没回来时过了日期也算出门；几顿加起来按勺的换成克
+  const { awayOn, eatenAway, addUp } = core;
+  const trip = (from, to, extra = {}) => ({ from, to, place: 'home', planId: 'a', ...extra });
+  const away = readBook({ version: 1, enabled: true, plans: [plan('a', ['breakfast', dry(25)])], trip: trip('2026-12-10', '2026-12-12'),
+    trips: [trip('2026-12-01', '2026-12-03', { place: 'host', slots: ['breakfast', 'nope'] }), trip('2026-12-05', '2026-12-04'), trip('x', '2026-12-04'), trip('2026-12-01', '2026-12-02', { place: '?' }), null] });
+  assert.deepEqual(away.trips, [trip('2026-12-01', '2026-12-03', { place: 'host', slots: ['breakfast'] })]);
+  assert.deepEqual(readBook(JSON.parse(JSON.stringify(away))), away);
+  assert.deepEqual(['2026-11-30', '2026-12-01', '2026-12-03', '2026-12-04', '2026-12-09', '2026-12-10', '2026-12-20'].map(date => awayOn(away, date)), [false, true, true, false, false, true, true]);
+  assert.deepEqual([eatenAway(away, '2026-12-03'), eatenAway(away, '2026-12-02')], [['breakfast'], []]);
+  assert.equal(readBook({ version: 1, enabled: false, plans: away.plans, trip: away.trip }).trip, null, '停用餐单就没有出门');
+  assert.deepEqual([messy.trip, messy.trips], [null, []], '以前存的餐单没有出门，照常能读');
+  const scoop = { ...dry(2), unit: 'scoop', scoopGrams: 12 };
+  assert.deepEqual(addUp([{ slot: 'breakfast', foods: [dry(25), scoop] }, { slot: 'dinner', foods: [dry(25), can(0.5)] }, { slot: 'late_night', foods: [can(0.5)] }])
+    .map(({ category, amount, unit }) => [category, amount, unit]), [['dry', 74, 'g'], ['can', 1, 'piece']]);
+
   // 默认接着用昨天那份；中途换餐单时，喂过的几顿仍按原来的
   const book = readBook({ version: 1, enabled: true, plans: [plan('粮', ['breakfast', dry(25)], ['dinner', dry(25)]), plan('罐', ['breakfast', can(1)], ['dinner', can(1)])] });
   const targets = { dry: 50, can: 0, freeze: 0 }, wet = { dry: 0, can: 170, freeze: 0 };

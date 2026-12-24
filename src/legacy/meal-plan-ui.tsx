@@ -6,6 +6,7 @@ import { MealSheet } from '../ui/meal/MealSheet';
 import { Picker } from '../ui/meal/Picker';
 import { PlanPage } from '../ui/meal/PlanPage';
 import type { FoodActions, MealShell, PickerView, PlanCardActions, PlanCardView, PlanPageActions } from '../ui/meal/types';
+import { installTrip } from './trip-ui';
 import { pageMounter } from '../ui/mountPage';
 import { legacyApp } from './globals';
 import {
@@ -297,6 +298,7 @@ export function installMealPlan(): MealPlanCard {
       app.UI.openConfirm('停用喂食餐单？', '恢复用原来的每日喂食量。写好的餐单会留着，下次还能接着用。', '停用', () => {
         const book = bookOf(app);
         book.enabled = false;
+        book.trip = null;
         putDay(book, { date: today(), planId: '', targets: { dry: 0, can: 0, freeze: 0 } });
         keepBook(app, book);
         closePage();
@@ -397,7 +399,10 @@ export function installMealPlan(): MealPlanCard {
 
   // ---- 每日记录的卡片 ----
 
+  const trip = installTrip(app);
   const actions: PlanCardActions = {
+    leave: () => { saveNow(); trip.leave(); },
+    comeBack: () => trip.back(),
     setUp: () => openPage(),
     closeHint() {
       keepBook(app, { ...bookOf(app), hintClosed: true });
@@ -487,7 +492,8 @@ export function installMealPlan(): MealPlanCard {
         viewing = '';
         viewingDay = today();
       }
-      return withStock(() => buildPlanCard(app, viewing));
+      const book = bookOf(app);
+      return withStock(() => trip.card(book) ?? buildPlanCard(app, viewing, trip.label(book)));
     }
   };
 }

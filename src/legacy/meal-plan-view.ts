@@ -1,8 +1,8 @@
 // 整理餐单卡片和一样食物要显示的内容。
 
-import { mealSlots, planCategories, planOn, type MealPlan, type PlanFood, type PlanMeal, type RowSlot } from '../core/meal-plan';
+import { eatenAway, mealSlots, planCategories, planOn, type MealPlan, type PlanFood, type PlanMeal, type RowSlot } from '../core/meal-plan';
 import type { Cover } from '../ui/components/Photo';
-import type { FoodRowView, MealMini, PlanCardView, TodayFood } from '../ui/meal/types';
+import type { FoodRowView, MealMini, TodayPlan, TodayFood } from '../ui/meal/types';
 import type { LegacyApp, LegacyItem } from './globals';
 import { amountText, bookOf, choiceName, choicesFor, fedOn, hasStarted, isLate, mealsToday, pieceText, sameProduct, slotNames, snacksOn, stockChoices, whyMissing, type StockChoice } from './meal-plan';
 import { unitGrams, usageUnitOf } from './feed-portion';
@@ -11,7 +11,7 @@ import { coverOf } from './pantry-cards';
 export const slotIcon = ({ Utils }: LegacyApp, slot: RowSlot) => Utils.mealSlotOptions().find(option => option.id === slot)?.icon || 'utensils';
 export const foodKey = (slot: RowSlot, index: number) => slot + '|' + index;
 
-const foodCover = (app: LegacyApp, food: PlanFood, item?: LegacyItem) =>
+export const foodCover = (app: LegacyApp, food: PlanFood, item?: LegacyItem) =>
   coverOf(app, item ?? app.state.items.find(entry => entry.category === food.category && sameProduct(food, entry)) ?? { category: food.category });
 
 /** 一批库存的情况：「开封余半罐」「在库 6罐 · 2027年3月到期」。 */
@@ -69,11 +69,12 @@ function planPhotos(app: LegacyApp, plans: readonly MealPlan[], snacks: readonly
 }
 
 /** viewing：用户点开的那一顿。 */
-export function buildPlanCard(app: LegacyApp, viewing: RowSlot | ''): PlanCardView {
+/** trip：「出门」按钮上的字。 */
+export function buildPlanCard(app: LegacyApp, viewing: RowSlot | '', trip: string): TodayPlan | 'setup' | null {
   const { Utils } = app, book = bookOf(app);
   if (!book.enabled) return !book.hintClosed && planCategories.some(category => stockChoices(app, category).length) ? 'setup' : null;
   const today = Utils.getFeedingDate(), current = planOn(book, today)!, fed = fedOn(app, today), meals = mealsToday(app, book, today);
-  const waiting = meals.filter(meal => !fed.has(meal.slot));
+  const away = eatenAway(book, today), waiting = meals.filter(meal => !fed.has(meal.slot) && !away.includes(meal.slot));
   // 轮到的是已经到点的最后一顿；都没到点就是下一顿
   const next = waiting.filter(meal => hasStarted(app, meal.slot)).at(-1) ?? waiting[0];
   // 零食没有固定时间：不会自动轮到，点了才换到大便签上；给过了还能再给
@@ -85,11 +86,13 @@ export function buildPlanCard(app: LegacyApp, viewing: RowSlot | ''): PlanCardVi
   const foods = shown?.foods.map((food, index) => todayFood(app, food, foodKey(shown.slot, index)));
   if (shown === snack && foods?.length === 1 && !foods[0]!.note && given.length) foods[0]!.note = `今天给过 ${given.length} 次`;
   return {
+    kind: 'today', trip,
     plans: book.plans.length > 1 ? book.plans.map(plan => ({ id: plan.id, name: plan.name, selected: plan === current || plan.id === current.id, iconHtml: planIcon(app, plan) })) : [],
     photos: planPhotos(app, book.plans, book.snacks),
     side: !!shown && rows.length === 2 && [...waiting, ...snack ? [snack] : []].every(meal => meal.foods.length === 1),
     others: rows.filter(meal => meal !== shown).map(({ slot, foods: [food, ...more] }): MealMini => {
       const logs = slot === 'snack' ? given.length ? given : undefined : fed.get(slot), time = logs?.map(log => Utils.normalizeFeedingDateTime(log.fedAt).slice(11)).find(Boolean);
+      if (!logs && slot !== 'snack' && away.includes(slot)) return { slot, label: slotNames[slot], fed: true, late: false, value: { number: '出门', unit: '' } };
       return {
         slot, label: slotNames[slot], fed: !!logs, late: !logs && isLate(app, slot, meals.map(meal => meal.slot)),
         value: logs || !food ? { number: time || '已喂', unit: '' } : more.length ? { number: String(more.length + 1), unit: '样' } : splitAmount(amountText(app, food, choicesFor(app, food)[0]?.item.unit))

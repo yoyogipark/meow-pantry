@@ -5,7 +5,7 @@ import type { DailyHomeView, DailyRecord, DayTotals, RecordReminder, RecordType,
 import { isSnack } from './feed-draft';
 import { isFoodLog, logProduct } from './feeding-amount';
 import type { FeedingAmount, LegacyApp, LegacyLog, LogProduct } from './globals';
-import { dayTargets, plannedOn } from './meal-plan';
+import { dayTargets, isAway, plannedOn } from './meal-plan';
 
 export const staples = ['dry', 'can', 'freeze'] as const;
 export const recordTypes: Record<RecordType, string> = { food: '喂食', medication: '用药', nursing: '护理' };
@@ -155,12 +155,12 @@ function dayTotals(app: LegacyApp, logs: LegacyLog[], selected: string, isToday:
     if (grams === null) unknown++;
     else totals[category as keyof typeof totals] += grams;
   }
-  const targets = dayTargets(app, selected), planned = plannedOn(app, selected);
+  const away = isAway(app, selected), targets = dayTargets(app, selected), planned = away || plannedOn(app, selected);
   const isYesterday = !isToday && selected === Utils.shiftDaysFromDate(Utils.getTodayStr(), -1);
   return {
     title: isToday ? '今日合计' : isYesterday ? '昨日合计' : '当日合计',
     isToday,
-    dateTag: isToday ? '' : Utils.formatFeedingDate(selected) + ' · 已结束',
+    dateTag: isToday ? '' : Utils.formatFeedingDate(selected) + (away ? ' · 出门' : ' · 已结束'),
     cells: staples.map((category): TotalCell => {
       const eaten = totals[category];
       const target = Number(targets[category]);
@@ -182,7 +182,7 @@ function dayTotals(app: LegacyApp, logs: LegacyLog[], selected: string, isToday:
     }),
     treatGrams: totals.treat > 0 ? Utils.formatNumber(totals.treat, 0) : '',
     unknown: unknown ? Utils.formatQuantity(unknown, '条') + '份量无法换算，未计入合计' : '',
-    compared: planned ? '对比餐单' : '对比每日喂食量',
+    compared: away ? '出门，不比目标' : planned ? '对比餐单' : '对比每日喂食量',
     planned,
     noTargets: !planned && !staples.some(category => Number(targets[category]) > 0)
   };

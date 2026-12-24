@@ -8,10 +8,12 @@ import { Markup } from '../components/Markup';
 import { Photo } from '../components/Photo';
 import { UiIcon } from '../components/UiIcon';
 import { cx } from '../cx';
+import { AwayCard, TripIcon } from './Trip';
 import type { CurrentMeal, MealMini, PlanCardActions, PlanCardView, TodayFood } from './types';
 
 export const TodayPlanCard = memo(function TodayPlanCard({ view, actions }: { view: PlanCardView; actions: PlanCardActions }) {
   if (!view) return null;
+  if (view !== 'setup' && view.kind === 'away') return <AwayCard view={view} onEdit={actions.leave} onBack={actions.comeBack} />;
   if (view === 'setup') {
     return (
       <section id="dailyMealPlan" className="meal-card meal-setup" aria-label="喂食餐单">
@@ -36,7 +38,10 @@ export const TodayPlanCard = memo(function TodayPlanCard({ view, actions }: { vi
       <div className="stitch-pad meal-pad">
         <div className="meal-today-head">
           <h3 id="dailyMealPlanTitle" className="meal-title">今日餐单</h3>
-          <button id="editMealPlanBtn" type="button" className="ios-btn-text" onClick={actions.setUp}>修改 ›</button>
+          <span className="meal-head-actions">
+            <button id="leaveBtn" type="button" className="ios-btn ios-btn-secondary ios-btn-s meal-trip-btn" aria-label={view.trip === '出门' ? '出门' : '出门，' + view.trip} onClick={actions.leave}><TripIcon name="suitcase" size={16} />{view.trip}</button>
+            <button id="editMealPlanBtn" type="button" className="ios-btn-text" onClick={actions.setUp}>修改 ›</button>
+          </span>
         </div>
         <div className={cx('meal-notes', view.side && 'meal-notes--side', !view.current && 'meal-notes--bare')}>
           {view.current && <Current meal={view.current} actions={actions} />}

@@ -60,6 +60,7 @@
           confirmModalBackdrop: UI.closeConfirm,
           flavorOpenModalBackdrop: UI.closeFlavorOpenModal,
           leftSheetBackdrop: UI.closeLeftSheet,
+          tripBackdrop: function () { UI.requestCloseTrip(); },
           itemModalBackdrop: UI.requestCloseItemModal,
           feedModalBackdrop: UI.requestCloseFeedModal,
           mealPlanBackdrop: function () { UI.requestCloseMealPlan(); },

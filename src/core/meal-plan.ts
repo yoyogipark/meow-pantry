@@ -41,13 +41,20 @@ export interface PlanDay {
   /** 这一天实际的目标，例如开的罐头大小不同。只管这一天。 */
   dayTargets?: Targets;
 }
-/** snacks：每天给的零食，每份餐单共用。 */
-export interface PlanBook { version: 1; enabled: boolean; hintClosed: boolean; plans: MealPlan[]; days: PlanDay[]; snacks: PlanFood[] }
+/** home：在家，有人上门喂；carry：寄养，自己带粮；host：寄养，吃对方的。 */
+export const tripPlaces = ['home', 'carry', 'host'] as const;
+export type TripPlace = typeof tripPlaces[number];
+/** 出门的日期，头尾都算。planId 是这几天按哪份餐单。 */
+/** slots：回来那天已经在外面吃过的几顿，不用再记。 */
+export interface Trip { from: string; to: string; place: TripPlace; planId: string; slots?: PlanSlot[] }
+/** snacks：每天给的零食，每份餐单共用。trip：定好还没回来的；trips：以前出过的门。 */
+export interface PlanBook { version: 1; enabled: boolean; hintClosed: boolean; plans: MealPlan[]; days: PlanDay[]; snacks: PlanFood[]; trip: Trip | null; trips: Trip[] }
 
 export const maxPlans = 5;
 export const maxNameLength = 6;
 const maxDays = 800;
 const maxFoods = 8;
+const maxTrips = 100;
 
 const object = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
@@ -92,9 +99,14 @@ function readDay(raw: unknown): PlanDay | null {
   if (object(raw.dayTargets)) day.dayTargets = readTargets(raw.dayTargets);
   return day;
 }
+function readTrip(raw: unknown): Trip | null {
+  if (!object(raw) || !validDate(raw.from) || !validDate(raw.to) || raw.to < raw.from || !(tripPlaces as readonly unknown[]).includes(raw.place)) return null;
+  const slots = Array.isArray(raw.slots) ? raw.slots.filter(isSlot) : [];
+  return { from: raw.from, to: raw.to, place: raw.place as TripPlace, planId: text(raw.planId), ...slots.length && { slots } };
+}
 /** 设置里存的餐单。没有、看不懂或来自更新的版本时，当作没设置。 */
 export function readBook(raw: unknown): PlanBook {
-  const book: PlanBook = { version: 1, enabled: false, hintClosed: false, plans: [], days: [], snacks: [] };
+  const book: PlanBook = { version: 1, enabled: false, hintClosed: false, plans: [], days: [], snacks: [], trip: null, trips: [] };
   if (!object(raw) || raw.version !== 1) return book;
   book.hintClosed = raw.hintClosed === true;
   for (const plan of Array.isArray(raw.plans) ? raw.plans.map(readPlan) : []) {
@@ -104,6 +116,8 @@ export function readBook(raw: unknown): PlanBook {
   book.days = Array.from(days.values()).sort((a, b) => a.date < b.date ? -1 : 1);
   book.snacks = (Array.isArray(raw.snacks) ? raw.snacks : []).map(readSnack).filter(food => food !== null).slice(0, maxFoods);
   book.enabled = raw.enabled === true && book.plans.length > 0;
+  book.trip = book.enabled ? readTrip(raw.trip) : null;
+  book.trips = (Array.isArray(raw.trips) ? raw.trips : []).map(readTrip).filter(trip => trip !== null).slice(-maxTrips);
   return book;
 }
 
@@ -131,6 +145,28 @@ export function mealOn(book: PlanBook, date: string, slot: PlanSlot): PlanMeal |
 }
 export function putDay(book: PlanBook, day: PlanDay): void {
   book.days = [...book.days.filter(known => known.date !== day.date), day].sort((a, b) => a.date < b.date ? -1 : 1).slice(-maxDays);
+}
+
+// ---- 出门 ----
+
+/** 这一天出门了：没逐顿记不算漏喂，也不算进平均。还没回来时，过了回家日期也算。 */
+export const awayOn = (book: PlanBook, date: string): boolean =>
+  (book.trip !== null && date >= book.trip.from) || book.trips.some(trip => date >= trip.from && date <= trip.to);
+
+/** 回来那天，出门时已经吃过的几顿。 */
+export const eatenAway = (book: PlanBook, date: string): readonly PlanSlot[] => book.trips.filter(trip => trip.to === date).flatMap(trip => trip.slots ?? []);
+
+const sameFood = (a: PlanFood, b: PlanFood) => a.category === b.category && a.brand === b.brand && a.name === b.name && a.unit === b.unit;
+/** 几顿加起来，每样一共多少；按勺的换成克。 */
+export function addUp(meals: readonly PlanMeal[]): PlanFood[] {
+  const totals: PlanFood[] = [];
+  for (const food of meals.flatMap(meal => meal.foods)) {
+    const plain: PlanFood = food.unit === 'scoop' ? { ...food, amount: food.amount * food.scoopGrams, unit: 'g' } : { ...food };
+    const known = totals.find(total => sameFood(total, plain));
+    if (known) known.amount = Math.round((known.amount + plain.amount) * 100) / 100;
+    else totals.push(plain);
+  }
+  return totals;
 }
 
 // ---- 目标 ----

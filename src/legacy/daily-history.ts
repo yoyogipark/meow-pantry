@@ -4,7 +4,7 @@ import type { HistoryBlock, HistoryDay, HistoryFilter, HistoryView, RecordType }
 import { careReminder, clockSeconds, createdAt, feedingTime, isCareLog, knownBrand, mealCategory, nursingProjects, recordType, recordTypes, staples, timeLabel } from './daily-view';
 import { isFoodLog, logProduct } from './feeding-amount';
 import type { LegacyApp, LegacyLog } from './globals';
-import { dayTargets } from './meal-plan';
+import { dayTargets, isAway } from './meal-plan';
 
 export function buildHistoryView(app: LegacyApp, logsByDate: Map<string, LegacyLog[]>, filter: HistoryFilter, limit: number, today: string): HistoryView {
   const { Utils, Storage } = app;
@@ -104,7 +104,8 @@ function foodTotals(app: LegacyApp, foods: LegacyLog[]): string {
 }
 
 /** 和每日目标比较。只要有一笔份量不确定就不判断；零食不算，目标只加当天喂过的类别。 */
-function targetStatus(app: LegacyApp, foods: LegacyLog[], date: string, today: string): { key: 'ok' | 'low' | 'over'; label: string } | null {
+function targetStatus(app: LegacyApp, foods: LegacyLog[], date: string, today: string): { key: 'ok' | 'low' | 'over' | 'away'; label: string } | null {
+  if (isAway(app, date)) return { key: 'away', label: '出门' };
   const targets = dayTargets(app, date);
   const meals = foods.filter(log => mealCategory(app, log) !== 'treat');
   let eaten = 0;

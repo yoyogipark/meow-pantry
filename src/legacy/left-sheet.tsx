@@ -18,6 +18,8 @@ const canUnits = ['罐', '杯', '盒', '瓶', '碗'];
 export function installLeftSheet(): void {
   const app = legacyApp();
   const mount = pageMounter('leftSheetBackdrop');
+  /** 关掉以后接着做的事（出门回来一样一样对）。 */
+  let after: (() => void) | undefined;
   let item: LegacyItem | undefined, opened = 0, saved = '', daily = 0;
   let text = '', unit: 'g' | '%' = 'g', finishing = false, all = false, logMeal = false, pieces = '', mealDate = '';
 
@@ -60,7 +62,8 @@ export function installLeftSheet(): void {
   }
   const show = () => { if (item) mount(<LeftSheet key={opened} view={buildView()} actions={actions} />); };
 
-  function open(target: LegacyItem): void {
+  function open(target: LegacyItem, next?: () => void): void {
+    after = next;
     const { grams } = dailyRate(app);
     item = target;
     opened++;
@@ -78,6 +81,9 @@ export function installLeftSheet(): void {
   function close(): void {
     item = undefined;
     app.UI.hideModal('leftSheetBackdrop');
+    const next = after;
+    after = undefined;
+    next?.();
   }
 
   function save(): void {

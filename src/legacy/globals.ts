@@ -681,9 +681,10 @@ export interface LegacyUI {
   mountFlavorOpen?(): void;
   openFlavorOpenModal?(item: LegacyItem): void;
   closeFlavorOpenModal?(): void;
+  requestCloseTrip?(): void;
   mountLeftSheet?(): void;
   /** 打开「还剩多少？」。 */
-  openLeftSheet?(item: LegacyItem): void;
+  openLeftSheet?(item: LegacyItem, after?: () => void): void;
   closeLeftSheet?(): void;
   mountHistory?(): void;
   /** itemId 为空时显示全部；byProduct 表示同款的几批合在一起。 */
