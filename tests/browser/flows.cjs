@@ -147,6 +147,24 @@ const flows = {
     await app.cardShows('什锦罐', '流程牌');
   },
 
+  async '看大图：品牌单独一行，商品名写全'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addCan();
+    await page.evaluate(() => {
+      const item = MeowPantry.state.items.find(entry => entry.name === '三文鱼罐');
+      Object.assign(item, { brand: "Betty's Landhausküche", name: '袋鼠肉&土豆味(含牛磺酸)主食罐头成猫配方加量装', batchCode: '拼多多' });
+      MeowPantry.UI.openLightbox(item);
+    });
+    assert.match(await page.text('#lightboxTitle'), /^Betty's Landhausküche 袋鼠肉&土豆味\(含牛磺酸\)主食罐头成猫配方加量装$/);
+    assert.match(await page.text('#lightboxMeta'), /^生产日期：.* ｜ 到期日期：.* 购入渠道：拼多多$/);
+    assert.equal(await page.evaluate(() => {
+      const title = document.getElementById('lightboxTitle'), close = document.getElementById('closeLightboxBtn');
+      return title.scrollWidth <= title.clientWidth && title.scrollHeight <= title.clientHeight + 1 && title.getBoundingClientRect().right < close.getBoundingClientRect().left;
+    }), true, '名字没有被截断，也不碰到 ×');
+    await page.tap('#closeLightboxBtn');
+  },
+
   async '还剩多少：改余量、撤销、只核销开着的一袋、一次一罐可以补记'(app) {
     const { page } = app;
     const dry = () => page.evaluate(() => { const item = MeowPantry.state.items.find(entry => entry.name === '鸡肉猫粮'); return [item.quantity, item.isOpened, item.openRemainFraction]; });

@@ -66,7 +66,7 @@ export interface HistoryView {
   pager: PagerView;
 }
 
-export interface LightboxView { key: number; title: string; photos: Cover[]; name: string; meta: string; index: number }
+export interface LightboxView { key: number; brand: string; name: string; photos: Cover[]; dates: string[]; channel: string; index: number }
 
 export interface RestoreProgressView { title: string; step: string; percent: number }
 

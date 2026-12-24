@@ -867,9 +867,16 @@ html body .delete-row.delete-row.delete-row:active { background: var(--ghost-pre
 .left-summary b { color: var(--text-title); font-weight: var(--fw-heavy); }
 .lightbox-backdrop { align-items: center; padding: var(--space-20); }
 .lightbox-card { width: 100%; max-width: 420px; padding: var(--space-16); background: var(--sheet-cream); border-radius: var(--radius-28); }
-.lightbox-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-10); }
-.lightbox-title { margin: 0; color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lightbox-meta { margin-top: var(--space-10); color: var(--text-muted); font-size: var(--fs-support); text-align: center; }
+.lightbox-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-12); margin-bottom: var(--space-10); }
+.lightbox-head .icon-btn { flex: none; }
+.lightbox-title { margin: 0; color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); line-height: 1.35; overflow-wrap: anywhere; }
+/* 品牌一行、商品名写全；没有品牌时商品名和 × 对齐 */
+.lightbox-title > span { display: block; }
+.lightbox-title > span:only-child { padding-top: 7px; }
+.lightbox-brand { margin-bottom: var(--space-2); color: var(--color-primary-text); font-size: var(--fs-support); line-height: 16px; }
+.lightbox-meta { margin-top: var(--space-10); color: var(--text-muted); font-size: var(--fs-support); line-height: 1.6; text-align: center; }
+.lightbox-meta > span { white-space: nowrap; }
+.lightbox-meta > div { overflow-wrap: anywhere; }
 .release-panel { max-width: 520px; margin: 18px auto; padding: var(--space-14) var(--space-16); }
 .release-panel.release-panel--lg { padding: 18px; }
 .release-message.release-message--tight { margin-bottom: var(--space-12); }

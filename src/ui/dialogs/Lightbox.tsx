@@ -1,6 +1,6 @@
 // 商品照片大图：左右滑动、方向键或下面的圆点切换。
 
-import { useLayoutEffect, useRef } from 'react';
+import { Fragment, useLayoutEffect, useRef } from 'react';
 import { Photo } from '../components/Photo';
 import { cx } from '../cx';
 import type { LightboxView } from './types';
@@ -14,7 +14,7 @@ export function Lightbox({ view, onShow, onClose }: { view: LightboxView; onShow
   return (
     <div className="ios-card lightbox-card">
       <div className="lightbox-head">
-        <h3 id="lightboxTitle" className="lightbox-title">{view.title}</h3>
+        <h3 id="lightboxTitle" className="lightbox-title">{view.brand && <span className="lightbox-brand">{view.brand}</span>}<span>{name}</span></h3>
         <button id="closeLightboxBtn" type="button" aria-label="关闭大图" className="icon-btn icon-btn--lg" onClick={onClose}>✕</button>
       </div>
       <div id="lightboxGallery" className="lightbox-gallery" role="region" aria-label="商品照片，可左右滑动或使用左右方向键" tabIndex={0} ref={gallery}
@@ -32,7 +32,10 @@ export function Lightbox({ view, onShow, onClose }: { view: LightboxView; onShow
         {photos.map((_, at) => <button key={at} type="button" data-photo-index={at} aria-label={`查看第 ${at + 1} 张照片`} aria-current={at === index} onClick={() => goTo(at)}><span /></button>)}
       </div>
       <p id="lightboxPosition" className={cx('lightbox-position', single && 'hidden-view')} role="status" aria-live="polite">{count > 0 && `${index + 1} / ${count}`}</p>
-      <div id="lightboxMeta" className="lightbox-meta">{view.meta}</div>
+      <div id="lightboxMeta" className="lightbox-meta">
+        {view.dates.map((text, at) => <Fragment key={text}>{at > 0 && ' ｜ '}<span>{text}</span></Fragment>)}
+        {view.channel && <div>{view.channel}</div>}
+      </div>
     </div>
   );
 }
