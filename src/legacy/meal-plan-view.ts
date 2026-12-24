@@ -32,7 +32,7 @@ function stockNote(app: LegacyApp, food: PlanFood, { opened, left, days, item, e
 }
 
 /** 「12克」拆成大数字和小单位。 */
-function splitAmount(text: string): { number: string; unit: string } {
+export function splitAmount(text: string): { number: string; unit: string } {
   const [, number = text, unit = ''] = /^(半|[\d.,/]+)(.*)$/.exec(text) ?? [];
   return { number, unit };
 }

@@ -1084,6 +1084,82 @@ const flows = {
     assert.equal(await app.dailyRowCount(), 1, '记录还在');
   },
 
+  async '喂养说明图：画出来，跟着选项变，能分享，内容下次还在'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addDry();
+    await page.evaluate(() => new Promise(resolve => {
+      const { state, Storage, UI } = MeowPantry, dry = state.items.find(item => item.name === '鸡肉猫粮');
+      dry.location = '真空储粮桶';
+      state.settings.mealPlans = { version: 1, enabled: true, plans: [{ id: 'a', name: '猫粮', meals: ['breakfast', 'lunch', 'dinner'].map(slot => ({ slot, foods: [{ category: 'dry', brand: dry.brand, name: dry.name, amount: 15, unit: 'g' }] })) }],
+        trip: { from: '2026-12-01', to: '2026-12-05', place: 'home', planId: 'a' } };
+      Storage.saveToStorage(false, () => { UI.renderAll(); resolve(); });
+    }));
+    // 记下每次画了哪些字；系统分享换成假的
+    await page.evaluate(() => {
+      const draw = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) { (window.drawn ??= []).push(text); return draw.call(this, text, ...rest); };
+      navigator.canShare = () => window.canShareNow !== false;
+      navigator.share = async data => { window.shared = [data.files[0].name, data.files[0].type, data.files[0].size > 10000]; };
+    });
+    const picture = async change => {
+      const old = await page.evaluate(() => { window.drawn = []; return document.getElementById('guidePicture')?.src ?? ''; });
+      await change();
+      for (let turn = 0; ; turn++) {
+        if (await page.evaluate(before => { const image = document.getElementById('guidePicture'); return Boolean(image && image.src !== before && image.complete && image.naturalWidth === 1125); }, old)) break;
+        assert.ok(turn < 100, '图片一直没画出来');
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      return page.evaluate(() => window.drawn.join(' '));
+    };
+    await app.tab('daily');
+    const first = await picture(() => page.tap('#tripGuideBtn'));
+    for (const part of ['拜托你啦', '12月1日 – 5日', '每天来两次，喂这些', '早上来', '晚上来', '30', '15', '鸡肉猫粮', '在真空储粮桶']) assert.ok(first.includes(part), part + '：' + first);
+    assert.ok(!first.includes('有事找我') && !first.includes('请注意'), '没填的不出现');
+    const once = await picture(() => page.tap('[data-guide-visits="1"]'));
+    assert.ok(once.includes('每天来一次，喂这些') && once.includes('45') && !once.includes('晚上来'), once);
+    assert.ok(!(await picture(() => page.tap('[data-guide=places]'))).includes('真空储粮桶'), '关掉存放位置');
+    const filled = await picture(() => page.type('#guidePhone', '090-0000-0000'));
+    assert.ok(filled.includes('有事找我') && filled.includes('090-0000-0000'));
+    assert.equal(filled.split(' ').filter(text => text === '鸡肉猫粮').length, 1, '同一款粮只写一次');
+    await page.tap('#sendGuideBtn');
+    assert.deepEqual(await page.evaluate(() => window.shared), ['喂养说明.png', 'image/png', true]);
+    await page.tap('#closeGuideBtn');
+    await app.reload();
+    await app.tab('daily');
+    await page.tap('#tripGuideBtn');
+    assert.deepEqual(await page.evaluate(() => [document.getElementById('guidePhone').value, document.querySelector('[data-guide=places]').checked, document.querySelector('[data-guide-visits="1"]').getAttribute('aria-pressed')]), ['090-0000-0000', false, 'true'], '下次不用重填');
+    await page.tap('#closeGuideBtn');
+
+    // 寄养自己带粮：按每顿写，写一共多少，不写家里放哪儿
+    await page.tap('#editTripBtn');
+    await page.tap('[data-trip-place=carry]');
+    await page.tap('#saveTripBtn');
+    await app.toastGone();
+    await page.evaluate(() => {
+      window.drawn = [];
+      const draw = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) { window.drawn.push(text); return draw.call(this, text, ...rest); };
+    });
+    const board = await picture(() => page.tap('#tripGuideBtn'));
+    for (const part of ['每天吃这些', '早餐', '午餐', '晚餐', '5 天一共约 225克']) assert.ok(board.includes(part), part + '：' + board);
+    assert.ok(!board.includes('储粮桶'), board);
+    assert.deepEqual(await page.evaluate(() => ['[data-guide=places]', '[data-guide-visits]'].map(css => Boolean(document.querySelector(css)))), [false, false]);
+    await page.tap('#closeGuideBtn');
+
+    // 有人上门、吃好几款：每次来喂的写在一起，名字后面就是份量
+    await page.evaluate(() => new Promise(resolve => {
+      const book = MeowPantry.state.settings.mealPlans;
+      book.plans[0].meals[2].foods = [{ category: 'freeze', brand: '', name: '鸡肉冻干', amount: 10, unit: 'g', soaked: true }];
+      book.trip.place = 'home';
+      book.guide.visits = 2;
+      MeowPantry.Storage.saveToStorage(false, () => { MeowPantry.UI.renderAll(); resolve(); });
+    }));
+    const both = await picture(() => page.tap('#tripGuideBtn'));
+    assert.match(both, /早上来 .*鸡肉猫粮.* 30 .*晚上来 .*鸡肉冻干 .*泡水喂.* 10 /);
+    assert.equal(both.split(' ').filter(text => ['猫粮', '冻干'].includes(text)).length, 0, '不用再写一遍是哪种：' + both);
+  },
+
   async '记护理：自定义的提醒日期选了就留住'(app) {
     await app.openQuickFeed();
     await app.feedKind('nursing');

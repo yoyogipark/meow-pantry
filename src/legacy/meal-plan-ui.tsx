@@ -403,6 +403,7 @@ export function installMealPlan(): MealPlanCard {
   const actions: PlanCardActions = {
     leave: () => { saveNow(); trip.leave(); },
     comeBack: () => trip.back(),
+    guide: () => trip.guide(),
     setUp: () => openPage(),
     closeHint() {
       keepBook(app, { ...bookOf(app), hintClosed: true });

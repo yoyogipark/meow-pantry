@@ -567,6 +567,8 @@ export interface LegacyStorage {
   confirmationStillCurrent(confirmation: Confirmation): boolean;
   /** 备份里没带回来的就医照片。 */
   getUnrestoredMedicalAttachments(): Promise<{ recordId: string; attachmentId: string }[]>;
+  /** 商品照片。 */
+  readPhoto(id: string): Promise<Blob>;
   /** 照片：选好先暂存，保存档案时一起写入。 */
   attachments: {
     stage(photo: { fileName: string; mimeType: string; blob: Blob }): Promise<{ id: string; byteSize: number }>;
@@ -682,6 +684,7 @@ export interface LegacyUI {
   openFlavorOpenModal?(item: LegacyItem): void;
   closeFlavorOpenModal?(): void;
   requestCloseTrip?(): void;
+  closeGuide?(): void;
   mountLeftSheet?(): void;
   /** 打开「还剩多少？」。 */
   openLeftSheet?(item: LegacyItem, after?: () => void): void;
@@ -826,6 +829,7 @@ export interface LegacyApp {
   };
   getCategoryGroup(category: string): CategoryGroup;
   getItemCoverSrc(item: Partial<LogProduct>): string;
+  getDefaultCoverSrc(item: { category: string }): string;
   getItemImages(item: LegacyItem): string[];
   /** 「开封」用的图标名。 */
   ICON_OPEN: string;

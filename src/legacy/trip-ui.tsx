@@ -5,6 +5,7 @@ import { BackSheet, LeaveSheet, type TripActions } from '../ui/meal/Trip';
 import type { AwayCardView, BackSheetView, LeaveSheetView } from '../ui/meal/types';
 import { pageMounter } from '../ui/mountPage';
 import type { LegacyApp, LegacyItem } from './globals';
+import { installGuide } from './guide-ui';
 import { bookOf, choiceName, hasStarted, keepBook } from './meal-plan';
 import { foodCover } from './meal-plan-view';
 import { canChangeLeft } from './stock-left';
@@ -16,7 +17,7 @@ const dayChoices: [number, string][] = [[2, '2天'], [3, '3天'], [4, '4天'], [
 interface BackFood { key: string; supply: Supply; text: string; changing: boolean; after: LegacyItem | undefined; /** 开着的一袋：对好以后用「还剩多少」改；罐头这类直接填吃了几罐。 */ opensLeft: boolean }
 
 export function installTrip(app: LegacyApp) {
-  const mount = pageMounter('tripBackdrop');
+  const mount = pageMounter('tripBackdrop'), openGuide = installGuide(app);
   const { Utils } = app, today = () => Utils.getFeedingDate();
   const labelOf = (date: string) => date === today() ? '今天' : date === Utils.shiftDaysFromDate(today(), 1) ? '明天' : Utils.getWeekdayName(date);
   let key = 0, mode: '' | 'leave' | 'back' = '', draft: Trip = { from: '', to: '', place: 'home', planId: '' }, foods: BackFood[] = [], listening = false;
@@ -159,6 +160,10 @@ export function installTrip(app: LegacyApp) {
       close();
       store(book => { book.trip = trip; }, () => app.UI.showToast(now ? '路上小心，早点回来' : `定好了，${shortDate(app, trip.from)}出发`, '', 'bottom'));
     },
+    guide() {
+      close();
+      openGuide(bookOf(app));
+    },
     cancelTrip() {
       const { trip } = bookOf(app);
       if (!trip || !app.Storage.canMutate()) return;
@@ -214,6 +219,7 @@ export function installTrip(app: LegacyApp) {
   app.UI.requestCloseTrip = close;
   return {
     card, label,
+    guide: () => openGuide(bookOf(app)),
     leave(): void {
       const book = bookOf(app), from = today();
       draft = book.trip ?? { from, to: Utils.shiftDaysFromDate(from, 2), place: book.trips.at(-1)?.place ?? 'home', planId: planOn(book, from)?.id ?? '' };

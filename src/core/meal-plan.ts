@@ -47,8 +47,10 @@ export type TripPlace = typeof tripPlaces[number];
 /** 出门的日期，头尾都算。planId 是这几天按哪份餐单。 */
 /** slots：回来那天已经在外面吃过的几顿，不用再记。 */
 export interface Trip { from: string; to: string; place: TripPlace; planId: string; slots?: PlanSlot[] }
+/** 喂养说明图上自己填的内容，下次接着用。visits：有人上门喂时一天来几次。 */
+export interface Guide { phone: string; notes: string; places: boolean; care: boolean; visits: 1 | 2 }
 /** snacks：每天给的零食，每份餐单共用。trip：定好还没回来的；trips：以前出过的门。 */
-export interface PlanBook { version: 1; enabled: boolean; hintClosed: boolean; plans: MealPlan[]; days: PlanDay[]; snacks: PlanFood[]; trip: Trip | null; trips: Trip[] }
+export interface PlanBook { version: 1; enabled: boolean; hintClosed: boolean; plans: MealPlan[]; days: PlanDay[]; snacks: PlanFood[]; trip: Trip | null; trips: Trip[]; guide?: Guide }
 
 export const maxPlans = 5;
 export const maxNameLength = 6;
@@ -117,6 +119,7 @@ export function readBook(raw: unknown): PlanBook {
   book.snacks = (Array.isArray(raw.snacks) ? raw.snacks : []).map(readSnack).filter(food => food !== null).slice(0, maxFoods);
   book.enabled = raw.enabled === true && book.plans.length > 0;
   book.trip = book.enabled ? readTrip(raw.trip) : null;
+  if (object(raw.guide)) book.guide = { phone: text(raw.guide.phone).slice(0, 30), notes: text(raw.guide.notes).slice(0, 300), places: raw.guide.places !== false, care: raw.guide.care !== false, visits: raw.guide.visits === 1 ? 1 : 2 };
   book.trips = (Array.isArray(raw.trips) ? raw.trips : []).map(readTrip).filter(trip => trip !== null).slice(-maxTrips);
   return book;
 }
@@ -156,17 +159,26 @@ export const awayOn = (book: PlanBook, date: string): boolean =>
 /** 回来那天，出门时已经吃过的几顿。 */
 export const eatenAway = (book: PlanBook, date: string): readonly PlanSlot[] => book.trips.filter(trip => trip.to === date).flatMap(trip => trip.slots ?? []);
 
-const sameFood = (a: PlanFood, b: PlanFood) => a.category === b.category && a.brand === b.brand && a.name === b.name && a.unit === b.unit;
-/** 几顿加起来，每样一共多少；按勺的换成克。 */
-export function addUp(meals: readonly PlanMeal[]): PlanFood[] {
+const sameFood = (a: PlanFood, b: PlanFood) => a.category === b.category && a.brand === b.brand && a.name === b.name && a.unit === b.unit && (a.unit !== 'scoop' || a.scoopGrams === b.scoopGrams);
+/** 几顿加起来，每样一共多少；按勺的换成克，scoops 时仍写几勺。 */
+export function addUp(meals: readonly PlanMeal[], scoops = false): PlanFood[] {
   const totals: PlanFood[] = [];
   for (const food of meals.flatMap(meal => meal.foods)) {
-    const plain: PlanFood = food.unit === 'scoop' ? { ...food, amount: food.amount * food.scoopGrams, unit: 'g' } : { ...food };
+    const plain: PlanFood = food.unit === 'scoop' && !scoops ? { ...food, amount: food.amount * food.scoopGrams, unit: 'g' } : { ...food };
     const known = totals.find(total => sameFood(total, plain));
     if (known) known.amount = Math.round((known.amount + plain.amount) * 100) / 100;
     else totals.push(plain);
   }
   return totals;
+}
+
+/** 有人上门喂，一天来不了那么多次：把几顿合到每次来喂。来两次时，中午以前的算早上那次。 */
+export function byVisit(meals: readonly PlanMeal[], visits: 1 | 2): PlanMeal[] {
+  const early = meals.filter(({ slot }) => slot === 'breakfast' || slot === 'lunch'), late = meals.filter(meal => !early.includes(meal));
+  const groups: [PlanSlot, readonly PlanMeal[]][] = visits === 1 ? [['breakfast', meals]] : early.length && late.length ? [['breakfast', early], ['dinner', late]]
+    // 几顿都在上午或都在晚上：一顿就一次，几顿就对半分
+    : [['breakfast', meals.slice(0, Math.ceil(meals.length / 2))], ['dinner', meals.slice(Math.ceil(meals.length / 2))]];
+  return groups.filter(([, group]) => group.length).map(([slot, group]) => ({ slot, foods: addUp(group, true) }));
 }
 
 // ---- 目标 ----

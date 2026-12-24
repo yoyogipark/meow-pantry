@@ -7,7 +7,8 @@ import type { LegacyApp, LegacyLog, LogProduct } from './globals';
 
 interface Due { log: LegacyLog; product: LogProduct; days: number }
 
-export function dueReminders(app: LegacyApp): Due[] {
+/** within：还有几天以内到期的。 */
+export function dueReminders(app: LegacyApp, within = reminderWindow): Due[] {
   const { state, Domain, Utils, Storage, getCategoryGroup } = app;
   if (Storage.getPreviewSources()?.mixed) return [];
   const today = Utils.getTodayStr();
@@ -27,7 +28,7 @@ export function dueReminders(app: LegacyApp): Due[] {
   }
   return Array.from(latest.values()).flatMap(({ log, product }) => {
     const days = Utils.diffDaysFromToday(log.nextDueDate, today);
-    return !log.reminderDone && days !== null && days <= reminderWindow ? [{ log, product, days }] : [];
+    return !log.reminderDone && days !== null && days <= within ? [{ log, product, days }] : [];
   }).sort((a, b) => a.days - b.days);
 }
 

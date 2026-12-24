@@ -13,7 +13,7 @@ import type { CurrentMeal, MealMini, PlanCardActions, PlanCardView, TodayFood } 
 
 export const TodayPlanCard = memo(function TodayPlanCard({ view, actions }: { view: PlanCardView; actions: PlanCardActions }) {
   if (!view) return null;
-  if (view !== 'setup' && view.kind === 'away') return <AwayCard view={view} onEdit={actions.leave} onBack={actions.comeBack} />;
+  if (view !== 'setup' && view.kind === 'away') return <AwayCard view={view} onEdit={actions.leave} onBack={actions.comeBack} onGuide={actions.guide} />;
   if (view === 'setup') {
     return (
       <section id="dailyMealPlan" className="meal-card meal-setup" aria-label="喂食餐单">

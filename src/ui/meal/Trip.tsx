@@ -13,6 +13,8 @@ export interface TripActions {
   setPlace(place: TripPlaceName): void;
   setPlan(id: string): void;
   save(): void;
+  /** 喂养说明图。 */
+  guide(): void;
   /** 不出门了。 */
   cancelTrip(): void;
   change(key: string, on: boolean): void;
@@ -32,7 +34,7 @@ export function TripIcon({ name, size }: { name: keyof typeof shapes; size: numb
   return <svg className="trip-icon" viewBox="0 0 40 40" width={size} height={size} aria-hidden="true" focusable="false">{shapes[name]}</svg>;
 }
 
-export function AwayCard({ view, onEdit, onBack }: { view: AwayCardView; onEdit(): void; onBack(): void }) {
+export function AwayCard({ view, onEdit, onBack, onGuide }: { view: AwayCardView; onEdit(): void; onBack(): void; onGuide(): void }) {
   return (
     <section id="dailyMealPlan" className="meal-today" aria-labelledby="dailyMealPlanTitle">
       <div className="stitch-pad meal-pad">
@@ -50,7 +52,7 @@ export function AwayCard({ view, onEdit, onBack }: { view: AwayCardView; onEdit(
               <div className={cx('meal-amount', !view.number && 'trip-word')}>{view.number}<small>{view.word}</small></div>
               <div className="meal-product">{view.place}</div>
             </div>
-            <div className="meal-actions"><button id="tripBackBtn" type="button" className="ios-btn ios-btn-primary ios-btn-log" onClick={onBack}>回来了</button></div>
+            <div className="meal-actions"><button id="tripBackBtn" type="button" className="ios-btn ios-btn-primary ios-btn-log" onClick={onBack}>回来了</button><button id="tripGuideBtn" type="button" className="ios-btn-text" onClick={onGuide}>喂养说明 ›</button></div>
           </div>
           {view.notes.length > 0 && (
             <div className={cx('meal-others', view.notes.length === 1 && 'meal-others--one')}>
@@ -117,6 +119,7 @@ export function LeaveSheet({ view, actions }: { view: LeaveSheetView; actions: T
           <select id="tripPlan" aria-label="按哪份餐单" value={view.planId} ref={plan} onChange={event => actions.setPlan(event.target.value)}>{view.plans.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select>
         </label>
       )}
+      {view.editing && <button id="tripGuideRow" type="button" className="trip-row trip-row--button" onClick={actions.guide}><span>喂养说明</span><b>发给帮忙的人<i aria-hidden="true">›</i></b></button>}
       <div id="tripNeeds" className="trip-needs">
         {view.place === 'host' ? <p>吃对方的粮，家里的库存不动</p> : view.needs.map(({ label, amount, enough, text }) => (
           <p key={label}><span>{label}{view.place === 'carry' ? '带' : '大约要'} <b>{amount}</b>{view.place === 'carry' && ' 就够'}</span><span className={enough === null ? '' : enough ? 'is-enough' : 'is-short'}>{enough && '✓ '}{text}</span></p>

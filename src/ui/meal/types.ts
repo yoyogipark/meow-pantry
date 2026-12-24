@@ -130,6 +130,8 @@ export interface PlanCardActions {
   /** 出门：填日期，或者改日期。 */
   leave(): void;
   comeBack(): void;
+  /** 喂养说明图。 */
+  guide(): void;
   setUp(): void;
   closeHint(): void;
   choosePlan(id: string): void;

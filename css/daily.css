@@ -576,3 +576,21 @@ html body #mealPlanBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin:
 .trip-field { display: flex; order: 3; flex: 1 0 100%; align-items: center; justify-content: flex-end; gap: var(--space-8); color: var(--text-muted); font-size: var(--fs-emph); }
 .trip-field .confirm-field-input { flex: none; width: 88px; height: 36px; min-height: 36px; padding: 0 var(--space-12); border: 0; border-radius: var(--radius-pill); background-color: var(--sheet-cream); color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-bold); text-align: center; }
 .trip-summary { margin: 0; padding-top: var(--space-12); color: var(--text-muted); font-size: var(--fs-body); line-height: 1.5; }
+.trip-row--button { width: 100%; margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--field-border); background: none; font: inherit; font-size: var(--fs-emph); text-align: start; }
+
+/* ---------- 喂养说明图（src/ui/guide/） ---------- */
+.guide-picture { overflow-y: auto; max-height: 32vh; margin: var(--space-12) 0 var(--space-4); border-radius: var(--radius-14); background: var(--record-bg); box-shadow: 0 0 0 1px var(--field-border); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+/* 放大时占满标题和按钮之间，不伸到按钮后面 */
+.guide-picture.is-large { max-height: 55vh; max-height: calc(100dvh - 300px); }
+.guide-picture:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
+.guide-picture img { display: block; width: 100%; height: auto; -webkit-touch-callout: default; user-select: auto; }
+.guide-picture p { margin: 0; padding: 60px var(--space-16); color: var(--text-muted); font-size: var(--fs-emph); text-align: center; }
+/* 内容比屏幕高时可以滑，按钮一直在底部 */
+#guideBackdrop.date-sheet .confirm-actions { --sheet-foot: max(var(--space-24), env(safe-area-inset-bottom)); position: sticky; z-index: 1; bottom: calc(-1 * var(--sheet-foot)); margin: var(--space-12) 0 calc(-1 * var(--sheet-foot)); padding: var(--space-12) 0 var(--sheet-foot); background: var(--page-card-bg); }
+.guide-sheet .sheet-card > .date-sheet-switch { margin-top: 0; border-top: 0; }
+.guide-sheet .confirm-field .seg { flex: none; }
+.guide-sheet .confirm-field .seg button { min-width: 48px; }
+.guide-sheet .confirm-field input.confirm-field-input { width: 160px; }
+.guide-sheet .sheet-card > .guide-notes { border-bottom: 0; }
+.guide-notes { display: grid; gap: var(--space-8); padding: var(--space-12) 0 0; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
+.guide-notes textarea.ios-input { width: 100%; height: auto; min-height: 68px; padding: var(--space-10) var(--space-14); border: 0; border-radius: var(--radius-14); background: var(--sheet-cream); color: var(--text-title); font: inherit; font-size: var(--fs-title); font-weight: var(--fw-regular); line-height: 1.5; resize: none; }
