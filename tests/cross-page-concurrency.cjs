@@ -294,8 +294,37 @@ async function recoveryRetryAndDownloadHandoff() {
   env.db.close();
 }
 
+// http 地址没有 Web Locks：同一页连着保存，要排队写入，不能把自己误判成别的页面
+async function overlappingSaves() {
+  const env = await setup();
+  env.local.delete(keys.local);
+  const window = await boot(env, true);
+  await waitForWritable(window);
+  const { state, Storage: storage } = window.MeowPantry;
+  Object.defineProperty(window.navigator, 'locks', { configurable: true, value: undefined });
+  let alarms = 0;
+  const watch = setInterval(() => { if (storage.isSessionProtected()) alarms++; }, 0);
+  const saves = ['第一次', '第二次', '第三次'].map(name => {
+    state.items[0].name = name;
+    assert.equal(storage.canMutate(), true);
+    return save(storage);
+  });
+  const results = await Promise.all(saves);
+  clearInterval(watch);
+  assert.deepEqual(results.map(result => result.ok), [true, true, true]);
+  assert.equal(alarms, 0, '排队期间不报保存失败');
+  assert.equal(state.storageHealth.writeConflict, false);
+  assert.equal(storage.canMutate(), true);
+  window.close();
+  const restarted = await boot(env, true);
+  assert.equal(restarted.MeowPantry.state.items[0].name, '第三次');
+  restarted.close();
+  env.db.close();
+}
+
 (async () => {
   await mixedMode();
+  await overlappingSaves();
   await atomicRestoreAndSnapshots();
   await lockDeadline();
   await recoveryRetryAndDownloadHandoff();

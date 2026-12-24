@@ -422,6 +422,12 @@ html body #feedForm.feed-care-mode #feedPortionChips .scroll-sentinel { display:
   box-shadow: var(--magnet-bevel), var(--magnet-shadow);
 }
 .note--mini .magnet { --magnet-size: 11px; }
+/* 猫头冰箱贴：颜色用 --cat-head */
+.cat-magnet { position: absolute; top: -11px; left: 50%; z-index: 2; margin-left: -13px; pointer-events: none; filter: var(--drop-shadow-magnet); }
+.cat-magnet-body { fill: var(--cat-head, var(--cat-head-orange)); }
+.cat-magnet-shine { fill: var(--cat-head-shine); opacity: .55; }
+.cat-magnet-eye { fill: var(--cat-head-ink); }
+.cat-magnet-mouth { fill: none; stroke: var(--cat-head-ink); stroke-linecap: round; stroke-width: 1; }
 
 /* StitchPad：缝线布垫，三个 Tab 页顶部第一块共用 */
 .stitch-pad > :first-child { margin-top: 0; padding-top: 0; }
@@ -564,14 +570,14 @@ html body #feedForm.feed-care-mode #feedPortionChips .scroll-sentinel { display:
 .form-float-back.is-visible { opacity: 1; pointer-events: auto; }
 .form-float-back .ui-icon { width: 20px; height: 20px; }
 /* 整页表单打开时，上一页整体隐藏（保留滚动位置）：库存页被整页遮住并隐藏，档案页隐藏顶栏、横幅和底部导航 */
-body.form-page-open[data-page-route="item"] .app-shell { visibility: hidden; }
+body.form-page-open:is([data-page-route="item"], [data-page-route="meal-plan"]) .app-shell { visibility: hidden; }
 body.form-page-open[data-page-route="profile"] :is(.app-header, #sampleBanner, #unbackedBanner, .bottom-nav) { display: none; }
 /* 页面底栏：白底、顶部 1px 描边、留出安全区；只放 1 个全宽主按钮 */
 :is(#itemModalBackdrop #itemForm .stock-form-footer, #viewProfile .fm-bar, #viewProfile .compact-editor .fm-bar.compact-footer) {
   background: var(--bottom-bar-bg); border-top: 1px solid var(--bottom-bar-line); padding-bottom: max(var(--space-10), env(safe-area-inset-bottom, 0px));
 }
 /* 键盘弹出（文本框聚焦）时隐藏页面底栏，收起后恢复 */
-body.has-keyboard :is(#itemModalBackdrop #itemForm .stock-form-footer, #viewProfile .fm-bar, #viewProfile .compact-editor .fm-bar.compact-footer) { display: none; }
+body.has-keyboard :is(#itemModalBackdrop #itemForm .stock-form-footer, #mealPlanBackdrop .meal-page-footer, #viewProfile .fm-bar, #viewProfile .compact-editor .fm-bar.compact-footer) { display: none; }
 /* 弹窗：标题行下方的滚动分隔线（内容滚动后出现） */
 .has-scroll-divider { border-bottom: 1px solid transparent; transition: border-color 150ms ease; }
 .has-scroll-divider.is-scrolled { border-bottom-color: var(--bottom-bar-line); }
@@ -587,7 +593,7 @@ body.has-keyboard :is(#itemModalBackdrop #itemForm .stock-form-footer, #viewProf
   color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-heavy); line-height: 1; white-space: nowrap;
 }
 /* 整页表单：吊牌卡圆角 20 6 20 20（右上角的小角挨着细绳） */
-html body :is(#itemModalBackdrop, #viewProfile) .form-hang-tag.form-hang-tag.form-hang-tag { border-radius: var(--radius-20) var(--radius-6) var(--radius-20) var(--radius-20); }
+html body :is(#itemModalBackdrop, #viewProfile, #mealPlanBackdrop) .form-hang-tag.form-hang-tag.form-hang-tag { border-radius: var(--radius-20) var(--radius-6) var(--radius-20) var(--radius-20); }
 
 /* ---------- 29 · 列表子页头部（历史记录 / 就医历史 / 体重历史；DESIGN-SYSTEM.md §23） ---------- */
 /* 与整页表单同一结构：上方「‹ 返回…」胶囊，下方吊牌卡（标题 + 一行概要 + 右侧小猫，细绳在右上，圆角 20 6 20 20） */
@@ -601,10 +607,10 @@ html body :is(#viewProfile, #viewDaily) .subpage-header .subpage-tag.hang-tag.ha
 body:has(#viewProfile:not(.hidden-view) .profile-subpage:not(.we-page)) .app-header,
 body:has(#viewDaily:not(.hidden-view) #dailyHistory:not(.hidden-view)) .app-header { display: none; }
 /* 吊绳：子页在标题卡右侧（避开左边的返回按钮），从页面最顶部一直连到标题卡；一级页的吊绳在左侧，规则不变 */
-html body :is(#viewProfile, #viewDaily, #itemModalBackdrop) :is(.form-hang-tag, .subpage-tag).hang-tag.hang-tag.hang-tag::before {
+html body :is(#viewProfile, #viewDaily, #itemModalBackdrop, #mealPlanBackdrop) :is(.form-hang-tag, .subpage-tag).hang-tag.hang-tag.hang-tag::before {
   left: auto; right: 33px; top: calc(-1px - var(--page-bar-h) - var(--subpage-gap)); height: calc(var(--page-bar-h) + var(--subpage-gap) + 1px);
 }
-html body :is(#viewProfile, #viewDaily, #itemModalBackdrop) :is(.form-hang-tag, .subpage-tag).hang-tag.hang-tag.hang-tag::after { left: auto; right: 29.5px; }
+html body :is(#viewProfile, #viewDaily, #itemModalBackdrop, #mealPlanBackdrop) :is(.form-hang-tag, .subpage-tag).hang-tag.hang-tag.hang-tag::after { left: auto; right: 29.5px; }
 html body #viewProfile .subpage-header .subpage-tag.hang-tag.hang-tag.hang-tag { --tag-stripe: var(--tag-stripe-profile); }
 .subpage-header .subpage-tag .page-hero-copy { flex: 1; min-width: 0; margin: 0; text-align: left; }
 html body .subpage-header .subpage-tag .page-hero-copy .page-title { font-size: var(--fs-page); font-weight: var(--fw-heavy); line-height: 1.25; }
@@ -863,10 +869,10 @@ html body .delete-row.delete-row.delete-row:active { background: var(--ghost-pre
 .merge-compare-json.merge-compare-json--flush { margin: 1em 0; }
 
 /* 吊牌卡右侧的圆形「浅底」操作按钮（就医详情页的编辑铅笔）：尺寸和位置同 .page-hero-action（＋），浅底 + 主题橙图标，不用实心橙 */
-:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-action.page-hero-action--soft {
+:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-action.page-hero-action--soft {
   background: var(--color-primary-soft); color: var(--color-primary-text); box-shadow: none;
 }
-:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-action.page-hero-action--soft:active { background: var(--ghost-pressed); }
+:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-action.page-hero-action--soft:active { background: var(--ghost-pressed); }
 
 /* ---------- 分页的数字格小浮窗（DESIGN-SYSTEM.md §5「列表分页」）：选页码 / 每页数量，外框同卡片 ⋮ 菜单 ---------- */
 .page-popover {

@@ -4,6 +4,7 @@ import { parseAttributes } from '../ui/components/Markup';
 import type { DailyHomeView, DailyRecord, DayTotals, RecordReminder, RecordType, ReminderTone, TotalCell, WeekView } from '../ui/daily/types';
 import { isFoodLog, logProduct } from './feeding-amount';
 import type { FeedingAmount, LegacyApp, LegacyLog, LogProduct } from './globals';
+import { dayTargets, plannedOn } from './meal-plan';
 
 export const staples = ['dry', 'can', 'freeze'] as const;
 export const recordTypes: Record<RecordType, string> = { food: '喂食', medication: '用药', nursing: '护理' };
@@ -71,7 +72,7 @@ export const dateLabel = ({ Utils }: LegacyApp, date: string) => Utils.formatSen
 
 const unreadable = '每日记录无法核对。';
 
-export function buildHomeView(app: LegacyApp, logsByDate: Map<string, LegacyLog[]>, selected: string, today: string, weekEnd: string): DailyHomeView {
+export function buildHomeView(app: LegacyApp, logsByDate: Map<string, LegacyLog[]>, selected: string, today: string, weekEnd: string): Omit<DailyHomeView, 'mealPlan'> {
   const { Storage, UI } = app;
   const preview = Storage.getPreviewSources();
   const isToday = selected === today;
@@ -140,7 +141,7 @@ function quickFeed(app: LegacyApp): DailyHomeView['quickFeed'] {
 }
 
 function dayTotals(app: LegacyApp, logs: LegacyLog[], selected: string, isToday: boolean): DayTotals {
-  const { state, Utils, UI, CATEGORIES } = app;
+  const { Utils, UI, CATEGORIES } = app;
   const totals = { dry: 0, can: 0, freeze: 0, treat: 0 };
   let unknown = 0;
   for (const log of logs) {
@@ -150,7 +151,7 @@ function dayTotals(app: LegacyApp, logs: LegacyLog[], selected: string, isToday:
     if (grams === null) unknown++;
     else totals[category as keyof typeof totals] += grams;
   }
-  const targets = state.settings.dailyFeedGrams || {};
+  const targets = dayTargets(app, selected), planned = plannedOn(app, selected);
   const isYesterday = !isToday && selected === Utils.shiftDaysFromDate(Utils.getTodayStr(), -1);
   return {
     title: isToday ? '今日合计' : isYesterday ? '昨日合计' : '当日合计',
@@ -177,7 +178,9 @@ function dayTotals(app: LegacyApp, logs: LegacyLog[], selected: string, isToday:
     }),
     treatGrams: totals.treat > 0 ? Utils.formatNumber(totals.treat, 0) : '',
     unknown: unknown ? Utils.formatQuantity(unknown, '条') + '份量无法换算，未计入合计' : '',
-    noTargets: !staples.some(category => Number(targets[category]) > 0)
+    compared: planned ? '对比餐单' : '对比每日喂食量',
+    planned,
+    noTargets: !planned && !staples.some(category => Number(targets[category]) > 0)
   };
 }
 

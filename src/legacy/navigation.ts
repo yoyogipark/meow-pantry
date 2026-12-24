@@ -82,7 +82,8 @@ export function installNavigation(): void {
     if (forecastAction === 'estimate') UI.showToast(title);
     else if (forecastAction === 'settings') {
       switchTab('settings');
-      const input = document.querySelector<HTMLInputElement>(`[data-daily-feed="${category}"]`)!;
+      // 用餐单时没有这几个输入框，停在餐单那一行
+      const input = document.querySelector<HTMLElement>(`[data-daily-feed="${category}"]`) ?? document.getElementById('settingsMealPlanBtn')!;
       input.scrollIntoView?.({ block: 'center' });
       input.focus();
     } else if (forecastAction === 'weight') {

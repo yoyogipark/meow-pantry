@@ -3217,7 +3217,7 @@ body .app-header .header-settings-btn:hover, body .app-header .header-settings-b
 body .app-header .header-settings-btn .settings-icon { width: 24px; height: 24px; }
 body .app-header .backup-notice-dot { inset-block-start: 2px; inset-inline-end: 2px; }
 
-:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag {
+:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag {
   --tag-stripe: var(--color-primary);
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-6);
   border: 1px solid var(--tag-border);
@@ -3265,11 +3265,11 @@ body .app-header .backup-notice-dot { inset-block-start: 2px; inset-inline-end: 
 #viewProfile .profile-home { gap: 0; }
 #viewProfile .profile-home > .growth-passport-book, #viewProfile .profile-home > .profile-passport-main { margin-top: 0; }
 /* rope: plain 2px line (::before) plus a full 9px dot (::after); colour bar moved into the tag background */
-:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag::before {
+:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag::before {
   content: ""; position: absolute; pointer-events: none;
   top: -39px; bottom: auto; left: 33px; width: 2px; height: 40px; border-radius: 0; background: var(--tag-rope);
 }
-:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag::after {
+:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag::after {
   content: ""; position: absolute; z-index: 1; pointer-events: none;
   top: -5.5px; left: 29.5px; width: 9px; height: 9px; border-radius: 50%; background: var(--tag-rope);
 }
@@ -3285,29 +3285,29 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 .hang-tag .page-hero-action:active { background: var(--color-primary-hover); }
 /* ===== Shared hang tag: one size on every tab page (DESIGN-SYSTEM.md §13). Values come from --hang-tag-* only;
    fixed line heights keep the tag the same height whatever font a page uses. Pages must not override these. ===== */
-:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag {
+:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag {
   box-sizing: border-box; min-height: var(--hang-tag-min-height); margin: 0 0 var(--module-gap); padding: var(--hang-tag-padding);
   border-radius: var(--hang-tag-radius); font-family: var(--hang-tag-font);
 }
-:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag .page-title {
+:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag .page-title {
   margin: 0; color: var(--tag-title); font-family: var(--hang-tag-font); font-size: var(--hang-tag-title-size); font-weight: var(--fw-heavy);
   line-height: var(--hang-tag-title-lh); white-space: nowrap;
 }
-:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-copy .daily-support,
-:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag .profile-home-heading-title .daily-support {
+:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-copy .daily-support,
+:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag .profile-home-heading-title .daily-support {
   margin: var(--hang-tag-sub-gap) 0 0; color: var(--tag-sub); font-family: var(--hang-tag-font); font-size: var(--hang-tag-sub-size);
   font-weight: var(--fw-regular); line-height: var(--hang-tag-sub-lh);
 }
-:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-cat { width: var(--hang-tag-cat-w); height: var(--hang-tag-cat-h); }
-:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-action {
+:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-cat { width: var(--hang-tag-cat-w); height: var(--hang-tag-cat-h); }
+:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-action {
   width: var(--hang-tag-action-size); min-width: var(--hang-tag-action-size); height: var(--hang-tag-action-size); min-height: var(--hang-tag-action-size);
   padding: 0; border: 0; border-radius: 50%; background: var(--color-primary); color: var(--text-on-accent); box-shadow: var(--hang-tag-action-shadow);
 }
-:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-action:active { background: var(--color-primary-hover); }
-:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-action svg { width: var(--hang-tag-action-icon); height: var(--hang-tag-action-icon); }
+:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-action:active { background: var(--color-primary-hover); }
+:is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-action svg { width: var(--hang-tag-action-icon); height: var(--hang-tag-action-icon); }
 @media (max-width: 380px) {
-  :is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag { gap: var(--space-4); padding-right: var(--space-8); }
-  :is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-cat { width: 52px; }
+  :is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag { gap: var(--space-4); padding-right: var(--space-8); }
+  :is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag .page-hero-cat { width: 52px; }
 }
 
 /* ===== Shared page cards (DESIGN-SYSTEM.md §14): same width (the page gutter) and radius on every page.
@@ -3333,10 +3333,10 @@ html body :is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile) 
 /* ===== Shared module spacing (DESIGN-SYSTEM.md §15): every page module is separated by --module-gap.
    Model: modules carry only a bottom margin (no top margin, so nothing collapses or doubles); stacked containers use gap. ===== */
 html body .app-shell > #sampleBanner { margin: 0 0 var(--module-gap); }
-html body :is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop) .hang-tag.hang-tag.hang-tag { margin: 0 0 var(--module-gap); }
+html body :is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag { margin: 0 0 var(--module-gap); }
 html body :is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile) :is(
   #unbackedBanner, .status-card-grid, #categoryBar, .pantry-filters, #pantryPaginationBar,
-  .calendar-tray, #dailyMedReminders, #dailyQuickFeedBox, #dailyTotals, .daily-detail-card, #dailyHistoryFilters,
+  .calendar-tray, #dailyMedReminders, #dailyMealPlan, #dailyQuickFeedBox, #dailyTotals, .daily-detail-card, #dailyHistoryFilters,
   .feeding-tabs
 ) { margin-top: 0; margin-bottom: var(--module-gap); }
 html body #viewPantry #pantryList { margin: 0 0 var(--module-gap-tight); gap: var(--module-gap); }
@@ -3544,23 +3544,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewDaily { --daily-card-border: #F1E4D3; --daily-card-shadow: 0 3px 9px color-mix(in srgb, var(--palette-785028) 7%, transparent); }
 #viewDaily .daily-stack > section, #viewDaily .daily-stack > div { min-width: 0; }
 
-/* care reminder: one folded row, no tape, no scroll */
-#dailyMedReminders .med-reminder-group {
-  border: 1px solid var(--palette-f1e3a6); background: var(--palette-fff7d9); box-shadow: var(--daily-card-shadow);
-}
-#dailyMedReminders .daily-care-reminder-summary { height: auto; min-height: 52px; padding: 9px var(--space-14); gap: var(--space-10); }
-#dailyMedReminders .daily-care-reminder-heading { flex-wrap: nowrap; gap: var(--space-8); align-items: center; }
-#dailyMedReminders .daily-care-reminder-heading strong { color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); line-height: 20px; }
-#dailyMedReminders .daily-care-overdue {
-  padding: 1px var(--space-8); border-radius: var(--radius-input); background: var(--palette-f8dce3); color: var(--palette-a8444e); font-size: var(--fs-support); font-weight: var(--fw-heavy); line-height: 16px;
-}
-#dailyMedReminders .daily-care-reminder-summary .med-reminder-copy > p {
-  margin-top: var(--space-2); overflow: hidden; color: var(--text-muted); font-size: var(--fs-support); line-height: 16px; text-overflow: ellipsis; white-space: nowrap;
-}
-#dailyMedReminders .daily-care-reminder-arrow { color: var(--text-muted); }
-#dailyMedReminders .med-reminder-card { border-radius: var(--radius-input); background: var(--palette-fffaf2); border: 1px solid var(--palette-f1e4d3); }
-#dailyMedReminders .med-reminder-icon { background: transparent; }
-#dailyMedReminders .daily-care-reminder-summary .med-reminder-icon { width: 32px; height: 32px; box-shadow: 0 2px 5px color-mix(in srgb, var(--palette-785028) 12%, transparent); background: var(--palette-ffffff); }
+/* 护理提醒的样式在 css/daily.css 第 5 组，这里只有「查看全部」 */
 #dailyMedReminders .med-reminder-more > summary {
   display: block; padding: var(--space-6) var(--space-4) var(--space-2); color: var(--text-link); font-size: var(--fs-body); font-weight: var(--fw-bold); text-align: center; cursor: pointer; list-style: none;
 }
@@ -3622,8 +3606,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewDaily .daily-detail-footer .ios-btn-text { color: var(--text-link); font-size: var(--fs-body); font-weight: var(--fw-bold); }
 
 @media (prefers-color-scheme: dark) {
-  #dailyMedReminders .med-reminder-group { border-color: var(--border-warm); background: var(--card-bg); }
-  #dailyMedReminders .daily-care-reminder-heading strong, #dailyTotals .daily-card-title, #viewDaily .daily-detail-card #dailyDetailTitle,
+  #dailyTotals .daily-card-title, #viewDaily .daily-detail-card #dailyDetailTitle,
   #dailyTotals .daily-total-values strong, #viewDaily .daily-detail-card .daily-record-card .daily-record-name { color: var(--text-main); }
   #dailyTotals.ios-card, #viewDaily .daily-detail-card { background: var(--card-bg); border-color: var(--border-warm); }
   #dailyTotals .daily-total-track { background: var(--control-bg); }
@@ -3796,45 +3779,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
   box-sizing: border-box; height: 55px; min-height: 0; padding: 9px var(--space-14); align-items: center;
 }
 #dailyMedReminders .med-reminder-group > .daily-care-reminder-summary .med-reminder-copy { min-width: 0; }
-/* keep the summary line while open */
-#dailyMedReminders .med-reminder-group[open] .daily-care-reminder-summary .med-reminder-copy > p { display: block; }
-#dailyMedReminders .daily-care-reminder-heading { height: 20px; }
-#dailyMedReminders .daily-care-reminder-summary .med-reminder-copy > p { height: 16px; }
-#dailyMedReminders .med-reminder-list { display: grid; gap: var(--space-6); margin: 0 var(--space-10) 9px; padding: 0; }
-#dailyMedReminders .med-reminder-more[open] { gap: var(--space-6); }
-
-#dailyMedReminders .med-reminder-list .med-reminder-card {
-  display: flex; align-items: center; gap: var(--space-8); min-height: 0; padding: 7px var(--space-8) 7px 7px;
-  border: 1px solid var(--palette-f1e4d3); border-radius: var(--radius-16); background: var(--palette-ffffff);
-}
-#dailyMedReminders .med-reminder-list .med-reminder-card > .med-reminder-icon {
-  flex: none; width: 38px; height: 38px; border-radius: var(--radius-12); background: var(--palette-e5effb); color: var(--palette-3f72b8); box-shadow: none;
-}
-#dailyMedReminders .med-reminder-list .med-reminder-card > .med-reminder-icon svg { width: 20px; height: 20px; color: var(--palette-3f72b8); stroke: var(--palette-3f72b8); }
-#dailyMedReminders .med-reminder-list .med-reminder-card .med-reminder-copy { flex: 1 1 auto; min-width: 0; }
-#dailyMedReminders .med-reminder-list .med-reminder-title { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-6); min-width: 0; }
-#dailyMedReminders .med-reminder-list .med-reminder-name {
-  flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); line-height: 20px; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal;
-}
-#dailyMedReminders .med-reminder-list .med-reminder-name > span { color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-semibold); }
-#dailyMedReminders .med-reminder-list .med-reminder-name strong { color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
-#dailyMedReminders .med-reminder-list .med-reminder-name .nursing-project-icon { display: none; }
-#dailyMedReminders .med-reminder-list .med-reminder-status {
-  flex: none; padding: 1px 7px; border-radius: var(--radius-10); background: var(--palette-f1e4d3); color: var(--text-muted); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 14px; white-space: nowrap;
-}
-#dailyMedReminders [data-reminder-state="overdue"] .med-reminder-status { background: var(--palette-f8dce3); color: var(--palette-a8444e); }
-#dailyMedReminders [data-reminder-state="today"] .med-reminder-status { background: var(--palette-f5e7a8); color: var(--palette-8a6a12); }
-#dailyMedReminders .med-reminder-list .med-reminder-copy > p {
-  margin: 0; overflow: hidden; color: var(--text-muted); font-size: var(--fs-support); line-height: 16px; text-overflow: ellipsis; white-space: nowrap;
-}
-#dailyMedReminders .med-reminder-list .med-reminder-action {
-  position: relative; flex: none; align-self: center; min-width: 0; min-height: 0; height: 30px; padding: 0 11px; border: 1px solid var(--palette-f1d9bc); border-radius: var(--radius-pill);
-  background: var(--palette-fff3e4); color: var(--text-link);
-}
-#dailyMedReminders .med-reminder-list .med-reminder-action::after { content: ""; position: absolute; inset: -7px -4px; }
-#dailyMedReminders .med-reminder-list .med-reminder-action > span { height: auto; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; display: inline-flex; align-items: center; gap: var(--space-4); color: var(--text-link); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
-#dailyMedReminders .med-reminder-list .med-reminder-action svg { width: 14px; height: 14px; color: var(--text-link); }
-
 /* treat (no target) sits below the three columns */
 #dailyTotals .daily-total-treat {
   display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-8); margin-top: var(--space-12); padding-top: var(--space-10); border-top: 1.5px dashed var(--palette-ead9c3);

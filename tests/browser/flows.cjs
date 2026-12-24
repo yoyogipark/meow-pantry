@@ -722,6 +722,242 @@ const flows = {
     assert.equal(await blocked(), true, '版本包控制的页面断网时要拦住');
   },
 
+  async '餐单：设好后点一下记好一顿，扣库存、换一罐、撤销'(app) {
+    await app.clearSamples();
+    await app.addDry();
+    await app.addCan({ name: '先到期的罐', produced: '2026-09-01' });
+    await app.addCan({ name: '晚到期的罐', produced: '2026-11-01' });
+    await app.tab('daily');
+    await app.openMealPlan();
+    assert.match(await app.planMeal('breakfast'), /鸡肉猫粮/);
+    await app.addPlanFood('dinner', '湿粮');
+    assert.equal(await app.planTotal(), '猫粮 50克 · 湿粮 1罐');
+    await app.saveMealPlan();
+    await app.toast('喂食餐单已保存');
+    await app.reload();
+    await app.tab('daily');
+    assert.match(await app.dailyTotal('猫粮'), /0 ?克 ?\/50克/);
+    assert.match(await app.dailyTotal('湿粮'), /0 ?克 ?\/85克/);
+
+    // 早餐：一样，点一下就记好
+    assert.equal(await app.fedMeals(), 0);
+    await app.recordMeal('breakfast');
+    await app.toast('已记录早餐');
+    assert.match(await app.todayMeal('breakfast'), /^早餐 12:\d\d$/, '喂过的只写时间');
+    assert.equal(await app.fedMeals(), 1);
+    assert.match(await app.dailyRow('鸡肉猫粮'), /25 ?克 .*喂食 12:/);
+
+    // 晚餐：默认开最先到期的，在「有变化」里换成另一罐
+    assert.match(await app.todayMeal('dinner'), /鸡肉猫粮 .*先到期的罐 1 ?罐/);
+    await app.adjustMeal('dinner');
+    await app.page.tap('#mealRecordBackdrop [data-meal-pick]', '换一罐');
+    await app.pickMealOption('晚到期的罐');
+    await app.saveMealSheet();
+    await app.toast('已记录晚餐 · 2样');
+    assert.equal(await app.dailyRowCount(), 3);
+    await app.tab('pantry');
+    await app.search('罐');
+    await app.cardShows('晚到期的罐', '在库 2');
+    await app.cardShows('先到期的罐', '在库 3');
+    await app.tab('daily');
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    assert.equal(await app.dailyRowCount(), 1);
+    assert.match(await app.todayMeal('dinner'), /鸡肉猫粮 .*先到期的罐 1 ?罐/, '换的那罐只管那一次');
+    await app.tab('pantry');
+    await app.cardShows('晚到期的罐', '在库 3', '开封 0');
+    await app.reload();
+    await app.tab('daily');
+    assert.match(await app.todayMeal('breakfast'), /^早餐 12:\d\d$/);
+    assert.equal(await app.page.evaluate(() => document.querySelectorAll('.meal-mini--fed').length), 1);
+  },
+
+  async '餐单：几份换着用，只改这一顿，补记先确认时间，停用后恢复每日喂食量'(app) {
+    await app.clearSamples();
+    await app.addDry();
+    await app.addCan();
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.addMeal('lunch');
+    await app.addMealPlan('can');
+    await app.addMealPlan('mixed');
+    await app.saveMealPlan();
+    assert.match(await app.todayPlan(), /猫粮 罐头 混合/);
+    assert.match(await app.todayMeal('lunch'), /记午餐/, '到点的那顿在大便签上');
+    assert.match(await app.todayMeal('breakfast'), /^还没记 早餐/, '过了时间还没记的贴一张小白条');
+    assert.match(await app.todayMeal('dinner'), /^晚餐 25 ?克$/);
+    const height = await app.mealNoteHeight();
+    await app.viewMeal('dinner');
+    assert.match(await app.todayMeal('dinner'), /记晚餐/, '点小便签换到大便签上');
+    assert.equal(await app.mealNoteHeight(), height, '换着看哪一顿，高度不变');
+
+    // 午餐时段已经到了：早餐要先确认时间
+    await app.adjustMeal('breakfast');
+    await app.page.tap('#closeMealRecordBtn');
+    await app.viewMeal('lunch');
+    await app.recordMeal('lunch');
+    await app.toast('已记录午餐');
+    assert.match(await app.dailyTotal('猫粮'), /25 ?克 ?\/75克/);
+
+    // 午餐记完，大便签换成还没记的早餐
+    await app.recordMeal('breakfast');
+    assert.equal(await app.mealSheetOpen(), true, '过了时间才记，先确认几点喂的');
+    await app.page.waitFor('#mealRecordBackdrop', '早餐的时间已经过了');
+    await app.page.tap('#closeMealRecordBtn');
+
+    // 连着点几下也不会漏，数据照常能改
+    for (const name of ['罐头', '混合', '猫粮', '混合', '猫粮']) await app.page.evaluate(text => Array.from(document.querySelectorAll('[data-meal-plan]')).find(button => button.innerText === text).click(), name);
+    assert.equal(await app.page.evaluate(() => document.querySelector('[data-meal-plan][aria-pressed=true]').innerText), '猫粮');
+
+    // 晚上改吃罐头：喂过的午餐不变
+    await app.choosePlan('罐头');
+    assert.match(await app.todayMeal('lunch'), /^午餐 12:\d\d$/);
+    assert.match(await app.dailyRow('鸡肉猫粮'), /25 ?克/);
+    assert.match(await app.todayMeal('dinner'), /1 ?罐/);
+    assert.match(await app.dailyTotal('猫粮'), /25 ?克 ?\/25克/);
+
+    // 只改这一顿：半罐，时间改早一点
+    await new Promise(resolve => setTimeout(resolve, 1800)); // 停手 1 秒后才保存
+    await app.reload();
+    await app.tab('daily');
+    assert.match(await app.todayMeal('dinner'), /1 ?罐/, '重新打开，选的那份还在');
+    await app.adjustMeal('dinner');
+    await app.page.tap('#mealRecordBackdrop .meal-step', '减少');
+    await app.page.tap('#mealRecordBackdrop .meal-step', '减少');
+    await app.page.choose('#mealRecordTime', '2026-12-02T11:45');
+    await app.saveMealSheet();
+    await app.toast('已记录晚餐');
+    assert.match(await app.todayMeal('dinner'), /^晚餐 11:45$/);
+    assert.match(await app.dailyRow('三文鱼罐'), /半 ?罐.*喂食 11:45/);
+    await app.openMealPlan();
+    await app.page.tap('[data-plan-tab]', '罐头', { exact: true });
+    assert.match(await app.planMeal('dinner'), /1罐/, '餐单不变');
+
+    // 改名字：点铅笔才变成输入框
+    await app.page.tap('#renameMealPlanBtn');
+    await app.page.type('#mealPlanName', '罐罐');
+    assert.equal(await app.page.evaluate(() => document.querySelector('[data-plan-tab][aria-pressed=true]').innerText), '罐罐');
+
+    // 没保存就离开要先问
+    await app.page.tap('[data-plan-meal=dinner] .meal-remove', undefined, { index: 0 });
+    await app.systemBack();
+    assert.match(await app.confirmTitle(), /放弃这次修改/);
+    await app.cancelConfirm();
+    await app.page.waitGone('#mealPlanTitle');
+
+    // 从设置页停用
+    await app.tab('settings');
+    assert.match(await app.page.text('#dailyFeedSettings'), /喂食餐单 猫粮、罐头、混合 · 共 3 份/);
+    await app.page.tap('#settingsMealPlanBtn');
+    await app.page.tap('[data-action=stop-meal-plan]');
+    await app.confirm();
+    await app.toast('已停用喂食餐单');
+    assert.equal((await app.settings()).dry, '50', '原来的每日喂食量还在');
+    await app.tab('daily');
+    assert.match(await app.dailyTotal('猫粮'), /\/50克/);
+    await app.openMealPlan();
+    assert.equal(await app.page.evaluate(() => document.querySelectorAll('[data-plan-tab]').length), 3, '写好的餐单还留着');
+  },
+
+  async '保存没完成：导出的是 ZIP，能导回来'(app) {
+    await app.clearSamples();
+    await app.addDry({ name: '保存前的猫粮' });
+    // 保存途中又改了数据、没再保存：进入保护，编辑暂停
+    await app.page.evaluate(() => new Promise(resolve => {
+      const { state, Storage } = MeowPantry;
+      Storage.saveToStorage(false, resolve);
+      state.items[0].name = '还没存上的猫粮';
+    }));
+    await app.page.waitFor('#sessionSaveProtection', '本次保存失败');
+    await app.page.tap('#exportPreservedMemoryBtn');
+    const file = await app.downloaded(/preserved-.*\.zip$/);
+    await app.toast('已导出当前数据');
+    await app.page.tap('#retryFullSaveBtn');
+    await app.toast('当前数据已完整保存');
+    await app.tab('settings');
+    await app.clearAll();
+    await app.restoreZip(file, 'replace');
+    await app.tab('pantry');
+    await app.cardShows('还没存上的猫粮', '在库 2');
+  },
+
+  async '餐单：过期的只提醒，照样能记'(app) {
+    await app.clearSamples();
+    await app.addDry({ name: '过期猫粮', produced: '2022-01-01' });
+    await app.addCan({ name: '过期的罐', produced: '2020-01-01' });
+    await app.addCan({ name: '新鲜的罐' });
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.page.tap('[data-plan-meal=breakfast] [data-meal-pick]');
+    await app.pickMealOption('过期猫粮');
+    assert.match(await app.planMeal('breakfast'), /过期猫粮 .*已过期 · 换一款/);
+    await app.addPlanFood('dinner', '湿粮');
+    await app.saveMealPlan();
+    assert.match(await app.todayMeal('breakfast'), /早餐 已过期 .*过期猫粮 .*记早餐/);
+    await app.recordMeal('breakfast');
+    await app.toast('已记录早餐 · 1样，有已过期的');
+    assert.match(await app.dailyRow('过期猫粮'), /25 ?克/);
+
+    // 湿粮先挑没过期的，过期的排在最后，也能自己选
+    assert.match(await app.todayMeal('dinner'), /新鲜的罐/);
+    await app.adjustMeal('dinner');
+    await app.page.tap('#mealRecordBackdrop [data-meal-pick]', '换一罐');
+    assert.match(await app.page.text('.meal-picker-options'), /新鲜的罐.*过期的罐 已过期 · 在库/);
+    await app.pickMealOption('过期的罐');
+    await app.saveMealSheet();
+    await app.toast('有已过期的');
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    await app.tab('pantry');
+    await app.search('罐');
+    await app.cardShows('过期的罐', '在库 3');
+  },
+
+  async '餐单：猫粮吃完换新的一款，备份里带着餐单'(app) {
+    await app.clearSamples();
+    await app.addDry({ grams: '20', quantity: '1' });
+    await app.addDry({ name: '新猫粮' });
+    await app.addItem({ category: 'freeze', brand: '流程牌', name: '主食冻干块', subtype: '主食冻干', grams: '100', quantity: '1', produced: '2026-11-01' });
+    await app.addItem({ category: 'freeze', brand: '流程牌', name: '零食小鱼干', subtype: '零食冻干', grams: '40', quantity: '1', produced: '2026-11-01' });
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.page.tap('[data-add-food=dinner]');
+    assert.match(await app.page.text('.meal-picker-options'), /主食冻干块 主食冻干 · 流程牌/);
+    assert.doesNotMatch(await app.page.text('.meal-picker-options'), /零食小鱼干/, '零食不放进餐单');
+    await app.page.tap('#closeMealPickerBtn');
+    await app.page.tap('[data-plan-meal=breakfast] [data-meal-pick]');
+    await app.pickMealOption('鸡肉猫粮');
+    await app.page.type('[data-plan-meal=breakfast] .meal-stepper-value input', '20');
+    await app.page.tap('[data-plan-meal=dinner] [data-meal-pick]');
+    await app.pickMealOption('鸡肉猫粮');
+    await app.saveMealPlan();
+    await app.recordMeal('breakfast');
+    await app.toast('已记录早餐');
+    assert.equal(await app.page.has('#confirmTitle'), false, '正好吃完一袋时不再单独问');
+    assert.match(await app.todayMeal('dinner'), /鸡肉猫粮.*吃完了.*换一款/);
+    assert.equal(await app.page.has('[data-meal-record=dinner]'), false, '没有库存时先换一款');
+    const height = await app.mealNoteHeight();
+    await app.replaceMeal('dinner');
+    await app.pickMealOption('新猫粮');
+    await app.toast('餐单已换成新的这款');
+    assert.match(await app.todayMeal('dinner'), /新猫粮/);
+    assert.equal(await app.mealNoteHeight(), height, '缺货时和有货时一样高');
+
+    await app.tab('settings');
+    const zip = await app.backupZip();
+    const saved = await app.page.text('#dailyFeedSettings');
+    await app.page.tap('#settingsMealPlanBtn');
+    await app.page.tap('[data-action=stop-meal-plan]');
+    await app.confirm();
+    await app.toast('已停用喂食餐单');
+    await app.restoreZip(zip, 'replace');
+    await app.tab('settings');
+    assert.equal(await app.page.text('#dailyFeedSettings'), saved, '覆盖恢复后餐单回来');
+    await app.reload();
+    await app.tab('daily');
+    assert.match(await app.todayMeal('dinner'), /新猫粮/);
+  },
+
   async '备份：导出 ZIP、清空、撤销清空、从 ZIP 恢复'(app) {
     await app.clearSamples();
     await app.openAddForm();

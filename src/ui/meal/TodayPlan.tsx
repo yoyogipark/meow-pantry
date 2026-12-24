@@ -1,0 +1,127 @@
+// 每日记录里的「今日餐单」：标签切换餐单；现在这顿是大便签（猫头磁铁），其他几顿是小便签（小磁铁）。
+// 喂过的只写几点，吃了什么看下面的当日明细。
+
+import { memo, useLayoutEffect, useRef } from 'react';
+import { CatMagnet } from '../components/CatMagnet';
+import { Markup } from '../components/Markup';
+import { Photo } from '../components/Photo';
+import { UiIcon } from '../components/UiIcon';
+import { cx } from '../cx';
+import type { CurrentMeal, MealMini, PlanCardActions, PlanCardView, TodayFood } from './types';
+
+export const TodayPlanCard = memo(function TodayPlanCard({ view, actions }: { view: PlanCardView; actions: PlanCardActions }) {
+  if (!view) return null;
+  if (view === 'setup') {
+    return (
+      <section id="dailyMealPlan" className="meal-card meal-setup" aria-label="喂食餐单">
+        <span className="meal-icon"><UiIcon name="utensils" size={20} /></span>
+        <div><strong className="meal-name">设置喂食餐单</strong><span className="meal-sub">写好每顿，喂完点一下就行</span></div>
+        <button id="setUpMealPlanBtn" type="button" className="ios-btn ios-btn-primary ios-btn-s" onClick={actions.setUp}>去设置</button>
+        <button id="closeMealPlanHintBtn" type="button" className="meal-remove" aria-label="不再显示" onClick={actions.closeHint}><Cross /></button>
+      </section>
+    );
+  }
+  return (
+    <section id="dailyMealPlan" className={cx('meal-today', view.plans.length > 0 && 'has-tabs')} aria-labelledby="dailyMealPlanTitle">
+      {view.plans.length > 0 && (
+        <div className="index-tabs meal-tabs" role="group" aria-label="今天用哪份餐单">
+          {view.plans.map(plan => (
+            <button key={plan.id} type="button" className={cx('index-tab', plan.selected && 'active')} data-meal-plan={plan.id} aria-pressed={plan.selected} onClick={() => actions.choosePlan(plan.id)}>
+              <Markup html={plan.iconHtml} /><span>{plan.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="stitch-pad meal-pad">
+        <div className="meal-today-head">
+          <h3 id="dailyMealPlanTitle" className="meal-title">今日餐单</h3>
+          <button id="editMealPlanBtn" type="button" className="ios-btn-text" onClick={actions.setUp}>修改 ›</button>
+        </div>
+        <div className={cx('meal-notes', view.side && 'meal-notes--side')}>
+          {view.current && <Current meal={view.current} actions={actions} />}
+          {view.others.length > 0 && (
+            <div className={cx('meal-others', view.others.length === 1 && 'meal-others--one')}>
+              {view.others.map(meal => <Mini key={meal.slot} meal={meal} onView={() => actions.view(meal.slot)} />)}
+            </div>
+          )}
+          {view.photos.length > 0 && <div className="meal-preload" aria-hidden="true">{view.photos.map(cover => <Photo key={cover.photoId} cover={cover} instant />)}</div>}
+        </div>
+      </div>
+    </section>
+  );
+});
+
+export function Cross() {
+  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>;
+}
+
+function Mini({ meal, onView }: { meal: MealMini; onView(): void }) {
+  const { label, fed, late, value } = meal;
+  return (
+    <button type="button" className={cx('note note--mini meal-mini', fed && 'meal-mini--fed')} data-meal-row={meal.slot} aria-label={`${label}，${fed ? '已喂' : late ? '还没记' : '还没喂'}，${value.number}${value.unit}`} onClick={onView}>
+      <i className="magnet" />
+      {late && <span className="meal-late">还没记</span>}
+      <i className="note-fold" />
+      <span className="meal-mini-name">{label}</span>
+      <span className="meal-mini-value">
+        {fed && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>}
+        {value.number}{value.unit && <small>{value.unit}</small>}
+      </span>
+    </button>
+  );
+}
+
+/** 商品名放不下时加上 meal-now--long：字小一点、多一行，名字写全。藏着的页面量不出来，等显示出来再量。 */
+function useFit() {
+  const ref = useRef<HTMLDivElement>(null);
+  function fit(): void {
+    const note = ref.current!;
+    note.classList.remove('meal-now--long');
+    const cut = Array.from(note.querySelectorAll('.meal-product, .meal-line > span:first-child')).some(name => name.scrollHeight > name.clientHeight + 1 || name.scrollWidth > name.clientWidth + 1);
+    note.classList.toggle('meal-now--long', cut);
+  }
+  useLayoutEffect(fit);
+  useLayoutEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(ref.current!);
+    return () => observer.disconnect();
+  }, []);
+  return ref;
+}
+
+function Current({ meal, actions }: { meal: CurrentMeal; actions: PlanCardActions }) {
+  const { slot, foods } = meal, only = foods.length === 1 ? foods[0]! : null, missing = foods.find(food => food.missing);
+  const ref = useFit();
+  return (
+    <div ref={ref} className="note meal-now" data-meal-card={slot}>
+      <CatMagnet />
+      <i className="note-fold" aria-hidden="true" />
+      {/* 按位置复用：换餐单或换一顿时，同一张照片不重新加载 */}
+      <div className={cx('meal-photos', !only && 'meal-photos--pair')}>{foods.slice(0, 2).map((food, index) => <span key={index}><Photo cover={food.cover} instant /></span>)}</div>
+      <div className="meal-now-copy">
+        <div className="meal-now-head"><UiIcon name={meal.icon} size={20} /><b>{meal.label}</b>{only?.note ? <Note food={only} /> : !only && foods.some(food => food.warning === 'expired') && <span className="meal-note meal-note--expired">有已过期的</span>}</div>
+        {only
+          ? <>
+            {only.amount.number && <div className={cx('meal-amount', only.amount.number.length > 2 && 'meal-amount--long')}>{only.amount.number}<small>{only.amount.unit}</small></div>}
+            <div className="meal-product" title={only.name}>{only.name}</div>
+            {only.note && <Note food={only} below />}
+          </>
+          : foods.map((food, index) => (
+            <div key={index} className="meal-line"><span title={food.name}>{food.name}</span>{food.warning === 'missing' ? <Note food={food} /> : <b>{food.amount.number}<small>{food.amount.unit}</small></b>}</div>
+          ))}
+      </div>
+      <div className="meal-actions">
+        {missing
+          ? <button type="button" className="ios-btn ios-btn-primary" data-meal-replace={slot} onClick={() => actions.replace(slot, missing.key)}>{missing.missing}</button>
+          : <button type="button" className="ios-btn ios-btn-primary" data-meal-record={slot} disabled={!meal.ready} onClick={() => actions.record(slot)}>记{meal.label}</button>}
+        <button type="button" className="ios-btn-text" data-meal-adjust={slot} onClick={() => actions.adjust(slot)}>有变化 ›</button>
+      </div>
+    </div>
+  );
+}
+
+/** below：大便签窄的时候（和小便签并排、小屏手机），说明换到商品名下面。两处只显示一处。 */
+function Note({ food, below }: { food: TodayFood; below?: boolean }) {
+  return <span className={cx('meal-note', below && 'meal-note--below', food.warning && 'meal-note--' + food.warning)}>{food.note}</span>;
+}

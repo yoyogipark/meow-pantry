@@ -5,6 +5,7 @@ import type { FeedMode } from '../ui/feed/types';
 import { amountInUse, chosenFlavor, chosenItem, deduction, feedMode, otherProject, portionInUse, type FeedDraft } from './feed-draft';
 import type { FeedingChange, FeedingPlan, LegacyApp, LegacyItem, LegacyLog } from './globals';
 import { amountLog } from './feed-view';
+import { dayTargets } from './meal-plan';
 
 /** 检查通过、整理好的一条记录。 */
 export interface CheckedFeed {
@@ -96,7 +97,7 @@ export function feedRisks(app: LegacyApp, draft: FeedDraft, feed: CheckedFeed): 
   if (recent.length && grams > average * app.FEED_RECENT_PORTION_LIMIT_MULTIPLIER) {
     risks.push({ title: '这次比平时多很多', label: '这次份量', value: inGrams(grams), note: '平时约 ' + inGrams(Math.round(average * 10) / 10) });
   }
-  const target = Number((state.settings.dailyFeedGrams as Partial<Record<string, number>> | undefined)?.[category]);
+  const target = Number((dayTargets(app, date) as Partial<Record<string, number>>)[category]);
   if (target > 0 && date === Utils.getFeedingDate()) {
     const total = grams + state.logs.filter(log => log.date === date && log.category === category && !Domain.getCareType(log)).reduce((sum, log) => sum + (gramsOf(log) ?? 0), 0);
     if (total > target) risks.push({ title: '会超过每日目标', label: `当天${app.CATEGORIES[category].label}总量`, value: inGrams(total), note: '目标 ' + inGrams(target) });

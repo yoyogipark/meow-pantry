@@ -1,0 +1,320 @@
+// 喂食餐单和库存、记录的对接：读写设置、挑哪一批、一次记好一顿、算目标。不碰页面。
+
+import { tookStock } from '../actions/logs';
+import type { FoodCategory } from '../core/forecast';
+import {
+  dailyAverage, dayEntry, mealOn, mealSlots, noTargets, planCategories, planOn, planTargets, putDay, readBook, suggestPlans, targetsOn,
+  type FedRow, type MealPlan, type PlanBook, type PlanFood, type PlanMeal, type PlanSlot, type Targets
+} from '../core/meal-plan';
+import { mealCategory } from './daily-view';
+import { deduction, isSnack, newFeedDraft, selectableBatches, settleDate, settlePortion, useFlavor, type FeedDraft } from './feed-draft';
+import { parsePortion, unitGrams, withGrams } from './feed-portion';
+import { addFeed, checkFeed } from './feed-save';
+import { isFoodLog } from './feeding-amount';
+import type { LegacyApp, LegacyFlavor, LegacyItem, LegacyLog } from './globals';
+
+export const slotNames: Record<PlanSlot, string> = { breakfast: '早餐', lunch: '午餐', afternoon: '下午餐', dinner: '晚餐', late_night: '夜宵' };
+/** 每个时段从几点开始，和 Utils.getCurrentMealSlot 一致。 */
+const slotStarts: Record<PlanSlot, number> = { breakfast: 3, lunch: 11, afternoon: 14, dinner: 18, late_night: 21 };
+
+/**
+ * 刚选好、还没写进数据的餐单。数据一改就必须马上保存，否则会触发只读保护；
+ * 换餐单要先换画面、稍后再存，所以先放在这里。stored 变了（恢复备份、重新读取）就作废。
+ */
+let waiting: { book: PlanBook; stored: unknown } | null = null;
+export function bookOf({ state }: LegacyApp): PlanBook {
+  if (waiting && waiting.stored !== state.settings.mealPlans) waiting = null;
+  return waiting ? structuredClone(waiting.book) : readBook(state.settings.mealPlans);
+}
+export function holdBook({ state }: LegacyApp, book: PlanBook): void { waiting = { book, stored: state.settings.mealPlans }; }
+/** 有没有还没写进数据的选择。 */
+export const isHolding = (app: LegacyApp) => waiting?.stored === app.state.settings.mealPlans && waiting !== null;
+/** 写进数据；调用的地方接着就要保存。 */
+export function keepBook(app: LegacyApp, book: PlanBook): void {
+  waiting = null;
+  app.state.settings.mealPlans = book;
+}
+
+// ---- 已经喂过的 ----
+
+const staple = (app: LegacyApp, log: LegacyLog): FoodCategory | '' => {
+  // 零食罐、零食冻干即使记在早上，也不算喂过早餐
+  const category = isFoodLog(app, log) && !isSnack({ category: log.category, subtype: app.Domain.resolveLogProduct(log, true).subtype || log.subtype }) ? mealCategory(app, log) : '';
+  return (planCategories as readonly string[]).includes(category) ? category as FoodCategory : '';
+};
+/** 这一天每一顿喂过的口粮，先喂的在前。零食不算。 */
+export function fedOn(app: LegacyApp, date: string): Map<PlanSlot, LegacyLog[]> {
+  const fed = new Map<PlanSlot, LegacyLog[]>();
+  for (const log of app.state.logs) {
+    const slot = app.Utils.normalizeMealSlot(log.mealSlot) as PlanSlot;
+    if (log.date === date && mealSlots.includes(slot) && staple(app, log)) fed.set(slot, [log, ...fed.get(slot) ?? []]);
+  }
+  return fed;
+}
+
+/** 下一顿的时段已经开始：这一顿是补记，时间要用户确认。 */
+export function isLate(app: LegacyApp, slot: PlanSlot, slots: readonly PlanSlot[]): boolean {
+  return slots.some(other => slotStarts[other] > slotStarts[slot] && hasStarted(app, other));
+}
+export function hasStarted(app: LegacyApp, slot: PlanSlot): boolean {
+  const hour = new Date().getHours();
+  return slotStarts[slot] <= (hour < app.FEEDING_DAY_START_HOUR ? hour + 24 : hour);
+}
+
+// ---- 挑哪一批 ----
+
+export interface StockChoice {
+  id: string;
+  item: LegacyItem;
+  flavor: LegacyFlavor | undefined;
+  opened: boolean;
+  /** 开着的这件还剩多少；没填余量时是 0。 */
+  left: number;
+  /** 还有几天到期或过保鲜期；没填日期是 Infinity。 */
+  days: number;
+  /** 接下来要吃的那件过期了：照样能喂，只是提醒。 */
+  expired: '' | '已过期' | '开封的已过期';
+}
+
+/** 画一次画面要反复查同样的库存：这期间只算一遍。 */
+let known: Map<FoodCategory, StockChoice[]> | null = null;
+export function withStock<Result>(run: () => Result): Result {
+  if (known) return run();
+  known = new Map();
+  try { return run(); } finally { known = null; }
+}
+/** 正餐能用的批次。零食罐、零食冻干和冻干粉末归「零食加餐」，不放进餐单。 */
+const mealBatches = (app: LegacyApp, category: FoodCategory) =>
+  selectableBatches(app, 'food').filter(item => item.category === category && app.Utils.countsAsMeal(item) && !isSnack(item));
+
+/** 这一类能喂的：开封的在前，其余按期限从早到晚。过期的也能喂，只是提醒：猫粮、冻干开封的那袋过期了仍接着吃，
+    湿粮每次随便挑，所以过期的排到最后。 */
+export function stockChoices(app: LegacyApp, category: FoodCategory): StockChoice[] {
+  const choices = known?.get(category) ?? findChoices(app, category);
+  known?.set(category, choices);
+  return choices;
+}
+function findChoices(app: LegacyApp, category: FoodCategory): StockChoice[] {
+  const { Domain } = app;
+  return mealBatches(app, category).flatMap(item => {
+    const entries = Domain.stockExpiryEntries(item), flavors = item.flavors?.length ? item.flavors.filter(flavor => Number(flavor.quantity) > 0) : [undefined];
+    return flavors.flatMap((flavor): StockChoice[] => {
+      const mine = entries.filter(entry => !flavor || entry.flavor?.id === flavor.id);
+      if (!mine.length) return [];
+      const { evaluation } = mine.find(entry => entry.opened) ?? mine[0]!;
+      const opened = mine.some(entry => entry.opened), days = mine.map(({ opened: open, evaluation: { expDays, openRemaining } }) =>
+        Math.min(expDays ?? Infinity, (open ? openRemaining : null) ?? Infinity));
+      return [{ id: item.id + (flavor ? ':' + flavor.id : ''), item, flavor, opened, left: opened ? Number((flavor ?? item).openRemainFraction) || 0 : 0, days: Math.min(...days),
+        expired: evaluation.status !== 'expired' ? '' : (evaluation.expDays ?? 0) < 0 ? '已过期' : '开封的已过期' }];
+    });
+  }).sort((a, b) => {
+    const opened = Number(b.opened) - Number(a.opened), expired = Number(!!a.expired) - Number(!!b.expired), days = a.days === b.days ? 0 : a.days - b.days;
+    // 都过期时，先挑过期不久的
+    return (category === 'can' ? expired || opened : opened || expired) || (a.expired && b.expired ? -days : days);
+  });
+}
+export const sameProduct = (food: Pick<PlanFood, 'brand' | 'name'>, item: { brand: string; name: string }) => food.brand === item.brand && food.name === item.name;
+/** 这样食物能喂的库存。picked 是用户指定的那批，排在最前。 */
+export function choicesFor(app: LegacyApp, food: PlanFood, picked = ''): StockChoice[] {
+  const all = stockChoices(app, food.category), chosen = all.find(choice => choice.id === picked);
+  const usual = all.filter(choice => choice !== chosen && (food.name ? sameProduct(food, choice.item) : food.category === 'can'));
+  return chosen ? [chosen, ...usual] : usual;
+}
+/** 这样食物为什么没有能喂的库存。 */
+export function whyMissing(app: LegacyApp, food: PlanFood): string {
+  if (!food.name) return food.category === 'can' ? '没有能喂的库存了' : '还没选哪一款';
+  const mine = app.state.items.filter(item => item.category === food.category && item.quantity > 0 && sameProduct(food, item));
+  return mine.length && mine.every(isSnack) ? '这是零食，不算正餐' : '吃完了';
+}
+export const choiceName = ({ item, flavor }: StockChoice) => item.name + (flavor ? ' · ' + flavor.name : '');
+
+// ---- 份量 ----
+
+export const pieceText = ({ Utils }: LegacyApp, amount: number, unit: string) => (amount === 0.5 ? '半' : Utils.formatPortionNumber(amount)) + unit;
+/** 「25克」「2勺」「半罐」。 */
+export const amountText = (app: LegacyApp, food: PlanFood, pieceUnit = '罐') =>
+  food.unit === 'piece' ? pieceText(app, food.amount, pieceUnit) : app.Utils.formatQuantity(food.amount, food.unit === 'g' ? '克' : '勺');
+/** 「猫粮 25克」「湿粮 半罐」。 */
+export const foodText = (app: LegacyApp, food: PlanFood, pieceUnit?: string) => `${app.CATEGORIES[food.category].label} ${amountText(app, food, pieceUnit)}`;
+
+// ---- 一次记好一顿 ----
+
+export interface MealEntry { food: PlanFood; picked: string }
+export interface RecordedMeal { logs: LegacyLog[]; /** 有的份量换算不了，只记了喂食。 */ undeducted: boolean; /** 用到了过期的。 */ expired: boolean; undo(): boolean }
+
+function draftFor(app: LegacyApp, slot: PlanSlot, food: PlanFood, choice: StockChoice, amount: string, time: string): FeedDraft {
+  const draft = newFeedDraft(app, { itemId: choice.item.id, fromDaily: true });
+  if (choice.flavor) {
+    draft.flavorId = choice.flavor.id;
+    useFlavor(app, draft);
+  }
+  Object.assign(draft, { slot, slotChosen: true, lastFoodSlot: slot, amount, automatic: false, deduct: true, note: food.soaked ? '泡水' : '' });
+  if (time) draft.time = time;
+  settleDate(app, draft);
+  settlePortion(app, draft);
+  return draft;
+}
+
+/** 这批里这次扣多少：一次最多一件，开着的不够又没有新的时先吃完它。没有能扣的就是 null。 */
+function nextPortion(app: LegacyApp, slot: PlanSlot, food: PlanFood, choice: StockChoice, rest: number, time: string): { draft: FeedDraft; used: number } | null {
+  const { item, left } = choice, weight = unitGrams(app, item), byPiece = food.unit === 'piece';
+  const full = byPiece ? Math.min(1, rest) : weight ? Math.min(weight, rest) : rest, remainder = byPiece ? left : left * weight;
+  for (const amount of remainder && remainder < full ? [full, remainder] : [full]) {
+    const grams = Math.round(amount * 10) / 10;
+    if (!byPiece && !(grams > 0)) continue;
+    const draft = draftFor(app, slot, food, choice, byPiece ? withGrams(app, pieceText(app, amount, item.unit || '件'), amount, item) : grams + 'g', time);
+    // 1/3 罐这类写不成小数的余量，按文字换算回来的为准
+    const used = byPiece ? parsePortion(app, draft.amount, item).fraction || amount : amount;
+    if (!deduction(app, draft).reason && draft.deduct) return { draft, used };
+  }
+  return null;
+}
+
+const keep = ({ state }: LegacyApp) => structuredClone({ items: state.items, logs: state.logs, stockHistory: state.stockHistory });
+
+/** 每样都从对应的库存里扣。有一样记不了，就全部不记。 */
+export function recordMeal(app: LegacyApp, slot: PlanSlot, entries: readonly MealEntry[], time = ''): { problem: string } | RecordedMeal {
+  const { state } = app, before = keep(app), ids: string[] = [];
+  const openings = new Map<string, () => boolean>();
+  let undeducted = false, expired = false;
+  const add = (draft: FeedDraft): string => {
+    const feed = checkFeed(app, draft);
+    if ('message' in feed) return feed.message;
+    const result = addFeed(app, draft, feed);
+    if (result.problem !== undefined) return result.problem;
+    if (result.blocked) return '这样食物暂时记不了，请用「＋」单独记录';
+    // 餐单说好了一次记好：正好吃完一件时直接核销，不再单独问
+    result.finished?.finish();
+    if (result.undoOpening) openings.set(result.log.id, result.undoOpening);
+    ids.push(result.log.id);
+    return '';
+  };
+  const addFood = ({ food, picked }: MealEntry): string => {
+    let rest = food.unit === 'scoop' ? food.amount * food.scoopGrams : food.amount;
+    for (let step = 0; rest > (food.unit === 'piece' ? 0.01 : 0.5) || !step; step++) {
+      const choices = choicesFor(app, food, picked);
+      if (!choices.length || step > 20) return `${food.name || app.CATEGORIES[food.category].label}的库存不够，请点「有变化」调整`;
+      let portion: ReturnType<typeof nextPortion> = null;
+      let from = choices[0]!;
+      for (from of choices) if ((portion = nextPortion(app, slot, food, from, rest, time))) break;
+      if (!portion) {
+        // 没填净含量，克数换算不了：照旧只记喂食
+        const [choice] = choices;
+        if (step || food.unit === 'piece' || unitGrams(app, choice!.item)) return `${choiceName(choice!)}的库存不够，请点「有变化」调整`;
+        const draft = draftFor(app, slot, food, choice!, Math.round(rest * 10) / 10 + 'g', time);
+        draft.deduct = draft.open = false;
+        undeducted = true;
+        expired ||= !!choice!.expired;
+        return add(draft);
+      }
+      expired ||= !!from.expired;
+      const problem = add(portion.draft);
+      if (problem) return problem;
+      rest -= portion.used;
+    }
+    return '';
+  };
+  for (const entry of entries) {
+    const problem = addFood(entry);
+    if (!problem) continue;
+    Object.assign(state, before);
+    return { problem };
+  }
+  return {
+    logs: ids.map(id => state.logs.find(log => log.id === id)!), undeducted, expired,
+    undo() {
+      const saved = keep(app);
+      for (const id of ids.slice().reverse()) {
+        const log = state.logs.find(entry => entry.id === id);
+        if (!log || !(tookStock(log) ? app.Domain.revertConsumedFromLog(log) : openings.get(id)?.() ?? true)) {
+          Object.assign(state, saved);
+          return false;
+        }
+        state.logs = state.logs.filter(entry => entry.id !== id);
+      }
+      return true;
+    }
+  };
+}
+
+// ---- 目标和每天吃多少 ----
+
+/** 一罐多重：喂过的看那一条记录，没喂的看会挑中哪一批；没有库存时取在库湿粮的平均。 */
+function pieceGrams(app: LegacyApp, food: PlanFood, fed: readonly LegacyLog[] = []): number {
+  const eaten = Number(fed.find(log => log.category === food.category)?.productUnitWeightGrams);
+  if (eaten > 0) return eaten;
+  const [choice] = choicesFor(app, food);
+  if (choice && unitGrams(app, choice.item)) return unitGrams(app, choice.item);
+  const weights = app.state.items.filter(item => item.category === food.category && app.Utils.countsAsMeal(item)).map(item => unitGrams(app, item)).filter(weight => weight > 0);
+  return weights.length ? weights.reduce((sum, weight) => sum + weight, 0) / weights.length : 0;
+}
+export const targetsOfPlan = (app: LegacyApp, plan: MealPlan): Targets => planTargets(plan.meals, food => pieceGrams(app, food));
+
+/** 今天要喂的几顿：现在这份餐单的，加上换之前已经喂过的。 */
+export function mealsToday(app: LegacyApp, book: PlanBook, today: string): PlanMeal[] {
+  const fed = fedOn(app, today), plan = planOn(book, today);
+  return mealSlots.map(slot => fed.has(slot) ? mealOn(book, today, slot) : plan?.meals.find(meal => meal.slot === slot)).filter(meal => meal != null);
+}
+function liveTargets(app: LegacyApp, book: PlanBook, today: string): Targets {
+  const fed = fedOn(app, today);
+  // 临时换成了别的种类：那一顿不再算原来的目标
+  const meals = mealsToday(app, book, today).filter(meal => {
+    const logs = fed.get(meal.slot);
+    return !logs || meal.foods.some(food => logs.some(log => log.category === food.category));
+  });
+  return planTargets(meals, (food, slot) => pieceGrams(app, food, fed.get(slot)));
+}
+
+/** 合计和历史拿来比较的目标。没有餐单的日子用设置里的每日喂食量。 */
+export function dayTargets(app: LegacyApp, date: string): Partial<Record<FoodCategory, number>> {
+  const book = bookOf(app), planned = targetsOn(book, date);
+  if (!planned) return app.state.settings.dailyFeedGrams || {};
+  return book.enabled && date === app.Utils.getFeedingDate() ? liveTargets(app, book, date) : planned;
+}
+/** 这一天是不是按餐单比较。 */
+export const plannedOn = (app: LegacyApp, date: string) => targetsOn(bookOf(app), date) !== null;
+
+/** 今天的目标记下来，过后看历史时还能照当时的比。 */
+export function rememberToday(app: LegacyApp, book: PlanBook): void {
+  const today = app.Utils.getFeedingDate(), entry = dayEntry(book, today);
+  if (!book.enabled || !entry) return;
+  const targets = liveTargets(app, book, today);
+  if (entry.date === today) entry.dayTargets = targets;
+  else if (planCategories.some(category => targets[category] !== entry.targets[category])) putDay(book, { date: today, planId: entry.planId, targets: entry.targets, dayTargets: targets });
+}
+
+/** 预测库存用的每天克数。average：按最近实际吃的平均。 */
+export function dailyRate(app: LegacyApp): { grams: Partial<Record<FoodCategory, number>>; planned: boolean; average: boolean } {
+  const book = bookOf(app);
+  if (!book.enabled) return { grams: app.state.settings.dailyFeedGrams, planned: false, average: false };
+  const today = app.Utils.getFeedingDate(), from = app.Utils.shiftDaysFromDate(today, -14), eaten = new Map<string, Targets>();
+  for (const log of app.state.logs) {
+    const category = log.date >= from && log.date < today ? staple(app, log) : '';
+    if (!category) continue;
+    const day = eaten.get(log.date) ?? noTargets();
+    day[category] += app.UI.getFeedingAmount(log).grams ?? 0;
+    eaten.set(log.date, day);
+  }
+  return { grams: dailyAverage(book.plans.map(plan => targetsOfPlan(app, plan)), Array.from(eaten.values())), planned: true, average: book.plans.length > 1 };
+}
+
+// ---- 先填好 ----
+
+/** 最近 7 天的记录，从新到旧；今天还没喂完，不算。 */
+export function suggestion(app: LegacyApp): ReturnType<typeof suggestPlans> {
+  const { Utils } = app, today = Utils.getFeedingDate(), from = Utils.shiftDaysFromDate(today, -7);
+  const rows = app.state.logs.filter(log => log.date >= from && log.date < today && staple(app, log)).map((log): FedRow => {
+    const amount = String(log.amount || '').trim(), product = app.Domain.resolveLogProduct(log, true);
+    const counted = log.category === 'can' && !/(?:g|克|kg|千克)$/i.test(amount);
+    const portion = counted ? parsePortion(app, amount, { unit: log.productUnit || product.unit }) : null;
+    const { grams } = app.UI.getFeedingAmount(log), weight = Number(log.productUnitWeightGrams || product.unit_net_weight_g);
+    // 按克记的湿粮正好是半罐、一罐时（差不到 1.5 克），也算按罐喂
+    const quarters = log.category === 'can' && grams && weight > 0 ? Math.round(grams / weight * 4) / 4 : 0;
+    const pieces = portion?.valid && portion.fraction ? portion.fraction : quarters && Math.abs(quarters * weight - grams!) < 1.5 ? quarters : null;
+    return {
+      date: log.date, slot: Utils.normalizeMealSlot(log.mealSlot), category: log.category, brand: log.brand, name: log.name,
+      grams, pieces
+    };
+  });
+  return suggestPlans(rows.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}

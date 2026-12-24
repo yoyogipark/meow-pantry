@@ -64,9 +64,38 @@
 
 
   // Every cooperating page uses this lock for both main and snapshot writes.
+  // http 地址（局域网预览）没有 Web Locks：至少让本页的写入排队，否则连着保存两次，
+  // 后一次会拿着旧的提交记录去核对，被误判成别的页面改过数据。
+  var pageWriteBusy = false;
+  var pageWriteQueue = [];
+  function withPageQueue(run, rejected) {
+    function start() {
+      var released = false;
+      function release() {
+        if (released) return;
+        released = true;
+        pageWriteBusy = false;
+        if (pageWriteQueue.length) pageWriteQueue.shift()();
+      }
+      pageWriteBusy = true;
+      try { run(false, release); }
+      catch (error) { release(); rejected(); }
+    }
+    if (!pageWriteBusy) { start(); return; }
+    var timer = global.setTimeout(function () {
+      pageWriteQueue.splice(pageWriteQueue.indexOf(next), 1);
+      rejected();
+    }, 10000);
+    function next() {
+      global.clearTimeout(timer);
+      start();
+    }
+    pageWriteQueue.push(next);
+  }
+
   function withWriteLock(run, rejected) {
     var locks = global.navigator && global.navigator.locks;
-    if (!locks || typeof locks.request !== 'function') { run(false, function () {}); return; }
+    if (!locks || typeof locks.request !== 'function') { withPageQueue(run, rejected); return; }
     var started = false;
     var cancelled = false;
     if (typeof global.AbortController !== 'function') { rejected(); return; }
@@ -3055,7 +3084,8 @@
           indexedFullRevision = nowTs;
           if (outcome === 'idb-with-reference') slimRevision = nowTs;
           lastFullContent = memoryContent(source);
-          sessionProtected = trustedMemory && memoryContent() !== lastFullContent;
+          // 后面还有一次保存在排队：新改的内容由它写入，成不成也由它决定，这里先不报失败。
+          if (!savesInFlight) sessionProtected = trustedMemory && memoryContent() !== lastFullContent;
           saveOutcome = outcome;
           if (retry) photoReadOnly = false;
           if (snapshotPlan) rememberSnapshot(snapshotPlan.value);
@@ -5939,7 +5969,8 @@
     return {
       items: Domain.reconcileBatches(items, true), logs: logs, stockHistory: history,
       cats: cats, weightRecords: weightRecords, medicalRecords: medicalRecords,
-      dailyFeedGrams: backup.settings && backup.settings.dailyFeedGrams
+      dailyFeedGrams: backup.settings && backup.settings.dailyFeedGrams,
+      mealPlans: backup.settings && backup.settings.mealPlans
     };
   }
 
@@ -6049,7 +6080,10 @@
           mergedFeedGrams = mergedSettings.settings.dailyFeedGrams;
           changed = changed || JSON.stringify(mergedFeedGrams) !== JSON.stringify(st.settings.dailyFeedGrams);
         }
-        var mergeSettings = Object.assign({}, st.settings, {
+        // 喂食餐单整份带入，不逐顿合并；本机已经有餐单就保留本机的。
+        var mergedMealPlans = !st.settings.mealPlans && plan.mealPlans ? { mealPlans: plan.mealPlans } : null;
+        changed = changed || Boolean(mergedMealPlans);
+        var mergeSettings = Object.assign({}, st.settings, mergedMealPlans, {
           dailyFeedGrams: mergedFeedGrams,
           unsavedChangesCount: (Number(st.settings.unsavedChangesCount) || 0) + (changed ? 1 : 0)
         });
@@ -7113,10 +7147,18 @@
     };
   };
 
+  // 没存成功时，把页面里的数据导出来。和平时的备份一样是 ZIP；ZIP 打包不了（比如附件读不出来）才退回 JSON，
+  // 两种都能从「导入备份」读回。
   Storage.exportPreservedMemory = async function () {
     if (!canExportPreservedMemory()) return false;
+    var now = new Date();
     try {
-      var backup = await completeBackup(buildBackupMetadata(new Date(), true));
+      var metadata = JSON.parse(JSON.stringify(buildBackupMetadata(now, true)));
+      try {
+        var archive = await buildCompleteZipBackup(now, metadata);
+        return Storage.triggerFileDownload('meow-pantry-preserved-' + backupFileStamp(now) + '.zip', archive.blob, 'application/zip');
+      } catch (zipError) { /* 下面用 JSON 再试一次 */ }
+      var backup = await completeBackup(metadata);
       if (Storage.inspectDataSource('backup', valueRecord(backup, true)).status !== 'complete') return false;
       return Storage.triggerFileDownload('meow-pantry-preserved-' +
         backup.exportedAt.replace(/[:.]/g, '-') + '.json', JSON.stringify(backup, null, 2), 'application/json;charset=utf-8');

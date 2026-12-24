@@ -424,6 +424,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   --fs-heading: 18px;
   --fs-page: 22px;
   --fs-display: 26px;
+  --fs-amount: 34px;
   --fw-regular: 400;
   --fw-medium: 500;
   --fw-semibold: 600;
@@ -539,7 +540,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --orange-text: #CC641F;
   --cat-orange: #D2704F;
   --remind-bg: #FFF7D9;
-  --remind-border: #F1E3A6;
   --overdue-bg: #F8DCE3;
   --overdue-text: #A8444E;
   --row-bg: #FFFAF2;
@@ -559,8 +559,7 @@ html:has(#viewSettings:not(.hidden-view)) {
     --card-border: var(--border-warm);
     --card-shadow: 0 3px 9px rgba(0, 0, 0, .3);
     --orange-text: #F7A56B;
-    --remind-bg: var(--card-bg);
-    --remind-border: var(--border-warm);
+    --remind-bg: #40381F;
     --overdue-bg: #421E22;
     --overdue-text: #FF8A8F;
     --row-bg: var(--control-bg);
@@ -733,7 +732,11 @@ html:has(#viewSettings:not(.hidden-view)) {
   --note-fold-color: rgba(90, 51, 25, .08);
   --magnet-shadow: 0 2px 3px rgba(90, 51, 25, .28);
   --magnet-pink: #E39AA8; --magnet-green: #9BC27A; --magnet-lilac: #A99BE0; --magnet-beige: #CDA67E;
-  --cat-head-yellow: #F2C14E; --cat-head-orange: #EE9A5A; --cat-head-blue: #7FA8DA; --cat-head-ink: #5A3319;
+  --cat-head-yellow: #F2C14E; --cat-head-orange: #EE9A5A; --cat-head-blue: #7FA8DA; --cat-head-ink: #5A3319; --cat-head-shine: #FFFFFF;
+  /* 喂食餐单：每一顿的便签纸色和图标色 */
+  --meal-paper-yellow: var(--note-paper-yellow); --meal-paper-orange: var(--note-paper-orange); --meal-paper-green: var(--note-paper-green); --meal-paper-blue: var(--note-paper-blue); --meal-paper-mauve: #F2E7EB;
+  --meal-ink-yellow: #A87B12; --meal-ink-orange: #CC641F; --meal-ink-green: #5E8638; --meal-ink-blue: #3F75AE; --meal-ink-mauve: #8E6379; --meal-magnet-mauve: #C39CB0;
+  --meal-frame: #FFFFFF;
   --coin-bg: #F7D774; --coin-line: #E3B341; --coin-ink: var(--tone-soon-text);
   --text-tab-idle: #A08C7A; --text-tab-count-idle: #B7A290; --text-tab-count-active: #B8531A;
   --highlighter: #FFD39E;
@@ -749,6 +752,9 @@ html:has(#viewSettings:not(.hidden-view)) {
     --index-tab-2-bg: #2F2722;  --index-tab-2-ink: #B8A797;
     --note-paper-yellow: #3A3117; --note-paper-orange: #3D2A17; --note-paper-blue: #1D2A3A;
     --note-paper-pink: #3A1F24;   --note-paper-green: #24301C;  --note-paper-lilac: #2A2540; --note-paper-beige: #33281E;
+    --meal-paper-yellow: #4E431F; --meal-paper-orange: #573A24; --meal-paper-green: #34452A; --meal-paper-blue: #2A3E55; --meal-paper-mauve: #45333C;
+    --meal-ink-yellow: #F2D98A; --meal-ink-orange: #F7A56B; --meal-ink-green: #B9D08A; --meal-ink-blue: #A9CBEF; --meal-ink-mauve: #E3BDD0;
+    --meal-frame: #4A4038;
     --note-shadow: 0 4px 8px rgba(0, 0, 0, .4);
     --note-fold-color: rgba(0, 0, 0, .25);
     --coin-bg: #8A6A1E; --coin-line: #C9A03A;
@@ -901,11 +907,9 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-a98b68: #a98b68;
   --palette-ebcfae: #ebcfae;
   --palette-e3d8cb: #e3d8cb;
-  --palette-f1d9bc: #f1d9bc;
   --palette-75634d: #75634d;
   --palette-907b61: #907b61;
   --palette-f6f2ed: #f6f2ed;
-  --palette-fff3e4: #fff3e4;
   --palette-f6e6d2: #f6e6d2;
   --palette-b89b76: #b89b76;
   --palette-3b342b: #3b342b;
@@ -938,13 +942,9 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-eae6df: #eae6df;
   --palette-b8862b: #b8862b;
   --palette-f7e9c8: #f7e9c8;
-  --palette-8a6a12: #8a6a12;
   --palette-f3dc96: #f3dc96;
   --palette-fbf0ca: #fbf0ca;
-  --palette-fff7d9: #fff7d9;
   --palette-fffefa: #fffefa;
-  --palette-f1e3a6: #f1e3a6;
-  --palette-f5e7a8: #f5e7a8;
   --palette-cfc9a8: #cfc9a8;
   --palette-eef3d3: #eef3d3;
   --palette-e6edc6: #e6edc6;
@@ -1003,7 +1003,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --shadow-accent: 0 3px 8px rgba(240, 132, 58, .35);
   --shadow-small-neutral: 0 1px 3px rgba(0, 0, 0, .2);
   --shadow-small: 0 1px 4px rgba(120, 80, 40, .15);
-  --shadow-float: 0 2px 5px rgba(120, 80, 40, .12);
   --shadow-faint: 0 2px 10px rgba(28, 25, 23, .04);
   --shadow-sheet: 0 -8px 30px rgba(0, 0, 0, .15);
   --shadow-toast: 0 4px 14px rgba(28, 25, 23, .16);
@@ -1025,7 +1024,6 @@ html:has(#viewSettings:not(.hidden-view)) {
     --shadow-nav: 0 -4px 14px rgba(0, 0, 0, .35);
     --shadow-small-neutral: 0 1px 3px rgba(0, 0, 0, .4);
     --shadow-small: 0 1px 4px rgba(0, 0, 0, .35);
-    --shadow-float: 0 2px 5px rgba(0, 0, 0, .4);
     --shadow-faint: 0 2px 10px rgba(0, 0, 0, .25);
     --shadow-sheet: 0 -8px 30px rgba(0, 0, 0, .45);
     --shadow-toast: 0 4px 14px rgba(0, 0, 0, .5);

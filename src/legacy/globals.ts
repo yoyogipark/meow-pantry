@@ -384,6 +384,8 @@ export interface LegacySettings {
   defaultCurrency: Currency;
   dailyFeedGrams: Record<FoodCategory, number>;
   profileTheme?: string;
+  /** 喂食餐单，由 src/core/meal-plan.ts 的 readBook 读取。 */
+  mealPlans?: unknown;
   pantryStatusHintSeen?: boolean;
   pantryDisplayMode: 'card' | 'compact';
   /** 详细和极简各记各的每页条数。 */
@@ -722,6 +724,15 @@ export interface LegacyUI {
   mountSettingsView?(): void;
   renderSettingsView?(): void;
   refreshBackupReminders?(): void;
+  mountMealPlan?(): void;
+  /** 打开喂食餐单页；backLabel 是左上角返回按钮的文字。 */
+  openMealPlan?(backLabel?: string): void;
+  /** 有没保存的内容时先问。 */
+  requestCloseMealPlan?(stay?: () => void): void;
+  requestCloseMealRecord?(): void;
+  closeMealPicker?(): void;
+  /** 不问就全部关掉：重新读取数据时用。 */
+  closeMealPlan?(): void;
 }
 
 type Saved<T = never> = (ok: boolean, error?: string, record?: T) => void;

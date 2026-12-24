@@ -4467,7 +4467,8 @@ async function run() {
   assert.equal(el('openQuickFeedBtn').getAttribute('aria-label'), '记录');
   assert.equal(el('dailyMedReminders').previousElementSibling, el('unbackedBanner'));
   assert.ok(el('unbackedBanner').previousElementSibling.classList.contains('daily-calendar-card'));
-  assert.equal(el('dailyMedReminders').nextElementSibling.id, 'dailyQuickFeedBox');
+  assert.equal(el('dailyMedReminders').nextElementSibling.id, 'dailyMealPlan', '餐单在提醒和快捷投喂之间');
+  assert.equal(el('dailyMealPlan').nextElementSibling.id, 'dailyQuickFeedBox');
   const selectedDay = el('dailyWeekDays').querySelector('[aria-current="date"]');
   assert.equal(selectedDay.querySelector('.daily-date-background').getAttribute('viewBox'), '0 0 48 88');
   assert.equal(selectedDay.querySelector('.daily-date-background path:nth-child(2)').getAttribute('d'),

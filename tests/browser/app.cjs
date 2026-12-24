@@ -157,6 +157,47 @@ function createApp(page) {
     },
     pickDay: date => page.tap(`[data-daily-date="${date}"]`),
 
+    // ---- 喂食餐单 ----
+    openMealPlan: () => page.tap('#dailyMealPlan :is(#setUpMealPlanBtn, #editMealPlanBtn)'),
+    async saveMealPlan() {
+      await page.tap('#saveMealPlanBtn');
+      await page.waitGone('#mealPlanTitle');
+    },
+    async addMealPlan(kind) {
+      await page.tap('#addMealPlanBtn');
+      await page.tap(`[data-plan-kind=${kind}]`);
+    },
+    async addMeal(slot) {
+      await page.tap('#addMealBtn');
+      await page.tap(`[data-add-meal=${slot}]`);
+    },
+    async addPlanFood(slot, name) {
+      await page.tap(`[data-add-food=${slot}]`);
+      await app.pickMealOption(name);
+    },
+    async pickMealOption(name) {
+      await page.tap('.meal-picker-option', name);
+      await page.tap('#confirmMealPickerBtn');
+      await page.waitGone('#mealPickerTitle');
+    },
+    planMeal: slot => page.text(`[data-plan-meal=${slot}]`),
+    planTotal: async () => (await page.text('#mealPlanTotal')).replace(/^每天 /, ''),
+    todayPlan: () => page.text('#dailyMealPlan'),
+    // 大便签或小便签上的字
+    todayMeal: slot => page.evaluate(name => document.querySelector(`[data-meal-row=${name}], [data-meal-card=${name}]`).innerText.replace(/\s+/g, ' ').trim(), slot),
+    viewMeal: slot => page.tap(`[data-meal-row=${slot}]`),
+    choosePlan: name => page.tap('#dailyMealPlan [data-meal-plan]', name, { exact: true }),
+    recordMeal: slot => page.tap(`[data-meal-record=${slot}]`),
+    replaceMeal: slot => page.tap(`[data-meal-replace=${slot}]`),
+    mealNoteHeight: () => page.evaluate(() => document.querySelector('.meal-now').offsetHeight),
+    fedMeals: () => page.evaluate(() => document.querySelectorAll('.meal-mini--fed').length),
+    async adjustMeal(slot) {
+      if (!await page.has(`[data-meal-card=${slot}]`)) await app.viewMeal(slot);
+      await page.tap(`[data-meal-adjust=${slot}]`);
+    },
+    saveMealSheet: () => page.tap('#saveMealRecordBtn'),
+    mealSheetOpen: () => page.has('#mealRecordTitle'),
+
     // ---- 喂养分析 ----
     async openStats(view) {
       await app.tab('stats');

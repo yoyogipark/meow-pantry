@@ -2,6 +2,7 @@
 
 import { memo, useLayoutEffect, useRef } from 'react';
 import { cx } from '../cx';
+import { TodayPlanCard } from '../meal/TodayPlan';
 import { useRemeasure } from '../useRemeasure';
 import { History } from './History';
 import { RecordList } from './RecordList';
@@ -33,6 +34,7 @@ export function DailyPage({ home, reminders, history, showingHistory, actions }:
           </header>
           <Week week={home.week} actions={actions} />
           <Reminders view={reminders} onRecord={actions.recordReminder} />
+          <TodayPlanCard view={home.mealPlan} actions={actions.plan} />
           <QuickFeed items={home.quickFeed} onFeed={actions.feed} />
           <Totals totals={home.totals} />
           <section className="daily-detail-card" aria-labelledby="dailyDetailTitle">

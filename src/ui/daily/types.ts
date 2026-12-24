@@ -1,5 +1,7 @@
 // 每日记录页要显示的内容。文字都已经格式化好，组件只管排版。
 
+import type { PlanCardActions, PlanCardView } from '../meal/types';
+
 export type RecordType = 'food' | 'medication' | 'nursing';
 export type HistoryFilter = 'all' | RecordType;
 export type ReminderTone = '' | 'warning' | 'danger';
@@ -8,6 +10,8 @@ export interface DailyHomeView {
   dateLabel: string;
   week: WeekView;
   quickFeed: { itemId: string; label: string }[];
+  /** 今日餐单；看以前的日子时是 null。 */
+  mealPlan: PlanCardView;
   /** 字符串表示不能统计的原因。 */
   totals: DayTotals | string;
   counts: string;
@@ -33,6 +37,10 @@ export interface DayTotals {
   cells: TotalCell[];
   treatGrams: string;
   unknown: string;
+  /** 右上角说明和什么比。 */
+  compared: string;
+  /** 按餐单比较：没有目标的类别不用去设置。 */
+  planned: boolean;
   /** 一个目标都没设。 */
   noTargets: boolean;
 }
@@ -125,6 +133,7 @@ export interface HistoryBlock {
 }
 
 export interface DailyActions {
+  plan: PlanCardActions;
   add(): void;
   feed(itemId: string): void;
   shiftWeek(days: number): void;

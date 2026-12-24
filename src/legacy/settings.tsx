@@ -6,9 +6,11 @@ import { importBackupFile } from './backup-import';
 import { clearAllData, setDailyFeed, setDefaultCurrency, setWarnDays } from '../actions/settings';
 import { backupStatus, formatDateTime, formatSnapshotTime, type BackupStatus, type BackupStatusInput } from '../core/backup-status';
 import type { FoodCategory } from '../core/forecast';
+import type { PlanFood } from '../core/meal-plan';
 import { pageMounter } from '../ui/mountPage';
 import { SettingsPage, type SettingsActions, type SettingsView } from '../ui/settings/SettingsPage';
-import { legacyApp, type BackupToken } from './globals';
+import { legacyApp, type BackupToken, type LegacyApp } from './globals';
+import { bookOf, foodText } from './meal-plan';
 import { countExpiring } from './pantry-query';
 
 const messageOf = (error: unknown) => (error instanceof Error && error.message) || '未知错误';
@@ -70,6 +72,7 @@ export function installSettings(): void {
       dailyFeed: {
         dry: settings.dailyFeedGrams.dry ?? 0, can: settings.dailyFeedGrams.can ?? 0, freeze: settings.dailyFeedGrams.freeze ?? 0
       },
+      mealPlan: planSummary(app),
       missingWeight: missing.length
         ? { text: `${Utils.formatQuantity(missing.length, '批')}湿粮未填净含量，未计入预测`, firstId: missing[0] ?? '' } : null,
       warnDays: settings.warnDays,
@@ -213,6 +216,7 @@ export function installSettings(): void {
   }
 
   const actions: SettingsActions = {
+    openMealPlan: () => app.UI.openMealPlan!('返回设置'),
     backUp() {
       const { Storage, UI } = app;
       // 喂食量刚改完、还停在输入框里就点备份：先存下来，备份里才有新数字。
@@ -322,4 +326,17 @@ export function installSettings(): void {
   app.UI.mountSettingsView = () => show();
   app.UI.renderSettingsView = render;
   app.UI.refreshBackupReminders = refreshReminders;
+}
+
+/** 设置页上餐单那一行的说明；没有餐单时是 null。 */
+function planSummary(app: LegacyApp): string | null {
+  const { enabled, plans } = bookOf(app);
+  if (!enabled) return null;
+  if (plans.length > 1) return plans.map(plan => plan.name).join('、') + ` · 共 ${plans.length} 份`;
+  const totals = new Map<string, PlanFood>();
+  for (const food of plans[0]!.meals.flatMap(meal => meal.foods)) {
+    const key = food.category + food.unit, known = totals.get(key);
+    totals.set(key, known ? { ...known, amount: Math.round((known.amount + food.amount) * 100) / 100 } : food);
+  }
+  return '每天 ' + Array.from(totals.values(), food => foodText(app, food)).join(' · ');
 }

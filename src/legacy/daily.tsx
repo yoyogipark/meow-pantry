@@ -1,7 +1,7 @@
 // 把每日记录页接到旧代码上。旧代码照旧调用 UI.renderDailyView() 等函数，调用返回时页面已经更新。
 
 import { askDeleteLog } from './log-actions';
-import type { DailyActions, HistoryFilter } from '../ui/daily/types';
+import type { DailyActions, DailyHomeView, HistoryFilter } from '../ui/daily/types';
 import { DailyPage } from '../ui/daily/DailyPage';
 import { pageMounter } from '../ui/mountPage';
 import { remeasureAll } from '../ui/useRemeasure';
@@ -10,6 +10,7 @@ import { buildRemindersView, dueReminders } from './daily-reminders';
 import { buildHomeView } from './daily-view';
 import { feedingAmount } from './feeding-amount';
 import { legacyApp, type LegacyLog } from './globals';
+import { installMealPlan } from './meal-plan-ui';
 
 const historyPage = 12;
 
@@ -17,14 +18,17 @@ export function installDaily(): void {
   const app = legacyApp();
   const { Utils } = app;
   const mount = pageMounter('viewDaily');
+  const mealPlan = installMealPlan();
   let weekEnd = Utils.getLocalTodayStr();
   let showingHistory = false;
   let historyFilter: HistoryFilter = 'all';
   let historyLimit = historyPage;
   let historyScroll = 0;
-  let view: { home: ReturnType<typeof buildHomeView>; history: ReturnType<typeof buildHistoryView> };
+  let view: { home: DailyHomeView; history: ReturnType<typeof buildHistoryView> };
   let reminders: ReturnType<typeof buildRemindersView> = null;
 
+  /** 餐单只管今天；凌晨 3 点前还算前一天。数据读不出来时不显示。 */
+  const showsPlan = (today: string) => [today, Utils.getFeedingDate()].includes(selectedDate()) && !app.Storage.getPreviewSources();
   const selectedDate = () => app.state.selectedLogDate || Utils.getLocalTodayStr();
 
   function buildView(logs: LegacyLog[]) {
@@ -37,7 +41,7 @@ export function installDaily(): void {
     // 只重算看得见的那个视图，另一个留着上次的内容
     if (!view || !showingHistory) syncWeek(selectedDate());
     return {
-      home: view && showingHistory ? view.home : buildHomeView(app, byDate, selectedDate(), today, weekEnd),
+      home: view && showingHistory ? view.home : { ...buildHomeView(app, byDate, selectedDate(), today, weekEnd), mealPlan: showsPlan(today) ? mealPlan.view() : null },
       history: view && !showingHistory ? view.history : buildHistoryView(app, byDate, historyFilter, historyLimit, today)
     };
   }
@@ -95,6 +99,7 @@ export function installDaily(): void {
   }
 
   const actions: DailyActions = {
+    plan: mealPlan.actions,
     add: () => app.UI.openFeedModal?.('', entryDate(), false, false, true),
     feed: itemId => app.UI.openFeedModal?.(itemId, entryDate(), false, false, true),
     shiftWeek(days) {

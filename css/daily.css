@@ -137,29 +137,57 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   width: 6px; height: 6px; margin-top: var(--space-2); background: var(--palette-ffffff);
 }
 
-/* ---------- 5. Care reminder (below the tray) ---------- */
+/* ---------- 5. 护理提醒：白卡，标题一条淡黄；收起时只看到淡黄这条，展开后一行一项、虚线隔开 ---------- */
 #viewDaily #dailyHome #dailyMedReminders .med-reminder-group {
-  border: 1px solid var(--remind-border); border-radius: var(--page-card-radius); background: var(--remind-bg); box-shadow: var(--card-shadow);
+  overflow: hidden; border: var(--page-card-border); border-radius: var(--page-card-radius); background: var(--page-card-bg); box-shadow: var(--page-card-shadow);
 }
-#viewDaily #dailyHome #dailyMedReminders .med-reminder-group > .daily-care-reminder-summary { padding: 9px var(--space-14); gap: var(--space-10); }
+#viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary { height: auto; min-height: 54px; padding: 9px var(--space-14); gap: var(--space-10); background: var(--remind-bg); }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary .med-reminder-icon {
-  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%;
-  background: var(--palette-ffffff); box-shadow: var(--shadow-float); color: var(--remind-icon);
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--page-card-bg); color: var(--remind-icon);
 }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary .med-reminder-icon svg { width: 20px; height: 20px; color: var(--remind-icon); }
-#viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-heading { gap: var(--space-8); white-space: nowrap; }
+#viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-heading { height: 20px; flex-wrap: nowrap; align-items: center; gap: var(--space-8); white-space: nowrap; }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-heading strong {
-  color: var(--ink); font-size: var(--fs-title); font-weight: var(--fw-heavy); white-space: nowrap;
+  color: var(--ink); font-size: var(--fs-title); font-weight: var(--fw-heavy); line-height: 20px; white-space: nowrap;
 }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-overdue {
   padding: var(--space-2) var(--space-8); border-radius: var(--radius-10); background: var(--overdue-bg); color: var(--overdue-text);
   font-size: var(--fs-label-sm); font-weight: var(--fw-heavy); line-height: 14px; white-space: nowrap;
 }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary .med-reminder-copy > p {
-  color: var(--muted); font-size: var(--fs-support); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  margin-top: var(--space-2); color: var(--muted); font-size: var(--fs-support); line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-arrow { flex: 0 0 18px; width: 18px; height: 18px; color: var(--muted); }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-arrow > span { width: 8px; height: 8px; border-width: 0 2px 2px 0; }
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-list, #viewDaily #dailyHome #dailyMedReminders .med-reminder-more[open] { display: grid; gap: 0; }
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-list { padding: 0 var(--space-14) var(--space-4); }
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-card {
+  display: flex; align-items: center; gap: var(--space-10); min-height: 0; padding: 9px 0; border: 0; border-radius: 0; background: transparent;
+}
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-card + :is(.med-reminder-card, .med-reminder-more) { border-top: 1px dashed var(--note-dash); }
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-card > .med-reminder-icon { flex: none; width: 36px; height: 36px; border-radius: var(--radius-12); background: var(--note-paper-blue); color: var(--text-title); }
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-card > .med-reminder-icon svg { width: 21px; height: 21px; }
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-card .med-reminder-copy { flex: 1 1 auto; min-width: 0; }
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-title { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-6); min-width: 0; }
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-name { flex: 0 1 auto; min-width: 0; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); line-height: 20px; }
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-name > span { color: var(--muted); font-size: var(--fs-support); font-weight: var(--fw-semibold); }
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-name strong { color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-name .nursing-project-icon { display: none; }
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-status {
+  flex: none; padding: var(--space-2) var(--space-8); border-radius: var(--radius-10); background: var(--secondary-bg); color: var(--muted); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 14px; white-space: nowrap;
+}
+#viewDaily #dailyHome #dailyMedReminders [data-reminder-state="overdue"] .med-reminder-status { background: var(--overdue-bg); color: var(--overdue-text); }
+#viewDaily #dailyHome #dailyMedReminders [data-reminder-state="today"] .med-reminder-status { background: var(--meal-paper-yellow); color: var(--tone-soon-text); }
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-card .med-reminder-copy > p { margin: 0; color: var(--muted); font-size: var(--fs-support); line-height: 16px; }
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-action {
+  position: relative; flex: none; align-self: center; min-width: 0; min-height: 0; height: 32px; padding: 0 var(--space-12); border: 0; border-radius: var(--radius-pill); background: var(--secondary-bg); color: var(--text-title);
+}
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-action::after { content: ""; position: absolute; inset: -6px -4px; }
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-action:active { background: var(--ghost-border); }
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-action > span {
+  display: inline-flex; align-items: center; gap: var(--space-4); height: auto; padding: 0; border: 0; background: none; color: inherit; font-size: var(--fs-body); font-weight: var(--fw-heavy);
+}
+#viewDaily #dailyHome #dailyMedReminders .med-reminder-action svg { width: 14px; height: 14px; color: var(--color-primary-text); }
 
 /* ---------- 6. Quick feed ---------- */
 #viewDaily #dailyHome #dailyQuickFeedBox > p {
@@ -255,3 +283,212 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   color: var(--orange-text); font-size: var(--fs-body); font-weight: var(--fw-heavy); white-space: nowrap;
 }
 #viewDaily #dailyHome .daily-empty { border-color: var(--card-border); }
+
+/* ---------- 喂食餐单（docs/design/daily.md §12.1）：每日记录卡片、餐单页、「有变化」弹窗、选择弹窗共用 ---------- */
+.meal-card { box-sizing: border-box; padding: var(--space-14); border: var(--page-card-border); border-radius: var(--page-card-radius); background: var(--page-card-bg); box-shadow: var(--page-card-shadow); }
+:is(.meal-card, .meal-today, .meal-page, .meal-sheet, .meal-picker) { font-family: var(--font-sans); }
+.meal-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); margin-bottom: var(--space-12); }
+.meal-title { margin: 0; color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); line-height: 1.4; }
+:is(.meal-card, .meal-today) .ios-btn-text { min-height: 0; padding: 0; font-size: var(--fs-body); white-space: nowrap; }
+.meal-copy { display: grid; min-width: 0; justify-items: start; text-align: left; }
+.meal-name { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); line-height: 1.35; }
+.meal-sub { margin: 0; color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-regular); line-height: 1.45; }
+.meal-icon { display: grid; flex: none; width: 36px; height: 36px; place-items: center; border-radius: var(--radius-12); background: var(--secondary-bg); color: var(--color-primary-text); }
+:is(.meal-icon, .meal-tip, .meal-unit, .meal-now-head, .meal-section-head, .meal-plan-name) .ui-icon { margin: 0; }
+.meal-remove { display: grid; flex: none; width: 28px; height: 24px; padding: 0; place-items: center; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; }
+.meal-setup { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-10); }
+.meal-setup > div { display: grid; min-width: 0; }
+.meal-swap { position: relative; padding: 0; border: 0; background: transparent; color: var(--text-link); font: inherit; font-size: var(--fs-support); font-weight: var(--fw-heavy); line-height: 1.45; text-align: left; cursor: pointer; }
+.meal-swap::after { content: ""; position: absolute; inset: -10px; }
+.meal-swap--warning { color: var(--tone-soon-text); }
+.meal-tip { display: flex; align-items: center; gap: var(--space-8); margin: 0; padding: var(--space-10) var(--space-12); border-radius: var(--radius-16); background: var(--color-primary-soft); color: var(--text-body); font-size: var(--fs-support); line-height: 1.5; }
+.meal-tip svg { flex: none; width: 18px; height: 18px; color: var(--color-primary-text); }
+
+/* 每日记录：标签 + 白卡缝线。底色用白卡，不和页面背景混在一起 */
+.meal-pad.stitch-pad { padding: var(--space-14) var(--space-14) var(--space-12); border: var(--page-card-border); border-radius: var(--page-card-radius); outline-color: var(--note-dash); outline-offset: -7px; background: var(--page-card-bg); box-shadow: var(--page-card-shadow); }
+.has-tabs > .meal-pad.stitch-pad { padding-top: var(--space-16); }
+.meal-tabs .index-tab { min-width: 0; }
+:is(.meal-tabs .index-tab, .meal-mini, .meal-actions button) { touch-action: manipulation; }
+.meal-tabs .index-tab.active { background: var(--page-card-bg); }
+.meal-tabs .index-tab > svg { width: 15px; height: 15px; margin: 0; }
+.meal-tabs .index-tab > span { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+.meal-tabs:has(.index-tab:nth-child(5)) .index-tab > svg { display: none; }
+[data-meal-row="breakfast"], [data-meal-card="breakfast"] { --meal-paper: var(--meal-paper-yellow); --meal-ink: var(--meal-ink-yellow); --cat-head: var(--cat-head-yellow); --magnet-main: var(--cat-head-yellow); }
+[data-meal-row="lunch"], [data-meal-card="lunch"] { --meal-paper: var(--meal-paper-orange); --meal-ink: var(--meal-ink-orange); --cat-head: var(--cat-head-orange); --magnet-main: var(--cat-head-orange); }
+[data-meal-row="afternoon"], [data-meal-card="afternoon"] { --meal-paper: var(--meal-paper-green); --meal-ink: var(--meal-ink-green); --cat-head: var(--magnet-green); --magnet-main: var(--magnet-green); }
+[data-meal-row="dinner"], [data-meal-card="dinner"] { --meal-paper: var(--meal-paper-blue); --meal-ink: var(--meal-ink-blue); --cat-head: var(--cat-head-blue); --magnet-main: var(--cat-head-blue); }
+[data-meal-row="late_night"], [data-meal-card="late_night"] { --meal-paper: var(--meal-paper-mauve); --meal-ink: var(--meal-ink-mauve); --cat-head: var(--meal-magnet-mauve); --magnet-main: var(--meal-magnet-mauve); }
+/* 小猫磁铁坐在标题和「修改」中间的空里，所以间距比别处小 */
+.meal-today-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-10); margin-bottom: var(--space-8); }
+.meal-today-head + .meal-notes:not(:has(.meal-now)) { margin-top: var(--space-14); }
+.meal-today-head .ios-btn-text { font-size: var(--fs-support); }
+/* 换餐单要用的照片：叠在大便签底下，被它盖住（真的画出来，浏览器才会保留解码好的图） */
+.meal-notes { position: relative; }
+.meal-preload { position: absolute; top: 18px; left: 18px; width: 60px; height: 60px; pointer-events: none; }
+.meal-preload img { position: absolute; inset: 0; width: 60px; height: 60px; object-fit: cover; }
+.meal-now, .meal-others { z-index: 1; }
+/* 现在这顿：大便签，猫头磁铁。纸色调淡，橙色按钮才显眼。
+   高度固定：放得下「哪一顿 + 份量 + 两行商品名」，换着看哪一顿都不跳；说明换到下面时商品名只留一行 */
+.meal-notes > .meal-now { --note-tilt: -.8deg; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-12); min-height: 97px; padding: var(--space-8) var(--space-12) var(--space-6); background-color: color-mix(in srgb, var(--meal-paper) 68%, var(--page-card-bg)); }
+.meal-now .cat-magnet { top: -15px; width: 30px; height: 24px; margin-left: -15px; }
+.meal-photos > span { display: block; padding: var(--space-4); border-radius: var(--radius-8); background: var(--meal-frame); box-shadow: var(--note-shadow); transform: rotate(-3deg); }
+.meal-photos img { display: block; width: 60px; height: 60px; border-radius: var(--radius-6); object-fit: cover; }
+.meal-photos--pair { width: 62px; }
+.meal-photos--pair > span { width: 44px; box-sizing: border-box; }
+.meal-photos--pair img { width: 36px; height: 36px; }
+.meal-photos--pair > span + span { position: relative; margin: -26px 0 0 18px; transform: rotate(5deg); }
+.meal-now-copy { min-width: 0; }
+.meal-now-head { display: flex; align-items: center; gap: var(--space-4); color: var(--text-title); font-size: var(--fs-emph); line-height: 1.3; white-space: nowrap; }
+.meal-now-head b { font-weight: var(--fw-heavy); }
+.meal-now-head .ui-icon { flex: none; width: 17px; height: 17px; color: var(--meal-ink); }
+.meal-note { min-width: 0; overflow: hidden; color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-regular); line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.meal-now-head .meal-note { margin-left: var(--space-4); }
+.meal-note--below { display: none; }
+.meal-note--missing { color: var(--tone-soon-text); font-weight: var(--fw-heavy); }
+.meal-note--expired { color: var(--tone-expired-text); font-weight: var(--fw-heavy); }
+.meal-amount { color: var(--text-title); font-size: var(--fs-amount); font-weight: var(--fw-heavy); font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
+.meal-amount small { margin-left: var(--space-2); font-size: var(--fs-emph); font-weight: var(--fw-semibold); }
+.meal-product { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--text-body); font-size: var(--fs-body); font-weight: var(--fw-medium); line-height: 1.2; overflow-wrap: anywhere; }
+.meal-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-6); color: var(--text-body); font-size: var(--fs-body); font-weight: var(--fw-medium); line-height: 1.5; }
+.meal-line > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meal-line > .meal-note { flex: none; }
+.meal-line b { flex: none; color: var(--text-title); font-size: var(--fs-heading); font-weight: var(--fw-heavy); font-variant-numeric: tabular-nums; }
+.meal-line small { font-size: var(--fs-support); font-weight: var(--fw-semibold); }
+.meal-actions { display: grid; justify-items: center; gap: var(--space-10); }
+.meal-actions .ios-btn { min-width: 72px; min-height: 44px; padding: 0 var(--space-14); border-radius: var(--radius-pill); font-size: var(--fs-emph); white-space: nowrap; }
+.meal-today .meal-actions .ios-btn-text { position: relative; color: var(--text-body); font-size: var(--fs-support); font-weight: var(--fw-semibold); }
+.meal-today .meal-actions .ios-btn-text::after { content: ""; position: absolute; inset: -5px -14px -10px; }
+/* 商品名放不下（TodayPlan.tsx useFit）：字小一点、多一行，高度不变 */
+.meal-now--long .meal-amount { font-size: var(--fs-display); }
+.meal-now--long .meal-product { font-size: var(--fs-caption); -webkit-line-clamp: 3; line-height: 1.16; }
+.meal-now--long .meal-line > span:first-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: var(--fs-caption); line-height: 1.16; overflow-wrap: anywhere; white-space: normal; }
+.meal-now--long .meal-photos--pair { display: none; }
+.meal-now--long:has(.meal-photos--pair) { grid-template-columns: minmax(0, 1fr) auto; }
+/* 其他几顿：小便签，小磁铁 */
+.meal-others { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--space-10); }
+.meal-now + .meal-others { margin-top: var(--space-14); }
+.meal-mini { display: grid; width: 100%; min-height: 46px; padding: var(--space-8) var(--space-2) var(--space-4); align-content: center; justify-items: center; background-color: color-mix(in srgb, var(--meal-paper) 80%, var(--page-card-bg)); font: inherit; cursor: pointer; }
+.meal-mini-name { color: var(--text-body); font-size: var(--fs-support); line-height: 1.3; }
+.meal-mini-value { display: inline-flex; align-items: baseline; color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); font-variant-numeric: tabular-nums; line-height: 1.25; white-space: nowrap; }
+.meal-mini-value small { margin-left: 1px; font-size: var(--fs-support); font-weight: var(--fw-semibold); }
+.meal-mini-value svg { align-self: center; width: 12px; height: 12px; margin-right: var(--space-2); color: var(--tone-fresh-text); }
+.meal-mini--fed { background-color: color-mix(in srgb, var(--meal-paper) 42%, var(--page-card-bg)); }
+.meal-mini--fed .magnet { opacity: .6; }
+.meal-mini--fed .meal-mini-name { color: var(--text-muted); }
+.meal-mini--fed .meal-mini-value { color: var(--text-muted); font-size: var(--fs-body); font-weight: var(--fw-medium); line-height: 20px; }
+.meal-late { position: absolute; z-index: 3; top: -10px; right: -6px; padding: 0 var(--space-4); border-radius: var(--radius-6); background: var(--meal-frame); box-shadow: var(--mood-note-shadow); color: var(--tone-expired-text); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 1.6; white-space: nowrap; transform: rotate(-7deg); }
+/* 只剩一顿：并排放；一顿好几样时太挤，改成下面一条 */
+.meal-others--one .meal-mini { display: flex; min-height: 40px; align-items: center; justify-content: center; gap: var(--space-8); }
+@media (min-width: 360px) {
+  .meal-notes--side { display: grid; grid-template-columns: minmax(0, 1fr) 74px; gap: 11px; }
+  .meal-notes--side > .meal-others { margin-top: 0; }
+  .meal-notes--side .meal-mini { display: grid; gap: 0; }
+  .meal-notes--side .meal-now { gap: var(--space-10); padding-right: var(--space-10); padding-left: var(--space-10); }
+  .meal-notes--side .meal-photos img { width: 46px; height: 46px; }
+  .meal-notes--side .meal-now:not(.meal-now--long) .meal-now-head .meal-note { display: none; }
+  .meal-notes--side .meal-now:not(.meal-now--long) .meal-note--below { display: block; font-size: var(--fs-caption); }
+  .meal-notes--side .meal-now--long .meal-photos { display: none; }
+  .meal-notes--side .meal-now--long { grid-template-columns: minmax(0, 1fr) auto; }
+  .meal-notes--side .meal-now:not(.meal-now--long) .meal-amount + .meal-product:has(+ .meal-note--below) { -webkit-line-clamp: 1; }
+  .meal-notes--side .meal-amount--long { font-size: var(--fs-display); }
+  .meal-notes--side .meal-actions .ios-btn { padding: 0 var(--space-12); }
+}
+@media (max-width: 359px) {
+  .meal-photos img { width: 46px; height: 46px; }
+  .meal-photos--pair { display: none; }
+  .meal-now:has(.meal-photos--pair) { grid-template-columns: minmax(0, 1fr) auto; }
+  .meal-now:not(.meal-now--long) .meal-now-head .meal-note { display: none; }
+  .meal-now:not(.meal-now--long) .meal-note--below { display: block; font-size: var(--fs-caption); }
+  .meal-now--long .meal-photos { display: none; }
+  .meal-now--long { grid-template-columns: minmax(0, 1fr) auto; }
+  .meal-now:not(.meal-now--long) .meal-amount + .meal-product:has(+ .meal-note--below) { -webkit-line-clamp: 1; }
+}
+
+/* 一样食物的份量（餐单页和「有变化」） */
+.meal-food--edit { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 0 var(--space-10); padding: var(--space-2) 0; }
+.meal-thumb { display: block; flex: none; width: 40px; height: 40px; }
+.meal-thumb img { display: block; width: 100%; height: 100%; border-radius: var(--radius-12); object-fit: cover; }
+.meal-section .meal-food--edit + .meal-food--edit { margin-top: var(--space-6); }
+.meal-food--edit .meal-thumb { grid-row: 1 / 3; width: 44px; height: 44px; }
+.meal-food-name, .meal-food-amount { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.meal-food-title { display: flex; min-width: 0; align-items: center; gap: var(--space-6); }
+.meal-food-name .meal-remove { margin-right: calc(-1 * var(--space-6)); }
+.meal-food-notes { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); }
+.meal-soak { position: relative; flex: none; height: 22px; padding: 0 var(--space-8); border: 1px solid var(--ghost-border); border-radius: var(--radius-pill); background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-caption); font-weight: var(--fw-bold); line-height: 1; white-space: nowrap; cursor: pointer; }
+.meal-soak::after { content: ""; position: absolute; inset: -6px -2px; }
+.meal-soak[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--color-primary-text); }
+.meal-stepper { display: inline-flex; flex: none; align-items: center; gap: var(--space-4); }
+.meal-step { position: relative; display: grid; width: 30px; height: 30px; padding: 0; place-items: center; border: 0; border-radius: 50%; background: var(--secondary-bg); color: var(--color-primary-text); cursor: pointer; }
+.meal-step::after { content: ""; position: absolute; inset: -7px -4px; }
+.meal-step:not(:disabled):active { background: var(--ghost-border); }
+.meal-step:disabled { color: var(--disabled-text); cursor: default; }
+.meal-stepper-value { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: 60px; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); font-variant-numeric: tabular-nums; }
+.meal-stepper-value > input { box-sizing: content-box; width: auto; min-width: 0; padding: var(--space-4) 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; text-align: right; field-sizing: content; }
+.meal-unit { position: relative; display: inline-flex; align-items: center; }
+.meal-unit .ui-icon { width: 12px; height: 12px; color: var(--text-muted); }
+.meal-unit select { position: absolute; inset: -8px -8px -8px -4px; width: calc(100% + 12px); height: calc(100% + 16px); opacity: 0; font-size: var(--fs-title); cursor: pointer; }
+.meal-scoop { display: flex; grid-column: 2; align-items: center; gap: var(--space-6); color: var(--text-muted); font-size: var(--fs-support); }
+.meal-scoop input { box-sizing: border-box; width: 56px; height: 32px; padding: 0 var(--space-8); border: 1px solid var(--card-border-warm); border-radius: var(--radius-10); background: var(--record-bg); color: var(--text-title); font: inherit; font-size: var(--fs-emph); text-align: center; }
+.meal-add { display: block; box-sizing: border-box; width: 100%; height: 42px; margin-top: var(--space-10); border: 1.5px dashed var(--note-dash); border-radius: var(--radius-pill); background: transparent; color: var(--text-link); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-heavy); cursor: pointer; }
+.meal-add:active { background: var(--ghost-pressed); }
+
+/* 餐单页（§21、§22）：一份餐单一张卡，每顿之间用细线分开 */
+html body #mealPlanBackdrop .hang-tag.hang-tag.hang-tag { --tag-stripe: var(--tag-stripe-daily); }
+#mealPlanBackdrop { align-items: stretch; background: var(--page-bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+#mealPlanBackdrop .meal-page { display: flex; box-sizing: border-box; max-width: 580px; height: 100dvh; max-height: none; flex-direction: column; padding: var(--page-top-pad) var(--page-gutter) 0; overflow-y: auto; border-radius: 0; background: var(--page-bg); box-shadow: none; animation: none; }
+.meal-page > * { flex: none; }
+html body #mealPlanBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin: var(--subpage-gap) 0 var(--module-gap); }
+.meal-page > .meal-page-body { display: flex; flex: 1 0 auto; flex-direction: column; gap: var(--module-gap); }
+.meal-kinds { display: flex; flex-wrap: wrap; gap: var(--space-6); }
+.meal-kinds--choices { margin-top: calc(-1 * var(--space-4)); }
+.meal-kinds--meals { margin-top: var(--space-4); padding-top: var(--space-10); border-top: 1px solid var(--field-border); }
+.meal-kind-add { border-style: dashed; }
+.meal-plan-card { padding-top: var(--space-12); }
+.meal-plan-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); min-height: 32px; margin-bottom: var(--space-8); }
+.meal-plan-head .meal-sub { text-align: right; }
+.meal-plan-name { display: inline-flex; flex: none; align-items: center; gap: var(--space-6); padding: 0; border: 0; background: transparent; color: var(--text-title); font: inherit; font-size: var(--fs-heading); font-weight: var(--fw-heavy); line-height: 1.3; cursor: pointer; }
+.meal-plan-name .ui-icon { color: var(--text-muted); }
+.meal-name-input { box-sizing: border-box; width: 8em; min-width: 0; height: 32px; padding: 0; border: 0; border-bottom: 2px solid var(--color-primary); border-radius: 0; outline: 0; background: transparent; color: var(--text-title); font: inherit; font-size: var(--fs-heading); font-weight: var(--fw-heavy); }
+.meal-section { padding: var(--space-8) 0 var(--space-6); border-top: 1px solid var(--field-border); }
+.meal-section-head { display: flex; align-items: center; gap: var(--space-8); min-height: 24px; }
+.meal-section-head > .ui-icon { color: var(--color-primary-text); }
+.meal-section-head h3 { flex: 1; margin: 0; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
+.meal-empty { width: 100%; padding: var(--space-10) 0; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-support); text-align: left; cursor: pointer; }
+.meal-page-note { text-align: center; }
+.meal-page-links { display: flex; justify-content: center; gap: var(--space-24); }
+.meal-page-links .ios-btn-text { min-height: 36px; font-size: var(--fs-body); }
+.meal-page-footer { position: sticky; z-index: 3; bottom: 0; display: flex; margin: auto calc(-1 * var(--page-gutter)) 0; padding: var(--space-12) var(--page-gutter) max(var(--space-14), env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--bottom-bar-line); background: var(--bottom-bar-bg); }
+:is(.meal-page-footer, .meal-sheet-footer) .ios-btn { flex: 1; height: 48px; min-height: 48px; font-size: var(--fs-title); }
+
+/* 「有变化」：和记录弹窗同一套外框（css/profile.css #feedModalBackdrop） */
+#mealRecordBackdrop .meal-sheet { display: flex; box-sizing: border-box; max-width: 480px; max-height: 92dvh; flex-direction: column; padding: var(--space-8) var(--space-16) 0; overflow: hidden; border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--sheet-cream); }
+.meal-sheet-grip { display: block; flex: none; width: 40px; height: 4px; margin: 0 auto var(--space-12); border-radius: var(--radius-2); background: var(--grip-warm); }
+.meal-sheet-head { display: flex; flex: none; align-items: center; gap: var(--space-10); padding-bottom: var(--space-8); }
+.meal-sheet-head h3 { flex: 1; margin: 0; color: var(--text-title); font-size: var(--fs-heading); font-weight: var(--fw-heavy); }
+.meal-sheet-icon { display: grid; flex: none; width: 40px; height: 40px; place-items: center; border: 1px solid var(--card-border-warm); border-radius: var(--radius-14); background: var(--page-card-bg); color: var(--color-primary); }
+.meal-sheet-close { display: grid; flex: none; width: 34px; height: 34px; padding: 0; place-items: center; border: 0; border-radius: 50%; background: var(--secondary-bg); color: var(--text-title); cursor: pointer; }
+.meal-sheet-fields { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; gap: var(--space-12); padding: var(--space-4) 0 var(--space-14); overflow-y: auto; overscroll-behavior: contain; }
+.meal-sheet-fields > * { flex: none; }
+.meal-sheet-fields .meal-card-head { margin-bottom: var(--space-8); }
+.meal-sheet-fields .meal-food--edit { padding: var(--space-6) 0; border-top: 1px solid var(--field-border); }
+.meal-time-label { display: block; margin-bottom: var(--space-6); color: var(--text-title); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
+.meal-time.ios-input { position: relative; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 46px; border: 1px solid var(--card-border-warm); border-radius: var(--radius-16); background: var(--record-bg); color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-medium); }
+.meal-time svg { position: static; flex: none; width: 18px; height: 18px; color: var(--text-muted); transform: none; }
+.meal-time input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: var(--fs-title); }
+.meal-sheet-footer { display: flex; flex: none; margin: 0 calc(-1 * var(--space-16)); padding: var(--space-12) var(--space-16) max(var(--space-14), env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--card-border-warm); background: var(--sheet-cream); }
+
+/* 选择弹窗 */
+.meal-picker-options { max-height: 46dvh; margin-top: var(--space-12); overflow-y: auto; overscroll-behavior: contain; }
+.meal-picker-option { border-top: 1px solid var(--field-border); }
+.meal-picker-option .meal-copy { display: grid; flex: 1; gap: 0; }
+.meal-picker-option span.meal-thumb { display: block; width: 40px; }
+.meal-picker-option .meal-name { display: block; max-width: 100%; font-size: var(--fs-emph); font-weight: var(--fw-heavy); white-space: normal; }
+.meal-picker-option .meal-sub { font-size: var(--fs-support); }
+
+/* 设置页的入口 */
+.meal-settings { display: flex; align-items: center; justify-content: space-between; gap: var(--space-10); }
+.meal-settings > div { min-width: 0; }
+.meal-settings p { margin: 0; }
+#viewSettings #dailyFeedSettings .meal-settings .settings-card-title { margin: 0; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
+.meal-settings .ios-btn-text { flex: none; min-height: 0; padding: 0; font-size: var(--fs-body); }
+.meal-settings--link { align-items: baseline; margin-top: var(--space-10); }

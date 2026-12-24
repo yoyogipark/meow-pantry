@@ -455,7 +455,7 @@
         return;
       }
       if (      target.matches('a[download]') ||
-      target.matches('#retryFullSaveBtn, #exportPreservedMemoryBtn, #rereadStorageBtn, #inspectStorageSourcesBtn, #retryStorageReadBtn, #retryPhotoReadBtn, #confirmCancelBtn, #closeItemModalBtn, #closeFeedModalBtn, #closeFlavorOpenModalBtn, #navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnProfile, #navBtnSettings, ' +
+      target.matches('#retryFullSaveBtn, #exportPreservedMemoryBtn, #rereadStorageBtn, #inspectStorageSourcesBtn, #retryStorageReadBtn, #retryPhotoReadBtn, #confirmCancelBtn, #closeItemModalBtn, #closeFeedModalBtn, #closeFlavorOpenModalBtn, #closeMealPlanBtn, #closeMealRecordBtn, #closeMealPickerBtn, #navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnProfile, #navBtnSettings, ' +
             '[data-action="preview-img"], [data-action="item-history"], [data-action="archive-history"], ' +
             '[data-action="card-menu"], [data-compact-detail], [data-redeemed-detail], [data-stock-detail], [data-compact-tip], [data-shelf-progress], [data-open-progress], ' +
             '#closeLightboxBtn, #lightboxDots [data-photo-index], #closePantryDetailBtn, #closeHistoryModalBtn, #dailyHistoryBack, ' +
@@ -493,8 +493,9 @@
       });
     });
     document.getElementById('exportPreservedMemoryBtn').addEventListener('click', function () {
+      UI.showToast('正在打包当前数据，请稍候');
       Storage.exportPreservedMemory().then(function (ok) {
-        UI.showToast(ok ? '已发起 JSON 导出，请确认文件已保存' : '未能导出当前完整数据');
+        UI.showToast(ok ? '已导出当前数据，请确认文件已保存' : '未能导出当前完整数据');
       });
     });
     document.getElementById('inspectStorageSourcesBtn').addEventListener('click', function () {
@@ -610,6 +611,7 @@
       UI.closeItemModal();
       UI.closeFeedModal();
       UI.closeFlavorOpenModal();
+      UI.closeMealPlan();
       Storage.rereadAfterConfirmation(function (ok) {
         UI.renderAll();
         if (!ok) UI.showToast('未读到可替换的完整副本，当前数据仍保留在页面内');
@@ -698,6 +700,7 @@
     UI.mountPantryView();
     UI.mountStockForm();
     UI.mountFeedForm();
+    UI.mountMealPlan();
     UI.mountDailyView();
     UI.mountStatsView();
     UI.mountSettingsView();

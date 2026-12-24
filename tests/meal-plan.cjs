@@ -1,0 +1,94 @@
+// 喂食餐单的规则（src/core/meal-plan.ts）：读取坏数据、每天用哪份、目标、按最近的记录先填好。
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const dry = (amount, extra) => ({ category: 'dry', brand: '山野牌', name: '鸡肉粮', amount, unit: 'g', scoopGrams: 0, soaked: false, ...extra });
+const can = (amount, extra) => ({ category: 'can', brand: '', name: '', amount, unit: 'piece', scoopGrams: 0, soaked: false, ...extra });
+const plan = (id, ...meals) => ({ id, name: id, meals: meals.map(([slot, ...foods]) => ({ slot, foods })) });
+
+async function load() {
+  const output = fs.mkdtempSync(path.join(os.tmpdir(), 'meow-meal-plan-'));
+  try {
+    const { build } = await import('vite');
+    await build({ root, configFile: false, logLevel: 'error', build: { outDir: output, lib: { entry: path.join(root, 'src/core/meal-plan.ts'), formats: ['cjs'], fileName: () => 'core.cjs' } } });
+    return require(path.join(output, 'core.cjs'));
+  } finally { fs.rmSync(output, { recursive: true, force: true }); }
+}
+
+(async () => {
+  const core = await load();
+  const { readBook, putDay, planOn, mealOn, targetsOn, planTargets, dailyAverage, suggestPlans, starterPlan } = core;
+
+  // 没有、坏掉、更新版本的数据都当作没设置，不报错
+  for (const raw of [undefined, null, '', 5, [], {}, { version: 2, enabled: true, plans: [plan('a', ['breakfast', dry(25)])] }]) assert.equal(readBook(raw).enabled, false);
+  const messy = readBook({
+    version: 1, enabled: true, hintClosed: 'yes', days: [{ date: 'x' }, null, { date: '2026-12-02', planId: 'a', targets: { dry: -1, can: 'no' }, slots: { lunch: 'a', nope: 'a', dinner: 3 } }],
+    plans: [plan('a', ['dinner', dry(25)], ['breakfast', dry(Number.NaN), dry(10, { unit: 'scoop' })], ['breakfast', dry(5)], ['nope', dry(5)]), plan('a', ['lunch', dry(1)]), plan('b'), { id: 'c', meals: 'x' }, 7]
+  });
+  assert.deepEqual(messy.plans.map(entry => entry.id), ['a'], '重复、空的、看不懂的餐单丢掉');
+  assert.deepEqual(messy.plans[0].meals.map(meal => meal.slot), ['breakfast', 'dinner'], '按时间先后排');
+  assert.equal(messy.plans[0].meals[0].foods[0].unit, 'g', '没写一勺多重时不能按勺');
+  assert.deepEqual(messy.days, [{ date: '2026-12-02', planId: 'a', targets: { dry: 0, can: 0, freeze: 0 }, slots: { lunch: 'a' } }]);
+  assert.equal(messy.hintClosed, false);
+  assert.equal(readBook({ version: 1, enabled: true, plans: [] }).enabled, false, '没有内容就不算启用');
+  assert.deepEqual(readBook(JSON.parse(JSON.stringify(messy))), messy, '存下来再读一样');
+
+  // 默认接着用昨天那份；中途换餐单时，喂过的几顿仍按原来的
+  const book = readBook({ version: 1, enabled: true, plans: [plan('粮', ['breakfast', dry(25)], ['dinner', dry(25)]), plan('罐', ['breakfast', can(1)], ['dinner', can(1)])] });
+  const targets = { dry: 50, can: 0, freeze: 0 }, wet = { dry: 0, can: 170, freeze: 0 };
+  putDay(book, { date: '2026-12-02', planId: '粮', targets });
+  putDay(book, { date: '2026-12-04', planId: '罐', targets: wet, slots: { breakfast: '粮' }, dayTargets: { dry: 25, can: 85, freeze: 0 } });
+  assert.equal(planOn(book, '2026-12-03').id, '粮');
+  assert.equal(planOn(book, '2026-12-05').id, '罐');
+  assert.equal(planOn(book, '2026-12-01').id, '粮', '启用之前没有记录时用第一份');
+  assert.equal(mealOn(book, '2026-12-04', 'breakfast').foods[0].category, 'dry');
+  assert.equal(mealOn(book, '2026-12-04', 'dinner').foods[0].category, 'can');
+  assert.equal(mealOn(book, '2026-12-05', 'breakfast').foods[0].category, 'can', '中途换只管当天');
+  assert.equal(mealOn(book, '2026-12-05', 'lunch'), null);
+  assert.equal(targetsOn(book, '2026-12-01'), null, '启用之前照旧和每日喂食量比');
+  assert.deepEqual(targetsOn(book, '2026-12-03'), targets);
+  assert.deepEqual(targetsOn(book, '2026-12-04'), { dry: 25, can: 85, freeze: 0 });
+  assert.deepEqual(targetsOn(book, '2026-12-05'), wet, '当天的实际目标不带到第二天');
+  putDay(book, { date: '2026-12-06', planId: '', targets: { dry: 0, can: 0, freeze: 0 } });
+  assert.equal(targetsOn(book, '2026-12-07'), null, '停用以后恢复每日喂食量');
+  assert.deepEqual(targetsOn(book, '2026-12-05'), wet, '停用不改以前的');
+  putDay(book, { date: '2026-12-06', planId: '粮', targets });
+  assert.equal(book.days.length, 3, '同一天只留一条');
+
+  assert.deepEqual(planTargets(plan('x', ['breakfast', dry(2, { unit: 'scoop', scoopGrams: 12.5 }), can(0.5)], ['dinner', can(40, { unit: 'g' })]).meals, () => 85), { dry: 25, can: 82.5, freeze: 0 });
+
+  // 每天大约吃多少
+  assert.deepEqual(dailyAverage([targets], [wet, wet, wet]), targets, '只有一份餐单就按它算');
+  assert.deepEqual(dailyAverage([targets, wet], [wet, wet]), { dry: 25, can: 85, freeze: 0 }, '记录不到 3 天，取几份的平均');
+  assert.deepEqual(dailyAverage([targets, wet], [targets, targets, wet, wet]), { dry: 25, can: 85, freeze: 0 });
+  assert.deepEqual(dailyAverage([targets, wet], [targets, targets, targets, wet]), { dry: 37.5, can: 42.5, freeze: 0 });
+
+  // 按最近的记录先填好：每种日子一份
+  const fed = (date, slot, category, grams, pieces = null, name = category) => ({ date, slot, category, brand: '牌', name, grams, pieces });
+  const rows = [
+    fed('2026-12-08', 'dinner', 'freeze', 15), fed('2026-12-08', 'breakfast', 'freeze', 14),
+    fed('2026-12-07', 'dinner', 'can', 85, 1, '甲罐'), fed('2026-12-07', 'breakfast', 'can', 80, 1, '乙罐'),
+    fed('2026-12-06', 'dinner', 'can', 43, 0.5, '丙罐'), fed('2026-12-06', 'dinner', 'can', 43, 0.5, '甲罐'), fed('2026-12-06', 'breakfast', 'can', 85, 1, '甲罐'),
+    fed('2026-12-05', 'dinner', 'dry', 27, null, '新粮'), fed('2026-12-05', 'breakfast', 'dry', 24, null, '新粮'), fed('2026-12-05', 'snack', 'dry', 5),
+    fed('2026-12-04', 'dinner', 'can', 85, 1), fed('2026-12-04', 'breakfast', 'dry', 25, null, '旧粮')
+  ];
+  const { plans, latest } = suggestPlans(rows);
+  assert.deepEqual(plans.map(entry => entry.name), ['猫粮', '罐头', '冻干', '混合']);
+  assert.equal(latest, 'freeze', '默认用最近一天那种');
+  const [kibble, tins, , mixed] = plans;
+  assert.deepEqual(kibble.meals.map(meal => [meal.slot, meal.foods[0].name, meal.foods[0].amount]), [['breakfast', '新粮', 24], ['dinner', '新粮', 27]], '零食时段不算');
+  assert.deepEqual(tins.meals.map(meal => [meal.foods[0].name, meal.foods[0].amount, meal.foods[0].unit]), [['', 1, 'piece'], ['', 1, 'piece']], '湿粮不写死是哪款；一顿分两次记的加起来');
+  assert.deepEqual(mixed.meals.map(meal => meal.foods[0].category), ['dry', 'can']);
+  assert.deepEqual(suggestPlans([]), { plans: [], latest: '' });
+  assert.deepEqual(suggestPlans([fed('2026-12-01', 'breakfast', 'dry', null)]).plans, [], '份量不明的不算');
+  const often = suggestPlans([...['01', '02', '03'].map(day => fed('2026-12-' + day, 'breakfast', 'dry', 30)), fed('2026-12-03', 'lunch', 'dry', 5)]).plans[0];
+  assert.deepEqual(often.meals.map(meal => meal.slot), ['breakfast'], '偶尔一次的不写进餐单');
+
+  const starter = starterPlan('new', 'mixed', { dry: { brand: '牌', name: '粮' } }, 50);
+  assert.deepEqual(starter.meals.map(meal => [meal.slot, meal.foods[0].category, meal.foods[0].name, meal.foods[0].amount]), [['breakfast', 'dry', '粮', 25], ['dinner', 'can', '', 1]]);
+  assert.deepEqual(readBook({ version: 1, enabled: true, plans: [starter] }).plans, [starter]);
+  console.log('Meal plan rules pass');
+})().catch(error => { console.error(error); process.exit(1); });

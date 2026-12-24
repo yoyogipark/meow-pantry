@@ -4,9 +4,9 @@
     "css/controls.css": 6,
     "css/pantry.css": 2,
     "css/stock-form.css": 4,
-    "css/daily.css": 4,
-    "css/styles.css": 40,
-    "css/profile.css": 375
+    "css/daily.css": 3,
+    "css/styles.css": 39,
+    "css/profile.css": 354
   },
   "midFontSizes": {
     "css/controls.css": 2,

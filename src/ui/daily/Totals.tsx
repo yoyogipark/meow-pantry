@@ -11,10 +11,10 @@ export const Totals = memo(function Totals({ totals }: { totals: DayTotals | str
         <div className="daily-heading">
           <h3 className="daily-card-title">{totals.title}</h3>
           {totals.dateTag && <span className="daily-total-datetag pill pill--m">{totals.dateTag}</span>}
-          <span className="daily-support daily-total-meta">对比每日喂食量</span>
+          <span className="daily-support daily-total-meta">{totals.compared}</span>
         </div>
         <div className="daily-total-grid">
-          {totals.cells.map(cell => totals.isToday ? <TodayCell key={cell.category} cell={cell} /> : <PastCell key={cell.category} cell={cell} />)}
+          {totals.cells.map(cell => totals.isToday ? <TodayCell key={cell.category} cell={cell} planned={totals.planned} /> : <PastCell key={cell.category} cell={cell} />)}
         </div>
         {totals.treatGrams && (
           <div className="daily-total-treat">
@@ -44,8 +44,8 @@ function Value({ cell, target }: { cell: TotalCell; target: string }) {
   </>;
 }
 
-function TodayCell({ cell }: { cell: TotalCell }) {
-  if (!cell.target) {
+function TodayCell({ cell, planned }: { cell: TotalCell; planned: boolean }) {
+  if (!cell.target && !planned) {
     return (
       <button type="button" className="daily-total-unset" data-forecast-action="settings" data-forecast-category={cell.category}>
         <Label cell={cell} />
