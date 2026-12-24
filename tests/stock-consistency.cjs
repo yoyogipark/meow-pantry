@@ -6013,8 +6013,8 @@ async function run() {
   assert.equal(supplyCard.querySelector('.btn-feed use').getAttribute('href'), '#feed-paw');
   assert.match(supplyCard.textContent, /在库 2开封 1/);
   assert.ok(supplyCard.querySelector('.detail-card-photo img'));
-  assert.match(supplyCard.querySelector('.supply-detail-identity').textContent, /日用品·喵洁/);
-  assert.equal(supplyCard.querySelector('.supply-detail-identity b').getAttribute('title'), '喵洁');
+  assert.match(supplyCard.querySelector('.detail-card-identity').textContent, /日用品喵洁/);
+  assert.equal(supplyCard.querySelector('.detail-card-brand').getAttribute('title'), '喵洁');
   assert.equal(supplyCard.querySelector('.supply-usage-icon'), null);
   assert.equal(supplyCard.querySelector('.detail-card-shelf'), null);
   assert.equal(supplyCard.querySelector('.supply-detail-fresh'), null);

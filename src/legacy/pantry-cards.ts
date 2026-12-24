@@ -238,7 +238,7 @@ function buildSupplyCard(reader: StockReader, item: LegacyItem, quantityOf: (ite
   const freshDays = opened ? Utils.openShelfDaysRemaining(item.openedDate, limit) : null;
   return {
     ...cardBase(app, item, quantityOf), kind: 'supply', menu: buildMenu(app, item),
-    price: joined([spec && spec + '/' + unit, Utils.formatMoney(item.price, item.currency, unit)], ' · '),
+    spec: spec && spec + '/' + unit, price: Utils.formatMoney(item.price, item.currency, unit),
     purchased: purchased > 0 ? '购入 ' + Utils.formatNumber(purchased) + unit : '',
     dates: buildDates(app, item, reader.evaluate(item).expDays, opened, true),
     freshness: limit > 0 ? {

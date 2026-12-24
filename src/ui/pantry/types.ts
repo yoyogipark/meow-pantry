@@ -72,6 +72,7 @@ export interface DetailCardView extends CardBase {
 }
 export interface SupplyCardView extends CardBase {
   kind: 'supply';
+  spec: string;
   price: string;
   purchased: string;
   freshness: { tone: string; limit: string; left: string } | null;

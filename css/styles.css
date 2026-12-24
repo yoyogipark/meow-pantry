@@ -3258,26 +3258,14 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 }
 .supply-detail-card { padding: var(--space-14); border-radius: var(--radius-card); }
 .detail-card-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.supply-detail-identity { display: flex; align-items: flex-start; gap: 5px; min-width: 0; color: var(--text-muted); font-size: var(--fs-support); line-height: 16px; }
-.supply-detail-identity svg { flex: none; width: 15px; height: 15px; }
-.supply-detail-identity i { font-style: normal; color: var(--text-muted); }
-.supply-detail-identity b {
-  display: -webkit-box;
-  min-width: 0;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  color: var(--accent-strong);
-  font-weight: var(--fw-semibold);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
+.supply-detail-card .detail-card-identity { flex: none; }
 .supply-detail-name {
   display: -webkit-box;
   overflow: hidden;
   margin: 0;
   color: var(--text-main);
   font-size: var(--fs-emph);
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-heavy);
   line-height: 1.3;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -3797,19 +3785,23 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   margin-bottom: var(--space-6); /* 加上列间距 2px，品牌行到商品名固定 8px */
 }
 /* 表情（22px）比品牌行（16px）高，多出的部分不撑高这一行，有无表情间距都一样 */
-.detail-card-information .detail-card-rating-wrap { margin-bottom: calc(-1 * var(--space-6)); }
+/* 只占表情本身的宽度，再往 ⋮ 靠 6px，品牌名才有地方写；点按范围另外往左补 */
+.detail-card-information .detail-card-rating-wrap { flex: none; width: auto; margin-right: calc(-1 * var(--space-6)); margin-bottom: calc(-1 * var(--space-6)); }
+.detail-card-information .detail-card-palatability { position: relative; width: auto; }
+.detail-card-information .detail-card-palatability::after { content: ""; position: absolute; inset: -6px 0 -6px -18px; }
 .detail-card-information .detail-card-tags { align-items: flex-start; flex-wrap: nowrap; gap: var(--space-2); width: 100%; }
 .detail-card-information .detail-card-tags > * { min-width: 0; }
+/* 类别和品牌放得下就在一行；放不下时品牌整个换到第二行，从最前面开始。
+   分隔的「·」画在品牌左边 12px 里：整行往左移 12px 再裁掉这一段，品牌换到行首时「·」正好被裁掉 */
 .detail-card-identity {
-  display: inline-flex;
+  --identity-gap: var(--space-12);
+  display: flex;
   flex: 1 1 0;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 0 var(--space-4);
   min-width: 0;
-  width: auto;
-  max-width: 100%;
-  overflow: hidden;
+  margin-left: calc(-1 * var(--identity-gap));
+  clip-path: inset(-2px 0 -2px var(--identity-gap));
   font-size: var(--fs-support);
   line-height: 16px;
   white-space: nowrap;
@@ -3821,7 +3813,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   gap: var(--space-2);
   max-width: none;
   height: 16px;
-  padding: 0;
+  padding: 0 0 0 var(--identity-gap);
   border-radius: 0;
   background: transparent;
   color: var(--text-muted);
@@ -3829,26 +3821,24 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   font-weight: var(--fw-medium);
   line-height: inherit;
 }
-.detail-card-information .detail-card-category::after { content: "·"; margin-inline-start: var(--space-2); }
 .detail-card-information .detail-card-category svg { flex: none; width: 14px; height: 14px; }
 .detail-card-information .detail-card-brand {
-  display: -webkit-box;
-  flex: 1 1 3em;
-  min-width: min(100%, 3em);
-  max-width: none;
-  padding: 0;
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0 0 0 var(--identity-gap);
   border-radius: 0;
   background: transparent;
   color: var(--accent-strong);
   font-size: inherit;
   font-weight: var(--fw-semibold);
   line-height: inherit;
-  overflow: hidden;
   overflow-wrap: anywhere;
   white-space: normal;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
+.detail-card-information .detail-card-brand:not(:empty)::before { content: "·"; position: absolute; left: 0; width: var(--identity-gap); color: var(--text-muted); font-weight: var(--fw-medium); text-align: center; }
 .detail-card-information .detail-card-heading > span { align-self: flex-end; }
 .detail-card-product-title {
   display: flex;
