@@ -464,8 +464,13 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .meal-unit { position: relative; display: inline-flex; align-items: center; }
 .meal-unit .ui-icon { width: 12px; height: 12px; color: var(--text-muted); }
 .meal-unit select { position: absolute; inset: -8px -8px -8px -4px; width: calc(100% + 12px); height: calc(100% + 16px); opacity: 0; font-size: var(--fs-title); cursor: pointer; }
-.meal-scoop { display: flex; grid-column: 2; align-items: center; gap: var(--space-6); color: var(--text-muted); font-size: var(--fs-support); }
-.meal-scoop input { box-sizing: border-box; width: 56px; height: 32px; padding: 0 var(--space-8); border: 1px solid var(--card-border-warm); border-radius: var(--radius-10); background: var(--record-bg); color: var(--text-title); font: inherit; font-size: var(--fs-emph); text-align: center; }
+.left-sheet .sheet-card > .left-scoop { border-bottom: 0; }
+.meal-scoop { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); margin-top: var(--space-6); }
+.meal-scoop + .meal-scoop { margin-top: var(--space-10); padding-top: var(--space-10); border-top: 1px solid var(--field-border); }
+.meal-scoop b { display: block; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-bold); line-height: 1.35; }
+.meal-scoop small { display: block; margin-top: var(--space-2); color: var(--text-muted); font-size: var(--fs-support); }
+.meal-scoop-amount { display: inline-flex; flex: none; align-items: center; gap: var(--space-6); color: var(--text-body); font-size: var(--fs-body); }
+.meal-scoop input { box-sizing: border-box; width: 58px; height: 34px; padding: 0 var(--space-6); border: 1px solid var(--card-border-warm); border-radius: var(--radius-12); background: var(--record-bg); color: var(--text-title); font: inherit; font-size: var(--fs-title); font-weight: var(--fw-heavy); text-align: center; }
 .meal-add { display: block; box-sizing: border-box; width: 100%; height: 42px; margin-top: var(--space-10); border: 1.5px dashed var(--note-dash); border-radius: var(--radius-pill); background: transparent; color: var(--text-link); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-heavy); cursor: pointer; }
 .meal-add:active { background: var(--ghost-pressed); }
 

@@ -176,6 +176,8 @@ export interface LegacyLog {
   flavorName?: string;
   /** 实际喂食时间，例如 2026-12-02T18:20。 */
   fedAt?: string;
+  /** 按勺喂的有几勺；amount 是换算好的克数。 */
+  scoops?: number;
   /** 按餐单补上的是 true；补上以后用户改过，或者自己选了哪一罐的是 false。 */
   auto?: boolean;
   /** 旧版本留下的时间。 */

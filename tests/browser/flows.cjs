@@ -1168,6 +1168,7 @@ const flows = {
     await app.addCan({ name: '晚到期的罐', produced: '2026-11-01' });
     await app.tab('daily');
     await app.openMealPlan();
+    assert.ok(await page.evaluate(() => ['', '::after'].every(part => getComputedStyle(document.getElementById('autoFeedSwitch'), part).backgroundColor !== 'rgba(0, 0, 0, 0)')), '关着的开关也看得见');
     await page.tap('#autoFeedSwitch');
     await app.saveMealPlan();
     await app.toast('喂食餐单已保存');
@@ -1271,6 +1272,106 @@ const flows = {
     await app.saveMealPlan();
     assert.equal(await auto(), undefined);
     assert.match(await app.todayMeal('breakfast'), /还没记/);
+  },
+
+  async '一勺多重：写一处，算着该吃完先问，吃完时倒推，能撤销'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addDry();
+    await app.tab('daily');
+    await app.openMealPlan();
+    const card = () => page.evaluate(() => document.querySelector('.meal-scoop-card')?.innerText.replace(/\s+/g, ' ').trim() ?? '');
+    const units = unit => page.evaluate(value => {
+      for (let index = 0; index < document.querySelectorAll('.meal-plan-card .meal-unit select').length; index++) {
+        const select = document.querySelectorAll('.meal-plan-card .meal-unit select')[index];
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, value);
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }, unit);
+    assert.equal(await card(), '', '按克的没有这张卡片');
+    await units('scoop');
+    assert.match(await card(), /^一勺多重 鸡肉猫粮 先按这个算，吃完一袋会自动算准 约 ?克$/);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.meal-scoop input').length), 1, '几顿只写一次');
+    await units('g');
+    assert.equal(await card(), '');
+    await units('scoop');
+    await app.saveMealPlan();
+    await app.toast('喂食餐单已保存');
+    const book = () => page.evaluate(() => MeowPantry.state.settings.mealPlans);
+    assert.deepEqual((await book()).plans[0].meals.map(meal => [meal.foods[0].unit, meal.foods[0].scoopGrams]), [['scoop', 12], ['scoop', 12]]);
+
+    // 开封 30 天，自己记了 59 顿、每顿 2 勺；left 是按 12 克算还剩多少
+    const prepare = left => page.evaluate(rest => new Promise(resolve => {
+      const { state, Storage, UI, Utils } = MeowPantry, item = state.items.find(entry => entry.category === 'dry'), opened = '2026-11-03', plans = state.settings.mealPlans;
+      Object.assign(item, { quantity: 2, isOpened: true, openedDate: opened, openRemainFraction: rest });
+      for (const meal of plans.plans[0].meals) Object.assign(meal.foods[0], { amount: 2, scoopGrams: 12 });
+      Object.assign(plans.scoops[0], { grams: 12, measured: false, asked: undefined });
+      const used = (1 - rest) / 59;
+      state.logs = Array.from({ length: 59 }, (_, index) => ({
+        id: 'log_scoop_' + index, date: Utils.shiftDaysFromDate(opened, Math.floor(index / 2)), mealSlot: index % 2 ? 'dinner' : 'breakfast', category: 'dry', brand: item.brand, name: item.name, itemId: item.id,
+        amount: '24g', scoops: 2, deductedUnit: 0, deductedFrac: used, portionChange: { units: 0, fraction: used, revision: 'r' + index, before: { revision: '', opened: index > 0, openedDate: index ? opened : '', fraction: index ? 1 - used * index : 0 } }
+      })).reverse();
+      Storage.saveToStorage(false, () => { UI.renderAll(); resolve(); });
+    }), left);
+    const stock = () => page.evaluate(() => { const item = MeowPantry.state.items.find(entry => entry.category === 'dry'); return [item.quantity, Boolean(item.isOpened), Math.round((item.openRemainFraction || 0) * 1000) / 1000]; });
+    const scoop = async () => { const { scoops: [known], plans: [{ meals }] } = await book(); return [known.grams, known.measured, ...meals.map(meal => meal.foods[0].scoopGrams)]; };
+
+    // 真的吃完了：1500 ÷ 118 ≈ 12.7
+    await prepare(0.056);
+    const finish = async () => {
+      await page.evaluate(() => MeowPantry.UI.openLeftSheet(MeowPantry.state.items.find(entry => entry.category === 'dry')));
+      await page.tap('[data-left="0"]');
+      return page.evaluate(() => { const row = document.querySelector('.left-scoop'); return row && [row.innerText.replace(/\s+/g, ' ').trim(), row.querySelector('input').checked]; });
+    };
+    assert.deepEqual(await finish(), ['一勺改成约 12.7 克 这袋喂了 118 勺，原来写的是 12 克', true]);
+    await page.tap('[data-left-finish=all]');
+    assert.equal(await page.has('.left-scoop'), false, '一次核销好几袋时算不准');
+    await page.tap('[data-left-finish=one]');
+    await page.tap('#saveLeftBtn');
+    await app.toast('一勺改成约 12.7 克');
+    assert.deepEqual([await stock(), await scoop()], [[1, false, 0], [12.7, true, 12.7, 12.7]]);
+    await app.reload();
+    await app.tab('daily');
+    await app.openMealPlan();
+    assert.match(await card(), /按上一袋算的/);
+    await page.tap('#closeMealPlanBtn');
+
+    // 记得太少、录入时就不是满的：不显示
+    await prepare(0.056);
+    await page.evaluate(() => { MeowPantry.state.logs.forEach((log, index) => { if (index > 20) log.auto = true; }); });
+    assert.equal(await finish(), null);
+    await page.evaluate(() => MeowPantry.UI.closeLeftSheet());
+    await prepare(0.056);
+    await page.evaluate(() => { MeowPantry.state.items.find(entry => entry.category === 'dry').openRemainFraction = 0.3; });
+    assert.equal(await finish(), null);
+    await page.evaluate(() => MeowPantry.UI.closeLeftSheet());
+
+    // 按 12 克算只剩 15 克：先问；还有剩就不扣，撤销后还会再问
+    await prepare(0.01);
+    const slot = await page.evaluate(() => document.querySelector('[data-meal-card]').dataset.mealCard);
+    const record = async () => {
+      await app.viewMeal('dinner').catch(() => {});
+      await page.tap('[data-meal-record]');
+      if (await app.mealSheetOpen()) await app.saveMealSheet();
+      await page.waitFor('#confirmTitle', '这袋猫粮吃完了吗');
+    };
+    assert.ok(slot);
+    await record();
+    await page.tap('#confirmCancelBtn');
+    await app.toast('已记录');
+    assert.deepEqual([await stock(), (await book()).scoops[0].asked.times], [[2, true, 0.01], 1]);
+    assert.match(await app.dailyRow('鸡肉猫粮'), /2 ?勺/);
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    assert.deepEqual([await stock(), (await book()).scoops[0].asked], [[2, true, 0.01], undefined]);
+    await app.toastGone();
+    await record();
+    await page.tap('#confirmOkBtn');
+    await app.toast('一勺改成约 12.5 克');
+    assert.deepEqual([await stock(), await scoop()], [[1, false, 0], [12.5, true, 12.5, 12.5]], '整顿都算在旧的一袋上');
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    assert.deepEqual([await stock(), await scoop()], [[2, true, 0.01], [12, false, 12, 12]]);
   },
 
   async '记护理：自定义的提醒日期选了就留住'(app) {

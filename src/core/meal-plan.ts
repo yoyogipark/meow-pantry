@@ -55,8 +55,10 @@ export interface AskedCan { date: string; slot: PlanSlot; food: PlanFood }
 export interface FilledDay { date: string; slots: PlanSlot[]; short: PlanSlot[]; plans: string[] }
 /** 照常喂不用记。from：从哪天开始补；done：已经补到哪天；news：还没告诉用户的。 */
 export interface AutoFeed { from: string; done: string; asks: AskedCan[]; news: FilledDay[] }
+/** 一款粮一勺多重，每份餐单共用。measured：吃完一袋算出来的；asked：算着该吃完时，用户说过几次还有剩。 */
+export interface ProductScoop { category: PlanFood['category']; brand: string; name: string; grams: number; measured: boolean; asked?: { item: string; opened: string; times: number } }
 /** snacks：每天给的零食，每份餐单共用。trip：定好还没回来的；trips：以前出过的门。 */
-export interface PlanBook { version: 1; enabled: boolean; hintClosed: boolean; plans: MealPlan[]; days: PlanDay[]; snacks: PlanFood[]; trip: Trip | null; trips: Trip[]; guide?: Guide; auto?: AutoFeed }
+export interface PlanBook { version: 1; enabled: boolean; hintClosed: boolean; plans: MealPlan[]; days: PlanDay[]; snacks: PlanFood[]; trip: Trip | null; trips: Trip[]; guide?: Guide; auto?: AutoFeed; scoops: ProductScoop[] }
 
 export const maxPlans = 5;
 export const maxNameLength = 6;
@@ -124,7 +126,7 @@ function readAuto(raw: unknown): AutoFeed | null {
 }
 /** 设置里存的餐单。没有、看不懂或来自更新的版本时，当作没设置。 */
 export function readBook(raw: unknown): PlanBook {
-  const book: PlanBook = { version: 1, enabled: false, hintClosed: false, plans: [], days: [], snacks: [], trip: null, trips: [] };
+  const book: PlanBook = { version: 1, enabled: false, hintClosed: false, plans: [], days: [], snacks: [], trip: null, trips: [], scoops: [] };
   if (!object(raw) || raw.version !== 1) return book;
   book.hintClosed = raw.hintClosed === true;
   for (const plan of Array.isArray(raw.plans) ? raw.plans.map(readPlan) : []) {
@@ -136,10 +138,32 @@ export function readBook(raw: unknown): PlanBook {
   book.enabled = raw.enabled === true && book.plans.length > 0;
   book.trip = book.enabled ? readTrip(raw.trip) : null;
   if (object(raw.guide)) book.guide = { phone: text(raw.guide.phone).slice(0, 30), notes: text(raw.guide.notes).slice(0, 300), places: raw.guide.places !== false, care: raw.guide.care !== false, visits: raw.guide.visits === 1 ? 1 : 2 };
+  for (const scoop of Array.isArray(raw.scoops) ? raw.scoops : []) {
+    if (!object(scoop) || !isCategory(scoop.category) || !positive(scoop.grams)) continue;
+    const { category, asked } = scoop, product = { category, brand: text(scoop.brand), name: text(scoop.name) };
+    if (scoopOf(book, product)) continue;
+    book.scoops.push({
+      ...product, grams: positive(scoop.grams), measured: scoop.measured === true,
+      ...object(asked) && positive(asked.times) && { asked: { item: text(asked.item), opened: text(asked.opened), times: positive(asked.times) } }
+    });
+  }
+  // 以前每一顿各写各的：以先写的为准，合成一处
+  for (const food of book.plans.flatMap(plan => plan.meals).flatMap(meal => meal.foods)) if (food.unit === 'scoop') setScoop(book, food, scoopOf(book, food)?.grams ?? food.scoopGrams);
   const auto = readAuto(raw.auto);
   if (auto) book.auto = auto;
   book.trips = (Array.isArray(raw.trips) ? raw.trips : []).map(readTrip).filter(trip => trip !== null).slice(-maxTrips);
   return book;
+}
+
+type Product = Pick<PlanFood, 'category' | 'brand' | 'name'>;
+const sameProduct = (a: Product, b: { category: string; brand: string; name: string }) => a.category === b.category && a.brand === b.brand && a.name === b.name;
+export const scoopOf = (book: PlanBook, product: { category: string; brand: string; name: string }): ProductScoop | undefined => book.scoops.find(known => sameProduct(known, product));
+/** 改一勺多重，每份餐单里的这款都跟着变。measured 不写就保持原样。 */
+export function setScoop(book: PlanBook, { category, brand, name }: Product, grams: number, measured?: boolean): void {
+  const known = scoopOf(book, { category, brand, name });
+  if (known) Object.assign(known, { grams, measured: measured ?? known.measured });
+  else book.scoops.push({ category, brand, name, grams, measured: measured ?? false });
+  for (const food of book.plans.flatMap(plan => plan.meals).flatMap(meal => meal.foods)) if (food.unit === 'scoop' && sameProduct({ category, brand, name }, food)) food.scoopGrams = grams;
 }
 
 export const inOrder = (meals: PlanMeal[]) => meals.slice().sort((a, b) => mealSlots.indexOf(a.slot) - mealSlots.indexOf(b.slot));

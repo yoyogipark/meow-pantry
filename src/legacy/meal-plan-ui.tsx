@@ -1,11 +1,11 @@
 // 喂食餐单的三个画面：餐单页、「有变化」弹窗、选择弹窗；以及每日记录卡片上的操作。
 
-import { dayEntry, dayKinds, inOrder, kindNames, maxNameLength, maxPlans, mealSlots, planCategories, planOn, putDay, starterPlan, type AskedCan, type MealPlan, type PlanFood, type RowSlot } from '../core/meal-plan';
+import { dayEntry, dayKinds, inOrder, kindNames, maxNameLength, maxPlans, mealSlots, planCategories, planOn, putDay, scoopOf, setScoop, starterPlan, type AskedCan, type MealPlan, type PlanFood, type RowSlot } from '../core/meal-plan';
 import type { FoodCategory } from '../core/forecast';
 import { MealSheet } from '../ui/meal/MealSheet';
 import { Picker } from '../ui/meal/Picker';
 import { PlanPage } from '../ui/meal/PlanPage';
-import type { FoodActions, MealShell, PickerView, PlanCardActions, PlanCardView, PlanPageActions } from '../ui/meal/types';
+import type { FoodActions, MealShell, PickerView, PlanCardActions, PlanCardView, PlanPageActions, PlanPageView } from '../ui/meal/types';
 import { allAsks, answerAsk, askAgain, asksOn, fillMissed } from './auto-feed';
 import { installTrip } from './trip-ui';
 import { pageMounter } from '../ui/mountPage';
@@ -17,6 +17,7 @@ import {
   buildPlanCard, changeUnit, choiceDetail, editFood, editMeals, foodCover, foodProblem, foodRow, plainFood, slotIcon, stepFood, type EditFood, type EditMeal
 } from './meal-plan-view';
 import { coverOf } from './pantry-cards';
+import { keepFeeding, runningOut, weighPack, type RunningOut } from './scoop';
 import { shortDate } from './trip';
 
 interface EditPlan { id: string; name: string; meals: EditMeal[] }
@@ -132,6 +133,12 @@ export function installMealPlan(): MealPlanCard {
   const productFood = (category: FoodCategory, product: { brand: string; name: string }): PlanFood =>
     ({ category, brand: product.brand, name: product.name, amount: amountOf(category), unit: 'g', scoopGrams: 0, soaked: category === 'freeze' });
 
+  /** 餐单页上的一勺多重，每款粮一处；打开页面时从餐单读出来。 */
+  let scoops = new Map<string, { text: string; measured: boolean; known: boolean }>();
+  const productKey = ({ category, brand, name }: Pick<PlanFood, 'category' | 'brand' | 'name'>) => JSON.stringify([category, brand, name]);
+  const scoopText = (food: EditFood) => scoops.get(productKey(food))?.text ?? (food.scoopText || '12');
+  const readScoops = () => new Map(bookOf(app).scoops.map(known => [productKey(known), { text: String(known.grams), measured: known.measured, known: true }]));
+
   function foodActions(meals: () => EditMeal[], refresh: () => void, pick: (food: EditFood) => void): FoodActions {
     const change = (id: string, run: (food: EditFood, meal: EditMeal) => void) => {
       const meal = meals().find(entry => entry.foods.some(food => food.key === id)), food = meal?.foods.find(entry => entry.key === id);
@@ -142,8 +149,12 @@ export function installMealPlan(): MealPlanCard {
     return {
       step(id, direction) { change(id, food => stepFood(food, direction)); },
       type(id, text) { change(id, food => { food.text = text.replace(/[^\d.]/g, '').slice(0, 6); }); },
-      selectUnit(id, unit) { change(id, food => changeUnit(app, food, unit)); },
-      typeScoop(id, text) { change(id, food => { food.scoopText = text.replace(/[^\d.]/g, '').slice(0, 5); }); },
+      selectUnit(id, unit) {
+        change(id, food => {
+          if (unit === 'scoop') food.scoopText = scoopText(food);
+          changeUnit(app, food, unit);
+        });
+      },
       soak(id) { change(id, food => { food.soaked = !food.soaked; }); },
       pick(id) { change(id, pick); },
       remove(id) { change(id, (food, meal) => { meal.foods = meal.foods.filter(entry => entry !== food); }); }
@@ -168,11 +179,27 @@ export function installMealPlan(): MealPlanCard {
     });
     return parts.join(' · ') || '还没有内容';
   }
-  const showPage = () => withStock(drawPage);
+  /** 每一顿的同一款粮都用同一个重量。 */
+  function shareScoops(): void {
+    for (const food of plans.flatMap(entry => entry.meals).flatMap(meal => meal.foods)) {
+      if (food.unit !== 'scoop') continue;
+      const id = productKey(food);
+      if (!scoops.has(id)) scoops.set(id, { text: scoopText(food), measured: false, known: false });
+      food.scoopText = scoops.get(id)!.text;
+    }
+  }
+  function scoopRows(): PlanPageView['scoops'] {
+    const rows = new Map(plan().meals.flatMap(meal => meal.foods).filter(food => food.unit === 'scoop').map(food => [productKey(food), food.name || app.CATEGORIES[food.category].label]));
+    return Array.from(rows, ([id, name]) => {
+      const { text, measured, known } = scoops.get(id)!;
+      return { key: id, name, text, note: measured ? '按上一袋算的' : known ? '吃完一袋会自动算准' : '先按这个算，吃完一袋会自动算准' };
+    });
+  }
+  const showPage = () => { shareScoops(); withStock(drawPage); };
   function drawPage(): void {
     const current = plan(), used = new Set(current.meals.map(meal => meal.slot)), book = bookOf(app);
     mountPage(<PlanPage key={key} shell={shell} actions={pageActions} view={{
-      key, backLabel: back, suggested, adding, addingMeal, renaming, name: current.name, total: totalText(), canStop: book.enabled, auto,
+      key, backLabel: back, suggested, adding, addingMeal, renaming, name: current.name, total: totalText(), canStop: book.enabled, auto, scoops: scoopRows(),
       plans: plans.map(({ id, name }) => ({ id, name: name.trim() || '餐单', selected: id === selected })),
       addable: plans.length < maxPlans ? dayKinds.map(kind => ({ kind, name: kindNames[kind] })) : [],
       snacks: snacks.foods.map(food => foodRow(app, food, false)),
@@ -198,11 +225,13 @@ export function installMealPlan(): MealPlanCard {
     }
     key++;
     auto = !!book.auto;
+    scoops = readScoops();
     snacks = { slot: 'snack', foods: book.snacks.map(food => editFood(food)) };
     plans = source.map(({ id, name, meals }) => ({ id, name, meals: editMeals(meals) }));
     selected = plans.some(entry => entry.id === latest) ? latest : plans[0]!.id;
     adding = addingMeal = renaming = false;
     back = backLabel;
+    shareScoops();
     opened = content();
     showPage();
     app.UI.showModal('mealPlanBackdrop', 'closeMealPlanBtn');
@@ -238,6 +267,7 @@ export function installMealPlan(): MealPlanCard {
     const book = bookOf(app), date = today(), entry = dayEntry(book, date);
     book.plans = plainPlans().map(({ id, name, meals }) => ({ id, name, meals: inOrder(meals.filter(meal => meal.foods.length)) }));
     book.snacks = snacks.foods.map(plainFood);
+    for (const food of book.plans.flatMap(known => known.meals).flatMap(meal => meal.foods)) if (food.unit === 'scoop') setScoop(book, food, food.scoopGrams, scoops.get(productKey(food))!.measured);
     const current = book.plans.find(known => known.id === (entry?.planId || latest)) ?? book.plans[0]!;
     book.enabled = true;
     // 从今天算起，以前的日子不动
@@ -307,6 +337,7 @@ export function installMealPlan(): MealPlanCard {
       showPage();
     },
     setAuto(on) { auto = on; showPage(); },
+    typeScoop(id, text) { scoops.set(id, { text: text.replace(/[^\d.]/g, '').slice(0, 5), measured: false, known: true }); showPage(); },
     stop() {
       app.UI.openConfirm('停用喂食餐单？', '恢复用原来的每日喂食量。写好的餐单会留着，下次还能接着用。', '停用', () => {
         const book = bookOf(app);
@@ -322,22 +353,44 @@ export function installMealPlan(): MealPlanCard {
 
   // ---- 记一顿 ----
 
-  function record(slot: RowSlot, entries: MealEntry[], time = ''): boolean {
-    if (!app.Storage.canMutate()) { app.Storage.notifyWriteBlocked(); return false; }
-    const result = recordMeal(app, slot, entries, time);
+  /** 按勺喂、算着开着的那袋该空了：先问是不是真的吃完了，免得算到新的一袋上。 */
+  function record(slot: RowSlot, entries: MealEntry[], time = '', done: () => void = () => {}): void {
+    if (!app.Storage.canMutate()) { app.Storage.notifyWriteBlocked(); return; }
+    const out = entries.map(entry => runningOut(app, entry)).find(found => found?.ask);
+    if (!out) { if (write(slot, entries, time, 'keep', null)) done(); return; }
+    const { food, choice: { item } } = out, unit = item.unit || '袋', label = app.CATEGORIES[food.category].label;
+    const answer = (empty: 'finish' | 'keep') => { if (write(slot, entries, time, empty, out)) done(); };
+    app.UI.openConfirm(`这${unit}${label}吃完了吗？`, `按一勺 ${app.Utils.formatNumber(food.scoopGrams, 1)} 克算，「${item.name}」开着的这${unit}该吃完了。还有剩就接着喂，不会算到新的一${unit}上。`, '吃完了', () => answer('finish'), {
+      confirmTone: 'accent', alternativeLabel: '还有剩', onAlternative: () => answer('keep')
+    });
+  }
+  function write(slot: RowSlot, entries: MealEntry[], time: string, empty: 'finish' | 'keep', out: RunningOut | null): boolean {
+    // 吃完这顿正好一袋：记之前先算一勺多重
+    const weighed = out && empty === 'finish' ? weighPack(app, out.choice.item, out.food.amount) : null, before = structuredClone(bookOf(app).scoops);
+    const result = recordMeal(app, slot, entries, time, { empty });
     if ('problem' in result) { tell(result.problem); return false; }
-    const book = bookOf(app);
+    const book = bookOf(app), changes = weighed && !weighed.far;
+    if (out && empty === 'keep') keepFeeding(book, out);
+    if (out && changes) setScoop(book, out.food, weighed.grams, true);
     rememberToday(app, book);
     keepBook(app, book);
     viewing = '';
     const date = result.logs[0]!.date, label = slotNames[slot];
+    const scoopNote = changes && weighed.grams !== weighed.current ? `，一勺改成约 ${app.Utils.formatNumber(weighed.grams, 1)} 克` : '';
     app.Storage.saveToStorage(false, ok => {
       if (!ok) return;
-      app.UI.showToast(`已记录${label}${result.undeducted ? '，有的没填净含量，没扣库存' : ` · ${app.Utils.formatQuantity(entries.length, '样')}`}${result.expired ? '，有已过期的' : ''}`, '', 'bottom', {
+      app.UI.showToast(`已记录${label}${result.undeducted ? '，有的没填净含量，没扣库存' : ` · ${app.Utils.formatQuantity(entries.length, '样')}`}${result.expired ? '，有已过期的' : ''}${scoopNote}`, '', 'bottom', {
         label: '撤销',
         onClick() {
           if (!app.Storage.canMutate()) return;
           const undone = result.undo();
+          if (undone && out) {
+            const current = bookOf(app), old = before.find(known => productKey(known) === productKey(out.food));
+            if (old) setScoop(current, old, old.grams, old.measured);
+            const known = scoopOf(current, out.food);
+            if (known) known.asked = old?.asked;
+            keepBook(app, current);
+          }
           if (undone) app.Storage.saveToStorage(false, saved => { if (saved) app.UI.showToast('已撤销', '', 'bottom'); });
           else app.UI.showToast('库存已发生其他变化，无法安全撤销；喂食记录已保留', '', 'bottom');
           refreshDaily();
@@ -367,6 +420,7 @@ export function installMealPlan(): MealPlanCard {
     if (!foods) return;
     const late = isLate(app, slot, meals.map(entry => entry.slot)) ? `${slotNames[slot]}的时间已经过了，确认一下是几点喂的` : '';
     key++;
+    scoops = readScoops();
     sheet = { slot, late, time: app.Utils.getNowDateTimeStr().replace(' ', 'T'), meal: { slot, foods: foods.map(food => editFood(food)) } };
     sheetOpened = sheetContent();
     showSheet();
@@ -387,7 +441,7 @@ export function installMealPlan(): MealPlanCard {
     if (!actual) { tell('请选择喂食时间'); return; }
     if (actual > Utils.getNowDateTimeStr().replace(' ', 'T')) { tell('喂食时间还没到，请改成实际喂的时间'); return; }
     if (Utils.getFeedingDateFromTime(actual) !== today()) { tell('这里只记今天的；以前的请用「＋」补记'); return; }
-    if (record(slot, meal.foods.map(food => ({ food: plainFood(food), picked: food.picked })), actual)) closeSheet();
+    record(slot, meal.foods.map(food => ({ food: plainFood(food), picked: food.picked })), actual, closeSheet);
   }
   const sheetActions = {
     ...foodActions(() => sheet ? [sheet.meal] : [], showSheet, food => {
@@ -530,7 +584,7 @@ export function installMealPlan(): MealPlanCard {
       pickProduct(food.category, food, product => {
         const book = bookOf(app);
         for (const entry of book.plans) for (const known of entry.meals.flatMap(one => one.foods)) {
-          if (known.category === food.category && sameProduct(known, food)) Object.assign(known, product);
+          if (known.category === food.category && sameProduct(known, food)) Object.assign(known, product, { scoopGrams: scoopOf(book, { ...product, category: food.category })?.grams ?? known.scoopGrams });
         }
         keepBook(app, book);
         store(() => tell('餐单已换成新的这款'));

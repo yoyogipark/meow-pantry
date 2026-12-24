@@ -132,6 +132,8 @@ export function updateFeed(app: LegacyApp, draft: FeedDraft, feed: CheckedFeed):
   if (!log) return false;
   const deducted = Boolean(log.deductedUnit || log.deductedFrac), food = feed.mode === 'food';
   if (log.auto) log.auto = false;
+  // 份量改过，就不再是原来那几勺
+  if (log.amount !== feed.amount) delete log.scoops;
   const keepsDeduction = log.amount !== feed.amount && Boolean(log.portionChange || log.flavorChange || deducted);
   log.date = feed.date;
   if (food && feed.fedAt) log.fedAt = feed.fedAt;

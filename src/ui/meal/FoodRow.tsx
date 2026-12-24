@@ -36,9 +36,6 @@ export function FoodRow({ food, actions }: { food: FoodRowView; actions: FoodAct
           <button type="button" className="meal-step" aria-label={'增加' + food.name} onClick={() => actions.step(key, 1)}><Sign plus /></button>
         </span>
       </div>
-      {food.scoop !== null && (
-        <label className="meal-scoop">1勺大约<input type="text" inputMode="decimal" value={food.scoop} placeholder="12" onChange={event => actions.typeScoop(key, event.currentTarget.value)} />克</label>
-      )}
     </div>
   );
 }

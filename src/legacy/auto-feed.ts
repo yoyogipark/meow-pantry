@@ -26,7 +26,7 @@ export function fillMissed(app: LegacyApp): boolean {
             continue;
           }
           const { name } = planFor(book, date, slot)!;
-          const list = 'problem' in recordMeal(app, slot, [{ food, picked: '' }], '', { date, auto: true }) ? day.short : day.slots;
+          const list = 'problem' in recordMeal(app, slot, [{ food, picked: '' }], '', { past: { date, auto: true }, empty: 'keep' }) ? day.short : day.slots;
           if (!list.includes(slot)) list.push(slot);
           if (list === day.slots && !day.plans.includes(name)) day.plans.push(name);
         }
@@ -60,7 +60,7 @@ export function allAsks(app: LegacyApp): AskedCan[] {
 const sameAsk = (a: AskedCan, b: Pick<AskedCan, 'date' | 'slot'>) => a.date === b.date && a.slot === b.slot;
 /** 选好是哪一罐：补上并扣库存。picked 为空表示那顿没喂。 */
 export function answerAsk(app: LegacyApp, asked: AskedCan, picked: string): { problem: string } | RecordedMeal | null {
-  const result = picked ? recordMeal(app, asked.slot, [{ food: asked.food, picked }], '', { date: asked.date, auto: false }) : null;
+  const result = picked ? recordMeal(app, asked.slot, [{ food: asked.food, picked }], '', { past: { date: asked.date, auto: false } }) : null;
   if (result && 'problem' in result) return result;
   const book = bookOf(app);
   if (book.auto) book.auto.asks = book.auto.asks.filter(ask => !sameAsk(ask, asked));

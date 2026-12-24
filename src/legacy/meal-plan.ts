@@ -11,6 +11,7 @@ import { deduction, isSnack, newFeedDraft, selectableBatches, settleDate, settle
 import { parsePortion, unitGrams, usageUnitOf, withGrams } from './feed-portion';
 import { addFeed, checkFeed } from './feed-save';
 import { isFoodLog } from './feeding-amount';
+import { runningOut } from './scoop';
 import type { LegacyApp, LegacyFlavor, LegacyItem, LegacyLog } from './globals';
 
 export const slotNames: Record<RowSlot, string> = { snack: '零食', breakfast: '早餐', lunch: '午餐', afternoon: '下午餐', dinner: '晚餐', late_night: '夜宵' };
@@ -162,6 +163,8 @@ export interface MealEntry { food: PlanFood; picked: string }
 export interface RecordedMeal { logs: LegacyLog[]; /** 有的份量换算不了，只记了喂食。 */ undeducted: boolean; /** 用到了过期的。 */ expired: boolean; undo(): boolean }
 /** 补记过去的某一天：不写几点喂的。auto：是程序补的，不是用户自己选的。 */
 export interface PastDay { date: string; auto: boolean }
+/** empty：按勺喂、算着开着的那袋该空了时，finish 是真的吃完了，keep 是还有剩、先不扣。 */
+export interface RecordOptions { past?: PastDay; empty?: 'finish' | 'keep' }
 let pastCount = 0;
 
 function draftFor(app: LegacyApp, slot: RowSlot, food: PlanFood, choice: StockChoice, amount: string, time: string, past?: PastDay): FeedDraft {
@@ -196,11 +199,11 @@ function nextPortion(app: LegacyApp, slot: RowSlot, food: PlanFood, choice: Stoc
 export const keep = ({ state }: LegacyApp) => structuredClone({ items: state.items, logs: state.logs, stockHistory: state.stockHistory });
 
 /** 每样都从对应的库存里扣。有一样记不了，就全部不记。 */
-export function recordMeal(app: LegacyApp, slot: RowSlot, entries: readonly MealEntry[], time = '', past?: PastDay): { problem: string } | RecordedMeal {
+export function recordMeal(app: LegacyApp, slot: RowSlot, entries: readonly MealEntry[], time = '', { past, empty }: RecordOptions = {}): { problem: string } | RecordedMeal {
   const { state } = app, before = keep(app), ids: string[] = [];
   const openings = new Map<string, () => boolean>();
   let undeducted = false, expired = false;
-  const add = (draft: FeedDraft): string => {
+  const add = (draft: FeedDraft, scoops = 0): string => {
     const feed = checkFeed(app, draft);
     if ('message' in feed) return feed.message;
     const result = addFeed(app, draft, feed);
@@ -210,12 +213,24 @@ export function recordMeal(app: LegacyApp, slot: RowSlot, entries: readonly Meal
     result.finished?.finish();
     // 编号里的时间是补记的时间，不是喂的时间：换一种编号，免得被当成几点记的
     if (past) Object.assign(result.log, { id: `log_past_${Date.now()}_${++pastCount}`, auto: past.auto });
+    if (scoops) result.log.scoops = Math.round(scoops * 100) / 100;
     if (result.undoOpening) openings.set(result.log.id, result.undoOpening);
     ids.push(result.log.id);
     return '';
   };
   const addFood = ({ food, picked }: MealEntry): string => {
     let rest = food.unit === 'scoop' ? food.amount * food.scoopGrams : food.amount;
+    const out = empty && runningOut(app, { food, picked });
+    if (out) {
+      // 整顿都算在这一袋上，不碰新的
+      const { choice } = out, left = nextPortion(app, slot, food, choice, choice.left * unitGrams(app, choice.item), time, past), grams = Math.round(rest * 10) / 10 + 'g';
+      expired ||= !!choice.expired;
+      const draft = empty === 'finish' && left ? left.draft : draftFor(app, slot, food, choice, grams, time, past);
+      if (empty === 'keep') draft.deduct = draft.open = false;
+      const problem = add(draft, food.amount);
+      if (!problem) state.logs.find(log => log.id === ids.at(-1))!.amount = grams;
+      return problem;
+    }
     for (let step = 0; rest > (food.unit === 'piece' || food.unit === 'count' ? 0.01 : 0.5) || !step; step++) {
       const choices = choicesFor(app, food, picked);
       if (!choices.length || step > 20) return `${food.name || app.CATEGORIES[food.category].label}的库存不够，请点「有变化」调整`;
@@ -233,7 +248,7 @@ export function recordMeal(app: LegacyApp, slot: RowSlot, entries: readonly Meal
         return add(draft);
       }
       expired ||= !!from.expired;
-      const problem = add(portion.draft);
+      const problem = add(portion.draft, food.unit === 'scoop' ? portion.used / food.scoopGrams : 0);
       if (problem) return problem;
       rest -= portion.used;
     }

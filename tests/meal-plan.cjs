@@ -1,4 +1,4 @@
-// 喂食餐单的规则（src/core/meal-plan.ts）：读取坏数据、每天用哪份、目标、按最近的记录先填好。
+// 喂食餐单的规则（src/core/meal-plan.ts、src/core/scoop.ts）：读取坏数据、每天用哪份、目标、按最近的记录先填好。
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -9,17 +9,17 @@ const dry = (amount, extra) => ({ category: 'dry', brand: '山野牌', name: '�
 const can = (amount, extra) => ({ category: 'can', brand: '', name: '', amount, unit: 'piece', scoopGrams: 0, soaked: false, ...extra });
 const plan = (id, ...meals) => ({ id, name: id, meals: meals.map(([slot, ...foods]) => ({ slot, foods })) });
 
-async function load() {
+async function load(name) {
   const output = fs.mkdtempSync(path.join(os.tmpdir(), 'meow-meal-plan-'));
   try {
     const { build } = await import('vite');
-    await build({ root, configFile: false, logLevel: 'error', build: { outDir: output, lib: { entry: path.join(root, 'src/core/meal-plan.ts'), formats: ['cjs'], fileName: () => 'core.cjs' } } });
+    await build({ root, configFile: false, logLevel: 'error', build: { outDir: output, lib: { entry: path.join(root, `src/core/${name}.ts`), formats: ['cjs'], fileName: () => 'core.cjs' } } });
     return require(path.join(output, 'core.cjs'));
   } finally { fs.rmSync(output, { recursive: true, force: true }); }
 }
 
 (async () => {
-  const core = await load();
+  const core = await load('meal-plan'), { weighScoop } = await load('scoop');
   const { readBook, putDay, planOn, mealOn, targetsOn, planTargets, dailyAverage, suggestPlans, starterPlan } = core;
 
   // 没有、坏掉、更新版本的数据都当作没设置，不报错
@@ -110,6 +110,20 @@ async function load() {
   const auto = { from: '2026-12-01', done: '2026-12-02', asks: [{ date: '2026-12-02', slot: 'dinner', food: can(0.5) }], news: [{ date: '2026-12-02', slots: ['lunch'], short: [], plans: ['猫粮'] }] };
   assert.deepEqual(readBook({ version: 1, auto }).auto, auto, '备份里带着');
   assert.equal(readBook({ version: 1, auto: { from: '昨天' } }).auto, undefined);
+
+  // 一勺多重：整袋减去按克喂的，再除以勺数；记得太少不算，差太多只提醒
+  const pack = { size: 1500, grams: 0, scoops: 118, current: 12, days: 30, recorded: 30 };
+  assert.deepEqual(weighScoop(pack), { grams: 12.7, far: false });
+  assert.deepEqual(weighScoop({ ...pack, grams: 300, scoops: 100 }), { grams: 12, far: false });
+  assert.deepEqual(weighScoop({ ...pack, scoops: 80 }), { grams: 18.8, far: true });
+  assert.deepEqual([weighScoop({ ...pack, recorded: 19 }), weighScoop({ ...pack, scoops: 40, grams: 1000 }), weighScoop({ ...pack, size: 0 }), weighScoop({ ...pack, grams: 1600 })], [null, null, null, null]);
+  const spoons = (grams, more) => ({ ...dry(2), unit: 'scoop', scoopGrams: grams, ...more });
+  const shared = readBook({ version: 1, enabled: true, plans: [plan('x', ['breakfast', spoons(12)], ['dinner', spoons(15)]), plan('y', ['dinner', spoons(9, { name: '另一款' })])] });
+  assert.deepEqual(shared.scoops.map(known => [known.name, known.grams, known.measured]), [['鸡肉粮', 12, false], ['另一款', 9, false]], '以前每顿各写各的，合成一处');
+  assert.equal(shared.plans[0].meals[1].foods[0].scoopGrams, 12);
+  core.setScoop(shared, dry(1), 12.7, true);
+  assert.deepEqual(readBook(structuredClone(shared)), shared);
+  assert.deepEqual(shared.plans.flatMap(known => known.meals).map(meal => meal.foods[0].scoopGrams), [12.7, 12.7, 9], '只改这一款');
 
   // 每天大约吃多少
   assert.deepEqual(dailyAverage([targets], [wet, wet, wet]), targets, '只有一份餐单就按它算');

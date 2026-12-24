@@ -7,7 +7,7 @@ import { asksOn } from './auto-feed';
 import { isSnack } from './feed-draft';
 import { isFoodLog, logProduct } from './feeding-amount';
 import type { FeedingAmount, LegacyApp, LegacyLog, LogProduct } from './globals';
-import { dayTargets, isAway, plannedOn, slotNames, slotStarts } from './meal-plan';
+import { dayTargets, isAway, pieceText, plannedOn, slotNames, slotStarts } from './meal-plan';
 import { foodCover } from './meal-plan-view';
 
 export const staples = ['dry', 'can', 'freeze'] as const;
@@ -235,7 +235,7 @@ function dailyRecords(app: LegacyApp, log: LegacyLog, amount: FeedingAmount): Da
   const product = logProduct(app, log);
   const brand = knownBrand(product);
   const slot = Utils.mealSlotOptions().find(option => option.id === Utils.normalizeMealSlot(log.mealSlot));
-  const shownAmount = type === 'nursing' ? String(log.amount || '').trim() || '1次' : dailyAmount(app, log, amount);
+  const shownAmount = type === 'nursing' ? String(log.amount || '').trim() || '1次' : log.scoops ? pieceText(app, log.scoops, '勺') : dailyAmount(app, log, amount);
   const converted = type === 'nursing' ? amount.secondary ?? '' : showsConversion(app, log) ? amount.secondary ?? '' : '';
   const parts = /^((?:约)?(?:\d[\d,]*(?:\.\d+)?(?:\/\d+)?|半))(\s*[a-zA-Z一-鿿].*)$/.exec(shownAmount);
   const cover = type === 'nursing' ? null : coverOf(app, log);

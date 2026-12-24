@@ -85,6 +85,8 @@ export interface LeftView {
   finish: {
     choice: { all: boolean; one: string; every: string; hint: string } | null;
     meal: { checked: boolean; note: string; pieces: string; max: number } | null;
+    /** 按勺喂的：倒推出来的一勺多重，要不要改餐单。 */
+    scoop: { checked: boolean; label: string; note: string } | null;
   } | null;
   before: string;
   after: string;

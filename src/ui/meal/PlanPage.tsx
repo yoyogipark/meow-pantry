@@ -62,6 +62,17 @@ export function PlanPage({ view, actions, shell }: { view: PlanPageView; actions
             </div>
           )}
         </section>
+        {view.scoops.length > 0 && (
+          <section className="meal-card meal-scoop-card" aria-labelledby="mealScoopTitle">
+            <div className="meal-section-head"><UiIcon name="scoop" size={20} /><h3 id="mealScoopTitle">一勺多重</h3></div>
+            {view.scoops.map(scoop => (
+              <label key={scoop.key} className="meal-scoop">
+                <span><b>{scoop.name}</b><small>{scoop.note}</small></span>
+                <span className="meal-scoop-amount">约<input type="text" inputMode="decimal" value={scoop.text} placeholder="12" aria-label={scoop.name + '一勺多少克'} onChange={event => actions.typeScoop(scoop.key, event.currentTarget.value)} />克</span>
+              </label>
+            ))}
+          </section>
+        )}
         <section className="meal-card meal-snack-card" data-plan-meal="snack" aria-labelledby="mealSnackTitle">
           <div className="meal-section-head">
             <UiIcon name="cookie" size={20} /><h3 id="mealSnackTitle">零食 <span className="meal-sub">每份餐单都有</span></h3>

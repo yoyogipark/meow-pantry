@@ -7,6 +7,7 @@ import { useFieldEvent } from '../useFieldEvent';
 import type { LeftView } from './types';
 
 export interface LeftActions {
+  useScoop(on: boolean): void;
   /** percent 是 0 表示吃完了。 */
   choose(percent: number): void;
   type(text: string): void;
@@ -81,6 +82,12 @@ export function LeftSheet({ view, actions }: { view: LeftView; actions: LeftActi
           </label>
         )}
         <p id="leftSummary" className="left-summary"><span>{view.before}</span>{view.after && <span>现在 <b>{view.after}</b></span>}</p>
+        {finish?.scoop && (
+          <label className="date-sheet-switch left-scoop">
+            <span>{finish.scoop.label}<small>{finish.scoop.note}</small></span>
+            <input id="leftScoop" type="checkbox" role="switch" checked={finish.scoop.checked} onChange={event => actions.useScoop(event.target.checked)} />
+          </label>
+        )}
       </div>
       <div className="confirm-actions confirm-actions--row">
         <button id="closeLeftSheetBtn" type="button" className="ios-btn ios-btn-ghost ios-btn-cancel" onClick={actions.close}>取消</button>

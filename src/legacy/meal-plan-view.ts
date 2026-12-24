@@ -172,7 +172,7 @@ function snackRow(app: LegacyApp, food: EditFood, once: boolean): FoodRowView {
     key: food.key, cover: foodCover(app, food, item), name: once && choice ? choiceName(choice) : food.name, canPick: true, warning: !choice || !!choice.expired,
     detail: !choice ? whyMissing(app, plainFood(food)) + '，换一款' : choice.expired ? choice.expired + ' · 换一款' : once ? '换一款' : kind,
     amount: food.unit === 'piece' ? pieceText(app, food.amount, item?.unit || '件') : food.text, typed: food.unit !== 'piece',
-    canLess: food.unit === 'piece' ? food.amount > pieceSteps[0]! : number(food.text) > stepSize(food), unit: food.unit, units, scoop: null, soaked: null
+    canLess: food.unit === 'piece' ? food.amount > pieceSteps[0]! : number(food.text) > stepSize(food), unit: food.unit, units, soaked: null
   };
 }
 
@@ -190,6 +190,6 @@ export function foodRow(app: LegacyApp, food: EditFood, once: boolean): FoodRowV
     amount: food.unit === 'piece' ? pieceText(app, food.amount, pieceUnit) : food.text, typed: food.unit !== 'piece',
     canLess: food.unit === 'piece' ? food.amount > pieceSteps[0]! : number(food.text) > stepSize(food), unit: food.unit,
     units: wet ? [{ value: 'piece', label: pieceUnit }, { value: 'g', label: '克' }] : [{ value: 'g', label: '克' }, { value: 'scoop', label: '勺' }],
-    scoop: food.unit === 'scoop' ? food.scoopText : null, soaked: food.category === 'freeze' ? food.soaked : null
+    soaked: food.category === 'freeze' ? food.soaked : null
   };
 }

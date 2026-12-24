@@ -69,7 +69,6 @@ export interface FoodRowView {
   canLess: boolean;
   unit: PlanUnit;
   units: { value: PlanUnit; label: string }[];
-  scoop: string | null;
   /** 只有冻干能选泡水。 */
   soaked: boolean | null;
 }
@@ -92,6 +91,8 @@ export interface PlanPageView {
   renaming: boolean;
   total: string;
   canStop: boolean;
+  /** 一勺多重：这份餐单里按勺喂的，每款一行。 */
+  scoops: { key: string; name: string; text: string; note: string }[];
   /** 照常喂不用记。 */
   auto: boolean;
 }
@@ -156,7 +157,6 @@ export interface FoodActions {
   step(key: string, direction: 1 | -1): void;
   type(key: string, text: string): void;
   selectUnit(key: string, unit: PlanUnit): void;
-  typeScoop(key: string, text: string): void;
   soak(key: string): void;
   pick(key: string): void;
   remove(key: string): void;
@@ -176,6 +176,7 @@ export interface PlanPageActions extends FoodActions {
   addMeal(slot: PlanSlot): void;
   stop(): void;
   setAuto(on: boolean): void;
+  typeScoop(key: string, text: string): void;
 }
 export interface MealSheetActions extends FoodActions { close(): void; save(): void; changeTime(time: string): void; addFood(): void }
 export interface PickerActions { choose(id: string): void; confirm(): void; close(): void }

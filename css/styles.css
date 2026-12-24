@@ -1682,7 +1682,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   overflow: hidden;
 }
 
-:is(#itemForm, #feedForm, .date-sheet) {
+:is(#itemForm, #feedForm, .date-sheet, .meal-auto-card) {
   --stock-control-height: 40px;
   --stock-field-font-size: var(--fs-emph);
   --stock-unit-font-size: var(--fs-emph);
