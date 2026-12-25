@@ -771,7 +771,8 @@ async function run() {
   ui.openFeedModal(stripUnknown.id, today);
   assert.equal(el('feedAmountInput').value, '1支');
   assert.equal(el('feedDeductStock').disabled, true);
-  assert.match(el('feedSplitAutoInfo').textContent, /份量无法换算/);
+  assert.equal(el('feedSplitAutoInfo').textContent, '填了每盒几支才能扣库存');
+  assert.equal(el('feedAmountHint').textContent, '', '同一件事只写一次');
   el('feedForm').requestSubmit();
   assert.equal(stripUnknown.quantity, 1);
   assert.equal(state.logs[0].deductedFrac, 0);
@@ -1174,14 +1175,15 @@ async function run() {
     ui.openFeedModal('', today);
     assert.equal(el('feedItemId').value, pickerRecent.id);
     assert.equal(el('feedStockSelect').value, pickerRecent.id);
-    assert.match(el('feedStockSelection').textContent, /湿粮.*余2杯.*已开封.*临期/);
+    assert.match(el('feedStockSelection').textContent, /100g\/杯 · 余2杯已开封临期/);
     assert.equal(el('feedMealSelection').textContent, '夜宵');
     assert.equal(el('feedModalTitle').textContent, '记录喂食');
     const pickerRow = id => el('feedStockResults').querySelector('[data-feed-stock-id="' + id + '"]');
     assert.equal(pickerRow(pickerRecent.id).getAttribute('aria-pressed'), 'true');
     assert.match(pickerRow(pickerRecent.id).title, /100g/);
     assert.match(pickerRow(pickerFirst.id).title, /50g/);
-    assert.doesNotMatch(pickerRow(pickerRecent.id).textContent, /100g|到期/);
+    assert.match(pickerRow(pickerRecent.id).textContent, /100g\/杯/, '一件多重写在余量前面');
+    assert.doesNotMatch(pickerRow(pickerRecent.id).textContent, /到期/);
     assert.equal(pickerRow(pickerFirst.id).querySelector('.feed-batch-status--danger').textContent, '已过期');
     assert.deepEqual(Array.from(el('feedPortionChips').querySelectorAll('[data-package-portion]:not(.hidden-view)'),
       button => button.textContent), ['1/4杯', '1/3杯', '半杯', '1杯']);
@@ -1355,7 +1357,8 @@ async function run() {
   ui.openFeedModal(freezeTreat.id, today);
   assert.equal(el('feedAmountInput').value, '1块');
   assert.equal(el('feedDeductStock').disabled, true);
-  assert.match(el('feedSplitAutoInfo').textContent, /份量无法换算/);
+  assert.equal(el('feedSplitAutoInfo').textContent, '填了每包几块才能扣库存');
+  assert.equal(el('feedAmountHint').textContent, '', '同一件事只写一次');
   ui.closeFeedModal();
 
   const oldHiddenUsage = make('hidden-usage', 1, '罐', { subtype: '罐头', feedUsageUnit: '勺', feedUsagePerItem: 4 });
@@ -3293,11 +3296,10 @@ async function run() {
     ui.renderAll();
   }
   assert.equal(el('priorityFeedList').querySelector('[data-priority-feed="snack-can"]'), null, 'snack cans stay out of the feed queue');
-  state.catFilter = 'treat'; state.snackCanFilter = true; ui.renderAll(); ui.switchTab('pantry');
+  state.catFilter = 'treat'; state.searchQuery = '罐头'; ui.renderAll(); ui.switchTab('pantry');
   assert.ok(el('pantryList').textContent.includes('零食罐甲'));
   assert.match(el('pantryList').textContent, /罐头/);
-  assert.equal(el('snackCanBar').classList.contains('hidden-view'), false);
-  state.snackCanFilter = false; state.catFilter = 'all';
+  state.searchQuery = ''; state.catFilter = 'all';
   state.items.splice(state.items.indexOf(snackCanItem), 1);
   ui.renderAll();
   ui.switchTab('stats');
@@ -7933,7 +7935,7 @@ async function run() {
   await settle();
   ui.openFeedModal(wet85.id, today, false, true);
   await settle();
-  assert.match(el('feedProductCard').textContent, /余 5罐 \+ 2\/3罐（约482g）/);
+  assert.match(el('feedProductCard').textContent, /85g\/罐 · 余 5罐 \+ 2\/3罐$/);
   assert.equal(el('feedSplitHintTag').textContent, '开封这罐还剩 约57g（2/3）');
   el('feedAmountUnitSwitch').querySelector('[data-feed-unit="g"]').click();
   assert.equal(w.localStorage.getItem('mp_feed_amount_unit'), 'g');

@@ -2,7 +2,7 @@
 // 这里只改草稿，不碰页面。
 
 import type { CareType, FeedMode, FeedValues } from '../ui/feed/types';
-import { countsBySticks, canPortion, fractionText, normalizeAmount, parsePortion, unitGrams, usageUnitOf, withGrams, type Portion } from './feed-portion';
+import { countsBySticks, canPortion, fractionText, inCurrentUnit, isUsageUnit, normalizeAmount, parsePortion, unitGrams, usageUnitOf, withGrams, type Portion } from './feed-portion';
 import type { Category, LegacyApp, LegacyFlavor, LegacyItem, LegacyLog } from './globals';
 
 /** 改成在库商品时，先收好手填的内容；改回来还在。 */
@@ -187,18 +187,18 @@ export function deduction(app: LegacyApp, draft: FeedDraft) {
   const sealedOnly = opening.visible && !draft.rollover && !draft.open;
   const plan = convertible ? app.Domain.planFeedingPortion(item!, flavor, portion!, { sealedOnly }) : null;
   const unit = item?.unit || '件';
+  // 按粒、勺喂，但没填一件有几粒、几勺
+  const usageUnit = usageUnitOf(app, item);
+  const uncounted = Boolean(item && !convertible && usageUnit && usageUnit !== item.unit && dose.endsWith(usageUnit) && !(Number(item.feedUsagePerItem) > 0));
   let reason = '';
   if (!item) reason = draft.care ? `选择${draft.careType === 'supplement' ? '营养品' : '药品'}批次后可扣减` : '请选择库存商品';
   else if (draft.editId) reason = '';
   else if (item.flavors && !flavor) reason = '请先选择实际喂食的口味';
   else if (!draft.amount.trim()) reason = '请填写份量或选择快捷份量';
   else if (!dose) reason = error;
-  else if (!convertible) {
-    const usageUnit = usageUnitOf(app, item);
-    reason = usageUnit && usageUnit !== item.unit && dose.endsWith(usageUnit) && !(Number(item.feedUsagePerItem) > 0)
-      ? `份量无法换算，请先填写每${unit}的${usageUnit}数；不会扣减库存` : '份量无法换算，不会扣减库存';
-  } else reason = plan!.error || (draft.rollover && !draft.open ? '请先打开开封开关，再扣减库存。' : '');
-  return { item, flavor, opening, dose, portion, convertible, sealedOnly, plan, unit, reason };
+  else if (!convertible) reason = uncounted ? `填了每${unit}几${usageUnit}才能扣库存` : '份量无法换算，不会扣减库存';
+  else reason = plan!.error || (draft.rollover && !draft.open ? '请先打开开封开关，再扣减库存。' : '');
+  return { item, flavor, opening, dose, portion, convertible, sealedOnly, plan, unit, reason, uncounted };
 }
 
 /** 份量、口味、开封有变化后，重新决定要不要扣库存。amountChanged：份量变了，可以自动打开扣库存。 */
@@ -240,15 +240,17 @@ function firstPortion(app: LegacyApp, item: LegacyItem): string {
   if (item.category === 'can' && left > 0) return canPortion(app, left, item);
   const last = app.Domain.getLastFedInfoForItem(item)?.amount;
   // 没写单位的旧份量不沿用
-  if (last && !(app.isFoodCategory(item.category) && !normalizeAmount(app, last, item, '').value)) return last;
-  const usageUnit = usageUnitOf(app, item);
+  if (last && !(app.isFoodCategory(item.category) && !normalizeAmount(app, last, item, '').value)) return inCurrentUnit(app, last, item);
+  const usageUnit = usageUnitOf(app, item), weight = unitGrams(app, item);
+  /** 一袋还没有这么多的，就喂一袋（开着的喂剩下的）。 */
+  const gramsOrBag = (grams: number) => weight > 0 && weight < grams ? fractionText(app, left || 1, item.unit!) : grams + 'g';
   switch (item.category) {
     case 'can': return '半' + item.unit;
-    case 'freeze': return item.subtype === '零食冻干' && usageUnit === '块' ? '1块' : '15g';
+    case 'freeze': return isUsageUnit(app, item, '块') ? '1' + usageUnit : gramsOrBag(15);
     case 'treat': return '1' + (usageUnit || item.unit);
     case 'supp': return '';
     case 'med': return '1' + (item.unit || '支');
-    default: return '40g';
+    default: return gramsOrBag(40);
   }
 }
 

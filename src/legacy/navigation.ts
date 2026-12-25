@@ -9,7 +9,7 @@ type Tab = keyof typeof tabs;
 const tabNames = Object.keys(tabs) as Tab[];
 
 export function clearPantryFilters({ state }: LegacyApp): void {
-  Object.assign(state, { statusFilter: 'in_stock', pantryHealthFilter: '', catFilter: 'all', snackCanFilter: false, brandFilter: 'all', searchQuery: '', pantryPage: 1 });
+  Object.assign(state, { statusFilter: 'in_stock', pantryHealthFilter: '', catFilter: 'all', brandFilter: 'all', searchQuery: '', pantryPage: 1 });
 }
 
 export function installNavigation(): void {

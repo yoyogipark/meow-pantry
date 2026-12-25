@@ -1,7 +1,7 @@
 // 出门：算这几天按餐单要多少、家里够不够；回来时一次扣掉。不碰页面。
 
 import { addUp, planOn, type PlanBook, type PlanFood, type PlanMeal, type Trip } from '../core/meal-plan';
-import { unitGrams, usageUnitOf } from './feed-portion';
+import { isUsageUnit, unitGrams } from './feed-portion';
 import type { LegacyApp, LegacyItem } from './globals';
 import { amountText, choicesFor, fedOn, hasStarted, keep, recordMeal, type StockChoice } from './meal-plan';
 import { gramsText, knownLeft, percentText } from './stock-left';
@@ -23,7 +23,7 @@ export function tripFoods(app: LegacyApp, book: PlanBook, trip: Trip, to: string
 
 /** 一件有多少（克、件、块）；不知道净含量时是 0。 */
 const sizeOf = (app: LegacyApp, food: PlanFood, item: LegacyItem) =>
-  food.unit === 'piece' ? 1 : food.unit === 'count' ? usageUnitOf(app, item) === food.countUnit ? Number(item.feedUsagePerItem) || 0 : 0 : unitGrams(app, item);
+  food.unit === 'piece' ? 1 : food.unit === 'count' ? isUsageUnit(app, item, food.countUnit) ? Number(item.feedUsagePerItem) || 0 : 0 : unitGrams(app, item);
 const stockOf = ({ item, flavor, left }: StockChoice) => Math.max(0, Number((flavor ?? item).quantity) - 1 + (left || 1));
 
 export interface Supply { food: PlanFood; unit: string; /** 家里有多少；没填净含量、算不出时是 null。 */ stock: number | null; first: StockChoice | undefined }

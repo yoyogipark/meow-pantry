@@ -3715,10 +3715,10 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   color: var(--text-main); font-size: var(--fs-emph); line-height: 20px; font-weight: var(--fw-medium);
 }
 .feed-batch-meta {
-  display: flex; align-items: center; gap: var(--space-4); min-width: 0;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); min-width: 0;
   color: var(--text-muted); font-size: var(--fs-support); line-height: 20px;
 }
-.feed-batch-balance { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feed-batch-balance { min-width: 0; }
 .feed-batch-status {
   flex: none; padding: 1px var(--space-4); border-radius: var(--radius-4); white-space: nowrap;
   background: var(--status-neutral-bg); color: var(--status-neutral-text); font-size: var(--fs-caption); line-height: 16px;

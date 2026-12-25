@@ -5,7 +5,7 @@ import type { DateMode } from '../ui/stock/types';
 import type { Category, LegacyApp, LegacyItem } from './globals';
 import {
   countedFlavor, currentItem, defaultOpenLimit, defaultShelf, flavorRow, formOptions, isEditing, measuredByVolume, packCanChange, quantityFromPack,
-  readPackaging, settle, settleOuter, unitChoices, usedPieces, useSubtypeOf, type FlavorRow, type StockDraft
+  readPackaging, settle, settleOuter, unitChoices, usageRules, usedPieces, useSubtypeOf, type FlavorRow, type StockDraft
 } from './stock-draft';
 
 type Tell = (message: string) => void;
@@ -221,6 +221,9 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
     fieldQty: limitQuantity,
     fieldNetWeightUnit: changeWeightUnit,
     fieldUsageUnit(previous) {
+      draft.usageUnitChosen = true;
+      // 块、粒、根、条只是换个叫法，数量不用重填
+      if (usageRules(app, draft).pieceUnits.includes(draft.usageUnit)) return;
       if (!previous.usageUnit || previous.usageUnit === draft.usageUnit || !draft.usageAmount) return;
       draft.usageAmount = '';
       tell('投喂单位已更改，请重新填写换算数量');

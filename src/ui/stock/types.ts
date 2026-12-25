@@ -106,7 +106,7 @@ export interface StockFormView {
     segments: { grow: number; color: string }[] | null;
     adjusted: boolean;
   };
-  usageConfig: { hidden: boolean; inline: boolean; open: boolean; units: Choice[]; unitFixed: boolean; status: string; amountLabel: string; help: string };
+  usageConfig: { hidden: boolean; inline: boolean; open: boolean; units: Choice[]; unitFixed: boolean; /** 块、粒、根、条：单位接在数量后面选。 */ pieces: boolean; status: string; amountLabel: string; help: string };
 
   // 日期
   dates: {

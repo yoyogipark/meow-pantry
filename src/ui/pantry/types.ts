@@ -162,7 +162,6 @@ export interface PantryView {
   statusCards: StatusCard[] | null;
   categories: CategoryChip[];
   categoriesCollapsed: boolean;
-  snackCans: { shown: boolean; active: boolean };
   search: string;
   brands: string[];
   brand: string;
@@ -194,7 +193,6 @@ export interface PantryActions {
   toggleStatus(status: StockStatus): void;
   clearFilters(): void;
   selectCategory(id: string): void;
-  toggleSnackCans(): void;
   search(text: string): void;
   selectBrand(brand: string): void;
   selectSort(sort: string): void;

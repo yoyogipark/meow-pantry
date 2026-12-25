@@ -8,7 +8,7 @@ import {
 } from '../core/meal-plan';
 import { mealCategory } from './daily-view';
 import { deduction, isSnack, newFeedDraft, selectableBatches, settleDate, settlePortion, useFlavor, type FeedDraft } from './feed-draft';
-import { parsePortion, unitGrams, usageUnitOf, withGrams } from './feed-portion';
+import { isUsageUnit, parsePortion, unitGrams, usageUnitOf, withGrams } from './feed-portion';
 import { addFeed, checkFeed } from './feed-save';
 import { isFoodLog } from './feeding-amount';
 import { runningOut } from './scoop';
@@ -23,9 +23,18 @@ export const slotStarts: Record<PlanSlot, number> = { breakfast: 2, lunch: 11, a
  * 换餐单要先换画面、稍后再存，所以先放在这里。stored 变了（恢复备份、重新读取）就作废。
  */
 let waiting: { book: PlanBook; stored: unknown } | null = null;
-export function bookOf({ state }: LegacyApp): PlanBook {
+export function bookOf(app: LegacyApp): PlanBook {
+  const { state } = app;
   if (waiting && waiting.stored !== state.settings.mealPlans) waiting = null;
-  return waiting ? structuredClone(waiting.book) : readBook(state.settings.mealPlans);
+  const book = waiting ? structuredClone(waiting.book) : readBook(state.settings.mealPlans);
+  for (const food of book.snacks) if (food.unit === 'count') renameUnit(app, food);
+  return book;
+}
+/** 商品的单位由「块」换成粒、根以后，餐单里也跟着写。 */
+function renameUnit(app: LegacyApp, food: PlanFood): void {
+  const same = app.state.items.filter(item => item.category === food.category && item.brand === food.brand && item.name === food.name);
+  const item = same.find(item => Number(item.quantity) > 0) ?? same[0];
+  if (isUsageUnit(app, item, food.countUnit)) food.countUnit = usageUnitOf(app, item);
 }
 export function holdBook({ state }: LegacyApp, book: PlanBook): void { waiting = { book, stored: state.settings.mealPlans }; }
 /** 有没有还没写进数据的选择。 */
@@ -155,7 +164,7 @@ export function snackFood(app: LegacyApp, item: LegacyItem): PlanFood {
 }
 /** 一件有多少：按克时是净含量，按块时是每件几块。不知道时是 0。 */
 const sizeOf = (app: LegacyApp, food: PlanFood, item: LegacyItem) =>
-  food.unit === 'piece' ? 1 : food.unit !== 'count' ? unitGrams(app, item) : usageUnitOf(app, item) === food.countUnit ? Number(item.feedUsagePerItem) || 0 : 0;
+  food.unit === 'piece' ? 1 : food.unit !== 'count' ? unitGrams(app, item) : isUsageUnit(app, item, food.countUnit) ? Number(item.feedUsagePerItem) || 0 : 0;
 
 // ---- 一次记好一顿 ----
 

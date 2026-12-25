@@ -108,11 +108,14 @@ export function UsageConfig({ view, values }: { view: StockFormView['usageConfig
       <summary id="stockUsageSummary" className={cx(view.inline && 'hidden-view')}><span>使用单位与换算</span><span id="stockUsageStatus" className="stock-form-more-hint">{view.status}</span></summary>
       <div className="stock-form-grid stock-form-two">
         <div id="stockUsageUnitField" className={cx(view.unitFixed && 'hidden-view')}>
-          <label htmlFor="fieldUsageUnit">投喂单位</label><Select id="fieldUsageUnit" value={values.usageUnit} choices={view.units} />
+          {!view.pieces && <><label htmlFor="fieldUsageUnit">投喂单位</label><Select id="fieldUsageUnit" value={values.usageUnit} choices={view.units} /></>}
         </div>
         <div>
           <label id="stockUsageAmountLabel" htmlFor="fieldUsagePerItem">{view.amountLabel}</label>
-          <input id="fieldUsagePerItem" className="ios-input" type="number" min="0" step="any" inputMode="decimal" placeholder="如 30" value={values.usageAmount} />
+          <div className={cx(view.pieces && 'stock-form-combo')}>
+            <input id="fieldUsagePerItem" className="ios-input" type="number" min="0" step="any" inputMode="decimal" placeholder="如 30" value={values.usageAmount} />
+            {view.pieces && <Select id="fieldUsageUnit" label="按什么数" value={values.usageUnit} choices={view.units} />}
+          </div>
         </div>
       </div>
       <p id="stockUsageHelp" className="stock-form-note">{view.help}</p>

@@ -132,8 +132,8 @@ function buildQuantity(app: LegacyApp, draft: StockDraft): Parts<'units' | 'unit
     unitChange: unitChanged ? `单位已由 ${item.unit} 改为 ${unit}：数量 ${Utils.formatNumber(Number(item.quantity) || 0)} 不变，请确认` +
       (item.category === 'supplies' ? '每份规格。' : `每${unit}净含量。`) : '',
     usageConfig: {
-      hidden: usage.hidden, inline: usage.inline, open: draft.usageOpen, unitFixed: Boolean(usage.fixedUnit && !usage.oldUnit),
-      units: [{ value: '', label: usage.liquid ? '请选择滴或毫升' : '使用默认单位' },
+      hidden: usage.hidden, inline: usage.inline, open: draft.usageOpen, unitFixed: Boolean(usage.fixedUnit && !usage.oldUnit), pieces: usage.pieceUnits.length > 0 && !usage.oldUnit,
+      units: usage.pieceUnits.length > 0 && !usage.oldUnit ? usage.pieceUnits.map(plain) : [{ value: '', label: usage.liquid ? '请选择滴或毫升' : '使用默认单位' },
         ...app.FEED_USAGE_UNITS.map(value => ({ ...plain(value), hidden: usage.liquid && !['滴', 'ml', usageUnit].includes(value) }))],
       status: usageUnit && Number(usageAmount) > 0 ? `每${usage.stockUnit} ${usageAmount} ${usageUnit}` : '未设置',
       amountLabel: `每${usage.stockUnit}含几` + (usageUnit || '个使用单位'),

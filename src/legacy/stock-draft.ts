@@ -1,6 +1,7 @@
 // 正在填写的商品：打开表单时怎样带入资料，以及内容变化后哪些要跟着改（单位、换算、口味、开封日期）。
 
 import type { DateMode, Seal, StockFormMode, StockValues } from '../ui/stock/types';
+import { guessPieceUnit, pieceUnitSettled } from './feed-portion';
 import type { Category, LegacyApp, LegacyFlavor, LegacyItem } from './globals';
 
 /** 一种口味。stock 只在编辑旧商品时有。 */
@@ -55,7 +56,9 @@ export interface StockDraft extends StockValues {
   /** 打开时的总价和件数：没改过就保留原来的单价，不因为四舍五入变动。 */
   opening: { total: number; pieces: number };
   usageKey: string;
-  usageDrafts: Record<string, { unit: string; amount: string }>;
+  /** 块、粒、根、条自己选过，不再按品名猜。 */
+  usageUnitChosen: boolean;
+  usageDrafts: Record<string, { unit: string; amount: string; chosen: boolean }>;
   usageOpen: boolean;
   dateMode: DateMode;
   producedConfirmed: boolean;
@@ -147,7 +150,7 @@ function blankDraft(app: LegacyApp, category: Category): StockDraft {
     weight: '', weightTyped: false, weightUnit: category === 'supplies' || measuredByVolume(category) ? '克' : '', weightUnitChosen: false,
     packaged: false, packCount: '1', packOuter: '盒', packSize: '8', seal: 'independent', oldOuter: '', outerChosen: false, packTouched: false, mixed: false,
     quantity: '1', quantityFlash: 0, price: '', currency: 'CNY', opening: { total: 0, pieces: 1 },
-    usageUnit: '', usageAmount: '', usageKey: '', usageDrafts: {}, usageOpen: false,
+    usageUnit: '', usageAmount: '', usageUnitChosen: false, usageKey: '', usageDrafts: {}, usageOpen: false,
     dateMode: 'production', produced: '', expires: '', producedConfirmed: false, producedPending: false, expiresTyped: false,
     lastValid: { produced: '', expires: '' }, shelf: defaultShelf(app, category), shelfUnit: 'months', shelfTyped: false,
     openLimit: defaultOpenLimit(app, category), openLimitTyped: false, dateHint: '',
@@ -177,7 +180,7 @@ function draftFrom(app: LegacyApp, item: LegacyItem, mode: 'edit' | 'restock'): 
     ...blankDraft(app, category), mode, id: editing ? item.id : '', source: item, usage: item.usage === 'snack' ? 'snack' : 'main',
     brand: item.brand || '', name: item.name || '', spec: item.spec || '', subtypes: item.subtype ? { [category]: item.subtype } : {},
     unit: item.unit!, unitChosen: true, currency: currencyOf(app, item.currency || (editing ? '' : app.state.settings.defaultCurrency)),
-    usageUnit: item.feedUsageUnit || '', usageAmount: item.feedUsagePerItem ? String(item.feedUsagePerItem) : '',
+    usageUnit: item.feedUsageUnit || '', usageAmount: item.feedUsagePerItem ? String(item.feedUsagePerItem) : '', usageUnitChosen: pieceUnitSettled(item),
     location: item.location || '', notes: item.notes || '', effects: [...item.effectTags ?? []], specFromNotes: Boolean(item.legacySpecInNotes)
   };
   useSubtypeOf(app, draft);
@@ -331,13 +334,13 @@ export function unitChoices(app: LegacyApp, draft: StockDraft, reset = false): {
 export function usageRules(app: LegacyApp, draft: StockDraft) {
   const { category, subtype, source, usageUnit, usageAmount } = draft;
   const rule = ruleOf(app, draft);
-  const fixedUnit = rule.feedUnit ?? '', liquid = Boolean(rule.selectLiquidUnit), stockUnit = draft.unit || '件';
+  const fixedUnit = rule.feedUnit ?? '', pieceUnits = rule.feedUnits ?? [], liquid = Boolean(rule.selectLiquidUnit), stockUnit = draft.unit || '件';
   // 以前猫条按盒、包入库，要留着换算
   const oldStick = category === 'treat' && fixedUnit === '支' && source !== null && source.unit !== '支' && source.category === category && source.subtype === subtype;
   const conflicting = Boolean(usageAmount && usageUnit === stockUnit && Number(usageAmount) !== 1);
   return {
-    help: rule.help ?? '', fixedUnit, liquid, stockUnit, conflicting, oldStick,
-    oldUnit: Boolean(usageUnit && ((fixedUnit && usageUnit !== fixedUnit) || (liquid && !['滴', 'ml'].includes(usageUnit)))),
+    help: rule.help ?? '', fixedUnit, pieceUnits, liquid, stockUnit, conflicting, oldStick,
+    oldUnit: Boolean(usageUnit && ((fixedUnit && usageUnit !== fixedUnit && !pieceUnits.includes(usageUnit)) || (liquid && !['滴', 'ml'].includes(usageUnit)))),
     inline: rule.conversionLayout === 'inline' || oldStick || conflicting,
     hidden: ['dry', 'can', 'supplies'].includes(category) || (rule.conversionLayout === 'none' && !oldStick && !conflicting) || (!subtype && !usageUnit && !usageAmount)
   };
@@ -348,14 +351,16 @@ function settleUsage(app: LegacyApp, draft: StockDraft): void {
   const key = draft.category + ':' + draft.subtype;
   if (draft.usageKey !== key) {
     if (draft.usageKey) {
-      draft.usageDrafts[draft.usageKey] = { unit: draft.usageUnit, amount: draft.usageAmount };
-      ({ unit: draft.usageUnit, amount: draft.usageAmount } = draft.usageDrafts[key] ?? { unit: '', amount: '' });
+      draft.usageDrafts[draft.usageKey] = { unit: draft.usageUnit, amount: draft.usageAmount, chosen: draft.usageUnitChosen };
+      ({ unit: draft.usageUnit, amount: draft.usageAmount, chosen: draft.usageUnitChosen } = draft.usageDrafts[key] ?? { unit: '', amount: '', chosen: false });
     }
     draft.usageKey = key;
     draft.usageOpen = false;
   }
-  const { fixedUnit, oldUnit } = usageRules(app, draft);
-  if (fixedUnit && !oldUnit) draft.usageUnit = fixedUnit;
+  const { fixedUnit, pieceUnits, oldUnit } = usageRules(app, draft);
+  if (pieceUnits.length) {
+    if (!draft.usageUnit || (!oldUnit && !draft.usageUnitChosen)) draft.usageUnit = guessPieceUnit(draft.name);
+  } else if (fixedUnit && !oldUnit) draft.usageUnit = fixedUnit;
   if (usageRules(app, draft).inline) draft.usageOpen = true;
 }
 

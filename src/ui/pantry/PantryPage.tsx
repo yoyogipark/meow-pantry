@@ -65,22 +65,16 @@ const allIcon = (
 );
 
 function Categories({ view, actions }: { view: PantryView; actions: PantryActions }) {
-  const bar = useRef<HTMLElement>(null), snackBar = useRef<HTMLElement>(null);
+  const bar = useRef<HTMLElement>(null);
   useToggledClass(bar, 'is-collapsed', view.categoriesCollapsed);
-  useToggledClass(snackBar, 'hidden-view', !view.snackCans.shown);
   return (
-    <>
-      <section id="categoryBar" className="filter-chips no-scrollbar" inert={view.categoriesCollapsed} aria-hidden={view.categoriesCollapsed} ref={bar}>
-        {view.categories.map(category => (
-          <button key={category.id} type="button" data-cat={category.id} className={cx('pill-chip', category.hidden && 'hidden-view', category.active && 'active')} onClick={() => actions.selectCategory(category.id)}>
-            {category.iconHtml ? <Markup html={category.iconHtml} /> : allIcon}{' ' + category.label + ' '}<span className="pill-chip-count">{category.count}</span>
-          </button>
-        ))}
-      </section>
-      <section id="snackCanBar" className="filter-chips no-scrollbar hidden-view" ref={snackBar}>
-        <button type="button" id="snackCanFilterBtn" className={cx('pill-chip', view.snackCans.active && 'active')} aria-pressed={view.snackCans.active} onClick={actions.toggleSnackCans}>只看罐头</button>
-      </section>
-    </>
+    <section id="categoryBar" className="filter-chips no-scrollbar" inert={view.categoriesCollapsed} aria-hidden={view.categoriesCollapsed} ref={bar}>
+      {view.categories.map(category => (
+        <button key={category.id} type="button" data-cat={category.id} className={cx('pill-chip', category.hidden && 'hidden-view', category.active && 'active')} onClick={() => actions.selectCategory(category.id)}>
+          {category.iconHtml ? <Markup html={category.iconHtml} /> : allIcon}{' ' + category.label + ' '}<span className="pill-chip-count">{category.count}</span>
+        </button>
+      ))}
+    </section>
   );
 }
 

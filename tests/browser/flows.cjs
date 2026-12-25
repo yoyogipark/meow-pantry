@@ -1287,6 +1287,74 @@ const flows = {
     assert.deepEqual(tops, tops.map(() => tops[0]));
   },
 
+  async '零食冻干按粒、按根：先按品名猜，可以改；喂食、餐单和旧记录跟着变'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    const label = () => page.text('#stockUsageAmountLabel'), value = css => page.evaluate(selector => document.querySelector(selector).value, css);
+    await app.openAddForm('freeze');
+    await app.fillItem({ brand: '奖励牌', name: '羊奶猫草粒', subtype: '零食冻干', grams: '10', quantity: '4', produced: '2026-11-05' });
+    assert.equal(await label(), '每袋含几粒');
+    await page.type('#fieldName', '排毛棒');
+    assert.equal(await label(), '每袋含几根', '没选过就跟着品名变');
+    await page.type('#fieldUsagePerItem', '10');
+    await page.choose('#fieldUsageUnit', '条');
+    assert.deepEqual([await label(), await value('#fieldUsagePerItem')], ['每袋含几条', '10'], '换单位时数量还在');
+    await page.type('#fieldName', '羊奶猫草粒');
+    assert.equal(await label(), '每袋含几条', '自己选过就不再猜');
+    await page.choose('#fieldUsageUnit', '粒');
+    await app.saveItem();
+    const saved = () => page.evaluate(() => { const { feedUsageUnit, feedUsagePerItem, openRemainFraction, quantity } = MeowPantry.state.items[0]; return [feedUsageUnit, feedUsagePerItem, openRemainFraction, quantity]; });
+    assert.deepEqual((await saved()).slice(0, 2), ['粒', 10]);
+    await app.openFeedFromCard();
+    assert.equal(await value('#feedAmountInput'), '1粒');
+    const chips = () => page.evaluate(() => Array.from(document.querySelectorAll('#feedPortionChips button'), chip => chip.checkVisibility() ? chip.textContent.trim() : '').filter(Boolean));
+    assert.deepEqual(await chips(), ['半袋', '1袋', '1粒', '2粒'], '不给半粒');
+    await page.tap('#feedPortionChips button', '2粒');
+    assert.equal(await value('#feedAmountInput').then(text => text.replace(/（.*/, '')), '2粒');
+    await page.tap('#feedPortionChips button', '1粒');
+    await app.saveFeed();
+    assert.equal((await saved())[2], 0.9);
+
+    // 以前写死的「块」：没填过数量的按品名换，旧的「1块」沿用成「1粒」
+    await page.evaluate(() => new Promise(resolve => {
+      const { state, Storage } = MeowPantry;
+      Object.assign(state.items[0], { feedUsageUnit: '块', feedUsagePerItem: null });
+      delete state.items[0].feedUnitChosen;
+      state.logs[0].amount = '1块';
+      Storage.saveToStorage(false, resolve);
+    }));
+    await app.tab('pantry');
+    await app.openFeedFromCard();
+    assert.equal(await value('#feedAmountInput'), '1粒');
+  },
+
+  async '小包装的快捷份量：不给比一袋还重的克数，只有几克的按袋喂'(app) {
+    const { page } = app;
+    const chips = () => page.evaluate(() => Array.from(document.querySelectorAll('#feedPortionChips button'), chip => chip.checkVisibility() ? chip.textContent.trim() : '').filter(Boolean));
+    const amount = () => page.evaluate(() => document.querySelector('#feedAmountInput').value);
+    await app.clearSamples();
+    await app.addItem({ category: 'freeze', brand: '流程牌', name: '小包冻干', subtype: '主食冻干', grams: '2', quantity: '11', produced: '2026-11-05' });
+    await app.openFeedFromCard();
+    assert.deepEqual([await amount(), await chips()], ['1袋', ['半袋', '1袋']]);
+    assert.equal(await page.text('.feed-locked-copy small'), '冻干 · 2g/袋 · 余11袋');
+    await page.tap('#feedPortionChips button', '半袋');
+    await app.saveFeed();
+    assert.deepEqual(await page.evaluate(() => { const { quantity, openRemainFraction } = MeowPantry.state.items[0]; return [quantity, openRemainFraction]; }), [11, 0.5]);
+    for (const [grams, first, expected] of [[40, '15g', ['15g', '30g']], [100, '15g', ['15g', '30g', '50g']]]) {
+      await page.evaluate(weight => new Promise(resolve => {
+        const { state, Storage } = MeowPantry;
+        Object.assign(state.items[0], { unit_net_weight_g: weight, isOpened: false, openedDate: '', openRemainFraction: 1 });
+        state.logs.length = 0;
+        Storage.saveToStorage(false, resolve);
+      }), grams);
+      await app.tab('pantry');
+      await app.openFeedFromCard();
+      assert.deepEqual([await amount(), await chips()], [first, expected]);
+      await page.evaluate(() => MeowPantry.UI.closeFeedModal());
+      await page.waitGone('#feedForm');
+    }
+  },
+
   async '录入更多信息：适口性不选就是没测，再点取消；功效没选时是虚线框'(app) {
     const { page } = app;
     await app.clearSamples();

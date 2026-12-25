@@ -137,6 +137,8 @@ export interface LegacyItem extends ForecastItem {
   usage?: string;
   feedUsageUnit?: string;
   feedUsagePerItem?: number | null;
+  /** 块、粒、根、条是用户自己选的，不按品名猜。 */
+  feedUnitChosen?: boolean;
   effectTags?: string[];
   /** 旧数据的规格写在备注里。 */
   legacySpecInNotes?: boolean;
@@ -492,7 +494,6 @@ export interface LegacyState {
   pantryHealthFilter: string;
   pantryPage: number;
   catFilter: string;
-  snackCanFilter: boolean;
   brandFilter: string;
   searchQuery: string;
   sortBy: string;
@@ -813,7 +814,7 @@ export interface LegacyApp {
   ITEM_FORM_DEFAULTS: { units: string[] };
   ITEM_FORM_OPTIONS: Record<Category, ItemFormOptions & { units: string[]; outerUnits: string[]; shelfMonths: number[] }>;
   ITEM_FORM_RULES: Partial<Record<Category, Record<string, ItemFormOptions & {
-    conversionLayout?: 'none' | 'inline' | 'collapsible'; feedUnit?: string; help?: string; selectLiquidUnit?: boolean;
+    conversionLayout?: 'none' | 'inline' | 'collapsible'; feedUnit?: string; /** 可以选的几种，先按品名猜。 */ feedUnits?: string[]; help?: string; selectLiquidUnit?: boolean;
   }>>>;
   /** 流水的操作名、图标和归类。 */
   STOCK_ACTION_META: Partial<Record<string, { label: string; icon: string; group: string }>>;

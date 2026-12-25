@@ -3,7 +3,7 @@
 import type { LegacyApp, LegacyFlavor, LegacyItem, StockEvent } from './globals';
 import {
   allocatedFlavors, currentItem, flavorAdjustments, flavorCountInvalid, measuredByVolume, openingState, packCanChange, pricedPieces, readPackaging,
-  usedPieces, type StockDraft
+  usageRules, usedPieces, type StockDraft
 } from './stock-draft';
 import { openingDateProblem } from './open-date';
 import { buildStockForm, weightRequired } from './stock-view';
@@ -119,7 +119,7 @@ export function checkStock(app: LegacyApp, draft: StockDraft): Problem | Checked
     id: id || 'item_' + Date.now() + '_' + Math.floor(Math.random() * 1000), category, brand: draft.brand.trim(), name: draft.name.trim(), spec: draft.spec.trim(),
     unit_net_weight_g: supplies || volume ? null : grams, unit_spec_value: ownUnit ? weight : null, unit_spec_unit: ownUnit ? weightUnit : '',
     subtype: draft.subtype === '__custom__' ? draft.customSubtype.trim() : draft.subtype, usage: category === 'can' ? draft.usage : undefined,
-    feedUsageUnit: usageUnit, feedUsagePerItem: usageAmount, legacySpecInNotes: draft.specFromNotes, effectTags: [...draft.effects],
+    feedUsageUnit: usageUnit, feedUsagePerItem: usageAmount, feedUnitChosen: usageRules(app, draft).pieceUnits.length > 0 && draft.usageUnitChosen, legacySpecInNotes: draft.specFromNotes, effectTags: [...draft.effects],
     quantity, unit, purchasePackaging: packaging, flavors, price: samePrice ? original.price : total / pieces, currency: draft.currency,
     prodDate: produced, expDate: expires, shelfLifeValue: draft.shelf ? Number(draft.shelf) : '', shelfLifeUnit: draft.shelfUnit,
     isOpened, openedDate: flavors && original && quantity > 0 ? original.openedDate : openedDate, archivedOpenedDate: quantity <= 0 ? openedDate : '',

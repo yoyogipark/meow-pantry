@@ -6,7 +6,7 @@ import type { FoodRowView, MealMini, TodayPlan, TodayFood } from '../ui/meal/typ
 import { newsText } from './auto-feed';
 import type { LegacyApp, LegacyItem } from './globals';
 import { amountText, bookOf, choiceName, choicesFor, fedOn, hasStarted, isLate, mealsToday, pieceText, sameProduct, slotNames, snacksOn, stockChoices, whyMissing, type StockChoice } from './meal-plan';
-import { unitGrams, usageUnitOf } from './feed-portion';
+import { countsWhole, unitGrams, usageUnitOf } from './feed-portion';
 import { coverOf } from './pantry-cards';
 
 export const slotIcon = ({ Utils }: LegacyApp, slot: RowSlot) => Utils.mealSlotOptions().find(option => option.id === slot)?.icon || 'utensils';
@@ -127,7 +127,7 @@ export function foodProblem(app: LegacyApp, food: EditFood): string {
 }
 
 /** 每按一下加减多少，也是最少的份量。 */
-const stepSize = ({ unit, category, snack }: EditFood) => unit === 'scoop' || unit === 'count' ? 0.5 : category === 'freeze' || snack ? 1 : 5;
+const stepSize = ({ unit, category, snack, countUnit }: EditFood) => unit === 'scoop' || (unit === 'count' && !countsWhole(countUnit)) ? 0.5 : category === 'freeze' || snack ? 1 : 5;
 const pieceSteps = [0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5, 6];
 export function stepFood(food: EditFood, direction: 1 | -1): void {
   if (food.unit === 'piece') {

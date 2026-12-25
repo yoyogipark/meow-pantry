@@ -78,15 +78,13 @@ export function installPantry(): void {
     const { categories, categoriesCollapsed } = buildCategories(reader, resetCategory);
     const brands = brandNames(app);
     if (!brands.includes(state.brandFilter)) state.brandFilter = 'all';
-    const snackCans = state.statusFilter !== 'empty' && state.items.some(item => Utils.isSnackCan(item) && Number(item.quantity) > 0);
-    if (!snackCans) state.snackCanFilter = false;
     const { entries, items } = findEntries(reader);
     const { rows, pager } = unreadable ? { rows: [], pager: hiddenPager } : currentPage(entries);
     const list: PantryList = unreadable ? { kind: 'unreadable' } : buildList(reader, rows);
     const summary = buildSummary(reader);
     return {
       ...summary, ...(unreadable && { summary: '商品数据无法核对', statusCards: null }), categories, categoriesCollapsed, ...sorting(app), brands, brand: state.brandFilter,
-      snackCans: { shown: state.catFilter === 'treat' && snackCans, active: state.snackCanFilter }, search: state.searchQuery, display: state.pantryDisplayMode,
+      search: state.searchQuery, display: state.pantryDisplayMode,
       showStatusHint: !state.settings.pantryStatusHintSeen, result: unreadable ? '' : resultText(app, entries, items), list, pager, historyHint
     };
   }
@@ -194,7 +192,6 @@ export function installPantry(): void {
     },
     clearFilters() { clearPantryFilters(app); app.UI.renderAll(); },
     selectCategory(id) { filter({ catFilter: id }); app.UI.renderAll(); },
-    toggleSnackCans() { filter({ snackCanFilter: !app.state.snackCanFilter }); app.UI.renderAll(); },
     search(text) { filter({ searchQuery: text }); render(); },
     selectBrand(brand) { filter({ brandFilter: brand }); render(); },
     selectSort(sort) {
@@ -279,7 +276,7 @@ function buildViewSkeleton(app: ReturnType<typeof legacyApp>): PantryView {
     summary: '正在读取库存…', expiringTitle: '', statusCards: [card('in_stock'), card('expiring'), card('expired'), card('empty')],
     categories: [{ id: 'all', label: '全部', iconHtml: '', count: '', hidden: false, active: true },
       ...categoryIds.map(id => ({ id, label: app.CATEGORIES[id].label, iconHtml: app.Utils.getCategoryIcon(id, 20), count: '', hidden: false, active: false }))],
-    categoriesCollapsed: false, snackCans: { shown: false, active: false }, search: '', brands: [], brand: 'all', sort: 'exp_asc',
+    categoriesCollapsed: false, search: '', brands: [], brand: 'all', sort: 'exp_asc',
     sortOptions: ['exp_asc', 'exp_desc', 'prod_desc', 'qty_desc', 'brand_asc'], display: 'card', showStatusHint: false, result: '', list: { kind: 'cards', tight: false, cards: [], months: [] },
     pager: hiddenPager, historyHint: false
   };

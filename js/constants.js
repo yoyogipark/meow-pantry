@@ -97,7 +97,7 @@
     treat: ['15g', '30g', '50g'],
     can: ['0.5', '0.34', '0.25', '1']
   };
-  MP.FEED_USAGE_UNITS = ['支', '粒', '个', '块', '勺', '片', '滴', 'g', 'ml', '份'];
+  MP.FEED_USAGE_UNITS = ['支', '粒', '个', '块', '根', '条', '勺', '片', '滴', 'g', 'ml', '份'];
   MP.ITEM_FORM_DEFAULTS = { units: ['袋', '罐', '包', '盒', '支', '粒', '片', '瓶', '杯'], netWeightUnit: '克' };
   /* 录入 / 编辑商品的选项，每个类别只列自己用得到的。
      units 可选包装单位，第一个是默认；outerUnits 组合包装的外包装；shelfMonths 常用保质期（月）；
@@ -122,7 +122,7 @@
     },
     freeze: {
       '主食冻干': { units: ['袋', '包', '罐'], specs: [100, 150, 320, 500], conversionLayout: 'none' },
-      '零食冻干': { units: ['袋', '包', '罐'], specs: [40, 60, 100], conversionLayout: 'inline', feedUnit: '块' },
+      '零食冻干': { units: ['袋', '包', '罐'], specs: [40, 60, 100], conversionLayout: 'inline', feedUnit: '块', feedUnits: ['块', '粒', '根', '条'] },
       '冻干粉末': { units: ['袋', '包', '瓶', '罐'], specs: [50, 100], conversionLayout: 'inline', feedUnit: '勺', help: '填写后可按勺自动扣库存' }
     },
     treat: {
