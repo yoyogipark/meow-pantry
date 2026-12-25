@@ -117,7 +117,7 @@
   MP.ITEM_FORM_RULES = {
     can: {
       '罐头': { units: ['罐'], specs: { main: [50, 85, 100, 170], snack: [70, 85] }, conversionLayout: 'none' },
-      '餐盒': { units: ['盒', '杯'], specs: { main: [40, 50, 85, 100], snack: [30, 50, 70] }, conversionLayout: 'none' },
+      '餐盒': { units: ['杯', '盒'], specs: { main: [40, 50, 85, 100], snack: [30, 50, 70] }, conversionLayout: 'none' },
       '餐包': { units: ['包'], specs: { main: [40, 50, 85], snack: [30, 50, 70] }, conversionLayout: 'none' }
     },
     freeze: {
@@ -131,7 +131,7 @@
       '肉干': { units: ['袋', '包'], specs: [30, 50, 100] },
       '饼干': { units: ['袋', '包', '盒'], specs: [30, 50, 100] },
       '洁齿': { units: ['袋', '包'], specs: [30, 50, 100] },
-      '奶制品': { units: ['盒', '瓶', '罐', '包', '袋'], specs: [30, 50, 100] },
+      '奶制品': { units: ['盒', '瓶', '罐', '包', '袋'], outerUnits: ['箱', '盒', '袋', '桶'], specs: [30, 50, 100] },
       '其他': { specs: [30, 50, 100] }
     },
     supp: {

@@ -1397,7 +1397,7 @@ async function run() {
   for (const [category, subtype, units, selected] of [
     ['dry', '', ['袋', '包'], '袋'],
     ['can', '罐头', ['罐'], '罐'],
-    ['can', '餐盒', ['盒', '杯'], '盒'],
+    ['can', '餐盒', ['杯', '盒'], '杯'],
     ['can', '餐包', ['包'], '包'],
     ['can', '', ['罐', '盒', '杯', '包'], '罐'],
     ['treat', '猫条', ['支'], '支'],
@@ -4023,14 +4023,14 @@ async function run() {
   el('saveItemBtn').click();
   assert.equal(w.document.activeElement, el('fieldBrand'));
   el('modalCatSelector').querySelector('[data-form-cat="can"]').click();
-  for (const [subtype, unit] of [['餐盒', '盒'], ['罐头', '罐'], ['餐包', '包']]) {
+  for (const [subtype, unit] of [['餐盒', '杯'], ['罐头', '罐'], ['餐包', '包']]) {
     set('fieldSubtype', subtype);
     assert.equal(el('fieldUnit').value, unit);
   }
   assert.equal(el('fieldNetWeight').placeholder, '40 / 50');
   assert.equal(el('fieldUnit').disabled, false);
   set('fieldSubtype', '餐盒');
-  assert.equal(el('fieldUnit').value, '盒');
+  assert.equal(el('fieldUnit').value, '杯');
   set('fieldSubtype', '');
   assert.equal(el('fieldUnit').value, '罐');
   assert.equal(el('fieldNetWeightLabel').textContent, '每罐净含量');
@@ -7864,18 +7864,65 @@ async function run() {
   el('fieldPackagingEnabled').click();
   assert.equal(el('fieldUnit').value, '罐');
   assert.equal(el('purchasePackagingPreview').textContent, '');
-  assert.equal(el('fieldQty').value, '8');
+  assert.equal(el('fieldPackSize').value, '', '每盒件数不预填');
+  assert.equal(el('fieldQty').value, '');
+  assert.match(el('stockFormMissingList').textContent, /每盒件数/);
   assert.ok(!/组合包装/.test(el('stockFormMissingList').textContent));
   set('fieldSubtype', '餐盒');
-  assert.equal(el('fieldPackOuterUnit').value, '箱', '默认外包装避开和内包装相同');
-  assert.equal(el('fieldUnit').value, '盒');
-  set('fieldPackOuterUnit', '盒');
+  assert.equal(el('fieldPackOuterUnit').value, '盒', '餐盒默认一盒几杯');
   assert.equal(el('fieldUnit').value, '杯');
+  assert.equal(el('fieldNetWeight').placeholder, '40 / 100');
+  set('fieldPackOuterUnit', '箱');
+  assert.equal(el('purchasePackagingPreview').textContent, '', '件数还没填时先不报错');
+  assert.equal(el('stockPackSealMode').querySelector('[data-pack-seal="shared"]').textContent, '整箱共用密封');
+  assert.match(el('fieldMixedFlavors').closest('label').textContent, /一箱多种口味/);
+  set('fieldUnit', '盒');
+  set('fieldPackOuterUnit', '盒');
+  assert.equal(el('fieldUnit').value, '杯', '内包装不能和外包装相同');
   set('fieldSubtype', '餐包');
   assert.equal(el('fieldUnit').value, '包');
   assert.ok(!Array.from(el('fieldPackOuterUnit').options).some(option => option.value === '包'), '只有一种内包装时不能选同样的外包装');
   el('stockPackSealMode').querySelector('[data-pack-seal="independent"]').click();
   ui.closeItemModal?.();
+  ui.openAddModal();
+  await settle();
+  el('modalCatSelector').querySelector('[data-form-cat="treat"]').click();
+  set('fieldSubtype', '奶制品');
+  el('fieldPackagingEnabled').click();
+  assert.deepEqual([el('fieldPackOuterUnit').value, el('fieldUnit').value], ['箱', '盒']);
+  ui.closeItemModal?.();
+
+  // 编辑时能改外包装：混合口味也行，数量、配比不变；归档不能改
+  const boxed = (id, unit, outerUnit, extra) => make(id, 2, unit, {
+    category: 'can', subtype: '餐盒', unit_net_weight_g: 40, purchasePackaging: { count: 1, outerUnit, size: 6, seal: 'independent' }, ...extra
+  });
+  const twoFlavors = quantity => [
+    { id: 'cod', name: '鳕鱼蛋黄', perPack: 3, quantity }, { id: 'rabbit', name: '兔肉蔓越莓', perPack: 3, quantity }
+  ];
+  reset(boxed('outer-mixed', '杯', '箱', { flavors: twoFlavors(1) }), boxed('outer-same', '盒', '箱'), boxed('outer-back', '杯', '盒'),
+    boxed('outer-archive', '杯', '箱', { quantity: 0, sourceBatchId: 'gone', finishedDate: utils.getTodayStr() }));
+  for (const [id, outer, unit, inner] of [['outer-mixed', '盒', '杯'], ['outer-same', '盒', '杯'], ['outer-back', '箱', '盒', '盒']]) {
+    ui.openEditModal(id);
+    await settle();
+    assert.equal(el('fieldPackOuterUnit').disabled, false, id);
+    set('fieldPackOuterUnit', outer);
+    if (inner) set('fieldUnit', inner);
+    assert.equal(el('fieldUnit').value, unit, id);
+    const unitChanges = byId(id).unit !== unit;
+    el('saveItemBtn').click();
+    if (unitChanges) el('confirmOkBtn').click();
+    await settle();
+    await settle();
+    assert.equal(byId(id).purchasePackaging.outerUnit, outer, id);
+    assert.equal(byId(id).purchasePackaging.size, 6, id);
+    assert.equal(byId(id).unit, unit, id);
+    assert.equal(byId(id).quantity, 2, id);
+  }
+  assert.deepEqual(Array.from(byId('outer-mixed').flavors, row => [row.perPack, row.quantity]), [[3, 1], [3, 1]]);
+  ui.openEditModal('outer-archive');
+  await settle();
+  assert.equal(el('fieldPackOuterUnit').disabled, true, '归档的外包装不能改');
+  ui.closeItemModal();
 
   const packFresh = make('pack-fresh', 8, '罐', { unit_net_weight_g: 85, purchasePackaging: { count: 1, outerUnit: '盒', size: 8, seal: 'independent' } });
   const packUsed = make('pack-used', 6, '罐', {

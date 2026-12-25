@@ -75,7 +75,7 @@ export function Quantity({ view, actions }: { view: StockFormView; actions: Stoc
             <div>
               <label htmlFor="fieldPackSize"><span id="stockPackSizeLabel">{'每' + values.packOuter + '件数'}</span>{' · 内包装 '}<Required /></label>
               <div id="stockPackSizeCombo" className="field-box stock-form-combo">
-                <input id="fieldPackSize" type="number" min="1" step="1" inputMode="numeric" className="ios-input" disabled={packLocked.numbers} value={values.packSize} onBlur={actions.touchPackaging} />
+                <input id="fieldPackSize" type="number" min="1" step="1" inputMode="numeric" placeholder="件数" className="ios-input" disabled={packLocked.numbers} value={values.packSize} onBlur={actions.touchPackaging} />
                 <span id="stockPackSizeUnit" aria-hidden="true">{values.unit}</span>
                 {packaged && unit}
               </div>
@@ -90,7 +90,7 @@ export function Quantity({ view, actions }: { view: StockFormView; actions: Stoc
             </div>
             <div>
               <Segments id="stockPackSealMode" label="密封方式" attribute="data-pack-seal" value={seal.value} disabled={seal.locked} onSelect={actions.selectSeal}
-                options={[{ value: 'independent', label: '各件独立密封', id: 'packSealIndependentBtn' }, { value: 'shared', label: '整盒共用密封' }]} />
+                options={[{ value: 'independent', label: '各件独立密封', id: 'packSealIndependentBtn' }, { value: 'shared', label: `整${values.packOuter}共用密封` }]} />
             </div>
             <input id="fieldPackSeal" type="hidden" value={seal.value} />
           </div>

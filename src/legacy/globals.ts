@@ -290,7 +290,7 @@ export interface LegacyDomain {
   findFlavor(item: LegacyItem, flavorId: string): LegacyFlavor | undefined;
   adjustFlavorStock(item: LegacyItem, flavor: LegacyFlavor, whole: number, percent: number, reason: string): boolean;
   /** 单位能不能直接更正；不能时返回原因。 */
-  stockUnitCorrectionError(item: LegacyItem, unit: string): string;
+  stockUnitCorrectionError(item: LegacyItem, unit: string, outerUnit?: string): string;
   syncStockUnitCorrection(item: LegacyItem, previousUnit: string): boolean;
   appendStockHistory(event: StockEvent): LegacyHistory | undefined;
   /** 核销几件，返回实际核销的件数。 */

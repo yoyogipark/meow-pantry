@@ -83,7 +83,7 @@ function expiredTasks(app: LegacyApp): StockView['expired'] {
     opened: entry.opened,
     cover: coverOf(app, entry.item),
     brand: entry.item.brand,
-    name: displayName(entry) + (entry.shared ? ' · 共用密封整盒' : ''),
+    name: displayName(entry) + (entry.shared ? ' · 共用密封整' + entry.item.purchasePackaging!.outerUnit : ''),
     days: Utils.formatExpiryShort(entry.days, entry.opening),
     detail: Utils.formatQuantity(entry.quantity, entry.item.unit || '件') + (entry.opened ? ' · 已开封' : ' · 未开封')
   }));

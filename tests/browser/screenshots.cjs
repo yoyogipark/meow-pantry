@@ -66,6 +66,7 @@ const screens = {
   '录入-混合口味': async app => {
     await app.openAddForm('can');
     await app.page.tap('.purchase-packaging-toggle', '组合包装');
+    await app.page.type('#fieldPackSize', '8');
     await app.page.tap('.purchase-packaging-toggle', '混合口味');
     await app.page.tap('[data-suggest-flavor=鸡肉]');
     await app.page.tap('[data-suggest-flavor=三文鱼]');

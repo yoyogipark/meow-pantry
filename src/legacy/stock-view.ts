@@ -15,6 +15,7 @@ import {
 const quickPickLimit = 12;
 const nameExamples = { dry: '鸡肉无谷配方', can: '鸡肉主食罐', freeze: '冻干鸡胸肉', treat: '金枪鱼猫条', supp: '益生菌', med: '大宠爱外驱', supplies: '豆腐猫砂 / 宠物湿巾' };
 const weightExamples = { dry: '1500', can: '85 / 170', freeze: '100', treat: '15', supp: '60', med: '1', supplies: '6' };
+const canWeightExamples: Partial<Record<string, string>> = { 餐盒: '40 / 100', 餐包: '40 / 50' };
 const ratings = ['love', 'ok', 'coax', 'meh'] as const;
 
 const plain = (value: string): Choice => ({ value, label: value });
@@ -43,7 +44,7 @@ function buildProduct(app: LegacyApp, draft: StockDraft): Parts<'categoryNote' |
       ]
     },
     weight: {
-      label: weightLabel(draft), required: weightRequired(app, draft), placeholder: category === 'can' && subtype === '餐包' ? '40 / 50' : weightExamples[category],
+      label: weightLabel(draft), required: weightRequired(app, draft), placeholder: (category === 'can' && canWeightExamples[subtype]) || weightExamples[category],
       units: supplies ? [...supplyUnits.map(measure), ...supplyUnits.includes(weightUnit) ? [] : [{ value: weightUnit, label: app.Utils.unitLabel(weightUnit) + '（旧单位，请选择容量单位）' }]]
         : measuredByVolume(category) ? weightUnits(category).map(measure) : null,
       presets: {
@@ -108,7 +109,7 @@ function buildQuantity(app: LegacyApp, draft: StockDraft): Parts<'units' | 'unit
   if (packaged && pack) {
     if (canChange && usedPieces(app, item) > total) packNote = `新总数少于已消耗的 ${Utils.formatNumber(usedPieces(app, item))} ${unit}，保存前会再次确认。`;
   } else if (packaged && draft.seal === 'shared') packNote = '每个共用密封包装单独录入一批，购买数量填 1。';
-  else if (packaged && (draft.packTouched || draft.attempted)) packNote = '请输入有效的整包装数量，并选择内包装单位。';
+  else if (packaged && (draft.attempted || (draft.packTouched && draft.packSize))) packNote = '请输入有效的整包装数量，并选择内包装单位。';
 
   const usage = usageRules(app, draft);
   const unitChanged = item && !item.sourceBatchId && unit && unit !== item.unit;
@@ -122,7 +123,7 @@ function buildQuantity(app: LegacyApp, draft: StockDraft): Parts<'units' | 'unit
     priceStep: currency.step, pricePlaceholder: currency.placeholder,
     priceHint: !priced ? '' : `单${unit}约 ` + (draft.currency === 'JPY' ? Utils.formatMoney(unitPrice, draft.currency)
       : unitPrice.toLocaleString('en-US', { style: 'currency', currency: 'CNY', currencyDisplay: 'narrowSymbol' })),
-    packLocked: { toggle: editing, outer: !packaged || editing, numbers: !packaged || (editing && !canChange) },
+    packLocked: { toggle: editing, outer: !packaged || Boolean(item?.sourceBatchId), numbers: !packaged || (editing && !canChange) },
     outerUnits: outerUnitChoices(app, draft).map(plain), packNote,
     seal: { value: draft.seal, locked: !packaged || editing, help: draft.seal === 'shared' ? `整${packOuter}共用一个开封保鲜期` : `每${unit || '件'}单独算开封保鲜期` },
     mixedLocked: !packaged || editing,

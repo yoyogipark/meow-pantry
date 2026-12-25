@@ -148,7 +148,7 @@ function blankDraft(app: LegacyApp, category: Category): StockDraft {
     subtype: '', customSubtype: '', subtypes: {}, oldSubtype: '',
     unit: defaults.defaultUnit, unitChosen: false,
     weight: '', weightTyped: false, weightUnit: category === 'supplies' || measuredByVolume(category) ? '克' : '', weightUnitChosen: false,
-    packaged: false, packCount: '1', packOuter: '盒', packSize: '8', seal: 'independent', oldOuter: '', outerChosen: false, packTouched: false, mixed: false,
+    packaged: false, packCount: '1', packOuter: '盒', packSize: '', seal: 'independent', oldOuter: '', outerChosen: false, packTouched: false, mixed: false,
     quantity: '1', quantityFlash: 0, price: '', currency: 'CNY', opening: { total: 0, pieces: 1 },
     usageUnit: '', usageAmount: '', usageUnitChosen: false, usageKey: '', usageDrafts: {}, usageOpen: false,
     dateMode: 'production', produced: '', expires: '', producedConfirmed: false, producedPending: false, expiresTyped: false,
@@ -301,7 +301,7 @@ export function outerUnitChoices(app: LegacyApp, draft: StockDraft): string[] {
   const choices = outerUnits.filter(outer => units.length > 1 || outer !== units[0]);
   return draft.oldOuter ? [...choices, draft.oldOuter] : choices;
 }
-/** 用户没选过外包装时默认用「盒」；和默认的内包装相同就换一个，例如餐盒装在「箱」里。 */
+/** 用户没选过外包装时默认用「盒」；和默认的内包装相同就换一个，例如盒装的奶制品默认装在「箱」里。 */
 export function settleOuter(app: LegacyApp, draft: StockDraft): void {
   const choices = outerUnitChoices(app, draft);
   if (isEditing(draft) || !choices.length || (draft.outerChosen && choices.includes(draft.packOuter))) return;

@@ -82,14 +82,14 @@ export function checkStock(app: LegacyApp, draft: StockDraft): Problem | Checked
     return { target: 'fieldUsagePerItem', message: '克数换算须与单件净含量一致' };
   }
   const unitChanged = Boolean(original && unit !== original.unit);
-  const unitProblem = unitChanged && Domain.stockUnitCorrectionError(original!, unit);
+  const unitProblem = unitChanged && Domain.stockUnitCorrectionError(original!, unit, packaging?.outerUnit);
   if (unitProblem) return { target: 'fieldUnit', message: unitProblem };
 
-  // 混合口味的旧商品保留原来的件数和配比，盘点差异另外记
+  // 混合口味的旧商品保留原来的件数和配比，只有外包装的叫法能改；盘点差异另外记
   let flavors = original?.flavors;
   if (original && flavors) {
     quantity = original.quantity;
-    packaging = original.purchasePackaging ?? null;
+    packaging = original.purchasePackaging ? { ...original.purchasePackaging, outerUnit: draft.packOuter } : null;
   }
   const mixed = Boolean(packaging && draft.mixed);
   const invalid = mixed && draft.flavors.find(flavorCountInvalid);
