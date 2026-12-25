@@ -13,7 +13,7 @@ export function FlavorOpenSheet({ view, actions }: { view: FlavorOpenView; actio
   useLayoutEffect(() => { actions.bindSwipeClose(sheet.current!, actions.close); }, []);
   return (
     <div className="modal-sheet confirm-sheet flavor-open-sheet" ref={sheet}>
-      <div className="delete-log-handle sheet-swipe-zone" aria-hidden="true" />
+      <div className="sheet-grip sheet-swipe-zone" aria-hidden="true" />
       <div className="confirm-heading sheet-swipe-zone">
         <h3 id="flavorOpenModalTitle" className="confirm-sheet-title">选择要开封的口味</h3>
         <p id="flavorOpenDateMessage" className="confirm-sheet-message"><OpenDateMessage message={view.date.message} /></p>

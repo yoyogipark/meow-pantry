@@ -1,12 +1,13 @@
 // 把记录弹窗（喂食、用药、营养品、护理）接到旧代码上：打开、关闭，以及保存前后要问用户的事。
 // 输入框以页面上的内容为准：每次操作先读出来，套用规则，再重画。
 
+import { consume } from '../actions/stock';
 import { showSavedToast } from './log-actions';
 import { pageMounter } from '../ui/mountPage';
 import { FeedForm } from '../ui/feed/FeedForm';
 import type { BatchView, FeedActions, FeedMode, FeedShell, FeedValues } from '../ui/feed/types';
 import {
-  backToStock, backToToday, canUseGrams, changeBatch, changeCareType, changeSlot, chooseNoPortion, choosePortion, chosenFlavor, chosenItem, editFeedDraft, feedMode, inGrams,
+  backToStock, backToToday, canSwapPack, canUseGrams, changeBatch, changeCareType, changeSlot, chooseNoPortion, choosePortion, chosenFlavor, chosenItem, editFeedDraft, feedMode, inGrams,
   isCurrentEntry, limitGrams, newFeedDraft, reminderDraft, setReminder, settleDate, settleKind, settlePortion, suggestedReminder, switchUnit, useFlavor, portionInUse,
   type FeedDraft, type FeedStart
 } from './feed-draft';
@@ -14,6 +15,7 @@ import { parsePortion } from './feed-portion';
 import { addFeed, checkFeed, feedRisks, saveNursing, updateFeed, type FinishedPack } from './feed-save';
 import { buildBatches, buildFeedForm } from './feed-view';
 import { legacyApp, type LegacyLog } from './globals';
+import { countPack, countSwitch, keepCount } from './piece-count';
 
 type TextKey = { [Key in keyof FeedValues]: FeedValues[Key] extends string ? Key : never }[keyof FeedValues];
 const textFields: Record<string, TextKey> = {
@@ -171,9 +173,33 @@ export function installFeedForm(): void {
     }, { confirmTone: 'accent', alternativeLabel: '暂不', onAlternative: onSkip, onCancel: onSkip });
   }
 
+  /** 开着的这包算吃完，减 1 包；顺便记下一包几粒，填好的份量算在新的一包上。 */
+  function swapPack(): void {
+    const { UI, state, Storage } = app, current = draft, item = chosenItem(app, draft);
+    if (!item || !canSwapPack(app, draft)) return;
+    const unit = item.unit || '件', { quantity, openedDate } = item, left = app.Utils.round2(quantity - 1), counted = countPack(app, item);
+    UI.openConfirm(`换新的一${unit}？`, `上一${unit}算吃完了，在库 ${app.Utils.formatQuantity(quantity, unit)}变成 ${app.Utils.formatQuantity(left, unit)}`, `换新${unit}`, checked => {
+      if (draft !== current || !Storage.canMutate() || !state.items.includes(item) || item.quantity !== quantity || !item.isOpened || item.openedDate !== openedDate) {
+        tell('库存已变化，请重新打开再试');
+        return;
+      }
+      const forget = counted && checked ? keepCount(item, counted) : null;
+      if (!consume(app, item, 1, undefined, null, ok => { if (ok) tell(`已换新${unit}，在库 ${app.Utils.formatQuantity(left, unit)}`); })) forget?.();
+      list = null;
+      act(() => settle(true));
+      UI.renderAll();
+    }, { confirmTone: 'accent', toggle: counted ? countSwitch(app, item, counted, '上一') : undefined });
+  }
+
   // ---- 操作 ----
 
+  /** 选日期会先发 input 再发 change；不在 input 时就记下来，日期会先被改回原来的。 */
+  function readReminderDate(): void {
+    const days = app.Utils.diffDaysBetween(draft.date, find('feedCustomReminderDate')!.value) ?? 0;
+    draft.customDays = days > 0 ? String(days) : '';
+  }
   const byInput: Record<string, () => void> = {
+    feedCustomReminderDate: readReminderDate,
     feedAmountInput() {
       const item = chosenItem(app, draft);
       chooseNoPortion(draft);
@@ -186,10 +212,7 @@ export function installFeedForm(): void {
     feedFlavorSelect() { settle(useFlavor(app, draft)); },
     feedFlavorPal() { draft.ratingChosen = true; },
     feedCategorySelect() { settleKind(app, draft); },
-    feedCustomReminderDate() {
-      const days = app.Utils.diffDaysBetween(draft.date, find('feedCustomReminderDate')!.value) ?? 0;
-      draft.customDays = days > 0 ? String(days) : '';
-    },
+    feedCustomReminderDate: readReminderDate,
     feedDeductStock() {
       draft.deductRefused = !draft.deduct;
       if (!draft.deduct && draft.rollover) draft.open = false;
@@ -264,6 +287,20 @@ export function installFeedForm(): void {
       });
     },
     selectBatch(id) { if (!draft.locked) act(() => changeBatch(app, draft, id)); },
+    selectFlavor(id) {
+      act(() => {
+        draft.flavorId = id;
+        settle(useFlavor(app, draft));
+      });
+    },
+    flavorMissing() { tell('请选择实际喂食的口味'); },
+    selectCategory(category) {
+      act(() => {
+        draft.category = category as typeof draft.category;
+        settleKind(app, draft);
+      });
+    },
+    selectUsageMode(usageMode) { act(() => { draft.usageMode = usageMode; }); },
     backToStock() { act(() => backToStock(app, draft)); },
     toggleProject() {
       act(() => { if (feedMode(draft) === 'nursing' && !draft.reminderChosen) setReminder(draft, suggestedReminder(app, draft)); });
@@ -280,6 +317,7 @@ export function installFeedForm(): void {
       const item = chosenItem(app, draft), stock = chosenFlavor(app, draft, item) ?? item;
       tell(Number(stock?.openRemainFraction) > 0 ? '请填写超过当前开封余量的份量，再记录新开封' : '请先在库存中填写当前开封余量，再记录新开封');
     },
+    swapPack,
     rate(value) {
       act(() => {
         draft.rating = value;

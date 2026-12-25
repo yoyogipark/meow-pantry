@@ -81,12 +81,12 @@ export function HistorySheet({ view, actions }: { view: HistoryView; actions: Hi
   return (
     <div className="modal-sheet pantry-detail-sheet history-sheet" ref={sheet}>
       <div className="history-top" ref={top}>
-        <div className="pantry-detail-grip-area sheet-swipe-zone" aria-hidden="true"><div className="pantry-detail-grip" /></div>
+        <div className="pantry-detail-grip-area sheet-swipe-zone" aria-hidden="true"><div className="sheet-grip" /></div>
         <div className="pantry-detail-header sheet-swipe-zone">
           <div className="pantry-detail-title"><h2 id="historyModalTitle">{view.title}</h2><span id="historyCountBadge" className="history-count">{view.count}</span></div>
           <div className="history-head-side">
             <button id="exportStockHistoryCsvBtn" type="button" className="ios-btn ios-btn-secondary ios-btn-s" aria-label="导出库存流水 CSV" onClick={actions.export}>导出</button>
-            <button id="closeHistoryModalBtn" type="button" className="sheet-close-btn" aria-label="关闭库存流水" onClick={actions.close}>
+            <button id="closeHistoryModalBtn" type="button" className="icon-btn sheet-close" aria-label="关闭库存流水" onClick={actions.close}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
           </div>
@@ -94,12 +94,12 @@ export function HistorySheet({ view, actions }: { view: HistoryView; actions: Hi
       </div>
       <div className="history-scroll" data-page-scroll="" ref={scroller}>
         <Product view={view.product} />
-        <div id="historySearchField" className={cx('pantry-search-field history-search-field', view.single && 'hidden-view')}>
+        <div id="historySearchField" className={cx('search-field history-search-field', view.single && 'hidden-view')}>
           <input id="historySearchInput" type="search" placeholder="搜索品牌、商品名、备注" aria-label="搜索品牌、商品名、备注" className="ios-input" value={view.search} ref={search} />
           <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
         </div>
         <div id="historyTypeFilterBar" className="filter-chips no-scrollbar">
-          {types.map(([type, label]) => <button key={type} type="button" data-hist-type={type} className={cx('subfilter-chip', type === view.type && 'active')} onClick={() => actions.selectType(type)}>{label}</button>)}
+          {types.map(([type, label]) => <button key={type} type="button" data-hist-type={type} className="filter-chip" aria-pressed={type === view.type} onClick={() => actions.selectType(type)}>{label}</button>)}
         </div>
         <div id="stockHistoryList" className="stock-history-list"><List list={view.list} /></div>
         <button id="clearHistoryItemFilterBtn" type="button" className={cx('ios-btn-text history-all-link', !view.single && 'hidden-view')} onClick={actions.showAll}>查看全部流水</button>

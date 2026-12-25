@@ -33,6 +33,7 @@ export interface ConfirmView {
   /** 要删除的记录、要丢弃的商品。 */
   record: { cover: Cover | null; iconHtml: string; name: string; meta: string; amount: string | null } | null;
   extra: { label: string; checked: boolean; restore: string } | null;
+  toggle: { label: string; note: string } | null;
   /** 核销几件；只有一种选法时不显示。 */
   quantities: { value: string; label: string }[];
   meal: { shown: boolean; label: string; value: string; max: string };
@@ -66,6 +67,29 @@ export interface HistoryView {
   pager: PagerView;
 }
 
-export interface LightboxView { key: number; title: string; photos: Cover[]; name: string; meta: string; index: number }
+export interface LightboxView { key: number; brand: string; name: string; photos: Cover[]; dates: string[]; channel: string; index: number }
 
 export interface RestoreProgressView { title: string; step: string; percent: number }
+
+/** 「还剩多少？」弹窗。 */
+export interface LeftView {
+  cover: Cover;
+  name: string;
+  /** 「1.5kg/袋 · 11月12日开封 · 在库 2袋」 */
+  meta: string;
+  unit: string;
+  shape: 'bag' | 'can';
+  choices: { percent: number; label: string; selected: boolean }[];
+  /** units：填了净含量，才能在克和百分比之间切换。 */
+  amount: { value: string; unit: 'g' | '%'; units: boolean; hint: string; error: string };
+  /** 选了「吃完了」。choice：在库不止一件时，问核销几件。 */
+  finish: {
+    choice: { all: boolean; one: string; every: string; hint: string } | null;
+    meal: { checked: boolean; note: string; pieces: string; max: number } | null;
+    /** 按勺喂的：倒推出来的一勺多重，要不要改餐单。 */
+    scoop: { checked: boolean; label: string; note: string } | null;
+  } | null;
+  before: string;
+  after: string;
+  ready: boolean;
+}

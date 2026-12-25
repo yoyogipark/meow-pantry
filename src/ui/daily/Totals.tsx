@@ -11,14 +11,14 @@ export const Totals = memo(function Totals({ totals }: { totals: DayTotals | str
         <div className="daily-heading">
           <h3 className="daily-card-title">{totals.title}</h3>
           {totals.dateTag && <span className="daily-total-datetag pill pill--m">{totals.dateTag}</span>}
-          <span className="daily-support daily-total-meta">对比每日喂食量</span>
+          <span className="daily-support daily-total-meta">{totals.compared}</span>
         </div>
         <div className="daily-total-grid">
-          {totals.cells.map(cell => totals.isToday ? <TodayCell key={cell.category} cell={cell} /> : <PastCell key={cell.category} cell={cell} />)}
+          {totals.cells.map(cell => totals.isToday ? <TodayCell key={cell.category} cell={cell} planned={totals.planned} /> : <PastCell key={cell.category} cell={cell} />)}
         </div>
         {totals.treatGrams && (
           <div className="daily-total-treat">
-            <span className="daily-total-treat-main"><span>零食</span><strong data-consumed-grams="">{totals.treatGrams}</strong><span>克</span></span>
+            <span className="daily-total-treat-main"><span>零食</span><strong data-consumed-grams="">{totals.treatGrams}</strong><span>g</span></span>
             <span className="daily-total-treat-note">不设目标 · 不计入达标</span>
           </div>
         )}
@@ -39,13 +39,13 @@ function Label({ cell, over }: { cell: TotalCell; over?: string }) {
 
 function Value({ cell, target }: { cell: TotalCell; target: string }) {
   return <>
-    <strong data-consumed-grams="">{cell.grams}</strong><span className="daily-total-unit">克</span>
+    <strong data-consumed-grams="">{cell.grams}</strong><span className="daily-total-unit">g</span>
     {target && <span className="daily-target">{target}</span>}
   </>;
 }
 
-function TodayCell({ cell }: { cell: TotalCell }) {
-  if (!cell.target) {
+function TodayCell({ cell, planned }: { cell: TotalCell; planned: boolean }) {
+  if (!cell.target && !planned) {
     return (
       <button type="button" className="daily-total-unset" data-forecast-action="settings" data-forecast-category={cell.category}>
         <Label cell={cell} />

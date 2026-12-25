@@ -17,7 +17,7 @@ export interface StockBarView {
 }
 
 /** ⋮ 菜单。 */
-export interface CardMenuView { canOpen: boolean; openIcon: string; openTitle: string; openHint: string; canFinish: boolean }
+export interface CardMenuView { canOpen: boolean; openIcon: string; openTitle: string; openHint: string; /** left：打开「还剩多少？」；all：整批标记已吃完。 */ finish: 'left' | 'all' | null }
 
 export interface RatingView { label: string; emojis: string[]; more: number; details: string[] }
 
@@ -72,6 +72,7 @@ export interface DetailCardView extends CardBase {
 }
 export interface SupplyCardView extends CardBase {
   kind: 'supply';
+  spec: string;
   price: string;
   purchased: string;
   freshness: { tone: string; limit: string; left: string } | null;
@@ -161,7 +162,6 @@ export interface PantryView {
   statusCards: StatusCard[] | null;
   categories: CategoryChip[];
   categoriesCollapsed: boolean;
-  snackCans: { shown: boolean; active: boolean };
   search: string;
   brands: string[];
   brand: string;
@@ -179,7 +179,7 @@ export interface PantryView {
 
 export const pageSizes = [5, 10, 20, 50];
 
-export type CardAction = 'item-history' | 'archive-history' | 'preview-img' | 'log-feed' | 'restock-new' | 'edit' | 'toggle-open' | 'consume-one' | 'mark-empty' | 'delete';
+export type CardAction = 'item-history' | 'archive-history' | 'preview-img' | 'log-feed' | 'restock-new' | 'edit' | 'toggle-open' | 'consume-one' | 'mark-empty' | 'change-left' | 'delete';
 
 /** 同一时间只有一个：打开的菜单、提示和左滑的行。编号由组件自己起，只要不重复。 */
 export interface PantryTransient { menu: string; tip: string; openRow: string; swipeHint: boolean }
@@ -193,7 +193,6 @@ export interface PantryActions {
   toggleStatus(status: StockStatus): void;
   clearFilters(): void;
   selectCategory(id: string): void;
-  toggleSnackCans(): void;
   search(text: string): void;
   selectBrand(brand: string): void;
   selectSort(sort: string): void;

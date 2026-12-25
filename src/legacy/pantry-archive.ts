@@ -12,7 +12,7 @@ const monthDay = (date: string) => Number(date.split('-')[1]) + '月' + Number(d
 /** 开封、使用、核销的日期：12月3日；不是今年就带年份。 */
 function eventDate(app: LegacyApp, date: string | undefined): string {
   if (!date || date.split('-').length < 3) return date || '';
-  return (date.slice(0, 4) === app.Utils.getTodayStr().slice(0, 4) ? '' : date.slice(0, 4) + '年') + monthDay(date);
+  return date.slice(0, 4) === app.Utils.getTodayStr().slice(0, 4) ? monthDay(date) : date;
 }
 
 // ---- 同款还有多少 ----
@@ -67,7 +67,7 @@ function buildBatch(app: LegacyApp, item: LegacyItem, number: number, unit: stri
   const reverted = Domain.isFullyRevertedStockArchive(item);
   // 两个日期只要有一个不是今年，就都写上年份
   const withYear = [opened, finished].some(date => date && date.slice(0, 4) !== Utils.getTodayStr().slice(0, 4));
-  const short = (date: string) => (withYear ? date.slice(2, 4) + '年' : '') + monthDay(date);
+  const short = (date: string) => withYear ? date : monthDay(date);
   const pack = item.purchasePackaging;
   const redeemed = count > 0 && '核销 ' + Utils.formatQuantity(count, unit) + (events.length && known < count
     ? '（使用 ' + Utils.formatQuantity(known, unit) + ' · 其他 ' + Utils.formatQuantity(Utils.round2(count - known), unit) + '）' : '');

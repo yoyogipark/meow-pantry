@@ -59,8 +59,14 @@
           pantryDetailBackdrop: UI.closePantryDetail,
           confirmModalBackdrop: UI.closeConfirm,
           flavorOpenModalBackdrop: UI.closeFlavorOpenModal,
+          leftSheetBackdrop: UI.closeLeftSheet,
+          guideBackdrop: function () { UI.closeGuide(); },
+          tripBackdrop: function () { UI.requestCloseTrip(); },
           itemModalBackdrop: UI.requestCloseItemModal,
           feedModalBackdrop: UI.requestCloseFeedModal,
+          mealPlanBackdrop: function () { UI.requestCloseMealPlan(); },
+          mealRecordBackdrop: function () { UI.requestCloseMealRecord(); },
+          mealPickerBackdrop: function () { UI.closeMealPicker(); },
           historyModalBackdrop: UI.closeStockHistoryModal,
           photoPreviewBackdrop: UI.closeLightbox,
           medicalPhotoBackdrop: function () { MP.CatProfileUI.closeMedicalPhoto(); },
@@ -264,8 +270,8 @@
       var field = ev.target;
       if (!field.matches || !field.matches(KEYBOARD_FIELD)) return;
       clearTimeout(timer);
-      if (coarse && field.closest('#itemModalBackdrop, #viewProfile')) document.body.classList.add('has-keyboard');
-      if (field.closest('#itemModalBackdrop, #viewProfile, #feedModalBackdrop, .weight-sheet')) {
+      if (coarse && field.closest('#itemModalBackdrop, #viewProfile, #mealPlanBackdrop')) document.body.classList.add('has-keyboard');
+      if (field.closest('#itemModalBackdrop, #viewProfile, #feedModalBackdrop, #mealPlanBackdrop, #mealRecordBackdrop, .weight-sheet')) {
         setTimeout(function () {
           if (document.activeElement === field && field.scrollIntoView) field.scrollIntoView({ block: 'center' });
         }, 300);
@@ -282,7 +288,7 @@
       viewport.addEventListener('resize', function () {
         if (viewport.height > global.innerHeight * 0.85) document.body.classList.remove('has-keyboard');
         else if (coarse && document.activeElement && document.activeElement.matches && document.activeElement.matches(KEYBOARD_FIELD) &&
-          document.activeElement.closest('#itemModalBackdrop, #viewProfile')) document.body.classList.add('has-keyboard');
+          document.activeElement.closest('#itemModalBackdrop, #viewProfile, #mealPlanBackdrop')) document.body.classList.add('has-keyboard');
       });
     }
   };

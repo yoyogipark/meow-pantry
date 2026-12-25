@@ -9,7 +9,7 @@ import { coverFrom } from './pantry-cards';
 export function installLightbox(): void {
   const app = legacyApp();
   const mount = pageMounter('photoPreviewBackdrop');
-  let view: LightboxView = { key: 0, title: '查看商品图片', photos: [], name: '', meta: '', index: 0 };
+  let view: LightboxView = { key: 0, brand: '', photos: [], name: '查看商品图片', dates: [], channel: '', index: 0 };
   const show = (change: Partial<LightboxView> = {}) => {
     view = { ...view, ...change };
     mount(<Lightbox view={view} onShow={index => { if (index !== view.index) show({ index }); }} onClose={close} />);
@@ -29,8 +29,9 @@ export function installLightbox(): void {
     openLightbox(item) {
       const { Utils } = app, images = app.getItemImages(item);
       show({
-        key: view.key + 1, index: 0, title: `${item.brand || ''} · ${item.name || ''}`, name: item.name || '商品', photos: (images.length ? images : [app.getItemCoverSrc(item)]).map(image => coverFrom(app, image, item)),
-        meta: ['生产日期：' + Utils.formatListDate(item.prodDate, '未填写'), '到期日期：' + Utils.formatListDate(item.expDate), item.batchCode && '购入渠道：' + item.batchCode].filter(Boolean).join(' ｜ ')
+        key: view.key + 1, index: 0, brand: item.brand || '', name: item.name || '商品', photos: (images.length ? images : [app.getItemCoverSrc(item)]).map(image => coverFrom(app, image, item)),
+        dates: ['生产日期：' + Utils.formatListDate(item.prodDate, '未填写'), '到期日期：' + Utils.formatListDate(item.expDate)],
+        channel: item.batchCode ? '购入渠道：' + item.batchCode : ''
       });
       app.UI.showModal('photoPreviewBackdrop', 'closeLightboxBtn');
     },

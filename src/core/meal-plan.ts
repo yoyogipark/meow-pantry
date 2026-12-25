@@ -1,0 +1,327 @@
+// 喂食餐单的规则：读取、每天用哪份、当天的目标克数、按最近的记录先填好。不碰页面和存储，也不自己取今天的日期。
+
+import type { FoodCategory } from './forecast';
+
+export const mealSlots = ['breakfast', 'lunch', 'afternoon', 'dinner', 'late_night'] as const;
+export type PlanSlot = typeof mealSlots[number];
+/** 今日餐单上的一格：几顿正餐，加上零食。 */
+export type RowSlot = PlanSlot | 'snack';
+export const planCategories = ['dry', 'can', 'freeze'] as const satisfies readonly FoodCategory[];
+/** piece：按件（罐、盒、支）。count：按投喂单位（块、粒），只有零食用。 */
+export type PlanUnit = 'g' | 'scoop' | 'piece' | 'count';
+export type Targets = Record<FoodCategory, number>;
+
+export interface PlanFood {
+  /** 'treat' 只出现在零食里。 */
+  category: FoodCategory | 'treat';
+  /** 湿粮不写死是哪款时，品牌和品名都为空。 */
+  brand: string;
+  name: string;
+  amount: number;
+  unit: PlanUnit;
+  /** 一勺约多少克。 */
+  scoopGrams: number;
+  /** 冻干泡水吃；份量仍按干重。 */
+  soaked: boolean;
+  /** 零食：不算正餐目标，只从零食库存里挑。 */
+  snack?: true;
+  /** 按投喂单位时，单位叫什么（块、粒）。 */
+  countUnit?: string;
+}
+export interface PlanMeal { slot: PlanSlot; foods: PlanFood[] }
+export interface MealPlan { id: string; name: string; meals: PlanMeal[] }
+
+/** 从这一天起用哪份餐单，到下一条为止。planId 为空表示停用。 */
+export interface PlanDay {
+  date: string;
+  planId: string;
+  targets: Targets;
+  /** 中途换过餐单：已经喂过的几顿按原来那份算。只管这一天。 */
+  slots?: Partial<Record<PlanSlot, string>>;
+  /** 这一天实际的目标，例如开的罐头大小不同。只管这一天。 */
+  dayTargets?: Targets;
+}
+/** home：在家，有人上门喂；carry：寄养，自己带粮；host：寄养，吃对方的。 */
+export const tripPlaces = ['home', 'carry', 'host'] as const;
+export type TripPlace = typeof tripPlaces[number];
+/** 出门的日期，头尾都算。planId 是这几天按哪份餐单。 */
+/** slots：回来那天已经在外面吃过的几顿，不用再记。 */
+export interface Trip { from: string; to: string; place: TripPlace; planId: string; slots?: PlanSlot[] }
+/** 喂养说明图上自己填的内容，下次接着用。visits：有人上门喂时一天来几次。 */
+export interface Guide { phone: string; notes: string; places: boolean; care: boolean; visits: 1 | 2 }
+/** 没写死是哪款的罐头：等用户选那顿喂的是哪一罐。 */
+export interface AskedCan { date: string; slot: PlanSlot; food: PlanFood }
+/** 补过的一天。short：库存不够、没补上的几顿；plans：按哪几份餐单补的，记名字。 */
+export interface FilledDay { date: string; slots: PlanSlot[]; short: PlanSlot[]; plans: string[] }
+/** 照常喂不用记。from：从哪天开始补；done：已经补到哪天；news：还没告诉用户的。 */
+export interface AutoFeed { from: string; done: string; asks: AskedCan[]; news: FilledDay[] }
+/** 一款粮一勺多重，每份餐单共用。measured：吃完一袋算出来的；asked：算着该吃完时，用户说过几次还有剩。 */
+export interface ProductScoop { category: PlanFood['category']; brand: string; name: string; grams: number; measured: boolean; asked?: { item: string; opened: string; times: number } }
+/** snacks：每天给的零食，每份餐单共用。trip：定好还没回来的；trips：以前出过的门。 */
+export interface PlanBook { version: 1; enabled: boolean; hintClosed: boolean; plans: MealPlan[]; days: PlanDay[]; snacks: PlanFood[]; trip: Trip | null; trips: Trip[]; guide?: Guide; auto?: AutoFeed; scoops: ProductScoop[] }
+
+export const maxPlans = 5;
+export const maxNameLength = 6;
+const maxDays = 800;
+const maxFoods = 8;
+const maxTrips = 100;
+
+const object = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
+const positive = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
+const isSlot = (value: unknown): value is PlanSlot => (mealSlots as readonly unknown[]).includes(value);
+const isCategory = (value: unknown): value is FoodCategory => (planCategories as readonly unknown[]).includes(value);
+const validDate = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+export const noTargets = (): Targets => ({ dry: 0, can: 0, freeze: 0 });
+
+// ---- 读取 ----
+
+function readFood(raw: unknown): PlanFood | null {
+  if (!object(raw) || !isCategory(raw.category) || !positive(raw.amount)) return null;
+  const wet = raw.category === 'can', scoopGrams = positive(raw.scoopGrams);
+  const unit: PlanUnit = wet ? raw.unit === 'g' ? 'g' : 'piece' : raw.unit === 'scoop' && scoopGrams ? 'scoop' : 'g';
+  return { category: raw.category, brand: text(raw.brand), name: text(raw.name), amount: positive(raw.amount), unit, scoopGrams, soaked: raw.category === 'freeze' && raw.soaked === true };
+}
+function readSnack(raw: unknown): PlanFood | null {
+  if (!object(raw) || !(isCategory(raw.category) && raw.category !== 'dry' || raw.category === 'treat') || !text(raw.name) || !positive(raw.amount)) return null;
+  const countUnit = text(raw.countUnit).slice(0, 4), unit: PlanUnit = raw.unit === 'piece' ? 'piece' : raw.unit === 'count' && countUnit ? 'count' : 'g';
+  return { category: raw.category, brand: text(raw.brand), name: text(raw.name), amount: positive(raw.amount), unit, scoopGrams: 0, soaked: false, snack: true, ...countUnit && { countUnit } };
+}
+function readPlan(raw: unknown): MealPlan | null {
+  if (!object(raw) || !text(raw.id) || !Array.isArray(raw.meals)) return null;
+  const meals: PlanMeal[] = [];
+  for (const meal of raw.meals) {
+    if (!object(meal) || !isSlot(meal.slot) || !Array.isArray(meal.foods) || meals.some(known => known.slot === meal.slot)) continue;
+    const foods = meal.foods.map(readFood).filter(food => food !== null).slice(0, maxFoods);
+    if (foods.length) meals.push({ slot: meal.slot, foods });
+  }
+  return meals.length ? { id: text(raw.id), name: text(raw.name).slice(0, maxNameLength) || '餐单', meals: inOrder(meals) } : null;
+}
+function readTargets(raw: unknown): Targets {
+  const targets = noTargets();
+  if (object(raw)) for (const category of planCategories) targets[category] = positive(raw[category]);
+  return targets;
+}
+function readDay(raw: unknown): PlanDay | null {
+  if (!object(raw) || !validDate(raw.date)) return null;
+  const day: PlanDay = { date: raw.date, planId: text(raw.planId), targets: readTargets(raw.targets) };
+  if (object(raw.slots)) day.slots = Object.fromEntries(Object.entries(raw.slots).filter(([slot, id]) => isSlot(slot) && text(id))) as PlanDay['slots'];
+  if (object(raw.dayTargets)) day.dayTargets = readTargets(raw.dayTargets);
+  return day;
+}
+function readTrip(raw: unknown): Trip | null {
+  if (!object(raw) || !validDate(raw.from) || !validDate(raw.to) || raw.to < raw.from || !(tripPlaces as readonly unknown[]).includes(raw.place)) return null;
+  const slots = Array.isArray(raw.slots) ? raw.slots.filter(isSlot) : [];
+  return { from: raw.from, to: raw.to, place: raw.place as TripPlace, planId: text(raw.planId), ...slots.length && { slots } };
+}
+const readSlots = (raw: unknown) => Array.isArray(raw) ? mealSlots.filter(slot => raw.includes(slot)) : [];
+function readAuto(raw: unknown): AutoFeed | null {
+  if (!object(raw) || !validDate(raw.from) || !validDate(raw.done)) return null;
+  const list = (value: unknown) => Array.isArray(value) ? value.filter(object).slice(-40) : [];
+  return {
+    from: raw.from, done: raw.done,
+    asks: list(raw.asks).flatMap(({ date, slot, food }) => { const known = readFood(food); return known && validDate(date) && isSlot(slot) ? [{ date, slot, food: known }] : []; }),
+    news: list(raw.news).flatMap(({ date, slots, short, plans }) => validDate(date) ? [{ date, slots: readSlots(slots), short: readSlots(short), plans: (Array.isArray(plans) ? plans : []).map(name => text(name).slice(0, maxNameLength)).filter(Boolean) }] : [])
+  };
+}
+/** 设置里存的餐单。没有、看不懂或来自更新的版本时，当作没设置。 */
+export function readBook(raw: unknown): PlanBook {
+  const book: PlanBook = { version: 1, enabled: false, hintClosed: false, plans: [], days: [], snacks: [], trip: null, trips: [], scoops: [] };
+  if (!object(raw) || raw.version !== 1) return book;
+  book.hintClosed = raw.hintClosed === true;
+  for (const plan of Array.isArray(raw.plans) ? raw.plans.map(readPlan) : []) {
+    if (plan && book.plans.length < maxPlans && !book.plans.some(known => known.id === plan.id)) book.plans.push(plan);
+  }
+  const days = new Map((Array.isArray(raw.days) ? raw.days : []).map(readDay).filter(day => day !== null).map(day => [day.date, day]));
+  book.days = Array.from(days.values()).sort((a, b) => a.date < b.date ? -1 : 1);
+  book.snacks = (Array.isArray(raw.snacks) ? raw.snacks : []).map(readSnack).filter(food => food !== null).slice(0, maxFoods);
+  book.enabled = raw.enabled === true && book.plans.length > 0;
+  book.trip = book.enabled ? readTrip(raw.trip) : null;
+  if (object(raw.guide)) book.guide = { phone: text(raw.guide.phone).slice(0, 30), notes: text(raw.guide.notes).slice(0, 300), places: raw.guide.places !== false, care: raw.guide.care !== false, visits: raw.guide.visits === 1 ? 1 : 2 };
+  for (const scoop of Array.isArray(raw.scoops) ? raw.scoops : []) {
+    if (!object(scoop) || !isCategory(scoop.category) || !positive(scoop.grams)) continue;
+    const { category, asked } = scoop, product = { category, brand: text(scoop.brand), name: text(scoop.name) };
+    if (scoopOf(book, product)) continue;
+    book.scoops.push({
+      ...product, grams: positive(scoop.grams), measured: scoop.measured === true,
+      ...object(asked) && positive(asked.times) && { asked: { item: text(asked.item), opened: text(asked.opened), times: positive(asked.times) } }
+    });
+  }
+  // 以前每一顿各写各的：以先写的为准，合成一处
+  for (const food of book.plans.flatMap(plan => plan.meals).flatMap(meal => meal.foods)) if (food.unit === 'scoop') setScoop(book, food, scoopOf(book, food)?.grams ?? food.scoopGrams);
+  const auto = readAuto(raw.auto);
+  if (auto) book.auto = auto;
+  book.trips = (Array.isArray(raw.trips) ? raw.trips : []).map(readTrip).filter(trip => trip !== null).slice(-maxTrips);
+  return book;
+}
+
+type Product = Pick<PlanFood, 'category' | 'brand' | 'name'>;
+const sameProduct = (a: Product, b: { category: string; brand: string; name: string }) => a.category === b.category && a.brand === b.brand && a.name === b.name;
+export const scoopOf = (book: PlanBook, product: { category: string; brand: string; name: string }): ProductScoop | undefined => book.scoops.find(known => sameProduct(known, product));
+/** 改一勺多重，每份餐单里的这款都跟着变。measured 不写就保持原样。 */
+export function setScoop(book: PlanBook, { category, brand, name }: Product, grams: number, measured?: boolean): void {
+  const known = scoopOf(book, { category, brand, name });
+  if (known) Object.assign(known, { grams, measured: measured ?? known.measured });
+  else book.scoops.push({ category, brand, name, grams, measured: measured ?? false });
+  for (const food of book.plans.flatMap(plan => plan.meals).flatMap(meal => meal.foods)) if (food.unit === 'scoop' && sameProduct({ category, brand, name }, food)) food.scoopGrams = grams;
+}
+
+export const inOrder = (meals: PlanMeal[]) => meals.slice().sort((a, b) => mealSlots.indexOf(a.slot) - mealSlots.indexOf(b.slot));
+
+// ---- 每天用哪份 ----
+
+/** 这一天生效的一条：当天的，或者之前最近的。 */
+export function dayEntry(book: PlanBook, date: string): PlanDay | null {
+  let found: PlanDay | null = null;
+  for (const day of book.days) if (day.date <= date) found = day;
+  return found;
+}
+/** 默认接着用昨天那份。 */
+export function planOn(book: PlanBook, date: string): MealPlan | null {
+  if (!book.enabled) return null;
+  const id = dayEntry(book, date)?.planId;
+  return book.plans.find(plan => plan.id === id) ?? book.plans[0] ?? null;
+}
+/** 这一天这一顿按哪份算：中途换过餐单时，喂过的几顿仍按原来那份。 */
+export function planFor(book: PlanBook, date: string, slot: PlanSlot): MealPlan | null {
+  const entry = dayEntry(book, date);
+  const kept = entry?.date === date ? book.plans.find(known => known.id === entry.slots?.[slot]) : undefined;
+  return kept ?? planOn(book, date);
+}
+export const mealOn = (book: PlanBook, date: string, slot: PlanSlot): PlanMeal | null => planFor(book, date, slot)?.meals.find(meal => meal.slot === slot) ?? null;
+export function putDay(book: PlanBook, day: PlanDay): void {
+  book.days = [...book.days.filter(known => known.date !== day.date), day].sort((a, b) => a.date < b.date ? -1 : 1).slice(-maxDays);
+}
+
+// ---- 出门 ----
+
+/** 这一天出门了：没逐顿记不算漏喂，也不算进平均。还没回来时，过了回家日期也算。 */
+export const awayOn = (book: PlanBook, date: string): boolean =>
+  (book.trip !== null && date >= book.trip.from) || book.trips.some(trip => date >= trip.from && date <= trip.to);
+
+/** 回来那天，出门时已经吃过的几顿。 */
+export const eatenAway = (book: PlanBook, date: string): readonly PlanSlot[] => book.trips.filter(trip => trip.to === date).flatMap(trip => trip.slots ?? []);
+
+const sameFood = (a: PlanFood, b: PlanFood) => a.category === b.category && a.brand === b.brand && a.name === b.name && a.unit === b.unit && (a.unit !== 'scoop' || a.scoopGrams === b.scoopGrams);
+/** 过去这一天，餐单里有、却没记的几顿。停用餐单的日子和出门的日子不算；回来那天只看回来以后的。 */
+export function missedMeals(book: PlanBook, date: string, fed: readonly PlanSlot[]): PlanMeal[] {
+  const outside = eatenAway(book, date);
+  if (!dayEntry(book, date)?.planId || awayOn(book, date) && !outside.length) return [];
+  return mealSlots.flatMap(slot => fed.includes(slot) || outside.includes(slot) ? [] : mealOn(book, date, slot) ?? []);
+}
+
+/** 几顿加起来，每样一共多少；按勺的换成克，scoops 时仍写几勺。 */
+export function addUp(meals: readonly PlanMeal[], scoops = false): PlanFood[] {
+  const totals: PlanFood[] = [];
+  for (const food of meals.flatMap(meal => meal.foods)) {
+    const plain: PlanFood = food.unit === 'scoop' && !scoops ? { ...food, amount: food.amount * food.scoopGrams, unit: 'g' } : { ...food };
+    const known = totals.find(total => sameFood(total, plain));
+    if (known) known.amount = Math.round((known.amount + plain.amount) * 100) / 100;
+    else totals.push(plain);
+  }
+  return totals;
+}
+
+/** 有人上门喂，一天来不了那么多次：把几顿合到每次来喂。来两次时，中午以前的算早上那次。 */
+export function byVisit(meals: readonly PlanMeal[], visits: 1 | 2): PlanMeal[] {
+  const early = meals.filter(({ slot }) => slot === 'breakfast' || slot === 'lunch'), late = meals.filter(meal => !early.includes(meal));
+  const groups: [PlanSlot, readonly PlanMeal[]][] = visits === 1 ? [['breakfast', meals]] : early.length && late.length ? [['breakfast', early], ['dinner', late]]
+    // 几顿都在上午或都在晚上：一顿就一次，几顿就对半分
+    : [['breakfast', meals.slice(0, Math.ceil(meals.length / 2))], ['dinner', meals.slice(Math.ceil(meals.length / 2))]];
+  return groups.filter(([, group]) => group.length).map(([slot, group]) => ({ slot, foods: addUp(group, true) }));
+}
+
+// ---- 目标 ----
+
+export const foodGrams = (food: PlanFood, pieceGrams: number) =>
+  food.unit === 'g' ? food.amount : food.unit === 'scoop' ? food.amount * food.scoopGrams : food.amount * pieceGrams;
+
+/** 一天合计多少克。pieceGrams 给出一罐多重；不知道时按 0。 */
+export function planTargets(meals: readonly PlanMeal[], pieceGrams: (food: PlanFood, slot: PlanSlot) => number): Targets {
+  const targets = noTargets();
+  for (const meal of meals) for (const food of meal.foods) if (food.category !== 'treat' && !food.snack) targets[food.category] += foodGrams(food, pieceGrams(food, meal.slot));
+  for (const category of planCategories) targets[category] = Math.round(targets[category] * 10) / 10;
+  return targets;
+}
+/** 过去某天的目标。没有餐单、已停用时是 null，照旧和每日喂食量比。 */
+export function targetsOn(book: PlanBook, date: string): Targets | null {
+  const entry = dayEntry(book, date);
+  if (!entry?.planId) return null;
+  return entry.date === date && entry.dayTargets ? entry.dayTargets : entry.targets;
+}
+
+// ---- 每天大约吃多少 ----
+
+/** 只有一份餐单就按它算；有几份时按最近实际吃的平均，记录不到 3 天就取几份餐单的平均。eaten 每天一条。 */
+export function dailyAverage(plans: readonly Targets[], eaten: readonly Targets[]): Targets {
+  const rows = plans.length > 1 && eaten.length >= 3 ? eaten : plans, average = noTargets();
+  if (rows.length) for (const category of planCategories) average[category] = Math.round(rows.reduce((sum, row) => sum + row[category], 0) / rows.length * 10) / 10;
+  return average;
+}
+
+// ---- 按最近的记录先填好 ----
+
+/** 一条喂食记录。湿粮按罐记的写 pieces，按克记的写 grams。 */
+export interface FedRow { date: string; slot: string; category: string; brand: string; name: string; grams: number | null; pieces: number | null }
+type DayKind = FoodCategory | 'mixed';
+export const kindNames: Record<DayKind, string> = { dry: '猫粮', can: '罐头', freeze: '冻干', mixed: '混合' };
+export const dayKinds = Object.keys(kindNames) as DayKind[];
+
+function median(values: number[]): number {
+  const sorted = values.slice().sort((a, b) => a - b), middle = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+}
+function groupBy<Row, Key>(rows: readonly Row[], keyOf: (row: Row) => Key): Map<Key, Row[]> {
+  const groups = new Map<Key, Row[]>();
+  for (const row of rows) groups.set(keyOf(row), [...groups.get(keyOf(row)) ?? [], row]);
+  return groups;
+}
+/** 一半以上的日子都有。 */
+const usual = (count: number, days: number) => count * 2 >= days;
+
+function usualFood(category: FoodCategory, rows: FedRow[]): PlanFood | null {
+  const perDay = Array.from(groupBy(rows, row => row.date).values());
+  const byPiece = category === 'can' && rows.filter(row => row.pieces).length * 2 >= rows.length;
+  const amounts = perDay.map(day => day.reduce((sum, row) => sum + ((byPiece ? row.pieces : row.grams) ?? 0), 0)).filter(amount => amount > 0);
+  if (!amounts.length) return null;
+  const amount = byPiece ? Math.max(0.25, Math.round(median(amounts) * 4) / 4) : Math.max(1, Math.round(median(amounts)));
+  // 新的记录在前：次数一样时取最近的那款
+  const [product] = Array.from(groupBy(rows, row => row.brand + '\n' + row.name).values()).sort((a, b) => b.length - a.length);
+  const { brand, name } = category === 'can' ? { brand: '', name: '' } : product![0]!;
+  return { category, brand, name, amount, unit: byPiece ? 'piece' : 'g', scoopGrams: 0, soaked: false };
+}
+
+/** 每种日子（全天猫粮、全天罐头、全天冻干、混着吃）各写一份。rows 从新到旧。latest 是最近一天属于哪一份。 */
+export function suggestPlans(rows: readonly FedRow[]): { plans: MealPlan[]; latest: string } {
+  const known = rows.filter((row): row is FedRow & { slot: PlanSlot; category: FoodCategory } =>
+    isSlot(row.slot) && isCategory(row.category) && Boolean(row.grams || row.pieces));
+  const days = Array.from(groupBy(known, row => row.date).values(), foods => {
+    const categories = new Set(foods.map(row => row.category));
+    return { kind: categories.size > 1 ? 'mixed' as const : foods[0]!.category, foods };
+  });
+  const plans: MealPlan[] = [];
+  for (const kind of dayKinds) {
+    const same = days.filter(day => day.kind === kind);
+    if (!same.length) continue;
+    const slots = Array.from(groupBy(same.flatMap(day => day.foods), row => row.slot)).map(([slot, foods]) => ({ slot, foods, days: new Set(foods.map(row => row.date)).size }));
+    const meals = slots.filter(row => usual(row.days, same.length)).map(({ slot, foods, days: count }) => ({
+      slot,
+      foods: Array.from(groupBy(foods, row => row.category)).filter(([, list]) => usual(new Set(list.map(row => row.date)).size, count))
+        .map(([category, list]) => usualFood(category, list)).filter(food => food !== null)
+    })).filter(meal => meal.foods.length);
+    if (meals.length) plans.push({ id: kind, name: kindNames[kind], meals: inOrder(meals) });
+  }
+  const latest = days[0]?.kind ?? '';
+  return { plans, latest: plans.some(plan => plan.id === latest) ? latest : plans[0]?.id ?? '' };
+}
+
+/** 新加一份时先放好的内容。products 是每类现在吃的那款；没有就空着，等用户选。 */
+export function starterPlan(id: string, kind: DayKind, products: Partial<Record<FoodCategory, { brand: string; name: string }>>, dryGrams: number): MealPlan {
+  const food = (category: FoodCategory): PlanFood => ({
+    category, ...category === 'can' ? { brand: '', name: '' } : products[category] ?? { brand: '', name: '' },
+    amount: category === 'can' ? 1 : category === 'dry' ? Math.max(5, Math.round(dryGrams / 2)) : 15,
+    unit: category === 'can' ? 'piece' : 'g', scoopGrams: 0, soaked: category === 'freeze'
+  });
+  const [first, second]: [FoodCategory, FoodCategory] = kind === 'mixed' ? ['dry', 'can'] : [kind, kind];
+  return { id, name: kindNames[kind], meals: [{ slot: 'breakfast', foods: [food(first)] }, { slot: 'dinner', foods: [food(second)] }] };
+}

@@ -14,7 +14,7 @@
   // 「开封」动作的唯一图标（剪刀）：卡片菜单「记开封」、确认开封面板、开封记录都引用它。
   // 「冻干」分类的立方体图标表示分类，不是开封，不用这个。
   MP.ICON_OPEN = 'scissors';
-  MP.FEEDING_DAY_START_HOUR = 3;
+  MP.FEEDING_DAY_START_HOUR = 2;
   MP.FEED_DUPLICATE_WINDOW_MINUTES = 5;
   MP.FEED_RECENT_PORTION_SAMPLE_SIZE = 10;
   MP.FEED_RECENT_PORTION_LIMIT_MULTIPLIER = 2;
@@ -97,7 +97,7 @@
     treat: ['15g', '30g', '50g'],
     can: ['0.5', '0.34', '0.25', '1']
   };
-  MP.FEED_USAGE_UNITS = ['支', '粒', '个', '块', '勺', '片', '滴', 'g', 'ml', '份'];
+  MP.FEED_USAGE_UNITS = ['支', '粒', '个', '块', '根', '条', '勺', '片', '滴', 'g', 'ml', '份'];
   MP.ITEM_FORM_DEFAULTS = { units: ['袋', '罐', '包', '盒', '支', '粒', '片', '瓶', '杯'], netWeightUnit: '克' };
   /* 录入 / 编辑商品的选项，每个类别只列自己用得到的。
      units 可选包装单位，第一个是默认；outerUnits 组合包装的外包装；shelfMonths 常用保质期（月）；
@@ -122,7 +122,7 @@
     },
     freeze: {
       '主食冻干': { units: ['袋', '包', '罐'], specs: [100, 150, 320, 500], conversionLayout: 'none' },
-      '零食冻干': { units: ['袋', '包', '罐'], specs: [40, 60, 100], conversionLayout: 'inline', feedUnit: '块' },
+      '零食冻干': { units: ['袋', '包', '罐'], specs: [40, 60, 100], conversionLayout: 'inline', feedUnit: '块', feedUnits: ['块', '粒', '根', '条'] },
       '冻干粉末': { units: ['袋', '包', '瓶', '罐'], specs: [50, 100], conversionLayout: 'inline', feedUnit: '勺', help: '填写后可按勺自动扣库存' }
     },
     treat: {
@@ -189,10 +189,10 @@
   };
 
   MP.PALATABILITY = {
-    love: { label: '超爱吃', suppLabel: '主动爱吃', emoji: '😍', bg: 'var(--accent-soft)', text: 'var(--accent-strong)' },
-    ok:   { label: '正常吃', suppLabel: '拌粮顺吃', emoji: '😋', bg: 'var(--warn-soft)', text: 'var(--status-warning-text)' },
+    love: { label: '超爱吃', suppLabel: '主动吃', emoji: '😍', bg: 'var(--accent-soft)', text: 'var(--accent-strong)' },
+    ok:   { label: '正常吃', suppLabel: '拌粮吃', emoji: '😋', bg: 'var(--warn-soft)', text: 'var(--status-warning-text)' },
     coax: { label: '需哄吃', suppLabel: '需哄喂',   emoji: '😐', bg: 'var(--info-bg)', text: 'var(--info-text)' },
-    meh:  { label: '不爱吃', suppLabel: '抗拒拒食', emoji: '😣', bg: 'var(--status-neutral-bg)', text: 'var(--text-main)' }
+    meh:  { label: '不爱吃', suppLabel: '拒食', emoji: '😣', bg: 'var(--status-neutral-bg)', text: 'var(--text-main)' }
   };
 
   MP.getPalatabilityEmoji = function (key) {
@@ -214,13 +214,9 @@
     meh: 'vomited'
   };
 
-  var supplementOutcomeEmoji = { smooth: '✅', coaxed: '🥹', resisted: '🙅' };
-
-  MP.getMedicationOutcomeInfo = function (value, category) {
-    var key = Object.hasOwn(MP.MEDICATION_OUTCOMES, value) ? value : '';
-    var info = MP.MEDICATION_OUTCOMES[key];
-    return MP.getCategoryGroup(category) === 'supp' && Object.hasOwn(supplementOutcomeEmoji, key)
-      ? Object.assign({}, info, { emoji: supplementOutcomeEmoji[key] }) : info;
+  /** 用药和营养品共用同一套文字和表情。 */
+  MP.getMedicationOutcomeInfo = function (value) {
+    return MP.MEDICATION_OUTCOMES[Object.hasOwn(MP.MEDICATION_OUTCOMES, value) ? value : ''];
   };
 
   MP.STOCK_ACTION_META = {

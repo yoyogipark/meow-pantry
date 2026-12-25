@@ -7,6 +7,7 @@ import { FeedButton } from '../components/FeedButton';
 import { Markup } from '../components/Markup';
 import { Photo, type Cover } from '../components/Photo';
 import { UiIcon } from '../components/UiIcon';
+import { CatMagnet } from '../components/CatMagnet';
 import { cx } from '../cx';
 import { useRemeasureOnResize } from '../useRemeasure';
 import { CardIcon } from './CardHeading';
@@ -137,7 +138,7 @@ function FeedRow({ item, actions, inGroup = false }: { item: FeedItem; actions: 
         {item.blocked ? <span>请先处理已过期开封件</span>
           : item.leftover ? <span className="attention-waste">{'会剩 ' + item.leftover}</span>
           : inGroup ? <span>吃得完</span>
-          : <span>余 <b>{item.amount.value}</b>{' ' + item.amount.unit}</span>}
+          : <span>余 <b>{item.amount.value}</b>{(item.amount.unit === 'g' ? '' : ' ') + item.amount.unit}</span>}
       </RowContent>
       {!item.blocked && <FeedButton itemId={item.itemId} flavorId={item.flavorId} label={'记喂食：' + item.name} onFeed={actions.feed} />}
     </div>
@@ -206,12 +207,7 @@ function MainNoteCard({ note, actions }: { note: MainNote; actions: StatsActions
   return (
     <article className={cx('note', 'note--' + mainPaper[category], 'forecast-tile forecast-tile--' + category, note.urgent && 'forecast-tile--urgent')}>
       {/* 猫头冰箱贴：颜色由 .note--* 的 --cat-head 决定 */}
-      <svg className="cat-magnet" viewBox="0 0 30 24" width="26" height="21" aria-hidden="true" focusable="false">
-        <path className="cat-magnet-body" d="M3 1l7 4.5h10L27 1l2 13.5c.5 5-5 8.5-14 8.5S.5 19.5 1 14.5z" />
-        <ellipse className="cat-magnet-shine" cx="8" cy="9" rx="3.4" ry="2.2" transform="rotate(-28 8 9)" />
-        <circle className="cat-magnet-eye" cx="10.5" cy="14" r="1.4" /><circle className="cat-magnet-eye" cx="19.5" cy="14" r="1.4" />
-        <path className="cat-magnet-mouth" d="M13.4 17.4q1.6 1.5 3.2 0" />
-      </svg>
+      <CatMagnet />
       <i className="note-fold" aria-hidden="true" />
       {statuses.length > 0 && (
         <div className="forecast-package-status">

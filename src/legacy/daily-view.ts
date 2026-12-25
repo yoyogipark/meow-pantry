@@ -1,9 +1,14 @@
 // 整理每日记录首页要显示的内容：日历、快捷投喂、合计、明细。
 
 import { parseAttributes } from '../ui/components/Markup';
-import type { DailyHomeView, DailyRecord, DayTotals, RecordReminder, RecordType, ReminderTone, TotalCell, WeekView } from '../ui/daily/types';
+import type { PlanSlot } from '../core/meal-plan';
+import type { DailyAsk, DailyHomeView, DailyRecord, DayTotals, RecordReminder, RecordType, ReminderTone, TotalCell, WeekView } from '../ui/daily/types';
+import { asksOn } from './auto-feed';
+import { isSnack } from './feed-draft';
 import { isFoodLog, logProduct } from './feeding-amount';
 import type { FeedingAmount, LegacyApp, LegacyLog, LogProduct } from './globals';
+import { dayTargets, isAway, pieceText, plannedOn, slotNames, slotStarts } from './meal-plan';
+import { foodCover } from './meal-plan-view';
 
 export const staples = ['dry', 'can', 'freeze'] as const;
 export const recordTypes: Record<RecordType, string> = { food: '喂食', medication: '用药', nursing: '护理' };
@@ -18,8 +23,11 @@ export function recordType({ Domain }: LegacyApp, log: LegacyLog): RecordType {
   return care === 'medication' ? 'medication' : 'food';
 }
 
-/** 零食用途的湿粮归到「零食」合计，不计入湿粮口粮。 */
-export const mealCategory = ({ Domain }: LegacyApp, log: LegacyLog) => Domain.logCountsAsMeal(log) ? log.category : 'treat';
+/** 零食罐、零食冻干和冻干粉末归到「零食」合计，不计入湿粮、冻干口粮。 */
+export function mealCategory({ Domain }: LegacyApp, log: LegacyLog): LegacyLog['category'] {
+  const snack = !Domain.logCountsAsMeal(log) || (log.category === 'freeze' && isSnack({ category: 'freeze', subtype: Domain.resolveLogProduct(log, true).subtype || log.subtype }));
+  return snack ? 'treat' : log.category;
+}
 
 export function knownBrand(product: LogProduct): string {
   const brand = String(product.brand || '').trim();
@@ -71,11 +79,12 @@ export const dateLabel = ({ Utils }: LegacyApp, date: string) => Utils.formatSen
 
 const unreadable = '每日记录无法核对。';
 
-export function buildHomeView(app: LegacyApp, logsByDate: Map<string, LegacyLog[]>, selected: string, today: string, weekEnd: string): DailyHomeView {
-  const { Storage, UI } = app;
+export function buildHomeView(app: LegacyApp, logsByDate: Map<string, LegacyLog[]>, selected: string, today: string, weekEnd: string): Omit<DailyHomeView, 'mealPlan' | 'restock'> {
+  const { Storage } = app;
   const preview = Storage.getPreviewSources();
-  const isToday = selected === today;
-  const home = { dateLabel: dateLabel(app, selected), week: weekView(app, logsByDate, selected, today, weekEnd), isToday };
+  // 凌晨 2 点前，前一天还在喂，也按今天显示
+  const feeding = app.Utils.getFeedingDate(), isToday = selected === today || selected === feeding;
+  const home = { dateLabel: dateLabel(app, selected), week: weekView(app, logsByDate, selected, today, weekEnd), isToday, beforeDawn: selected === today && feeding < today && !preview ? { date: feeding, text: `凌晨 ${app.FEEDING_DAY_START_HOUR} 点前喂的，还算 ${app.Utils.formatFeedingDate(feeding)}的` } : null };
   if (preview?.logs === '无法核对') {
     return { ...home, week: { ...home.week, hidden: true }, quickFeed: [], totals: unreadable, counts: '无法核对', records: unreadable };
   }
@@ -89,7 +98,7 @@ export function buildHomeView(app: LegacyApp, logsByDate: Map<string, LegacyLog[
     totals: preview?.mixed ? '数据来源不一致或无法核对，统计暂不可用。' : dayTotals(app, logs, selected, isToday),
     counts: (Object.keys(recordTypes) as RecordType[]).filter(type => counts[type])
       .map(type => `${recordTypes[type]} ${app.Utils.formatQuantity(counts[type], '次')}`).join(' · '),
-    records: sortedRecords(app, logs).flatMap(log => dailyRecords(app, log, UI.getFeedingAmount(log)))
+    records: withAsks(app, logs, selected)
   };
 }
 
@@ -140,7 +149,7 @@ function quickFeed(app: LegacyApp): DailyHomeView['quickFeed'] {
 }
 
 function dayTotals(app: LegacyApp, logs: LegacyLog[], selected: string, isToday: boolean): DayTotals {
-  const { state, Utils, UI, CATEGORIES } = app;
+  const { Utils, UI, CATEGORIES } = app;
   const totals = { dry: 0, can: 0, freeze: 0, treat: 0 };
   let unknown = 0;
   for (const log of logs) {
@@ -150,12 +159,12 @@ function dayTotals(app: LegacyApp, logs: LegacyLog[], selected: string, isToday:
     if (grams === null) unknown++;
     else totals[category as keyof typeof totals] += grams;
   }
-  const targets = state.settings.dailyFeedGrams || {};
+  const away = isAway(app, selected), targets = dayTargets(app, selected), planned = away || plannedOn(app, selected);
   const isYesterday = !isToday && selected === Utils.shiftDaysFromDate(Utils.getTodayStr(), -1);
   return {
     title: isToday ? '今日合计' : isYesterday ? '昨日合计' : '当日合计',
     isToday,
-    dateTag: isToday ? '' : Utils.formatFeedingDate(selected) + ' · 已结束',
+    dateTag: isToday ? selected < Utils.getLocalTodayStr() ? `算到凌晨 ${app.FEEDING_DAY_START_HOUR} 点` : '' : Utils.formatFeedingDate(selected) + (away ? ' · 出门' : ' · 已结束'),
     cells: staples.map((category): TotalCell => {
       const eaten = totals[category];
       const target = Number(targets[category]);
@@ -177,8 +186,20 @@ function dayTotals(app: LegacyApp, logs: LegacyLog[], selected: string, isToday:
     }),
     treatGrams: totals.treat > 0 ? Utils.formatNumber(totals.treat, 0) : '',
     unknown: unknown ? Utils.formatQuantity(unknown, '条') + '份量无法换算，未计入合计' : '',
-    noTargets: !staples.some(category => Number(targets[category]) > 0)
+    compared: away ? '出门，不比目标' : planned ? '对比餐单' : '对比每日喂食量',
+    planned,
+    noTargets: !planned && !staples.some(category => Number(targets[category]) > 0)
   };
+}
+
+/** 还没选是哪一罐的那几顿，排在各自的餐次里。 */
+function withAsks(app: LegacyApp, logs: LegacyLog[], date: string): (DailyRecord | DailyAsk)[] {
+  const asks = new Map(asksOn(app, date).map(ask => ['ask_' + ask.slot, ask]));
+  const holders = Array.from(asks, ([id, { slot }]) => ({ id, date, mealSlot: slot, auto: false, category: 'can', brand: '', name: '', itemId: '' }) as LegacyLog);
+  return sortedRecords(app, [...logs, ...holders]).flatMap((log): (DailyRecord | DailyAsk)[] => {
+    const ask = asks.get(log.id);
+    return ask ? [{ key: log.id, ask: ask.slot, name: slotNames[ask.slot] + '的罐头', cover: foodCover(app, ask.food, undefined) }] : dailyRecords(app, log, app.UI.getFeedingAmount(log));
+  });
 }
 
 /** 按时间先后；没有时间的排后面，按餐次排。 */
@@ -194,6 +215,8 @@ function sortedRecords(app: LegacyApp, logs: LegacyLog[]): LegacyLog[] {
   const time = (log: LegacyLog) => {
     const fed = feedingTime(app, log);
     if (fed) return fed + ':00';
+    // 补上的不知道几点喂的，按那一餐开始的时间排
+    if (log.auto !== undefined) return `${log.date}T${pad(slotStarts[Utils.normalizeMealSlot(log.mealSlot) as PlanSlot] ?? 23)}:00:00`;
     const created = createdAt(log);
     if (created) return `${created.getFullYear()}-${pad(created.getMonth() + 1)}-${pad(created.getDate())}T${timeLabel(created)}:${pad(created.getSeconds())}`;
     const seconds = clockSeconds(log);
@@ -213,7 +236,7 @@ function dailyRecords(app: LegacyApp, log: LegacyLog, amount: FeedingAmount): Da
   const product = logProduct(app, log);
   const brand = knownBrand(product);
   const slot = Utils.mealSlotOptions().find(option => option.id === Utils.normalizeMealSlot(log.mealSlot));
-  const shownAmount = type === 'nursing' ? String(log.amount || '').trim() || '1次' : dailyAmount(app, log, amount);
+  const shownAmount = type === 'nursing' ? String(log.amount || '').trim() || '1次' : log.scoops ? pieceText(app, log.scoops, '勺') : dailyAmount(app, log, amount);
   const converted = type === 'nursing' ? amount.secondary ?? '' : showsConversion(app, log) ? amount.secondary ?? '' : '';
   const parts = /^((?:约)?(?:\d[\d,]*(?:\.\d+)?(?:\/\d+)?|半))(\s*[a-zA-Z一-鿿].*)$/.exec(shownAmount);
   const cover = type === 'nursing' ? null : coverOf(app, log);
@@ -225,9 +248,10 @@ function dailyRecords(app: LegacyApp, log: LegacyLog, amount: FeedingAmount): Da
     tooltip: [name, log.note].filter(Boolean).join(' · '),
     cover,
     nursingIconHtml: type === 'nursing' ? Utils.nursingProjectIcon(name) : '',
-    outcome: type === 'medication' && log.medicationOutcome ? app.getMedicationOutcomeInfo(log.medicationOutcome, product.category) : null,
-    metaIcon: type === 'food' ? slot?.icon || 'utensils' : 'stethoscope',
-    meta: type === 'food' ? [slot?.label || '其他', brand].filter(Boolean).join(' · ') : brand,
+    outcome: type === 'medication' && log.medicationOutcome ? app.getMedicationOutcomeInfo(log.medicationOutcome) : null,
+    slot: type === 'food' ? slot?.id ?? '' : type,
+    slotLabel: type === 'food' ? slot?.label || '其他' : recordTypes[type],
+    brand: type === 'nursing' ? '' : brand,
     reminder: type === 'nursing' || isCareLog(app, log) ? careReminder(app, log, type, Utils.getTodayStr()) : null,
     note: String(log.note ?? '').trim(),
     amount: parts ? { number: parts[1]!, unit: parts[2]!, converted } : { number: shownAmount, unit: '', converted },
@@ -252,8 +276,10 @@ function coverOf(app: LegacyApp, log: LegacyLog): DailyRecord['cover'] {
 function recordTime(app: LegacyApp, log: LegacyLog): DailyRecord['time'] {
   const fed = feedingTime(app, log);
   if (fed) {
-    return { label: '喂食 ' + fed.slice(11), title: '实际喂食时间：' + fed.replace('T', ' '), nextDay: fed.slice(0, 10) === app.Utils.shiftDaysFromDate(log.date, 1) };
+    return { label: fed.slice(11), title: '实际喂食时间：' + fed.replace('T', ' '), nextDay: fed.slice(0, 10) === app.Utils.shiftDaysFromDate(log.date, 1) };
   }
+  if (log.auto) return { label: '按餐单补', title: '这一顿没有记，按餐单补上的', nextDay: false };
   const created = createdAt(log);
-  return created && { label: '记录 ' + timeLabel(created), title: '由记录 ID 推算的创建时间；实际喂食时间未知', nextDay: false };
+  // 护理和用药没有单独填时间，就用记录的时间；喂食写明是记录的时间，不是喂的时间
+  return created && { label: (isFoodLog(app, log) ? '记录 ' : '') + timeLabel(created), title: '由记录 ID 推算的创建时间；实际喂食时间未知', nextDay: false };
 }

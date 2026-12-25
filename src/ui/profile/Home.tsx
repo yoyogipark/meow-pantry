@@ -1,7 +1,6 @@
 // 档案首页：冰箱贴和护照两种主题。
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { displayDate } from '../../core/dates';
 import { UiIcon } from '../components/UiIcon';
 import { cx } from '../cx';
 import type { MedicalActions } from '../medical/types';
@@ -76,13 +75,13 @@ function Fridge({ view, actions }: { view: FridgeView; actions: ProfileActions }
             <span className="profile-magnet profile-magnet--age" aria-hidden="true" />
             <small className="profile-sticky-label">{view.name + '已经陪我们'}</small>
             <strong className="profile-sticky-age-value"><Age age={view.age} /></strong>
-            <span className="profile-sticky-meta">{'出生 ' + (displayDate(view.birthDate) || '未填写')}</span>
+            <span className="profile-sticky-meta">{'出生 ' + (view.birthDate || '未填写')}</span>
           </div>
           <div className="profile-sticky profile-sticky--birthday">
             <span className="profile-sticky-calendar-top"><small>{birthday ? '距离 ' + birthday.age + ' 岁生日' : '下一个生日'}</small></span>
             <span className="profile-sticky-birthday-main">
               <strong className="profile-sticky-birthday-count">{birthday ? <><span>{birthday.days}</span><small>天</small></> : '未填写'}</strong>
-              {birthday && <span className="profile-sticky-birthday-age">{displayDate(birthday.date)}</span>}
+              {birthday && <span className="profile-sticky-birthday-age">{birthday.date}</span>}
             </span>
             <span className="profile-sticky-progress" aria-hidden="true" data-progress={view.birthdayProgress.toFixed(2)}>
               {Array.from({ length: 10 }, (_, index) => <PawPrint key={index} color={index < filled ? '#E59AB0' : '#F3D5DC'} size={12} className={index < filled ? 'is-on' : undefined} />)}

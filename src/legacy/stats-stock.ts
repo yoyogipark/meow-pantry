@@ -3,6 +3,7 @@
 import { leftoversInOrder } from '../core/forecast';
 import type { FeedItem, MainNote, MainNoteNotice, MiniNote, StockView, TimelineProduct } from '../ui/stats/types';
 import type { LegacyApp, LegacyFlavor, LegacyItem, StockEntry } from './globals';
+import { dailyRate } from './meal-plan';
 import { coverOf } from './pantry-cards';
 
 export interface StockToggles { selectedEffect: string; effectListExpanded: boolean; timelineOpen: boolean; timelineExpanded: boolean; surplusExpanded: ReadonlySet<string> }
@@ -26,7 +27,7 @@ export function formatUnits({ Utils }: LegacyApp, totals: Record<string, number>
 
 export function buildStockView(app: LegacyApp, metrics: Metrics, today: string, toggles: StockToggles): StockView {
   const { state, Utils, Forecast } = app;
-  const forecasts = Forecast.compute(state.items, state.stockHistory, state.settings.dailyFeedGrams, today, today);
+  const rate = dailyRate(app), forecasts = Forecast.compute(state.items, state.stockHistory, rate.grams, today, today);
   const expired = expiredTasks(app);
   const next = feedNext(app, forecasts, today, toggles.surplusExpanded);
   const attention = expired.length + next.urgent.length + next.surplus.length;
@@ -35,7 +36,7 @@ export function buildStockView(app: LegacyApp, metrics: Metrics, today: string, 
     expired,
     feedNext: next,
     values: stockValues(app, metrics),
-    mainNotes: mainCategories.map(category => mainNote(app, category, metrics, forecasts, today)),
+    mainNotes: mainCategories.map(category => mainNote(app, category, metrics, forecasts, today, rate)),
     miniNotes: miniNotes(app, metrics),
     effects: effects(app, toggles),
     timeline: { open: toggles.timelineOpen, ...timeline(app, today, toggles.timelineExpanded) }
@@ -136,7 +137,7 @@ function feedNext(app: LegacyApp, forecasts: Forecasts, today: string, expanded:
   const portionsIn = (match: (item: LegacyItem) => boolean) =>
     state.items.filter(item => quantityOf(item) > 0 && match(item)).flatMap(item => portionsOf(app, item, today)).sort(byDays);
   const horizon = Number(state.settings.warnDays) || 60;
-  const grams = (value: number) => `≈${Utils.formatNumber(value, 0)} 克`;
+  const grams = (value: number) => `≈${Utils.formatNumber(value, 0)}g`;
   const isUrgent = (portion: Portion) => portion.days <= urgentDays;
 
   const view = (portion: Portion, tone: FeedItem['tone']): FeedItem => {
@@ -153,7 +154,7 @@ function feedNext(app: LegacyApp, forecasts: Forecasts, today: string, expanded:
       tone,
       deadline: days === Infinity ? '未填到期日期' : Math.round(days) === 0 ? (opening ? '今天吃完' : '今天到期')
         : `${Utils.formatNumber(days)} ${opening ? '天内吃完' : '天后到期'}`,
-      amount: portion.grams > 0 ? { value: (opened && !known ? '≈' : '') + Utils.formatNumber(portion.grams, 0), unit: '克' }
+      amount: portion.grams > 0 ? { value: (opened && !known ? '≈' : '') + Utils.formatNumber(portion.grams, 0), unit: 'g' }
         : { value: Utils.formatNumber(opened && known ? Math.max(0, quantity - 1) + fraction : quantity, 2), unit: item.unit || '件' },
       leftover: portion.leftover > 0.5 ? grams(portion.leftover) : '',
       blocked
@@ -196,7 +197,7 @@ function feedNext(app: LegacyApp, forecasts: Forecasts, today: string, expanded:
 
 // ---- 粮仓储备 ----
 
-function mainNote(app: LegacyApp, category: MainNote['category'], { catStats }: Metrics, forecasts: Forecasts, today: string): MainNote {
+function mainNote(app: LegacyApp, category: MainNote['category'], { catStats }: Metrics, forecasts: Forecasts, today: string, rate: ReturnType<typeof dailyRate>): MainNote {
   const { state, Domain, Utils, CATEGORIES } = app;
   const stock = catStats[category];
   const data = forecasts[category];
@@ -209,7 +210,7 @@ function mainNote(app: LegacyApp, category: MainNote['category'], { catStats }: 
 
   const notices: MainNoteNotice[] = [];
   if (data.days === null) {
-    if (!data.dailyGrams) notices.push({ kind: 'set-daily' });
+    if (!data.dailyGrams) notices.push(rate.planned ? { kind: 'text', text: rate.average ? '最近没有吃这一类' : '餐单里没有这一类' } : { kind: 'set-daily' });
     else if (!data.samples || data.realStock) notices.push({ kind: 'text', text: '暂无可换算库存' });
   }
   if (data.samples) notices.push({ kind: 'text', text: '示例库存未计入预测' });
@@ -243,7 +244,7 @@ function mainNote(app: LegacyApp, category: MainNote['category'], { catStats }: 
     },
     total: data.grams > 0 ? `共 ${Utils.formatQuantity(Math.round(data.grams), '克')}${data.missing.length ? '（已换算）' : ''}`
       : data.samples && !data.realStock ? '示例库存' : data.missing.length ? '待补填' : formatUnits(app, stock.stockByUnit) || '无库存',
-    usage: Utils.formatQuantity(stock.skus, '批') + (data.dailyGrams ? ` · ${Utils.formatQuantity(data.dailyGrams, '克')}/天` : ''),
+    usage: Utils.formatQuantity(stock.skus, '批') + (data.dailyGrams ? ` · ${rate.average ? '约' : ''}${Utils.formatQuantity(data.dailyGrams, '克')}/天` : ''),
     average: Object.entries(stock.durationByUnit).map(([unit, { days, quantity }]) =>
       `每${unit}约 ${Utils.formatDays(Math.max(1, Math.round(days / quantity))).text}`).join(' · '),
     notices

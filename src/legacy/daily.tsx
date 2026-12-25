@@ -1,7 +1,7 @@
 // 把每日记录页接到旧代码上。旧代码照旧调用 UI.renderDailyView() 等函数，调用返回时页面已经更新。
 
 import { askDeleteLog } from './log-actions';
-import type { DailyActions, HistoryFilter } from '../ui/daily/types';
+import type { DailyActions, DailyHomeView, HistoryFilter } from '../ui/daily/types';
 import { DailyPage } from '../ui/daily/DailyPage';
 import { pageMounter } from '../ui/mountPage';
 import { remeasureAll } from '../ui/useRemeasure';
@@ -10,6 +10,8 @@ import { buildRemindersView, dueReminders } from './daily-reminders';
 import { buildHomeView } from './daily-view';
 import { feedingAmount } from './feeding-amount';
 import { legacyApp, type LegacyLog } from './globals';
+import { installMealPlan } from './meal-plan-ui';
+import { buildRestock, hideRestock } from './restock';
 
 const historyPage = 12;
 
@@ -17,15 +19,18 @@ export function installDaily(): void {
   const app = legacyApp();
   const { Utils } = app;
   const mount = pageMounter('viewDaily');
+  const mealPlan = installMealPlan();
   let weekEnd = Utils.getLocalTodayStr();
   let showingHistory = false;
   let historyFilter: HistoryFilter = 'all';
   let historyLimit = historyPage;
   let historyScroll = 0;
-  let view: { home: ReturnType<typeof buildHomeView>; history: ReturnType<typeof buildHistoryView> };
+  let view: { home: DailyHomeView; history: ReturnType<typeof buildHistoryView> };
   let reminders: ReturnType<typeof buildRemindersView> = null;
 
-  const selectedDate = () => app.state.selectedLogDate || Utils.getLocalTodayStr();
+  /** 餐单只管今天；凌晨 2 点前还算前一天，那时日历上的今天不放餐单，只写一行说明。数据读不出来时不显示。 */
+  const showsPlan = () => selectedDate() === Utils.getFeedingDate() && !app.Storage.getPreviewSources();
+  const selectedDate = () => app.state.selectedLogDate || Utils.getFeedingDate();
 
   function buildView(logs: LegacyLog[]) {
     const byDate = new Map<string, LegacyLog[]>();
@@ -37,7 +42,7 @@ export function installDaily(): void {
     // 只重算看得见的那个视图，另一个留着上次的内容
     if (!view || !showingHistory) syncWeek(selectedDate());
     return {
-      home: view && showingHistory ? view.home : buildHomeView(app, byDate, selectedDate(), today, weekEnd),
+      home: view && showingHistory ? view.home : { ...buildHomeView(app, byDate, selectedDate(), today, weekEnd), mealPlan: showsPlan() ? mealPlan.view() : null, restock: showsPlan() ? buildRestock(app) : null },
       history: view && !showingHistory ? view.history : buildHistoryView(app, byDate, historyFilter, historyLimit, today)
     };
   }
@@ -95,6 +100,7 @@ export function installDaily(): void {
   }
 
   const actions: DailyActions = {
+    plan: mealPlan.actions,
     add: () => app.UI.openFeedModal?.('', entryDate(), false, false, true),
     feed: itemId => app.UI.openFeedModal?.(itemId, entryDate(), false, false, true),
     shiftWeek(days) {
@@ -111,9 +117,8 @@ export function installDaily(): void {
       update();
     },
     goToday() {
-      const today = Utils.getLocalTodayStr();
-      selectDate(today);
-      syncWeek(today, true);
+      selectDate(Utils.getFeedingDate());
+      syncWeek(Utils.getLocalTodayStr(), true);
       update();
       focusSelectedDay();
     },
@@ -123,6 +128,18 @@ export function installDaily(): void {
     recordReminder(logId) {
       const log = app.state.logs.find(entry => entry.id === logId);
       if (log) app.UI.openFeedFromReminder?.(log);
+    },
+    openRestock() {
+      app.state.statsSubTab = 'stock';
+      app.UI.switchTab!('stats');
+      app.Stats.renderStatsView!();
+      document.querySelector('#statsSubViewStock .feeding-overview')?.scrollIntoView?.({ block: 'center' });
+    },
+    hideRestock() {
+      const undo = hideRestock(app);
+      if (!undo) return;
+      update();
+      app.UI.showToast('已收起提醒', '', 'bottom', { label: '撤销', onClick() { undo(); update(); } });
     },
     openHistory,
     closeHistory,

@@ -23,6 +23,8 @@ export interface SettingsView {
   /** 设置数据无法核对：不显示任何选中项。 */
   settingsUnknown: boolean;
   dailyFeed: Record<FoodCategory, number>;
+  /** 用餐单时代替每日喂食量，例如「每天 猫粮 50克 · 湿粮 1罐」；没有餐单是 null。 */
+  mealPlan: string | null;
   missingWeight: { text: string; firstId: string } | null;
   warnDays: number;
   /** 当前临期批数，已格式化；没有临期时是空字符串。 */
@@ -32,6 +34,7 @@ export interface SettingsView {
 }
 
 export interface SettingsActions {
+  openMealPlan(): void;
   backUp(): void;
   importFile(input: HTMLInputElement): void;
   confirmPendingExport(): void;
@@ -181,6 +184,12 @@ function PreferencesCard({ view, actions }: { view: SettingsView; actions: Setti
       <CardHead id="settingsPreferencesTitle" icon="sliders-horizontal" iconStroke={1.75} title="偏好设置" subtitle="影响库存天数与到期提醒" />
       <div className="settings-preferences-card">
         <section id="dailyFeedSettings" className="settings-preference daily-feed-settings">
+          {view.mealPlan !== null ? (
+            <div className="meal-settings">
+              <div><h3 className="settings-card-title">喂食餐单</h3><p className="settings-pref-sub">{view.mealPlan}</p></div>
+              <button id="settingsMealPlanBtn" type="button" className="ios-btn-text" onClick={actions.openMealPlan}>修改 ›</button>
+            </div>
+          ) : <>
           <div className="daily-feed-heading">
             <h3 className="settings-card-title">每日喂食量</h3><p className="settings-pref-sub">用来计算可用天数</p>
           </div>
@@ -199,6 +208,11 @@ function PreferencesCard({ view, actions }: { view: SettingsView; actions: Setti
               </div>
             ))}
           </div>
+          <div className="meal-settings meal-settings--link">
+            <span className="settings-pref-sub">想按每顿来记？</span>
+            <button id="settingsMealPlanBtn" type="button" className="ios-btn-text" onClick={actions.openMealPlan}>设置喂食餐单 ›</button>
+          </div>
+          </>}
           <div id="settingsWeightAlert" className={cx('forecast-alert', !view.missingWeight && 'hidden-view')} role="status">
             {/* 「去补填」由 src/legacy/navigation.ts 统一处理 data-forecast-action */}
             {view.missingWeight && <>

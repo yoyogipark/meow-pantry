@@ -1,10 +1,12 @@
 // 全应用共用的确认弹窗（DESIGN-SYSTEM.md §5.0）。每次打开都是新的一张，选项回到默认。
 // 选了什么由 legacy/confirm.tsx 在点「确定」时从页面上读。
 
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Markup } from '../components/Markup';
 import { Photo } from '../components/Photo';
+import { StepButton } from '../components/StepButton';
 import { cx } from '../cx';
+import { usageModes } from '../usageModes';
 import { useFieldEvent } from '../useFieldEvent';
 import { OpenDateMessage, OpenDatePicker } from './OpenDatePicker';
 import type { ConfirmView } from './types';
@@ -39,6 +41,26 @@ function Compare({ view }: { view: NonNullable<ConfirmView['compare']> }) {
   );
 }
 
+/** 用药方式。点「确定」时从藏着的下拉框读。 */
+function UsageMode({ hidden }: { hidden: boolean }) {
+  const [mode, setMode] = useState(''), select = useRef<HTMLSelectElement>(null);
+  const choose = (value: string) => {
+    select.current!.value = value;
+    setMode(value);
+  };
+  return (
+    <div id="confirmMedicationUsageModeWrap" className={cx(hidden && 'hidden-view', 'confirm-field sheet-card-row')}>
+      <span id="confirmUsageModeLabel">用药方式</span>
+      <select id="confirmMedicationUsageMode" hidden ref={select} defaultValue="" onChange={event => setMode(event.target.value)}>
+        <option value="">请选择</option>{usageModes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+      <div id="confirmUsageModeChoices" className="confirm-usage-choices" role="group" aria-labelledby="confirmUsageModeLabel" tabIndex={-1}>
+        {usageModes.map(([value, label]) => <button key={value} type="button" className="choice-chip" data-usage-mode={value} aria-pressed={mode === value} onClick={() => choose(mode === value ? '' : value)}>{label}</button>)}
+      </div>
+    </div>
+  );
+}
+
 export function ConfirmSheet({ view, actions }: { view: ConfirmView; actions: ConfirmActions }) {
   const { extra, meal, discard, record, quantities, openDate, facts, ok } = view;
   const sheet = useRef<HTMLDivElement>(null);
@@ -47,7 +69,7 @@ export function ConfirmSheet({ view, actions }: { view: ConfirmView; actions: Co
   const choosesQuantity = quantities.length > 1, row = choosesQuantity || Boolean(extra);
   return (
     <div className="modal-sheet confirm-sheet" ref={sheet}>
-      <div className="delete-log-handle sheet-swipe-zone" aria-hidden="true" />
+      <div className="sheet-grip sheet-swipe-zone" aria-hidden="true" />
       <div className="confirm-heading sheet-swipe-zone">
         <div>
           <h3 id="confirmTitle" className="confirm-sheet-title">{view.title}</h3>
@@ -67,6 +89,11 @@ export function ConfirmSheet({ view, actions }: { view: ConfirmView; actions: Co
           <div key={label} className={cx('sheet-card-row confirm-fact', long && 'is-long')}><span>{label}</span><strong className={cx(accent && 'is-accent')}>{value}{note && <small>{note}</small>}</strong></div>
         ))}
       </div>
+      {view.toggle && (
+        <div className="sheet-card">
+          <label className="date-sheet-switch"><span>{view.toggle.label}<small>{view.toggle.note}</small></span><input id="confirmToggle" type="checkbox" role="switch" defaultChecked /></label>
+        </div>
+      )}
       <div id="confirmCard" className={cx('sheet-card', !record && !row && !meal.shown && !view.usageMode && !discard && 'hidden-view')}>
         <div className={cx('delete-log-record sheet-card-row', !record && 'hidden-view')}>
           <span id="deleteLogCategoryIcon">{record && (record.cover ? <Photo cover={record.cover} /> : <Markup html={record.iconHtml} />)}</span>
@@ -90,19 +117,16 @@ export function ConfirmSheet({ view, actions }: { view: ConfirmView; actions: Co
           <span><span id="confirmMealQuantityLabel">{meal.label}</span><small>含已开封余量</small></span>
           <input id="confirmMealQuantity" type="number" min="1" max={meal.max} step="1" inputMode="numeric" placeholder="填数量" className="ios-input confirm-field-input" value={meal.value} />
         </label>
-        <label id="confirmMedicationUsageModeWrap" className={cx(!view.usageMode && 'hidden-view', 'confirm-field sheet-card-row')} htmlFor="confirmMedicationUsageMode">
-          {'用药方式 '}
-          <select id="confirmMedicationUsageMode" className="ios-input confirm-field-input"><option value="">请选择</option><option value="single">单次使用</option><option value="continuous">连续使用</option></select>
-        </label>
+        <UsageMode hidden={!view.usageMode} />
         <div id="confirmDiscardQuantityWrap" className={cx('discard-qty sheet-card-row', !discard && 'hidden-view')}>
           <div className="discard-qty-copy"><label id="confirmDiscardQuantityLabel" htmlFor="confirmDiscardQuantity">丢弃数量</label><small id="confirmDiscardMax">{discard?.most}</small></div>
           <div className="stepper" role="group" aria-label="丢弃数量">
-            <button type="button" className="stepper-btn" data-discard-step="-1" aria-label="减少数量" disabled={!discard?.canLess} onClick={() => actions.stepDiscard(-1)}>−</button>
+            <StepButton label="减少数量" data-discard-step="-1" disabled={!discard?.canLess} onClick={() => actions.stepDiscard(-1)} />
             <span className="stepper-value">
               <input id="confirmDiscardQuantity" type="number" min={discard?.min} max={discard?.max} step={discard?.step} readOnly={discard?.fixed} inputMode="decimal" aria-describedby="confirmDiscardMax" value={discard?.value ?? ''} />
               <span id="confirmDiscardUnit">{discard?.unit}</span>
             </span>
-            <button type="button" className="stepper-btn" data-discard-step="1" aria-label="增加数量" disabled={!discard?.canMore} onClick={() => actions.stepDiscard(1)}>+</button>
+            <StepButton plus label="增加数量" data-discard-step="1" disabled={!discard?.canMore} onClick={() => actions.stepDiscard(1)} />
           </div>
         </div>
       </div>

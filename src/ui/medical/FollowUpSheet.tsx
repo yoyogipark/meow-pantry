@@ -16,7 +16,7 @@ export function FollowUpSheet({ view, saving, onSave, onClose }:
   const error = !date ? '请选择复诊日期' : date < view.visitDate ? '复诊日期不能早于就诊日期' : '';
   return (
     <div className="modal-sheet confirm-sheet">
-      <div className="delete-log-handle sheet-swipe-zone" aria-hidden="true" />
+      <div className="sheet-grip sheet-swipe-zone" aria-hidden="true" />
       <div className="confirm-heading sheet-swipe-zone">
         <div><h3 id="followUpSheetTitle" className="confirm-sheet-title">添加复诊</h3><p id="followUpSheetSubtitle" className="delete-log-subtitle">{view.subtitle}</p></div>
       </div>
@@ -34,7 +34,7 @@ export function FollowUpSheet({ view, saving, onSave, onClose }:
           <div className="open-date-presets" role="group" aria-label="复诊日期快捷选择">
             {presets.map(([days, label]) => {
               const active = date === daysAfter(view.today, days);
-              return <button key={days} type="button" className={cx('pill-chip', active && 'active')} data-follow-up-offset={days} aria-pressed={active} onClick={() => setDate(daysAfter(view.today, days))}>{label}</button>;
+              return <button key={days} type="button" className={cx('choice-chip', active && 'active')} data-follow-up-offset={days} aria-pressed={active} onClick={() => setDate(daysAfter(view.today, days))}>{label}</button>;
             })}
           </div>
           <label className="date-sheet-switch">

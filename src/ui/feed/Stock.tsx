@@ -4,7 +4,7 @@ import { memo, useCallback, useRef, type MouseEvent } from 'react';
 import { Markup } from '../components/Markup';
 import { UiIcon } from '../components/UiIcon';
 import { cx } from '../cx';
-import { BatchPhoto, closeOnEscape, Select } from './parts';
+import { BatchPhoto, Choice, closeOnEscape, Select } from './parts';
 import type { BatchView, FeedActions, FeedView } from './types';
 
 function Batch({ batch }: { batch: BatchView }) {
@@ -110,8 +110,15 @@ export function StockArea({ view, actions }: { view: FeedView; actions: FeedActi
         </details>
       </div>
       <div id="feedFlavorFields" className={cx('flavor-control', !flavor.shown && 'hidden-view', flavor.shown && Boolean(values.flavorId) && 'has-selected-flavor')}>
-        <div className="feed-flavor-heading"><label htmlFor="feedFlavorSelect">{'实际喂食口味 '}<span className="required-mark" aria-hidden="true">*</span></label></div>
-        <Select id="feedFlavorSelect" className="ios-input" value={values.flavorId} options={flavor.options} disabled={flavor.fixed} required={flavor.shown && !flavor.fixed} />
+        <div className="feed-flavor-heading"><span id="feedFlavorLabel" className="feed-meal-label">{'实际喂食口味 '}<span className="required-mark" aria-hidden="true">*</span></span></div>
+        <div onInvalidCapture={event => {
+          // 藏着的下拉框弹不出浏览器自己的提示：改成打开列表
+          event.preventDefault();
+          actions.flavorMissing();
+          event.currentTarget.querySelector('details')!.open = true;
+        }}><Select id="feedFlavorSelect" hidden value={values.flavorId} options={flavor.options} disabled={flavor.fixed} required={flavor.shown && !flavor.fixed} />
+          <Choice id="feedFlavorPicker" labelledBy="feedFlavorLabel" placeholder="请选择口味" rows={flavor.rows} value={values.flavorId} locked={flavor.fixed} onSelect={actions.selectFlavor} />
+        </div>
       </div>
     </div>
   );
@@ -140,13 +147,14 @@ export function ManualProduct({ view, actions }: { view: FeedView; actions: Feed
         <input id="feedNameInput" type="text" required={manual.nameRequired} placeholder={manual.namePlaceholder} className="ios-input" value={values.name} />
       </div>
       <div id="feedCategoryField" className={cx(care && 'hidden-view')}>
-        <label htmlFor="feedCategorySelect">品类</label>
-        <Select id="feedCategorySelect" className="ios-input ios-input--card" value={values.category}
-          options={categories.map(([value, label]) => ({ value, label, disabled: value === 'med' && manual.homemade }))} />
+        <span id="feedCategoryLabel" className="feed-meal-label">品类</span>
+        <Select id="feedCategorySelect" hidden value={values.category} options={categories.map(([value, label]) => ({ value, label, disabled: value === 'med' && manual.homemade }))} />
+        <Choice id="feedCategoryPicker" labelledBy="feedCategoryLabel" placeholder="请选择" value={values.category} onSelect={actions.selectCategory}
+          rows={categories.filter(([value]) => value !== 'med' || !manual.homemade).map(([value, label]) => ({ value, label }))} />
       </div>
       <div>
         <label htmlFor="feedManualFlavor">实际喂食口味</label>
-        <input id="feedManualFlavor" className="ios-input" type="text" placeholder="选填，如 鸡肉口味" value={values.manualFlavor} />
+        <input id="feedManualFlavor" className="ios-input" type="text" placeholder="选填，例如：鸡肉口味" value={values.manualFlavor} />
       </div>
     </div>
   );

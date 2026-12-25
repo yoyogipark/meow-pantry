@@ -65,22 +65,16 @@ const allIcon = (
 );
 
 function Categories({ view, actions }: { view: PantryView; actions: PantryActions }) {
-  const bar = useRef<HTMLElement>(null), snackBar = useRef<HTMLElement>(null);
+  const bar = useRef<HTMLElement>(null);
   useToggledClass(bar, 'is-collapsed', view.categoriesCollapsed);
-  useToggledClass(snackBar, 'hidden-view', !view.snackCans.shown);
   return (
-    <>
-      <section id="categoryBar" className="filter-chips no-scrollbar" inert={view.categoriesCollapsed} aria-hidden={view.categoriesCollapsed} ref={bar}>
-        {view.categories.map(category => (
-          <button key={category.id} type="button" data-cat={category.id} className={cx('pill-chip', category.hidden && 'hidden-view', category.active && 'active')} onClick={() => actions.selectCategory(category.id)}>
-            {category.iconHtml ? <Markup html={category.iconHtml} /> : allIcon}{' ' + category.label + ' '}<span className="pill-chip-count">{category.count}</span>
-          </button>
-        ))}
-      </section>
-      <section id="snackCanBar" className="filter-chips no-scrollbar hidden-view" ref={snackBar}>
-        <button type="button" id="snackCanFilterBtn" className={cx('pill-chip', view.snackCans.active && 'active')} aria-pressed={view.snackCans.active} onClick={actions.toggleSnackCans}>只看罐头</button>
-      </section>
-    </>
+    <section id="categoryBar" className="filter-chips no-scrollbar" inert={view.categoriesCollapsed} aria-hidden={view.categoriesCollapsed} ref={bar}>
+      {view.categories.map(category => (
+        <button key={category.id} type="button" data-cat={category.id} className={cx('filter-chip', category.hidden && 'hidden-view')} aria-pressed={category.active} onClick={() => actions.selectCategory(category.id)}>
+          {category.iconHtml ? <Markup html={category.iconHtml} /> : allIcon}{' ' + category.label + ' '}<small>{category.count}</small>
+        </button>
+      ))}
+    </section>
   );
 }
 
@@ -96,7 +90,7 @@ function Filters({ view, actions }: { view: PantryView; actions: PantryActions }
   return (
     <section className="ios-card pantry-filters">
       <div className="pantry-search-row">
-        <div className="pantry-search-field">
+        <div className="search-field">
           <input id="searchInput" type="search" placeholder="搜索品牌、口味、位置" aria-label="搜索品牌、口味、位置" className="ios-input" ref={search} onInput={event => actions.search(event.currentTarget.value)} />
           <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
         </div>

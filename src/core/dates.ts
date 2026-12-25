@@ -2,7 +2,7 @@
 
 const pattern = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** 2026-12-02 → 2026.12.02；不是日期就原样返回。 */
+/** 2026-12-02 → 2026.12.02，不是日期就原样返回。只给护照用（印章的样子）；其他地方直接写 2026-12-02。 */
 export function displayDate(value: string | undefined): string {
   const match = pattern.exec(value || '');
   return match ? match[1] + '.' + match[2] + '.' + match[3] : value || '';

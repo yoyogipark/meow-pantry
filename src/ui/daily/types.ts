@@ -1,5 +1,9 @@
 // 每日记录页要显示的内容。文字都已经格式化好，组件只管排版。
 
+import type { PlanSlot } from '../../core/meal-plan';
+import type { Cover } from '../components/Photo';
+import type { PlanCardActions, PlanCardView } from '../meal/types';
+
 export type RecordType = 'food' | 'medication' | 'nursing';
 export type HistoryFilter = 'all' | RecordType;
 export type ReminderTone = '' | 'warning' | 'danger';
@@ -8,12 +12,26 @@ export interface DailyHomeView {
   dateLabel: string;
   week: WeekView;
   quickFeed: { itemId: string; label: string }[];
+  /** 今日餐单；看以前的日子时是 null。 */
+  mealPlan: PlanCardView;
+  /** 粮快吃完了；够吃，或者看以前的日子时是 null。 */
+  restock: RestockView | null;
   /** 字符串表示不能统计的原因。 */
   totals: DayTotals | string;
   counts: string;
   /** 字符串表示记录读不出来。 */
-  records: DailyRecord[] | string;
+  records: (DailyRecord | DailyAsk)[] | string;
   isToday: boolean;
+  /** 凌晨 2 点前看日历上的今天：喂食还算前一天。 */
+  beforeDawn: { date: string; text: string } | null;
+}
+
+export interface RestockView {
+  title: string;
+  iconHtml: string;
+  /** 已经没有能吃的，例如「冻干吃完了」。 */
+  gone: string[];
+  low: { label: string; days: string }[];
 }
 
 export interface WeekView {
@@ -33,6 +51,10 @@ export interface DayTotals {
   cells: TotalCell[];
   treatGrams: string;
   unknown: string;
+  /** 右上角说明和什么比。 */
+  compared: string;
+  /** 按餐单比较：没有目标的类别不用去设置。 */
+  planned: boolean;
   /** 一个目标都没设。 */
   noTargets: boolean;
 }
@@ -50,6 +72,8 @@ export interface TotalCell {
   status: { key: 'ok' | 'low' | 'over' | 'none'; label: string; note: string } | null;
 }
 
+/** 按餐单该喂罐头、却没记：等用户选是哪一罐。 */
+export interface DailyAsk { key: string; ask: PlanSlot; name: string; cover: Cover }
 export interface DailyRecord {
   key: string;
   logId: string;
@@ -59,8 +83,10 @@ export interface DailyRecord {
   cover: { src: string; photoId?: string; category?: string } | null;
   nursingIconHtml: string;
   outcome: Outcome | null;
-  metaIcon: string;
-  meta: string;
+  /** 猫爪的颜色：哪一顿，或者 medication、nursing。 */
+  slot: string;
+  slotLabel: string;
+  brand: string;
   reminder: RecordReminder | null;
   note: string;
   amount: { number: string; unit: string; converted: string };
@@ -107,7 +133,7 @@ export interface HistoryDay {
   day: number;
   weekday: string;
   isToday: boolean;
-  foods: { totals: string; status: { key: 'ok' | 'low' | 'over'; label: string } | null; times: string; firstName: string; more: string; clock: string } | null;
+  foods: { totals: string; status: { key: 'ok' | 'low' | 'over' | 'away'; label: string } | null; times: string; firstName: string; more: string; clock: string } | null;
   /** 「全部」里的一行文字。 */
   medication: string;
   nursing: string;
@@ -125,6 +151,7 @@ export interface HistoryBlock {
 }
 
 export interface DailyActions {
+  plan: PlanCardActions;
   add(): void;
   feed(itemId: string): void;
   shiftWeek(days: number): void;
@@ -133,6 +160,8 @@ export interface DailyActions {
   editLog(logId: string): void;
   deleteLog(logId: string): void;
   recordReminder(logId: string): void;
+  openRestock(): void;
+  hideRestock(): void;
   openHistory(): void;
   closeHistory(): void;
   filterHistory(filter: HistoryFilter): void;

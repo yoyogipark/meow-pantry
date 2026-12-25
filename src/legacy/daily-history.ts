@@ -4,6 +4,7 @@ import type { HistoryBlock, HistoryDay, HistoryFilter, HistoryView, RecordType }
 import { careReminder, clockSeconds, createdAt, feedingTime, isCareLog, knownBrand, mealCategory, nursingProjects, recordType, recordTypes, staples, timeLabel } from './daily-view';
 import { isFoodLog, logProduct } from './feeding-amount';
 import type { LegacyApp, LegacyLog } from './globals';
+import { dayTargets, isAway } from './meal-plan';
 
 export function buildHistoryView(app: LegacyApp, logsByDate: Map<string, LegacyLog[]>, filter: HistoryFilter, limit: number, today: string): HistoryView {
   const { Utils, Storage } = app;
@@ -81,7 +82,8 @@ function foodSummary(app: LegacyApp, foods: LegacyLog[], date: string, today: st
   }
   return {
     totals: foodTotals(app, foods),
-    status: targetStatus(app, foods, date, today),
+    // 凌晨 2 点前，前一天还没喂完，先不下结论
+    status: targetStatus(app, foods, date, date === app.Utils.getFeedingDate() ? date : today),
     times: app.Utils.formatQuantity(foods.length, '次'),
     firstName: names.values().next().value ?? '',
     more: names.size > 1 ? ` 等${names.size}种` : '',
@@ -103,8 +105,9 @@ function foodTotals(app: LegacyApp, foods: LegacyLog[]): string {
 }
 
 /** 和每日目标比较。只要有一笔份量不确定就不判断；零食不算，目标只加当天喂过的类别。 */
-function targetStatus(app: LegacyApp, foods: LegacyLog[], date: string, today: string): { key: 'ok' | 'low' | 'over'; label: string } | null {
-  const targets = app.state.settings.dailyFeedGrams || {};
+function targetStatus(app: LegacyApp, foods: LegacyLog[], date: string, today: string): { key: 'ok' | 'low' | 'over' | 'away'; label: string } | null {
+  if (isAway(app, date)) return { key: 'away', label: '出门' };
+  const targets = dayTargets(app, date);
   const meals = foods.filter(log => mealCategory(app, log) !== 'treat');
   let eaten = 0;
   for (const log of meals) {
@@ -138,7 +141,7 @@ function medicationBlock(app: LegacyApp, log: LegacyLog): HistoryBlock {
   const product = logProduct(app, log);
   return {
     name: product.name,
-    outcome: log.medicationOutcome ? app.getMedicationOutcomeInfo(log.medicationOutcome, product.category) : null,
+    outcome: log.medicationOutcome ? app.getMedicationOutcomeInfo(log.medicationOutcome) : null,
     amount: String(log.amount || '').trim(),
     detail: [knownBrand(product) || String(log.note || '').trim(), clockLabel(app, log)].filter(Boolean).join(' · '),
     time: '',

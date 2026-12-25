@@ -31,6 +31,8 @@ export interface FeedValues {
 }
 
 export interface FeedOption { value: string; label: string; hidden?: boolean; disabled?: boolean }
+/** 展开列表里的一行。left：右边写剩多少。 */
+export interface ChoiceRow { value: string; label: string; left?: string; badge?: BatchView['badges'][number] | null; disabled?: boolean }
 /** 小胶囊选项。 */
 export interface ChipView { value: string; label: string; active: boolean }
 export interface RatingChip extends ChipView { emoji: string }
@@ -92,7 +94,7 @@ export interface FeedView {
     count: string;
     manualChoices: { id: string; title: string; note: string }[];
   };
-  flavor: { shown: boolean; fixed: boolean; options: FeedOption[] };
+  flavor: { shown: boolean; fixed: boolean; options: FeedOption[]; /** 开着的在前，喂完的在后。 */ rows: ChoiceRow[] };
   expired: { shown: boolean; text: string; canSwap: boolean };
   manual: {
     shown: boolean; title: string; homemade: boolean; brandRequired: boolean; brandPlaceholder: string; nameLabel: string; nameRequired: boolean; namePlaceholder: string;
@@ -102,7 +104,11 @@ export interface FeedView {
     error: string; invalid: string; warning: string; long: boolean; chips: PortionChip[]; reopen: string;
   };
   opening: { shown: boolean; off: boolean; title: string; help: string };
-  deduct: { shown: boolean; off: boolean; message: string };
+  deduct: {
+    shown: boolean; off: boolean; message: string;
+    /** 不知道一件有几粒，只记录：不显示开关；swap 是「换新包了 ›」，不能换时为空。 */
+    recordOnly: { help: string; swap: string } | null;
+  };
 
   ratings: { options: FeedOption[]; chips: RatingChip[] };
   outcomes: RatingChip[];
@@ -134,11 +140,17 @@ export interface FeedActions {
   chooseDate(): void;
   selectDate(date: string): void;
   selectBatch(id: string): void;
+  selectFlavor(id: string): void;
+  /** 没选口味就保存。 */
+  flavorMissing(): void;
+  selectCategory(category: string): void;
+  selectUsageMode(mode: string): void;
   backToStock(): void;
   toggleProject(): void;
   selectUnit(grams: boolean): void;
   selectPortion(chip: PortionChip): void;
   recordOpening(): void;
+  swapPack(): void;
   rate(value: string): void;
   selectOutcome(value: string): void;
   selectReminder(value: string): void;

@@ -73,7 +73,7 @@ const flows = {
     await app.openFeedFromCard();
     await app.feedPortion('半罐');
     await app.saveFeed();
-    await app.cardShows('三文鱼罐', '开封余 1/2罐', '在库 3', '开封 1');
+    await app.cardShows('三文鱼罐', '余 1/2罐', '在库 3', '开封 1');
     await app.undoFromToast();
     await app.toast('已撤销');
     await app.cardShows('三文鱼罐', '在库 3', '开封 0');
@@ -85,22 +85,22 @@ const flows = {
     await app.feedAmount('30');
     await app.palatability('love');
     await app.saveFeed();
-    await app.cardShows('三文鱼罐', '开封余 64.7%罐', '开封 1');
+    await app.cardShows('三文鱼罐', '余 64.7% · 55g', '开封 1');
     await app.tab('daily');
-    assert.match(await app.dailyRow('三文鱼罐'), /30 ?克/);
-    assert.match(await app.dailyTotal('湿粮'), /30 ?克/);
+    assert.match(await app.dailyRow('三文鱼罐'), /30 ?g/);
+    assert.match(await app.dailyTotal('湿粮'), /30 ?g/);
 
     // 改份量只改记录，不动已经扣过的库存。
     await app.dailyMenu('edit');
     await app.feedAmount('50'); // 只填数字，沿用原来的克
     await app.saveFeed();
-    assert.match(await app.dailyRow('三文鱼罐'), /50 ?克/);
+    assert.match(await app.dailyRow('三文鱼罐'), /50 ?g/);
     await app.tab('pantry');
-    await app.cardShows('三文鱼罐', '开封余 64.7%罐');
+    await app.cardShows('三文鱼罐', '余 64.7% · 55g');
 
     await app.reload();
     await app.tab('daily');
-    assert.match(await app.dailyRow('三文鱼罐'), /50 ?克/);
+    assert.match(await app.dailyRow('三文鱼罐'), /50 ?g/);
     await app.dailyMenu('delete');
     assert.match(await app.confirmTitle(), /删除这条记录/);
     await app.confirm();
@@ -145,6 +145,106 @@ const flows = {
     await app.leaveWithoutSaving();
     assert.equal(await app.itemFormOpen(), false);
     await app.cardShows('什锦罐', '流程牌');
+  },
+
+  async '看大图：品牌单独一行，商品名写全'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addCan();
+    await page.evaluate(() => {
+      const item = MeowPantry.state.items.find(entry => entry.name === '三文鱼罐');
+      Object.assign(item, { brand: "Betty's Landhausküche", name: '袋鼠肉&土豆味(含牛磺酸)主食罐头成猫配方加量装', batchCode: '拼多多' });
+      MeowPantry.UI.openLightbox(item);
+    });
+    assert.match(await page.text('#lightboxTitle'), /^Betty's Landhausküche 袋鼠肉&土豆味\(含牛磺酸\)主食罐头成猫配方加量装$/);
+    assert.match(await page.text('#lightboxMeta'), /^生产日期：.* ｜ 到期日期：.* 购入渠道：拼多多$/);
+    assert.equal(await page.evaluate(() => {
+      const title = document.getElementById('lightboxTitle'), close = document.getElementById('closeLightboxBtn');
+      return title.scrollWidth <= title.clientWidth && title.scrollHeight <= title.clientHeight + 1 && title.getBoundingClientRect().right < close.getBoundingClientRect().left;
+    }), true, '名字没有被截断，也不碰到 ×');
+    await page.tap('#closeLightboxBtn');
+  },
+
+  async '还剩多少：改余量、撤销、只核销开着的一袋、一次一罐可以补记'(app) {
+    const { page } = app;
+    const dry = () => page.evaluate(() => { const item = MeowPantry.state.items.find(entry => entry.name === '鸡肉猫粮'); return [item.quantity, item.isOpened, item.openRemainFraction]; });
+    await app.clearSamples();
+    await app.addItem({ category: 'dry', brand: '测试牌', name: '鸡肉猫粮', grams: '1500', quantity: '2', produced: '2026-11-01' });
+    await page.evaluate(() => new Promise(resolve => {
+      const { state, Storage, UI } = MeowPantry;
+      Object.assign(state.items.find(item => item.name === '鸡肉猫粮'), { isOpened: true, openedDate: '2026-11-20', openDaysLimit: 45, openRemainFraction: 0.55 });
+      state.settings.dailyFeedGrams.dry = 50;
+      Storage.saveToStorage(false, () => { UI.renderAll(); resolve(); });
+    }));
+    await app.cardShows('鸡肉猫粮', '余 55% · 825g');
+    await app.openCardMenu();
+    assert.match(await page.text('.card-overflow-menu:not(.hidden-view)'), /还剩多少 改余量、吃完了/);
+    await page.tap('[data-action=change-left]');
+    assert.match(await page.text('.left-sheet'), /在库 2 ?袋.*原来 55% · 825g · 约 16 天/);
+    assert.equal(await page.evaluate(() => document.getElementById('saveLeftBtn').disabled), true, '没改不能保存');
+
+    // 选袋子，或者自己填克数、百分比
+    await page.tap('[data-left="50"]');
+    assert.equal(await page.evaluate(() => document.getElementById('leftAmount').value), '750');
+    assert.match(await page.text('#leftSummary'), /现在 50% · 750g · 约 15 天/);
+    await page.type('#leftAmount', '1600');
+    assert.match(await page.text('#leftAmountHint'), /太多了，一整袋是 1,?500g/);
+    assert.equal(await page.evaluate(() => document.getElementById('saveLeftBtn').disabled), true);
+    await page.type('#leftAmount', '600');
+    await page.tap('[data-left-unit="%"]');
+    assert.equal(await page.evaluate(() => document.getElementById('leftAmount').value), '40');
+    await page.tap('#saveLeftBtn');
+    await app.toast('余量已改为 40%');
+    await app.cardShows('鸡肉猫粮', '余 40% · 600g', '在库 2');
+    const history = await app.stockHistory();
+    assert.ok(history.includes('余量校正 55% → 40%（825g → 600g）'), history);
+    await app.closeHistory();
+    await app.tab('daily');
+    assert.equal(await app.dailyRowCount(), 0, '不算喂食');
+    await app.tab('pantry');
+
+    // 撤销
+    await app.cardMenu('change-left');
+    await page.tap('[data-left="10"]');
+    await page.tap('#saveLeftBtn');
+    await app.toast('余量已改为 10%');
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    assert.deepEqual(await dry(), [2, true, 0.4]);
+
+    // 吃完了：默认只核销开着的一袋
+    await app.cardMenu('change-left');
+    await page.tap('[data-left="0"]');
+    assert.match(await page.text('.left-sheet'), /只这 1 袋 全部 2 ?袋.*核销后在库还有 1 ?袋，没开封/);
+    await page.tap('#saveLeftBtn');
+    await app.toast('已核销 1袋');
+    await app.reload();
+    assert.deepEqual((await dry()).slice(0, 2), [1, false]);
+    // 没开封的还是「标记已吃完」
+    await app.openCardMenu();
+    assert.match(await page.text('.card-overflow-menu:not(.hidden-view)'), /标记已吃完/);
+    await page.tap('.card-overflow-trigger');
+
+    // 全部核销；罐头可以补记到每日记录
+    await app.addCan();
+    await page.evaluate(() => new Promise(resolve => {
+      const { state, Storage, UI } = MeowPantry;
+      Object.assign(state.items.find(item => item.name === '三文鱼罐'), { isOpened: true, openedDate: '2026-12-02', openRemainFraction: 0.5 });
+      Storage.saveToStorage(false, () => { UI.renderAll(); resolve(); });
+    }));
+    await app.search('三文鱼罐');
+    await app.cardMenu('change-left');
+    assert.equal(await page.evaluate(() => document.getElementById('saveLeftBtn').disabled), true, '半罐显示成 43g，没动过就不算改');
+    await page.tap('[data-left="0"]');
+    await page.tap('[data-left-finish=all]');
+    await page.tap('#leftLogMeal');
+    assert.equal(await page.evaluate(() => document.getElementById('saveLeftBtn').disabled), true, '要填实际吃了几罐');
+    await page.type('#leftPieces', '1');
+    await page.tap('#saveLeftBtn');
+    await app.toast('已核销库存并补记喂食');
+    await app.tab('daily');
+    assert.match(await app.dailyRow('三文鱼罐'), /1\/2罐|43 ?g/);
+    assert.equal(await page.evaluate(() => MeowPantry.state.items.find(item => item.name === '三文鱼罐' && !item.sourceBatchId).quantity), 0);
   },
 
   async '喂整罐、全部核销、流水、复购入库'(app) {
@@ -241,7 +341,7 @@ const flows = {
     // 从提醒记一次用药，提醒随之消失。
     await page.tap('.daily-care-reminder-summary');
     await page.tap('[data-record-reminder]');
-    await page.choose('#feedMedicationUsageMode', 'single');
+    await page.tap('#feedUsageModeChoices [data-usage-mode=single]');
     await app.saveFeed();
     await app.waitConfirm('是否核销');
     await app.confirm();
@@ -295,7 +395,7 @@ const flows = {
     await page.type('#feedNameInput', '驱虫滴剂');
     await app.feedAmount('1支');
     await page.tap('[data-outcome=smooth]');
-    await page.choose('#feedMedicationUsageMode', 'single');
+    await page.tap('#feedUsageModeChoices [data-usage-mode=single]');
     await page.tap('[data-medication-reminder="30"]');
     await app.saveFeed();
     assert.match(await app.bodyText(), /驱虫滴剂/);
@@ -395,7 +495,7 @@ const flows = {
     await page.type('[name=weightKg]', '3.9');
     await page.tap('[type=submit]', '保存体重');
     await app.toast('体重记录已保存');
-    assert.match(await app.bodyText(), /较上次 \+0\.3 kg/);
+    assert.match(await app.bodyText(), /较上次 \+0\.3kg/);
     await page.tap('[data-action=weight-history]');
     await page.tap('[data-action=weight-edit]', '2026-11-01');
     await page.tap('[data-action=weight-delete]');
@@ -549,7 +649,7 @@ const flows = {
     await app.dailyFeed('can', '1.5');
     assert.equal((await app.settings()).can, '80', '不接受小数，退回原来的值');
     await app.tab('stats');
-    assert.match(await app.bodyText(), /60 ?克\/天/);
+    assert.match(await app.bodyText(), /60 ?g\/天/);
 
     // 改预警天数后，「现在有 N 批临期」要马上跟着变。
     await app.tab('pantry');
@@ -617,6 +717,62 @@ const flows = {
     assert.equal(await dot(), false, '备份后没有红点');
   },
 
+  async '粮快吃完了：不到 7 天才出现，点了去看粮仓储备，知道了能撤销，吃完再提醒一次，补货后重新算'(app) {
+    const { page } = app;
+    const shown = () => page.has('#dailyRestock');
+    const says = async text => assert.equal(await page.text('#dailyRestock .meal-sub'), text);
+    await app.clearSamples();
+    await app.addDry({ name: '大袋猫粮', quantity: '1' });
+    await app.tab('daily');
+    assert.equal(await shown(), false, '1500g 够吃 30 天');
+
+    await app.tab('pantry');
+    await app.cardMenu('delete');
+    await app.confirm();
+    await app.addDry({ name: '小袋猫粮', grams: '200', quantity: '1', price: '20' });
+    await app.tab('daily');
+    await says('约剩 猫粮 4 天');
+    await page.tap('#dailyWeekDays button', undefined, { index: 0 });
+    assert.equal(await shown(), false, '以前的日子不提醒');
+    await page.tap('#dailyWeekDays button', undefined, { index: 6 });
+
+    await page.tap('#openRestockBtn');
+    await page.waitFor('#statsSubViewStock .feeding-overview');
+    assert.match(await page.text('.forecast-tile--dry .fnote-days'), /4\s*天/, '和粮仓储备的天数一样');
+
+    await app.tab('daily');
+    await page.tap('#hideRestockBtn');
+    await app.toast('已收起提醒');
+    assert.equal(await shown(), false);
+    await app.undoFromToast();
+    await page.waitFor('#dailyRestock');
+    await page.tap('#hideRestockBtn');
+    await app.reload();
+    await app.tab('daily');
+    assert.equal(await shown(), false, '重新打开也记得');
+
+    // 一次吃完：再提醒一次
+    await app.openQuickFeed();
+    await app.pickFeedBatch('小袋猫粮');
+    await app.feedAmount('200');
+    await app.submitFeed();
+    await app.waitConfirm('会超过每日目标');
+    await app.confirm();
+    await app.feedSaved();
+    await app.waitConfirm('这袋已用完，是否核销');
+    await app.confirm();
+    await page.waitFor('#dailyRestock', '粮吃完了');
+    await says('猫粮吃完了');
+    await page.tap('#hideRestockBtn');
+    assert.equal(await shown(), false);
+
+    await app.tab('pantry');
+    await app.addDry({ name: '新买猫粮', grams: '300', quantity: '1', price: '20' });
+    await app.tab('daily');
+    await page.waitFor('#dailyRestock', '粮快吃完了');
+    await says('约剩 猫粮 6 天');
+  },
+
   async '喂养分析：处理过期、记喂食、跳转、评价和品牌筛选'(app) {
     const { page } = app;
     await app.tab('settings');
@@ -636,7 +792,7 @@ const flows = {
     await page.tap('#priorityFeedList [data-priority-feed]', undefined, { index: 0 });
     await app.feedAmount('20g');
     await app.saveFeed();
-    assert.match(await page.text('#priorityFeedList .attention-row', '金枪鱼主食罐'), /余 23 克/);
+    assert.match(await page.text('#priorityFeedList .attention-row', '金枪鱼主食罐'), /余 23 ?g/);
 
     // 到期时间轴默认收起；展开后刷新页面还是展开的。
     const timelineOpen = () => page.evaluate(() => document.querySelector('.feeding-timeline').open);
@@ -711,7 +867,7 @@ const flows = {
     await app.openFeedFromCard();
     await app.saveFeed();
     await app.reload();
-    await app.cardShows('三文鱼罐', '开封余 1/2罐');
+    await app.cardShows('三文鱼罐', '余 1/2罐');
     await app.tab('daily');
     assert.equal(await app.dailyRowCount(), 1);
 
@@ -720,6 +876,1133 @@ const flows = {
       Object.defineProperty(navigator.serviceWorker, 'controller', { get: () => ({ scriptURL: location.origin + '/install-git-test.js' }) });` });
     await app.reload();
     assert.equal(await blocked(), true, '版本包控制的页面断网时要拦住');
+  },
+
+  async '餐单：设好后点一下记好一顿，扣库存、换一罐、撤销'(app) {
+    await app.clearSamples();
+    await app.addDry();
+    await app.addCan({ name: '先到期的罐', produced: '2026-09-01' });
+    await app.addCan({ name: '晚到期的罐', produced: '2026-11-01' });
+    await app.tab('daily');
+    await app.openMealPlan();
+    assert.match(await app.planMeal('breakfast'), /鸡肉猫粮/);
+    await app.addPlanFood('dinner', '湿粮');
+    assert.equal(await app.planTotal(), '猫粮 50g · 湿粮 1罐');
+    await app.saveMealPlan();
+    await app.toast('喂食餐单已保存');
+    await app.reload();
+    await app.tab('daily');
+    assert.match(await app.dailyTotal('猫粮'), /0 ?g ?\/50 ?g/);
+    assert.match(await app.dailyTotal('湿粮'), /0 ?g ?\/85 ?g/);
+
+    // 早餐：一样，点一下就记好
+    assert.equal(await app.fedMeals(), 0);
+    await app.recordMeal('breakfast');
+    await app.toast('已记录早餐');
+    assert.match(await app.todayMeal('breakfast'), /^早餐 12:\d\d$/, '喂过的只写时间');
+    assert.equal(await app.fedMeals(), 1);
+    assert.match(await app.dailyRow('鸡肉猫粮'), /12:\d\d .*25 ?g/);
+
+    // 晚餐：默认开最先到期的，在「有变化」里换成另一罐
+    assert.match(await app.todayMeal('dinner'), /鸡肉猫粮 .*先到期的罐 1 ?罐/);
+    await app.adjustMeal('dinner');
+    await app.page.tap('#mealRecordBackdrop [data-meal-pick]', '换一罐');
+    await app.pickMealOption('晚到期的罐');
+    await app.saveMealSheet();
+    await app.toast('已记录晚餐 · 2样');
+    assert.equal(await app.dailyRowCount(), 3);
+    await app.tab('pantry');
+    await app.search('罐');
+    await app.cardShows('晚到期的罐', '在库 2');
+    await app.cardShows('先到期的罐', '在库 3');
+    await app.tab('daily');
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    assert.equal(await app.dailyRowCount(), 1);
+    assert.match(await app.todayMeal('dinner'), /鸡肉猫粮 .*先到期的罐 1 ?罐/, '换的那罐只管那一次');
+    await app.tab('pantry');
+    await app.cardShows('晚到期的罐', '在库 3', '开封 0');
+    await app.reload();
+    await app.tab('daily');
+    assert.match(await app.todayMeal('breakfast'), /^早餐 12:\d\d$/);
+    assert.equal(await app.page.evaluate(() => document.querySelectorAll('.meal-mini--fed').length), 1);
+  },
+
+  async '餐单：几份换着用，只改这一顿，补记先确认时间，停用后恢复每日喂食量'(app) {
+    await app.clearSamples();
+    await app.addDry();
+    await app.addCan();
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.addMeal('lunch');
+    await app.addMealPlan('can');
+    await app.addMealPlan('mixed');
+    await app.saveMealPlan();
+    assert.match(await app.todayPlan(), /猫粮 罐头 混合/);
+    assert.match(await app.todayMeal('lunch'), /记午餐/, '到点的那顿在大便签上');
+    assert.match(await app.todayMeal('breakfast'), /^早餐 还没记/, '过了时间还没记的贴一张小白条');
+    assert.match(await app.todayMeal('dinner'), /^晚餐 25 ?g$/);
+    const height = await app.mealNoteHeight();
+    await app.viewMeal('dinner');
+    assert.match(await app.todayMeal('dinner'), /记晚餐/, '点小便签换到大便签上');
+    assert.equal(await app.mealNoteHeight(), height, '换着看哪一顿，高度不变');
+
+    // 午餐时段已经到了：早餐要先确认时间
+    await app.adjustMeal('breakfast');
+    await app.page.tap('#closeMealRecordBtn');
+    await app.viewMeal('lunch');
+    await app.recordMeal('lunch');
+    await app.toast('已记录午餐');
+    assert.match(await app.dailyTotal('猫粮'), /25 ?g ?\/75 ?g/);
+
+    // 午餐记完，大便签换成还没记的早餐
+    await app.recordMeal('breakfast');
+    assert.equal(await app.mealSheetOpen(), true, '过了时间才记，先确认几点喂的');
+    await app.page.waitFor('#mealRecordBackdrop', '早餐的时间已经过了');
+    await app.page.tap('#closeMealRecordBtn');
+
+    // 连着点几下也不会漏，数据照常能改
+    for (const name of ['罐头', '混合', '猫粮', '混合', '猫粮']) await app.page.evaluate(text => Array.from(document.querySelectorAll('[data-meal-plan]')).find(button => button.innerText === text).click(), name);
+    assert.equal(await app.page.evaluate(() => document.querySelector('[data-meal-plan][aria-pressed=true]').innerText), '猫粮');
+
+    // 晚上改吃罐头：喂过的午餐不变
+    await app.choosePlan('罐头');
+    assert.match(await app.todayMeal('lunch'), /^午餐 12:\d\d$/);
+    assert.match(await app.dailyRow('鸡肉猫粮'), /25 ?g/);
+    assert.match(await app.todayMeal('dinner'), /1 ?罐/);
+    assert.match(await app.dailyTotal('猫粮'), /25 ?g ?\/25 ?g/);
+
+    // 只改这一顿：半罐，时间改早一点
+    await new Promise(resolve => setTimeout(resolve, 1800)); // 停手 1 秒后才保存
+    await app.reload();
+    await app.tab('daily');
+    assert.match(await app.todayMeal('dinner'), /1 ?罐/, '重新打开，选的那份还在');
+    await app.adjustMeal('dinner');
+    await app.page.tap('#mealRecordBackdrop .stepper-btn', '减少');
+    await app.page.tap('#mealRecordBackdrop .stepper-btn', '减少');
+    await app.page.choose('#mealRecordTime', '2026-12-02T11:45');
+    await app.saveMealSheet();
+    await app.toast('已记录晚餐');
+    assert.match(await app.todayMeal('dinner'), /^晚餐 11:45$/);
+    assert.match(await app.dailyRow('三文鱼罐'), /11:45.*半 ?罐/);
+    await app.openMealPlan();
+    await app.page.tap('[data-plan-tab]', '罐头', { exact: true });
+    assert.match(await app.planMeal('dinner'), /1罐/, '餐单不变');
+
+    // 改名字：点铅笔才变成输入框
+    await app.page.tap('#renameMealPlanBtn');
+    await app.page.type('#mealPlanName', '罐罐');
+    assert.equal(await app.page.evaluate(() => document.querySelector('[data-plan-tab][aria-pressed=true]').innerText), '罐罐');
+
+    // 没保存就离开要先问
+    await app.page.tap('[data-plan-meal=dinner] .meal-remove', undefined, { index: 0 });
+    await app.systemBack();
+    assert.match(await app.confirmTitle(), /放弃这次修改/);
+    await app.cancelConfirm();
+    await app.page.waitGone('#mealPlanTitle');
+
+    // 从设置页停用
+    await app.tab('settings');
+    assert.match(await app.page.text('#dailyFeedSettings'), /喂食餐单 猫粮、罐头、混合 · 共 3 份/);
+    await app.page.tap('#settingsMealPlanBtn');
+    await app.page.tap('[data-action=stop-meal-plan]');
+    await app.confirm();
+    await app.toast('已停用喂食餐单');
+    assert.equal((await app.settings()).dry, '50', '原来的每日喂食量还在');
+    await app.tab('daily');
+    assert.match(await app.dailyTotal('猫粮'), /\/50 ?g/);
+    await app.openMealPlan();
+    assert.equal(await app.page.evaluate(() => document.querySelectorAll('[data-plan-tab]').length), 3, '写好的餐单还留着');
+  },
+
+  async '保存没完成：导出的是 ZIP，能导回来'(app) {
+    await app.clearSamples();
+    await app.addDry({ name: '保存前的猫粮' });
+    // 保存途中又改了数据、没再保存：进入保护，编辑暂停
+    await app.page.evaluate(() => new Promise(resolve => {
+      const { state, Storage } = MeowPantry;
+      Storage.saveToStorage(false, resolve);
+      state.items[0].name = '还没存上的猫粮';
+    }));
+    await app.page.waitFor('#sessionSaveProtection', '本次保存失败');
+    await app.page.tap('#exportPreservedMemoryBtn');
+    const file = await app.downloaded(/preserved-.*\.zip$/);
+    await app.toast('已导出当前数据');
+    await app.page.tap('#retryFullSaveBtn');
+    await app.toast('当前数据已完整保存');
+    await app.tab('settings');
+    await app.clearAll();
+    await app.restoreZip(file, 'replace');
+    await app.tab('pantry');
+    await app.cardShows('还没存上的猫粮', '在库 2');
+  },
+
+  async '餐单：都喂完后，预读的照片不露出来'(app) {
+    await app.clearSamples();
+    await app.addDry();
+    await app.page.evaluate(() => new Promise(resolve => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 80;
+      canvas.getContext('2d').fillRect(0, 0, 80, 80);
+      const { state, Storage, UI } = MeowPantry;
+      delete state.items[0].photoIds;
+      state.items[0].images = [canvas.toDataURL('image/jpeg')];
+      Storage.saveToStorage(false, () => { UI.renderAll(); resolve(); });
+    }));
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.saveMealPlan();
+    // 照片要么被大便签整张盖住，要么看不见
+    const exposed = () => app.page.evaluate(() => {
+      const note = document.querySelector('.meal-now')?.getBoundingClientRect();
+      return Array.from(document.querySelectorAll('.meal-preload img')).filter(image => {
+        const box = image.getBoundingClientRect();
+        const covered = note && box.left >= note.left && box.right <= note.right && box.top >= note.top && box.bottom <= note.bottom;
+        return !covered && getComputedStyle(image.parentElement).opacity !== '0';
+      }).length;
+    });
+    const preloaded = () => app.page.evaluate(() => document.querySelectorAll('.meal-preload img').length);
+    assert.equal(await preloaded(), 1);
+    assert.equal(await exposed(), 0);
+    for (const slot of ['breakfast', 'dinner']) {
+      await app.recordMeal(slot);
+      await app.toast('已记录');
+      if (slot === 'breakfast') await app.toastGone();
+    }
+    assert.equal(await app.page.has('.meal-now'), false);
+    assert.equal(await preloaded(), 1);
+    assert.equal(await exposed(), 0, '没有大便签盖着时看不见');
+  },
+
+  async '餐单：零食写一次，每份都有；不算正餐，能记好几次'(app) {
+    await app.clearSamples();
+    await app.addDry();
+    await app.addCan();
+    await app.addItem({ category: 'freeze', brand: '奖励牌', name: '三文鱼块', subtype: '零食冻干', grams: '70', quantity: '1', produced: '2026-11-01' });
+    await app.page.evaluate(() => new Promise(resolve => {
+      const { state, Storage } = MeowPantry;
+      Object.assign(state.items.find(item => item.name === '三文鱼块'), { feedUsageUnit: '块', feedUsagePerItem: 10 });
+      Storage.saveToStorage(false, resolve);
+    }));
+    await app.tab('daily');
+    await app.openMealPlan();
+    // 正餐里选不到零食，零食里选不到正餐
+    await app.page.tap('[data-add-food=dinner]');
+    assert.doesNotMatch(await app.page.text('.meal-picker-options'), /三文鱼块/);
+    await app.page.tap('#closeMealPickerBtn');
+    await app.page.tap('[data-add-food=snack]');
+    assert.doesNotMatch(await app.page.text('.meal-picker-options'), /鸡肉猫粮|三文鱼罐/);
+    await app.pickMealOption('三文鱼块');
+    assert.match(await app.planMeal('snack'), /零食 每份餐单都有.*三文鱼块 .*零食冻干/);
+    assert.equal(await app.page.evaluate(() => document.querySelector('[data-plan-meal=snack] .meal-stepper-value input').value), '1');
+    assert.doesNotMatch(await app.planTotal(), /冻干/, '合计里没有零食');
+    await app.addMealPlan('can');
+    assert.match(await app.planMeal('snack'), /三文鱼块/, '换一份餐单，零食还在');
+    await app.saveMealPlan();
+    assert.match(await app.todayMeal('snack'), /^零食 1 ?块$/);
+    assert.match(await app.dailyTotal('冻干'), /^冻干 0 ?g$/, '零食不设正餐目标');
+
+    await app.viewMeal('snack');
+    assert.match(await app.todayMeal('snack'), /零食 .*1 ?块 三文鱼块 记零食/);
+    await app.recordMeal('snack');
+    await app.toast('已记录零食 · 1样');
+    assert.match(await app.dailyRow('三文鱼块'), /零食 \d\d:\d\d · 奖励牌 约7 ?g/);
+    assert.match(await app.dailyTotal('冻干'), /^冻干 0 ?g$/, '零食冻干不混进冻干合计');
+    assert.match(await app.page.text('#dailyTotals'), /零食 .*7 ?g/);
+    assert.match(await app.todayMeal('snack'), /^零食 12:\d\d$/);
+    assert.doesNotMatch(await app.todayMeal('breakfast'), /12:\d\d/, '不算喂过早餐');
+
+    // 排法跟着张数走。不能靠 :has() 数：iPhone 换便签后会数错，5 张也分成两排
+    assert.equal(await app.page.evaluate(() => {
+      const row = document.querySelector('.meal-others');
+      return row.classList.contains(row.children.length === 1 ? 'meal-others--one' : 'meal-others--' + row.children.length);
+    }), true);
+    assert.equal(await app.page.evaluate(() => [...document.styleSheets].flatMap(sheet => [...sheet.cssRules]).flatMap(rule => [rule, ...rule.cssRules || []])
+      .some(rule => /\.meal-[^,]*:has\(/.test(rule.selectorText || ''))), false, '餐单样式不用 :has()');
+
+    // 再奖励一次，撤销后只剩一次
+    await app.viewMeal('snack');
+    assert.match(await app.todayMeal('snack'), /今天给过 1 次.*记零食/);
+    await app.recordMeal('snack');
+    await app.page.waitFor('.daily-detail-card', '喂食 2次');
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    assert.equal(await app.dailyRowCount(), 1);
+    assert.equal(await app.page.evaluate(() => MeowPantry.state.items.find(item => item.name === '三文鱼块').openRemainFraction), 0.9, '10 块吃了 1 块');
+
+    await app.choosePlan('罐头');
+    assert.match(await app.todayMeal('snack'), /^零食 12:\d\d$/, '每份餐单都有');
+    // 去掉以后就不显示
+    await app.openMealPlan();
+    await app.page.tap('[data-plan-meal=snack] .meal-remove');
+    await app.saveMealPlan();
+    assert.equal(await app.page.has('[data-meal-row=snack]'), false);
+    assert.equal(await app.dailyRowCount(), 1, '记录还在');
+  },
+
+  async '喂养说明图：画出来，跟着选项变，能分享，内容下次还在'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addDry();
+    await page.evaluate(() => new Promise(resolve => {
+      const { state, Storage, UI } = MeowPantry, dry = state.items.find(item => item.name === '鸡肉猫粮');
+      dry.location = '真空储粮桶';
+      state.settings.mealPlans = { version: 1, enabled: true, plans: [{ id: 'a', name: '猫粮', meals: ['breakfast', 'lunch', 'dinner'].map(slot => ({ slot, foods: [{ category: 'dry', brand: dry.brand, name: dry.name, amount: 15, unit: 'g' }] })) }],
+        trip: { from: '2026-12-01', to: '2026-12-05', place: 'home', planId: 'a' } };
+      Storage.saveToStorage(false, () => { UI.renderAll(); resolve(); });
+    }));
+    // 记下每次画了哪些字；系统分享换成假的
+    await page.evaluate(() => {
+      const draw = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) { (window.drawn ??= []).push(text); return draw.call(this, text, ...rest); };
+      navigator.canShare = () => window.canShareNow !== false;
+      navigator.share = async data => { window.shared = [data.files[0].name, data.files[0].type, data.files[0].size > 10000]; };
+    });
+    const picture = async change => {
+      const old = await page.evaluate(() => { window.drawn = []; return document.getElementById('guidePicture')?.src ?? ''; });
+      await change();
+      for (let turn = 0; ; turn++) {
+        if (await page.evaluate(before => { const image = document.getElementById('guidePicture'); return Boolean(image && image.src !== before && image.complete && image.naturalWidth === 1125); }, old)) break;
+        assert.ok(turn < 100, '图片一直没画出来');
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      return page.evaluate(() => window.drawn.join(' '));
+    };
+    await app.tab('daily');
+    const first = await picture(() => page.tap('#tripGuideBtn'));
+    for (const part of ['拜托你啦', '12月1日 – 5日', '每天来两次，喂这些', '早上来', '晚上来', '30', '15', '鸡肉猫粮', '在真空储粮桶']) assert.ok(first.includes(part), part + '：' + first);
+    assert.ok(!first.includes('有事找我') && !first.includes('请注意'), '没填的不出现');
+    const once = await picture(() => page.tap('[data-guide-visits="1"]'));
+    assert.ok(once.includes('每天来一次，喂这些') && once.includes('45') && !once.includes('晚上来'), once);
+    assert.ok(!(await picture(() => page.tap('[data-guide=places]'))).includes('真空储粮桶'), '关掉存放位置');
+    const filled = await picture(() => page.type('#guidePhone', '090-0000-0000'));
+    assert.ok(filled.includes('有事找我') && filled.includes('090-0000-0000'));
+    assert.equal(filled.split(' ').filter(text => text === '鸡肉猫粮').length, 1, '同一款粮只写一次');
+    await page.tap('#sendGuideBtn');
+    assert.deepEqual(await page.evaluate(() => window.shared), ['喂养说明.png', 'image/png', true]);
+    await page.tap('#closeGuideBtn');
+    await app.reload();
+    await app.tab('daily');
+    await page.tap('#tripGuideBtn');
+    assert.deepEqual(await page.evaluate(() => [document.getElementById('guidePhone').value, document.querySelector('[data-guide=places]').checked, document.querySelector('[data-guide-visits="1"]').getAttribute('aria-pressed')]), ['090-0000-0000', false, 'true'], '下次不用重填');
+    await page.tap('#closeGuideBtn');
+
+    // 寄养自己带粮：按每顿写，写一共多少，不写家里放哪儿
+    await page.tap('#editTripBtn');
+    await page.tap('[data-trip-place=carry]');
+    await page.tap('#saveTripBtn');
+    await app.toastGone();
+    await page.evaluate(() => {
+      window.drawn = [];
+      const draw = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) { window.drawn.push(text); return draw.call(this, text, ...rest); };
+    });
+    const board = await picture(() => page.tap('#tripGuideBtn'));
+    for (const part of ['每天吃这些', '早餐', '午餐', '晚餐', '5 天一共约 225g']) assert.ok(board.includes(part), part + '：' + board);
+    assert.ok(!board.includes('储粮桶'), board);
+    assert.deepEqual(await page.evaluate(() => ['[data-guide=places]', '[data-guide-visits]'].map(css => Boolean(document.querySelector(css)))), [false, false]);
+    await page.tap('#closeGuideBtn');
+
+    // 有人上门、吃好几款：每次来喂的写在一起，名字后面就是份量
+    await page.evaluate(() => new Promise(resolve => {
+      const book = MeowPantry.state.settings.mealPlans;
+      book.plans[0].meals[2].foods = [{ category: 'freeze', brand: '', name: '鸡肉冻干', amount: 10, unit: 'g', soaked: true }];
+      book.trip.place = 'home';
+      book.guide.visits = 2;
+      MeowPantry.Storage.saveToStorage(false, () => { MeowPantry.UI.renderAll(); resolve(); });
+    }));
+    const both = await picture(() => page.tap('#tripGuideBtn'));
+    assert.match(both, /早上来 .*鸡肉猫粮.* 30 .*晚上来 .*鸡肉冻干 .*泡水喂.* 10 /);
+    assert.equal(both.split(' ').filter(text => ['猫粮', '冻干'].includes(text)).length, 0, '不用再写一遍是哪种：' + both);
+  },
+
+  async '照常喂不用记：第二天按餐单补上，罐头选是哪罐，删掉的不再补'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addDry();
+    await app.addCan({ name: '先到期的罐', produced: '2026-09-01' });
+    await app.addCan({ name: '晚到期的罐', produced: '2026-11-01' });
+    await app.tab('daily');
+    await app.openMealPlan();
+    assert.ok(await page.evaluate(() => ['', '::after'].every(part => getComputedStyle(document.getElementById('autoFeedSwitch'), part).backgroundColor !== 'rgba(0, 0, 0, 0)')), '关着的开关也看得见');
+    await page.tap('#autoFeedSwitch');
+    await app.saveMealPlan();
+    await app.toast('喂食餐单已保存');
+    const auto = () => page.evaluate(() => MeowPantry.state.settings.mealPlans.auto);
+    assert.deepEqual(await auto(), { from: '2026-12-02', done: '2026-12-01', asks: [], news: [] }, '从今天算起');
+    await app.reload();
+    assert.equal(await page.evaluate(() => MeowPantry.state.logs.length), 0, '以前的日子不动');
+
+    // 当成前天就打开了：早餐自己记过，午餐猫粮、晚餐罐头没记
+    await page.evaluate(() => new Promise(resolve => {
+      const { state, Storage } = MeowPantry, book = state.settings.mealPlans, dry = state.items.find(item => item.category === 'dry');
+      const food = { category: 'dry', brand: dry.brand, name: dry.name, amount: 25, unit: 'g', scoopGrams: 0, soaked: false };
+      book.plans[0].meals = [{ slot: 'breakfast', foods: [food] }, { slot: 'lunch', foods: [food] }, { slot: 'dinner', foods: [{ category: 'can', brand: '', name: '', amount: 1, unit: 'piece', scoopGrams: 0, soaked: false }] }];
+      book.days = [{ ...book.days[0], date: '2026-12-01' }];
+      Object.assign(book.auto, { from: '2026-12-01', done: '2026-11-30' });
+      state.logs = [{ id: 'log_1', date: '2026-12-01', fedAt: '2026-12-01T07:40', mealSlot: 'breakfast', category: 'dry', brand: dry.brand, name: dry.name, itemId: '', amount: '25g' }];
+      Storage.saveToStorage(false, resolve);
+    }));
+    await app.reload();
+    await app.tab('daily');
+    const news = () => page.evaluate(() => document.querySelector('.meal-news span')?.textContent ?? '');
+    assert.equal(await news(), '昨天午餐没记，已按餐单补上');
+    // 有几份餐单时写明按哪份补的
+    const named = await page.evaluate(() => {
+      const { state, UI } = MeowPantry, [plan] = state.settings.mealPlans.plans;
+      state.settings.mealPlans.plans.push({ ...plan, id: 'other', name: '罐头' });
+      UI.renderDailyView();
+      const said = document.querySelector('.meal-news span').textContent;
+      state.settings.mealPlans.plans.pop();
+      UI.renderDailyView();
+      return [said, plan.name];
+    });
+    assert.equal(named[0], `昨天午餐没记，已按「${named[1]}」餐单补上`);
+    assert.match(await app.todayMeal('breakfast'), /照常/, '今天过了时间的不催');
+    await page.tap('#seeMealNewsBtn');
+    const rows = () => page.evaluate(() => Array.from(document.querySelectorAll('#dailyFeedTimeline .daily-record'), row => row.innerText.replace(/\s+/g, ' ').trim()));
+    const [breakfast, lunch, dinner, ...more] = await rows();
+    assert.match(breakfast, /07:40.* 25 ?g/);
+    assert.match(lunch, /按餐单补.* 25 ?g/);
+    assert.match(dinner, /晚餐的罐头 还没选是哪一罐，没扣库存 选一罐/);
+    assert.deepEqual(more, []);
+    const stock = () => page.evaluate(() => MeowPantry.state.items.filter(item => item.quantity > 0).map(item => [item.name, item.quantity, Math.round((item.openRemainFraction || 0) * 100)]));
+    const filled = await stock();
+    assert.ok(filled.some(([name, , left]) => name === '鸡肉猫粮' && left > 0 && left < 100), '猫粮扣了：' + JSON.stringify(filled));
+
+    // 选是哪一罐：扣那一罐，撤销后重新问
+    await page.tap('[data-daily-ask=dinner]');
+    await app.pickMealOption('晚到期的罐');
+    await app.toast('已补上晚餐');
+    assert.match((await rows())[2], /晚到期的罐/);
+    assert.deepEqual((await stock()).find(([name]) => name === '晚到期的罐')[1], 2);
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    assert.match((await rows())[2], /选一罐/);
+    assert.deepEqual(await stock(), filled);
+    await page.tap('[data-daily-ask=dinner]');
+    await app.pickMealOption('这顿没喂罐头');
+    assert.equal((await rows()).length, 2);
+    await app.toastGone();
+
+    // 删掉补的：库存退回，重新打开也不再补；看过的那行不再出现
+    await page.evaluate(() => document.querySelectorAll('#dailyFeedTimeline [data-del-log]')[1].click());
+    await page.tap('#confirmOkBtn');
+    await app.toast('已删除记录并退回对应库存余量');
+    await app.reload();
+    await app.tab('daily');
+    assert.equal(await news(), '');
+    assert.equal(await page.evaluate(() => MeowPantry.state.logs.length), 1);
+    assert.deepEqual([(await auto()).done, (await auto()).asks], ['2026-12-01', []]);
+
+    // 几天都没选：选完一顿接着问下一顿，中途关掉就留着；一次撤销
+    await page.evaluate(() => new Promise(resolve => {
+      const { auto } = MeowPantry.state.settings.mealPlans, food = { category: 'can', brand: '', name: '', amount: 1, unit: 'piece', scoopGrams: 0, soaked: false };
+      auto.asks = ['2026-11-29', '2026-11-30', '2026-12-01'].map(date => ({ date, slot: 'dinner', food }));
+      MeowPantry.Storage.saveToStorage(false, () => { MeowPantry.App.selectLogDate('2026-12-01'); MeowPantry.UI.renderAll(); resolve(); });
+    }));
+    const cans = () => page.evaluate(() => MeowPantry.state.logs.filter(log => log.category === 'can').map(log => log.date + ' ' + log.name).sort());
+    const title = () => page.evaluate(() => document.querySelector('#mealPickerBackdrop h3').textContent);
+    const choose = async name => { await page.tap('.meal-picker-option', name); await page.tap('#confirmMealPickerBtn'); };
+    const full = await stock();
+    await page.tap('[data-daily-ask=dinner]');
+    assert.equal(await title(), '12月1日晚餐喂的是哪一罐？');
+    await choose('晚到期的罐');
+    await page.waitFor('#mealPickerBackdrop h3', '11月29日晚餐喂的是哪一罐？');
+    await choose('先到期的罐');
+    await page.waitFor('#mealPickerBackdrop h3', '11月30日晚餐喂的是哪一罐？');
+    await page.evaluate(() => MeowPantry.UI.closeMealPicker());
+    await app.toast('已补上 2 顿');
+    assert.deepEqual(await cans(), ['2026-11-29 先到期的罐', '2026-12-01 晚到期的罐']);
+    assert.deepEqual((await auto()).asks.map(ask => ask.date), ['2026-11-30'], '没选的留着');
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    assert.deepEqual([await cans(), await stock(), (await auto()).asks.length], [[], full, 3]);
+    await app.toastGone();
+    await app.reload();
+    await app.tab('daily');
+
+    // 关掉以后不再补
+    await app.openMealPlan();
+    await page.tap('#autoFeedSwitch');
+    await app.saveMealPlan();
+    assert.equal(await auto(), undefined);
+    assert.match(await app.todayMeal('breakfast'), /还没记/);
+  },
+
+  async '录入商品：换类别时照片和品牌的位置不跳'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.openAddForm('dry');
+    const tops = [], categories = await page.evaluate(() => Array.from(document.querySelectorAll('#modalCatSelector [data-form-cat]'), button => button.dataset.formCat));
+    assert.equal(categories.length, 7);
+    for (const category of categories) {
+      await page.tap(`#modalCatSelector [data-form-cat="${category}"]`);
+      tops.push(await page.evaluate(() => ['.stock-form-photo', '#fieldBrand'].map(selector => Math.round(document.querySelector(selector).getBoundingClientRect().top - document.getElementById('modalCatSelector').getBoundingClientRect().top))));
+    }
+    assert.deepEqual(tops, tops.map(() => tops[0]));
+  },
+
+  async '零食冻干按粒、按根：先按品名猜，可以改；喂食、餐单和旧记录跟着变'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    const label = () => page.text('#stockUsageAmountLabel'), value = css => page.evaluate(selector => document.querySelector(selector).value, css);
+    await app.openAddForm('freeze');
+    await app.fillItem({ brand: '奖励牌', name: '羊奶猫草粒', subtype: '零食冻干', grams: '10', quantity: '4', produced: '2026-11-05' });
+    assert.equal(await label(), '每袋含几粒');
+    await page.type('#fieldName', '排毛棒');
+    assert.equal(await label(), '每袋含几根', '没选过就跟着品名变');
+    await page.type('#fieldUsagePerItem', '10');
+    await page.choose('#fieldUsageUnit', '条');
+    assert.deepEqual([await label(), await value('#fieldUsagePerItem')], ['每袋含几条', '10'], '换单位时数量还在');
+    await page.type('#fieldName', '羊奶猫草粒');
+    assert.equal(await label(), '每袋含几条', '自己选过就不再猜');
+    await page.choose('#fieldUsageUnit', '粒');
+    await app.saveItem();
+    const saved = () => page.evaluate(() => { const { feedUsageUnit, feedUsagePerItem, openRemainFraction, quantity } = MeowPantry.state.items[0]; return [feedUsageUnit, feedUsagePerItem, openRemainFraction, quantity]; });
+    assert.deepEqual((await saved()).slice(0, 2), ['粒', 10]);
+    await app.openFeedFromCard();
+    assert.equal(await value('#feedAmountInput'), '1粒');
+    const chips = () => page.evaluate(() => Array.from(document.querySelectorAll('#feedPortionChips button'), chip => chip.checkVisibility() ? chip.textContent.trim() : '').filter(Boolean));
+    assert.deepEqual(await chips(), ['半袋', '1袋', '1粒', '2粒'], '不给半粒');
+    await page.tap('#feedPortionChips button', '2粒');
+    assert.equal(await value('#feedAmountInput').then(text => text.replace(/（.*/, '')), '2粒');
+    await page.tap('#feedPortionChips button', '1粒');
+    await app.saveFeed();
+    assert.equal((await saved())[2], 0.9);
+
+    // 以前写死的「块」：没填过数量的按品名换，旧的「1块」沿用成「1粒」
+    await page.evaluate(() => new Promise(resolve => {
+      const { state, Storage } = MeowPantry;
+      Object.assign(state.items[0], { feedUsageUnit: '块', feedUsagePerItem: null });
+      delete state.items[0].feedUnitChosen;
+      state.logs[0].amount = '1块';
+      Storage.saveToStorage(false, resolve);
+    }));
+    await app.tab('pantry');
+    await app.openFeedFromCard();
+    assert.equal(await value('#feedAmountInput'), '1粒');
+  },
+
+  async '补记以前的不自动扣库存，点「回到今天」后重新勾上；自己关掉的不再勾'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addDry({ name: '补记猫粮' });
+    const deduct = () => page.evaluate(() => document.getElementById('feedDeductStock').checked);
+    const open = () => page.evaluate(() => MeowPantry.UI.openFeedModal(MeowPantry.state.items[0].id, MeowPantry.Utils.shiftDaysFromDate(MeowPantry.Utils.getFeedingDate(), -1)));
+    const back = () => page.evaluate(() => Array.from(document.querySelectorAll('#feedModalBackdrop button')).find(button => button.textContent.includes('回到今天')).click());
+    await open();
+    assert.equal(await deduct(), false, '补记默认不扣');
+    await back();
+    assert.equal(await deduct(), true, '回到今天重新勾上');
+    await page.evaluate(() => MeowPantry.UI.closeFeedModal());
+    await page.waitGone('#feedForm');
+    await open();
+    await page.evaluate(() => { const box = document.getElementById('feedDeductStock'); box.click(); });
+    assert.equal(await deduct(), true, '补记时可以自己打开');
+    await page.evaluate(() => document.getElementById('feedDeductStock').click());
+    await back();
+    assert.equal(await deduct(), false, '自己关掉过就不再勾');
+  },
+
+  async '不知道一包几粒：只记录，换新包时减 1 包并数出每包几粒，下一包自动扣'(app) {
+    const { page } = app;
+    const chosen = fn => page.evaluate(fn);
+    const today = await chosen(() => MeowPantry.Utils.getFeedingDate());
+    await app.clearSamples();
+    await app.addItem({ category: 'freeze', brand: '奖励牌', name: '羊奶猫草粒', subtype: '零食冻干', grams: '10', quantity: '4', produced: '2026-11-05' });
+    const item = () => chosen(() => { const { quantity, isOpened, feedUsageUnit, feedUsagePerItem } = MeowPantry.state.items[0]; return [quantity, isOpened, feedUsageUnit, feedUsagePerItem]; });
+    const box = () => chosen(() => ['#feedDeductLabel', '#feedSplitAutoInfo', '#feedSwapPackBtn'].map(css => document.querySelector(css)?.textContent ?? ''));
+    await app.openFeedFromCard();
+    assert.deepEqual(await box(), ['这次只记录，不扣库存', '吃完一袋时再扣库存', ''], '还没开封，不能换新包');
+    assert.equal(await chosen(() => document.getElementById('feedDeductStock').checkVisibility()), false, '不放点不开的开关');
+    await page.type('#feedAmountInput', '20');
+    await app.saveFeed();
+    assert.deepEqual((await item()).slice(0, 2), [4, true]);
+    await app.openFeedFromCard();
+    await page.type('#feedAmountInput', '26粒');
+    await app.saveFeed();
+
+    await app.openFeedFromCard();
+    assert.deepEqual(await box(), ['这次只记录，不扣库存', '吃完这袋，点右边减 1 袋', '换新袋了 ›']);
+    await page.type('#feedAmountInput', '5粒');
+    await page.tap('#feedSwapPackBtn');
+    assert.deepEqual([await page.text('#confirmTitle'), await page.text('#confirmMessage')], ['换新的一袋？', '上一袋算吃完了，在库 4袋变成 3袋']);
+    assert.match(await page.text('#confirmModalBackdrop .date-sheet-switch'), /每袋记成约 46 粒.*上一袋一共喂了 46 粒/s);
+    await page.tap('#confirmOkBtn');
+    assert.deepEqual(await item(), [3, false, '粒', 46]);
+    assert.deepEqual(await chosen(() => [document.getElementById('feedAmountInput').value, document.getElementById('feedDeductStock').checked, document.getElementById('feedAutoOpen').checked]), ['5粒', true, true], '填好的份量算在新的一袋上');
+    await app.saveFeed();
+    assert.deepEqual(await chosen(() => { const { quantity, isOpened, openedDate, openRemainFraction } = MeowPantry.state.items[0]; return [quantity, isOpened, openedDate, Math.round(openRemainFraction * 46)]; }), [3, true, today, 41]);
+
+    // 同一天换的，上一袋的记录不算进来；关掉开关就只减库存
+    await page.evaluate(() => new Promise(resolve => { MeowPantry.state.items[0].feedUsagePerItem = null; MeowPantry.Storage.saveToStorage(false, resolve); }));
+    await app.tab('pantry');
+    await app.openFeedFromCard();
+    await page.tap('#feedSwapPackBtn');
+    assert.match(await page.text('#confirmModalBackdrop .date-sheet-switch'), /约 5 粒/);
+    await page.tap('#confirmToggle');
+    await page.tap('#confirmOkBtn');
+    assert.deepEqual(await item(), [2, false, '粒', null]);
+  },
+
+  async '编辑混合口味：名字可以改，以前的喂食记录跟着改；不能空着、不能同名'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addCan({ name: '猫咪果冻' });
+    await page.evaluate(() => new Promise(resolve => {
+      const { state, Storage, UI, Domain } = MeowPantry, item = state.items[0];
+      Object.assign(item, { unit: '盒', quantity: 3, isOpened: false, openedDate: '', openRemainFraction: 0, purchasePackaging: { count: 1, outerUnit: '箱', size: 6 }, flavors: [
+        { id: 'cod', name: '鳕鱼蛋黄口末', perPack: 3, quantity: 2, openedDate: '2026-12-01', openRemainFraction: 0.5, palatability: 'love' }, { id: 'berry', name: '蓝莓蔓越莓口味', perPack: 3, quantity: 1 }
+      ] });
+      Domain.appendFeedingLog({ date: '2026-12-01', itemId: item.id, category: 'can', brand: item.brand, name: item.name, amount: '半盒', flavorId: 'cod', flavorName: '鳕鱼蛋黄口末' });
+      Storage.saveToStorage(false, () => { UI.renderAll(); UI.openEditModal(item.id); resolve(); });
+    }));
+    const row = () => page.evaluate(() => { const element = document.querySelector('.flavor-row'); return [element.offsetHeight, element.scrollWidth <= element.clientWidth]; });
+    assert.equal(await page.text('[data-flavor-id=cod] .flavor-stock-note'), '每箱 3 盒 已开封 50%');
+    const before = await row();
+    await page.tap('[data-flavor-id=cod] [data-flavor-name-display]');
+    assert.deepEqual(await row(), before, '点开改名时高度不变');
+    await page.type('[data-flavor-id=cod] [data-flavor-name]', '蓝莓蔓越莓口味');
+    await page.tap('#saveItemBtn');
+    await app.toast('两种口味不能同名');
+    await page.type('[data-flavor-id=cod] [data-flavor-name]', '');
+    await page.tap('#saveItemBtn');
+    await app.toast('请填写口味名称');
+    await page.type('[data-flavor-id=cod] [data-flavor-name]', '鳕鱼蛋黄口味');
+    await page.tap('#saveItemBtn');
+    await page.waitGone('#itemForm');
+    assert.deepEqual(await page.evaluate(() => { const { items, logs } = MeowPantry.state, [cod] = items[0].flavors; return [cod.name, cod.quantity, cod.openRemainFraction, cod.palatability, logs[0].flavorName]; }),
+      ['鳕鱼蛋黄口味', 2, 0.5, 'love', '鳕鱼蛋黄口味']);
+  },
+
+  async '选择 chip、筛选按钮每一处都一个样，横滑时不切边；药品自定义形态放在右边'(app) {
+    const { page } = app;
+    const chips = where => page.evaluate(place => {
+      const shown = Array.from(document.querySelectorAll('.choice-chip')).filter(chip => chip.checkVisibility());
+      const styles = new Set(shown.map(chip => {
+        const { fontSize, fontWeight, backgroundColor, color, borderTopWidth, alignItems, display } = getComputedStyle(chip), on = chip.matches('[aria-pressed=true], .active, :has(> input:checked)');
+        return [on, chip.classList.contains('choice-chip--add'), chip.offsetHeight, fontSize, fontWeight, backgroundColor, color, borderTopWidth, alignItems, display].join();
+      }));
+      const cut = shown.filter(({ parentElement: row, offsetTop, offsetHeight }) => /auto|scroll/.test(getComputedStyle(row).overflowX) && (row.clientHeight - offsetHeight < 3)).map(chip => chip.textContent);
+      return { place, count: shown.length, styles: Array.from(styles), cut };
+    }, where);
+    const all = new Set();
+    const check = async (where, least) => {
+      const { count, styles, cut } = await chips(where);
+      assert.ok(count >= least, where + ' 只有 ' + count + ' 个');
+      assert.deepEqual(cut, [], where + '：行高不够，iPhone 会切掉底边');
+      styles.forEach(style => all.add(style));
+    };
+    await app.clearSamples();
+    await app.addDry({ name: '样式猫粮' });
+    await app.addCan();
+    await app.openAddForm('med');
+    await page.choose('#fieldSubtype', '__custom__');
+    const boxes = await page.evaluate(() => ['fieldSubtype', 'fieldSubtypeCustom', 'fieldNetWeight', 'stockWeightPresets'].map(id => { const { left, top } = document.getElementById(id).getBoundingClientRect(); return [Math.round(left), Math.round(top)]; }));
+    assert.ok(boxes[1][1] === boxes[0][1] && boxes[1][0] > boxes[0][0], '自定义形态和形态同一行，在右边');
+    assert.ok(boxes[2][1] > boxes[0][1] && boxes[3][1] > boxes[2][1], '净含量在下一行，常用规格跟着它');
+    await page.tap('#stockFormMore > summary');
+    await check('录入药品', 10);
+    await page.evaluate(() => MeowPantry.UI.closeItemModal());
+    await page.waitGone('#itemForm');
+    await app.openQuickFeed();
+    await check('记喂食', 6);
+    await app.feedKind('nursing');
+    await page.tap('.feed-nursing-options .care-chip', '梳毛');
+    await check('记护理', 10);
+    assert.ok(all.size <= 3, '普通、选中、添加各只有一种样子：\n' + Array.from(all).join('\n'));
+    await page.evaluate(() => MeowPantry.UI.closeFeedModal());
+
+    // 筛选按钮：各页也是同一个样子（历史记录的用药、护理换了颜色，这里不选它们）
+    const filters = new Set();
+    const collect = async (where, scope) => {
+      const { found, looks, cut } = await page.evaluate(css => {
+        const shown = Array.from(document.querySelectorAll(css + ' .filter-chip')).filter(chip => chip.checkVisibility()), row = document.querySelector(css);
+        return { found: shown.length, cut: row.clientHeight - 32 < 3, looks: shown.map(chip => {
+          const { fontSize, fontWeight, backgroundColor, color, borderTopWidth, paddingLeft } = getComputedStyle(chip);
+          return [chip.getAttribute('aria-pressed'), chip.offsetHeight, fontSize, fontWeight, backgroundColor, color, borderTopWidth, paddingLeft].join();
+        }) };
+      }, scope);
+      assert.ok(found >= 2, where + ' 只有 ' + found + ' 个');
+      assert.equal(cut, false, where + '：行高不够，iPhone 会切掉底边');
+      looks.forEach(look => filters.add(look));
+    };
+    await app.tab('pantry');
+    await collect('库存分类', '#categoryBar');
+    await page.tap('#openStockHistoryBtn');
+    await collect('库存流水', '#historyTypeFilterBar');
+    await app.closeHistory();
+    await app.openAddForm('dry');
+    await page.tap('#stockFormMore > summary');
+    await page.tap('#openEffectPickerBtn');
+    await collect('功效分组', '#effectPickerTabs');
+    await page.evaluate(() => MeowPantry.UI.closeItemModal());
+    await page.waitGone('#itemForm');
+    await app.tab('stats');
+    await page.tap('#statsSubTabSwitch button', '品牌与偏好');
+    await collect('品牌分类', '#brandScopeBar');
+    assert.equal(filters.size, 2, '普通、选中各只有一种样子：\n' + Array.from(filters).join('\n'));
+  },
+
+  async '小包装的快捷份量：不给比一袋还重的克数，只有几克的按袋喂'(app) {
+    const { page } = app;
+    const chips = () => page.evaluate(() => Array.from(document.querySelectorAll('#feedPortionChips button'), chip => chip.checkVisibility() ? chip.textContent.trim() : '').filter(Boolean));
+    const amount = () => page.evaluate(() => document.querySelector('#feedAmountInput').value);
+    await app.clearSamples();
+    await app.addItem({ category: 'freeze', brand: '流程牌', name: '小包冻干', subtype: '主食冻干', grams: '2', quantity: '11', produced: '2026-11-05' });
+    await app.openFeedFromCard();
+    assert.deepEqual([await amount(), await chips()], ['1袋', ['半袋', '1袋']]);
+    assert.equal(await page.text('.feed-locked-copy small'), '冻干 · 2g/袋 · 余11袋');
+    await page.tap('#feedPortionChips button', '半袋');
+    await app.saveFeed();
+    assert.deepEqual(await page.evaluate(() => { const { quantity, openRemainFraction } = MeowPantry.state.items[0]; return [quantity, openRemainFraction]; }), [11, 0.5]);
+    for (const [grams, first, expected] of [[40, '15g', ['15g', '30g']], [100, '15g', ['15g', '30g', '50g']]]) {
+      await page.evaluate(weight => new Promise(resolve => {
+        const { state, Storage } = MeowPantry;
+        Object.assign(state.items[0], { unit_net_weight_g: weight, isOpened: false, openedDate: '', openRemainFraction: 1 });
+        state.logs.length = 0;
+        Storage.saveToStorage(false, resolve);
+      }), grams);
+      await app.tab('pantry');
+      await app.openFeedFromCard();
+      assert.deepEqual([await amount(), await chips()], [first, expected]);
+      await page.evaluate(() => MeowPantry.UI.closeFeedModal());
+      await page.waitGone('#feedForm');
+    }
+  },
+
+  async '编辑日期：反推生产日期只占一行，到期日期是算出来的就不另写说明'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addItem({ category: 'freeze', brand: '流程牌', name: '日期冻干', subtype: '主食冻干', grams: '2', quantity: '11', produced: '2025-09-11' });
+    await page.evaluate(() => MeowPantry.UI.openEditModal(MeowPantry.state.items[0].id));
+    const foot = () => page.evaluate(() => {
+      const row = document.querySelector('.stock-form-date-foot'), hint = document.getElementById('dateCalcHint');
+      return [hint.textContent, row.offsetHeight, row.scrollWidth <= row.clientWidth];
+    });
+    await page.tap('[data-preset-months="24"]');
+    assert.deepEqual(await foot(), ['', 44, true]);
+    await page.tap('#calcProdFromExpBtn');
+    assert.deepEqual(await foot(), ['已算出生产日期', 44, true]);
+  },
+
+  async '录入更多信息：适口性不选就是没测，再点取消；功效没选时是虚线框'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.openAddForm('dry');
+    await page.tap('#stockFormMore > summary');
+    const chosen = () => page.evaluate(() => Array.from(document.querySelectorAll('#palatabilityGroup [aria-pressed=true]'), button => button.dataset.pal));
+    assert.deepEqual([await page.evaluate(() => document.querySelectorAll('#palatabilityGroup button').length), await chosen()], [4, []]);
+    await page.tap('[data-pal=ok]');
+    assert.deepEqual(await chosen(), ['ok']);
+    await page.tap('[data-pal=ok]');
+    assert.deepEqual(await chosen(), [], '再点一次取消');
+    const effects = () => page.evaluate(() => { const field = document.getElementById('stockEffectTagsField'); return [document.getElementById('stockEffectLabel').textContent, getComputedStyle(field).borderTopStyle]; });
+    assert.deepEqual(await effects(), ['添加功效', 'dashed']);
+    await page.tap('#openEffectPickerBtn');
+    assert.deepEqual(await effects(), ['功效', 'solid']);
+    await page.tap('[data-effect-pick="排毛"]');
+    await page.tap('#openEffectPickerBtn');
+    assert.deepEqual(await effects(), ['功效', 'solid']);
+    await page.tap('#openEffectPickerBtn');
+    await page.tap('[data-effect-pick="排毛"]');
+    await page.tap('#openEffectPickerBtn');
+    assert.deepEqual(await effects(), ['添加功效', 'dashed'], '取消到一个不剩又变回虚线');
+  },
+
+  async '凌晨 2 点前：餐单只在前一天，默认停在那天，到点自动换'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addDry();
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.saveMealPlan();
+    await app.toast('喂食餐单已保存');
+    // 把钟拨到 12 月 3 日凌晨 1 点左右
+    const shift = `(() => { const Before = Date; window.shiftClock = ${13 * 3600e3 - 30 * 60e3}; window.Date = class Date extends Before { constructor(...args) { super(...(args.length ? args : [Before.now() + window.shiftClock])); } static now() { return Before.now() + window.shiftClock; } }; })()`;
+    const { identifier } = await page.send('Page.addScriptToEvaluateOnNewDocument', { source: shift });
+    try {
+      await app.reload();
+      await app.tab('daily');
+      const look = () => page.evaluate(() => [MeowPantry.state.selectedLogDate, Boolean(document.querySelector('#dailyMealPlan')), document.querySelector('#dailyTotals .daily-card-title').textContent,
+        document.querySelector('.daily-total-datetag')?.textContent ?? '', document.querySelector('.daily-before-dawn span')?.textContent ?? '']);
+      assert.deepEqual(await look(), ['2026-12-02', true, '今日合计', '算到凌晨 2 点', ''], '还算 12 月 2 日');
+      await page.tap('[data-daily-date="2026-12-03"]');
+      assert.deepEqual(await look(), ['2026-12-03', false, '今日合计', '', '凌晨 2 点前喂的，还算 12月2日的'], '日历上的今天不放同一张餐单');
+      await page.tap('#seeFeedingDayBtn');
+      assert.equal((await look())[0], '2026-12-02');
+      // 到了 2 点自动换到新的一天
+      await page.evaluate(() => { window.shiftClock += 2 * 3600e3; document.dispatchEvent(new Event('visibilitychange')); });
+      assert.deepEqual(await look(), ['2026-12-03', true, '今日合计', '', '']);
+      await page.tap('[data-daily-date="2026-12-02"]');
+      assert.deepEqual((await look()).slice(1, 4), [false, '昨日合计', '12月2日 · 已结束']);
+    } finally { await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier }); }
+  },
+
+  async '一勺多重：写一处，算着该吃完先问，吃完时倒推，能撤销'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addDry();
+    await app.tab('daily');
+    await app.openMealPlan();
+    const card = () => page.evaluate(() => document.querySelector('.meal-scoop-card')?.innerText.replace(/\s+/g, ' ').trim() ?? '');
+    const units = unit => page.evaluate(value => {
+      for (let index = 0; index < document.querySelectorAll('.meal-plan-card .meal-unit select').length; index++) {
+        const select = document.querySelectorAll('.meal-plan-card .meal-unit select')[index];
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, value);
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }, unit);
+    assert.equal(await card(), '', '按克的没有这张卡片');
+    await units('scoop');
+    assert.match(await card(), /^一勺多重 鸡肉猫粮 先按这个算，吃完一袋会自动算准 约 ?g$/);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.meal-scoop input').length), 1, '几顿只写一次');
+    await units('g');
+    assert.equal(await card(), '');
+    await units('scoop');
+    await app.saveMealPlan();
+    await app.toast('喂食餐单已保存');
+    const book = () => page.evaluate(() => MeowPantry.state.settings.mealPlans);
+    assert.deepEqual((await book()).plans[0].meals.map(meal => [meal.foods[0].unit, meal.foods[0].scoopGrams]), [['scoop', 12], ['scoop', 12]]);
+
+    // 开封 30 天，自己记了 59 顿、每顿 2 勺；left 是按 12 克算还剩多少
+    const prepare = left => page.evaluate(rest => new Promise(resolve => {
+      const { state, Storage, UI, Utils } = MeowPantry, item = state.items.find(entry => entry.category === 'dry'), opened = '2026-11-03', plans = state.settings.mealPlans;
+      Object.assign(item, { quantity: 2, isOpened: true, openedDate: opened, openRemainFraction: rest });
+      for (const meal of plans.plans[0].meals) Object.assign(meal.foods[0], { amount: 2, scoopGrams: 12 });
+      Object.assign(plans.scoops[0], { grams: 12, measured: false, asked: undefined });
+      const used = (1 - rest) / 59;
+      state.logs = Array.from({ length: 59 }, (_, index) => ({
+        id: 'log_scoop_' + index, date: Utils.shiftDaysFromDate(opened, Math.floor(index / 2)), mealSlot: index % 2 ? 'dinner' : 'breakfast', category: 'dry', brand: item.brand, name: item.name, itemId: item.id,
+        amount: '24g', scoops: 2, deductedUnit: 0, deductedFrac: used, portionChange: { units: 0, fraction: used, revision: 'r' + index, before: { revision: '', opened: index > 0, openedDate: index ? opened : '', fraction: index ? 1 - used * index : 0 } }
+      })).reverse();
+      Storage.saveToStorage(false, () => { UI.renderAll(); resolve(); });
+    }), left);
+    const stock = () => page.evaluate(() => { const item = MeowPantry.state.items.find(entry => entry.category === 'dry'); return [item.quantity, Boolean(item.isOpened), Math.round((item.openRemainFraction || 0) * 1000) / 1000]; });
+    const scoop = async () => { const { scoops: [known], plans: [{ meals }] } = await book(); return [known.grams, known.measured, ...meals.map(meal => meal.foods[0].scoopGrams)]; };
+
+    // 真的吃完了：1500 ÷ 118 ≈ 12.7
+    await prepare(0.056);
+    const finish = async () => {
+      await page.evaluate(() => MeowPantry.UI.openLeftSheet(MeowPantry.state.items.find(entry => entry.category === 'dry')));
+      await page.tap('[data-left="0"]');
+      return page.evaluate(() => { const row = document.querySelector('.left-scoop'); return row && [row.innerText.replace(/\s+/g, ' ').trim(), row.querySelector('input').checked]; });
+    };
+    assert.deepEqual(await finish(), ['一勺改成约 12.7g 这袋喂了 118 勺，原来写的是 12g', true]);
+    await page.tap('[data-left-finish=all]');
+    assert.equal(await page.has('.left-scoop'), false, '一次核销好几袋时算不准');
+    await page.tap('[data-left-finish=one]');
+    await page.tap('#saveLeftBtn');
+    await app.toast('一勺改成约 12.7g');
+    assert.deepEqual([await stock(), await scoop()], [[1, false, 0], [12.7, true, 12.7, 12.7]]);
+    await app.reload();
+    await app.tab('daily');
+    await app.openMealPlan();
+    assert.match(await card(), /按上一袋算的/);
+    await page.tap('#closeMealPlanBtn');
+
+    // 记得太少、录入时就不是满的：不显示
+    await prepare(0.056);
+    await page.evaluate(() => { MeowPantry.state.logs.forEach((log, index) => { if (index > 20) log.auto = true; }); });
+    assert.equal(await finish(), null);
+    await page.evaluate(() => MeowPantry.UI.closeLeftSheet());
+    await prepare(0.056);
+    await page.evaluate(() => { MeowPantry.state.items.find(entry => entry.category === 'dry').openRemainFraction = 0.3; });
+    assert.equal(await finish(), null);
+    await page.evaluate(() => MeowPantry.UI.closeLeftSheet());
+
+    // 按 12 克算只剩 15 克：先问；还有剩就不扣，撤销后还会再问
+    await prepare(0.01);
+    const slot = await page.evaluate(() => document.querySelector('[data-meal-card]').dataset.mealCard);
+    const record = async () => {
+      await app.viewMeal('dinner').catch(() => {});
+      await page.tap('[data-meal-record]');
+      if (await app.mealSheetOpen()) await app.saveMealSheet();
+      await page.waitFor('#confirmTitle', '这袋猫粮吃完了吗');
+    };
+    assert.ok(slot);
+    await record();
+    await page.tap('#confirmCancelBtn');
+    await app.toast('已记录');
+    assert.deepEqual([await stock(), (await book()).scoops[0].asked.times], [[2, true, 0.01], 1]);
+    assert.match(await app.dailyRow('鸡肉猫粮'), /2 ?勺/);
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    assert.deepEqual([await stock(), (await book()).scoops[0].asked], [[2, true, 0.01], undefined]);
+    await app.toastGone();
+    await record();
+    await page.tap('#confirmOkBtn');
+    await app.toast('一勺改成约 12.5g');
+    assert.deepEqual([await stock(), await scoop()], [[1, false, 0], [12.5, true, 12.5, 12.5]], '整顿都算在旧的一袋上');
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    assert.deepEqual([await stock(), await scoop()], [[2, true, 0.01], [12, false, 12, 12]]);
+  },
+
+  async '记录弹窗的列表：选口味看余量，喂完的不能选；品类、用药方式点一下就好'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addCan({ name: '什锦杯' });
+    await page.evaluate(() => new Promise(resolve => {
+      const { state, Storage, UI } = MeowPantry, item = state.items.find(entry => entry.name === '什锦杯');
+      Object.assign(item, { unit: '杯', quantity: 4, isOpened: false, openedDate: '', openRemainFraction: 0, purchasePackaging: { count: 1, outerUnit: '盒', size: 8 }, flavors: [
+        { id: 'chicken', name: 'Chicken', perPack: 2, quantity: 0 }, { id: 'turkey', name: 'Turkey with Duck', perPack: 2, quantity: 1 },
+        { id: 'lamb', name: 'Lamb', perPack: 2, quantity: 1, openedDate: '2026-12-02', openRemainFraction: 0.5 }, { id: 'game', name: 'Chicken & Game', perPack: 2, quantity: 2 }
+      ] });
+      Storage.saveToStorage(false, () => { UI.renderAll(); UI.openFeedModal(item.id); resolve(); });
+    }));
+    const text = css => page.evaluate(selector => Array.from(document.querySelectorAll(selector), row => [row.innerText.replace(/\s+/g, ' ').replace('✓', '').trim(), row.disabled]), css);
+    const shown = () => page.evaluate(() => document.querySelector('#feedFlavorPickerText').innerText.replace(/\s+/g, ' ').trim());
+    assert.equal(await shown(), '请选择口味', '不替用户选');
+    // 没选就保存：打开列表，不保存
+    await page.evaluate(() => document.getElementById('feedForm').requestSubmit());
+    await app.toast('请选择实际喂食的口味');
+    assert.equal(await page.evaluate(() => document.getElementById('feedFlavorPicker').open), true);
+    assert.deepEqual(await text('#feedFlavorPicker .feed-choice-list button'), [['Lamb 已开封 余1/2杯', false], ['Turkey with Duck 余1杯', false], ['Chicken & Game 余2杯', false], ['Chicken 喂完了', true]]);
+    await page.tap('#feedFlavorPicker [data-choice=lamb]');
+    assert.equal(await page.evaluate(() => document.getElementById('feedFlavorPicker').open), false);
+    assert.equal(await shown(), 'Lamb 已开封 余1/2杯');
+    await page.tap('#feedPortionChips button', '1/4杯');
+    await app.saveFeed();
+    assert.deepEqual(await page.evaluate(() => [MeowPantry.state.logs.length, MeowPantry.state.logs[0]?.flavorName]), [1, 'Lamb']);
+    await app.toastGone();
+
+    // 编辑以前的记录：口味锁定，点不开
+    await page.evaluate(() => MeowPantry.UI.openEditFeedModal(MeowPantry.state.logs[0].id));
+    await page.tap('#feedFlavorPicker > summary');
+    assert.equal(await page.evaluate(() => document.getElementById('feedFlavorPicker').open), false);
+    await page.evaluate(() => MeowPantry.UI.closeFeedModal());
+
+    // 没入库的商品：品类点开选
+    await app.openQuickFeed();
+    await page.tap('#feedStockPickerTrigger');
+    await page.tap('.feed-stock-manual-option', '记录自制');
+    await page.tap('#feedCategoryPicker > summary');
+    assert.equal((await text('#feedCategoryPicker .feed-choice-list button')).some(([label]) => label === '药品'), false, '自制的没有药品');
+    await page.tap('#feedCategoryPicker [data-choice=can]');
+    assert.equal(await app.feedField('feedCategorySelect'), 'can');
+
+    // 用药方式：点一下选好，再点一下取消
+    await app.feedKind('medication');
+    const mode = () => app.feedField('feedMedicationUsageMode');
+    await page.tap('#feedUsageModeChoices [data-usage-mode=continuous]');
+    assert.equal(await mode(), 'continuous');
+    await page.tap('#feedUsageModeChoices [data-usage-mode=continuous]');
+    assert.equal(await mode(), '');
+  },
+
+  async '记护理：自定义的提醒日期选了就留住'(app) {
+    await app.openQuickFeed();
+    await app.feedKind('nursing');
+    await app.page.tap('[data-nursing-reminder=custom]');
+    await app.pickDate('feedCustomReminderDate', '2027-01-15');
+    assert.equal(await app.page.evaluate(() => document.getElementById('feedCustomReminderDate').value), '2027-01-15');
+    assert.match(await app.page.text('#feedReminderPreview'), /将在 2027-01-15 提醒/);
+    assert.equal(await app.page.text('#feedCustomReminderDateText'), '2027-01-15');
+  },
+
+  async '记用药：选项都在一行，提醒日期没选时写着「选择日期」，不超出卡片'(app) {
+    await app.openQuickFeed();
+    await app.feedKind('medication');
+    await app.page.tap('[data-medication-reminder=custom]');
+    assert.equal(await app.page.text('#feedCustomReminderDateText'), '选择日期');
+    const found = await app.page.evaluate(() => {
+      const rows = id => new Set([...document.querySelectorAll(id + ' button')].map(button => Math.round(button.getBoundingClientRect().top))).size;
+      const right = css => document.querySelector(css).getBoundingClientRect().right;
+      return {
+        rows: ['#feedMedicationOutcomeChoices', '#feedMedicationReminderChoices'].map(rows),
+        over: right('#feedCustomReminderDateField .ios-date-wrap') - right('#medNextReminderBox'),
+        inputOver: right('#feedCustomReminderDate') - right('#feedCustomReminderDateField .ios-date-wrap'),
+        border: getComputedStyle(document.querySelector('[data-medication-reminder=custom]')).borderTopStyle
+      };
+    });
+    assert.deepEqual(found.rows, [1, 1]);
+    assert.ok(found.over <= 0.5 && found.inputOver <= 0.5, JSON.stringify(found));
+    assert.equal(found.border, 'solid', '选中后不再是虚线');
+    // 喂食、用药、营养品、护理的小标题同一种字
+    const fonts = new Set();
+    for (const kind of ['food', 'medication', 'supplement', 'nursing']) {
+      await app.feedKind(kind);
+      const seen = await app.page.evaluate(() => [...document.querySelectorAll('#feedForm :is(.feed-meal-label, .feed-card-title, #feedReminderTitle, #feedAmountLabel)')]
+        .filter(label => label.offsetHeight).map(label => { const style = getComputedStyle(label); return [style.fontSize, style.fontWeight, style.color].join(' '); }));
+      assert.ok(seen.length, kind);
+      seen.forEach(font => fonts.add(font));
+    }
+    assert.equal(fonts.size, 1, [...fonts].join('；'));
+  },
+
+  async '记开封：手动选的日期不会被改回去'(app) {
+    await app.clearSamples();
+    await app.addDry();
+    await app.cardMenu('toggle-open');
+    await app.pickDate('confirmOpenDateInput', '2026-11-20');
+    assert.match(await app.page.text('#confirmMessage'), /2026-11-20/);
+    await app.confirm();
+    await app.toast('2026-11-20');
+    assert.equal(await app.page.evaluate(() => MeowPantry.state.items.find(item => item.name === '鸡肉猫粮').openedDate), '2026-11-20');
+  },
+
+  async '出门：算够不够，回来一次扣库存，能撤销，不留喂食记录'(app) {
+    const { page } = app;
+    const stock = () => page.evaluate(() => ['鸡肉猫粮', '三文鱼罐'].map(name => { const item = MeowPantry.state.items.find(entry => entry.name === name && !entry.sourceBatchId); return [item.quantity, Math.round((item.openRemainFraction || 0) * 1000) / 1000]; }));
+    await app.clearSamples();
+    await app.addDry();
+    await app.addCan();
+    await page.evaluate(() => new Promise(resolve => {
+      const { state, Storage, UI } = MeowPantry, dry = state.items.find(item => item.name === '鸡肉猫粮');
+      Object.assign(dry, { quantity: 1, unit_net_weight_g: 1000, isOpened: true, openedDate: '2026-11-20', openDaysLimit: 45, openRemainFraction: 0.5 });
+      const food = (category, amount, unit, name = '', brand = '') => ({ category, brand, name, amount, unit, scoopGrams: 0, soaked: false });
+      state.settings.mealPlans = { version: 1, enabled: true, plans: [{ id: 'a', name: '混合', meals: [
+        { slot: 'breakfast', foods: [food('dry', 30, 'g', dry.name, dry.brand)] }, { slot: 'dinner', foods: [food('can', 1, 'piece')] }] }] };
+      Storage.saveToStorage(false, () => { UI.renderAll(); resolve(); });
+    }));
+    const before = await stock();
+    assert.deepEqual(before, [[1, 0.5], [3, 0]]);
+    await app.tab('daily');
+
+    // 5 天要 5 罐，家里只有 3 罐；吃对方的就不用算
+    await page.tap('#leaveBtn');
+    await app.pickDate('tripFrom', '2026-11-30');
+    await app.pickDate('tripTo', '2026-12-04');
+    assert.match(await page.text('#tripNeeds'), /猫粮大约要 150g ✓ 够，家里有 500g 湿粮大约要 5罐 还差 2罐/);
+    await app.pickDate('tripTo', '2027-01-20');
+    assert.match(await page.text('.trip-sheet'), /回家 1月20日/, '超过一周、跨年也能选');
+    assert.equal(await page.evaluate(() => document.getElementById('tripTo').value), '2027-01-20');
+    await app.pickDate('tripTo', '2026-12-04');
+    await page.tap('[data-trip-place=host]');
+    assert.match(await page.text('#tripNeeds'), /家里的库存不动/);
+    await page.tap('[data-trip-place=home]');
+    await page.tap('#saveTripBtn');
+    await app.toast('路上小心');
+    assert.match(await page.text('#dailyMealPlan'), /出门中 改日期 › 第 3 天 12月4日回家 2 ?天后回家 在家，有人上门喂 回来了/);
+    assert.match(await page.text('#dailyTotals'), /出门，不比目标/);
+    await app.reload();
+    await app.tab('daily');
+    assert.match(await page.text('#dailyMealPlan'), /出门中/, '重新打开还在出门');
+
+    // 今天中午回来：3 顿早餐、2 顿晚餐；看预览不动库存
+    await page.tap('#tripBackBtn');
+    assert.match(await page.text('.trip-sheet'), /鸡肉猫粮 大概剩 41% · 410g.*三文鱼罐 在库还有 1罐/);
+    assert.deepEqual(await stock(), before);
+    await page.tap('#arriveBtn');
+    await app.toast('欢迎回家，库存已对好');
+    assert.deepEqual(await stock(), [[1, 0.41], [1, 0]]);
+    assert.equal(await app.dailyRowCount(), 0, '不留喂食记录');
+    assert.match(await app.todayMeal('breakfast'), /^早餐 出门$/, '已经在外面吃过的不催');
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    assert.deepEqual(await stock(), before);
+    assert.match(await page.text('#dailyMealPlan'), /出门中/);
+
+    // 差得多：罐头直接填，开着的一袋接着用「还剩多少」改
+    await page.tap('#tripBackBtn');
+    await page.tap('[data-trip-food="0"] .seg button', '改一下');
+    await page.tap('[data-trip-food="1"] .seg button', '改一下');
+    await page.type('[data-trip-amount="1"]', '9');
+    assert.match(await page.text('[data-trip-food="1"]'), /没这么多，家里有 3罐/);
+    assert.equal(await page.evaluate(() => document.getElementById('arriveBtn').disabled), true);
+    await page.type('[data-trip-amount="1"]', '1');
+    await page.tap('#arriveBtn');
+    await page.tap('[data-left="25"]');
+    await page.tap('#saveLeftBtn');
+    await app.toast('余量已改为 25%');
+    assert.deepEqual(await stock(), [[1, 0.25], [2, 0]]);
+    await app.reload();
+    assert.deepEqual(await stock(), [[1, 0.25], [2, 0]]);
+    await app.tab('pantry');
+    const history = await app.stockHistory();
+    assert.ok(history.includes('出门 11月30日–12月2日，按餐单算的'), history);
+    await app.closeHistory();
+
+    // 提前定好，再取消
+    await app.tab('daily');
+    await page.tap('#leaveBtn');
+    await app.pickDate('tripFrom', '2026-12-05');
+    await page.tap('#saveTripBtn');
+    await app.toast('定好了，12月5日出发');
+    assert.equal(await page.text('#leaveBtn'), '3天后');
+    await page.tap('#leaveBtn');
+    await page.tap('#closeTripBtn');
+    await app.toast('已取消出门');
+    assert.equal(await page.text('#leaveBtn'), '出门');
+  },
+
+  async '餐单：过期的只提醒，照样能记'(app) {
+    await app.clearSamples();
+    await app.addDry({ name: '过期猫粮', produced: '2022-01-01' });
+    await app.addCan({ name: '过期的罐', produced: '2020-01-01' });
+    await app.addCan({ name: '新鲜的罐' });
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.page.tap('[data-plan-meal=breakfast] [data-meal-pick]');
+    await app.pickMealOption('过期猫粮');
+    assert.match(await app.planMeal('breakfast'), /过期猫粮 .*已过期 · 换一款/);
+    await app.addPlanFood('dinner', '湿粮');
+    await app.saveMealPlan();
+    assert.match(await app.todayMeal('breakfast'), /早餐 已过期 .*过期猫粮 .*记早餐/);
+    await app.recordMeal('breakfast');
+    await app.toast('已记录早餐 · 1样，有已过期的');
+    assert.match(await app.dailyRow('过期猫粮'), /25 ?g/);
+
+    // 湿粮先挑没过期的，过期的排在最后，也能自己选
+    assert.match(await app.todayMeal('dinner'), /新鲜的罐/);
+    await app.adjustMeal('dinner');
+    await app.page.tap('#mealRecordBackdrop [data-meal-pick]', '换一罐');
+    assert.match(await app.page.text('.meal-picker-options'), /新鲜的罐.*过期的罐 已过期 · 在库/);
+    await app.pickMealOption('过期的罐');
+    await app.saveMealSheet();
+    await app.toast('有已过期的');
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    await app.tab('pantry');
+    await app.search('罐');
+    await app.cardShows('过期的罐', '在库 3');
+  },
+
+  async '餐单：猫粮吃完换新的一款，备份里带着餐单'(app) {
+    await app.clearSamples();
+    await app.addDry({ grams: '20', quantity: '1' });
+    await app.addDry({ name: '新猫粮' });
+    await app.addItem({ category: 'freeze', brand: '流程牌', name: '主食冻干块', subtype: '主食冻干', grams: '100', quantity: '1', produced: '2026-11-01' });
+    await app.addItem({ category: 'freeze', brand: '流程牌', name: '零食小鱼干', subtype: '零食冻干', grams: '40', quantity: '1', produced: '2026-11-01' });
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.page.tap('[data-add-food=dinner]');
+    assert.match(await app.page.text('.meal-picker-options'), /主食冻干块 主食冻干 · 流程牌/);
+    assert.doesNotMatch(await app.page.text('.meal-picker-options'), /零食小鱼干/, '零食不放进餐单');
+    await app.page.tap('#closeMealPickerBtn');
+    await app.page.tap('[data-plan-meal=breakfast] [data-meal-pick]');
+    await app.pickMealOption('鸡肉猫粮');
+    await app.page.type('[data-plan-meal=breakfast] .meal-stepper-value input', '20');
+    await app.page.tap('[data-plan-meal=dinner] [data-meal-pick]');
+    await app.pickMealOption('鸡肉猫粮');
+    await app.saveMealPlan();
+    await app.recordMeal('breakfast');
+    await app.toast('已记录早餐');
+    assert.equal(await app.page.has('#confirmTitle'), false, '正好吃完一袋时不再单独问');
+    assert.match(await app.todayMeal('dinner'), /鸡肉猫粮.*吃完了.*换一款/);
+    assert.equal(await app.page.has('[data-meal-record=dinner]'), false, '没有库存时先换一款');
+    const height = await app.mealNoteHeight();
+    await app.replaceMeal('dinner');
+    await app.pickMealOption('新猫粮');
+    await app.toast('餐单已换成新的这款');
+    assert.match(await app.todayMeal('dinner'), /新猫粮/);
+    assert.equal(await app.mealNoteHeight(), height, '缺货时和有货时一样高');
+
+    await app.tab('settings');
+    const zip = await app.backupZip();
+    const saved = await app.page.text('#dailyFeedSettings');
+    await app.page.tap('#settingsMealPlanBtn');
+    await app.page.tap('[data-action=stop-meal-plan]');
+    await app.confirm();
+    await app.toast('已停用喂食餐单');
+    await app.restoreZip(zip, 'replace');
+    await app.tab('settings');
+    assert.equal(await app.page.text('#dailyFeedSettings'), saved, '覆盖恢复后餐单回来');
+    await app.reload();
+    await app.tab('daily');
+    assert.match(await app.todayMeal('dinner'), /新猫粮/);
   },
 
   async '备份：导出 ZIP、清空、撤销清空、从 ZIP 恢复'(app) {
@@ -735,6 +2018,13 @@ const flows = {
     await app.tab('profile');
     await app.createCat({ name: '团子', birthDate: '2023-05-01' });
     await app.addWeight('4.2');
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.saveMealPlan();
+    await app.toast('喂食餐单已保存');
+    const mealPlans = () => app.page.evaluate(() => MeowPantry.state.settings.mealPlans);
+    const plans = await mealPlans();
+    assert.equal(plans.enabled, true);
 
     const everything = async () => {
       await app.reload();
@@ -760,18 +2050,22 @@ const flows = {
     await app.clearAll();
     await app.tab('pantry');
     assert.equal(await app.statusCount('stock'), 0);
+    await app.reload();
+    assert.equal(await mealPlans(), undefined, '餐单也清空');
 
     await app.tab('settings');
     await app.undoOverwrite();
     await app.confirm();
     await app.toast('已撤销上次操作');
     assert.deepEqual(await everything(), before, '撤销清空后和清空前一样');
+    assert.deepEqual(await mealPlans(), plans);
 
     await app.tab('settings');
     await app.clearAll();
     await app.restoreZip(zip, 'replace');
     await app.toast('恢复');
     assert.deepEqual(await everything(), before, '从 ZIP 恢复后和备份前一样');
+    assert.deepEqual(await mealPlans(), plans);
   }
 };
 

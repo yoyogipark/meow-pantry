@@ -7,10 +7,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="喵喵粮仓">
   <meta name="color-scheme" content="light dark">
-  <meta name="application-version" content="820">
+  <meta name="application-version" content="901">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EE">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1E1B18">
-  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v820</title>
+  <title>喵喵粮仓 · 猫咪囤货与喂养管家 · v901</title>
   <link rel="manifest" href="./manifest.json">
   <link id="appleTouchIconLink" data-keep-file="1" rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" href="./icon-192.png">
@@ -21,13 +21,13 @@
   <link rel="modulepreload" href="./js/business-root.mjs">
   <link rel="modulepreload" href="./js/sha256.mjs">
   <link rel="modulepreload" href="./js/sha256-vendor.mjs">
-  <link rel="stylesheet" href="./css/tokens.css?v=820">
-  <link rel="stylesheet" href="./css/styles.css?v=820">
-  <link rel="stylesheet" href="./css/profile.css?v=820">
-  <link rel="stylesheet" href="./css/controls.css?v=820">
-  <link rel="stylesheet" href="./css/pantry.css?v=820">
-  <link rel="stylesheet" href="./css/stock-form.css?v=820">
-  <link rel="stylesheet" href="./css/daily.css?v=820">
+  <link rel="stylesheet" href="./css/tokens.css?v=901">
+  <link rel="stylesheet" href="./css/styles.css?v=901">
+  <link rel="stylesheet" href="./css/profile.css?v=901">
+  <link rel="stylesheet" href="./css/controls.css?v=901">
+  <link rel="stylesheet" href="./css/pantry.css?v=901">
+  <link rel="stylesheet" href="./css/stock-form.css?v=901">
+  <link rel="stylesheet" href="./css/daily.css?v=901">
 </head>
 <body>
   <section id="releaseStartupPanel" class="ios-card release-panel release-panel--lg" hidden role="status" aria-live="polite"
@@ -66,7 +66,7 @@
       <ellipse cx="75" cy="50" rx="6" ry="3" fill="#E8AA94"/>
       <path d="M47 48Q51 45 55 48L51 52Z" fill="#AD7762"/>
       <path d="M51 52Q46 59 42 53M51 52Q56 59 60 53" fill="none" stroke="#79583F" stroke-width="1.5" stroke-linecap="round"/>
-      <rect x="0" y="60" width="100" height="12" fill="var(--page-header-bg)"/>
+      <rect x="0" y="60" width="100" height="12" fill="var(--tag-bg)"/>
     </symbol>
     <symbol id="header-cat-paws" viewBox="0 0 100 70">
       <ellipse cx="29" cy="60" rx="11" ry="6" fill="#F7D9B7" stroke="#C99569"/>
@@ -157,6 +157,7 @@
     <symbol id="ui-sun" viewBox="0 0 24 24"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1m-2 6a5 5 0 1 1-10 0 5 5 0 1 1 10 0z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ui-cloud-sun" viewBox="0 0 24 24"><path d="M12 3V2m6.4 3.6.7-.7M21 12h1M5.6 5.6l-.7-.7M14.4 15a4 4 0 1 0-5.8-5.3M7 20h10a3 3 0 0 0 .1-6 5 5 0 0 0-9.6-1.3A3.7 3.7 0 0 0 7 20z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ui-moon" viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="ui-scoop" viewBox="0 0 24 24"><path d="M3 11h11a5.5 5.5 0 0 1-11 0zM14 11.5l6.5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ui-cookie" viewBox="0 0 24 24"><path d="M21 12a4 4 0 0 1-4-4 4 4 0 0 1-4-5 9 9 0 1 0 8 9z M8 9h.01M8 15h.01m5 2h.01m2-5h.01" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ui-stethoscope" viewBox="0 0 24 24"><path d="M4 3h2M4 3v6a5 5 0 0 0 10 0V3h-2M9 14v2a5 5 0 0 0 10 0v-2m2-2a2 2 0 1 1-4 0 2 2 0 1 1 4 0z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
@@ -320,10 +321,18 @@
   <!-- ==================== QUICK FEED LOG MODAL (记喂食弹窗) ==================== -->
   <div id="feedModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="feedModalTitle"></div>
 
+  <!-- 喂食餐单：整页表单、「有变化」弹窗、选择弹窗 -->
+  <div id="mealPlanBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="mealPlanTitle"></div>
+  <div id="mealRecordBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="mealRecordTitle"></div>
+  <div id="mealPickerBackdrop" class="modal-backdrop date-sheet hidden-view" role="dialog" aria-modal="true" aria-labelledby="mealPickerTitle"></div>
+  <div id="tripBackdrop" class="modal-backdrop date-sheet hidden-view" role="dialog" aria-modal="true" aria-labelledby="tripTitle"></div>
+  <div id="guideBackdrop" class="modal-backdrop date-sheet hidden-view" role="dialog" aria-modal="true" aria-labelledby="guideTitle"></div>
+
   <!-- ==================== STOCK OPERATION HISTORY MODAL (库存操作历史流水) ==================== -->
   <div id="historyModalBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle"></div>
 
   <div id="flavorOpenModalBackdrop" class="modal-backdrop date-sheet hidden-view" role="dialog" aria-modal="true" aria-labelledby="flavorOpenModalTitle"></div>
+  <div id="leftSheetBackdrop" class="modal-backdrop date-sheet hidden-view" role="dialog" aria-modal="true" aria-labelledby="leftSheetTitle"></div>
 
   <!-- ZIP 导入进度（读取校验与恢复两段共用；不可关闭，完成后自动收起） -->
   <div id="restoreProgressBackdrop" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="restoreProgressTitle" aria-describedby="restoreProgressStep"></div>
@@ -339,19 +348,19 @@
   <div id="medicalPhotoBackdrop" class="modal-backdrop medical-photo-viewer hidden-view" role="dialog" aria-modal="true" aria-labelledby="medicalPhotoTitle"></div>
 
   <!-- Modular Local JS Bundle (Loaded in Deterministic Order, Zero Build Step Required on GitHub Pages) -->
-  <script src="./js/covers.js?v=820"></script>
-  <script src="./js/constants.js?v=820"></script>
-  <script src="./js/utils.js?v=820"></script>
-  <script src="./js/bundle.js?v=820"></script>
-  <script src="./js/domain.js?v=820"></script>
-  <script src="./js/authority-budget.js?v=820"></script>
-  <script src="./js/storage.js?v=820"></script>
-  <script src="./js/stats.js?v=820"></script>
-  <script src="./js/modal.js?v=820"></script>
-  <script src="./js/ui.js?v=820"></script>
-  <script src="./js/ui-settings.js?v=820"></script>
-  <script src="./js/cat-profile.js?v=820"></script>
-  <script src="./js/medical-record.js?v=820"></script>
-  <script src="./js/app.js?v=820"></script>
+  <script src="./js/covers.js?v=901"></script>
+  <script src="./js/constants.js?v=901"></script>
+  <script src="./js/utils.js?v=901"></script>
+  <script src="./js/bundle.js?v=901"></script>
+  <script src="./js/domain.js?v=901"></script>
+  <script src="./js/authority-budget.js?v=901"></script>
+  <script src="./js/storage.js?v=901"></script>
+  <script src="./js/stats.js?v=901"></script>
+  <script src="./js/modal.js?v=901"></script>
+  <script src="./js/ui.js?v=901"></script>
+  <script src="./js/ui-settings.js?v=901"></script>
+  <script src="./js/cat-profile.js?v=901"></script>
+  <script src="./js/medical-record.js?v=901"></script>
+  <script src="./js/app.js?v=901"></script>
 </body>
 </html>

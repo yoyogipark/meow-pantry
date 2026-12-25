@@ -64,9 +64,67 @@
 
 
   // Every cooperating page uses this lock for both main and snapshot writes.
+  // http 地址（局域网预览）没有 Web Locks：至少让本页的写入排队，否则连着保存两次，
+  // 后一次会拿着旧的提交记录去核对，被误判成别的页面改过数据。
+  var pageWriteBusy = false;
+  var pageWriteQueue = [];
+  function withPageQueue(run, rejected) {
+    function start() {
+      var released = false;
+      function release() {
+        if (released) return;
+        released = true;
+        pageWriteBusy = false;
+        if (pageWriteQueue.length) pageWriteQueue.shift()();
+      }
+      pageWriteBusy = true;
+      try { run(false, release); }
+      catch (error) { release(); rejected(); }
+    }
+    if (!pageWriteBusy) { start(); return; }
+    // 最多等 10 秒；切到后台的时间不算，那时前一次写入可能也停着。
+    var waited = 0;
+    var timer = global.setInterval(function () {
+      if ((global.document && global.document.hidden) || ++waited < 10) return;
+      global.clearInterval(timer);
+      pageWriteQueue.splice(pageWriteQueue.indexOf(next), 1);
+      rejected();
+    }, 1000);
+    function next() {
+      global.clearInterval(timer);
+      start();
+    }
+    pageWriteQueue.push(next);
+  }
+
+  // 写到一半切到后台或锁屏，iPhone 会中断写入：系统报 UnknownError，或者只是中止、不说原因。
+  // 数据没坏，回到前台再写一次就好。中止要写入期间确实离开过页面才算；空间不足、内容不对这些照旧马上报失败。
+  var INTERRUPTED_RETRY_DELAYS = [300, 1500];
+  var pageAway = false;
+  var pageAwayCount = 0;
+  if (global.document) {
+    global.document.addEventListener('visibilitychange', function () {
+      pageAway = global.document.hidden;
+      if (pageAway) pageAwayCount++;
+    });
+  }
+  function writeInterrupted(error, awayCount) {
+    if (!error) return false;
+    return error.name === 'UnknownError' ||
+      ((error.aborted || error.name === 'AbortError') && (pageAway || awayCount !== pageAwayCount));
+  }
+  // 等页面回到前台再继续；一直在后台时最多等 20 秒，不长时间占着写入锁。
+  function afterInterruption(delay, run) {
+    var started = Date.now();
+    global.setTimeout(function check() {
+      if (global.document && global.document.hidden && Date.now() - started < 20000) { global.setTimeout(check, 500); return; }
+      run();
+    }, delay);
+  }
+
   function withWriteLock(run, rejected) {
     var locks = global.navigator && global.navigator.locks;
-    if (!locks || typeof locks.request !== 'function') { run(false, function () {}); return; }
+    if (!locks || typeof locks.request !== 'function') { withPageQueue(run, rejected); return; }
     var started = false;
     var cancelled = false;
     if (typeof global.AbortController !== 'function') { rejected(); return; }
@@ -1657,13 +1715,16 @@
           }
           function write(locked, release) {
             pendingProtocol2Attachments(attachmentRows).then(function (rows) {
-              writeLocked(locked, release, rows);
+              writeLocked(locked, release, rows, 0, null);
             }, function (error) {
               release();
               callback(false, 'failed', error);
             });
           }
-          function writeLocked(locked, release, attachmentRowsToWrite) {
+          // previous：上一次被中断的写入。attempt 从 0 数。
+          function writeLocked(locked, release, attachmentRowsToWrite, attempt, previous) {
+            // 从已经离开页面时开始写的，也算离开过
+            var awayCount = pageAway ? -1 : pageAwayCount;
             var baseMarker = protocol2Marker;
             var baseMarkerText = protocol2MarkerText;
             var baseEvidence = protocol2Evidence;
@@ -1678,14 +1739,24 @@
               function finish(ok, outcome, error) {
                 if (settled) return;
                 settled = true;
+                var delay = !ok && outcome === 'failed' && !(options && options.restoreJobId) && dbInstance &&
+                  writeInterrupted(error, awayCount) && INTERRUPTED_RETRY_DELAYS[attempt];
+                if (delay) {
+                  // 不放开写入锁：后面排队的保存更新，不能让它先写、再被这次的旧内容盖掉
+                  afterInterruption(delay, function () {
+                    writeLocked(locked, release, attachmentRowsToWrite, attempt + 1, publication);
+                  });
+                  return;
+                }
                 release();
                 callback(ok, outcome, error, publication);
               }
               function abort(error, conflict) {
                 abortReason = abortReason || error;
                 if (conflict) conflictReason = conflictReason || error;
+                // 中止时其他还没完成的请求也会跟着报错，这里报最初的原因
                 try { tx.abort(); }
-                catch (abortError) { finish(false, 'failed', error || abortError); }
+                catch (abortError) { finish(false, conflictReason ? 'conflict' : 'failed', abortReason || abortError); }
               }
               try {
                 var storeNames = [MP.IDB_CONFIG.STORE, MP.IDB_CONFIG.PHOTOS];
@@ -1716,6 +1787,11 @@
                 function check() {
                   if (settled || checked || --remaining) return;
                   checked = true;
+                  if (previous && currentFloor.result === 2 && currentMarker.result === previous.markerText) {
+                    // 上一次其实写成了，只是没收到结果：按成功处理，不再写一遍
+                    publication = previous;
+                    return;
+                  }
                   if (currentFloor.result !== 2 || currentMarker.result !== baseMarkerText ||
                       currentEvidence.result !== baseEvidenceText) {
                     abort(new Error('Protocol 2 authority changed during write'), true);
@@ -1845,7 +1921,7 @@
                 };
                 tx.onabort = function () {
                   finish(false, conflictReason ? 'conflict' : 'failed',
-                    abortReason || tx.error || new Error('Protocol 2 write transaction aborted'));
+                    abortReason || tx.error || Object.assign(new Error('Protocol 2 write transaction aborted'), { aborted: true }));
                 };
               } catch (error) {
                 if (tx) abort(error);
@@ -3055,7 +3131,8 @@
           indexedFullRevision = nowTs;
           if (outcome === 'idb-with-reference') slimRevision = nowTs;
           lastFullContent = memoryContent(source);
-          sessionProtected = trustedMemory && memoryContent() !== lastFullContent;
+          // 后面还有一次保存在排队：新改的内容由它写入，成不成也由它决定，这里先不报失败。
+          if (!savesInFlight) sessionProtected = trustedMemory && memoryContent() !== lastFullContent;
           saveOutcome = outcome;
           if (retry) photoReadOnly = false;
           if (snapshotPlan) rememberSnapshot(snapshotPlan.value);
@@ -3072,8 +3149,8 @@
             photoReadOnly = true;
             st.storageHealth.writeConflict = true;
           }
-          if (error) showStorageWriteWarning('协议 2 保存未完成，旧提交仍保持有效。' +
-            (error.message ? ' ' + error.message : ''));
+          if (error) showStorageWriteWarning('这次没有存上，之前存好的数据没受影响。' +
+            (['UnknownError', 'AbortError'].includes(error.name) || error.aborted ? '写入被系统中断了，请点「重试完整保存」。' : error.message ? ' ' + error.message : ''));
         }
         flushExternalCheck();
         renderSaveProtection();
@@ -5939,7 +6016,8 @@
     return {
       items: Domain.reconcileBatches(items, true), logs: logs, stockHistory: history,
       cats: cats, weightRecords: weightRecords, medicalRecords: medicalRecords,
-      dailyFeedGrams: backup.settings && backup.settings.dailyFeedGrams
+      dailyFeedGrams: backup.settings && backup.settings.dailyFeedGrams,
+      mealPlans: backup.settings && backup.settings.mealPlans
     };
   }
 
@@ -6049,7 +6127,10 @@
           mergedFeedGrams = mergedSettings.settings.dailyFeedGrams;
           changed = changed || JSON.stringify(mergedFeedGrams) !== JSON.stringify(st.settings.dailyFeedGrams);
         }
-        var mergeSettings = Object.assign({}, st.settings, {
+        // 喂食餐单整份带入，不逐顿合并；本机已经有餐单就保留本机的。
+        var mergedMealPlans = !st.settings.mealPlans && plan.mealPlans ? { mealPlans: plan.mealPlans } : null;
+        changed = changed || Boolean(mergedMealPlans);
+        var mergeSettings = Object.assign({}, st.settings, mergedMealPlans, {
           dailyFeedGrams: mergedFeedGrams,
           unsavedChangesCount: (Number(st.settings.unsavedChangesCount) || 0) + (changed ? 1 : 0)
         });
@@ -7113,10 +7194,18 @@
     };
   };
 
+  // 没存成功时，把页面里的数据导出来。和平时的备份一样是 ZIP；ZIP 打包不了（比如附件读不出来）才退回 JSON，
+  // 两种都能从「导入备份」读回。
   Storage.exportPreservedMemory = async function () {
     if (!canExportPreservedMemory()) return false;
+    var now = new Date();
     try {
-      var backup = await completeBackup(buildBackupMetadata(new Date(), true));
+      var metadata = JSON.parse(JSON.stringify(buildBackupMetadata(now, true)));
+      try {
+        var archive = await buildCompleteZipBackup(now, metadata);
+        return Storage.triggerFileDownload('meow-pantry-preserved-' + backupFileStamp(now) + '.zip', archive.blob, 'application/zip');
+      } catch (zipError) { /* 下面用 JSON 再试一次 */ }
+      var backup = await completeBackup(metadata);
       if (Storage.inspectDataSource('backup', valueRecord(backup, true)).status !== 'complete') return false;
       return Storage.triggerFileDownload('meow-pantry-preserved-' +
         backup.exportedAt.replace(/[:.]/g, '-') + '.json', JSON.stringify(backup, null, 2), 'application/json;charset=utf-8');

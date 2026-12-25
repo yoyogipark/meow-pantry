@@ -50,8 +50,8 @@ export function BrandPanel({ view, actions }: { view: BrandView; actions: StatsA
           <div id="brandScopeBar" className="filter-chips no-scrollbar" role="group" aria-label="品牌分类">
             {view.scopes.map(scope => (
               <button key={scope.key} type="button" data-brand-scope={scope.key} aria-pressed={scope.active}
-                className={cx('subfilter-chip', scope.active && 'active', scope.empty && 'is-empty')} onClick={() => actions.selectScope(scope.key)}>
-                <span>{scope.label + ' '}<small data-brand-count="">{scope.count}</small></span>
+                className={cx('filter-chip', scope.empty && 'is-empty')} onClick={() => actions.selectScope(scope.key)}>
+                {scope.label + ' '}<small data-brand-count="">{scope.count}</small>
               </button>
             ))}
           </div>

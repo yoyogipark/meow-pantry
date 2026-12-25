@@ -27,7 +27,7 @@ interface LegacyUtils {
   mealSlotOptions(): { id: string; label: string; icon: string }[];
   getCurrentMealSlot(): string;
   getMealSlotFromDateTime(time: string): string;
-  /** 凌晨 3 点前算前一天。 */
+  /** 凌晨 2 点前算前一天。 */
   getFeedingDateFromTime(time: string): string;
   formatFeedingDateTime(time: string): string;
   /** 2026-12-02 18:20 */
@@ -74,6 +74,8 @@ interface LegacyUtils {
   openShelfEndDate(openedDate: string, limit: number): string;
   /** 2026年12月2日 */
   formatCnDateText(date: string): string;
+  /** 克 → g、毫升 → ml；其他单位原样。只用来显示。 */
+  unitLabel(unit: string | undefined): string;
   requiresUnitWeight(category: Category): boolean;
   isPresetEffect(tag: string): boolean;
   getCustomEffects(): { name: string; col: string }[];
@@ -137,6 +139,8 @@ export interface LegacyItem extends ForecastItem {
   usage?: string;
   feedUsageUnit?: string;
   feedUsagePerItem?: number | null;
+  /** 块、粒、根、条是用户自己选的，不按品名猜。 */
+  feedUnitChosen?: boolean;
   effectTags?: string[];
   /** 旧数据的规格写在备注里。 */
   legacySpecInNotes?: boolean;
@@ -176,6 +180,10 @@ export interface LegacyLog {
   flavorName?: string;
   /** 实际喂食时间，例如 2026-12-02T18:20。 */
   fedAt?: string;
+  /** 按勺喂的有几勺；amount 是换算好的克数。 */
+  scoops?: number;
+  /** 按餐单补上的是 true；补上以后用户改过，或者自己选了哪一罐的是 false。 */
+  auto?: boolean;
   /** 旧版本留下的时间。 */
   time?: unknown;
   timestamp?: unknown;
@@ -284,7 +292,7 @@ export interface LegacyDomain {
   /** 单位能不能直接更正；不能时返回原因。 */
   stockUnitCorrectionError(item: LegacyItem, unit: string): string;
   syncStockUnitCorrection(item: LegacyItem, previousUnit: string): boolean;
-  appendStockHistory(event: StockEvent): void;
+  appendStockHistory(event: StockEvent): LegacyHistory | undefined;
   /** 核销几件，返回实际核销的件数。 */
   recordConsumedUnits(item: LegacyItem, quantity: number, date: string, note: string, adjustment: string | null, usageMode: string | undefined): number;
   /** 把记录扣掉的库存退回去；库存后来又变过、退不了时返回 false。 */
@@ -384,6 +392,10 @@ export interface LegacySettings {
   defaultCurrency: Currency;
   dailyFeedGrams: Record<FoodCategory, number>;
   profileTheme?: string;
+  /** 喂食餐单，由 src/core/meal-plan.ts 的 readBook 读取。 */
+  mealPlans?: unknown;
+  /** 「粮快吃完了」点过「知道了」的种类，由 src/core/restock.ts 的 readSeen 读取。 */
+  restockSeen?: unknown;
   pantryStatusHintSeen?: boolean;
   pantryDisplayMode: 'card' | 'compact';
   /** 详细和极简各记各的每页条数。 */
@@ -486,7 +498,6 @@ export interface LegacyState {
   pantryHealthFilter: string;
   pantryPage: number;
   catFilter: string;
-  snackCanFilter: boolean;
   brandFilter: string;
   searchQuery: string;
   sortBy: string;
@@ -565,6 +576,8 @@ export interface LegacyStorage {
   confirmationStillCurrent(confirmation: Confirmation): boolean;
   /** 备份里没带回来的就医照片。 */
   getUnrestoredMedicalAttachments(): Promise<{ recordId: string; attachmentId: string }[]>;
+  /** 商品照片。 */
+  readPhoto(id: string): Promise<Blob>;
   /** 照片：选好先暂存，保存档案时一起写入。 */
   attachments: {
     stage(photo: { fileName: string; mimeType: string; blob: Blob }): Promise<{ id: string; byteSize: number }>;
@@ -604,6 +617,8 @@ export interface ConfirmOptions {
   /** 勾选项，例如「同时退回库存」。 */
   label?: string;
   defaultChecked?: boolean;
+  /** 一行开关，结果也放在 checked 里。 */
+  toggle?: { label: string; note: string };
   /** 恢复备份：选合并还是覆盖。 */
   restoreMode?: boolean;
   /** 要选用药方式。 */
@@ -679,6 +694,12 @@ export interface LegacyUI {
   mountFlavorOpen?(): void;
   openFlavorOpenModal?(item: LegacyItem): void;
   closeFlavorOpenModal?(): void;
+  requestCloseTrip?(): void;
+  closeGuide?(): void;
+  mountLeftSheet?(): void;
+  /** 打开「还剩多少？」。 */
+  openLeftSheet?(item: LegacyItem, after?: () => void): void;
+  closeLeftSheet?(): void;
   mountHistory?(): void;
   /** itemId 为空时显示全部；byProduct 表示同款的几批合在一起。 */
   openStockHistoryModal?(itemId: string, byProduct?: boolean): void;
@@ -722,6 +743,17 @@ export interface LegacyUI {
   mountSettingsView?(): void;
   renderSettingsView?(): void;
   refreshBackupReminders?(): void;
+  mountMealPlan?(): void;
+  /** 打开喂食餐单页；backLabel 是左上角返回按钮的文字。 */
+  openMealPlan?(backLabel?: string): void;
+  /** 有没保存的内容时先问。 */
+  requestCloseMealPlan?(stay?: () => void): void;
+  requestCloseMealRecord?(): void;
+  closeMealPicker?(): void;
+  /** 不问就全部关掉：重新读取数据时用。 */
+  closeMealPlan?(): void;
+  /** 照常喂不用记：补上昨天为止没记的几顿。 */
+  fillMissedMeals?(): void;
 }
 
 type Saved<T = never> = (ok: boolean, error?: string, record?: T) => void;
@@ -788,7 +820,7 @@ export interface LegacyApp {
   ITEM_FORM_DEFAULTS: { units: string[] };
   ITEM_FORM_OPTIONS: Record<Category, ItemFormOptions & { units: string[]; outerUnits: string[]; shelfMonths: number[] }>;
   ITEM_FORM_RULES: Partial<Record<Category, Record<string, ItemFormOptions & {
-    conversionLayout?: 'none' | 'inline' | 'collapsible'; feedUnit?: string; help?: string; selectLiquidUnit?: boolean;
+    conversionLayout?: 'none' | 'inline' | 'collapsible'; feedUnit?: string; /** 可以选的几种，先按品名猜。 */ feedUnits?: string[]; help?: string; selectLiquidUnit?: boolean;
   }>>>;
   /** 流水的操作名、图标和归类。 */
   STOCK_ACTION_META: Partial<Record<string, { label: string; icon: string; group: string }>>;
@@ -810,11 +842,12 @@ export interface LegacyApp {
   };
   getCategoryGroup(category: string): CategoryGroup;
   getItemCoverSrc(item: Partial<LogProduct>): string;
+  getDefaultCoverSrc(item: { category: string }): string;
   getItemImages(item: LegacyItem): string[];
   /** 「开封」用的图标名。 */
   ICON_OPEN: string;
   CURRENCIES: Record<string, { unitWord: string; decimals: number; step: string; placeholder: string }>;
-  getMedicationOutcomeInfo(outcome: string, category: string): { label: string; emoji: string };
+  getMedicationOutcomeInfo(outcome: string): { label: string; emoji: string };
   isFoodCategory(category: string): boolean;
   /** 没评价过时为 null。 */
   getPalatabilityBadgeInfo(item: { category: string; palatability?: string }): { key: string; label: string; emoji?: string } | null;

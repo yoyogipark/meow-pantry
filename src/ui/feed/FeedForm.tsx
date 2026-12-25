@@ -53,7 +53,7 @@ function Header({ view, actions }: { view: FeedView; actions: FeedActions }) {
           ))}
         </div>
       </div>
-      <button id="closeFeedModalBtn" type="button" aria-label="关闭记录弹窗" className="feed-modal-close" onClick={actions.close}><Stroke size={18}><path d="m6 6 12 12M18 6 6 18" /></Stroke></button>
+      <button id="closeFeedModalBtn" type="button" aria-label="关闭记录弹窗" className="icon-btn sheet-close" onClick={actions.close}><Stroke size={18}><path d="m6 6 12 12M18 6 6 18" /></Stroke></button>
     </>
   );
 }
@@ -105,7 +105,7 @@ export function FeedForm({ view, actions, shell }: { view: FeedView; actions: Fe
 
   return (
     <div className="modal-sheet feed-form-sheet" ref={sheet}>
-      <span className="feed-sheet-grip sheet-swipe-zone" aria-hidden="true" />
+      <span className="sheet-grip sheet-swipe-zone" aria-hidden="true" />
       <div className="feed-form-header sheet-swipe-zone" ref={header}><Header view={view} actions={actions} /></div>
       <div id="feedBackfillBar" className={cx('feed-backfill-bar', !view.backfill && 'hidden-view')} role="status">
         <Stroke className="feed-backfill-icon"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" /></Stroke>
@@ -121,7 +121,7 @@ export function FeedForm({ view, actions, shell }: { view: FeedView; actions: Fe
         <input type="hidden" id="feedLogEditId" value={view.editId} /><input type="hidden" id="feedItemId" value={view.itemId} />
         <div className="feed-form-fields" ref={fields}>
           <When view={view} actions={actions} />
-          <div id="feedCareTypeGroup" className={cx('feed-care-segments seg', !care && 'hidden-view')} role="group" aria-label="用药、营养品或护理">
+          <div id="feedCareTypeGroup" className={cx('seg', !care && 'hidden-view')} role="group" aria-label="用药、营养品或护理">
             {careTypes.map(([type, label]) => (
               <button key={type} type="button" data-feed-care-type={type} aria-pressed={type === (care ? mode : 'medication')} onClick={() => actions.selectCareType(type)}>{label}</button>
             ))}

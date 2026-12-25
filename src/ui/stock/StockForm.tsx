@@ -75,7 +75,7 @@ function Categories({ view, onSelect }: { view: StockFormView; onSelect(category
       <div className="stock-form-category-strip">
         <div id="modalCatSelector" className="stock-form-chips no-scrollbar" aria-label="商品分类，可横向滑动" ref={strip} onScroll={() => syncFade(strip.current!)}>
           {view.categories.map(({ id, label, iconHtml }) => (
-            <button key={id} type="button" data-form-cat={id} className={cx('pill-chip', id === view.category && 'active')} onClick={() => onSelect(id)}>
+            <button key={id} type="button" data-form-cat={id} className={cx('category-chip', id === view.category && 'active')} onClick={() => onSelect(id)}>
               <span data-category-icon={id}><Markup html={iconHtml} /></span>{' ' + label}
             </button>
           ))}

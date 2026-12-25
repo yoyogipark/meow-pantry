@@ -60,7 +60,7 @@ function OpenBox({ id, view, context }: { id: string; view: OpenStockView; conte
   );
 }
 function OneOpened({ stock, date, children }: { stock: string; date: ReactNode; children: ReactNode }) {
-  return <><div className="detail-card-open-summary"><div><span className="detail-card-stock-text">{stock}</span></div>{date}</div>{children}</>;
+  return <><div className="detail-card-open-summary"><div><span className="detail-card-stock-text">{stock.startsWith('余 ') ? stock.split(/(\d[\d,./]*%?)/).map((part, index) => index % 2 ? <b key={index}>{part}</b> : part) : stock}</span></div>{date}</div>{children}</>;
 }
 
 /** 存放位置和购入渠道：图标加文字，栏目名只给读屏用。 */
@@ -133,9 +133,9 @@ export const SupplyCard = memo(function SupplyCard({ view, context }: { view: Su
           <button type="button" data-action="preview-img" data-id={id} aria-label="查看日用品图片" className="detail-card-photo" onClick={() => actions.card('preview-img', id)}><Photo cover={view.cover} alt={view.name} /><PhotoCount count={view.photoCount} /></button>
         </div>
         <div className="detail-card-information">
-          <div className="supply-detail-identity"><Markup html={view.categoryIconHtml} /><span>日用品</span><i>·</i><b title={view.brand}>{view.brand}</b></div>
+          <div className="detail-card-identity"><span className="detail-card-category"><Markup html={view.categoryIconHtml} /><span>日用品</span></span><span className="detail-card-brand" title={view.brand}>{view.brand}</span></div>
           <h3 className="supply-detail-name">{view.name}</h3>
-          {view.price && <div className="detail-card-line">{view.price}</div>}
+          {(view.spec || view.price) && <div className="detail-card-line">{view.spec}{view.spec && view.price && ' · '}{view.price && <span className="detail-card-price">{view.price}</span>}</div>}
           {view.estimate && <div className="supply-detail-estimate">{view.estimate}</div>}
           {(view.location || view.channel || view.purchased) && (
             <div className="detail-card-line supply-detail-location"><Places location={view.location} channel={view.channel} />{(view.location || view.channel) && view.purchased ? ' · ' + view.purchased : view.purchased}</div>

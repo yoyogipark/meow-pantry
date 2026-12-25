@@ -9,7 +9,7 @@ import type { FeedActions, FeedView, PortionChip } from './types';
 function Chip({ chip, care, onSelect }: { chip: PortionChip; care: boolean; onSelect(chip: PortionChip): void }) {
   const { kind } = chip;
   return (
-    <button type="button" id={kind === 'last' ? 'chipLastPortion' : undefined} className={cx(care && 'care-chip', chip.hidden && 'hidden-view')} data-portion={chip.portion}
+    <button type="button" id={kind === 'last' ? 'chipLastPortion' : undefined} className={cx('choice-chip', chip.hidden && 'hidden-view')} data-portion={chip.portion}
       data-frac={chip.fraction === null ? undefined : chip.fraction === 1 / 3 ? '0.34' : chip.fraction}
       data-package-portion={kind === 'package' ? '' : undefined} data-configured-portion={kind === 'other' ? '' : undefined} data-care-portion={kind === 'other' && care ? '' : undefined}
       aria-pressed={chip.active} disabled={chip.disabled} onClick={() => onSelect(chip)}>
@@ -19,7 +19,7 @@ function Chip({ chip, care, onSelect }: { chip: PortionChip; care: boolean; onSe
 }
 
 export function Amount({ view, actions, openIcon }: { view: FeedView; actions: FeedActions; openIcon: string }) {
-  const { amount, opening, deduct, values, care } = view, { unit, grams } = amount;
+  const { amount, opening, deduct, values, care } = view, { unit, grams } = amount, only = deduct.recordOnly, message = only?.help ?? deduct.message;
   const field = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => { field.current!.setCustomValidity(amount.invalid); }, [amount.invalid]);
   return (
@@ -36,9 +36,9 @@ export function Amount({ view, actions, openIcon }: { view: FeedView; actions: F
               aria-describedby="feedAmountDefaultUnit feedAmountError feedAmountHint" value={values.amount} ref={field} onInvalid={event => actions.amountInvalid(event.currentTarget)} />
             <span id="feedAmountDefaultUnit" className={cx('feed-amount-default-unit', !unit.text && 'hidden-view')}>{unit.text}</span>
           </div>
-          <div id="feedAmountUnitSwitch" className={cx('seg feed-unit-switch', !grams.shown && 'hidden-view')} role="group" aria-label="份量单位">
+          <div id="feedAmountUnitSwitch" className={cx('seg seg--field feed-unit-switch', !grams.shown && 'hidden-view')} role="group" aria-label="份量单位">
             <button type="button" data-feed-unit="can" aria-pressed={!grams.on} onClick={() => actions.selectUnit(false)}>{grams.unit}</button>
-            <button type="button" data-feed-unit="g" aria-pressed={grams.on} onClick={() => actions.selectUnit(true)}>克</button>
+            <button type="button" data-feed-unit="g" aria-pressed={grams.on} onClick={() => actions.selectUnit(true)}>g</button>
           </div>
         </div>
         <p id="feedAmountError" className={cx('feed-amount-error', !amount.error && 'hidden-view')} role="status">{amount.error}</p>
@@ -51,10 +51,11 @@ export function Amount({ view, actions, openIcon }: { view: FeedView; actions: F
         <span><strong id="feedAutoOpenTitle">{opening.title}</strong><small id="feedAutoOpenHelp">{opening.help}</small></span>
       </SwitchRow>
       <div data-medication-field="" id="feedDeductBox" className={cx(!deduct.shown && 'hidden-view')}>
-        <SwitchRow id="feedDeductStock" wrapId="feedManualDeductLabelWrap" className="feed-deduct-row" icon="package" checked={values.deduct} disabled={deduct.off} onChange={() => actions.change('feedDeductStock')}>
+        <SwitchRow id="feedDeductStock" wrapId="feedManualDeductLabelWrap" className="feed-deduct-row" icon="package" checked={values.deduct} disabled={deduct.off} onChange={() => actions.change('feedDeductStock')}
+          instead={only ? only.swap ? <button id="feedSwapPackBtn" type="button" className="feed-swap-link" onClick={actions.swapPack}>{only.swap}</button> : null : undefined}>
           <span className="feed-deduct-copy">
-            <span id="feedDeductLabel" className="feed-deduct-title">同步扣减库存</span>
-            <small id="feedCareDeductHelp" className={cx(!care && 'hidden-view')}>{deduct.message}</small><small id="feedSplitAutoInfo" className={cx(care && 'hidden-view')} title={deduct.message}>{deduct.message}</small>
+            <span id="feedDeductLabel" className="feed-deduct-title">{only ? '这次只记录，不扣库存' : '同步扣减库存'}</span>
+            <small id="feedCareDeductHelp" className={cx(!care && 'hidden-view')}>{message}</small><small id="feedSplitAutoInfo" className={cx(care && 'hidden-view')} title={message}>{message}</small>
           </span>
         </SwitchRow>
       </div>

@@ -10,7 +10,7 @@
   var App = MP.App = {};
 
   var lastActiveDayStr = Utils.getLocalTodayStr();
-  var lastExpiryDayStr = Utils.getLocalTodayStr();
+  var lastFeedingDayStr = Utils.getFeedingDate();
   var followToday = true;
   var releaseAppInitialized = false;
   var releaseManagedRegistration = false;
@@ -432,7 +432,7 @@
   App.selectLogDate = selectLogDate;
   function selectLogDate(date) {
     MP.state.selectedLogDate = date;
-    followToday = date === Utils.getLocalTodayStr();
+    followToday = date === Utils.getFeedingDate();
   }
 
   App.bindEvents = function () {
@@ -455,7 +455,7 @@
         return;
       }
       if (      target.matches('a[download]') ||
-      target.matches('#retryFullSaveBtn, #exportPreservedMemoryBtn, #rereadStorageBtn, #inspectStorageSourcesBtn, #retryStorageReadBtn, #retryPhotoReadBtn, #confirmCancelBtn, #closeItemModalBtn, #closeFeedModalBtn, #closeFlavorOpenModalBtn, #navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnProfile, #navBtnSettings, ' +
+      target.matches('#retryFullSaveBtn, #exportPreservedMemoryBtn, #rereadStorageBtn, #inspectStorageSourcesBtn, #retryStorageReadBtn, #retryPhotoReadBtn, #confirmCancelBtn, #closeItemModalBtn, #closeFeedModalBtn, #closeFlavorOpenModalBtn, #closeMealPlanBtn, #closeMealRecordBtn, #closeMealPickerBtn, #navBtnPantry, #navBtnDaily, #navBtnStats, #navBtnProfile, #navBtnSettings, ' +
             '[data-action="preview-img"], [data-action="item-history"], [data-action="archive-history"], ' +
             '[data-action="card-menu"], [data-compact-detail], [data-redeemed-detail], [data-stock-detail], [data-compact-tip], [data-shelf-progress], [data-open-progress], ' +
             '#closeLightboxBtn, #lightboxDots [data-photo-index], #closePantryDetailBtn, #closeHistoryModalBtn, #dailyHistoryBack, ' +
@@ -493,8 +493,9 @@
       });
     });
     document.getElementById('exportPreservedMemoryBtn').addEventListener('click', function () {
+      UI.showToast('正在打包当前数据，请稍候');
       Storage.exportPreservedMemory().then(function (ok) {
-        UI.showToast(ok ? '已发起 JSON 导出，请确认文件已保存' : '未能导出当前完整数据');
+        UI.showToast(ok ? '已导出当前数据，请确认文件已保存' : '未能导出当前完整数据');
       });
     });
     document.getElementById('inspectStorageSourcesBtn').addEventListener('click', function () {
@@ -610,6 +611,7 @@
       UI.closeItemModal();
       UI.closeFeedModal();
       UI.closeFlavorOpenModal();
+      UI.closeMealPlan();
       Storage.rereadAfterConfirmation(function (ok) {
         UI.renderAll();
         if (!ok) UI.showToast('未读到可替换的完整副本，当前数据仍保留在页面内');
@@ -671,13 +673,14 @@
 
   function refreshToday() {
     var today = Utils.getLocalTodayStr();
-    var expiryToday = Utils.getLocalTodayStr();
-    if (today === lastActiveDayStr && expiryToday === lastExpiryDayStr) return false;
-    var changedDay = today !== lastActiveDayStr;
+    var feedingDay = Utils.getFeedingDate();
+    if (today === lastActiveDayStr && feedingDay === lastFeedingDayStr) return false;
+    // 过了零点日历多一天，但喂食还算前一天：到凌晨 2 点才换过去
+    var wasFollowing = followToday;
     lastActiveDayStr = today;
-    lastExpiryDayStr = expiryToday;
-    if (changedDay && followToday) {
-      selectLogDate(today);
+    lastFeedingDayStr = feedingDay;
+    if (wasFollowing) {
+      selectLogDate(feedingDay);
       UI.syncDailyWeek(today, true);
     }
     UI.renderAll();
@@ -693,11 +696,13 @@
     UI.mountConfirm();
     UI.mountRestoreProgress();
     UI.mountFlavorOpen();
+    UI.mountLeftSheet();
     UI.mountHistory();
     UI.mountLightbox();
     UI.mountPantryView();
     UI.mountStockForm();
     UI.mountFeedForm();
+    UI.mountMealPlan();
     UI.mountDailyView();
     UI.mountStatsView();
     UI.mountSettingsView();
@@ -708,6 +713,7 @@
     UI.refreshPhotoViews = function () { UI.renderAll(); };
     Storage.loadFromStorage(function () {
       UI.renderAll();
+      UI.fillMissedMeals();
       // Unpublished restore staging left by a closed page holds a full copy of photos and attachments.
       if (Storage.sweepOrphanRestoreJobs) Storage.sweepOrphanRestoreJobs().then(function (removed) {
         if (removed) UI.renderSettingsView();
@@ -726,10 +732,14 @@
         Storage.checkExternalUpdate();
         if (Storage.isPhotoPaused()) recheckPhotos(false);
         if (!refreshToday()) UI.renderAll();
+        // 等别处的更新先核对完
+        window.setTimeout(UI.fillMissedMeals, 1500);
       }
     });
     window.setInterval(function () {
-      if (!document.hidden) refreshToday();
+      if (document.hidden) return;
+      refreshToday();
+      UI.fillMissedMeals();
     }, 60000);
   };
 

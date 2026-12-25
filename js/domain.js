@@ -33,7 +33,7 @@
     cats: [],
     weightRecords: [],
     medicalRecords: [],
-    selectedLogDate: Utils.getLocalTodayStr(),
+    selectedLogDate: Utils.getFeedingDate(),
     settings: Domain.createDefaultSettings(),
     storageHealth: {
       idbAvailable: false,
@@ -45,7 +45,6 @@
     statusFilter: 'in_stock', // 'all' | 'in_stock' | 'expiring' | 'expired' | 'empty'
     pantryHealthFilter: '',   // Temporary constraint from the analysis page.
     catFilter: 'all',
-    snackCanFilter: false,    // 零食列表里只看「罐头」（湿粮零食罐）
     brandFilter: 'all',
     sortBy: 'exp_asc',
     supplySortBy: 'supply_days_asc',
@@ -309,6 +308,9 @@
     }
     clean.unit_net_weight_g = Number.isFinite(netWeight) && netWeight > 0 ? netWeight : null;
     clean.feedUsageUnit = MP.FEED_USAGE_UNITS.includes(raw.feedUsageUnit) ? raw.feedUsageUnit : '';
+    // 自己选过块、粒、根、条的，不再按品名猜
+    if (raw.feedUnitChosen === true && clean.feedUsageUnit) clean.feedUnitChosen = true;
+    else delete clean.feedUnitChosen;
     var usagePerItem = Number(raw.feedUsagePerItem);
     clean.feedUsagePerItem = clean.feedUsageUnit && Number.isFinite(usagePerItem) && usagePerItem > 0 ? usagePerItem : null;
     var specValue = Number(raw.unit_spec_value);
@@ -671,6 +673,8 @@
     archiveItem.unit_net_weight_g = activeItem.unit_net_weight_g;
     archiveItem.feedUsageUnit = activeItem.feedUsageUnit;
     archiveItem.feedUsagePerItem = activeItem.feedUsagePerItem;
+    if (activeItem.feedUnitChosen) archiveItem.feedUnitChosen = true;
+    else delete archiveItem.feedUnitChosen;
     archiveItem.unit_spec_value = activeItem.unit_spec_value;
     archiveItem.unit_spec_unit = activeItem.unit_spec_unit;
     if (activeItem.medicationUsageEvents) archiveItem.medicationUsageEvents = activeItem.medicationUsageEvents.map(function (event) { return Object.assign({}, event); });

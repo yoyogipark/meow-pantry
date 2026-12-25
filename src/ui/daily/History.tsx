@@ -32,7 +32,7 @@ export const History = memo(function History({ view, hidden, actions }: { view: 
       <div id="dailyHistoryFilters" className="filter-chips no-scrollbar" role="group" aria-label="历史记录筛选">
         {filters.map(({ key, label }) => (
           <button key={key} type="button" data-daily-history-filter={key} aria-pressed={key === filter} onClick={() => actions.filterHistory(key)}
-            className={cx('pill-chip', key === filter && 'active', view.emptyTypes.includes(key as RecordType) && 'is-empty')}>{label}</button>
+            className={cx('filter-chip', view.emptyTypes.includes(key as RecordType) && 'is-empty')}>{label}</button>
         ))}
       </div>
       <div id="dailyHistoryList" className="daily-stack">

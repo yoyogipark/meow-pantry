@@ -25,6 +25,29 @@ export function openFlavor({ Storage, Domain }: LegacyApp, item: LegacyItem, fla
   return true;
 }
 
+/** 改开着的这件还剩多少（0 到 1），写流水并保存；不算喂食。返回撤销，库存又变过时撤销返回 false。 */
+export function setLeft({ state, Storage, Domain, Utils }: LegacyApp, item: LegacyItem, fraction: number, saved: Saved): () => boolean {
+  const { id, category, brand, name, openRemainFraction, portionRevision } = item, unit = item.unit || '件', quantity = Number(item.quantity) || 0;
+  const weight = Number(item.unit_net_weight_g) || Utils.legacyUnitWeight(item.spec, item.unit) || 0, full = fraction >= 1;
+  const old = Number(openRemainFraction) > 0 ? Number(openRemainFraction) : 0;
+  const percent = (value: number) => Utils.formatNumber(value * 100, 1) + '%', grams = (value: number) => Utils.formatNumber(weight * value, weight < 20 ? 1 : 0) + 'g';
+  // 满的一件和刚开封时一样，不写余量
+  item.openRemainFraction = full ? 0 : fraction;
+  const record = Domain.appendStockHistory({
+    action: 'adjust', itemId: id, category, brand, name, unit, beforeQty: quantity, afterQty: quantity,
+    deltaText: full ? '整' + unit : Utils.formatRemainFractionText(fraction, unit),
+    note: `余量校正 ${old ? percent(old) : '未记录'} → ${percent(fraction)}` + (weight > 0 ? `（${old ? grams(old) + ' → ' : ''}${grams(fraction)}）` : '')
+  });
+  Storage.saveToStorage(false, saved);
+  return () => {
+    const current = state.items.find(entry => entry.id === id);
+    if (!current || !record || current.portionRevision !== record.id) return false;
+    Object.assign(current, { openRemainFraction, portionRevision });
+    state.stockHistory = state.stockHistory.filter(entry => entry.id !== record.id);
+    return true;
+  };
+}
+
 /** 核销几件时补记的份量。fraction 是正在用的这件还剩多少，例如「1罐 + 剩余1/2罐」。 */
 export function mealAmount({ Utils }: LegacyApp, item: LegacyItem, quantity: number, fraction: number): string {
   const unit = item.unit || '件';

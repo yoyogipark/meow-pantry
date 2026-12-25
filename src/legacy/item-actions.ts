@@ -6,7 +6,7 @@ import type { CardAction } from '../ui/pantry/types';
 import type { LegacyApp, LegacyItem } from './globals';
 
 export function toastOpened({ UI, Utils }: LegacyApp, date: string, placement = ''): void {
-  UI.showToast(date === Utils.getTodayStr() ? '已记录今天开封' : '已记录开封日期：' + Utils.formatCnDateText(date), '', placement);
+  UI.showToast(date === Utils.getTodayStr() ? '已记录今天开封' : '已记录开封日期：' + date, '', placement);
 }
 
 /** 收起菜单、关掉弹窗由各页面自己处理。 */
@@ -25,6 +25,7 @@ export function runItemAction(app: LegacyApp, action: CardAction, id: string): v
       if (item.flavors) UI.openFlavorOpenModal?.(item);
       else askOpen(app, item);
       break;
+    case 'change-left': UI.openLeftSheet?.(item); break;
     case 'consume-one':
     case 'mark-empty':
       if (item.flavors) {

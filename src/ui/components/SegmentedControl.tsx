@@ -1,4 +1,4 @@
-// 分段控件：几个选项里选一个（css/controls.css 的 .seg）。没有选中项时 value 传 null。
+// 分段控件：几个选项里选一个（css/controls.css 的 .seg，设置页用大号 seg--l）。没有选中项时 value 传 null。
 
 export interface SegmentOption<T extends string | number> { value: T; label: string }
 
@@ -12,7 +12,7 @@ export function SegmentedControl<T extends string | number>({ id, label, options
   onSelect(value: T): void;
 }) {
   return (
-    <div id={id} className="seg" role="group" aria-label={label}>
+    <div id={id} className="seg seg--l" role="group" aria-label={label}>
       {options.map(option => (
         <button key={option.value} type="button" aria-pressed={option.value === value}
           {...{ ['data-' + dataName]: option.value }} onClick={() => onSelect(option.value)}>

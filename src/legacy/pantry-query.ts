@@ -190,11 +190,12 @@ function matchesFilters(reader: StockReader, item: LegacyItem): boolean {
   const { app: { Utils, state } } = reader;
   if (!matchesStatus(reader, item)) return false;
   if (state.catFilter === 'food' ? reader.evaluate(item).group !== 'food' : state.catFilter !== 'all' && Utils.pantryCategory(item) !== state.catFilter) return false;
-  if (state.catFilter === 'treat' && state.snackCanFilter && !Utils.isSnackCan(item)) return false;
   if (state.brandFilter !== 'all' && (item.brand || '').trim() !== state.brandFilter) return false;
   const wanted = state.searchQuery.trim().toLowerCase();
-  return !wanted || [item.brand, item.name, item.spec, Utils.formatItemSpec(item), Utils.formatInventoryItemSpec(item), item.location, item.batchCode, item.notes,
-    ...(item.flavors ?? []).map(flavor => flavor.name)].join(' ').toLowerCase().includes(wanted);
+  return !wanted || [item.brand, item.name, item.subtype, Utils.isSnackCan(item) && '罐头', item.spec, Utils.formatInventoryItemSpec(item),
+    // 规格显示成 6L、85g，写成 6升、85克也要能搜到
+    item.unit_spec_value && item.unit_spec_value + (item.unit_spec_unit ?? ''), item.unit_net_weight_g && item.unit_net_weight_g + '克', item.location, item.batchCode, item.notes,
+    ...(item.flavors ?? []).map(flavor => flavor.name)].filter(Boolean).join(' ').toLowerCase().includes(wanted);
 }
 
 const byBrand = (a: LegacyItem, b: LegacyItem) => String(a.brand || '').localeCompare(String(b.brand || ''), 'zh-CN');

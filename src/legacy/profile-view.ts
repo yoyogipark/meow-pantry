@@ -6,7 +6,7 @@ import type { PassportStamp, PassportView } from '../ui/passport/types';
 import type { FridgeView, ProfileFields, WeightCardView, WeightHistoryView, WeightSheetView } from '../ui/profile/types';
 import type { LegacyApp, LegacyCat, LegacyWeight } from './globals';
 
-const signed = (difference: number, plus: string, minus: string) => (difference > 0 ? plus : minus) + weightText(Math.abs(difference)) + ' kg';
+const signed = (difference: number, plus: string, minus: string) => (difference > 0 ? plus : minus) + weightText(Math.abs(difference)) + 'kg';
 const knownSex = (cat: LegacyCat) => cat.sex === 'male' || cat.sex === 'female' ? cat.sex : '';
 
 export function weightsOf(app: LegacyApp, cat: LegacyCat): LegacyWeight[] {

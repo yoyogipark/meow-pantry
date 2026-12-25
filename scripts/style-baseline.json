@@ -2,17 +2,17 @@
   "colorFunctions": {},
   "palette": {
     "css/controls.css": 6,
-    "css/pantry.css": 2,
-    "css/stock-form.css": 4,
-    "css/daily.css": 4,
-    "css/styles.css": 40,
-    "css/profile.css": 375
+    "css/pantry.css": 1,
+    "css/stock-form.css": 2,
+    "css/daily.css": 3,
+    "css/styles.css": 16,
+    "css/profile.css": 270
   },
   "midFontSizes": {
     "css/controls.css": 2,
     "css/pantry.css": 7,
-    "css/stock-form.css": 2,
-    "css/daily.css": 8,
-    "css/styles.css": 11
+    "css/stock-form.css": 1,
+    "css/daily.css": 7,
+    "css/styles.css": 10
   }
 }

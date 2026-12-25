@@ -64,7 +64,7 @@ export function Product({ view, actions, shell }: { view: StockFormView; actions
       <div className="stock-form-card-head">
         <h3 id="stockSectionInfoTitle" className="stock-form-section-title">商品信息</h3>
         <span id="stockFormCategoryNote" className={cx('stock-form-card-aside', wet && 'hidden-view')}>{view.categoryNote}</span>
-        <Segments id="stockUsageMode" className={cx(!wet && 'hidden-view')} label="湿粮用途" attribute="data-stock-usage" data={{ 'data-usage': view.usage }} value={view.usage}
+        <Segments id="stockUsageMode" className={cx('seg--s', !wet && 'hidden-view')} label="湿粮用途" attribute="data-stock-usage" data={{ 'data-usage': view.usage }} value={view.usage}
           options={[{ value: 'main', label: '主食' }, { value: 'snack', label: '零食' }]} onSelect={actions.selectUsage} />
       </div>
       <Photos view={view.photos} actions={actions} />
@@ -85,22 +85,24 @@ export function Product({ view, actions, shell }: { view: StockFormView; actions
         <div id="itemSubtypeWrap" className={cx(subtype.hidden && 'hidden-view')}>
           <label htmlFor="fieldSubtype"><span id="itemSubtypeLabel">{subtype.label}</span></label>
           <Select id="fieldSubtype" value={values.subtype} choices={subtype.choices} required={subtype.required} />
-          <input id="fieldSubtypeCustom" className={cx('ios-input', !custom && 'hidden-view')} type="text" maxLength={60} placeholder="填写自定义类型" aria-label="自定义商品类型"
-            disabled={!custom} value={values.customSubtype} />
+        </div>
+        <div id="customSubtypeField" className={cx(!custom && 'hidden-view')}>
+          <label htmlFor="fieldSubtypeCustom">{subtype.label.replace(/^(药品|商品)/, '自定义')}</label>
+          <input id="fieldSubtypeCustom" className="ios-input" type="text" maxLength={60} placeholder="例如：滴耳液" disabled={!custom} value={values.customSubtype} />
         </div>
         <div id="netWeightField">
           <label htmlFor="fieldNetWeight"><span id="fieldNetWeightLabel">{weight.label}</span> <Required id="netWeightRequired" hidden={!weight.required} /></label>
-          <div className="stock-form-suffix stock-form-spec-input">
+          <div className="field-box stock-form-suffix stock-form-spec-input">
             <input id="fieldNetWeight" aria-describedby="netWeightUnit" className="ios-input" type="number" min="0" step="any" inputMode="decimal" required={weight.required}
               placeholder={weight.placeholder} value={values.weight} />
-            <span id="netWeightUnit" className={cx(weight.units && 'hidden-view')}>克</span>
+            <span id="netWeightUnit" className={cx(weight.units && 'hidden-view')}>g</span>
             <Select id="fieldNetWeightUnit" className={cx(!weight.units && 'hidden-view')} label="每份规格单位" value={values.weightUnit} choices={weight.units ?? []} />
           </div>
         </div>
         <LabeledPicks id="stockWeightPresets" labelId="stockWeightPresetLabel" optionsId="stockWeightPresetOptions" label={weight.presets.label} hidden={!weight.presets.choices.length} shell={shell}>
           {weight.presets.choices.map(({ value, label, active }) => weight.presets.byUnit
-            ? <button key={value} type="button" data-spec-unit={value} className="quick-pick-chip" aria-pressed={active} onClick={() => actions.pickWeightUnit(value)}>{label}</button>
-            : <button key={value} type="button" data-preset-weight={value} className="quick-pick-chip" aria-pressed={active} onClick={() => actions.pickWeight(value)}>{label}</button>)}
+            ? <button key={value} type="button" data-spec-unit={value} className="choice-chip" aria-pressed={active} onClick={() => actions.pickWeightUnit(value)}>{label}</button>
+            : <button key={value} type="button" data-preset-weight={value} className="choice-chip" aria-pressed={active} onClick={() => actions.pickWeight(value)}>{label}</button>)}
         </LabeledPicks>
       </div>
     </section>

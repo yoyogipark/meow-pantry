@@ -13,7 +13,7 @@ for (const file of ['constants.js', 'utils.js', 'domain.js', 'storage.js']) {
 
 const { Utils, Storage, Domain } = sandbox.MeowPantry;
 
-assert.equal(Utils.formatQuantity(1250.7, '克'), '1,251克');
+assert.equal(Utils.formatQuantity(1250.7, '克'), '1,251g');
 assert.equal(Utils.formatQuantity(2.5, '袋'), '2.5袋');
 assert.equal(Utils.formatMoney(128.5, 'CNY'), '128.50元');
 assert.equal(Utils.formatMoney(4880.2, 'JPY', '袋'), '4,880円/袋');
@@ -50,10 +50,10 @@ assert.equal(Utils.normalizeDateStr('2023-02-29'), '');
 assert.equal(Utils.normalizeDateStr('2026-02-31'), '');
 for (const [parts, expected] of [
   [[2026, 11, 1, 0, 17], '2026-11-30'],
-  [[2026, 11, 1, 2, 59], '2026-11-30'],
-  [[2026, 11, 1, 3, 0], '2026-12-01'],
+  [[2026, 11, 1, 1, 59], '2026-11-30'],
+  [[2026, 11, 1, 2, 0], '2026-12-01'],
   [[2027, 0, 1, 0, 17], '2026-12-31'],
-  [[2024, 2, 1, 2, 59], '2024-02-29']
+  [[2024, 2, 1, 1, 59], '2024-02-29']
 ]) {
   const date = new Date(...parts);
   assert.equal(Utils.getFeedingDate(date), expected);
@@ -62,11 +62,11 @@ for (const [parts, expected] of [
 assert.equal(Utils.normalizeFeedingDateTime('2026-02-31T02:00'), '');
 assert.equal(Utils.normalizeFeedingDateTime('2026-12-01T24:00'), '');
 assert.equal(Utils.normalizeFeedingDateTime('2026-12-01T02:60'), '');
-assert.equal(Utils.getFeedingDateFromTime('2026-12-02T02:59'), '2026-12-01');
-assert.equal(Utils.getFeedingDateFromTime('2026-12-02T03:00'), '2026-12-02');
+assert.equal(Utils.getFeedingDateFromTime('2026-12-02T01:59'), '2026-12-01');
+assert.equal(Utils.getFeedingDateFromTime('2026-12-02T02:00'), '2026-12-02');
 assert.equal(Utils.getFeedingDateFromTime('2027-01-01T01:03'), '2026-12-31');
 assert.equal(Utils.formatFeedingDateTime('2026-12-02T01:03'), '12月2日 01:03');
-assert.equal(Utils.formatFeedingDate('2026-12-31', '2027-01-01'), '2026年12月31日');
+assert.equal(Utils.formatFeedingDate('2026-12-31', '2027-01-01'), '2026-12-31');
 assert.equal(Utils.getMealSlotFromDateTime('2026-12-02T01:22'), 'late_night');
 assert.equal(Utils.getMealSlotFromDateTime('2026-12-02T09:58'), 'breakfast');
 const feedingBackup = Storage.validateAndParseBackup(JSON.stringify({
@@ -133,18 +133,18 @@ assert.deepEqual(Array.from(mealBackup.logs, log => log.mealSlot),
   ['dinner', 'dinner', 'dinner', 'lunch', '自定义餐次', 'late_night', 'late_night', 'snack', 'afternoon']);
 assert.equal(Utils.formatMealSlot('dinner'), '晚饭');
 assert.deepEqual(Array.from(Utils.mealSlotOptions(), slot => slot.label),
-  ['早上', '中午', '下午', '晚上', '夜宵', '零食加餐', '用药／护理']);
+  ['早上', '中午', '下午', '晚上', '夜宵', '零食', '用药／护理']);
 assert.deepEqual(Array.from(Utils.mealSlotOptions().filter(slot => ['breakfast', 'afternoon', 'dinner', 'late_night'].includes(slot.id)), slot => slot.icon),
   ['sunrise', 'cloud-sun', 'utensils', 'moon']);
 assert.equal(Utils.formatMealSlot('afternoon'), '下午');
-for (const [hour, expected] of [[0, 'late_night'], [2, 'late_night'], [3, 'breakfast'], [10, 'breakfast'],
+for (const [hour, expected] of [[0, 'late_night'], [1, 'late_night'], [2, 'breakfast'], [10, 'breakfast'],
   [11, 'lunch'], [13, 'lunch'], [14, 'afternoon'], [17, 'afternoon'], [18, 'dinner'], [20, 'dinner'], [21, 'late_night'], [23, 'late_night']]) {
   sandbox.Date = class extends Date { getHours() { return hour; } };
   assert.equal(Utils.getCurrentMealSlot(), expected);
 }
 sandbox.Date = Date;
 for (const [time, expected] of [
-  ['02:59', 'late_night'], ['03:00', 'breakfast'], ['10:59', 'breakfast'], ['11:00', 'lunch'],
+  ['01:59', 'late_night'], ['02:00', 'breakfast'], ['10:59', 'breakfast'], ['11:00', 'lunch'],
   ['13:59', 'lunch'], ['14:00', 'afternoon'], ['17:59', 'afternoon'], ['18:00', 'dinner'],
   ['20:59', 'dinner'], ['21:00', 'late_night']
 ]) assert.equal(Utils.getMealSlotFromDateTime('2026-12-02T' + time), expected, time);
@@ -170,9 +170,9 @@ assert.equal(Utils.formatPer100gPrice(36, 'CNY', 1800), '≈2.00元/100g');
 for (const [item, expected] of [
   [{ category: 'supplies', unit: '支', unit_spec_value: 150, unit_spec_unit: '克', spec: '150g' }, '150g'],
   [{ category: 'supplies', unit: '包', unit_spec_value: 11, unit_spec_unit: '升', spec: '11000毫升/包' }, '11L'],
-  [{ category: 'supp', unit: '瓶', unit_spec_value: 100, unit_spec_unit: '毫升', spec: '100ml' }, '100mL'],
-  [{ category: 'supp', unit: '瓶', unit_spec_value: 100, unit_spec_unit: '毫升', spec: '100毫升/支' }, '100mL · 100mL/支'],
-  [{ category: 'supp', unit: '瓶', unit_spec_value: 100, unit_spec_unit: '毫升', spec: '150毫升 · 无香' }, '100mL · 150mL · 无香'],
+  [{ category: 'supp', unit: '瓶', unit_spec_value: 100, unit_spec_unit: '毫升', spec: '100ml' }, '100ml'],
+  [{ category: 'supp', unit: '瓶', unit_spec_value: 100, unit_spec_unit: '毫升', spec: '100毫升/支' }, '100ml · 100ml/支'],
+  [{ category: 'supp', unit: '瓶', unit_spec_value: 100, unit_spec_unit: '毫升', spec: '150毫升 · 无香' }, '100ml · 150ml · 无香'],
   [{ category: 'treat', unit: '支', unit_net_weight_g: 14, spec: '113克' }, '14g · 113g'],
   [{ category: 'can', unit: '罐', spec: '85克' }, '85g'],
   [{ category: 'supplies', unit: '包', unit_spec_value: 80, unit_spec_unit: '片', spec: '80片' }, '80片']

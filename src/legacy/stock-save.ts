@@ -3,13 +3,14 @@
 import type { LegacyApp, LegacyFlavor, LegacyItem, StockEvent } from './globals';
 import {
   allocatedFlavors, currentItem, flavorAdjustments, flavorCountInvalid, measuredByVolume, openingState, packCanChange, pricedPieces, readPackaging,
-  usedPieces, type StockDraft
+  usageRules, usedPieces, type StockDraft
 } from './stock-draft';
 import { openingDateProblem } from './open-date';
 import { buildStockForm, weightRequired } from './stock-view';
 
 /** 哪一项不对：target 是元素 id 或口味编号；没有 target 就只提示。 */
-export interface Problem { message: string; target?: string; flavorId?: string }
+/** renames：问题出在口味名称上，不是件数。 */
+export interface Problem { message: string; target?: string; flavorId?: string; renames?: boolean }
 
 /** 检查通过、可以保存的内容。 */
 export interface CheckedStock {
@@ -93,12 +94,21 @@ export function checkStock(app: LegacyApp, draft: StockDraft): Problem | Checked
   const mixed = Boolean(packaging && draft.mixed);
   const invalid = mixed && draft.flavors.find(flavorCountInvalid);
   if (invalid) return { flavorId: invalid.id, message: '请输入有效的整数件数' };
+  if (flavors) {
+    const names = draft.flavors.map(row => row.name.trim().toLowerCase());
+    // 同名时指向刚改过的那一个
+    const twice = names.flatMap((name, index) => names.indexOf(name) !== names.lastIndexOf(name) ? [index] : []), known = new Map(flavors.map(({ id: flavorId, name }) => [flavorId, name]));
+    const blank = names.indexOf(''), same = twice.find(index => known.get(draft.flavors[index]!.id) !== draft.flavors[index]!.name.trim()) ?? twice[0] ?? -1;
+    if (blank >= 0) return { flavorId: draft.flavors[blank]!.id, renames: true, message: '请填写口味名称' };
+    if (same >= 0) return { flavorId: draft.flavors[same]!.id, renames: true, message: '两种口味不能同名' };
+  }
   const adjustments = flavors ? flavorAdjustments(draft) : [];
-  if (adjustments.some(({ id: flavorId, whole, percent }) => {
+  const wrong = adjustments.find(({ id: flavorId, whole, percent }) => {
     const flavor = Domain.findFlavor(original!, flavorId);
     return !flavor || original!.sourceBatchId || !Number.isSafeInteger(whole) || whole < 0 || !Number.isFinite(percent) ||
       (percent > 0 && !flavor.openedDate) || whole + Number(percent > 0) > flavor.perPack! * packaging!.count;
-  })) return { target: 'flavorSummary', message: '请核对口味件数和开封余量，不能超过原始配比。' };
+  });
+  if (wrong) return { flavorId: wrong.id, message: '请核对口味件数和开封余量，不能超过原始配比。' };
   if (!id && mixed) {
     flavors = Domain.validateFlavors(allocatedFlavors(draft, packaging!.count), packaging!, quantity, false);
     if (!flavors) return { target: 'flavorSummary', message: buildStockForm(app, draft).flavors.summary };
@@ -114,15 +124,14 @@ export function checkStock(app: LegacyApp, draft: StockDraft): Problem | Checked
 
   const total = Number(draft.price) || 0, pieces = pricedPieces(packaging, quantity);
   const samePrice = original && total === draft.opening.total && pieces === draft.opening.pieces;
-  if (original && flavors) flavors = ratedFlavors(draft, flavors);
-  const years = draft.shelfUnit === 'years';
+  if (original && flavors) flavors = editedFlavors(draft, flavors);
   const record = Domain.sanitizeItem({
     id: id || 'item_' + Date.now() + '_' + Math.floor(Math.random() * 1000), category, brand: draft.brand.trim(), name: draft.name.trim(), spec: draft.spec.trim(),
     unit_net_weight_g: supplies || volume ? null : grams, unit_spec_value: ownUnit ? weight : null, unit_spec_unit: ownUnit ? weightUnit : '',
     subtype: draft.subtype === '__custom__' ? draft.customSubtype.trim() : draft.subtype, usage: category === 'can' ? draft.usage : undefined,
-    feedUsageUnit: usageUnit, feedUsagePerItem: usageAmount, legacySpecInNotes: draft.specFromNotes, effectTags: [...draft.effects],
+    feedUsageUnit: usageUnit, feedUsagePerItem: usageAmount, feedUnitChosen: usageRules(app, draft).pieceUnits.length > 0 && draft.usageUnitChosen, legacySpecInNotes: draft.specFromNotes, effectTags: [...draft.effects],
     quantity, unit, purchasePackaging: packaging, flavors, price: samePrice ? original.price : total / pieces, currency: draft.currency,
-    prodDate: produced, expDate: expires, shelfLifeValue: draft.shelf ? Number(draft.shelf) * (years ? 12 : 1) : '', shelfLifeUnit: years ? 'months' : draft.shelfUnit,
+    prodDate: produced, expDate: expires, shelfLifeValue: draft.shelf ? Number(draft.shelf) : '', shelfLifeUnit: draft.shelfUnit,
     isOpened, openedDate: flavors && original && quantity > 0 ? original.openedDate : openedDate, archivedOpenedDate: quantity <= 0 ? openedDate : '',
     finishedDate: quantity <= 0 ? finished || Utils.getTodayStr() : '', openDaysLimit: draft.openLimit === '' ? null : Number(draft.openLimit),
     palatability: flavors || supplies ? undefined : draft.palatability, location: draft.location.trim(), batchCode: draft.channel.trim(), notes: draft.notes.trim(),
@@ -131,10 +140,25 @@ export function checkStock(app: LegacyApp, draft: StockDraft): Problem | Checked
   return { original, record, adjustments, unitChanged };
 }
 
-/** 编辑时可以改每种口味的适口性。 */
-function ratedFlavors(draft: StockDraft, flavors: LegacyFlavor[]): LegacyFlavor[] {
-  const ratings = new Map(draft.flavors.map(row => [row.id, row.rating]));
-  return flavors.map(flavor => ({ ...flavor, palatability: ratings.get(flavor.id) ?? flavor.palatability }));
+/** 编辑时可以改每种口味的名称和适口性。 */
+function editedFlavors(draft: StockDraft, flavors: LegacyFlavor[]): LegacyFlavor[] {
+  const rows = new Map(draft.flavors.map(row => [row.id, row]));
+  return flavors.map(flavor => {
+    const row = rows.get(flavor.id);
+    return row ? { ...flavor, name: row.name.trim(), palatability: row.rating } : flavor;
+  });
+}
+/** 口味改了名，以前的喂食记录跟着改；商品名本来就是跟着商品走的。 */
+function renameInLogs(app: LegacyApp, previous: LegacyItem, record: LegacyItem): void {
+  const old = new Map(previous.flavors?.map(({ id, name }) => [id, name]));
+  const renamed = new Map(record.flavors?.filter(({ id, name }) => old.has(id) && old.get(id) !== name).map(({ id, name }) => [id, name]));
+  if (!renamed.size) return;
+  // 归档的记录挂在原来那一批上；原来那批还在的，以它的名称为准
+  const source = record.sourceBatchId, batch = source && !app.state.items.some(item => item.id === source) ? source : record.id;
+  for (const log of app.state.logs) {
+    const name = log.itemId === batch && log.flavorId ? renamed.get(log.flavorId) : undefined;
+    if (name) log.flavorName = name;
+  }
 }
 
 // ---- 写入 ----
@@ -198,6 +222,7 @@ export function updateStock(app: LegacyApp, previous: LegacyItem, record: Legacy
   Domain.preserveArchiveIdentityOnEdit(previous, record);
   state.items[index] = record;
   if (quantity > 0) Domain.syncLinkedArchiveForActiveItem(record, previous);
+  renameInLogs(app, previous, record);
 
   const log = (event: Partial<StockEvent>) => Domain.appendStockHistory({ ...eventOf(record), action: 'adjust', ...event } as StockEvent);
   if (before !== quantity) {

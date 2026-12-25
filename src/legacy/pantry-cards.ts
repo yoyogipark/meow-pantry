@@ -7,6 +7,7 @@ import type {
   CardMenuView, CompactRowView, DatePanelView, DetailCardView, OpenProgressView, OpenStockView, RatingView, StockBarView, SupplyCardView, Tier
 } from '../ui/pantry/types';
 import type { LegacyApp, LegacyItem } from './globals';
+import { canChangeLeft, leftText } from './stock-left';
 import { warningDays, type StockReader } from './pantry-query';
 
 /** 一张照片，或者分类的默认插画。 */
@@ -98,7 +99,8 @@ export function buildMenu(app: LegacyApp, item: LegacyItem): CardMenuView {
   return {
     canOpen, openIcon: app.ICON_OPEN, openTitle: item.category === 'supplies' ? '开封' : '记开封',
     openHint: '从在库拆 1 ' + (shared && item.purchasePackaging?.outerUnit || unitOf(item)),
-    canFinish: stocked && item.category !== 'supplies' // 日用品有自己的「记用完」按钮
+    // 日用品有自己的「记用完」按钮
+    finish: !stocked || item.category === 'supplies' ? null : canChangeLeft(app, item, openStock(app, item).countable) ? 'left' : 'all'
   };
 }
 
@@ -167,7 +169,7 @@ function buildOpened(app: LegacyApp, item: LegacyItem, stock: OpenStock, days: n
       }))
     };
   }
-  return { ...box, entries: [{ flavor: '', stock: stock.text, date: stock.dates.join(' · '), progress: openProgress(app, item, days) }] };
+  return { ...box, entries: [{ flavor: '', stock: stock.countable === 1 && leftText(app, item) || stock.text, date: stock.dates.join(' · '), progress: openProgress(app, item, days) }] };
 }
 
 function buildPrice(app: LegacyApp, item: LegacyItem): string {
@@ -236,7 +238,7 @@ function buildSupplyCard(reader: StockReader, item: LegacyItem, quantityOf: (ite
   const freshDays = opened ? Utils.openShelfDaysRemaining(item.openedDate, limit) : null;
   return {
     ...cardBase(app, item, quantityOf), kind: 'supply', menu: buildMenu(app, item),
-    price: joined([spec && spec + '/' + unit, Utils.formatMoney(item.price, item.currency, unit)], ' · '),
+    spec: spec && spec + '/' + unit, price: Utils.formatMoney(item.price, item.currency, unit),
     purchased: purchased > 0 ? '购入 ' + Utils.formatNumber(purchased) + unit : '',
     dates: buildDates(app, item, reader.evaluate(item).expDays, opened, true),
     freshness: limit > 0 ? {
@@ -278,12 +280,13 @@ export function buildCompactRow(reader: StockReader, item: LegacyItem): CompactR
   const stock = '在库 ' + Utils.formatQuantity(Number(item.quantity) || 0, unit) + ' · 开封 ' + Utils.formatNumber(opened ? Math.max(1, openStock(app, item).packages) : 0) +
     (used > 0 ? ' · ' + (item.discardedCount ? '核销 ' : '已用 ') + Utils.formatNumber(used) : '');
   const { tone } = Utils.formatDays(days);
-  const left = showOpening ? openPercent(item, openDays) : shelfPercent(app, item, expDays);
+  // 和详细卡片一样，条越长剩得越多
+  const percent = showOpening ? openPercent(item, openDays) : shelfPercent(app, item, expDays);
   const swipe = swipeAction(app, item);
   return {
     key: item.id, archived: false, soldOut: false, status, name: item.name, spec, stock, swipe, cover: coverOf(app, item),
     tone: tone === 'unknown' ? 'unknown' : tone === 'expired' || tone === 'urgent' ? 'danger' : tone === 'warning' ? 'warning' : 'ok',
-    tier: tierOf(app, days, showOpening), brand: joined([item.brand, category, Utils.isSnackCan(item) && '罐头'], ' · '), percent: left === null ? null : 100 - left,
+    tier: tierOf(app, days, showOpening), brand: joined([item.brand, category, Utils.isSnackCan(item) && '罐头'], ' · '), percent,
     label: '查看批次详情：' + joined([item.brand, category, item.name, spec, status, stock], '，') + swipeHint(swipe.label)
   };
 }

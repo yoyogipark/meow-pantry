@@ -1,6 +1,6 @@
 // 录入 / 编辑商品表单共用的小部件。
 
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode, Ref } from 'react';
 import { cx } from '../cx';
 import { useToggledClass } from '../useToggledClass';
 import type { Choice, StockShell } from './types';
@@ -40,7 +40,7 @@ export function QuickPicks({ id, label, values, current, attribute, shell, onPic
   return (
     <ScrollRow id={id} className="quick-pick hscroll" label={label} hidden={!values.length} shell={shell}>
       {values.map(value => (
-        <button key={value} type="button" className="quick-pick-chip" {...{ ['data-pick-' + attribute]: value }} aria-pressed={value === current} onClick={() => onPick(value)}>{value}</button>
+        <button key={value} type="button" className="choice-chip" {...{ ['data-pick-' + attribute]: value }} aria-pressed={value === current} onClick={() => onPick(value)}>{value}</button>
       ))}
     </ScrollRow>
   );
@@ -64,7 +64,7 @@ export function Segments<Value extends string>({ id, label, attribute, data, val
   disabled?: boolean; className?: string; onSelect(value: Value): void;
 }) {
   return (
-    <div id={id} className={className} role="group" aria-label={label} {...data}>
+    <div id={id} className={cx('seg', className)} role="group" aria-label={label} {...data}>
       {options.map(option => (
         <button key={option.value} id={option.id} type="button" {...{ [attribute]: option.value }} aria-pressed={option.value === value} disabled={disabled} onClick={() => onSelect(option.value)}>{option.label}</button>
       ))}
@@ -79,17 +79,19 @@ export function Icon({ size, stroke = 1.8, children }: { size: number; stroke?: 
 }
 
 /** 日期框：显示统一样式的文字，点到的是系统的日期选择。 */
-export function DateBox({ id, value, pending, badge, invalid, describedBy, disabled, onClick }: {
-  id: string; value: string; pending?: boolean; badge?: ReactNode; invalid?: boolean; describedBy?: string; disabled?: boolean; onClick?(): void;
+export function DateBox({ id, value, badge, invalid, describedBy, disabled, required, min, max, input, onClick }: {
+  id: string; value: string; badge?: ReactNode; invalid?: boolean; describedBy?: string; disabled?: boolean;
+  required?: boolean; min?: string; max?: string; input?: Ref<HTMLInputElement>; onClick?(): void;
 }) {
   return (
-    <div className={cx('ios-date-wrap', pending && 'stock-form-date-pending')}>
+    <div className="ios-date-wrap">
       <span id={id + 'Text'} className={cx('ios-date-display', !value && 'is-placeholder')}>{value || '选择日期'}</span>
       {badge}
       <svg className="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <use href="#stock-calendar-icon" />
       </svg>
-      <input id={id} type="date" value={value} aria-invalid={invalid} aria-describedby={describedBy} disabled={disabled} onClick={onClick} />
+      <input id={id} type="date" value={value} aria-invalid={invalid} aria-describedby={describedBy} disabled={disabled}
+        required={required} min={min} max={max} ref={input} onClick={onClick} />
     </div>
   );
 }

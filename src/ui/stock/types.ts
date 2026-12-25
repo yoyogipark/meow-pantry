@@ -55,8 +55,8 @@ export interface FlavorRowView {
   rating: string;
   /** 「+」能不能点。 */
   canAdd: boolean;
-  /** 编辑旧商品时才有：原始配比和盘点。 */
-  stock: { perPack: number; locked: boolean; canAdjustOpen: boolean; panelOpen: boolean; percent: string; changed: string } | null;
+  /** 编辑旧商品时才有：原始配比「每箱 3 盒」、「已开封 50%」和盘点。 */
+  stock: { ratio: string; opened: string; locked: boolean; canAdjustOpen: boolean; panelOpen: boolean; percent: string; changed: string } | null;
 }
 
 export interface StockFormView {
@@ -106,7 +106,7 @@ export interface StockFormView {
     segments: { grow: number; color: string }[] | null;
     adjusted: boolean;
   };
-  usageConfig: { hidden: boolean; inline: boolean; open: boolean; units: Choice[]; unitFixed: boolean; status: string; amountLabel: string; help: string };
+  usageConfig: { hidden: boolean; inline: boolean; open: boolean; units: Choice[]; unitFixed: boolean; /** 块、粒、根、条：单位接在数量后面选。 */ pieces: boolean; status: string; amountLabel: string; help: string };
 
   // 日期
   dates: {

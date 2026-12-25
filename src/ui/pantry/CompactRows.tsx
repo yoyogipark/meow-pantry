@@ -79,7 +79,7 @@ export const CompactRow = memo(function CompactRow({ row, open, hint, actions }:
           <span className="compact-summary-top"><span className="compact-summary-brand">{row.brand}</span>{row.status && <span className="compact-summary-status">{row.status}</span>}</span>
           <span className="compact-summary-title"><span className="compact-summary-name">{row.name}</span>{row.spec && <span className="compact-summary-spec">{row.spec}</span>}</span>
           <span className="compact-summary-stock">{row.stock}</span>
-          <span className={cx('compact-summary-progress', row.percent === null && 'is-empty')}>{row.percent !== null && <span style={{ width: row.percent + '%' }} />}</span>
+          <span className={cx('compact-summary-progress', row.percent === null && 'is-empty', row.percent === 0 && 'is-over')}>{row.percent !== null && <span style={{ width: row.percent + '%' }} />}</span>
         </span>
       </button>
     </div>

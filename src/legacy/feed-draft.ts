@@ -2,7 +2,7 @@
 // 这里只改草稿，不碰页面。
 
 import type { CareType, FeedMode, FeedValues } from '../ui/feed/types';
-import { countsBySticks, canPortion, fractionText, normalizeAmount, parsePortion, unitGrams, usageUnitOf, withGrams, type Portion } from './feed-portion';
+import { countsBySticks, canPortion, fractionText, inCurrentUnit, isUsageUnit, normalizeAmount, parsePortion, unitGrams, usageUnitOf, withGrams, type Portion } from './feed-portion';
 import type { Category, LegacyApp, LegacyFlavor, LegacyItem, LegacyLog } from './globals';
 
 /** 改成在库商品时，先收好手填的内容；改回来还在。 */
@@ -57,6 +57,8 @@ export interface FeedDraft extends FeedValues {
   amountLong: boolean;
   /** 用户自己关过扣库存。 */
   deductRefused: boolean;
+  /** 上次对齐时记的是以前的日子；改回今天要重新打开扣库存。 */
+  backdated: boolean;
   deductOff: boolean;
   openKey: string;
   /** 这次会用完开着的一件、再开一件新的。 */
@@ -187,23 +189,29 @@ export function deduction(app: LegacyApp, draft: FeedDraft) {
   const sealedOnly = opening.visible && !draft.rollover && !draft.open;
   const plan = convertible ? app.Domain.planFeedingPortion(item!, flavor, portion!, { sealedOnly }) : null;
   const unit = item?.unit || '件';
+  // 按粒、勺喂，但没填一件有几粒、几勺
+  const usageUnit = usageUnitOf(app, item);
+  const uncounted = Boolean(item && !convertible && usageUnit && usageUnit !== item.unit && dose.endsWith(usageUnit) && !(Number(item.feedUsagePerItem) > 0));
   let reason = '';
   if (!item) reason = draft.care ? `选择${draft.careType === 'supplement' ? '营养品' : '药品'}批次后可扣减` : '请选择库存商品';
   else if (draft.editId) reason = '';
   else if (item.flavors && !flavor) reason = '请先选择实际喂食的口味';
   else if (!draft.amount.trim()) reason = '请填写份量或选择快捷份量';
   else if (!dose) reason = error;
-  else if (!convertible) {
-    const usageUnit = usageUnitOf(app, item);
-    reason = usageUnit && usageUnit !== item.unit && dose.endsWith(usageUnit) && !(Number(item.feedUsagePerItem) > 0)
-      ? `份量无法换算，请先填写每${unit}的${usageUnit}数；不会扣减库存` : '份量无法换算，不会扣减库存';
-  } else reason = plan!.error || (draft.rollover && !draft.open ? '请先打开开封开关，再扣减库存。' : '');
-  return { item, flavor, opening, dose, portion, convertible, sealedOnly, plan, unit, reason };
+  else if (!convertible) reason = uncounted ? `填了每${unit}几${usageUnit}才能扣库存` : '份量无法换算，不会扣减库存';
+  else reason = plan!.error || (draft.rollover && !draft.open ? '请先打开开封开关，再扣减库存。' : '');
+  return { item, flavor, opening, dose, portion, convertible, sealedOnly, plan, unit, reason, uncounted };
 }
 
+/** 「换新包了」：开着的算吃完，换下一件。只剩一件、混合口味、补记以前的不行。 */
+export function canSwapPack(app: LegacyApp, draft: FeedDraft): boolean {
+  const item = chosenItem(app, draft);
+  return Boolean(item?.isOpened && !item.flavors && Number(item.quantity) > 1 && !draft.editId && !draft.care && isCurrentEntry(app, draft));
+}
 /** 份量、口味、开封有变化后，重新决定要不要扣库存。amountChanged：份量变了，可以自动打开扣库存。 */
 export function settlePortion(app: LegacyApp, draft: FeedDraft, amountChanged = false): void {
-  const mayTurnOn = amountChanged && !draft.care && isCurrentEntry(app, draft);
+  const current = isCurrentEntry(app, draft), mayTurnOn = (amountChanged || draft.backdated) && !draft.care && current;
+  if (!draft.care) draft.backdated = !current;
   draft.countedAmount = draft.amount;
   settleOpening(app, draft);
   const { opening, portion, item } = deduction(app, draft);
@@ -240,20 +248,22 @@ function firstPortion(app: LegacyApp, item: LegacyItem): string {
   if (item.category === 'can' && left > 0) return canPortion(app, left, item);
   const last = app.Domain.getLastFedInfoForItem(item)?.amount;
   // 没写单位的旧份量不沿用
-  if (last && !(app.isFoodCategory(item.category) && !normalizeAmount(app, last, item, '').value)) return last;
-  const usageUnit = usageUnitOf(app, item);
+  if (last && !(app.isFoodCategory(item.category) && !normalizeAmount(app, last, item, '').value)) return inCurrentUnit(app, last, item);
+  const usageUnit = usageUnitOf(app, item), weight = unitGrams(app, item);
+  /** 一袋还没有这么多的，就喂一袋（开着的喂剩下的）。 */
+  const gramsOrBag = (grams: number) => weight > 0 && weight < grams ? fractionText(app, left || 1, item.unit!) : grams + 'g';
   switch (item.category) {
     case 'can': return '半' + item.unit;
-    case 'freeze': return item.subtype === '零食冻干' && usageUnit === '块' ? '1块' : '15g';
+    case 'freeze': return isUsageUnit(app, item, '块') ? '1' + usageUnit : gramsOrBag(15);
     case 'treat': return '1' + (usageUnit || item.unit);
     case 'supp': return '';
     case 'med': return '1' + (item.unit || '支');
-    default: return '40g';
+    default: return gramsOrBag(40);
   }
 }
 
-/** 默认记到「零食加餐」的商品。主食冻干和没填类型的冻干算正餐。 */
-const isSnack = ({ category, subtype }: LegacyItem) => category === 'treat' || (category === 'freeze' && ['零食冻干', '冻干粉末'].includes(subtype ?? ''));
+/** 默认记到「零食」的商品。主食冻干和没填类型的冻干算正餐。 */
+export const isSnack = ({ category, subtype }: { category: string; subtype?: string }) => category === 'treat' || (category === 'freeze' && ['零食冻干', '冻干粉末'].includes(subtype ?? ''));
 
 /** 选中一批商品，带入品牌、品名和份量；传空表示不选。 */
 function chooseItem(app: LegacyApp, draft: FeedDraft, itemId: string): void {
@@ -345,7 +355,7 @@ export function settleKind(app: LegacyApp, draft: FeedDraft): void {
   settleDate(app, draft);
 }
 
-/** 归属日期跟着喂食时间走：凌晨 3 点前算前一天。用户自己选过就不动，除非时间换到了另一天。 */
+/** 归属日期跟着喂食时间走：凌晨 2 点前算前一天。用户自己选过就不动，除非时间换到了另一天。 */
 export function settleDate(app: LegacyApp, draft: FeedDraft): void {
   const { Utils } = app, care = draft.slot === 'care';
   const day = Utils.normalizeFeedingDateTime(draft.time).slice(0, 10);
@@ -447,7 +457,7 @@ function blankDraft(app: LegacyApp): FeedDraft {
     editId: '', itemId: '', slot: '', slotChosen: false, lastFoodSlot: '', careType: 'medication', care: false, locked: false, fixedProduct: false,
     fromDaily: false, manual: false, homemade: false, dateChosen: false, timeChosen: false, careDate: '', defaultDate: '', timeDate: '', choosingDate: false,
     reminderSourceId: '', reminderChosen: false, extraReminder: 0, rating: '', ratingChosen: false, oldFlavor: null, portionChoice: '', automatic: false,
-    needsUnit: false, recorded: null, countedAmount: '', amountError: '', amountInvalid: '', amountLong: false, deductRefused: false, deductOff: false,
+    needsUnit: false, recorded: null, countedAmount: '', amountError: '', amountInvalid: '', amountLong: false, deductRefused: false, backdated: false, deductOff: false,
     openKey: '', rollover: false, foodDeduct: false, manualEntries: {}, careErrors: {}, typeMenu: false,
     time: '', date: app.Utils.getTodayStr(), brand: '', name: '', category: 'dry', manualFlavor: '', flavorId: '', amount: '', search: '', note: '', outcome: '',
     usageMode: '', reminder: '0', customDays: '', other: '', projects: [], deduct: false, open: true

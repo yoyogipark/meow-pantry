@@ -54,15 +54,15 @@ function FilterPanel({ view, actions }: { view: MedicalHistoryView; actions: Med
           <legend>{title}</legend>
           <div className="medical-filter-row">
             {['', ...values[key]].map(value => (
-              <button key={value} type="button" data-action="medical-filter-choice" data-filter={key} data-value={value} aria-pressed={view.filter[key] === value}
+              <button key={value} type="button" className="choice-chip" data-action="medical-filter-choice" data-filter={key} data-value={value} aria-pressed={view.filter[key] === value}
                 onClick={() => actions.setFilter({ [key]: value } as Partial<VisitFilter>)}>{value || '全部'}</button>
             ))}
           </div>
         </fieldset>
       ))}
       <div className="medical-filter-actions">
-        <button type="button" data-action="medical-filter-reset" onClick={() => actions.setFilter({ ...noFilter, keyword: view.filter.keyword })}>重置</button>
-        <button type="button" data-action="medical-filter-close" onClick={() => actions.toggleFilters(false)}>确定</button>
+        <button type="button" className="ios-btn ios-btn-ghost ios-btn-l" data-action="medical-filter-reset" onClick={() => actions.setFilter({ ...noFilter, keyword: view.filter.keyword })}>重置</button>
+        <button type="button" className="ios-btn ios-btn-primary ios-btn-l" data-action="medical-filter-close" onClick={() => actions.toggleFilters(false)}>确定</button>
       </div>
     </div>
   );
@@ -87,9 +87,12 @@ export function MedicalHistory({ view, actions, onHome }: { view: MedicalHistory
           </header>
         </div>
         <div className="medical-search-row">
-          <input className="ios-input" type="search" aria-label="搜索就医记录" data-medical-filter="keyword" defaultValue={filter.keyword} placeholder="搜索标题、医院、诊断等"
-            onInput={event => { if (!(event.nativeEvent as InputEvent).isComposing) actions.setFilter({ keyword: event.currentTarget.value }); }}
-            onCompositionEnd={event => actions.setFilter({ keyword: event.currentTarget.value })} />
+          <div className="search-field">
+            <input className="ios-input" type="search" aria-label="搜索就医记录" data-medical-filter="keyword" defaultValue={filter.keyword} placeholder="搜索标题、医院、诊断等"
+              onInput={event => { if (!(event.nativeEvent as InputEvent).isComposing) actions.setFilter({ keyword: event.currentTarget.value }); }}
+              onCompositionEnd={event => actions.setFilter({ keyword: event.currentTarget.value })} />
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+          </div>
           <button type="button" className="medical-filter-button" data-action="medical-filter-toggle" aria-expanded={view.filterOpen} aria-controls="medicalFilterPanel"
             aria-label={active.length ? '筛选，已选 ' + active.length + ' 项' : undefined} onClick={() => actions.toggleFilters(!view.filterOpen)}>
             <LineIcon name="filter" /><span>筛选</span>{active.length > 0 && <b className="medical-filter-badge" aria-hidden="true">{active.length}</b>}

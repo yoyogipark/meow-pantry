@@ -1,7 +1,7 @@
 // 「日期与保鲜」和编辑时的「开封信息」。
 
 import { cx } from '../cx';
-import { DateBox, Icon, LabeledPicks, Required, Segments, Select } from './parts';
+import { DateBox, Icon, LabeledPicks, Required, Segments } from './parts';
 import type { StockActions, StockFormView, StockShell } from './types';
 
 export function Dates({ view, values, actions, shell }: { view: StockFormView['dates']; values: StockFormView['values']; actions: StockActions; shell: StockShell }) {
@@ -11,7 +11,7 @@ export function Dates({ view, values, actions, shell }: { view: StockFormView['d
     <div id="stockFormDates" className="stock-form-dates" data-mode={mode}>
       <div className="stock-form-card-head">
         <h3 className="stock-form-section-title">日期与保鲜</h3>
-        <Segments id="stockDateMode" className={cx(!view.canChooseMode && 'hidden-view')} label="日期类型" attribute="data-stock-date" data={{ 'data-mode': mode }} value={mode}
+        <Segments id="stockDateMode" className={cx('seg--s', !view.canChooseMode && 'hidden-view')} label="日期类型" attribute="data-stock-date" data={{ 'data-mode': mode }} value={mode}
           options={[{ value: 'production', label: '填生产日期' }, { value: 'expiry', label: '填到期日期' }]} onSelect={actions.selectDateMode} />
       </div>
       <div id="stockDateHeading" className="stock-form-date-heading">
@@ -21,7 +21,7 @@ export function Dates({ view, values, actions, shell }: { view: StockFormView['d
       <div className="stock-form-date-grid">
         <div id="stockProductionField" className={cx(!view.showProduced && 'hidden-view')}>
           <label htmlFor="fieldProdDate">{'生产日期 '}<Required className="stock-date-star" /><span id="productionDatePending" className={cx(!view.producedPending && 'hidden-view')}>待确认</span></label>
-          <DateBox id="fieldProdDate" value={values.produced} pending={view.producedPending} onClick={actions.confirmProduced} />
+          <DateBox id="fieldProdDate" value={values.produced} onClick={actions.confirmProduced} />
         </div>
         <div id="stockExpiryField" className={cx(!view.showExpires && 'hidden-view')} data-tier={tier}>
           <label htmlFor="fieldExpDate">
@@ -31,19 +31,20 @@ export function Dates({ view, values, actions, shell }: { view: StockFormView['d
         </div>
         <div id="stockShelfField">
           <label htmlFor="fieldShelfValue">保质期</label>
-          <div className="stock-form-shelf-input">
+          {/* 保质期都按月填；以前按天存过的照原样显示 */}
+          <div className="field-box stock-form-suffix">
             <input id="fieldShelfValue" type="number" min="1" max="3650" inputMode="numeric" className="ios-input" placeholder={mode === 'expiry' && view.canDerive ? '选填' : ''} value={values.shelf} />
-            <Select id="fieldShelfUnit" label="保质期单位" value={values.shelfUnit} choices={[{ value: 'months', label: '个月' }, { value: 'days', label: '天' }, { value: 'years', label: '年' }]} />
+            <span>{values.shelfUnit === 'days' ? '天' : '个月'}</span><input id="fieldShelfUnit" type="hidden" value={values.shelfUnit} />
           </div>
         </div>
         <LabeledPicks id="shelfPresetsBar" labelId="stockShelfPresetLabel" optionsId="stockShelfPresetOptions" label="常用保质期" shell={shell}>
           {view.presets.map(({ months, active }) => (
-            <button key={months} type="button" data-preset-months={months} className="quick-pick-chip" aria-pressed={active} onClick={() => actions.pickShelf(months)}>{months + '个月'}</button>
+            <button key={months} type="button" data-preset-months={months} className="choice-chip" aria-pressed={active} onClick={() => actions.pickShelf(months)}>{months + '个月'}</button>
           ))}
         </LabeledPicks>
         <div id="openLimitColWrap">
           <label htmlFor="fieldOpenLimit">开封后保鲜期</label>
-          <div className="stock-form-suffix">
+          <div className="field-box stock-form-suffix">
             <input id="fieldOpenLimit" type="number" min="1" max="365" inputMode="numeric" className="ios-input" value={values.openLimit} /><span aria-hidden="true">天</span>
           </div>
         </div>
@@ -57,8 +58,10 @@ export function Dates({ view, values, actions, shell }: { view: StockFormView['d
       <p id="stockDateEstimate" className={cx('stock-form-note', !view.canDerive && 'hidden-view', estimate.expired && 'is-expired')} role="status">
         <span id="stockDateEstimateBadge" className={cx(!estimate.estimated && 'hidden-view')}>推算</span> <span id="stockDateEstimateText">{estimate.text}</span>
       </p>
-      <button id="calcProdFromExpBtn" type="button" className="stock-form-link" onClick={actions.produceFromExpiry}>根据到期日期反推生产日期</button>{' '}
-      <span id="dateCalcHint" className="stock-form-note" role="status">{view.hint}</span>
+      <div className="stock-form-date-foot">
+        <button id="calcProdFromExpBtn" type="button" className="stock-form-link" onClick={actions.produceFromExpiry}>根据到期日期反推生产日期</button>
+        <span id="dateCalcHint" className="stock-form-note" role="status">{view.hint}</span>
+      </div>
     </div>
   );
 }

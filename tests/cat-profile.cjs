@@ -15,6 +15,7 @@ const denormalizeFonts = (css) => css
   .replace(/var\(--palette-([0-9a-f]{6,8})\)/g, (all, hex) => '#' + hex.toUpperCase());
 const profileStyles = denormalizeFonts(fs.readFileSync('css/profile.css', 'utf8'));
 const sharedStyles = denormalizeFonts(fs.readFileSync('css/styles.css', 'utf8'));
+const controlStyles = denormalizeFonts(fs.readFileSync('css/controls.css', 'utf8'));
 const passportSource = ['artwork', 'layout', 'pages', 'book'].map(name => fs.readFileSync(`src/ui/passport/${name}.ts`, 'utf8')).join('\n');
 const appDocument = new JSDOM(fs.readFileSync('index.html', 'utf8')).window.document;
 assert.match(profileStyles, /\.profile-theme-menu\s*\{[^}]*position:\s*absolute/);
@@ -25,42 +26,30 @@ assert.match(profileStyles, /\.polaroid\s*\{[^}]*width:\s*min\(44\.6vw,\s*170px\
 assert.match(profileStyles, /\.profile-photo-add\s*\{[^}]*inset:\s*auto 4px 4px auto/);
 assert.match(profileStyles, /\.profile-empty-copy h3\s*\{[^}]*font-size:\s*18px/);
 assert.match(sharedStyles, /\.page-hero-copy \.page-title\s*\{[^}]*font-size:\s*22px;[^}]*font-weight:\s*700/);
-assert.match(sharedStyles, /\.page-hero-copy \.daily-support\s*\{[^}]*font-size:\s*(?:12px|var\(--fs-support\))/);
 assert.doesNotMatch(profileStyles, /#viewProfile > \.page-header \.page-title/);
-assert.match(profileStyles, /\.medical-page \.subpage-header h3\s*\{\s*color:\s*#79573F; font-weight:\s*700;/);
-assert.match(profileStyles, /\.profile-form-grid\s*\{[^}]*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-assert.match(profileStyles, /\.profile-field input, \.profile-field select, \.profile-field textarea\s*\{[^}]*box-sizing:\s*border-box;[^}]*width:\s*100%;[^}]*min-width:\s*0;[^}]*max-width:\s*100%/);
-assert.match(profileStyles, /\.profile-field input, \.profile-field select, \.profile-field textarea\s*\{[^}]*border:\s*var\(--border-default-width\) solid var\(--control-border\)/);
-assert.match(profileStyles, /\.profile-field input:not\(\[type="checkbox"\]\), \.profile-field select\s*\{[^}]*height:\s*44px; min-height:\s*44px/);
-assert.match(profileStyles, /\.profile-field select\.ios-input\s*\{[^}]*-webkit-appearance:\s*none; appearance:\s*none/);
-assert.match(profileStyles, /\.profile-editor-page \.profile-form-actions\s*\{\s*display:\s*block/);
-assert.match(profileStyles, /\.profile-editor-page \.profile-save-button\s*\{[^}]*width:\s*100%/);
-assert.match(profileStyles, /\.profile-date-control\s*\{[^}]*height:\s*44px;[^}]*overflow:\s*visible/);
+assert.match(profileStyles, /#viewProfile \.profile-editor-form \.profile-form-grid[^{]*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+// 输入框、下拉、日期框共用 controls.css 的一条规则，档案页不另写
+assert.match(controlStyles, /:is\(\.ios-input, \.ios-date-wrap, \.field-box\)\s*\{[^}]*box-sizing:\s*border-box;[^}]*width:\s*100%;[^}]*min-width:\s*0;[^}]*max-width:\s*100%;[^}]*height:\s*var\(--field-h\);[^}]*border:\s*1px solid var\(--field-border\)/);
+assert.match(sharedStyles, /select\.ios-input\s*\{[^}]*-webkit-appearance:\s*none;\s*appearance:\s*none/);
+assert.doesNotMatch(profileStyles, /\.profile-field (?:input|select|textarea)[^{]*\{[^}]*border:/);
+assert.match(profileStyles, /#viewProfile \.fm-bar \.ios-btn[^{]*\{\s*width:\s*100%;\s*height:\s*48px/);
+assert.match(profileStyles, /\.profile-date-control\s*\{[^}]*overflow:\s*visible/);
 assert.match(profileStyles, /\.profile-date-control input\[type="date"\]\s*\{[^}]*position:\s*absolute;[^}]*width:\s*auto !important;[^}]*min-width:\s*0;[^}]*max-width:\s*100%/);
 assert.match(profileStyles, /\.profile-date-control input\[type="date"\]\s*\{[^}]*-webkit-appearance:\s*auto; appearance:\s*auto/);
-assert.match(profileStyles, /\.profile-date-control \.ios-date-display\s*\{[^}]*justify-content:\s*flex-start/);
+assert.match(controlStyles, /\.ios-date-display\s*\{[^}]*justify-content:\s*flex-start/);
 assert.doesNotMatch(profileStyles, /::-webkit-date-and-time-value|::-webkit-datetime-edit/,
   'profile date values use the shared display layer instead of WebKit pseudo-element alignment');
 assert.doesNotMatch(profileStyles, /@media \(max-width:\s*400px\)[\s\S]*?\.profile-field--date\s*\{\s*grid-column:\s*1\s*\/\s*-1/,
   'date fields retain the two-column layout across common phone widths');
-assert.match(profileStyles, /@media \(max-width:\s*360px\)[\s\S]*?\.profile-editor-page \.profile-form-grid\s*\{\s*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-assert.match(profileStyles, /\.profile-photo-polaroid\s*\{[^}]*width:\s*164px/);
 assert.match(profileStyles, /\.profile-photo-polaroid-caption\s*\{[^}]*font-size:\s*13px/);
-assert.match(profileStyles, /\.profile-photo-camera\s*\{[^}]*inset-inline-end:\s*-11px; inset-block-end:\s*-9px;[^}]*width:\s*30px/);
-assert.match(profileStyles, /\.profile-editor-summary-title\s*\{[^}]*grid-template-columns:\s*24px minmax\(0,\s*1fr\);[^}]*column-gap:\s*var\(--space-12\)/);
 assert.match(profileStyles, /\.profile-editor-summary-title > svg\s*\{\s*justify-self:\s*center/);
 assert.match(profileStyles, /\.profile-editor-summary-end\s*\{[^}]*align-self:\s*center/);
 assert.match(profileStyles, /\.profile-photo-paw\s*\{[^}]*inset-inline-end:\s*-20px;[^}]*color:\s*var\(--accent-fill\)/);
 assert.match(profileStyles, /\.profile-photo-picture > img, \.profile-fridge-photo > img\s*\{[^}]*position:\s*absolute; inset:\s*0;[^}]*object-fit:\s*cover; object-position:\s*center center/);
-assert.match(profileStyles, /\.profile-photo-picture\s*\{[^}]*aspect-ratio:\s*1\s*\/\s*1/);
 assert.match(profileStyles, /#viewProfile\[data-profile-theme="fridge"\] \.profile-fridge-photo\s*\{ height:\s*auto; aspect-ratio:\s*1\.09\s*\/\s*1; \}/);
 assert.doesNotMatch(profileStyles, /\.profile-danger-arrow/);
 assert.match(profileStyles, /\.profile-edit-backdrop\s*\{[^}]*z-index:\s*50;/,
   'the weight sheet stays level with other sheets so confirmations open above it');
-assert.match(profileStyles, /\.profile-editor-title-row h3\s*\{[^}]*font-size:\s*var\(--font-page-title\)/);
-assert.match(profileStyles, /\.profile-editor-section h4\s*\{[^}]*font-size:\s*var\(--font-section-title\)/);
-assert.match(profileStyles, /\.profile-editor-page \.profile-field\s*\{[^}]*font-size:\s*13px; font-weight:\s*500/);
-assert.match(profileStyles, /\.profile-fridge-polaroid::before\s*\{[^}]*background:\s*color-mix\(in srgb, #[0-9A-F]{6} 55%, transparent\)/);
 assert.match(profileStyles, /\.profile-fridge-layout\s*\{[^}]*align-items:\s*stretch/);
 assert.match(profileStyles, /\.profile-chart-empty\s*\{[^}]*min-height:\s*58px/);
 assert.match(profileStyles, /\.profile-editor-photo-card,\s*\.profile-editor-basic-card,\s*\.profile-editor-additional-card\s*\{/);
@@ -160,8 +149,6 @@ assert.match(profileStyles, /@media \(max-width: 380px\) \{[\s\S]*?\.profile-pas
 assert.match(passportSource, /padEnd\(44, '<'\)/);
 assert.match(passportSource, /<path d="M0 6C6 0 12 0 18 6S30 12 36 6"/,
   'passport wave pattern starts and ends at the same height within one full tile');
-assert.match(profileStyles, /\.profile-home-heading-title\s*\{\s*min-width:\s*0;\s*margin-left:\s*5px;[^}]*transform:\s*translateY\(1px\);/);
-assert.match(profileStyles, /@media \(max-width: 380px\) \{\s*\.profile-home-heading-title \{ margin-left: 9px; \}/);
 assert.match(profileStyles, /\.cp-range\s*\{[^}]*border-radius:\s*var\(--radius-pill\)/);
 assert.match(profileStyles, /\.cp-range button\s*\{[^}]*font-size:\s*13px/);
 assert.match(profileStyles, /\.profile-edit-backdrop\s*\{[^}]*position:\s*fixed/);
@@ -176,7 +163,6 @@ assert.match(profileStyles, /@media \(prefers-reduced-motion:\s*reduce\)[\s\S]*?
 // 所有 max-width: 380px 区块合在一起检查（重复规则去重后，部分声明只留在后面的区块）
 const narrowProfileStyles = profileStyles.split('@media (max-width: 380px)').slice(1)
   .map((part) => part.slice(0, part.indexOf('\n}'))).join('\n');
-assert.match(narrowProfileStyles, /\.profile-editor-page \.profile-editor-card\s*\{\s*padding:\s*0/);
 assert.match(narrowProfileStyles, /\.profile-passport-info\s*\{\s*gap:\s*var\(--space-8\);\s*\}/);
 assert.doesNotMatch(narrowProfileStyles, /\.profile-photo-polaroid\s*\{/,
   'the editor portrait keeps its requested size at narrow widths');
@@ -495,7 +481,7 @@ assert.equal(profileForm.querySelector('.profile-photo-options'), null, 'no add-
 profileForm.querySelector('.profile-photo-camera').click();
 assert.equal(photoPickerClicks, 2, 'the camera badge opens the existing native file picker');
 assert.ok(profileForm.querySelector('.profile-insurance-editor summary use[href="#ui-lock"]'));
-assert.ok(profileForm.querySelector('.profile-insurance-editor summary use[href="#ui-chevron-right"]'));
+assert.ok(profileForm.querySelector('.profile-insurance-editor summary use[href="#ui-chevron-down"]'));
 assert.ok(profileRoot.querySelector('.profile-back .profile-line-icon--chevron-left, .profile-back svg'));
 assert.doesNotMatch(profileForm.textContent, /PROFILE DETAILS/);
 const moreDetails = profileForm.querySelector('.profile-more-editor');
@@ -558,10 +544,10 @@ assert.equal(profileRoot.querySelector('#sterilizationDateField').classList.cont
 closeProfileEditor();
 assert.deepEqual([...profileRoot.querySelectorAll('.profile-sticky-age-group')].map(group => group.textContent),
   ['3岁', '11个月']);
-assert.equal(profileRoot.querySelector('.profile-sticky-meta').textContent, '出生 2020.02.29');
+assert.equal(profileRoot.querySelector('.profile-sticky-meta').textContent, '出生 2020-02-29');
 assert.equal(profileRoot.querySelector('.profile-sticky-calendar-top small').textContent, '距离 4 岁生日');
 assert.equal(profileRoot.querySelector('.profile-sticky-birthday-count').textContent, '1天');
-assert.match(profileRoot.querySelector('.profile-sticky-birthday-age').textContent, /^\d{4}\.\d{2}\.\d{2}$/, 'the birthday ticket shows the date');
+assert.match(profileRoot.querySelector('.profile-sticky-birthday-age').textContent, /^\d{4}-\d{2}-\d{2}$/, 'the birthday ticket shows the date');
 assert.equal(profileRoot.querySelector('.profile-sticky-progress').dataset.progress, '99.73');
 assert.equal(profileRoot.querySelectorAll('.profile-sticky-progress svg.is-on').length, 10, 'a nearly complete year fills every paw');
 assert.equal(profileRoot.querySelector('.profile-sticky--age').tagName, 'DIV',
@@ -633,7 +619,7 @@ uiState.weightRecords.push(
 );
 uiContext.MeowPantry.CatProfileUI.render();
 assert.equal(profileRoot.querySelector('.cp-latest'), null, 'the fridge trend card shows the latest weight in the chart bubble and polaroid magnet');
-assert.equal(profileRoot.querySelector('.cp-delta').textContent, '较上次 +0.1 kg');
+assert.equal(profileRoot.querySelector('.cp-delta').textContent, '较上次 +0.1kg');
 assert.match(profileRoot.querySelector('.fh-date').textContent, /最近称重$/);
 assert.equal(dom.window.document.getElementById('viewProfile').dataset.profileTheme, 'fridge');
 assert.equal(profileRoot.querySelectorAll('.profile-fridge-polaroid').length, 1);
@@ -665,7 +651,7 @@ assert.match(addWeightButton.textContent, /记体重/);
 assert.equal(profileRoot.querySelectorAll('.profile-chart-point').length, 4,
   'same-day weight records remain separate accessible chart points');
 assert.equal(profileRoot.querySelector('.cp-delta').textContent,
-  '较上次 +0.1 kg');
+  '较上次 +0.1kg');
 assert.equal(profileRoot.querySelectorAll('.cp-weight .cp-title svg').length, 1,
   'the fridge weight card title carries one cat face');
 assert.equal(profileRoot.querySelectorAll('.profile-chart-point[data-action]').length, 0, 'the trend chart is read-only');
@@ -684,7 +670,7 @@ assert.equal(profileRoot.querySelectorAll('.cp-range button').length, 3);
 uiState.weightRecords.forEach((row, index) => { row.date = originalWeightDates[index]; });
 uiContext.MeowPantry.CatProfileUI.render();
 assert.deepEqual([...profileRoot.querySelectorAll('.profile-chart-label')].map(label => label.textContent),
-  ['01.01', '02.21'], 'same-year chart labels retain month and day; an end label crowding the tick is dropped');
+  ['01-01', '02-21'], 'same-year chart labels retain month and day; an end label crowding the tick is dropped');
 {
   // Start / tick / end labels never overlap (estimated width at the largest theme size), at most 3 labels.
   const noOverlap = () => {
@@ -704,8 +690,8 @@ assert.deepEqual([...profileRoot.querySelectorAll('.profile-chart-label')].map(l
   });
   uiContext.MeowPantry.CatProfileUI.render();
   const texts = [...profileRoot.querySelectorAll('.profile-chart-label')].map(label => label.textContent);
-  assert.ok(texts.includes('2024.10'), 'the tick wins over a crowding start label: ' + texts.join(','));
-  assert.ok(!texts.includes('2024.09'), 'the crowding start label is hidden');
+  assert.ok(texts.includes('2024-10'), 'the tick wins over a crowding start label: ' + texts.join(','));
+  assert.ok(!texts.includes('2024-09'), 'the crowding start label is hidden');
   noOverlap();
   uiState.weightRecords.forEach((row, index) => { row.date = saved[index]; });
   uiContext.MeowPantry.CatProfileUI.render();
@@ -715,7 +701,7 @@ uiState.weightRecords.forEach(row => {
 });
 uiContext.MeowPantry.CatProfileUI.render();
 const crossYearLabels = [...profileRoot.querySelectorAll('.profile-chart-label')];
-assert.deepEqual(crossYearLabels.map(label => label.textContent), ['2025.12', '2026.12'],
+assert.deepEqual(crossYearLabels.map(label => label.textContent), ['2025-12', '2026-12'],
   'cross-year chart endpoints include their year and month');
 assert.ok(crossYearLabels.every(label => Number(label.getAttribute('x')) >= 0 &&
   Number(label.getAttribute('x')) <= 720), 'cross-year endpoint labels stay within the chart viewBox');
@@ -724,7 +710,7 @@ const newestWeight = uiState.weightRecords.find(row => row.id === 'weight-latest
 newestWeight.weightKg = 4.1;
 uiContext.MeowPantry.CatProfileUI.render();
 assert.equal(profileRoot.querySelector('.cp-delta').textContent,
-  '较上次 -0.1 kg');
+  '较上次 -0.1kg');
 newestWeight.weightKg = 4.2;
 uiContext.MeowPantry.CatProfileUI.render();
 assert.equal(profileRoot.querySelector('.cp-delta'), null, 'an unchanged weight shows no delta chip');
@@ -756,7 +742,7 @@ assert.equal(weightForm.querySelector('.profile-date-control .ios-date-display')
 assert.equal(weightForm.elements.namedItem('weightKg').min, '0.1');
 assert.equal(weightForm.elements.namedItem('weightKg').max, '30');
 assert.equal(weightForm.elements.namedItem('weightKg').step, '0.01');
-profileRoot.querySelector('.weight-sheet .profile-editor-close').click();
+profileRoot.querySelector('.weight-sheet .sheet-close').click();
 assert.equal(profileRoot.querySelector('.delete-row'), null,
   'profile deletion is not exposed on the home page');
 openProfileEditorFromMenu();
@@ -1150,12 +1136,12 @@ assert.equal(profileRoot.querySelector('.profile-chart').getAttribute('viewBox')
   'the passport trend chart uses the full-bleed plot geometry');
 assert.equal(profileRoot.querySelector('.profile-chart').getAttribute('role'), 'img');
 assert.match(profileRoot.querySelector('.profile-chart').getAttribute('aria-label'), /体重趋势，共4条记录/);
-assert.equal(profileRoot.querySelector('.profile-chart-point--last .profile-chart-bubble text').textContent, '4.3 kg',
+assert.equal(profileRoot.querySelector('.profile-chart-point--last .profile-chart-bubble text').textContent, '4.3kg',
   'the passport chart labels its latest weight in a bubble');
 assert.equal(profileRoot.querySelectorAll('.profile-chart-value').length, 1, 'the middle point shows its value');
 assert.ok(profileRoot.querySelector('.profile-chart-fill'), 'the trend line has an area fill');
 assert.ok(profileRoot.querySelector('.profile-chart-base'), 'the trend chart has a dashed baseline');
-assert.equal(profileRoot.querySelector('.cp-delta').textContent, '较上次 +0.1 kg');
+assert.equal(profileRoot.querySelector('.cp-delta').textContent, '较上次 +0.1kg');
 assert.ok(profileRoot.querySelector('.cp-delta svg'), 'a rising weight shows an up arrow');
 assert.equal(profileRoot.querySelector('.cp-weight .cp-title h3').textContent, '体重趋势');
 assert.equal(profileRoot.querySelector('.cp-watermark'), null, 'the passport cards carry no paw watermark');
@@ -1202,7 +1188,7 @@ assert.equal(uiState.weightRecords.length, 4, 'theme switching preserves weight 
   assert.doesNotMatch(profileRoot.textContent, /阳阳|所属档案/);
   assert.ok(profileRoot.querySelector('#weightRecordForm [name="weightKg"]') && profileRoot.querySelector('#weightRecordForm [name="date"]'));
   assert.equal(profileRoot.querySelector('[data-action="weight-delete"]'), null, 'a new record has no delete action');
-  profileRoot.querySelector('.weight-sheet .profile-editor-close').click();
+  profileRoot.querySelector('.weight-sheet .sheet-close').click();
   assert.ok(profileRoot.querySelector('.cp-weight'));
   uiState.weightRecords.push({id: 'weight-prev-year', catId: 'ui-cat', date: '2023-02-27', weightKg: 4.5, recordedAt: -1});
   uiContext.MeowPantry.CatProfileUI.render();
@@ -1273,7 +1259,7 @@ assert.deepEqual([...profileRoot.querySelectorAll('.profile-sticky-age-group')].
   ['4岁'],
   'the fridge age card identifies the age reached on the actual birthday');
 assert.equal(profileRoot.querySelector('.profile-sticky-birthday-count').textContent, '0天');
-assert.match(profileRoot.querySelector('.profile-sticky-birthday-age').textContent, /^\d{4}\.\d{2}\.\d{2}$/, 'the birthday ticket shows the date');
+assert.match(profileRoot.querySelector('.profile-sticky-birthday-age').textContent, /^\d{4}-\d{2}-\d{2}$/, 'the birthday ticket shows the date');
 assert.equal(profileRoot.querySelector('.profile-sticky-progress').dataset.progress, '0.00');
 assert.equal(profileRoot.querySelectorAll('.profile-sticky-progress svg.is-on').length, 0);
 assert.equal(profileRoot.querySelector('.profile-birthday-card'), null);

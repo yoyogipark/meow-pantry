@@ -58,7 +58,7 @@ function DateField(field: Omit<TextProps, 'hint'>) {
   return <Field {...field}><DateControl name={field.name} value={values[field.name] ?? ''} required={field.required} onInvalid={onInvalid} invalid={props['aria-invalid']} describedBy={props['aria-describedby']} /></Field>;
 }
 function Select({ options, ...field }: Omit<TextProps, 'hint'> & { options: ReactNode }) {
-  return <Field {...field}><span className="medical-select"><select className="ios-input" {...useInputProps(field.name, field.required)}>{options}</select><LineIcon name="selector" size={16} /></span></Field>;
+  return <Field {...field}><span className="medical-select"><select className="ios-input" {...useInputProps(field.name, field.required)}>{options}</select></span></Field>;
 }
 const plainOptions = (values: string[]) => values.map(value => <option key={value} value={value}>{value}</option>);
 
@@ -66,9 +66,9 @@ const plainOptions = (values: string[]) => values.map(value => <option key={valu
 function MoneyInput({ name, value, hint, readOnly, onInput }: { name: string; value: string; hint: string; readOnly?: boolean; onInput?(): void }) {
   const { money, values } = useContext(Form);
   return (
-    <span className="fm-unit medical-affix has-prefix">
+    <span className="field-box medical-affix has-prefix">
       <span className="medical-affix-text" data-currency-symbol="" aria-hidden="true">{money.symbol(values.currency)}</span>
-      <input className="medical-affix-input" name={name} placeholder={hint} type="text" inputMode="decimal" autoComplete="off" defaultValue={value} readOnly={readOnly} onInput={onInput}
+      <input className="ios-input medical-affix-input" name={name} placeholder={hint} type="text" inputMode="decimal" autoComplete="off" defaultValue={value} readOnly={readOnly} onInput={onInput}
         onFocus={event => {
           const input = event.currentTarget;
           if (!input.readOnly && input.value.includes(',')) input.value = input.value.replace(/,/g, '');
@@ -145,7 +145,7 @@ function PhotoPicker({ view, actions }: { view: MedicalEditorView; actions: Medi
         </label>
       </div>
       <div className="fm-orig-row">
-        <label className="medical-attachment-original"><input type="checkbox" data-medical-original="" ref={original} />{' 保留原图 '}<span>（含位置信息）</span></label>
+        <label className="medical-attachment-original"><input type="checkbox" className="confirm-extra-check" data-medical-original="" ref={original} />{' 保留原图 '}<span>（含位置信息）</span></label>
         <p className="medical-attachment-hint">默认压缩 · 上限 100 MB</p>
       </div>
       <p className="medical-note" data-medical-attachment-progress="" role="status">{view.photoProgress}</p>
@@ -225,12 +225,12 @@ export function MedicalEditor({ view, money, shell, actions }: { view: MedicalEd
             </Group>
             <Group id="exam" title="检查与治疗" hint="诊断 · 治疗 · 体重 · 处方" icon="heart" open={!count(was.diagnosis, was.treatment, was.weightKg, was.prescriptions, was.examItems, was.examResults, was.advice)}
               filled={count(values.diagnosis, values.treatment, values.weightKg, values.prescriptions, values.examItems, values.examResults, values.advice)}
-              summary={[firstLine(values.diagnosis), firstLine(values.treatment), text(values.weightKg) && text(values.weightKg) + ' kg']}>
+              summary={[firstLine(values.diagnosis), firstLine(values.treatment), text(values.weightKg) && text(values.weightKg) + 'kg']}>
               <div className="medical-grid">
                 <LongText name="diagnosis" label="诊断" hint="例如：趾间炎" />
                 <Field name="weightKg" label="体重">
-                  <span className="fm-unit medical-affix has-suffix">
-                    <input className="medical-affix-input" name="weightKg" placeholder="例如：5.6" type="text" inputMode="decimal" autoComplete="off" defaultValue={initial.weightKg} /><span className="medical-affix-text" aria-hidden="true">kg</span>
+                  <span className="field-box medical-affix has-suffix">
+                    <input className="ios-input medical-affix-input" name="weightKg" placeholder="例如：5.6" type="text" inputMode="decimal" autoComplete="off" defaultValue={initial.weightKg} /><span className="medical-affix-text" aria-hidden="true">kg</span>
                   </span>
                 </Field>
               </div>
@@ -282,7 +282,7 @@ export function MedicalEditor({ view, money, shell, actions }: { view: MedicalEd
               <div className="medical-followup-extra" hidden={!followUp}>
                 <div className="medical-grid">
                   <Select name="reminderDays" label="应用内提醒" options={[['', '不提醒'], ['0', '当天'], ['1', '提前 1 天'], ['3', '提前 3 天'], ['7', '提前 7 天']].map(([value, label]) => <option key={value} value={value}>{label}</option>)} />
-                  <label className="medical-checkbox"><input type="checkbox" name="reminderCompleted" defaultChecked={Boolean(initial.reminderCompleted)} />{' 已完成复诊'}</label>
+                  <label className="medical-checkbox"><input type="checkbox" role="switch" name="reminderCompleted" defaultChecked={Boolean(initial.reminderCompleted)} />{' 已完成复诊'}</label>
                 </div>
                 <p className="medical-reminder-note">应用内提醒仅在 App 内显示，不发送系统通知。</p>
               </div>

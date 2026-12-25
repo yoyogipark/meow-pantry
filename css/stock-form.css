@@ -1,13 +1,6 @@
 /* 录入 / 编辑商品 sheet — follows the form spec (DESIGN-SYSTEM.md §10).
    Colours come from the sheet-scoped palette in css/tokens.css. */
 
-#itemModalBackdrop .stock-form-sheet {
-  position: relative;
-  background: var(--sheet-bg);
-  color: var(--ink);
-  font-family: var(--font-sans);
-}
-
 /* ---------- Header ---------- */
 
 #itemModalBackdrop #modalTitle { margin: 0; color: var(--ink); font-size: var(--fs-heading); font-weight: var(--fw-heavy); line-height: 1.3; }
@@ -54,11 +47,7 @@
 #itemModalBackdrop [data-form-mode="edit"] #modalTitle {
   color: var(--head-muted); font-size: var(--fs-label-sm); font-weight: var(--fw-bold); line-height: 1.3; white-space: nowrap;
 }
-#itemModalBackdrop .stock-edit-head { display: flex; align-items: center; gap: var(--space-10); margin: var(--space-2) var(--space-14) 0; }
-#itemModalBackdrop .stock-edit-head.hidden-view { display: none; }
-
-#itemModalBackdrop .stock-edit-copy { flex: 1; min-width: 0; }
-#itemModalBackdrop .stock-edit-copy p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#itemModalBackdrop .stock-edit-head { display: flex; align-items: center; gap: var(--space-10); }
 
 /* the cat heads are the pantry card's own component (UI.itemCatStockBar); display only, never a control */
 #itemModalBackdrop .stock-edit-stock { flex-shrink: 0; pointer-events: none; }
@@ -77,7 +66,7 @@
 #itemModalBackdrop .stock-form-body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-10);
+  gap: var(--module-gap);
   padding: 0 var(--space-14) var(--space-14);
   background: var(--sheet-bg);
 }
@@ -92,7 +81,7 @@
   overflow: visible;
   padding: 0;
 }
-#itemModalBackdrop #itemForm #modalCatSelector .pill-chip {
+#itemModalBackdrop #itemForm #modalCatSelector .category-chip {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -108,13 +97,13 @@
   font-weight: var(--fw-bold);
   white-space: nowrap;
 }
-#itemModalBackdrop #itemForm #modalCatSelector .pill-chip.active {
+#itemModalBackdrop #itemForm #modalCatSelector .category-chip.active {
   border: 1.5px solid var(--orange);
   background: var(--orange-tint);
   color: var(--orange-text);
   font-weight: var(--fw-heavy);
 }
-#itemModalBackdrop #modalCatSelector .pill-chip svg { width: 17px; height: 17px; flex: none; }
+#itemModalBackdrop #modalCatSelector .category-chip svg { width: 17px; height: 17px; flex: none; }
 #itemModalBackdrop [data-form-cat="dry"] svg { color: var(--cat-dry-ink); }
 #itemModalBackdrop [data-form-cat="can"] svg { color: var(--cat-can-ink); }
 #itemModalBackdrop [data-form-cat="freeze"] svg { color: var(--cat-freeze-ink); }
@@ -124,7 +113,7 @@
 #itemModalBackdrop [data-form-cat="supplies"] svg { color: var(--cat-supplies-ink); }
 
 /* ---------- Cards ---------- */
-#itemModalBackdrop #itemForm :is(.stock-form-section, #stockPurchasePackaging, #stockFormDates, #batchOpeningCard, #stockFormMore[open], #stockUsageConfig) {
+#itemModalBackdrop #itemForm :is(.stock-form-section, #stockPurchasePackaging, #stockFormDates, #batchOpeningCard, #stockFormMore[open], #stockUsageConfig:is([open], .stock-usage-inline)) {
   margin: 0;
   padding: 0 13px 13px;
   border: 1px solid var(--card-border);
@@ -132,7 +121,6 @@
   background: var(--card-bg);
   box-shadow: var(--card-shadow);
 }
-#itemModalBackdrop #itemForm #batchOpeningCard.hidden-view { display: none; }
 #itemModalBackdrop .stock-form-card-head {
   display: flex;
   align-items: center;
@@ -173,59 +161,11 @@
 #itemModalBackdrop #itemForm .stock-form-note { color: var(--muted); font-size: var(--fs-support); }
 
 /* ---------- Inputs (42px) ---------- */
-#itemModalBackdrop #itemForm .stock-form-body :is(input.ios-input, select.ios-input, textarea.ios-input, .ios-date-wrap) {
-  box-sizing: border-box;
-  height: 42px;
-  min-height: 42px;
-  padding: 0 var(--space-14);
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-14);
-  background-color: var(--field-bg);
-  color: var(--ink);
-  font-size: var(--fs-emph);
-  white-space: nowrap;
-}
-#itemModalBackdrop #itemForm .stock-form-body :is(input, textarea)::placeholder { color: var(--placeholder); }
-#itemModalBackdrop #itemForm .stock-form-body :is(input.ios-input, select.ios-input, textarea.ios-input):focus,
-#itemModalBackdrop #itemForm .ios-date-wrap:focus-within { border: 1.5px solid var(--orange); outline: 0; }
 #itemModalBackdrop #itemForm .ios-date-wrap { display: flex; align-items: center; justify-content: space-between; }
-#itemModalBackdrop #itemForm .ios-date-display { color: var(--ink); font-size: var(--fs-emph); white-space: nowrap; }
+#itemModalBackdrop #itemForm .ios-date-display { padding: 0 var(--space-20) 0 0; }
 #itemModalBackdrop #itemForm .stock-date-icon { width: 18px; height: 18px; color: var(--muted); }
-/* Suffix fields: one box, the unit sits inside */
-#itemModalBackdrop #itemForm .stock-form-suffix {
-  position: relative;
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  height: 42px;
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-14);
-  background: var(--field-bg);
-}
-#itemModalBackdrop #itemForm .stock-form-suffix:focus-within { border: 1.5px solid var(--orange); }
-#itemModalBackdrop #itemForm .stock-form-suffix input.ios-input { flex: 1; min-width: 0; height: 40px; min-height: 40px; border: 0; background: transparent; }
-#itemModalBackdrop #itemForm .stock-form-suffix > span { flex: none; padding-right: var(--space-14); color: var(--muted); font-size: var(--fs-body); }
-#itemModalBackdrop #itemForm .stock-form-shelf-input,
-#itemModalBackdrop #itemForm .stock-form-price-input,
-#itemModalBackdrop #itemForm .stock-form-combo {
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  height: 42px;
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-14);
-  background: var(--field-bg);
-  overflow: hidden;
-}
-#itemModalBackdrop #itemForm :is(.stock-form-shelf-input, .stock-form-price-input, .stock-form-combo):focus-within { border: 1.5px solid var(--orange); }
-#itemModalBackdrop #itemForm :is(.stock-form-shelf-input, .stock-form-price-input, .stock-form-combo) :is(input.ios-input, select.ios-input) {
-  height: 40px;
-  min-height: 40px;
-  border: 0;
-  background-color: transparent;
-}
-#itemModalBackdrop #itemForm :is(.stock-form-shelf-input, .stock-form-price-input) input.ios-input { flex: 1; min-width: 0; }
-#itemModalBackdrop #itemForm :is(.stock-form-shelf-input, .stock-form-price-input) select.ios-input {
+#itemModalBackdrop #itemForm .stock-form-price-input input.ios-input { flex: 1; min-width: 0; padding-right: 0; }
+#itemModalBackdrop #itemForm .stock-form-price-input select.ios-input {
   flex: none;
   width: auto;
   padding: 0 26px 0 var(--space-4);
@@ -248,37 +188,17 @@
   color: var(--chip-ink);
   font-size: var(--fs-body);
   font-weight: var(--fw-heavy);
-  box-shadow: -10px 0 0 -9px var(--track);
 }
 #itemModalBackdrop #itemForm .stock-form-combo > span { display: none; }
 
 /* ---------- Chips ---------- */
-#itemModalBackdrop #itemForm #flavorSuggestions > :is(button, .pill-chip) {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  height: 28px;
-  min-height: 28px;
-  padding: 0 var(--space-10);
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-14);
-  background: var(--field-bg);
-  color: var(--chip-ink);
-  font-size: var(--fs-body);
-  font-weight: var(--fw-bold);
-  white-space: nowrap;
-}
-#itemModalBackdrop #itemForm #flavorSuggestions > :is(.active, [aria-pressed="true"]) {
-  border: 1.5px solid var(--orange);
-  background: var(--orange-tint);
-  color: var(--orange-text);
-  font-weight: var(--fw-heavy);
-}
 #itemModalBackdrop #itemForm .stock-form-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 7px; }
 
 /* ---------- 商品信息 ---------- */
 #itemModalBackdrop #itemForm #itemPackageWeight { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--space-10); }
 #itemModalBackdrop #itemForm #itemPackageWeight:has(#itemSubtypeWrap.hidden-view) { grid-template-columns: minmax(0, 1fr); }
+/* 选「自定义」：名称放在形态右边，净含量换到下一行占满，常用规格仍跟在它下面 */
+#itemModalBackdrop #itemForm #customSubtypeField:not(.hidden-view) + #netWeightField { grid-column: 1 / -1; }
 #itemModalBackdrop #itemForm #itemPackageWeight > #stockWeightPresets,
 #itemModalBackdrop #itemForm #netWeightField #stockWeightPresets { grid-column: 1 / -1; }
 
@@ -397,8 +317,7 @@
 }
 #itemModalBackdrop #itemForm .stock-photo-strip #pickPhotoBtn svg,
 #itemModalBackdrop #itemForm .stock-photo-strip .stock-photo-add-row { display: none; }
-#itemModalBackdrop #itemForm .stock-photo-strip .stock-photo-add-tile { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
-#itemModalBackdrop #itemForm .stock-photo-strip .stock-photo-add-tile > span { font-size: var(--fs-title); }
+#itemModalBackdrop #itemForm .stock-photo-strip .stock-photo-add-tile { display: flex; flex-direction: column; align-items: center; }
 #itemModalBackdrop #itemForm .stock-photo-strip.is-full #pickPhotoBtn { display: none; }
 
 /* ---------- 数量与价格 ---------- */
@@ -419,35 +338,10 @@
   font-weight: var(--fw-heavy);
 }
 #itemModalBackdrop #itemForm #stockPurchasePackaging > .purchase-packaging-toggle svg { display: none; }
-/* Switch 46×28 */
-#itemModalBackdrop #itemForm .purchase-packaging-toggle input[role="switch"] {
-  appearance: none;
-  -webkit-appearance: none;
-  position: relative;
-  flex: none;
-  width: 46px;
-  height: 28px;
-  margin: 0;
-  border: 0;
-  border-radius: var(--radius-14);
-  background: var(--switch-off);
-  cursor: pointer;
-}
-#itemModalBackdrop #itemForm .purchase-packaging-toggle input[role="switch"]::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--palette-ffffff);
-  box-shadow: var(--shadow-small-neutral);
-  transition: transform .15s ease;
-}
-#itemModalBackdrop #itemForm .purchase-packaging-toggle input[role="switch"]:checked { background: var(--orange); }
-#itemModalBackdrop #itemForm .purchase-packaging-toggle input[role="switch"]:checked::after { transform: translateX(18px); }
-#itemModalBackdrop #itemForm .purchase-packaging-toggle input[role="switch"]:disabled { opacity: .5; }
+/* 开关、分段到下面内容的距离全表单一样（11–12px）：下面第一行标签自带 11px，容器不再另加 */
+#itemModalBackdrop #itemForm .purchase-packaging { --stock-pack-gap: 0px; }
+#itemModalBackdrop #itemForm .stock-pack-flavor-card .stock-form-flavor-heading { min-height: 28px; }
+#itemModalBackdrop #itemForm #flavorFields:not(.hidden-view) { padding: 0; display: flex; flex-direction: column; }
 
 /* Closed: qty | price | package (one row) */
 #itemModalBackdrop #itemForm #stockQuantityGrid {
@@ -459,26 +353,9 @@
 #itemModalBackdrop #itemForm .stock-form-price-row { display: block; }
 #itemModalBackdrop #itemForm #modalUnitPriceHint { display: none; }
 /* Stepper */
-#itemModalBackdrop #itemForm .stock-form-stepper { padding: 0 var(--space-4); }
+#itemModalBackdrop #itemForm .stock-form-stepper { overflow: visible; padding: 0 var(--space-4); } /* 不裁掉加减按钮的点按范围 */
 #itemModalBackdrop #itemForm .stock-form-stepper input.ios-input { padding: 0; text-align: center; font-size: var(--fs-title); font-weight: var(--fw-heavy); }
 #itemModalBackdrop #itemForm .stock-form-stepper > span { display: none; }
-#itemModalBackdrop #itemForm .stock-stepper-btn {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  min-height: 32px;
-  padding: 0;
-  border: 1px solid var(--field-border);
-  border-radius: 50%;
-  background: var(--card-bg);
-  color: var(--placeholder);
-  font-size: var(--fs-heading);
-  line-height: 1;
-}
-#itemModalBackdrop #itemForm .stock-stepper-btn.is-plus { border: 0; background: var(--orange-tint); color: var(--orange-text); }
 /* Open: row 1 = count·outer | size·inner, row 2 = price | qty (read-only) */
 #itemModalBackdrop #itemForm #purchasePackagingFields { order: -2; }
 #itemModalBackdrop #itemForm #stockPackGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--space-10); }
@@ -515,7 +392,7 @@
   background: var(--orange-tint);
   padding: 0 var(--space-14);
 }
-#itemModalBackdrop #itemForm #stockPurchasePackaging:has(#fieldPackagingEnabled:checked) .stock-stepper-btn { display: none; }
+#itemModalBackdrop #itemForm #stockPurchasePackaging:has(#fieldPackagingEnabled:checked) .stock-form-stepper > .stepper-btn { display: none; }
 #itemModalBackdrop #itemForm #stockPurchasePackaging:has(#fieldPackagingEnabled:checked) .stock-form-stepper input.ios-input {
   padding: 0;
   color: var(--qty-ink);
@@ -524,7 +401,6 @@
 }
 #itemModalBackdrop #itemForm #stockPurchasePackaging:has(#fieldPackagingEnabled:checked) .stock-form-stepper > span {
   display: inline;
-  padding: 0;
   color: var(--qty-ink);
   font-size: var(--fs-body);
   font-weight: var(--fw-heavy);
@@ -535,36 +411,10 @@
 #itemModalBackdrop #itemForm .stock-pack-seal-heading { display: flex; align-items: baseline; justify-content: space-between; margin: 11px var(--space-2) var(--space-6); }
 #itemModalBackdrop #itemForm .stock-pack-seal-heading .stock-form-pack-label { margin: 0; color: var(--ink); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
 #itemModalBackdrop #itemForm #packSealHelp { margin: 0; color: var(--muted); font-size: var(--fs-support); }
-#itemModalBackdrop #itemForm #stockPackSealMode {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  box-sizing: border-box;
-  height: 38px;
-  padding: var(--space-4);
-  border: 0;
-  border-radius: var(--radius-16);
-  background: var(--beige);
-}
-#itemModalBackdrop #itemForm #stockPackSealMode button {
-  height: 30px;
-  min-height: 30px;
-  border: 0;
-  border-radius: var(--radius-12);
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
-}
-#itemModalBackdrop #itemForm #stockPackSealMode button[aria-pressed="true"] {
-  background: var(--seg-thumb);
-  box-shadow: var(--shadow-small);
-  color: var(--ink);
-  font-weight: var(--fw-heavy);
-}
 #itemModalBackdrop #itemForm #purchasePackagingPreview:empty { display: none; }
 /* Mixed flavours */
 #itemModalBackdrop #itemForm .stock-pack-flavor-card {
-  margin-top: var(--space-14);
+  margin-top: var(--space-4);
   padding: var(--space-12) 0 0;
   border: 0;
   border-top: 1px dashed var(--track);
@@ -592,9 +442,10 @@
   display: flex;
   gap: var(--space-2);
   height: 6px;
-  margin-top: var(--space-10);
+  margin-top: var(--space-12);
   border-radius: var(--radius-3);
   overflow: hidden;
+  order: 1;
 }
 #itemModalBackdrop #itemForm #flavorProgress > span { flex-basis: 0; min-width: 2px; height: 6px; border-radius: 0; }
 #itemModalBackdrop #itemForm #flavorProgress > .is-empty { background: var(--track); }
@@ -614,7 +465,6 @@
   font-weight: var(--fw-heavy);
   text-decoration: none;
 }
-#itemModalBackdrop #itemForm #flavorQuickActions { flex-direction: column; }
 #itemModalBackdrop #itemForm .flavor-row {
   display: flex;
   align-items: center;
@@ -630,27 +480,66 @@
 #itemModalBackdrop #itemForm .flavor-row .flavor-name-field { flex: 1; min-width: 0; }
 #itemModalBackdrop #itemForm .flavor-row .stock-flavor-name { color: var(--ink); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
 #itemModalBackdrop #itemForm .flavor-row .flavor-name-field input.ios-input { height: 32px; min-height: 32px; font-size: var(--fs-emph); }
+/* 编辑旧商品：名字一行（点了可以改），下面写「每箱 3 盒 · 已开封 50%」；改名时输入框占两行，高度不变 */
+#itemModalBackdrop #itemForm .flavor-row--stock {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  gap: 0 var(--space-8);
+  min-height: 56px;
+  padding: var(--space-8) 0;
+}
+#itemModalBackdrop #itemForm .flavor-row--stock .flavor-dot { grid-area: 1 / 1; }
+#itemModalBackdrop #itemForm .flavor-row--stock .flavor-name-field { grid-area: 1 / 2; }
+#itemModalBackdrop #itemForm .flavor-row--stock .flavor-stock-note { grid-area: 2 / 2; }
+#itemModalBackdrop #itemForm .flavor-row--stock .flavor-quantity { grid-area: 1 / 3 / 3 / 4; }
+#itemModalBackdrop #itemForm .flavor-row--stock [data-flavor-open-panel] { grid-area: 3 / 2 / 4 / 4; margin-top: var(--space-8); }
+#itemModalBackdrop #itemForm .flavor-row--stock.is-naming .flavor-name-field { grid-area: 1 / 2 / 3 / 3; }
+#itemModalBackdrop #itemForm .flavor-row--stock.is-naming .flavor-dot { grid-area: 1 / 1 / 3 / 2; }
+#itemModalBackdrop #itemForm .flavor-row--stock.is-naming .flavor-name-field input.ios-input { height: 38px; min-height: 38px; margin: 0; }
+#itemModalBackdrop #itemForm .flavor-row--stock [data-flavor-name-display] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 0;
+  line-height: 20px;
+  white-space: normal;
+  overflow: visible;
+}
+#itemModalBackdrop #itemForm .flavor-row--stock [data-flavor-name-display]::after { content: ""; position: absolute; inset: -10px -8px 0; }
+#itemModalBackdrop #itemForm .flavor-row--stock [data-flavor-name-display] .ui-icon { flex: none; color: var(--text-muted); }
+#itemModalBackdrop #itemForm .flavor-stock-note:not(.hidden-view) { display: flex; align-items: center; white-space: nowrap; }
+#itemModalBackdrop #itemForm .flavor-stock-note small { font-size: var(--fs-support); line-height: 18px; }
+#itemModalBackdrop #itemForm .flavor-stock-note [data-flavor-open] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-link);
+  font-size: var(--fs-support);
+  font-weight: var(--fw-bold);
+  line-height: 18px;
+}
+#itemModalBackdrop #itemForm .flavor-stock-note [data-flavor-open]::before { content: "·"; margin: 0 var(--space-4); color: var(--text-muted); }
+#itemModalBackdrop #itemForm .flavor-stock-note [data-flavor-open]::after { content: ""; position: absolute; inset: 0 -8px -14px 0; }
+#itemModalBackdrop #itemForm .flavor-stock-note [data-flavor-open][aria-expanded="true"] .ui-icon { transform: rotate(90deg); }
 #itemModalBackdrop #itemForm .flavor-stepper {
   display: flex;
   align-items: center;
-  height: 30px;
+  height: 36px;
   padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--field-bg);
 }
-#itemModalBackdrop #itemForm .flavor-stepper button {
-  width: 26px;
-  height: 26px;
-  min-width: 26px;
-  min-height: 26px;
-  padding: 0;
-  border: 1px solid var(--field-border);
-  border-radius: 50%;
-  background: var(--card-bg);
-  color: var(--placeholder);
-}
-#itemModalBackdrop #itemForm .flavor-stepper button[data-flavor-step="1"] { border: 0; background: var(--orange-tint); color: var(--orange-text); }
 #itemModalBackdrop #itemForm .flavor-stepper input { width: 32px; height: 26px; min-height: 26px; border: 0; background: transparent; color: var(--ink); text-align: center; font-weight: var(--fw-heavy); }
 #itemModalBackdrop #itemForm .flavor-row [data-remove-flavor] {
   width: 20px;
@@ -663,54 +552,21 @@
   color: var(--placeholder);
   font-size: var(--fs-caption);
 }
-#itemModalBackdrop #itemForm #flavorSuggestions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; overflow: visible; }
-#itemModalBackdrop #itemForm #flavorSuggestions .pill-chip span { color: inherit; }
-#itemModalBackdrop #itemForm #flavorSuggestions #addFlavorBtn {
-  border: 1.5px dashed var(--dashed);
-  background: transparent;
-  color: var(--orange-text);
-  font-weight: var(--fw-heavy);
-}
+#itemModalBackdrop #itemForm #flavorSuggestions { display: flex; flex-wrap: wrap; gap: var(--space-6); margin-top: var(--space-8); overflow: visible; order: 4; }
 
 /* ---------- 日期与保鲜 ---------- */
-#itemModalBackdrop #itemForm :is(#stockDateMode, #stockUsageMode) {
-  display: flex;
-  gap: 0;
-  height: auto;
-  padding: var(--space-2);
-  border: 0;
-  border-radius: var(--radius-12);
-  background: var(--beige);
-}
-#itemModalBackdrop #itemForm :is(#stockDateMode, #stockUsageMode).hidden-view { display: none; }
-#itemModalBackdrop #itemForm :is(#stockDateMode, #stockUsageMode) button {
-  height: 24px;
-  min-height: 24px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: var(--radius-10);
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--fs-support);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-}
-#itemModalBackdrop #itemForm :is(#stockDateMode, #stockUsageMode) button[aria-pressed="true"] {
-  background: var(--seg-thumb);
-  box-shadow: var(--shadow-small);
-  color: var(--ink);
-  font-weight: var(--fw-heavy);
-}
 #itemModalBackdrop #itemForm #stockDateHeading,
 #itemModalBackdrop #itemForm #stockDateEstimate { display: none; }
-#itemModalBackdrop #itemForm #calcProdFromExpBtn:not(.hidden-view) { margin-top: var(--space-8); }
+/* 编辑时的「根据到期日期反推生产日期」：按钮高 44px，文字上下各有约 14px，下边收进卡片留白，看起来上下一样 */
+#itemModalBackdrop #itemForm .stock-form-date-foot { display: flex; align-items: center; gap: var(--space-8); white-space: nowrap; }
+#itemModalBackdrop.is-editing-item #itemForm .stock-form-date-foot { margin-bottom: calc(-1 * var(--space-14)); }
+#itemModalBackdrop:not(.is-editing-item) #itemForm #dateCalcHint:not(:empty) { margin-top: var(--space-8); }
 #itemModalBackdrop #itemForm .stock-form-date-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0 var(--space-10);
 }
 #itemModalBackdrop #itemForm .stock-form-date-grid > * { min-width: 0; }
-#itemModalBackdrop #itemForm .stock-form-date-grid > .hidden-view { display: none; }
 #itemModalBackdrop #itemForm #stockProductionField { order: 1; }
 #itemModalBackdrop #itemForm #stockExpiryField { order: 1; }
 #itemModalBackdrop #itemForm #stockShelfField { order: 2; }
@@ -722,7 +578,6 @@
 #itemModalBackdrop #itemForm #stockFormDates .stock-date-star { display: none; }
 #itemModalBackdrop #itemForm #stockFormDates[data-mode="production"] #stockProductionField .stock-date-star,
 #itemModalBackdrop #itemForm #stockFormDates[data-mode="expiry"] #stockExpiryField .stock-date-star { display: inline; }
-#itemModalBackdrop [data-form-mode="edit"] #itemForm #stockFormDates .stock-date-star { display: none; }
 #itemModalBackdrop #itemForm #stockExpiryField[data-tier] #stockExpiryDays,
 #itemModalBackdrop #itemForm #stockDerivedField[data-tier] #stockDerivedDays { color: var(--tier-text); font-weight: var(--fw-heavy); }
 #itemModalBackdrop [data-form-mode="edit"] #itemForm #stockExpiryField[data-tier] .ios-date-wrap { border-color: var(--tier-border); background: var(--tier-bg); }
@@ -766,45 +621,20 @@
 #itemModalBackdrop #itemForm #batchOpeningCard .stock-form-opening-header > svg { display: none; }
 #itemModalBackdrop #itemForm #batchOpeningCard .stock-form-opening-header > div { flex: 1; min-width: 0; }
 #itemModalBackdrop #itemForm #openedCheckboxTitle { color: var(--ink); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
-#itemModalBackdrop #itemForm #fieldIsOpened[role="switch"] {
-  appearance: none;
-  -webkit-appearance: none;
-  position: relative;
-  width: 46px;
-  height: 28px;
-  margin: 0;
-  border: 0;
-  border-radius: var(--radius-14);
-  background: var(--switch-off);
-}
-#itemModalBackdrop #itemForm #fieldIsOpened[role="switch"]::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--palette-ffffff);
-  box-shadow: var(--shadow-small-neutral);
-  transition: transform .15s ease;
-}
-#itemModalBackdrop #itemForm #fieldIsOpened[role="switch"]:checked { background: var(--orange); }
-#itemModalBackdrop #itemForm #fieldIsOpened[role="switch"]:checked::after { transform: translateX(18px); }
-#itemModalBackdrop #itemForm #openedExtraFields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--space-10); }
-#itemModalBackdrop #itemForm #openedExtraFields.hidden-view { display: none; }
+#itemModalBackdrop #itemForm #openedExtraFields { margin-top: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--space-10); }
 #itemModalBackdrop #itemForm .stock-form-fresh-label { display: flex; align-items: baseline; justify-content: space-between; }
 #itemModalBackdrop #itemForm .stock-form-fresh-label label { margin-right: 0; }
 #itemModalBackdrop #itemForm #openingDaysLeft { color: var(--tone-fresh-text); font-size: var(--fs-support); font-weight: var(--fw-heavy); }
 #itemModalBackdrop #itemForm #openingDaysLeft.is-urgent { color: var(--tone-expired-text); }
 
 /* ---------- 更多信息 ---------- */
-#itemModalBackdrop #itemForm #stockFormMore {
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig) {
+  padding: 0;
   border: 1px solid var(--card-border);
-  border-radius: var(--radius-18);
+  border-radius: var(--radius-20);
   background: var(--card-bg);
 }
-#itemModalBackdrop #itemForm #stockFormMore > summary {
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig) > summary {
   display: flex;
   align-items: center;
   gap: var(--space-8);
@@ -816,8 +646,8 @@
   font-weight: var(--fw-heavy);
   list-style: none;
 }
-#itemModalBackdrop #itemForm #stockFormMore > summary::-webkit-details-marker { display: none; }
-#itemModalBackdrop #itemForm #stockFormMore > summary::after {
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig) > summary::-webkit-details-marker { display: none; }
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig) > summary::after {
   content: "";
   width: 16px;
   height: 16px;
@@ -825,38 +655,13 @@
   background: var(--muted);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  border: 0;
+  transform: none;
 }
-#itemModalBackdrop #itemForm #stockFormMore .stock-form-more-hint { margin-left: auto; white-space: nowrap; }
-#itemModalBackdrop #itemForm #stockFormMore[open] { border-radius: var(--radius-20); padding: 0 13px 13px; }
-#itemModalBackdrop #itemForm #stockFormMore[open] > summary { height: auto; min-height: 28px; margin-top: var(--space-12); padding: 0; }
-#itemModalBackdrop #itemForm #stockFormMore[open] > summary .stock-form-more-hint { font-size: 0; }
-#itemModalBackdrop #itemForm #stockFormMore[open] > summary .stock-form-more-hint::after { content: "收起"; color: var(--orange-text); font-size: var(--fs-support); font-weight: var(--fw-heavy); }
-#itemModalBackdrop #itemForm #stockFormMore[open] > summary::after { background: var(--orange-text); }
-#itemModalBackdrop #itemForm #palatabilityGroup { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
-#itemModalBackdrop #itemForm #palatabilityGroup .pill-chip {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  height: 32px;
-  min-height: 32px;
-  padding: 0;
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-16);
-  background: var(--field-bg);
-  color: var(--chip-ink);
-  font-size: var(--fs-support);
-  font-weight: var(--fw-bold);
-  white-space: nowrap;
-}
-#itemModalBackdrop #itemForm #palatabilityGroup .pill-chip.active {
-  border: 1.5px solid var(--orange);
-  background: var(--orange-tint);
-  color: var(--orange-text);
-  font-weight: var(--fw-heavy);
-}
+#itemModalBackdrop #itemForm :is(#stockFormMore[open], #stockUsageConfig:is([open], .stock-usage-inline)) { padding: 0 13px 13px; }
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig)[open] > summary { height: auto; min-height: 28px; margin-top: var(--space-12); padding: 0; }
+#itemModalBackdrop #itemForm #palatabilityGroup { --chip-pad: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 #itemModalBackdrop #itemForm #palatabilityFieldTitle svg { display: none; }
-
 
 /* ---------- Footer ---------- */
 #itemModalBackdrop #itemForm .stock-form-footer {
@@ -867,6 +672,9 @@
   border-top: 1px solid var(--divider);
   background: var(--sheet-bg);
   box-shadow: none;
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
 }
 #itemModalBackdrop #itemForm .stock-form-missing {
   display: flex;
@@ -876,10 +684,10 @@
   color: var(--muted);
   font-size: var(--fs-support);
   white-space: nowrap;
+  flex: 1 1 100%;
+  min-width: 0;
 }
-#itemModalBackdrop #itemForm .stock-form-missing.hidden-view { display: none; }
 #itemModalBackdrop #itemForm .stock-form-missing-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--orange); }
-#itemModalBackdrop #itemForm .stock-form-missing-text { overflow: hidden; text-overflow: ellipsis; }
 #itemModalBackdrop #itemForm .stock-form-missing-text b { color: var(--chip-ink); font-weight: var(--fw-heavy); }
 #itemModalBackdrop #itemForm .stock-form-missing-go {
   flex: none;
@@ -898,11 +706,10 @@
   min-height: 48px;
   border: 0;
   border-radius: var(--radius-24);
-  background: var(--orange);
-  box-shadow: 0 6px 14px var(--orange-shadow);
-  color: var(--text-on-accent);
   font-size: var(--fs-title);
   font-weight: var(--fw-heavy);
+  flex: 1 1 100%;
+  width: 100%;
 }
 #itemModalBackdrop #itemForm .stock-form-footer.is-incomplete #saveItemBtn { opacity: .5; box-shadow: none; }
 
@@ -910,19 +717,17 @@
 #itemModalBackdrop #itemForm #pickPhotoBtn span { font-size: inherit; line-height: 1.2; }
 #itemModalBackdrop #itemForm .stock-form-photo:not(.has-photos) #pickPhotoBtn { flex-direction: row; }
 #itemModalBackdrop #itemForm .stock-form-section > .stock-form-note { display: none; }
-#itemModalBackdrop #itemForm #stockFormMore > summary::after { border: 0; transform: none; }
-#itemModalBackdrop #itemForm #stockFormMore[open] > summary::after { transform: rotate(180deg); }
-#itemModalBackdrop #itemForm #flavorSuggestions .pill-chip span { padding: 0; border: 0; background: transparent; }
-#itemModalBackdrop #itemForm #flavorFields:not(.hidden-view) { display: flex; flex-direction: column; }
-#itemModalBackdrop #itemForm #flavorQuickActions { display: contents; }
-#itemModalBackdrop #itemForm #flavorProgress { order: 1; }
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig)[open] > summary::after { background: var(--orange-text); margin-left: auto; transform: rotate(180deg); }
+#itemModalBackdrop #itemForm #flavorQuickActions { flex-direction: column; display: contents; }
 #itemModalBackdrop #itemForm #flavorQuickActions > .stock-form-flavor-actions { order: 2; }
 #itemModalBackdrop #itemForm #flavorRows { order: 3; margin-top: var(--space-4); }
-#itemModalBackdrop #itemForm #flavorSuggestions { order: 4; }
+#itemModalBackdrop #itemForm #flavorRows:has(.flavor-row--stock) { gap: 0; }
 #itemModalBackdrop #itemForm #flavorReasonWrap { order: 5; }
-#itemModalBackdrop #itemForm .stock-form-missing-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+#itemModalBackdrop #itemForm .stock-form-missing-text { overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; min-width: 0; white-space: nowrap; }
 #itemModalBackdrop [data-form-mode="edit"] #itemForm #stockFormDates :is(#stockProductionField, #stockExpiryField) .stock-date-star { display: none; }
-#itemModalBackdrop #itemForm #stockFormMore .stock-form-more-body { padding: 0; }
+/* 字段标签自带 11px 上边距，行与行之间不再另加 */
+#itemModalBackdrop #itemForm #stockFormMore .stock-form-more-body { gap: 0; padding: 0; }
+#itemModalBackdrop #itemForm #stockFormMore .stock-form-more-body > :is(#stockFormDates, #stockEffectTagsField, :has(> #stockEffectTagsField)) { margin-top: var(--space-12); }
 
 /* Preset chip rows span the full card width and wrap back to the left edge */
 #itemModalBackdrop #itemForm #itemPackageWeight > #stockWeightPresets { grid-column: 1 / -1; }
@@ -942,48 +747,46 @@
 }
 
 /* QuickPickRow：品牌 / 常用规格 / 常用保质期 / 存放位置 / 购入渠道共用的单行横滑快捷选项，一进页面就显示 */
-#itemModalBackdrop #itemForm .quick-pick { --quick-pick-bleed: 13px; position: relative; height: 32px; margin: var(--space-8) 0 0; }
+#itemModalBackdrop #itemForm .quick-pick { --quick-pick-bleed: 13px; position: relative; height: 36px; margin: var(--space-6) 0 -2px; }
 #itemModalBackdrop #itemForm .quick-pick--labeled { display: flex; align-items: center; gap: var(--space-8); }
 /* 公共 .hscroll 三层组件（controls.css 16b）：外层负 margin 抵消卡片内边距（--quick-pick-bleed = 卡片内边距），内容首尾占位元素等宽放回，
    第一个选项和输入框左对齐，右边缘延伸到卡片边缘并渐隐。带标签的行（常用规格 / 常用保质期）标签在外层左侧不参与滚动，
    左侧不出血（左占位 0、左遮罩从选项区起点开始），右侧照样出血。 */
 #itemModalBackdrop #itemForm .quick-pick .hscroll, #itemModalBackdrop #itemForm .quick-pick.hscroll {
   --hscroll-gap: var(--space-8); --hscroll-inset: var(--quick-pick-bleed); --fade-bg: var(--page-card-bg);
-  height: 32px; margin-inline: calc(var(--quick-pick-bleed) * -1);
+  height: 36px; margin-inline: calc(var(--quick-pick-bleed) * -1);
 }
 #itemModalBackdrop #itemForm .quick-pick--labeled .hscroll { flex: 1; margin-inline: 0 calc(var(--quick-pick-bleed) * -1); }
 #itemModalBackdrop #itemForm .quick-pick--labeled .hscroll .hscroll-spacer[data-spacer="start"] { width: 0; }
-#itemModalBackdrop #itemForm .quick-pick-row { box-sizing: border-box; height: 32px; }
+#itemModalBackdrop #itemForm .quick-pick-row { box-sizing: border-box; height: 36px; }
 #itemModalBackdrop #itemForm .quick-pick-options { display: contents; }
 #itemModalBackdrop #itemForm .quick-pick-label { flex: none; color: var(--text-muted); font-size: var(--fs-support); white-space: nowrap; scroll-snap-align: start; }
-#itemModalBackdrop #itemForm .quick-pick-chip {
-  flex: none; box-sizing: border-box; height: 30px; min-height: 0; padding: 0 var(--space-12); border: 1px solid var(--ghost-border); border-radius: var(--radius-pill);
-  background: var(--search-bg); color: var(--text-chip); font-size: var(--fs-label); font-weight: var(--fw-bold); line-height: 1; white-space: nowrap; scroll-snap-align: start; cursor: pointer;
-}
-#itemModalBackdrop #itemForm .quick-pick-chip:is([aria-pressed="true"], .active) { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--text-tab-count-active); }
 
 /* ---------- 整页表单（录入 / 编辑商品）：左上返回胶囊 + 吊牌卡 + 全宽主按钮；DESIGN-SYSTEM.md §21 ---------- */
-#itemModalBackdrop { align-items: stretch; background: var(--sheet-bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+#itemModalBackdrop { bottom: var(--stock-form-keyboard-offset, 0px); align-items: stretch; background: var(--sheet-bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
 #itemModalBackdrop .stock-form-sheet {
+  position: relative;
+  background: var(--sheet-bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
   max-width: 580px; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none; animation: none;
   padding-top: var(--page-top-pad);
+  display: block;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
 }
 #itemModalBackdrop .form-page-bar { padding: 0 var(--page-gutter); }
-html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin: var(--subpage-gap) var(--page-gutter) 0; }
 #itemModalBackdrop [data-form-mode="edit"] .form-tag-create { display: none; }
 #itemModalBackdrop .form-hang-tag .stock-edit-head { grid-column: 1 / -1; margin: 0; }
 #itemModalBackdrop .form-hang-tag .stock-edit-copy { flex: 1; min-width: 0; }
-#itemModalBackdrop .form-hang-tag .stock-edit-copy p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#itemModalBackdrop #itemForm #saveItemBtn { flex: 1 1 100%; width: 100%; }
-#itemModalBackdrop #itemForm .stock-form-missing { flex: 1 1 100%; }
-html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { height: auto; min-height: var(--hang-tag-min-height); }
+#itemModalBackdrop .form-hang-tag .stock-edit-copy p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 缺的项目多时不把整页撑宽 */
+html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin: var(--subpage-gap) var(--page-gutter) 0; height: auto; min-height: var(--hang-tag-min-height); }
 #itemModalBackdrop .form-page-bar, html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { flex: none; }
 
 /* 整页滚动：吊牌卡随内容滚走，底栏 sticky 固定（§22） */
-#itemModalBackdrop .stock-form-sheet { display: block; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; }
 #itemModalBackdrop #itemForm { display: block; }
 #itemModalBackdrop #itemForm .stock-form-body { overflow: visible; min-height: 0; }
-#itemModalBackdrop #itemForm .stock-form-footer { position: sticky; bottom: 0; z-index: 20; }
 @media (prefers-reduced-motion: reduce) { #itemModalBackdrop .stock-form-sheet { scroll-behavior: auto; } }
 
 /* 编辑商品吊牌卡：标题 heading 800 最多两行，右边 3 只小猫每只宽 44，数量为 0 时整只 opacity .5；不再有统计格 */
@@ -993,11 +796,13 @@ html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag .stock-e
 #itemModalBackdrop .stock-edit-stock .cat-stock-bar { gap: var(--space-4); }
 #itemModalBackdrop .stock-edit-stock .cat-stock-bar > * { width: 44px; }
 /* 「更多信息」摘要：右侧 S 号胶囊（未填写 / 已填 N 项） */
-#itemModalBackdrop #itemForm #stockFormMore .stock-form-more-hint {
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig) .stock-form-more-hint {
+  margin-left: auto;
+  white-space: nowrap;
   display: inline-flex; align-items: center; box-sizing: border-box; height: 20px; padding: 0 var(--space-8); border-radius: var(--radius-10); background: var(--disclosure-pill-bg);
   color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-heavy); line-height: 1;
 }
-#itemModalBackdrop #itemForm #stockFormMore[open] > summary .stock-form-more-hint { display: none; }
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig)[open] > summary .stock-form-more-hint { display: none; }
 
 /* 编辑组合包装时，总数变动后「剩余数量」短暂高亮 */
 #itemModalBackdrop #itemForm .stock-form-suffix.is-flash { animation: stock-qty-flash 0.9s ease-out; }

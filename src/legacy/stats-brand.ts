@@ -71,8 +71,8 @@ function foodPreferences(app: LegacyApp, logs: LegacyLog[], today: string): Food
     }
     const isStaple = key === 'dry' || key === 'can' || key === 'freeze';
     const days = Array.from(isStaple ? dates : pastDates).filter(date => !incompleteDates.has(date));
-    const average = days.length ? Utils.formatNumber(sum(days.map(date => gramsByDate.get(date) || 0)) / days.length, 1) + '克' : '';
-    const total = Utils.formatNumber(grams, 1) + '克';
+    const average = days.length ? Utils.formatNumber(sum(days.map(date => gramsByDate.get(date) || 0)) / days.length, 1) + 'g' : '';
+    const total = Utils.formatNumber(grams, 1) + 'g';
     const percent = (count / logs.length * 100).toLocaleString('zh-CN', { maximumFractionDigits: 1 });
     return {
       key,

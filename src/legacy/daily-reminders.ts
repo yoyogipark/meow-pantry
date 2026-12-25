@@ -7,7 +7,8 @@ import type { LegacyApp, LegacyLog, LogProduct } from './globals';
 
 interface Due { log: LegacyLog; product: LogProduct; days: number }
 
-export function dueReminders(app: LegacyApp): Due[] {
+/** within：还有几天以内到期的。 */
+export function dueReminders(app: LegacyApp, within = reminderWindow): Due[] {
   const { state, Domain, Utils, Storage, getCategoryGroup } = app;
   if (Storage.getPreviewSources()?.mixed) return [];
   const today = Utils.getTodayStr();
@@ -27,7 +28,7 @@ export function dueReminders(app: LegacyApp): Due[] {
   }
   return Array.from(latest.values()).flatMap(({ log, product }) => {
     const days = Utils.diffDaysFromToday(log.nextDueDate, today);
-    return !log.reminderDone && days !== null && days <= reminderWindow ? [{ log, product, days }] : [];
+    return !log.reminderDone && days !== null && days <= within ? [{ log, product, days }] : [];
   }).sort((a, b) => a.days - b.days);
 }
 
@@ -64,9 +65,7 @@ function reminder(app: LegacyApp, { log, product, days }: Due, today: string): R
   };
 }
 
-/** 今年的写 12/10，其他年份写 2027/1/3。 */
+/** 今年的写 12月10日，其他年份写 2027-01-03。 */
 function shortDate({ Utils }: LegacyApp, date: string | undefined, today: string): string {
-  if (!date || !Utils.normalizeDateStr(date)) return '—';
-  const [year, month, day] = [Number(date.slice(0, 4)), Number(date.slice(5, 7)), Number(date.slice(8, 10))];
-  return (date.slice(0, 4) === today.slice(0, 4) ? '' : year + '/') + `${month}/${day}`;
+  return Utils.formatFeedingDate(date ?? '', today) || '—';
 }
