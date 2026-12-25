@@ -702,7 +702,10 @@
 }
 #itemModalBackdrop #itemForm #stockDateHeading,
 #itemModalBackdrop #itemForm #stockDateEstimate { display: none; }
-#itemModalBackdrop #itemForm #calcProdFromExpBtn:not(.hidden-view) { margin-top: var(--space-8); }
+/* 编辑时的「根据到期日期反推生产日期」：按钮高 44px，文字上下各有约 14px，下边收进卡片留白，看起来上下一样 */
+#itemModalBackdrop #itemForm .stock-form-date-foot { display: flex; align-items: center; gap: var(--space-8); white-space: nowrap; }
+#itemModalBackdrop.is-editing-item #itemForm .stock-form-date-foot { margin-bottom: calc(-1 * var(--space-14)); }
+#itemModalBackdrop:not(.is-editing-item) #itemForm #dateCalcHint:not(:empty) { margin-top: var(--space-8); }
 #itemModalBackdrop #itemForm .stock-form-date-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

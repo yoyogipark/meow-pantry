@@ -1328,6 +1328,27 @@ const flows = {
     assert.equal(await value('#feedAmountInput'), '1粒');
   },
 
+  async '补记以前的不自动扣库存，点「回到今天」后重新勾上；自己关掉的不再勾'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addDry({ name: '补记猫粮' });
+    const deduct = () => page.evaluate(() => document.getElementById('feedDeductStock').checked);
+    const open = () => page.evaluate(() => MeowPantry.UI.openFeedModal(MeowPantry.state.items[0].id, MeowPantry.Utils.shiftDaysFromDate(MeowPantry.Utils.getFeedingDate(), -1)));
+    const back = () => page.evaluate(() => Array.from(document.querySelectorAll('#feedModalBackdrop button')).find(button => button.textContent.includes('回到今天')).click());
+    await open();
+    assert.equal(await deduct(), false, '补记默认不扣');
+    await back();
+    assert.equal(await deduct(), true, '回到今天重新勾上');
+    await page.evaluate(() => MeowPantry.UI.closeFeedModal());
+    await page.waitGone('#feedForm');
+    await open();
+    await page.evaluate(() => { const box = document.getElementById('feedDeductStock'); box.click(); });
+    assert.equal(await deduct(), true, '补记时可以自己打开');
+    await page.evaluate(() => document.getElementById('feedDeductStock').click());
+    await back();
+    assert.equal(await deduct(), false, '自己关掉过就不再勾');
+  },
+
   async '小包装的快捷份量：不给比一袋还重的克数，只有几克的按袋喂'(app) {
     const { page } = app;
     const chips = () => page.evaluate(() => Array.from(document.querySelectorAll('#feedPortionChips button'), chip => chip.checkVisibility() ? chip.textContent.trim() : '').filter(Boolean));
@@ -1353,6 +1374,21 @@ const flows = {
       await page.evaluate(() => MeowPantry.UI.closeFeedModal());
       await page.waitGone('#feedForm');
     }
+  },
+
+  async '编辑日期：反推生产日期只占一行，到期日期是算出来的就不另写说明'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addItem({ category: 'freeze', brand: '流程牌', name: '日期冻干', subtype: '主食冻干', grams: '2', quantity: '11', produced: '2025-09-11' });
+    await page.evaluate(() => MeowPantry.UI.openEditModal(MeowPantry.state.items[0].id));
+    const foot = () => page.evaluate(() => {
+      const row = document.querySelector('.stock-form-date-foot'), hint = document.getElementById('dateCalcHint');
+      return [hint.textContent, row.offsetHeight, row.scrollWidth <= row.clientWidth];
+    });
+    await page.tap('[data-preset-months="24"]');
+    assert.deepEqual(await foot(), ['', 44, true]);
+    await page.tap('#calcProdFromExpBtn');
+    assert.deepEqual(await foot(), ['已算出生产日期', 44, true]);
   },
 
   async '录入更多信息：适口性不选就是没测，再点取消；功效没选时是虚线框'(app) {

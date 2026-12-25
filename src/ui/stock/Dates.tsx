@@ -58,8 +58,10 @@ export function Dates({ view, values, actions, shell }: { view: StockFormView['d
       <p id="stockDateEstimate" className={cx('stock-form-note', !view.canDerive && 'hidden-view', estimate.expired && 'is-expired')} role="status">
         <span id="stockDateEstimateBadge" className={cx(!estimate.estimated && 'hidden-view')}>推算</span> <span id="stockDateEstimateText">{estimate.text}</span>
       </p>
-      <button id="calcProdFromExpBtn" type="button" className="stock-form-link" onClick={actions.produceFromExpiry}>根据到期日期反推生产日期</button>{' '}
-      <span id="dateCalcHint" className="stock-form-note" role="status">{view.hint}</span>
+      <div className="stock-form-date-foot">
+        <button id="calcProdFromExpBtn" type="button" className="stock-form-link" onClick={actions.produceFromExpiry}>根据到期日期反推生产日期</button>
+        <span id="dateCalcHint" className="stock-form-note" role="status">{view.hint}</span>
+      </div>
     </div>
   );
 }

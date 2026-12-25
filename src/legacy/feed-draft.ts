@@ -57,6 +57,8 @@ export interface FeedDraft extends FeedValues {
   amountLong: boolean;
   /** 用户自己关过扣库存。 */
   deductRefused: boolean;
+  /** 上次对齐时记的是以前的日子；改回今天要重新打开扣库存。 */
+  backdated: boolean;
   deductOff: boolean;
   openKey: string;
   /** 这次会用完开着的一件、再开一件新的。 */
@@ -203,7 +205,8 @@ export function deduction(app: LegacyApp, draft: FeedDraft) {
 
 /** 份量、口味、开封有变化后，重新决定要不要扣库存。amountChanged：份量变了，可以自动打开扣库存。 */
 export function settlePortion(app: LegacyApp, draft: FeedDraft, amountChanged = false): void {
-  const mayTurnOn = amountChanged && !draft.care && isCurrentEntry(app, draft);
+  const current = isCurrentEntry(app, draft), mayTurnOn = (amountChanged || draft.backdated) && !draft.care && current;
+  if (!draft.care) draft.backdated = !current;
   draft.countedAmount = draft.amount;
   settleOpening(app, draft);
   const { opening, portion, item } = deduction(app, draft);
@@ -449,7 +452,7 @@ function blankDraft(app: LegacyApp): FeedDraft {
     editId: '', itemId: '', slot: '', slotChosen: false, lastFoodSlot: '', careType: 'medication', care: false, locked: false, fixedProduct: false,
     fromDaily: false, manual: false, homemade: false, dateChosen: false, timeChosen: false, careDate: '', defaultDate: '', timeDate: '', choosingDate: false,
     reminderSourceId: '', reminderChosen: false, extraReminder: 0, rating: '', ratingChosen: false, oldFlavor: null, portionChoice: '', automatic: false,
-    needsUnit: false, recorded: null, countedAmount: '', amountError: '', amountInvalid: '', amountLong: false, deductRefused: false, deductOff: false,
+    needsUnit: false, recorded: null, countedAmount: '', amountError: '', amountInvalid: '', amountLong: false, deductRefused: false, backdated: false, deductOff: false,
     openKey: '', rollover: false, foodDeduct: false, manualEntries: {}, careErrors: {}, typeMenu: false,
     time: '', date: app.Utils.getTodayStr(), brand: '', name: '', category: 'dry', manualFlavor: '', flavorId: '', amount: '', search: '', note: '', outcome: '',
     usageMode: '', reminder: '0', customDays: '', other: '', projects: [], deduct: false, open: true

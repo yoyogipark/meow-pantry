@@ -74,7 +74,8 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
     else draft.expires = draft.expiresComputed = date;
     if (!editing) return;
     draft.lastValid[byExpiry ? 'produced' : 'expires'] = date;
-    draft.dateHint = byExpiry ? '已根据到期日期和保质期算出生产日期' : '已根据生产日期和保质期算出到期日期';
+    // 到期日期是算出来的时候，标题旁边已经写着「推算」
+    draft.dateHint = byExpiry ? '已算出生产日期' : '';
   }
   function confirmProduced(): void {
     draft.producedConfirmed = true;
@@ -258,7 +259,7 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
       if (!produced) return;
       draft.produced = produced;
       confirmProduced();
-      draft.dateHint = '已反推生产日期';
+      draft.dateHint = '已算出生产日期';
     },
     produceFromExpiry() {
       if (!draft.expires || !draft.shelf) { tell('请先填写「到期日期」和「保质期」'); return; }
@@ -266,7 +267,7 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
       if (!produced) return;
       draft.produced = produced;
       confirmProduced();
-      draft.dateHint = '已根据到期日期反推出生产日期';
+      draft.dateHint = '已算出生产日期';
       tell('已自动反推生产日期：' + produced);
     },
     stepQuantity(by: number) {
