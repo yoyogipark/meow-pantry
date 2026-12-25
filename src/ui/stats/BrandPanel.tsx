@@ -1,27 +1,32 @@
-// 「品牌与偏好」：近 30 天喂食、健康与护理、品牌囤货档案。
+// 「品牌与偏好」：照顾小结（近 30 天的喂食、健康与护理，点文字切换）和品牌囤货档案。
 
-import { useRef } from 'react';
 import { EmptyNote } from '../components/EmptyNote';
 import { Markup } from '../components/Markup';
 import { cx } from '../cx';
-import { useRemeasureOnResize } from '../useRemeasure';
 import { CardIcon } from './CardHeading';
-import { CareRow } from './CareRow';
+import { CareCards } from './CareCards';
+import { ProductRows } from './ProductRows';
 import type { BrandEntry, BrandView, Currency, FoodPreference, StatsActions } from './types';
 
 const currencies: { key: Currency; label: string }[] = [{ key: 'CNY', label: '人民币' }, { key: 'JPY', label: '日元' }];
 
 export function BrandPanel({ view, actions }: { view: BrandView; actions: StatsActions }) {
-  const care = useRef<HTMLDivElement>(null);
-  useRemeasureOnResize(care);
+  const { shown } = view;
   return (
     <>
-      <div className="ios-card stats-panel stitch-pad recent-analysis-panel recent-food-panel">
+      <section className="ios-card stats-panel stitch-pad recent-analysis-panel recent-food-panel" aria-labelledby="recentTitle">
         <div className="recent-analysis-heading analysis-card-heading">
-          <CardIcon name="paw" tone="dry" /><h2 className="stats-panel-title analysis-card-title">近 30 天喂食</h2>
-          <span id="recent30CountBadge" className="analysis-card-badge pref-count-badge">{view.feedCount}</span>
+          <CardIcon name="heart" tone="treat" /><h2 id="recentTitle" className="stats-panel-title analysis-card-title">照顾小结</h2>
+          <span className="analysis-card-badge pref-count-badge">近 30 天</span>
         </div>
-        <div id="recent30PrefBox">
+        <div id="recent30Switch" className="recent-switch text-tabs" role="group" aria-label="看喂食还是健康与护理">
+          {([['food', '喂食', view.feedCount], ['care', '健康与护理', view.care.count]] as const).map(([key, label, count]) => (
+            <button key={key} type="button" data-recent={key} aria-pressed={shown === key} className={cx(shown === key && 'active', count === '0' && 'is-empty')} onClick={() => actions.showRecent(key)}>
+              {label + ' '}<b>{count}</b>
+            </button>
+          ))}
+        </div>
+        <div id="recent30PrefBox" className={cx(shown !== 'food' && 'hidden-view')}>
           {view.feedEmpty ? <EmptyNote variant={view.feedEmpty.small ? 'small' : undefined}>{view.feedEmpty.message}</EmptyNote> : <>
             <div className="pref-bar" aria-hidden="true">
               {view.foods.map(food => <span key={food.key} className={'pref-bar-seg pref-cat-' + food.key} style={{ flexGrow: food.count }} />)}
@@ -29,15 +34,7 @@ export function BrandPanel({ view, actions }: { view: BrandView; actions: StatsA
             <div className="pref-cards">{view.foods.map(food => <FoodCard key={food.key} food={food} />)}</div>
           </>}
         </div>
-      </div>
-
-      <section className="ios-card stats-panel recent-analysis-panel feeding-care-panel" aria-labelledby="recentCareTitle">
-        <div className="analysis-card-heading">
-          <CardIcon name="heart" tone="treat" /><h2 id="recentCareTitle" className="stats-panel-title analysis-card-title">近30天健康与护理</h2>
-        </div>
-        <div id="recent30CareBox" className="feeding-care-summary" ref={care}>
-          {view.care.map(row => <CareRow key={row.kind + JSON.stringify([row.ranked, row.items])} care={row} />)}
-        </div>
+        <div id="recent30CareBox" className={cx(shown !== 'care' && 'hidden-view')}><CareCards care={view.care} /></div>
       </section>
 
       <div className="ios-card stats-panel brand-archive-panel tape-card tape-card--green">
@@ -91,18 +88,8 @@ function FoodCard({ food }: { food: FoodPreference }) {
         <span className="pref-pill">{food.share}</span>
         <span className="pref-summary" title={food.summaryTitle}>{food.summary}</span>
       </header>
-      {food.products.map(product => [
-        <div key={product.key + '-divider'} className="pref-divider" aria-hidden="true" />,
-        <div key={product.key} className="pref-row">
-          <span className="pref-dot" aria-hidden="true" />
-          <span className="pref-name" title={[product.brand, product.name, product.spec].filter(Boolean).join(' · ')}>
-            {product.brand && <span className="pref-brand">{product.brand}</span>}
-            <strong className="pref-product">{product.name}</strong>
-            {product.spec && <span className="pref-spec">{product.spec}</span>}
-          </span>
-          <span className="pref-count count-figure"><b>{product.count}</b><small>次</small></span>
-        </div>
-      ])}
+      <ProductRows products={food.products} />
+
     </section>
   );
 }

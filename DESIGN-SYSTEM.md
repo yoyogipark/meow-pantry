@@ -18,7 +18,7 @@
 | §10、§10.1 | 录入 / 编辑商品、备注、快捷选项 | [docs/design/stock-form.md](docs/design/stock-form.md) |
 | §12、§12.1 | 每日记录、喂食餐单 | [docs/design/daily.md](docs/design/daily.md) |
 | §13–§18 | 共通模块、页面卡片、间距圆角、横滑行、小猫头、胶囊 | 本文件 |
-| §19、§20.2–§20.7 | 喂养分析、索引签、文字 Tab、金币胶囊、缝线布垫、近 30 天喂食 | [docs/design/stats.md](docs/design/stats.md) |
+| §19、§20.2–§20.7 | 喂养分析、索引签、文字 Tab、金币胶囊、缝线布垫、照顾小结 | [docs/design/stats.md](docs/design/stats.md) |
 | §20.1、§20.9 | 托盘 / 便签 / 磁铁、空状态 | 本文件 |
 | §20.8 | 功效徽章与选择区 | [docs/design/effects.md](docs/design/effects.md) |
 | §21–§23 | 整页表单、滚动与固定、子页头部 | 本文件 |
@@ -467,15 +467,15 @@ JS 里还有少量没迁移的行内样式，按页面逐页改，改完用截�
 | 便签 | `.note` + `.note--yellow / orange / blue / pink / green / lilac / beige` | 内边距 `18 8 12`，圆角 `3 3 12 3`，阴影 `--note-shadow`，右下角折角 `--note-fold`；相邻两张倾斜方向相反（奇数 -2°、偶数 1.5°） |
 | 小便签 | `.note--mini` | 内边距 `10 4 7`，圆角 `3 3 8 3`，倾斜 -1.5° / 1.2° |
 | 磁铁 | `<i class="magnet">` | 12px（小便签 11px，`--magnet-size`），`top:-6px` 水平居中，主色 `--magnet-main`，浅色默认由主色调出，阴影 `--magnet-shadow` |
-| 小爱心磁铁 | `HeartMagnet`（`.heart-magnet`） | 17×16px，`top:-8px` 水平居中，颜色 `--magnet-pink`；只用在今日餐单的零食小便签上 |
+| 小爱心磁铁 | `HeartMagnet`（`.heart-magnet`） | 17×16px，`top:-8px` 水平居中，颜色 `--magnet-pink`；只用在今日餐单的零食小卡上 |
 
 - 纸色变量 `--note-paper-*`，磁铁主色 `--magnet-pink / green / lilac / beige`，猫头冰箱贴颜色 `--cat-head-yellow / orange / blue`，深色模式各有一组。
-- 猫头冰箱贴（`CatMagnet`，26×21，颜色 `--cat-head`）只用在大便签上：粮仓储备，以及「今日餐单」里现在这顿（30×24）；它是冰箱贴，不是小猫头（§17 的 `UI.catFace` 仍是全 App 唯一的小猫头）。
+- 猫头冰箱贴（`CatMagnet`，26×21，颜色 `--cat-head`）只用在大便签（粮仓储备）和大卡（今日餐单）上：粮仓储备，以及「今日餐单」里现在这顿（30×24）；它是冰箱贴，不是小猫头（§17 的 `UI.catFace` 仍是全 App 唯一的小猫头）。
 
 ### 20.9 公共空状态 `.empty-note`（`css/controls.css`，组件 `EmptyNote`）
 
 - 固定 `min-height: 64px`（`--small` 40px），字号 `--fs-body`（`--small` / `--card` 用 `--fs-support`），行高 `--lh-ui`；图标区 `.empty-note-icon` 固定 24×24，emoji 和 SVG 都放进同一个容器（`object-fit: contain`），所以适口性档案切换食品 / 营养品 / 药品时空状态高度完全一致、卡片不跳动。
-- 变体：无（纯文字）、`--small`（卡片内一行提示）、`--card`（`--control-bg` 灰底圆角块）。用在评价一览、近 30 天喂食、品牌列表、接下来先喂、库存流水等；新增空状态一律用它，不再单独写 padding / 字号。
+- 变体：无（纯文字）、`--small`（卡片内一行提示）、`--card`（`--control-bg` 灰底圆角块）。用在评价一览、照顾小结、品牌列表、接下来先喂、库存流水等；新增空状态一律用它，不再单独写 padding / 字号。
 
 ## 21. 整页表单与未保存确认（2026-12，先落地「录入 / 编辑商品」）
 

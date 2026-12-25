@@ -4,7 +4,7 @@ import { evenShares } from '../core/stock-form';
 import type { DateMode } from '../ui/stock/types';
 import type { Category, LegacyApp, LegacyItem } from './globals';
 import {
-  countedFlavor, currentItem, defaultOpenLimit, defaultShelf, flavorRow, formOptions, isEditing, measuredByVolume, packCanChange, quantityFromPack,
+  avoidInner, countedFlavor, currentItem, defaultOpenLimit, defaultShelf, fixedWeightUnit, flavorRow, formOptions, isEditing, measuredByVolume, packCanChange, piecesOf, quantityFromPack,
   readPackaging, settle, settleOuter, unitChoices, usageRules, usedPieces, useSubtypeOf, type FlavorRow, type StockDraft
 } from './stock-draft';
 
@@ -37,6 +37,7 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
 
   /** 用户没自己填过净含量时，用同款商品的。 */
   function fillWeight(): void {
+    fillPieces();
     if (editing || draft.weightTyped) return;
     const { category, weightUnit } = draft, supplies = category === 'supplies';
     const byVolume = supplies || (measuredByVolume(category) && weightUnit === '毫升');
@@ -46,6 +47,14 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
     const weight = !match ? '' : byVolume ? match.unit_spec_value : Number(match.unit_net_weight_g) * (category === 'med' && weightUnit === '毫克' ? 1000 : 1);
     draft.weight = String(weight);
     if (supplies && match && !draft.weightUnitChosen) draft.weightUnit = match.unit_spec_unit!;
+  }
+
+  /** 片剂、胶囊：每盒几片也用同款商品的。 */
+  function fillPieces(): void {
+    const pieces = piecesOf(app, draft);
+    if (editing || !pieces || draft.usageAmount) return;
+    const match = sameProduct(item => item.feedUsageUnit === pieces && Number(item.feedUsagePerItem) > 0);
+    if (match) draft.usageAmount = String(match.feedUsagePerItem);
   }
 
   /** 同款上一批的生产日期先填上，标「待确认」。 */
@@ -118,7 +127,7 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
 
   /** 营养品和药品按克、毫升或毫克填；换了单位，原来的数字就不能用了。 */
   function settleWeightUnit(): void {
-    const { category, subtype } = draft;
+    const { category } = draft;
     if (category === 'supplies') {
       const { specUnits } = formOptions(app, draft), known = app.SUPPLY_SPEC_UNITS.includes(draft.weightUnit);
       // 还没填规格时用这个类型的第一个单位，例如湿巾按「片」
@@ -126,8 +135,7 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
     }
     if (!measuredByVolume(category)) return;
     const units = weightUnits(category), previous = draft.weightUnit, known = units.includes(previous);
-    const liquid = subtype === (category === 'supp' ? '液体' : '滴剂/液体');
-    draft.weightUnit = draft.weightUnitChosen && known ? previous : liquid ? '毫升' : '克';
+    draft.weightUnit = fixedWeightUnit(app, draft) || (draft.weightUnitChosen && known ? previous : '克');
     if (known && previous !== draft.weightUnit && draft.weight) {
       draft.weight = '';
       tell('规格单位已更改，请重新填写净含量');
@@ -141,14 +149,14 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
     settle(app, draft);
     fillWeight();
   }
-  function changeWeightUnit(): void {
-    if (measuredByVolume(draft.category) && draft.weight) {
+  /** 营养品、药品换单位后要重填；日用品常常先填数字再选单位，数字留着。 */
+  function changeWeightUnit(previous: StockDraft): void {
+    if (measuredByVolume(draft.category) && draft.weight && previous.weightUnit !== draft.weightUnit) {
       draft.weight = '';
       draft.weightTyped = true;
       tell('规格单位已更改，请重新填写净含量');
     }
     draft.weightUnitChosen = true;
-    settleWeightUnit();
     fillWeight();
   }
 
@@ -213,6 +221,7 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
     fieldSubtype() { changeSubtype(); fillProduced(); },
     fieldUnit() {
       draft.unitChosen = draft.packTouched = true;
+      avoidInner(app, draft);
       settle(app, draft);
       fillFromSameProduct();
     },
@@ -240,16 +249,14 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
     byInput, byChange, computeDate, fillWeight, fillFromSameProduct, confirmProduced, selectCategory,
     selectDateMode(mode: DateMode) { draft.dateMode = mode; },
     pickWeight(size: string) {
+      if (piecesOf(app, draft)) { draft.usageAmount = size; return; }
       draft.weight = size;
-      if (measuredByVolume(draft.category)) {
-        draft.weightUnit = formOptions(app, draft).specUnit ?? '克';
-        draft.weightUnitChosen = true;
-      }
       draft.weightTyped = true;
     },
     pickWeightUnit(unit: string) {
+      const previous = { ...draft };
       draft.weightUnit = unit;
-      changeWeightUnit();
+      changeWeightUnit(previous);
     },
     pickShelf(months: number) {
       draft.shelf = String(months);

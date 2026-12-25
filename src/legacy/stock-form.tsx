@@ -353,7 +353,6 @@ export function installStockForm(): void {
     pickWeight(grams) { edited('fieldNetWeight', changes => changes.pickWeight(grams)); },
     pickWeightUnit(unit) { act(changes => changes.pickWeightUnit(unit)); },
     stepQuantity(by) { edited('fieldQty', changes => changes.stepQuantity(by)); },
-    selectSeal(seal) { act(() => { draft.seal = seal; }); },
     touchPackaging() { act(() => { draft.packTouched = true; }); },
     selectDateMode(mode) { act(changes => changes.selectDateMode(mode)); },
     confirmProduced() { act(changes => changes.confirmProduced()); },

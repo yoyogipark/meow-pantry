@@ -4,6 +4,7 @@ import { memo, useLayoutEffect, useRef } from 'react';
 import { PageHeader } from '../components/PageHeader';
 import { Markup } from '../components/Markup';
 import { Pager } from '../components/Pager';
+import { FilterResult } from '../components/FilterResult';
 import { cx } from '../cx';
 import { CompactRow, RedeemedRow } from './CompactRows';
 import { useToggledClass } from '../useToggledClass';
@@ -184,10 +185,7 @@ export function PantryPage({ view, ui, actions }: { view: PantryView; ui: Pantry
       <StatusCards view={view} actions={actions} />
       <Categories view={view} actions={actions} />
       <Filters view={view} actions={actions} />
-      <div id="activeFilterSummaryBar" className={cx('pantry-filter-result', !view.result && 'hidden-view')}>
-        <span id="filterResultCountText" role="status">{view.result}</span>
-        <button id="clearPantryFiltersBtn" type="button" className="ios-btn-text" onClick={actions.clearFilters}>清除筛选</button>
-      </div>
+      <FilterResult id="activeFilterSummaryBar" textId="filterResultCountText" buttonId="clearPantryFiltersBtn" text={view.result} onClear={actions.clearFilters} />
       <section id="pantryList" className={cx('form-stack', tight && 'is-tight')}><ListContent list={list} ui={ui} actions={actions} /></section>
       <Pager id="pantryPaginationBar" label="库存列表分页" ids={pagerIds} view={view.pager} onPage={actions.turnPage} sizes={{ options: pageSizes, pick: actions.pickPageSize }} />
       <div id="emptyStateBox" className={cx('empty-state-actions', list.kind !== 'empty' && 'hidden-view')}>

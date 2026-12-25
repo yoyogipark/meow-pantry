@@ -59,7 +59,7 @@ export function Flavors({ view, actions }: { view: StockFormView; actions: Stock
     <div className="stock-pack-option-card stock-pack-flavor-card">
       <div className="stock-form-flavor-heading">
         <label className="purchase-packaging-toggle stock-form-pack-label">
-          <span>混合口味<small className="stock-form-flavor-sub">一盒多种口味</small></span>
+          <span>混合口味<small className="stock-form-flavor-sub">{`一${values.packOuter}多种口味`}</small></span>
           <input id="fieldMixedFlavors" type="checkbox" role="switch" checked={values.mixed} disabled={view.mixedLocked} onChange={() => actions.change('fieldMixedFlavors')} />
         </label>
       </div>

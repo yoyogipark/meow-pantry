@@ -2,6 +2,7 @@
 
 import { consume, expiredStock, mealAmount, openFraction, openItem, removeItem } from '../actions/stock';
 import { tookStock } from '../actions/logs';
+import { usesWhole } from './feed-draft';
 import type { CardAction } from '../ui/pantry/types';
 import type { LegacyApp, LegacyItem } from './globals';
 
@@ -62,7 +63,7 @@ function askConsume(app: LegacyApp, item: LegacyItem, all: boolean): void {
     });
     if (done) UI.renderAll();
   }, {
-    label: each ? '记入每日记录' : '', confirmTone: 'accent', defaultChecked: false, medicationUsageMode: category === 'med', redemption: { quantity: stock, unit: item.unit || '件', all }
+    label: each ? '记入每日记录' : '', confirmTone: 'accent', defaultChecked: false, medicationUsageMode: category !== 'med' ? undefined : item.isOpened || !usesWhole(item) ? 'continuous' : 'single', redemption: { quantity: stock, unit: item.unit || '件', all }
   });
 }
 
@@ -99,7 +100,7 @@ export function askDiscard(app: LegacyApp, id: string, flavorId: string, opened:
   let message = (item.brand ? item.brand + ' · ' : '') + item.name + flavorName + `（${state}）` + (left && '，' + left);
   if (shared) {
     const contents = item.flavors ? item.flavors.filter(row => row.quantity > 0).map(row => row.name + ' ' + Utils.formatQuantity(row.quantity, unit)).join('、') : Utils.formatQuantity(max, unit);
-    message += '。共用密封包装将整盒丢弃，包含：' + contents;
+    message += `。共用密封包装将整${item.purchasePackaging!.outerUnit}丢弃，包含：` + contents;
   }
   const before = JSON.stringify(item);
   UI.openConfirm('丢弃过期库存？', message + '。此操作扣减库存并记录丢弃，不记录喂食，也不计入消耗预测。', '确认丢弃', (_checked, quantity) => {

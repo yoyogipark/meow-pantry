@@ -148,7 +148,7 @@ export function StockForm({ view, actions, shell }: { view: StockFormView; actio
           <Categories view={view} onSelect={actions.selectCategory} />
           <Product view={view} actions={actions} shell={shell} />
           <Quantity view={view} actions={actions} />
-          <UsageConfig view={view.usageConfig} values={values} />
+          <UsageConfig view={view.usageConfig} values={values} countAbove={Boolean(view.weight.pieces)} />
           {!supplies && dates}
           <Opening view={view.opening} values={values} onToggle={() => actions.change('fieldIsOpened')} />
           <More view={view} actions={actions} shell={shell} dates={supplies && dates} />

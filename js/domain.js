@@ -80,12 +80,13 @@
     return /^(袋|罐|包|盒|箱|支|瓶|件|桶|杯|听|袋装)$/.test(unit);
   };
 
-  Domain.stockUnitCorrectionError = function (item, unit) {
-    var countingUnit = /^(盒|杯|罐|袋|包|支|粒|片|瓶|件|听|袋装)$/;
+  // outerUnit：这次要保存的外包装；不传就用商品原来的。
+  Domain.stockUnitCorrectionError = function (item, unit, outerUnit) {
+    var countingUnit = /^(盒|杯|罐|袋|包|支|粒|片|瓶|桶|件|听|袋装)$/;
     if (!item || item.sourceBatchId) return '归档记录不能更正单位。';
     if (!countingUnit.test(item.unit) || !countingUnit.test(unit)) return '该单位暂不支持更正。';
     if (!Number.isSafeInteger(item.quantity)) return '当前剩余数量不是整数，无法仅更正计数单位。';
-    if (item.purchasePackaging && item.purchasePackaging.outerUnit === unit) return '内包装不能与外包装相同。';
+    if (item.purchasePackaging && (outerUnit || item.purchasePackaging.outerUnit) === unit) return '内包装不能与外包装相同。';
     return '';
   };
 
@@ -107,7 +108,7 @@
     if (value === '拆封 1' + previousUnit) return '拆封 1' + unit;
     if (value === '恢复整' + previousUnit) return '恢复整' + unit;
     if (value === '恢复整' + previousUnit + '未拆') return '恢复整' + unit + '未拆';
-    var correction = /^(盒|杯|罐|袋|包|支|粒|片|瓶|件|听|袋装) → (盒|杯|罐|袋|包|支|粒|片|瓶|件|听|袋装)$/.exec(value);
+    var correction = /^(盒|杯|罐|袋|包|支|粒|片|瓶|桶|件|听|袋装) → (盒|杯|罐|袋|包|支|粒|片|瓶|桶|件|听|袋装)$/.exec(value);
     if (correction && correction[2] === previousUnit && correction[1] !== unit) return correction[1] + ' → ' + unit;
     return value;
   };
@@ -1567,7 +1568,7 @@
       }
       flavor.revision = nextFlavorRevision();
     }
-    var note = '过期丢弃' + (shared ? ' · 共用密封整盒' : flavor ? ' · 口味：' + flavor.name : '') +
+    var note = '过期丢弃' + (shared ? ' · 共用密封整' + item.purchasePackaging.outerUnit : flavor ? ' · 口味：' + flavor.name : '') +
       (opened ? ' · 已开封' : ' · 未开封');
     Domain.recordConsumedUnits(item, quantity, refTodayStr || Utils.getTodayStr(), note, 'discard');
     if (!shared && !opened && item.quantity > 0 && previousOpen.isOpened) {

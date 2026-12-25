@@ -43,7 +43,7 @@ export function buildPalView(app: LegacyApp): PalView {
     tiers: tierViews,
     distributionLabel: active.label + '评价分布：' + tierViews.filter(view => view.count)
       .map(view => `${view.label} ${Utils.formatQuantity(view.count, '条')}`).join('，'),
-    filter: filter ? { tier: filter.key, label: filter.label, summary: `当前筛选：${filter.label} · ${Utils.formatQuantity(matched.length, '条')}` } : null,
+    filter: filter ? { tier: filter.key, label: filter.label, summary: `当前筛选：${filter.label}，共 ${Utils.formatQuantity(matched.length, '条')}` } : null,
     reviewCount: Utils.formatNumber(matched.length) + ' 条',
     ...currentPage(app, matched),
     empty: matched.length ? null : {

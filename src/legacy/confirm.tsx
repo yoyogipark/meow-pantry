@@ -33,7 +33,7 @@ export function installConfirm(): void {
     ];
     const least = discard?.whole ? '1' : '0.01', many = quantity > 1;
     return {
-      key, title, message, facts: options.facts ?? [], cancel: options.alternativeLabel || '取消', restoreMode: Boolean(options.restoreMode), usageMode: usesMedication, quantities,
+      key, title, message, facts: options.facts ?? [], cancel: options.alternativeLabel || '取消', restoreMode: Boolean(options.restoreMode), usageMode: options.medicationUsageMode ?? '', quantities,
       subtitle: discard ? '只扣库存，不记录喂食，丢掉后不能撤回' : deleteLog ? '删除后无法恢复' : openDateItem ? describe(app, openDateItem) : '',
       ok: { label: ok || '确定', accent: Boolean(options.backupConfirm) || options.confirmTone === 'accent', disabled: Boolean(date?.error) || Boolean(options.compare && !choice) },
       openDate: date, compare: options.compare ? { ready: compareReady, sides } : null,

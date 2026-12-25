@@ -2,6 +2,7 @@
 
 import { EmptyNote } from '../components/EmptyNote';
 import { CatFace } from '../components/CatFace';
+import { FilterResult } from '../components/FilterResult';
 import { Markup } from '../components/Markup';
 import { Pager } from '../components/Pager';
 import { UiIcon } from '../components/UiIcon';
@@ -56,10 +57,7 @@ export function PalPanel({ view, actions }: { view: PalView; actions: StatsActio
           <span id="palReviewCount" className="analysis-card-badge">{view.reviewCount}</span>
         </div>
         <p className="stats-panel-description pal-review-description">按批次及口味分别统计评价</p>
-        <div className={cx('pal-filter-summary', !view.filter && 'hidden-view')}>
-          <span id="palFilterSummary" role="status">{view.filter?.summary}</span>{' '}
-          <button id="clearPalFilterBtn" className={cx('ios-btn-text', !view.filter && 'hidden-view')} type="button" onClick={actions.clearTier}>清除筛选</button>
-        </div>
+        <FilterResult id="palFilterBar" textId="palFilterSummary" buttonId="clearPalFilterBtn" text={view.filter?.summary ?? ''} onClear={actions.clearTier} />
         <div id="palTierCardsList" className="pal-record-list">
           {view.records.map(group => <RatingRow key={group.key} group={group} actions={actions} />)}
           {view.empty && (

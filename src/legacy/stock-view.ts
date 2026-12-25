@@ -8,13 +8,14 @@ import { buildStockBar, coverOf, productQuantities } from './pantry-cards';
 import { categoryIds } from './pantry-query';
 import { weightUnits } from './stock-changes';
 import {
-  allocatedFlavors, countedFlavor, currentItem, flavorAdjustments, flavorCountInvalid, formOptions, isEditing, measuredByVolume, openingState, outerUnitChoices, packCanChange,
+  allocatedFlavors, countedFlavor, currentItem, fixedWeightUnit, flavorAdjustments, flavorCountInvalid, formOptions, hasFlavors, isEditing, measuredByVolume, openingState, outerUnitChoices, packCanChange, piecesOf,
   pricedPieces, quantityFromPack, readPackaging, shownQuantity, unitChoices, usageRules, usedPieces, type StockDraft
 } from './stock-draft';
 
 const quickPickLimit = 12;
 const nameExamples = { dry: '鸡肉无谷配方', can: '鸡肉主食罐', freeze: '冻干鸡胸肉', treat: '金枪鱼猫条', supp: '益生菌', med: '大宠爱外驱', supplies: '豆腐猫砂 / 宠物湿巾' };
 const weightExamples = { dry: '1500', can: '85 / 170', freeze: '100', treat: '15', supp: '60', med: '1', supplies: '6' };
+const canWeightExamples: Partial<Record<string, string>> = { 餐盒: '40 / 100', 餐包: '40 / 50' };
 const ratings = ['love', 'ok', 'coax', 'meh'] as const;
 
 const plain = (value: string): Choice => ({ value, label: value });
@@ -26,11 +27,17 @@ function buildProduct(app: LegacyApp, draft: StockDraft): Parts<'categoryNote' |
   const { category, subtype, weight, weightUnit } = draft;
   const { items } = app.state;
   const supplies = category === 'supplies', editing = isEditing(draft), config = app.FOOD_SUBTYPES[category];
-  const { specs = [], specUnit = '克', specUnits = [] } = formOptions(app, draft);
+  const { specs = [], specUnit = '克', specUnits = [], pieceSpecs = {} } = formOptions(app, draft);
   const measure = (value: string) => ({ value, label: app.Utils.unitLabel(value) });
   // 这个类型不常用、但已经选了的单位也留着
   const supplyUnits = specUnits.includes(weightUnit) || !app.SUPPLY_SPEC_UNITS.includes(weightUnit) ? specUnits : [...specUnits, weightUnit];
-  const sizes = Array.isArray(specs) ? specs : specs[draft.usage], sameUnit = !measuredByVolume(category) || weightUnit === specUnit;
+  const pieces = piecesOf(app, draft), fixedUnit = fixedWeightUnit(app, draft);
+  // 常用规格跟着单位走：选了什么单位，就只列这个单位的
+  const sizes = pieces ? pieceSpecs[draft.unit] ?? [] : formOptions(app, draft).pieces ? [] : Array.isArray(specs) ? !measuredByVolume(category) || weightUnit === specUnit ? specs : [] : specs[category === 'can' ? draft.usage : weightUnit] ?? [];
+  // 日用品还没选类型时猜不出规格，先给常用单位
+  const byUnit = supplies && !app.ITEM_FORM_RULES.supplies?.[subtype];
+  const sizeText = (value: number) => pieces ? value + pieces : supplies ? value + app.Utils.unitLabel(weightUnit)
+    : value >= 1000 ? app.Utils.formatNumber(value / 1000) + 'kg' : value + app.Utils.unitLabel(measuredByVolume(category) ? weightUnit : specUnit);
   return {
     categoryNote: '类别：' + app.CATEGORIES[category].label, usage: draft.usage,
     brands: unique(items.filter(item => !supplies || item.category === 'supplies').map(item => item.brand).concat(supplies ? [] : app.COMMON_BRANDS)).slice(0, quickPickLimit),
@@ -43,19 +50,19 @@ function buildProduct(app: LegacyApp, draft: StockDraft): Parts<'categoryNote' |
       ]
     },
     weight: {
-      label: weightLabel(draft), required: weightRequired(app, draft), placeholder: category === 'can' && subtype === '餐包' ? '40 / 50' : weightExamples[category],
+      label: weightLabel(draft), required: weightRequired(app, draft), placeholder: (category === 'can' && canWeightExamples[subtype]) || weightExamples[category],
       units: supplies ? [...supplyUnits.map(measure), ...supplyUnits.includes(weightUnit) ? [] : [{ value: weightUnit, label: app.Utils.unitLabel(weightUnit) + '（旧单位，请选择容量单位）' }]]
         : measuredByVolume(category) ? weightUnits(category).map(measure) : null,
+      fixedUnit: supplies || (measuredByVolume(category) && fixedUnit !== weightUnit) ? '' : app.Utils.unitLabel(fixedUnit || '克'), pieces: pieces && { label: `每${draft.unit}几${pieces}`, unit: pieces, value: draft.usageAmount },
       presets: {
-        label: supplies ? '常用单位' : '常用规格', byUnit: supplies,
-        choices: supplies ? specUnits.map(value => ({ ...measure(value), active: value === weightUnit }))
-          : sizes.map(value => ({ value: String(value), label: value >= 1000 ? app.Utils.formatNumber(value / 1000) + 'kg' : value + app.Utils.unitLabel(specUnit), active: sameUnit && Number(weight) === value }))
+        byUnit, label: byUnit ? '常用单位' : pieces ? '常见数量' : '常用规格',
+        choices: byUnit ? specUnits.map(value => ({ ...measure(value), active: value === weightUnit })) : sizes.map(value => ({ value: String(value), label: sizeText(value), active: Number(pieces ? draft.usageAmount : weight) === value }))
       }
     }
   };
 }
 const weightLabel = ({ category, unit }: StockDraft) => category === 'supplies' ? '每份规格' : unit ? '每' + unit + '净含量' : '每件净含量';
-export const weightRequired = (app: LegacyApp, draft: StockDraft) => app.Utils.requiresUnitWeight(draft.category) || (!isEditing(draft) && draft.category === 'med');
+export const weightRequired = (app: LegacyApp, draft: StockDraft) => !piecesOf(app, draft) && (app.Utils.requiresUnitWeight(draft.category) || (!isEditing(draft) && draft.category === 'med'));
 
 function buildFlavors(app: LegacyApp, draft: StockDraft): StockFormView['flavors'] {
   const { flavors, unit } = draft;
@@ -96,7 +103,7 @@ function buildFlavors(app: LegacyApp, draft: StockDraft): StockFormView['flavors
 }
 
 function buildQuantity(app: LegacyApp, draft: StockDraft): Parts<'units' | 'unitLocked' | 'quantity' | 'priceStep' | 'pricePlaceholder' | 'priceHint' | 'packLocked' |
-  'outerUnits' | 'packNote' | 'seal' | 'mixedLocked' | 'unitChange' | 'usageConfig'> {
+  'outerUnits' | 'packNote' | 'flavorsShown' | 'mixedLocked' | 'unitChange' | 'usageConfig'> {
   const { Utils } = app;
   const { packaged, mixed, packOuter, unit, usageAmount, usageUnit } = draft;
   const editing = isEditing(draft), item = currentItem(app, draft), pack = readPackaging(app, draft);
@@ -107,8 +114,8 @@ function buildQuantity(app: LegacyApp, draft: StockDraft): Parts<'units' | 'unit
   let packNote = '';
   if (packaged && pack) {
     if (canChange && usedPieces(app, item) > total) packNote = `新总数少于已消耗的 ${Utils.formatNumber(usedPieces(app, item))} ${unit}，保存前会再次确认。`;
-  } else if (packaged && draft.seal === 'shared') packNote = '每个共用密封包装单独录入一批，购买数量填 1。';
-  else if (packaged && (draft.packTouched || draft.attempted)) packNote = '请输入有效的整包装数量，并选择内包装单位。';
+  } else if (packaged && draft.seal === 'shared' && Number(draft.packCount) > 1) packNote = '这款是整件一起密封的，每件单独录入一批，购买数量填 1。';
+  else if (packaged && (draft.attempted || (draft.packTouched && draft.packSize))) packNote = '请输入有效的整包装数量，并选择内包装单位。';
 
   const usage = usageRules(app, draft);
   const unitChanged = item && !item.sourceBatchId && unit && unit !== item.unit;
@@ -122,16 +129,15 @@ function buildQuantity(app: LegacyApp, draft: StockDraft): Parts<'units' | 'unit
     priceStep: currency.step, pricePlaceholder: currency.placeholder,
     priceHint: !priced ? '' : `单${unit}约 ` + (draft.currency === 'JPY' ? Utils.formatMoney(unitPrice, draft.currency)
       : unitPrice.toLocaleString('en-US', { style: 'currency', currency: 'CNY', currencyDisplay: 'narrowSymbol' })),
-    packLocked: { toggle: editing, outer: !packaged || editing, numbers: !packaged || (editing && !canChange) },
+    packLocked: { toggle: editing, outer: !packaged || Boolean(item?.sourceBatchId), numbers: !packaged || (editing && !canChange) },
     outerUnits: outerUnitChoices(app, draft).map(plain), packNote,
-    seal: { value: draft.seal, locked: !packaged || editing, help: draft.seal === 'shared' ? `整${packOuter}共用一个开封保鲜期` : `每${unit || '件'}单独算开封保鲜期` },
-    mixedLocked: !packaged || editing,
+    flavorsShown: hasFlavors(app, draft), mixedLocked: !packaged || editing,
     unitChange: unitChanged ? `单位已由 ${item.unit} 改为 ${unit}：数量 ${Utils.formatNumber(Number(item.quantity) || 0)} 不变，请确认` +
       (item.category === 'supplies' ? '每份规格。' : `每${unit}净含量。`) : '',
     usageConfig: {
       hidden: usage.hidden, inline: usage.inline, open: draft.usageOpen, unitFixed: Boolean(usage.fixedUnit && !usage.oldUnit), pieces: usage.pieceUnits.length > 0 && !usage.oldUnit,
-      units: usage.pieceUnits.length > 0 && !usage.oldUnit ? usage.pieceUnits.map(plain) : [{ value: '', label: usage.liquid ? '请选择滴或 ml' : '使用默认单位' },
-        ...app.FEED_USAGE_UNITS.map(value => ({ ...plain(value), hidden: usage.liquid && !['滴', 'ml', usageUnit].includes(value) }))],
+      units: usage.pieceUnits.length > 0 && !usage.oldUnit ? usage.pieceUnits.map(plain) : [{ value: '', label: '使用默认单位' },
+        ...app.FEED_USAGE_UNITS.map(value => ({ ...plain(value), hidden: value !== usageUnit && value === (draft.weightUnit === '毫升' ? 'ml' : 'g') }))],
       status: usageUnit && Number(usageAmount) > 0 ? `每${usage.stockUnit} ${usageAmount} ${usageUnit}` : '未设置',
       amountLabel: `每${usage.stockUnit}含几` + (usageUnit || '个使用单位'),
       help: usage.oldUnit ? '沿用原有换算单位；如需更改，请确认换算数量。'
@@ -159,7 +165,7 @@ function buildDates(app: LegacyApp, draft: StockDraft): Parts<'dates' | 'opening
   const left = count && !error ? Utils.openShelfDaysRemaining(openedDate, limit) : null;
   return {
     dates: {
-      mode: dateMode, optional: supplies, canChooseMode: oneField, canDerive: !editing, showProduced: !oneField || !byExpiry, showExpires: !oneField || byExpiry,
+      mode: dateMode, food: app.isFoodCategory(category), optional: supplies, canChooseMode: oneField, canDerive: !editing, showProduced: !oneField || !byExpiry, showExpires: !oneField || byExpiry,
       producedPending: draft.producedPending, expiresEstimated: Boolean(draft.expiresComputed && expires === draft.expiresComputed),
       expiryTier: days === null ? '' : Utils.expiryTier(days, Number(app.state.settings.warnDays) || 60), expiryDays: byExpiry || editing ? daysText : '',
       presets: app.ITEM_FORM_OPTIONS[category].shelfMonths.map(months => ({ months, active: draft.shelfUnit === 'months' && shelf === String(months) })),
@@ -174,9 +180,9 @@ function buildDates(app: LegacyApp, draft: StockDraft): Parts<'dates' | 'opening
       hint: draft.dateHint
     },
     opening: {
-      shown, historical, toggleOff, dateOff, count, error,
+      food: app.isFoodCategory(category), shown, historical, toggleOff, dateOff, count, error,
       title: historical ? '历史批次日期' : '已开封 ' + Utils.formatQuantity(count, (item ? item.unit : draft.unit) || '件'),
-      note: historical ? '用于计算实际消耗天数' : undated ? '记录开始使用日期' : '单独计算开封保鲜期',
+      note: historical ? '用于计算实际消耗天数' : undated ? '记录开始使用日期' : app.isFoodCategory(category) ? '单独计算开封保鲜期' : '单独计算开封后使用期限',
       showFresh: !historical && !undated, freshUntil: left === null ? '—' : Utils.openShelfEndDate(openedDate, limit),
       left: left === null ? '' : Utils.formatExpiryShort(left, true), urgent: ['expired', 'urgent'].includes(Utils.formatDays(left).tone),
       warning: !error && openedDate && Utils.normalizeDateStr(produced) && openedDate < Utils.normalizeDateStr(produced) ? '早于生产日期，请确认' : ''

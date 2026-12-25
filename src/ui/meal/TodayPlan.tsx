@@ -1,4 +1,4 @@
-// 每日记录里的「今日餐单」：标签切换餐单；现在这顿是大便签（猫头磁铁），其他几顿是小便签（小磁铁）。
+// 每日记录里的「今日餐单」：小食堂的样子。遮阳篷下挂着木牌，用来切换餐单；现在这顿是大菜单卡（猫头磁铁），其他几顿是小卡（小磁铁）。
 // 喂过的只写几点，吃了什么看下面的当日明细。
 
 import { memo, useLayoutEffect, useRef } from 'react';
@@ -8,6 +8,7 @@ import { Markup } from '../components/Markup';
 import { Photo } from '../components/Photo';
 import { UiIcon } from '../components/UiIcon';
 import { cx } from '../cx';
+import { TitleIcon } from '../daily/TitleIcon';
 import { AwayCard, TripIcon } from './Trip';
 import type { CurrentMeal, MealMini, PlanCardActions, PlanCardView, TodayFood } from './types';
 
@@ -25,18 +26,20 @@ export const TodayPlanCard = memo(function TodayPlanCard({ view, actions }: { vi
     );
   }
   return (
-    <section id="dailyMealPlan" className={cx('meal-today', view.plans.length > 0 && 'has-tabs')} aria-labelledby="dailyMealPlanTitle">
-      {view.plans.length > 0 && (
-        <div className={cx('index-tabs meal-tabs', view.plans.length === 5 && 'meal-tabs--5')} role="group" aria-label="今天用哪份餐单">
-          {view.plans.map(plan => (
-            <button key={plan.id} type="button" className={cx('index-tab', plan.selected && 'active')} data-meal-plan={plan.id} aria-pressed={plan.selected} onClick={() => actions.choosePlan(plan.id)}>
-              <Markup html={plan.iconHtml} /><span>{plan.name}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="stitch-pad meal-pad">
+    <section id="dailyMealPlan" className="meal-today" aria-labelledby="dailyMealPlanTitle">
+      <div className="meal-pad">
+        <i className="meal-awning" aria-hidden="true" />
+        {view.plans.length > 0 && (
+          <div className={cx('meal-signs', view.plans.length === 5 && 'meal-signs--5')} role="group" aria-label="今天用哪份餐单">
+            {view.plans.map(plan => (
+              <button key={plan.id} type="button" className={cx('meal-sign', plan.selected && 'active')} data-meal-plan={plan.id} aria-pressed={plan.selected} onClick={() => actions.choosePlan(plan.id)}>
+                <Markup html={plan.iconHtml} /><span>{plan.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="meal-today-head">
+          <TitleIcon tone="plan"><UiIcon name="utensils" /></TitleIcon>
           <h3 id="dailyMealPlanTitle" className="meal-title">今日餐单</h3>
           <span className="meal-head-actions">
             <button id="leaveBtn" type="button" className="ios-btn ios-btn-secondary ios-btn-s meal-trip-btn" aria-label={view.trip === '出门' ? '出门' : '出门，' + view.trip} onClick={actions.leave}><TripIcon name="suitcase" size={16} />{view.trip}</button>
@@ -65,9 +68,8 @@ export function Cross() {
 function Mini({ meal, onView }: { meal: MealMini; onView(): void }) {
   const { label, fed, late, usual, value } = meal;
   return (
-    <button type="button" className={cx('note note--mini meal-mini', fed && 'meal-mini--fed', late && 'meal-mini--late')} data-meal-row={meal.slot} aria-label={`${label}，${fed ? '已喂' : usual ? '照常' : late ? '还没记' : '还没喂'}，${value.number}${value.unit}`} onClick={onView}>
+    <button type="button" className={cx('meal-mini', fed && 'meal-mini--fed', late && 'meal-mini--late')} data-meal-row={meal.slot} aria-label={`${label}，${fed ? '已喂' : usual ? '照常' : late ? '还没记' : '还没喂'}，${value.number}${value.unit}`} onClick={onView}>
       {meal.slot === 'snack' ? <HeartMagnet /> : <i className="magnet" />}
-      <i className="note-fold" />
       <span className="meal-mini-name">{label}{late && <span className={cx('meal-late', usual && 'meal-late--usual')}>{usual ? '照常' : '还没记'}</span>}</span>
       <span className="meal-mini-value">
         {fed && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>}
@@ -100,9 +102,8 @@ function Current({ meal, actions }: { meal: CurrentMeal; actions: PlanCardAction
   const { slot, foods } = meal, only = foods.length === 1 ? foods[0]! : null, missing = foods.find(food => food.missing);
   const ref = useFit();
   return (
-    <div ref={ref} className={cx('note meal-now', !only && 'meal-now--pair')} data-meal-card={slot}>
+    <div ref={ref} className={cx('meal-now', !only && 'meal-now--pair')} data-meal-card={slot}>
       <CatMagnet />
-      <i className="note-fold" aria-hidden="true" />
       {/* 按位置复用：换餐单或换一顿时，同一张照片不重新加载 */}
       <div className={cx('meal-photos', !only && 'meal-photos--pair')}>{foods.slice(0, 2).map((food, index) => <span key={index}><Photo cover={food.cover} instant /></span>)}</div>
       <div className="meal-now-copy">
@@ -127,7 +128,7 @@ function Current({ meal, actions }: { meal: CurrentMeal; actions: PlanCardAction
   );
 }
 
-/** below：大便签窄的时候（和小便签并排、小屏手机），说明换到商品名下面。两处只显示一处。 */
+/** below：大卡窄的时候（和小卡并排、小屏手机），说明换到商品名下面。两处只显示一处。 */
 function Note({ food, below }: { food: TodayFood; below?: boolean }) {
   return <span className={cx('meal-note', below && 'meal-note--below', food.warning && 'meal-note--' + food.warning)}>{food.note}</span>;
 }

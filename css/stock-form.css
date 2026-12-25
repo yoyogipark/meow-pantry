@@ -407,14 +407,10 @@
 }
 #itemModalBackdrop #itemForm #stockQtyFormula:empty { display: none; }
 #itemModalBackdrop #itemForm #stockPackOptions { order: 1; }
-/* Seal: label row + large segmented control */
-#itemModalBackdrop #itemForm .stock-pack-seal-heading { display: flex; align-items: baseline; justify-content: space-between; margin: 11px var(--space-2) var(--space-6); }
-#itemModalBackdrop #itemForm .stock-pack-seal-heading .stock-form-pack-label { margin: 0; color: var(--ink); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
-#itemModalBackdrop #itemForm #packSealHelp { margin: 0; color: var(--muted); font-size: var(--fs-support); }
 #itemModalBackdrop #itemForm #purchasePackagingPreview:empty { display: none; }
 /* Mixed flavours */
 #itemModalBackdrop #itemForm .stock-pack-flavor-card {
-  margin-top: var(--space-4);
+  margin-top: var(--space-12);
   padding: var(--space-12) 0 0;
   border: 0;
   border-top: 1px dashed var(--track);
@@ -640,7 +636,7 @@
   gap: var(--space-8);
   height: 46px;
   min-height: 46px;
-  padding: 0 var(--space-14);
+  padding: 0 13px;
   color: var(--ink);
   font-size: var(--fs-emph);
   font-weight: var(--fw-heavy);
@@ -659,7 +655,9 @@
   transform: none;
 }
 #itemModalBackdrop #itemForm :is(#stockFormMore[open], #stockUsageConfig:is([open], .stock-usage-inline)) { padding: 0 13px 13px; }
-#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig)[open] > summary { height: auto; min-height: 28px; margin-top: var(--space-12); padding: 0; }
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig)[open] > summary { margin: 0 -13px; } /* 和收起时一样大，点开标题和箭头不动 */
+/* 标题行比其他卡片高 6px，内容往上收回来，间距和其他卡片一样 */
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig:not(.stock-usage-inline))[open] > summary + * { margin-top: calc(var(--space-6) * -1); }
 #itemModalBackdrop #itemForm #palatabilityGroup { --chip-pad: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 #itemModalBackdrop #itemForm #palatabilityFieldTitle svg { display: none; }
 

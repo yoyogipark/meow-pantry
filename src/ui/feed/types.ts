@@ -15,6 +15,8 @@ export interface FeedValues {
   manualFlavor: string;
   flavorId: string;
   amount: string;
+  /** 一勺大约多少克。 */
+  scoopGrams: string;
   search: string;
   note: string;
   outcome: string;
@@ -99,7 +101,10 @@ export interface FeedView {
   manual: {
     shown: boolean; title: string; homemade: boolean; brandRequired: boolean; brandPlaceholder: string; nameLabel: string; nameRequired: boolean; namePlaceholder: string;
   };
+  usageNote: string;
   amount: {
+    /** 按勺填：还要写一勺多重。total 是换算出来的克数。 */
+    scoop: { total: string } | null;
     label: string; required: boolean; placeholder: string; left: string; unit: { text: string; fixed: boolean }; grams: { shown: boolean; on: boolean; unit: string };
     error: string; invalid: string; warning: string; long: boolean; chips: PortionChip[]; reopen: string;
   };
@@ -147,6 +152,7 @@ export interface FeedActions {
   selectUsageMode(mode: string): void;
   backToStock(): void;
   toggleProject(): void;
+  /** grams 为 false 是「罐」或「勺」。 */
   selectUnit(grams: boolean): void;
   selectPortion(chip: PortionChip): void;
   recordOpening(): void;

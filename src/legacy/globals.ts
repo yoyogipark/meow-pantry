@@ -290,7 +290,7 @@ export interface LegacyDomain {
   findFlavor(item: LegacyItem, flavorId: string): LegacyFlavor | undefined;
   adjustFlavorStock(item: LegacyItem, flavor: LegacyFlavor, whole: number, percent: number, reason: string): boolean;
   /** 单位能不能直接更正；不能时返回原因。 */
-  stockUnitCorrectionError(item: LegacyItem, unit: string): string;
+  stockUnitCorrectionError(item: LegacyItem, unit: string, outerUnit?: string): string;
   syncStockUnitCorrection(item: LegacyItem, previousUnit: string): boolean;
   appendStockHistory(event: StockEvent): LegacyHistory | undefined;
   /** 核销几件，返回实际核销的件数。 */
@@ -523,6 +523,8 @@ export interface LegacyState {
   brandCurrency: Currency | '';
   brandSort: 'spend' | 'stock';
   brandShowAll: boolean;
+  /** 照顾小结正在看哪边；重新打开 App 从喂食开始。 */
+  recentShown?: 'food' | 'care';
   brandOpen: string;
 }
 
@@ -621,8 +623,8 @@ export interface ConfirmOptions {
   toggle?: { label: string; note: string };
   /** 恢复备份：选合并还是覆盖。 */
   restoreMode?: boolean;
-  /** 要选用药方式。 */
-  medicationUsageMode?: boolean;
+  /** 要选用药方式；写的是先选好哪一种。 */
+  medicationUsageMode?: 'single' | 'continuous';
   /** 核销几件；all 表示只能全部核销。 */
   redemption?: { quantity: number; unit: string; all: boolean };
   /** 记开封：可以改日期。 */
@@ -647,7 +649,7 @@ export interface FeedingAmount { primary: string; secondary?: string; grams: num
 
 export interface LegacyUI {
   /** placement 为 'bottom' 时显示在底部；action 是提示里的按钮。 */
-  showToast(message: string, icon?: string, placement?: string, action?: { label: string; onClick(): void }): void;
+  showToast(message: string, icon?: string, placement?: string, action?: { label: string; onClick(): void; /** 显示多久，默认 5000 毫秒。 */ duration?: number }): void;
   openConfirm(title: string, message: string, okLabel: string, onConfirm: ConfirmResult, options?: ConfirmOptions): void;
   switchTab(tab: string): void;
   renderAll(options?: { resetMissingCategory?: boolean }): void;
@@ -796,7 +798,14 @@ export interface LegacyCatProfileUI {
 /** 录入商品时可选的单位和规格，说明见 js/constants.js。 */
 export interface ItemFormOptions {
   units?: string[];
-  specs?: number[] | { main: number[]; snack: number[] };
+  /** 数组，或者按用途（main / snack）、按规格单位分组。 */
+  specs?: number[] | Record<string, number[]>;
+  /** 片剂、胶囊填每盒几片、几粒，不填净含量。 */
+  pieces?: '片' | '粒';
+  pieceSpecs?: Record<string, number[]>;
+  /** false：没有混合口味。 */
+  flavors?: boolean;
+  outerUnits?: string[];
   specUnit?: string;
   specUnits?: string[];
 }
@@ -820,7 +829,7 @@ export interface LegacyApp {
   ITEM_FORM_DEFAULTS: { units: string[] };
   ITEM_FORM_OPTIONS: Record<Category, ItemFormOptions & { units: string[]; outerUnits: string[]; shelfMonths: number[] }>;
   ITEM_FORM_RULES: Partial<Record<Category, Record<string, ItemFormOptions & {
-    conversionLayout?: 'none' | 'inline' | 'collapsible'; feedUnit?: string; /** 可以选的几种，先按品名猜。 */ feedUnits?: string[]; help?: string; selectLiquidUnit?: boolean;
+    conversionLayout?: 'none' | 'inline' | 'collapsible'; feedUnit?: string; /** 可以选的几种，先按品名猜。 */ feedUnits?: string[]; help?: string;
   }>>>;
   /** 流水的操作名、图标和归类。 */
   STOCK_ACTION_META: Partial<Record<string, { label: string; icon: string; group: string }>>;

@@ -1,7 +1,9 @@
-// 今日合计 / 当日合计：猫粮、湿粮、冻干对比每日喂食量。data-forecast-action 的点击由 src/legacy/navigation.ts 统一处理。
+// 今日合计 / 当日合计：猫粮、湿粮、冻干对比餐单或每日喂食量，用一排小猫爪表示进度。data-forecast-action 的点击由 src/legacy/navigation.ts 统一处理。
 
 import { memo } from 'react';
+import { Markup } from '../components/Markup';
 import { cx } from '../cx';
+import { TitleIcon } from './TitleIcon';
 import type { DayTotals, TotalCell } from './types';
 
 export const Totals = memo(function Totals({ totals }: { totals: DayTotals | string }) {
@@ -9,17 +11,17 @@ export const Totals = memo(function Totals({ totals }: { totals: DayTotals | str
     <section id="dailyTotals" className="ios-card daily-card" aria-label="喂食合计">
       {typeof totals === 'string' ? totals : <>
         <div className="daily-heading">
+          <TitleIcon tone="totals"><Markup html={totals.cells[0]!.iconHtml} /></TitleIcon>
           <h3 className="daily-card-title">{totals.title}</h3>
           {totals.dateTag && <span className="daily-total-datetag pill pill--m">{totals.dateTag}</span>}
           <span className="daily-support daily-total-meta">{totals.compared}</span>
         </div>
         <div className="daily-total-grid">
-          {totals.cells.map(cell => totals.isToday ? <TodayCell key={cell.category} cell={cell} planned={totals.planned} /> : <PastCell key={cell.category} cell={cell} />)}
+          {totals.cells.map(cell => <Cell key={cell.category} cell={cell} unset={totals.isToday && !totals.planned && !cell.target} compared={totals.cells.some(other => other.target)} />)}
         </div>
         {totals.treatGrams && (
-          <div className="daily-total-treat">
-            <span className="daily-total-treat-main"><span>零食</span><strong data-consumed-grams="">{totals.treatGrams}</strong><span>g</span></span>
-            <span className="daily-total-treat-note">不设目标 · 不计入达标</span>
+          <div className="daily-total-treat" title="不设目标，不计入达标">
+            <span>零食</span><i className="daily-leader" aria-hidden="true" /><span><strong data-consumed-grams="">{totals.treatGrams}</strong>g</span>
           </div>
         )}
         {totals.unknown && <p className="daily-support">{totals.unknown}</p>}
@@ -31,49 +33,61 @@ export const Totals = memo(function Totals({ totals }: { totals: DayTotals | str
   );
 });
 
-function Label({ cell, over }: { cell: TotalCell; over?: string }) {
+// 一排五只小猫爪，吃了目标的几成就亮到哪里；没有目标的写一句话，三栏一样高
+function Paws({ cell }: { cell: TotalCell }) {
+  const over = Boolean(cell.over);
   return (
-    <span className="daily-total-label"><span className="daily-support">{cell.label}</span>{over && <span className="daily-total-over">{over}</span>}</span>
-  );
-}
-
-function Value({ cell, target }: { cell: TotalCell; target: string }) {
-  return <>
-    <strong data-consumed-grams="">{cell.grams}</strong><span className="daily-total-unit">g</span>
-    {target && <span className="daily-target">{target}</span>}
-  </>;
-}
-
-function TodayCell({ cell, planned }: { cell: TotalCell; planned: boolean }) {
-  if (!cell.target && !planned) {
-    return (
-      <button type="button" className="daily-total-unset" data-forecast-action="settings" data-forecast-category={cell.category}>
-        <Label cell={cell} />
-        <span className="daily-total-values"><Value cell={cell} target="未设目标" /></span>
-        <span className="daily-total-track" aria-hidden="true" />
-      </button>
-    );
-  }
-  return (
-    <div className={cx('daily-total-cell', cell.over && 'is-over', cell.isZero && 'is-zero')} title={cell.over || undefined}>
-      <Label cell={cell} over={cell.over} />
-      <div className="daily-total-values"><Value cell={cell} target={cell.target} /></div>
-      <div className="daily-total-track" aria-hidden="true"><span className={cx(cell.over && 'is-over')} style={{ width: cell.percent + '%' }} /></div>
+    <div className="daily-total-track" aria-hidden="true">
+      <PawRow />
+      <span className={cx(over && 'is-over')} style={{ width: (over ? 100 : cell.percent) + '%' }}><PawRow /></span>
     </div>
   );
 }
 
-function PastCell({ cell }: { cell: TotalCell }) {
+function PawRow() {
   return (
-    <div className={cx('daily-total-cell', cell.status?.key === 'over' && 'is-over', cell.isZero && 'is-zero')}>
-      <Label cell={cell} />
-      <div className="daily-total-values"><Value cell={cell} target={cell.target} /></div>
-      <div className="daily-total-status">
-        {cell.status && <>
-          <span className="daily-total-badge pill pill--m" data-status={cell.status.key}>{cell.status.label}</span>
-          <span className="daily-total-note">{cell.status.note}</span>
-        </>}
-      </div>
+    <svg viewBox="0 0 80 16">
+      {[8, 24, 40, 56, 72].map(x => (
+        <g key={x} transform={`translate(${x} 9)`}>
+          <ellipse cy="2" rx="5" ry="4" /><circle cx="-5" cy="-3" r="1.9" /><circle cx="-2" cy="-6" r="1.9" /><circle cx="2" cy="-6" r="1.9" /><circle cx="5" cy="-3" r="1.9" />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function Head({ cell }: { cell: TotalCell }) {
+  return (
+    <span className="daily-total-label">
+      <span className="daily-support"><Markup html={cell.iconHtml} />{cell.label}</span>
+      {cell.status ? <span className="daily-total-badge" data-status={cell.status.key}>{cell.status.label}</span> : cell.over && <span className="daily-total-over">{cell.over}</span>}
+    </span>
+  );
+}
+
+function Value({ cell }: { cell: TotalCell }) {
+  return (
+    <div className="daily-total-values">
+      <strong data-consumed-grams="">{cell.grams}</strong><span className="daily-total-unit">g</span>
+      {cell.target && <span className="daily-target">{cell.target}</span>}
+    </div>
+  );
+}
+
+/** compared：至少有一样有目标；一样都没有时不逐个写「没有目标」。 */
+function Cell({ cell, unset, compared }: { cell: TotalCell; unset: boolean; compared: boolean }) {
+  if (unset) {
+    return (
+      <button type="button" className={cx('daily-total-unset', cell.isZero && 'is-zero')} data-forecast-action="settings" data-forecast-category={cell.category}>
+        <Head cell={cell} /><Value cell={cell} /><span className="daily-total-none">未设目标 ›</span>
+      </button>
+    );
+  }
+  return (
+    <div className={cx('daily-total-cell', cell.over && 'is-over', cell.isZero && 'is-zero')} data-category={cell.category}
+      title={cell.status ? [cell.status.label, cell.status.note].join(' ') : cell.over || undefined}>
+      <Head cell={cell} /><Value cell={cell} />
+      {cell.target ? <Paws cell={cell} /> : compared && <span className="daily-total-none">没有目标</span>}
     </div>
   );
 }

@@ -148,8 +148,6 @@ html:has(#viewSettings:not(.hidden-view)) {
 :root {
   --info-bg: #EDF6FA;
   --info-text: #31596C;
-  --purple-bg: #F3E8FF;
-  --purple-text: #7E22CE;
   --positive-border: #C5DDBC;
   --open-warning-surface: #FBF3D9;
   --accent-edge: var(--color-primary-border);
@@ -183,8 +181,6 @@ html:has(#viewSettings:not(.hidden-view)) {
     --care-reminder-card-bg: var(--theme-reminder-card-bg-1);
     --info-bg: #263942;
     --info-text: #B7DFEE;
-    --purple-bg: #3C2D49;
-    --purple-text: #DCB7F7;
     --positive-border: #476951;
     --nav-surface: rgba(41, 36, 32, 0.96);
     --toast-surface: #464039;
@@ -524,7 +520,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --overdue-text: #A8444E;
   --row-bg: #FFFAF2;
   --track: #EDE3D3;
-  --feed-green: #5E9E6A;
   --remind-icon: #7A6320;
   --record-paw: #E8933F;
   --record-amount: #B34A15;
@@ -712,6 +707,8 @@ html:has(#viewSettings:not(.hidden-view)) {
   --meal-paper-yellow: var(--note-paper-yellow); --meal-paper-orange: var(--note-paper-orange); --meal-paper-green: var(--note-paper-green); --meal-paper-blue: var(--note-paper-blue); --meal-paper-mauve: #F2E7EB; --meal-paper-pink: var(--note-paper-pink);
   --meal-ink-yellow: #A87B12; --meal-ink-orange: #CC641F; --meal-ink-green: #5E8638; --meal-ink-blue: #3F75AE; --meal-ink-mauve: #8E6379; --meal-ink-pink: #C2607A; --meal-magnet-mauve: #C39CB0;
   --meal-frame: #FFFFFF;
+  /* 今日餐单的小食堂：遮阳篷、木牌、菜单卡的格子边（--meal-check 是格子的深浅） */
+  --awning-main: #F7B283; --awning-light: #FFF4E6; --awning-line: rgba(170, 95, 45, .28); --sign-bg: #F3E2CB; --sign-ink: #8A5A34; --sign-string: #CBAA84; --meal-check: 9%;
   --pack-body: #FFFDF8; --pack-food: #F3B56B; --pack-line: #B98A5A; --pack-top: #F3E3CB; --coin-bg: #F7D774; --coin-line: #E3B341; --coin-ink: var(--tone-soon-text);
   --text-tab-idle: #A08C7A; --text-tab-count-idle: #B7A290; --text-tab-count-active: #B8531A;
   --highlighter: #FFD39E;
@@ -730,6 +727,7 @@ html:has(#viewSettings:not(.hidden-view)) {
     --meal-paper-yellow: #4E431F; --meal-paper-orange: #573A24; --meal-paper-green: #34452A; --meal-paper-blue: #2A3E55; --meal-paper-mauve: #45333C; --meal-paper-pink: #4E2C34;
     --meal-ink-yellow: #F2D98A; --meal-ink-orange: #F7A56B; --meal-ink-green: #B9D08A; --meal-ink-blue: #A9CBEF; --meal-ink-mauve: #E3BDD0; --meal-ink-pink: #F4B3C0;
     --meal-frame: #4A4038;
+    --awning-main: #8A4E2C; --awning-light: #4A3B30; --awning-line: rgba(0, 0, 0, .35); --sign-bg: #4A3A2C; --sign-ink: #E9D7C4; --sign-string: #7A6350; --meal-check: 13%;
     --note-shadow: 0 4px 8px rgba(0, 0, 0, .4);
     --note-fold-color: rgba(0, 0, 0, .25);
     --pack-body: #3A312A; --pack-food: #C98645; --pack-line: #B8957A; --pack-top: #4B3E34; --coin-bg: #8A6A1E; --coin-line: #C9A03A;
@@ -837,7 +835,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-795d45: #795d45;
   --palette-f3c9a4: #f3c9a4;
   --palette-776e66: #776e66;
-  --palette-a8927e: #a8927e;
   --palette-fff1e4: #fff1e4;
   --palette-b9a592: #b9a592;
   --palette-fbe3cc: #fbe3cc;
@@ -889,7 +886,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-e4f1d9: #e4f1d9;
   --palette-9cc38a: #9cc38a;
   --palette-4f7650: #4f7650;
-  --palette-5e9e6a: #5e9e6a;
   --palette-ddf0e2: #ddf0e2;
   --palette-a9b8ad: #a9b8ad;
   --palette-7a8e80: #7a8e80;

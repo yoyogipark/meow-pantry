@@ -20,6 +20,7 @@ function Chip({ chip, care, onSelect }: { chip: PortionChip; care: boolean; onSe
 
 export function Amount({ view, actions, openIcon }: { view: FeedView; actions: FeedActions; openIcon: string }) {
   const { amount, opening, deduct, values, care } = view, { unit, grams } = amount, only = deduct.recordOnly, message = only?.help ?? deduct.message;
+  const { scoop } = amount;
   const field = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => { field.current!.setCustomValidity(amount.invalid); }, [amount.invalid]);
   return (
@@ -31,7 +32,7 @@ export function Amount({ view, actions, openIcon }: { view: FeedView; actions: F
         </div>
         <div className="feed-amount-row">
           <div className={cx('feed-amount-input-wrap', !unit.fixed && unit.text && 'has-default-unit', unit.fixed && 'has-fixed-unit')}>
-            <input id="feedAmountInput" type="text" required={amount.required} placeholder={amount.placeholder} inputMode={unit.fixed ? 'numeric' : 'text'}
+            <input id="feedAmountInput" type="text" required={amount.required} placeholder={amount.placeholder} inputMode={scoop ? 'decimal' : unit.fixed ? 'numeric' : 'text'}
               className={cx('ios-input', amount.error && 'is-invalid', amount.long && 'is-long')} aria-invalid={Boolean(amount.error)}
               aria-describedby="feedAmountDefaultUnit feedAmountError feedAmountHint" value={values.amount} ref={field} onInvalid={event => actions.amountInvalid(event.currentTarget)} />
             <span id="feedAmountDefaultUnit" className={cx('feed-amount-default-unit', !unit.text && 'hidden-view')}>{unit.text}</span>
@@ -40,6 +41,10 @@ export function Amount({ view, actions, openIcon }: { view: FeedView; actions: F
             <button type="button" data-feed-unit="can" aria-pressed={!grams.on} onClick={() => actions.selectUnit(false)}>{grams.unit}</button>
             <button type="button" data-feed-unit="g" aria-pressed={grams.on} onClick={() => actions.selectUnit(true)}>g</button>
           </div>
+        </div>
+        <div className={cx('feed-scoop-row', !scoop && 'hidden-view')}>
+          <span>一勺约</span><input id="feedScoopGrams" type="text" inputMode="decimal" className="ios-input" placeholder="12" aria-label="一勺大约多少克" value={values.scoopGrams} /><span>g</span>
+          <span id="feedScoopTotal" className="feed-scoop-total" role="status">{scoop?.total}</span>
         </div>
         <p id="feedAmountError" className={cx('feed-amount-error', !amount.error && 'hidden-view')} role="status">{amount.error}</p>
         <p id="feedAmountHint" className={cx('feed-amount-hint', !amount.warning && 'hidden-view')} role="status">{amount.warning}</p>

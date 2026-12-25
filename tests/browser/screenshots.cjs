@@ -66,13 +66,14 @@ const screens = {
   '录入-混合口味': async app => {
     await app.openAddForm('can');
     await app.page.tap('.purchase-packaging-toggle', '组合包装');
+    await app.page.type('#fieldPackSize', '8');
     await app.page.tap('.purchase-packaging-toggle', '混合口味');
     await app.page.tap('[data-suggest-flavor=鸡肉]');
     await app.page.tap('[data-suggest-flavor=三文鱼]');
     await app.page.tap('#addFlavorBtn');
     await app.page.tap('[data-flavor-distribute]');
   },
-  '录入-共用密封': async app => { await app.openAddForm('can'); await app.page.tap('.purchase-packaging-toggle', '组合包装'); await app.page.type('#fieldPackCount', '2'); await app.page.tap('[data-pack-seal=shared]'); },
+  '录入-组合包装两盒': async app => { await app.openAddForm('can'); await app.page.tap('.purchase-packaging-toggle', '组合包装'); await app.page.type('#fieldPackCount', '2'); },
   '录入-生产日期推算': async app => { await app.openAddForm(); await app.fillItem({ produced: '2026-11-01' }); await app.page.tap('[data-preset-months="12"]'); },
   '录入-湿粮餐盒组合包装': async app => { await app.openAddForm(); await app.page.tap('[data-form-cat=can]'); await app.page.choose('#fieldSubtype', '餐盒'); await app.page.tap('#fieldPackagingEnabled'); },
   '录入-冻干规格': async app => { await app.openAddForm(); await app.page.tap('[data-form-cat=freeze]'); },

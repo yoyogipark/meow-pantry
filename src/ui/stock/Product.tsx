@@ -90,19 +90,28 @@ export function Product({ view, actions, shell }: { view: StockFormView; actions
           <label htmlFor="fieldSubtypeCustom">{subtype.label.replace(/^(药品|商品)/, '自定义')}</label>
           <input id="fieldSubtypeCustom" className="ios-input" type="text" maxLength={60} placeholder="例如：滴耳液" disabled={!custom} value={values.customSubtype} />
         </div>
-        <div id="netWeightField">
+        {weight.pieces && (
+          <div>
+            <label htmlFor="fieldUsagePerItem">{weight.pieces.label}</label>
+            <div className="field-box stock-form-suffix stock-form-spec-input">
+              <input id="fieldUsagePerItem" className="ios-input" type="number" min="0" step="any" inputMode="decimal" placeholder="选填" value={weight.pieces.value} />
+              <span aria-hidden="true">{weight.pieces.unit}</span>
+            </div>
+          </div>
+        )}
+        <div id="netWeightField" className={cx(weight.pieces && 'hidden-view')}>
           <label htmlFor="fieldNetWeight"><span id="fieldNetWeightLabel">{weight.label}</span> <Required id="netWeightRequired" hidden={!weight.required} /></label>
           <div className="field-box stock-form-suffix stock-form-spec-input">
             <input id="fieldNetWeight" aria-describedby="netWeightUnit" className="ios-input" type="number" min="0" step="any" inputMode="decimal" required={weight.required}
               placeholder={weight.placeholder} value={values.weight} />
-            <span id="netWeightUnit" className={cx(weight.units && 'hidden-view')}>g</span>
-            <Select id="fieldNetWeightUnit" className={cx(!weight.units && 'hidden-view')} label="每份规格单位" value={values.weightUnit} choices={weight.units ?? []} />
+            <span id="netWeightUnit" className={cx(!weight.fixedUnit && 'hidden-view')}>{weight.fixedUnit}</span>
+            <Select id="fieldNetWeightUnit" className={cx(weight.fixedUnit && 'hidden-view')} label="每份规格单位" value={values.weightUnit} choices={weight.units ?? []} />
           </div>
         </div>
         <LabeledPicks id="stockWeightPresets" labelId="stockWeightPresetLabel" optionsId="stockWeightPresetOptions" label={weight.presets.label} hidden={!weight.presets.choices.length} shell={shell}>
-          {weight.presets.choices.map(({ value, label, active }) => weight.presets.byUnit
-            ? <button key={value} type="button" data-spec-unit={value} className="choice-chip" aria-pressed={active} onClick={() => actions.pickWeightUnit(value)}>{label}</button>
-            : <button key={value} type="button" data-preset-weight={value} className="choice-chip" aria-pressed={active} onClick={() => actions.pickWeight(value)}>{label}</button>)}
+          {weight.presets.choices.map(({ value, label, active }) =>
+            <button key={value} type="button" {...{ [weight.presets.byUnit ? 'data-spec-unit' : 'data-preset-weight']: value }} className="choice-chip" aria-pressed={active}
+              onClick={() => weight.presets.byUnit ? actions.pickWeightUnit(value) : actions.pickWeight(value)}>{label}</button>)}
         </LabeledPicks>
       </div>
     </section>

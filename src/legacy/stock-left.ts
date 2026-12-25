@@ -1,7 +1,7 @@
 // 开着的这件还剩多少：能不能改、怎么写、还能吃几天。不碰页面。
 
 import { isSnack } from './feed-draft';
-import { unitGrams } from './feed-portion';
+import { measureOf, unitGrams } from './feed-portion';
 import type { LegacyApp, LegacyItem } from './globals';
 
 /** 0 到 1 之间才算知道余量；0 是没记录，或者还是满的。 */
@@ -21,6 +21,8 @@ export const gramsText = (app: LegacyApp, item: LegacyItem, fraction: number) =>
 export function leftText(app: LegacyApp, item: LegacyItem): string {
   const left = knownLeft(item);
   if (!left) return '';
+  const measure = measureOf(item);
+  if (measure) return `余 ${app.Utils.formatNumber(measure.size * left, 1)}${measure.unit}`;
   const pieces = ['can', 'treat'].includes(item.category) ? app.Utils.formatRemainFractionText(left, item.unit || '件', true).slice(1) : '';
   return '余 ' + (pieces && !pieces.includes('%') ? pieces : [percentText(app, left), gramsText(app, item, left)].filter(Boolean).join(' · '));
 }

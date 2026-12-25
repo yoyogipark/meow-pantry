@@ -353,6 +353,9 @@ export function installMealPlan(): MealPlanCard {
 
   // ---- 记一顿 ----
 
+  /** 上一次记好是什么时候（毫秒）。 */
+  let recordedAt = -Infinity;
+
   /** 按勺喂、算着开着的那袋该空了：先问是不是真的吃完了，免得算到新的一袋上。 */
   function record(slot: RowSlot, entries: MealEntry[], time = '', done: () => void = () => {}): void {
     if (!app.Storage.canMutate()) { app.Storage.notifyWriteBlocked(); return; }
@@ -375,12 +378,13 @@ export function installMealPlan(): MealPlanCard {
     rememberToday(app, book);
     keepBook(app, book);
     viewing = '';
+    recordedAt = performance.now();
     const date = result.logs[0]!.date, label = slotNames[slot];
     const scoopNote = changes && weighed.grams !== weighed.current ? `，一勺改成约 ${app.Utils.formatNumber(weighed.grams, 1)}g` : '';
     app.Storage.saveToStorage(false, ok => {
       if (!ok) return;
       app.UI.showToast(`已记录${label}${result.undeducted ? '，有的没填净含量，没扣库存' : ` · ${app.Utils.formatQuantity(entries.length, '样')}`}${result.expired ? '，有已过期的' : ''}${scoopNote}`, '', 'bottom', {
-        label: '撤销',
+        label: '撤销', duration: 8000,
         onClick() {
           if (!app.Storage.canMutate()) return;
           const undone = result.undo();
@@ -562,6 +566,8 @@ export function installMealPlan(): MealPlanCard {
       row?.scrollIntoView?.({ block: 'center', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     },
     record(slot) {
+      // 记完后同一个位置马上变成下一顿的按钮，连点两下会多记一顿
+      if (performance.now() - recordedAt < 1000) return;
       const meals = mealsToday(app, bookOf(app), today()), foods = rowToday(app, bookOf(app), today(), slot);
       if (!foods) return;
       if (isLate(app, slot, meals.map(entry => entry.slot))) { openSheet(slot); return; }

@@ -5,7 +5,7 @@ import { UiIcon } from '../components/UiIcon';
 import { StepButton } from '../components/StepButton';
 import { cx } from '../cx';
 import { Flavors } from './Flavors';
-import { Required, Segments, Select } from './parts';
+import { Required, Select } from './parts';
 import type { StockActions, StockFormView } from './types';
 
 /** 剩余数量被自动改掉时闪一下。 */
@@ -25,7 +25,7 @@ function useFlash(times: number) {
 }
 
 export function Quantity({ view, actions }: { view: StockFormView; actions: StockActions }) {
-  const { values, quantity, packLocked, seal, category } = view, { packaged } = values;
+  const { values, quantity, packLocked, category } = view, { packaged } = values;
   const box = useFlash(quantity.flash);
   const unit = <Select id="fieldUnit" value={values.unit} choices={view.units} disabled={view.unitLocked} />;
   return (
@@ -75,7 +75,7 @@ export function Quantity({ view, actions }: { view: StockFormView; actions: Stoc
             <div>
               <label htmlFor="fieldPackSize"><span id="stockPackSizeLabel">{'每' + values.packOuter + '件数'}</span>{' · 内包装 '}<Required /></label>
               <div id="stockPackSizeCombo" className="field-box stock-form-combo">
-                <input id="fieldPackSize" type="number" min="1" step="1" inputMode="numeric" className="ios-input" disabled={packLocked.numbers} value={values.packSize} onBlur={actions.touchPackaging} />
+                <input id="fieldPackSize" type="number" min="1" step="1" inputMode="numeric" placeholder="件数" className="ios-input" disabled={packLocked.numbers} value={values.packSize} onBlur={actions.touchPackaging} />
                 <span id="stockPackSizeUnit" aria-hidden="true">{values.unit}</span>
                 {packaged && unit}
               </div>
@@ -84,17 +84,7 @@ export function Quantity({ view, actions }: { view: StockFormView; actions: Stoc
         </div>
         <div id="stockPackOptions" className={cx(!packaged && 'hidden-view')}>
           <p id="purchasePackagingPreview" className="purchase-packaging-preview" role="status">{view.packNote}</p>
-          <div className="stock-pack-seal-section">
-            <div className="stock-pack-seal-heading">
-              <span className="stock-form-pack-label">密封方式</span><p id="packSealHelp" className="purchase-packaging-note">{seal.help}</p>
-            </div>
-            <div>
-              <Segments id="stockPackSealMode" label="密封方式" attribute="data-pack-seal" value={seal.value} disabled={seal.locked} onSelect={actions.selectSeal}
-                options={[{ value: 'independent', label: '各件独立密封', id: 'packSealIndependentBtn' }, { value: 'shared', label: '整盒共用密封' }]} />
-            </div>
-            <input id="fieldPackSeal" type="hidden" value={seal.value} />
-          </div>
-          <Flavors view={view} actions={actions} />
+          <div className={cx(!view.flavorsShown && 'hidden-view')}><Flavors view={view} actions={actions} /></div>
         </div>
       </div>
       <p id="unitChangeHint" className={cx('stock-form-unit-change', !view.unitChange && 'hidden-view')} role="status">{view.unitChange}</p>
@@ -102,8 +92,8 @@ export function Quantity({ view, actions }: { view: StockFormView; actions: Stoc
   );
 }
 
-/** 一件能喂几勺、几粒。 */
-export function UsageConfig({ view, values }: { view: StockFormView['usageConfig']; values: StockFormView['values'] }) {
+/** 一件能喂几勺、几粒。countAbove：片剂、胶囊的数量填在「商品信息」里。 */
+export function UsageConfig({ view, values, countAbove }: { view: StockFormView['usageConfig']; countAbove: boolean; values: StockFormView['values'] }) {
   return (
     <details id="stockUsageConfig" className={cx('stock-form-card', view.hidden && 'hidden-view', view.inline && 'stock-usage-inline')} open={view.open}>
       <summary id="stockUsageSummary" className={cx(view.inline && 'hidden-view')}><span>使用单位与换算</span><span id="stockUsageStatus" className="stock-form-more-hint">{view.status}</span></summary>
@@ -114,7 +104,7 @@ export function UsageConfig({ view, values }: { view: StockFormView['usageConfig
         <div>
           <label id="stockUsageAmountLabel" htmlFor="fieldUsagePerItem">{view.amountLabel}</label>
           <div className={cx(view.pieces && 'field-box stock-form-combo')}>
-            <input id="fieldUsagePerItem" className="ios-input" type="number" min="0" step="any" inputMode="decimal" placeholder="选填" value={values.usageAmount} />
+            {!countAbove && <input id="fieldUsagePerItem" className="ios-input" type="number" min="0" step="any" inputMode="decimal" placeholder="选填" value={values.usageAmount} />}
             {view.pieces && <Select id="fieldUsageUnit" label="按什么数" value={values.usageUnit} choices={view.units} />}
           </div>
         </div>
