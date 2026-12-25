@@ -241,15 +241,13 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewDaily #dailyHome #dailyTotals :is(.daily-total-badge, .daily-total-over) { color: var(--tone-soon-text); font-size: var(--fs-support); font-weight: var(--fw-bold); line-height: 16px; white-space: nowrap; }
 #viewDaily #dailyHome #dailyTotals .daily-total-badge[data-status="ok"] { color: var(--tone-fresh-text); }
 #viewDaily #dailyHome #dailyTotals .daily-total-badge[data-status="none"] { color: var(--muted); font-weight: var(--fw-semibold); }
-/* 五只小猫爪（和猫咪档案「距离生日」下面那排一样）：整条按爪印镂空，颜色从左边铺过来 */
-#viewDaily #dailyHome #dailyTotals .daily-total-track {
-  --paw-fill: var(--cat-head-orange); width: 100%; max-width: 95px; height: 17px; margin-top: var(--space-6); background-color: var(--track);
-  -webkit-mask-image: var(--paw-mask); -webkit-mask-size: 20% 100%; -webkit-mask-repeat: repeat-x; -webkit-mask-position: 0 50%;
-  mask-image: var(--paw-mask); mask-size: 20% 100%; mask-repeat: repeat-x; mask-position: 0 50%;
-}
+/* 五只小猫爪（和猫咪档案「距离生日」下面那排一样）。用 SVG 直接画，不用镂空蒙版：蒙版在手机长截图里会变黑 */
+#viewDaily #dailyHome #dailyTotals .daily-total-track { --paw-fill: var(--cat-head-orange); position: relative; width: 85px; height: 17px; margin-top: var(--space-6); }
 #viewDaily #dailyHome #dailyTotals [data-category="can"] .daily-total-track { --paw-fill: var(--cat-head-yellow); }
 #viewDaily #dailyHome #dailyTotals [data-category="freeze"] .daily-total-track { --paw-fill: var(--cat-head-blue); }
-#viewDaily #dailyHome #dailyTotals .daily-total-track span { display: block; height: 100%; background-color: var(--paw-fill); }
+#viewDaily #dailyHome #dailyTotals .daily-total-track svg { display: block; width: 85px; height: 17px; margin: 0; fill: var(--track); }
+#viewDaily #dailyHome #dailyTotals .daily-total-track span { position: absolute; top: 0; bottom: 0; left: 0; overflow: hidden; }
+#viewDaily #dailyHome #dailyTotals .daily-total-track span svg { fill: var(--paw-fill); }
 #viewDaily #dailyHome #dailyTotals .daily-total-none { height: 17px; margin-top: var(--space-6); color: var(--muted); font-size: var(--fs-support); line-height: 17px; white-space: nowrap; }
 #viewDaily #dailyHome #dailyTotals .daily-total-unset .daily-total-none { color: var(--orange-text); font-weight: var(--fw-bold); }
 /* 零食单独一行，品名和克数用点线对齐，和当日明细一样 */
@@ -352,14 +350,15 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 /* 现在这顿：大菜单卡，猫头磁铁。一圈淡格子是透明边框下面透出来的，里面是浅底，橙色按钮才显眼。
    高度固定：放得下「哪一顿 + 份量 + 两行商品名」，换着看哪一顿都不跳；说明换到下面时商品名只留一行 */
 .meal-now {
-  --check: color-mix(in srgb, var(--meal-ink) var(--meal-check), transparent); --card-tint: color-mix(in srgb, var(--meal-paper) 28%, var(--page-card-bg));
+  /* 格子和底色都用实色：带透明的渐变在手机长截图里会画成黑色 */
+  --edge: color-mix(in srgb, var(--meal-paper) 60%, var(--page-card-bg));
+  --check-1: color-mix(in srgb, var(--meal-ink) var(--meal-check), var(--edge)); --check-2: color-mix(in srgb, var(--meal-ink) var(--meal-check), var(--check-1));
+  --card-tint: color-mix(in srgb, var(--meal-paper) 28%, var(--page-card-bg));
   position: relative; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-12);
   min-height: 110px; padding: var(--space-6) var(--space-10); border: 7px solid transparent; border-radius: var(--radius-18); box-shadow: var(--mood-note-shadow);
   background:
     linear-gradient(var(--card-tint) 0 0) padding-box,
-    repeating-linear-gradient(90deg, var(--check) 0 8px, transparent 8px 16px) border-box,
-    repeating-linear-gradient(var(--check) 0 8px, transparent 8px 16px) border-box,
-    linear-gradient(color-mix(in srgb, var(--meal-paper) 60%, var(--page-card-bg)) 0 0) border-box;
+    repeating-conic-gradient(var(--check-2) 0 25%, var(--check-1) 0 50%, var(--edge) 0 75%, var(--check-1) 0) 0 0 / 16px 16px border-box;
 }
 .meal-now .cat-magnet { top: -21px; width: 30px; height: 24px; margin-left: -15px; }
 .meal-photos > span { display: block; padding: var(--space-4); border-radius: var(--radius-8); background: var(--meal-frame); box-shadow: var(--note-shadow); }

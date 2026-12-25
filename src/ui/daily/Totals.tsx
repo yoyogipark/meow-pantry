@@ -36,7 +36,24 @@ export const Totals = memo(function Totals({ totals }: { totals: DayTotals | str
 // 一排五只小猫爪，吃了目标的几成就亮到哪里；没有目标的写一句话，三栏一样高
 function Paws({ cell }: { cell: TotalCell }) {
   const over = Boolean(cell.over);
-  return <div className="daily-total-track" aria-hidden="true"><span className={cx(over && 'is-over')} style={{ width: (over ? 100 : cell.percent) + '%' }} /></div>;
+  return (
+    <div className="daily-total-track" aria-hidden="true">
+      <PawRow />
+      <span className={cx(over && 'is-over')} style={{ width: (over ? 100 : cell.percent) + '%' }}><PawRow /></span>
+    </div>
+  );
+}
+
+function PawRow() {
+  return (
+    <svg viewBox="0 0 80 16">
+      {[8, 24, 40, 56, 72].map(x => (
+        <g key={x} transform={`translate(${x} 9)`}>
+          <ellipse cy="2" rx="5" ry="4" /><circle cx="-5" cy="-3" r="1.9" /><circle cx="-2" cy="-6" r="1.9" /><circle cx="2" cy="-6" r="1.9" /><circle cx="5" cy="-3" r="1.9" />
+        </g>
+      ))}
+    </svg>
+  );
 }
 
 function Head({ cell }: { cell: TotalCell }) {
