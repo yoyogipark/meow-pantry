@@ -9,6 +9,7 @@ import { History } from './History';
 import { RecordList } from './RecordList';
 import { Reminders } from './Reminders';
 import { Restock } from './Restock';
+import { TitleIcon } from './TitleIcon';
 import { Totals } from './Totals';
 import type { DailyActions, DailyHomeView, HistoryView, RemindersView, WeekView } from './types';
 
@@ -45,6 +46,7 @@ export function DailyPage({ home, reminders, history, showingHistory, actions }:
           <Totals totals={home.totals} />
           <section className="daily-detail-card" aria-labelledby="dailyDetailTitle">
             <div className="daily-heading daily-detail-heading">
+              <TitleIcon tone="records"><UiIcon name="clipboard-copy" /></TitleIcon>
               <h3 id="dailyDetailTitle" className="daily-section-title">当日明细</h3>
               <span id="dailyTotalCountBadge" className="daily-detail-count">{home.counts}</span>
             </div>

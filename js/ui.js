@@ -57,7 +57,7 @@
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
       el.classList.add('hidden-view');
-    }, action ? 5000 : 2300);
+    }, action ? action.duration || 5000 : 2300);
   };
 
   UI.purchasePackagingLabel = function (pack, unit) {

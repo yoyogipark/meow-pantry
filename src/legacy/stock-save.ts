@@ -2,7 +2,7 @@
 
 import type { LegacyApp, LegacyFlavor, LegacyItem, StockEvent } from './globals';
 import {
-  allocatedFlavors, currentItem, flavorAdjustments, flavorCountInvalid, measuredByVolume, openingState, packCanChange, pricedPieces, readPackaging,
+  allocatedFlavors, currentItem, flavorAdjustments, flavorCountInvalid, measuredByVolume, openingState, packCanChange, piecesOf, pricedPieces, readPackaging,
   usageRules, usedPieces, type StockDraft
 } from './stock-draft';
 import { openingDateProblem } from './open-date';
@@ -46,8 +46,8 @@ export function checkProduct(app: LegacyApp, draft: StockDraft): Problem | null 
   if (draft.packaged && !readPackaging(app, draft)) {
     const bad = (value: string) => !Number.isSafeInteger(Number(value)) || Number(value) < 1;
     return {
-      target: bad(draft.packCount) ? 'fieldPackCount' : bad(draft.packSize) ? 'fieldPackSize' : 'packSealIndependentBtn',
-      message: '请核对购买数量、每包装件数、内包装单位和密封方式'
+      target: bad(draft.packCount) ? 'fieldPackCount' : bad(draft.packSize) ? 'fieldPackSize' : 'fieldPackCount',
+      message: draft.seal === 'shared' && Number(draft.packCount) > 1 ? '共用密封的包装请单独录入，购买数量填 1' : '请核对购买数量、每包装件数和内包装单位'
     };
   }
   return null;
@@ -76,7 +76,8 @@ export function checkStock(app: LegacyApp, draft: StockDraft): Problem | Checked
 
   const usageUnit = usageUnitOf(draft), usageAmount = draft.usageAmount === '' ? null : Number(draft.usageAmount);
   if (usageAmount !== null && usageUnit === unit && usageAmount !== 1) return { target: 'fieldUsagePerItem', message: '投喂单位与库存单位相同时，每件数量应为 1' };
-  const weight = Number(draft.weight), volume = measuredByVolume(category) && weightUnit === '毫升', milligrams = category === 'med' && weightUnit === '毫克';
+  // 片剂、胶囊填的是每盒几片；换形态前填过的净含量不要
+  const weight = !id && piecesOf(app, draft) ? 0 : Number(draft.weight), volume = measuredByVolume(category) && weightUnit === '毫升', milligrams = category === 'med' && weightUnit === '毫克';
   const grams = milligrams ? weight / 1000 : weight, ownUnit = supplies || volume || milligrams;
   if (usageAmount !== null && usageUnit === 'g' && !volume && weight > 0 && Math.abs(usageAmount - grams) > 1e-9) {
     return { target: 'fieldUsagePerItem', message: '克数换算须与单件净含量一致' };

@@ -47,9 +47,10 @@ export function Outcome({ view, actions }: { view: FeedView; actions: FeedAction
         <Select id="feedMedicationUsageMode" hidden value={values.usageMode} options={[{ value: '', label: '请选择' }, ...usageModes.map(([value, label]) => ({ value, label }))]} />
         <div id="feedUsageModeChoices" className="feed-outcome-choices" role="group" aria-labelledby="feedUsageModeLabel" tabIndex={-1}>
           {usageModes.map(([value, label]) => (
-            <button key={value} type="button" className="care-chip choice-chip" data-usage-mode={value} aria-pressed={values.usageMode === value} onClick={() => actions.selectUsageMode(values.usageMode === value ? '' : value)}><ChipText text={label} /></button>
+            <button key={value} type="button" className="care-chip choice-chip" data-usage-mode={value} aria-pressed={values.usageMode === value} onClick={() => actions.selectUsageMode(value)}><ChipText text={label} /></button>
           ))}
         </div>
+        <p id="feedUsageModeNote" className={cx('feed-amount-hint', !view.usageNote && 'hidden-view')}>{view.usageNote}</p>
       </div>
     </>
   );

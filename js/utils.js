@@ -472,12 +472,12 @@
   };
 
   // 流水行里的说明：操作名已经写在旁边，去掉重复的开头（导出 CSV 仍用完整说明）
-  var REDUNDANT_HISTORY_NOTES = ['新录入库存批次', '同款复购新建批次', '编辑批次修改库存数量', '手动删除批次记录', '已记录开封日期', '记录日用品开始使用日期'];
+  var REDUNDANT_HISTORY_NOTES = ['新录入库存批次', '同款复购新建批次', '编辑批次修改库存数量', '手动删除批次记录', '已记录开封日期', '记录日用品开始使用日期', '撤销分顿喂食，恢复开封状态及余量'];
   Utils.shortStockHistoryNote = function (action, note) {
     var text = Utils.formatStockHistoryNote(action, note);
     if (REDUNDANT_HISTORY_NOTES.includes(text)) return '';
     return text.replace(/^(新录入库存批次|同款复购新建批次) · /, '')
-      .replace(/^开启拆封保鲜倒计时（(.+)）$/, '$1')
+      .replace(/^(?:开启拆封保鲜倒计时|开始计算使用期限)（(.+)）$/, '$1')
       .replace(/^分顿投喂 (?=\S)/, '')
       .replace(/^口味：/, '');
   };
@@ -615,6 +615,10 @@
       return parsed.text + (match[3] ? '/' + match[3].trim() : '');
     }).filter(Boolean);
     if (structured) parts.unshift(structured.text);
+    if ((item.category === 'supp' || item.category === 'med') && /^[片粒]$/.test(item.feedUsageUnit || '') &&
+        item.feedUsageUnit !== item.unit && Number(item.feedUsagePerItem) > 0) {
+      parts.unshift('每' + (item.unit || '件') + Utils.formatNumber(Number(item.feedUsagePerItem)) + item.feedUsageUnit);
+    }
     return parts.join(' · ');
   };
 

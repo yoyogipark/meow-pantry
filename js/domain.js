@@ -82,7 +82,7 @@
 
   // outerUnit：这次要保存的外包装；不传就用商品原来的。
   Domain.stockUnitCorrectionError = function (item, unit, outerUnit) {
-    var countingUnit = /^(盒|杯|罐|袋|包|支|粒|片|瓶|件|听|袋装)$/;
+    var countingUnit = /^(盒|杯|罐|袋|包|支|粒|片|瓶|桶|件|听|袋装)$/;
     if (!item || item.sourceBatchId) return '归档记录不能更正单位。';
     if (!countingUnit.test(item.unit) || !countingUnit.test(unit)) return '该单位暂不支持更正。';
     if (!Number.isSafeInteger(item.quantity)) return '当前剩余数量不是整数，无法仅更正计数单位。';
@@ -108,7 +108,7 @@
     if (value === '拆封 1' + previousUnit) return '拆封 1' + unit;
     if (value === '恢复整' + previousUnit) return '恢复整' + unit;
     if (value === '恢复整' + previousUnit + '未拆') return '恢复整' + unit + '未拆';
-    var correction = /^(盒|杯|罐|袋|包|支|粒|片|瓶|件|听|袋装) → (盒|杯|罐|袋|包|支|粒|片|瓶|件|听|袋装)$/.exec(value);
+    var correction = /^(盒|杯|罐|袋|包|支|粒|片|瓶|桶|件|听|袋装) → (盒|杯|罐|袋|包|支|粒|片|瓶|桶|件|听|袋装)$/.exec(value);
     if (correction && correction[2] === previousUnit && correction[1] !== unit) return correction[1] + ' → ' + unit;
     return value;
   };

@@ -295,38 +295,53 @@ const ruleOf = (app: LegacyApp, { category, subtype }: StockDraft) => app.ITEM_F
 /** 这个类型的选项；类型没有单独规定的，用整个类别的。 */
 export const formOptions = (app: LegacyApp, draft: StockDraft) => ({ ...app.ITEM_FORM_OPTIONS[draft.category], ...ruleOf(app, draft) });
 
+const isPill = (unit: string | undefined) => unit === '片' || unit === '粒';
+/** 片剂、胶囊按盒、瓶入库时，填每件几片、几粒；其他（包括以前直接按片入库的）是空的。 */
+export const piecesOf = (app: LegacyApp, draft: StockDraft) => isPill(draft.unit) ? '' : formOptions(app, draft).pieces ?? '';
+/** 有没有混合口味；以前录过的照旧显示。 */
+export const hasFlavors = (app: LegacyApp, draft: StockDraft) => formOptions(app, draft).flavors !== false || Boolean(draft.source?.flavors);
+/** 选好形态的营养品、药品，规格单位是固定的。 */
+export const fixedWeightUnit = (app: LegacyApp, draft: StockDraft) =>
+  measuredByVolume(draft.category) && app.ITEM_FORM_RULES[draft.category]?.[draft.subtype] ? formOptions(app, draft).specUnit ?? '克' : '';
+
 /** 可选的外包装。类型只有一种内包装时，外包装不能和它相同。 */
 export function outerUnitChoices(app: LegacyApp, draft: StockDraft): string[] {
   const { units, outerUnits } = formOptions(app, draft);
   const choices = outerUnits.filter(outer => units.length > 1 || outer !== units[0]);
   return draft.oldOuter ? [...choices, draft.oldOuter] : choices;
 }
-/** 用户没选过外包装时默认用「盒」；和默认的内包装相同就换一个，例如盒装的奶制品默认装在「箱」里。 */
+/** 用户没选过外包装时用第一个；和内包装相同就用下一个。 */
 export function settleOuter(app: LegacyApp, draft: StockDraft): void {
   const choices = outerUnitChoices(app, draft);
   if (isEditing(draft) || !choices.length || (draft.outerChosen && choices.includes(draft.packOuter))) return;
-  const inner = formOptions(app, draft).units[0];
-  draft.packOuter = ['盒', ...choices].find(outer => outer !== inner && choices.includes(outer))!;
+  const { units } = formOptions(app, draft), inner = draft.unitChosen && units.includes(draft.unit) ? draft.unit : units[0];
+  draft.packOuter = choices.find(outer => outer !== inner)!;
+}
+/** 用户把内包装选成和外包装一样的：外包装换成别的。 */
+export function avoidInner(app: LegacyApp, draft: StockDraft): void {
+  if (!draft.packaged || draft.unit !== draft.packOuter) return;
+  const other = outerUnitChoices(app, draft).find(outer => outer !== draft.unit);
+  if (other) Object.assign(draft, { packOuter: other, outerChosen: true });
 }
 
 /** 可选的包装单位，以及应该选中哪个。reset 表示类型或分类刚换过，按新的默认值选。 */
 export function unitChoices(app: LegacyApp, draft: StockDraft, reset = false): { unit: string; choices: { unit: string; old: boolean }[] } {
   const { category, source, packaged, packOuter } = draft, editing = isEditing(draft);
-  const { units: allowed } = formOptions(app, draft);
+  // 以前按片、按粒入库的，数量就是片数，不能改成盒
+  const { units: allowed } = editing && isPill(source?.unit) ? { units: ['片', '粒'] } : formOptions(app, draft);
+  const units = [...allowed];
   // 内包装不能和外包装相同
-  const units = allowed.filter(unit => !packaged || unit !== packOuter);
-  const fallback = allowed[0]!;
+  const fallback = allowed.find(value => !packaged || value !== packOuter) ?? allowed[0]!;
   let unit = draft.unit;
   if (reset) {
     if (!(draft.unitChosen && !editing && unit)) unit = fallback;
   } else if (unit && !units.includes(unit)) {
     // 旧商品用的单位不在列表里也留着
-    const own = editing || (source?.category === category && draft.subtype === source.subtype && unit === source.unit);
-    const sameAsOuter = packaged && unit === packOuter && !(editing && source?.purchasePackaging?.outerUnit === unit);
-    if (own && !sameAsOuter) units.push(unit);
+    if (editing || (source?.category === category && draft.subtype === source.subtype && unit === source.unit)) units.push(unit);
   }
-  if (!units.includes(unit)) unit = units.includes(fallback) ? fallback : units[0] ?? '';
-  return { unit, choices: units.map(value => ({ unit: value, old: !allowed.includes(value) || (packaged && value === packOuter) })) };
+  const sameAsOuter = packaged && unit === packOuter && !(editing && source?.purchasePackaging?.outerUnit === unit && source.unit === unit);
+  if (!units.includes(unit) || sameAsOuter) unit = fallback;
+  return { unit, choices: units.map(value => ({ unit: value, old: !formOptions(app, draft).units.includes(value) })) };
 }
 
 // ---- 投喂单位换算 ----
@@ -334,13 +349,13 @@ export function unitChoices(app: LegacyApp, draft: StockDraft, reset = false): {
 export function usageRules(app: LegacyApp, draft: StockDraft) {
   const { category, subtype, source, usageUnit, usageAmount } = draft;
   const rule = ruleOf(app, draft);
-  const fixedUnit = rule.feedUnit ?? '', pieceUnits = rule.feedUnits ?? [], liquid = Boolean(rule.selectLiquidUnit), stockUnit = draft.unit || '件';
+  const fixedUnit = rule.feedUnit ?? '', pieceUnits = rule.feedUnits ?? [], stockUnit = draft.unit || '件';
   // 以前猫条按盒、包入库，要留着换算
   const oldStick = category === 'treat' && fixedUnit === '支' && source !== null && source.unit !== '支' && source.category === category && source.subtype === subtype;
   const conflicting = Boolean(usageAmount && usageUnit === stockUnit && Number(usageAmount) !== 1);
   return {
-    help: rule.help ?? '', fixedUnit, pieceUnits, liquid, stockUnit, conflicting, oldStick,
-    oldUnit: Boolean(usageUnit && ((fixedUnit && usageUnit !== fixedUnit && !pieceUnits.includes(usageUnit)) || (liquid && !['滴', 'ml'].includes(usageUnit)))),
+    help: rule.help ?? '', fixedUnit, pieceUnits, stockUnit, conflicting, oldStick,
+    oldUnit: Boolean(usageUnit && fixedUnit && usageUnit !== fixedUnit && !pieceUnits.includes(usageUnit)),
     inline: rule.conversionLayout === 'inline' || oldStick || conflicting,
     hidden: ['dry', 'can', 'supplies'].includes(category) || (rule.conversionLayout === 'none' && !oldStick && !conflicting) || (!subtype && !usageUnit && !usageAmount)
   };
@@ -384,7 +399,7 @@ export function openingState(app: LegacyApp, draft: StockDraft) {
 export function settle(app: LegacyApp, draft: StockDraft): void {
   const editing = isEditing(draft);
   if (!editing) {
-    if (!draft.packaged) draft.mixed = false;
+    if (!draft.packaged || !hasFlavors(app, draft)) draft.mixed = false;
     if (!mixing(draft)) draft.flavors = [];
   }
   settleOuter(app, draft);

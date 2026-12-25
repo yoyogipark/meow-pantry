@@ -222,13 +222,12 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 }
 
 /* 7.1 Today totals */
-#viewDaily #dailyHome #dailyTotals.ios-card::before {
-  content: ""; position: absolute; top: -9px; left: 46px; width: 54px; height: 17px;
-  background: var(--tape-yellow); transform: rotate(3deg); opacity: .93; pointer-events: none;
-}
 #viewDaily #dailyHome #dailyTotals .daily-total-grid { display: flex; gap: var(--space-10); }
 #viewDaily #dailyHome #dailyTotals .daily-total-grid > * { flex: 1; min-width: 0; }
+#viewDaily #dailyHome #dailyTotals .daily-total-label { display: flex; align-items: center; gap: var(--space-6); min-width: 0; }
+#viewDaily #dailyHome #dailyTotals .daily-total-label svg { flex: none; width: 16px; height: 16px; margin: 0; }
 #viewDaily #dailyHome #dailyTotals .daily-total-label > .daily-support {
+  display: inline-flex; align-items: center; gap: var(--space-4);
   color: var(--muted); font-size: var(--fs-label); font-weight: var(--fw-semibold); white-space: nowrap;
 }
 #viewDaily #dailyHome #dailyTotals .daily-total-values { white-space: nowrap; }
@@ -239,9 +238,31 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewDaily #dailyHome #dailyTotals :is(.daily-total-unit, .daily-target) {
   color: var(--muted); font-size: var(--fs-label-sm); font-weight: var(--fw-semibold); white-space: nowrap;
 }
-#viewDaily #dailyHome #dailyTotals .daily-total-track { height: 7px; margin-top: var(--space-6); border-radius: var(--radius-4); background: var(--track); }
-#viewDaily #dailyHome #dailyTotals .daily-total-track span { border-radius: var(--radius-4); background: var(--feed-green); }
-#viewDaily #dailyHome #dailyTotals .daily-total-track .is-over { background: var(--tone-soon-bar); }
+#viewDaily #dailyHome #dailyTotals :is(.daily-total-badge, .daily-total-over) { color: var(--tone-soon-text); font-size: var(--fs-support); font-weight: var(--fw-bold); line-height: 16px; white-space: nowrap; }
+#viewDaily #dailyHome #dailyTotals .daily-total-badge[data-status="ok"] { color: var(--tone-fresh-text); }
+#viewDaily #dailyHome #dailyTotals .daily-total-badge[data-status="none"] { color: var(--muted); font-weight: var(--fw-semibold); }
+/* 五只小猫爪（和猫咪档案「距离生日」下面那排一样）：整条按爪印镂空，颜色从左边铺过来 */
+#viewDaily #dailyHome #dailyTotals .daily-total-track {
+  --paw-fill: var(--cat-head-orange); width: 100%; max-width: 95px; height: 17px; margin-top: var(--space-6); background-color: var(--track);
+  -webkit-mask-image: var(--paw-mask); -webkit-mask-size: 20% 100%; -webkit-mask-repeat: repeat-x; -webkit-mask-position: 0 50%;
+  mask-image: var(--paw-mask); mask-size: 20% 100%; mask-repeat: repeat-x; mask-position: 0 50%;
+}
+#viewDaily #dailyHome #dailyTotals [data-category="can"] .daily-total-track { --paw-fill: var(--cat-head-yellow); }
+#viewDaily #dailyHome #dailyTotals [data-category="freeze"] .daily-total-track { --paw-fill: var(--cat-head-blue); }
+#viewDaily #dailyHome #dailyTotals .daily-total-track span { display: block; height: 100%; background-color: var(--paw-fill); }
+#viewDaily #dailyHome #dailyTotals .daily-total-none { height: 17px; margin-top: var(--space-6); color: var(--muted); font-size: var(--fs-support); line-height: 17px; white-space: nowrap; }
+#viewDaily #dailyHome #dailyTotals .daily-total-unset .daily-total-none { color: var(--orange-text); font-weight: var(--fw-bold); }
+/* 零食单独一行，品名和克数用点线对齐，和当日明细一样 */
+#viewDaily #dailyHome #dailyTotals .daily-total-treat { display: flex; align-items: baseline; gap: var(--space-8); margin-top: var(--space-12); padding-top: var(--space-8); border-top: 1px dashed var(--note-dash); color: var(--muted); font-size: var(--fs-body); font-weight: var(--fw-semibold); }
+#viewDaily #dailyHome #dailyTotals .daily-total-treat strong { margin-right: 1px; color: var(--ink); font-size: var(--fs-title); font-weight: var(--fw-heavy); }
+.daily-leader { flex: 1; min-width: 14px; border-bottom: 2px dotted var(--note-dash); transform: translateY(-3px); }
+
+/* 三张卡标题前的小图标块 */
+.daily-title-icon { display: grid; flex: none; width: 28px; height: 28px; place-items: center; border-radius: var(--radius-10); background: var(--note-paper-orange); color: var(--meal-ink-orange); }
+.daily-title-icon[data-tone="totals"] { background: var(--note-paper-yellow); color: var(--meal-ink-yellow); }
+.daily-title-icon[data-tone="records"] { background: var(--note-paper-green); color: var(--meal-ink-green); }
+.daily-title-icon svg { width: 16px; height: 16px; margin: 0; }
+.daily-title-icon .trip-icon { width: 20px; height: 20px; }
 
 /* 7.2 Day detail */
 
@@ -282,15 +303,31 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .meal-tip { display: flex; align-items: center; gap: var(--space-8); margin: 0; padding: var(--space-10) var(--space-12); border-radius: var(--radius-16); background: var(--color-primary-soft); color: var(--text-body); font-size: var(--fs-support); line-height: 1.5; }
 .meal-tip svg { flex: none; width: 18px; height: 18px; color: var(--color-primary-text); }
 
-/* 每日记录：标签 + 白卡缝线。底色用白卡，不和页面背景混在一起 */
-.meal-pad.stitch-pad { padding: var(--space-14) var(--space-14) var(--space-12); border: var(--page-card-border); border-radius: var(--page-card-radius); outline-color: var(--note-dash); outline-offset: -7px; background: var(--page-card-bg); box-shadow: var(--page-card-shadow); }
-.has-tabs > .meal-pad.stitch-pad { padding-top: var(--space-16); }
-.meal-tabs .index-tab { min-width: 0; }
-:is(.meal-tabs .index-tab, .meal-mini, .meal-actions button) { touch-action: manipulation; }
-.meal-tabs .index-tab.active { background: var(--page-card-bg); }
-.meal-tabs .index-tab > svg { width: 15px; height: 15px; margin: 0; }
-.meal-tabs .index-tab > span { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
-.meal-tabs--5 .index-tab > svg { display: none; }
+/* 每日记录的今日餐单：小食堂。白卡顶上一排遮阳篷，木牌挂在篷下切换餐单 */
+.meal-pad { position: relative; box-sizing: border-box; padding: 40px var(--space-14) var(--space-14); border: var(--page-card-border); border-radius: var(--page-card-radius); background: var(--page-card-bg); box-shadow: var(--page-card-shadow); }
+/* 描边用外层的投影：镂空会把写在同一个元素上的线一起切掉。52px 一深一浅，按卡片宽度取整 */
+.meal-awning { position: absolute; top: -1px; right: -1px; left: -1px; height: 30px; overflow: hidden; border-radius: var(--page-card-radius) var(--page-card-radius) 0 0; filter: drop-shadow(0 1px 0 var(--awning-line)); pointer-events: none; }
+.meal-awning::before {
+  content: ""; position: absolute; inset: 0 0 2px; background: linear-gradient(90deg, var(--awning-main) 50%, var(--awning-light) 50%) 0 0 / 52px 100% round;
+  -webkit-mask-image: linear-gradient(black 0 0), radial-gradient(25% 100% at 25% 0, black 97%, transparent), radial-gradient(25% 100% at 75% 0, black 97%, transparent);
+  -webkit-mask-size: 100% 17px, 52px 11px, 52px 11px; -webkit-mask-position: 0 0, 0 100%, 0 100%; -webkit-mask-repeat: no-repeat, round no-repeat, round no-repeat;
+  mask-image: linear-gradient(black 0 0), radial-gradient(25% 100% at 25% 0, black 97%, transparent), radial-gradient(25% 100% at 75% 0, black 97%, transparent);
+  mask-size: 100% 17px, 52px 11px, 52px 11px; mask-position: 0 0, 0 100%, 0 100%; mask-repeat: no-repeat, round no-repeat, round no-repeat;
+}
+.meal-signs { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--space-8); margin: -3px 0 var(--space-12); }
+.meal-sign { position: relative; display: flex; box-sizing: border-box; height: 32px; min-width: 0; align-items: center; justify-content: center; gap: var(--space-4); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-8); background: var(--sign-bg); color: var(--sign-ink); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-bold); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* 两根挂绳；点按范围上下各放大 6 */
+.meal-sign::before { content: ""; position: absolute; top: -10px; right: 20%; left: 20%; height: 10px; border: solid var(--sign-string); border-width: 0 1.5px; }
+.meal-sign::after { content: ""; position: absolute; inset: -6px 0; }
+.meal-sign.active { background: var(--color-primary); color: var(--text-on-accent); font-weight: var(--fw-heavy); }
+.meal-sign:focus-visible { outline: 2px solid var(--color-primary-text); outline-offset: 2px; }
+.meal-sign > svg { flex: none; width: 15px; height: 15px; margin: 0; }
+.meal-sign.active > svg, .meal-sign.active > svg * { stroke: currentColor; }
+.meal-sign > span { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+.meal-signs--5 { gap: var(--space-4); }
+.meal-signs--5 .meal-sign { padding: 0; font-size: var(--fs-support); }
+.meal-signs--5 .meal-sign > svg { display: none; }
+:is(.meal-sign, .meal-mini, .meal-actions button) { touch-action: manipulation; }
 [data-meal-row="breakfast"], [data-meal-card="breakfast"] { --meal-paper: var(--meal-paper-yellow); --meal-ink: var(--meal-ink-yellow); --cat-head: var(--cat-head-yellow); --magnet-main: var(--cat-head-yellow); }
 [data-meal-row="lunch"], [data-meal-card="lunch"] { --meal-paper: var(--meal-paper-orange); --meal-ink: var(--meal-ink-orange); --cat-head: var(--cat-head-orange); --magnet-main: var(--cat-head-orange); }
 [data-meal-row="afternoon"], [data-meal-card="afternoon"] { --meal-paper: var(--meal-paper-green); --meal-ink: var(--meal-ink-green); --cat-head: var(--magnet-green); --magnet-main: var(--magnet-green); }
@@ -298,26 +335,34 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 [data-meal-row="late_night"], [data-meal-card="late_night"] { --meal-paper: var(--meal-paper-mauve); --meal-ink: var(--meal-ink-mauve); --cat-head: var(--meal-magnet-mauve); --magnet-main: var(--meal-magnet-mauve); }
 [data-meal-row="snack"], [data-meal-card="snack"] { --meal-paper: var(--meal-paper-pink); --meal-ink: var(--meal-ink-pink); --cat-head: var(--magnet-pink); }
 /* 小猫磁铁坐在标题和「修改」中间的空里，所以间距比别处小 */
-.meal-today-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-10); margin-bottom: var(--space-8); }
+.meal-today-head { display: flex; align-items: center; gap: var(--space-8); margin-bottom: var(--space-10); }
+.meal-today-head > :last-child { margin-left: auto; }
 .meal-today-head + .meal-notes--bare { margin-top: var(--space-14); }
 .meal-head-actions { display: flex; align-items: center; gap: var(--space-10); }
 /* 高 24，比行内按钮再小一圈；标题行仍是 22，卡片不变高 */
 .meal-trip-btn.ios-btn-s { position: relative; height: 24px; min-height: 24px; margin: -1px 0; padding: 0 var(--space-8) 0 var(--space-6); font-size: var(--fs-support); gap: 3px; }
 .meal-trip-btn::after { content: ""; position: absolute; inset: -10px 0; }
-/* 有标签时标题行往下让 3px，按钮不贴着标签，离下面的大便签也留出空 */
-.has-tabs .meal-today-head { margin-top: 3px; margin-bottom: 7px; }
-/* 换餐单要用的照片：叠在大便签底下，被它盖住（真的画出来，浏览器才会保留解码好的图） */
+/* 换餐单要用的照片：叠在大卡底下，被它盖住（真的画出来，浏览器才会保留解码好的图） */
 .meal-notes { position: relative; }
 .meal-preload { position: absolute; top: 18px; left: 18px; width: 60px; height: 60px; pointer-events: none; }
-/* 都喂完时没有大便签盖着：继续读照片，但不能看见 */
+/* 都喂完时没有大卡盖着：继续读照片，但不能看见 */
 .meal-preload--bare { opacity: 0; }
 .meal-preload img { position: absolute; inset: 0; width: 60px; height: 60px; object-fit: cover; }
 .meal-now, .meal-others { z-index: 1; }
-/* 现在这顿：大便签，猫头磁铁。纸色调淡，橙色按钮才显眼。
+/* 现在这顿：大菜单卡，猫头磁铁。一圈淡格子是透明边框下面透出来的，里面是浅底，橙色按钮才显眼。
    高度固定：放得下「哪一顿 + 份量 + 两行商品名」，换着看哪一顿都不跳；说明换到下面时商品名只留一行 */
-.meal-notes > .meal-now { --note-tilt: -.8deg; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-12); min-height: 97px; padding: var(--space-8) var(--space-12) var(--space-6); background-color: color-mix(in srgb, var(--meal-paper) 68%, var(--page-card-bg)); }
-.meal-now .cat-magnet { top: -15px; width: 30px; height: 24px; margin-left: -15px; }
-.meal-photos > span { display: block; padding: var(--space-4); border-radius: var(--radius-8); background: var(--meal-frame); box-shadow: var(--note-shadow); transform: rotate(-3deg); }
+.meal-now {
+  --check: color-mix(in srgb, var(--meal-ink) var(--meal-check), transparent); --card-tint: color-mix(in srgb, var(--meal-paper) 28%, var(--page-card-bg));
+  position: relative; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-12);
+  min-height: 110px; padding: var(--space-6) var(--space-10); border: 7px solid transparent; border-radius: var(--radius-18); box-shadow: var(--mood-note-shadow);
+  background:
+    linear-gradient(var(--card-tint) 0 0) padding-box,
+    repeating-linear-gradient(90deg, var(--check) 0 8px, transparent 8px 16px) border-box,
+    repeating-linear-gradient(var(--check) 0 8px, transparent 8px 16px) border-box,
+    linear-gradient(color-mix(in srgb, var(--meal-paper) 60%, var(--page-card-bg)) 0 0) border-box;
+}
+.meal-now .cat-magnet { top: -21px; width: 30px; height: 24px; margin-left: -15px; }
+.meal-photos > span { display: block; padding: var(--space-4); border-radius: var(--radius-8); background: var(--meal-frame); box-shadow: var(--note-shadow); }
 .meal-photos img { display: block; width: 60px; height: 60px; border-radius: var(--radius-6); object-fit: cover; }
 .meal-photos--pair { width: 62px; }
 .meal-photos--pair > span { width: 44px; box-sizing: border-box; }
@@ -349,12 +394,12 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .meal-now--long .meal-line > span:first-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: var(--fs-caption); line-height: 1.16; overflow-wrap: anywhere; white-space: normal; }
 .meal-now--long .meal-photos--pair { display: none; }
 .meal-now--long.meal-now--pair { grid-template-columns: minmax(0, 1fr) auto; }
-/* 其他几顿：小便签，小磁铁 */
+/* 其他几顿：小卡，小磁铁 */
 .meal-others { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--space-10); isolation: isolate; }
 .meal-now + .meal-others { margin-top: var(--space-14); }
 /* 六张一排太窄，分两排。张数由 TodayPlan.tsx 写进 class：iPhone 上用 :has() 数，换便签后会数错 */
 .meal-others--6 { grid-auto-columns: auto; grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--space-14); }
-.meal-mini { display: grid; width: 100%; min-height: 46px; padding: var(--space-8) var(--space-2) var(--space-4); align-content: center; justify-items: center; background-color: color-mix(in srgb, var(--meal-paper) 80%, var(--page-card-bg)); font: inherit; cursor: pointer; }
+.meal-mini { --magnet-size: 11px; position: relative; box-sizing: border-box; display: grid; width: 100%; min-width: 0; min-height: 56px; padding: var(--space-10) var(--space-2) var(--space-6); align-content: center; justify-items: center; border: 0; border-radius: var(--radius-12); background-color: color-mix(in srgb, var(--meal-paper) 75%, var(--page-card-bg)); box-shadow: var(--mood-note-shadow); color: var(--text-title); font: inherit; cursor: pointer; }
 .meal-mini-name { color: var(--text-body); font-size: var(--fs-support); line-height: 1.3; position: relative; }
 .meal-mini-value { display: inline-flex; align-items: baseline; color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); font-variant-numeric: tabular-nums; line-height: 1.25; white-space: nowrap; }
 .meal-mini-value small { margin-left: 1px; font-size: var(--fs-support); font-weight: var(--fw-semibold); }
@@ -403,7 +448,11 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .daily-record-copy { display: contents; }
 .daily-record-copy > * { grid-column: 3; min-width: 0; margin: 0; }
 .daily-record:not(.daily-record--ask) .daily-record-copy > .daily-support { grid-column: 3 / span 2; grid-row: 2; }
-.daily-record-title-line { display: flex; grid-row: 1; align-items: center; gap: var(--space-6); }
+/* 品名和份量之间一排小点，像菜单上的价目；用药的表情跟着品名，点线排在表情后面 */
+.daily-record-copy > .daily-record-name, .daily-record-title-line { display: flex; align-items: baseline; gap: var(--space-8); }
+:is(.daily-record-copy > .daily-record-name, .daily-record-title-line)::after { content: ""; flex: 1; min-width: 14px; border-bottom: 2px dotted var(--note-dash); transform: translateY(-3px); }
+.daily-record--ask .daily-record-name::after { display: none; }
+.daily-record-title-line { grid-row: 1; }
 .daily-record-name.daily-card-title { grid-row: 1; min-width: 0; margin: 0; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); line-height: 19px; overflow-wrap: anywhere; }
 .daily-record-copy > .daily-support { margin-top: 1px; color: var(--text-muted); font-size: var(--fs-support); line-height: 17px; overflow-wrap: anywhere; }
 .daily-record-slot { font-weight: var(--fw-semibold); }
@@ -426,12 +475,10 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .meal-news { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); margin-top: var(--space-10); color: var(--text-muted); font-size: var(--fs-support); line-height: 1.45; }
 .meal-news .ios-btn-text { flex: none; }
 /* 只剩一顿：并排放；一顿好几样时太挤，改成下面一条 */
-/* 一整条很长，歪一点点就够，不然两头会碰到缝线 */
-.meal-notes:not(.meal-notes--side) > .meal-others--one > .meal-mini { --note-tilt: -.5deg; }
 /* 小屏上五张一排：「✓ 07:40」要放得下 */
 @media (max-width: 359px) {
   .meal-others--5 { gap: var(--space-6); }
-  /* 「还没记」再往上，放进大小便签之间的空隙，不压旁边的餐名 */
+  /* 「还没记」再往上，放进大小卡片之间的空隙，不压旁边的餐名 */
   .meal-others--5 .meal-mini-name { position: static; }
   .meal-others--5 .meal-late { top: -10px; left: calc(50% + 7px); transform: rotate(5deg); }
   .meal-others--5 .meal-mini--fed .meal-mini-value { font-size: var(--fs-support); }

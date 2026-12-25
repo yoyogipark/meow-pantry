@@ -2974,11 +2974,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 
 /* today totals */
 #dailyTotals .daily-total-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-#dailyTotals .daily-total-label { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); min-width: 0; }
-#dailyTotals .daily-total-over { color: var(--tone-soon-text); font-size: var(--fs-support); font-weight: var(--fw-heavy); white-space: nowrap; }
 #dailyTotals .daily-total-values strong { color: var(--text-title); }
-#dailyTotals .daily-total-track span { background: var(--palette-5e9e6a); }
-#dailyTotals .daily-total-track .is-over { width: 100% !important; }
 
 /* detail card */
 #viewDaily .daily-detail-card { padding: var(--space-14); background: var(--palette-ffffff); }
@@ -3037,17 +3033,10 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
   flex: none; background: var(--secondary-bg); color: var(--status-neutral-text);
 }
 #dailyTotals .daily-heading > .daily-total-meta { margin-left: auto; }
-#dailyTotals .daily-total-status { display: flex; align-items: center; gap: 5px; min-height: 20px; margin-top: 7px; }
-#dailyTotals .daily-total-badge { flex: none; }
-#dailyTotals .daily-total-badge[data-status="ok"] { background: var(--history-ok-bg); color: var(--tone-fresh-text); }
-#dailyTotals .daily-total-badge[data-status="low"] { background: var(--history-low-bg); color: var(--tone-soon-text); }
-#dailyTotals .daily-total-badge[data-status="over"] { background: var(--history-over-bg); color: var(--tone-soon-text); }
-#dailyTotals .daily-total-badge[data-status="none"] { background: var(--secondary-bg); color: var(--status-neutral-text); }
-#dailyTotals .daily-total-note { min-width: 0; overflow: hidden; color: var(--text-muted); font-size: var(--fs-caption); text-overflow: ellipsis; white-space: nowrap; }
 
 /* ===== v6: header count text; rows share one two-column grid ===== */
-#viewDaily .daily-detail-card .daily-detail-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); margin: 0 0 var(--space-12); }
-#viewDaily .daily-detail-card .daily-detail-count { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#viewDaily .daily-detail-card .daily-detail-heading { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-8); margin: 0 0 var(--space-12); }
+#viewDaily .daily-detail-card .daily-detail-count { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
 #viewDaily .daily-detail-card .daily-detail-count:empty { display: none; }
 
 /* ===== v7: reminder bar — identical header open/closed, page-scale rows ===== */
@@ -3055,14 +3044,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
   box-sizing: border-box; align-items: center;
 }
 #dailyMedReminders .med-reminder-group > .daily-care-reminder-summary .med-reminder-copy { min-width: 0; }
-/* treat (no target) sits below the three columns */
-#dailyTotals .daily-total-treat {
-  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-8); margin-top: var(--space-12); padding-top: var(--space-10); border-top: 1.5px dashed var(--palette-ead9c3);
-}
-#dailyTotals .daily-total-treat-main { display: inline-flex; align-items: baseline; gap: var(--space-6); color: var(--text-muted); font-size: var(--fs-body); }
-#dailyTotals .daily-total-treat-main strong { color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); }
-#dailyTotals .daily-total-treat-main > span:last-child { font-size: var(--fs-support); }
-#dailyTotals .daily-total-treat-note { color: var(--palette-a8927e); font-size: var(--fs-support); white-space: nowrap; }
 
 /* ===== v8: 历史记录 page ===== */
 

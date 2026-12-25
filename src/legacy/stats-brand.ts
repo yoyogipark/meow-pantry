@@ -1,6 +1,6 @@
 // 整理「品牌与偏好」要显示的内容。
 
-import type { BrandEntry, BrandScope, BrandView, CareSummary, FoodKey, FoodPreference } from '../ui/stats/types';
+import type { BrandEntry, BrandScope, BrandView, CareView, FoodKey, FoodPreference, PreferenceProduct } from '../ui/stats/types';
 import type { Currency, LegacyApp, LegacyLog, UniqueProduct } from './globals';
 
 type Recent = ReturnType<LegacyApp['Stats']['computeOverviewMetrics']>['recent30'];
@@ -19,35 +19,42 @@ const sum = (values: Iterable<number>) => Array.from(values).reduce((total, valu
 export function buildBrandView(app: LegacyApp, recent: Recent, today: string): BrandView {
   const { Utils } = app;
   return {
-    feedCount: Utils.formatQuantity(recent.food.length, '次'),
+    feedCount: Utils.formatNumber(recent.food.length),
     feedEmpty: !recent.all.length ? { message: '暂无喂食记录，去「每日记录」添加。', small: false }
       : !recent.food.length ? { message: '近 30 天暂无普通食品记录', small: true } : null,
     foods: foodPreferences(app, recent.food, today),
-    care: [
-      careSummary(app, recent.med, 'med', '用药', 'pill'),
-      careSummary(app, recent.nursing, 'nursing', '护理', 'sparkles'),
-      careSummary(app, recent.supp, 'supp', '营养品', 'bottle')
-    ],
+    care: buildCare(app, recent),
+    shown: app.state.recentShown === 'care' ? 'care' : 'food',
     ...brandArchive(app)
   };
 }
 
+// ---- 按商品计数 ----
+
+type Products = Map<string, { brand: string; name: string; spec: string; count: number }>;
+function countProduct({ Domain, Utils }: LegacyApp, products: Products, log: LegacyLog): void {
+  const product = Domain.resolveLogProduct(log, true);
+  let id = Domain.getProductGroupKey(product);
+  if (product === log && log.itemId) id = JSON.stringify([id, log.itemId]); // 商品已删除：按原批次分开算
+  const row = products.get(id);
+  if (row) row.count++;
+  else products.set(id, { brand: product.brand ?? '', name: product.name, spec: Utils.formatItemSpec(product), count: 1 });
+}
+/** 从多到少。 */
+const productRows = ({ Utils }: LegacyApp, products: Products): PreferenceProduct[] => Array.from(products).sort(([, a], [, b]) => b.count - a.count)
+  .map(([key, row]) => ({ key, brand: realBrand(row.brand), name: row.name, spec: row.spec, count: Utils.formatNumber(row.count) }));
+
 // ---- 近 30 天喂食 ----
 
 function foodPreferences(app: LegacyApp, logs: LegacyLog[], today: string): FoodPreference[] {
-  const { Utils, Domain, UI } = app;
-  const byCategory = new Map<FoodKey, { logs: LegacyLog[]; products: Map<string, { brand: string; name: string; spec: string; count: number }> }>();
+  const { Utils, UI } = app;
+  const byCategory = new Map<FoodKey, { logs: LegacyLog[]; products: Products }>();
   for (const log of logs) {
     const key = foodKeys.includes(log.category as FoodKey) ? log.category as FoodKey : 'other';
     if (!byCategory.has(key)) byCategory.set(key, { logs: [], products: new Map() });
     const group = byCategory.get(key)!;
     group.logs.push(log);
-    const product = Domain.resolveLogProduct(log, true);
-    let id = Domain.getProductGroupKey(product);
-    if (product === log && log.itemId) id = JSON.stringify([id, log.itemId]); // 商品已删除：按原批次分开算
-    const row = group.products.get(id);
-    if (row) row.count++;
-    else group.products.set(id, { brand: product.brand ?? '', name: product.name, spec: Utils.formatItemSpec(product), count: 1 });
+    countProduct(app, group.products, log);
   }
   // 零食和其他按「今天以前有喂食记录的天数」算日均
   const pastDates = new Set(logs.map(log => log.date).filter(date => date && date < today));
@@ -83,35 +90,43 @@ function foodPreferences(app: LegacyApp, logs: LegacyLog[], today: string): Food
       summary: isStaple ? `${total}·吃${Utils.formatNumber(dates.size)}天${average && '·日均' + average}`
         : `${missing === count ? '投喂量不完整' : total}·日均${average || '—'}·按${Utils.formatNumber(days.length)}天计`,
       summaryTitle: missing ? '有记录无法准确换算克数，未计入' : '近30天累计投喂量',
-      products: Array.from(group.products).sort(([, a], [, b]) => b.count - a.count).map(([id, row]) =>
-        ({ key: id, brand: realBrand(row.brand), name: row.name, spec: row.spec, count: Utils.formatNumber(row.count) }))
+      products: productRows(app, group.products)
     };
   });
 }
 
 // ---- 近 30 天健康与护理 ----
 
-function careSummary({ Domain, Utils }: LegacyApp, logs: LegacyLog[], kind: CareSummary['kind'], label: string, icon: string): CareSummary {
-  // 同名的放一起；药品再按品牌分开计数。
-  const byName = new Map<string, Map<string, number>>();
-  for (const log of logs) {
-    const product = kind === 'nursing' ? null : Domain.resolveLogProduct(log);
-    const names = product ? [product.name] : log.careProjects?.length ? log.careProjects : [log.careOther || '护理'];
-    const brand = kind === 'med' ? realBrand(product?.brand) || realBrand(log.brand) : '';
-    for (const name of names) {
-      const fullName = brand ? brand + ' ' + name : name;
-      if (!byName.has(name)) byName.set(name, new Map());
-      const counts = byName.get(name)!;
-      counts.set(fullName, (counts.get(fullName) || 0) + 1);
-    }
+/** 用药、营养品和喂食一样按商品列；护理没有品牌和商品，按项目列，写上次是几天前。没有记录的收成一行小字。 */
+function buildCare(app: LegacyApp, { med, nursing, supp }: Recent): CareView {
+  const { Utils } = app, today = Utils.getTodayStr();
+  const ago = (date: string) => {
+    const days = Utils.diffDaysBetween(date, today) ?? 0;
+    return days > 0 ? `${days} 天前` : '今天';
+  };
+  const latest = (logs: LegacyLog[]) => logs.reduce((last, log) => log.date > last ? log.date : last, '');
+  const products = (kind: 'med' | 'supp', label: string, icon: string, logs: LegacyLog[]) => {
+    const rows: Products = new Map();
+    for (const log of logs) countProduct(app, rows, log);
+    const last = latest(logs), days = ago(last);
+    return { kind, label, icon, count: Utils.formatQuantity(logs.length, '次'), last: days === '今天' ? days : '上次 ' + days, products: productRows(app, rows) };
+  };
+  const projects = new Map<string, LegacyLog[]>();
+  for (const log of nursing) {
+    // 自己填的可能一次写了几样：「剪毛、清洁眼角」
+    const names = (log.careProjects?.length ? log.careProjects : [log.careOther || '护理']).flatMap(name => name.split(/[、，,]/)).map(name => name.trim()).filter(Boolean);
+    for (const name of new Set(names)) projects.set(name, [...projects.get(name) ?? [], log]);
   }
-  const details = Array.from(byName.values()).sort((a, b) => sum(b.values()) - sum(a.values())).flatMap(counts => Array.from(counts));
-  const view = ([name, count]: [string, number]) => ({ name, count: Utils.formatNumber(count) });
+  const items = Array.from(projects).sort(([, a], [, b]) => b.length - a.length);
   return {
-    kind, label, icon,
-    count: Utils.formatNumber(sum(details.map(([, count]) => count))),
-    ranked: details.slice().sort(([, a], [, b]) => b - a).map(view),
-    items: details.map(detail => ({ ...view(detail), iconHtml: kind === 'nursing' ? Utils.nursingProjectIcon(detail[0]) : '' }))
+    med: med.length ? products('med', '用药', 'pill', med) : null,
+    supp: supp.length ? products('supp', '营养品', 'bottle', supp) : null,
+    nursing: items.length ? {
+      count: Utils.formatQuantity(sum(items.map(([, logs]) => logs.length)), '次'),
+      projects: items.map(([name, logs]) => ({ name, iconHtml: Utils.nursingProjectIcon(name), count: Utils.formatNumber(logs.length), last: ago(latest(logs)) }))
+    } : null,
+    count: Utils.formatNumber(med.length + supp.length + sum(items.map(([, logs]) => logs.length))),
+    none: [!med.length && '用药', !items.length && '护理', !supp.length && '营养品'].filter(Boolean).join('、')
   };
 }
 

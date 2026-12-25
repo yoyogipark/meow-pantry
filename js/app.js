@@ -460,7 +460,7 @@
             '[data-action="card-menu"], [data-compact-detail], [data-redeemed-detail], [data-stock-detail], [data-compact-tip], [data-shelf-progress], [data-open-progress], ' +
             '#closeLightboxBtn, #lightboxDots [data-photo-index], #closePantryDetailBtn, #closeHistoryModalBtn, #dailyHistoryBack, ' +
             '#categoryBar [data-cat], #prevPageBtn, #nextPageBtn, #pageSizeBtn, #pageJumpBtn, .list-pagination [data-page-choice], #statsSubTabSwitch [data-stats-subtab], ' +
-            '#palGroupSwitch [data-pal-group], #palTierTabBar [data-tier-tab], ' +
+            '#palGroupSwitch [data-pal-group], #recent30Switch [data-recent], #palTierTabBar [data-tier-tab], ' +
             '#brandScopeBar [data-brand-scope], #brandCurrencyBar [data-brand-currency], #brandSortBtn, #brandShowAllBtn, ' +
             '#dailyWeekDays [data-daily-date], #dailyHistoryFilters [data-daily-history-filter], ' +
             '#dailyHistoryMore, #dailyHistoryList [data-daily-history-date], #prevHistoryPageBtn, #nextHistoryPageBtn, #historyPageJumpBtn, ' +

@@ -10,7 +10,7 @@ export function Dates({ view, values, actions, shell }: { view: StockFormView['d
   return (
     <div id="stockFormDates" className="stock-form-dates" data-mode={mode}>
       <div className="stock-form-card-head">
-        <h3 className="stock-form-section-title">日期与保鲜</h3>
+        <h3 className="stock-form-section-title">{view.food ? '日期与保鲜' : '日期与期限'}</h3>
         <Segments id="stockDateMode" className={cx('seg--s', !view.canChooseMode && 'hidden-view')} label="日期类型" attribute="data-stock-date" data={{ 'data-mode': mode }} value={mode}
           options={[{ value: 'production', label: '填生产日期' }, { value: 'expiry', label: '填到期日期' }]} onSelect={actions.selectDateMode} />
       </div>
@@ -20,12 +20,12 @@ export function Dates({ view, values, actions, shell }: { view: StockFormView['d
       </div>
       <div className="stock-form-date-grid">
         <div id="stockProductionField" className={cx(!view.showProduced && 'hidden-view')}>
-          <label htmlFor="fieldProdDate">{'生产日期 '}<Required className="stock-date-star" /><span id="productionDatePending" className={cx(!view.producedPending && 'hidden-view')}>待确认</span></label>
+          <label htmlFor="fieldProdDate">{'生产日期 '}{!optional && <Required className="stock-date-star" />}<span id="productionDatePending" className={cx(!view.producedPending && 'hidden-view')}>待确认</span></label>
           <DateBox id="fieldProdDate" value={values.produced} onClick={actions.confirmProduced} />
         </div>
         <div id="stockExpiryField" className={cx(!view.showExpires && 'hidden-view')} data-tier={tier}>
           <label htmlFor="fieldExpDate">
-            {'到期日期 '}<Required className="stock-date-star" /><span id="fieldExpDateEstimate" className={estimatedBadge}>推算</span><span id="stockExpiryDays" className="stock-form-label-hint">{view.expiryDays}</span>
+            {'到期日期 '}{!optional && <Required className="stock-date-star" />}<span id="fieldExpDateEstimate" className={estimatedBadge}>推算</span><span id="stockExpiryDays" className="stock-form-label-hint">{view.expiryDays}</span>
           </label>
           <DateBox id="fieldExpDate" value={values.expires} badge={<span id="fieldExpDateInlineEstimate" className={estimatedBadge} aria-hidden="true">推算</span>} />
         </div>
@@ -43,7 +43,7 @@ export function Dates({ view, values, actions, shell }: { view: StockFormView['d
           ))}
         </LabeledPicks>
         <div id="openLimitColWrap">
-          <label htmlFor="fieldOpenLimit">开封后保鲜期</label>
+          <label htmlFor="fieldOpenLimit">{view.food ? '开封后保鲜期' : '开封后使用期限'}</label>
           <div className="field-box stock-form-suffix">
             <input id="fieldOpenLimit" type="number" min="1" max="365" inputMode="numeric" className="ios-input" value={values.openLimit} /><span aria-hidden="true">天</span>
           </div>
@@ -86,7 +86,7 @@ export function Opening({ view, values, onToggle }: { view: StockFormView['openi
           <DateBox id="fieldOpenedDate" value={values.openedDate} invalid={Boolean(view.error)} describedBy="openedDateError" disabled={view.dateOff} />
         </div>
         <div id="freshUntilCol" className={cx(!view.showFresh && 'hidden-view')}>
-          <div className="stock-form-fresh-label"><label htmlFor="fieldFreshUntil">保鲜截止日期</label><span id="openingDaysLeft" className={cx(view.urgent && 'is-urgent')} role="status">{view.left}</span></div>
+          <div className="stock-form-fresh-label"><label htmlFor="fieldFreshUntil">{view.food ? '保鲜截止日期' : '使用截止日期'}</label><span id="openingDaysLeft" className={cx(view.urgent && 'is-urgent')} role="status">{view.left}</span></div>
           <input id="fieldFreshUntil" type="text" className="ios-input" readOnly value={view.freshUntil} />
         </div>
         <div id="finishedDateColWrap" className={cx(!historical && 'hidden-view')}>

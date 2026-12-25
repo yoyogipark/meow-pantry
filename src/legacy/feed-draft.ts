@@ -2,8 +2,10 @@
 // 这里只改草稿，不碰页面。
 
 import type { CareType, FeedMode, FeedValues } from '../ui/feed/types';
-import { countsBySticks, canPortion, fractionText, inCurrentUnit, isUsageUnit, normalizeAmount, parsePortion, unitGrams, usageUnitOf, withGrams, type Portion } from './feed-portion';
+import { scoopOf } from '../core/meal-plan';
+import { countsBySticks, canPortion, fractionText, inCurrentUnit, isUsageUnit, normalizeAmount, numberOf, parsePortion, pillUnit, unitGrams, usageUnitOf, withGrams, type Portion } from './feed-portion';
 import type { Category, LegacyApp, LegacyFlavor, LegacyItem, LegacyLog } from './globals';
+import { bookOf } from './meal-plan';
 
 /** 改成在库商品时，先收好手填的内容；改回来还在。 */
 type ManualEntry = Pick<FeedValues, 'category' | 'brand' | 'name' | 'amount' | 'manualFlavor'> & { rating: string; ratingChosen: boolean };
@@ -47,6 +49,10 @@ export interface FeedDraft extends FeedValues {
   portionChoice: string;
   /** 份量是自动带入的，用户没改过。 */
   automatic: boolean;
+  /** 猫粮、主食冻干按勺填；份量框里只写几勺，换算成克以后再用。 */
+  scoop: boolean;
+  /** 用药方式自己选过，不再按用量猜。 */
+  usageModeChosen: boolean;
   /** 旧记录没写单位：要求写明。 */
   needsUnit: boolean;
   recorded: { unit: string; itemId: string } | null;
@@ -97,6 +103,19 @@ function rememberGrams(on: boolean): void {
   try { localStorage.setItem(gramKey, on ? 'g' : 'can'); } catch { /* 只影响单位记忆 */ }
 }
 
+/** 猫粮、主食冻干可以在「勺」和「克」之间切换。一勺多重和餐单用同一处。 */
+export const canUseScoops = (draft: FeedDraft, item: LegacyItem | undefined): item is LegacyItem =>
+  (item?.category === 'dry' || item?.category === 'freeze') && !isSnack(item) && !draft.care && !draft.editId;
+export const inScoops = (draft: FeedDraft, item: LegacyItem | undefined) => draft.scoop && canUseScoops(draft, item);
+/** 填了几勺；没填对是 0。 */
+export const scoopCount = (draft: FeedDraft) => numberOf(draft.amount.trim().replace(/\s*勺$/, ''));
+/** 按勺填的换算成克。 */
+function scoopsInGrams(draft: FeedDraft): { value: string; error: string } {
+  const count = scoopCount(draft), grams = Math.round(count * Number(draft.scoopGrams) * 10) / 10;
+  if (!(count > 0)) return { value: '', error: draft.amount.trim() ? '请填写有效的勺数' : '请填写喂了几勺' };
+  return grams > 0 ? { value: grams + 'g', error: '' } : { value: '', error: '请填写一勺大约多少克' };
+}
+
 export function defaultUnit(app: LegacyApp, draft: FeedDraft, item: LegacyItem | undefined): string {
   const { recorded } = draft;
   // 编辑时沿用原来的单位：原来记「30g」，只改成「50」就是 50g。换了商品时只沿用克。
@@ -113,7 +132,7 @@ const normalized = (app: LegacyApp, draft: FeedDraft, item: LegacyItem | undefin
   normalizeAmount(app, draft.amount, item, draft.needsUnit ? '' : defaultUnit(app, draft, item));
 /** 带单位的份量；填得不对时为空。 */
 export const amountInUse = (app: LegacyApp, draft: FeedDraft, item: LegacyItem | undefined) =>
-  draft.care ? { value: draft.amount.trim(), error: '' } : normalized(app, draft, item);
+  draft.care ? { value: draft.amount.trim(), error: '' } : inScoops(draft, item) ? scoopsInGrams(draft) : normalized(app, draft, item);
 
 /** 这次份量占一件的多少。克数和「还剩约 43g」写的一样，就算正好用完开着的这件（实际剩 42.5 克）。 */
 export function portionInUse(app: LegacyApp, draft: FeedDraft, item: LegacyItem, flavor: LegacyFlavor | undefined): Portion {
@@ -222,7 +241,19 @@ export function settlePortion(app: LegacyApp, draft: FeedDraft, amountChanged = 
   else if (mayTurnOn && !draft.deductRefused) draft.deduct = true;
   const sticks = !draft.care && countsBySticks(item) && !draft.editId && convertible && (!item!.flavors || flavor) && Number((flavor ?? item!).quantity) > 0;
   draft.amountInvalid = draft.amountError = sticks ? plan?.error ?? '' : '';
+  if (!draft.editId && !draft.usageModeChosen) draft.usageMode = suggestedUsageMode(app, draft);
 }
+
+/** 用药方式先按用量选好：没开封的整件一次用完是单次，其他都算连续。 */
+function suggestedUsageMode(app: LegacyApp, draft: FeedDraft): string {
+  if (feedMode(draft) !== 'medication' || !draft.amount.trim()) return '';
+  const item = chosenItem(app, draft);
+  if (!item) return /^\d+\s*支$/.test(draft.amount.trim()) ? 'single' : 'continuous';
+  const { portion, flavor } = deduction(app, draft), whole = portion?.finish || (Number.isInteger(portion?.fraction) && portion!.fraction! >= 1);
+  return whole && usesWhole(item) && !isOpened(app, item, flavor) ? 'single' : 'continuous';
+}
+/** 以前按片、按粒入库的，吃 1 片也是一个疗程里的一次。 */
+export const usesWhole = (item: LegacyItem) => !['片', '粒', 'ml', '毫升'].includes(item.unit ?? '');
 
 // ---- 选商品 ----
 
@@ -257,7 +288,7 @@ function firstPortion(app: LegacyApp, item: LegacyItem): string {
     case 'freeze': return isUsageUnit(app, item, '块') ? '1' + usageUnit : gramsOrBag(15);
     case 'treat': return '1' + (usageUnit || item.unit);
     case 'supp': return '';
-    case 'med': return '1' + (item.unit || '支');
+    case 'med': return '1' + (pillUnit(app, item) || item.unit || '支');
     default: return gramsOrBag(40);
   }
 }
@@ -268,6 +299,7 @@ export const isSnack = ({ category, subtype }: { category: string; subtype?: str
 /** 选中一批商品，带入品牌、品名和份量；传空表示不选。 */
 function chooseItem(app: LegacyApp, draft: FeedDraft, itemId: string): void {
   draft.portionChoice = '';
+  draft.scoop = draft.usageModeChosen = false;
   draft.automatic = Boolean(itemId);
   draft.itemId = itemId;
   const item = chosenItem(app, draft);
@@ -288,6 +320,15 @@ function chooseItem(app: LegacyApp, draft: FeedDraft, itemId: string): void {
     draft.name = item.name || '';
     const portion = firstPortion(app, item);
     draft.amount = item.flavors ? '' : portion && inGrams(app, draft, item) ? gramsOf(app, draft, portion, item) : portion;
+    if (canUseScoops(draft, item)) {
+      draft.scoopGrams = String(scoopOf(bookOf(app), item)?.grams ?? '');
+      // 上次按勺记的，这次也按勺
+      const last = app.Domain.getLastFedInfoForItem(item)?.scoops ?? 0;
+      if (last > 0 && Number.isInteger(last * 2) && draft.scoopGrams) {
+        draft.scoop = true;
+        if (draft.amount) draft.amount = String(last);
+      }
+    }
   }
   settlePortion(app, draft);
 }
@@ -424,7 +465,8 @@ export function choosePortion(app: LegacyApp, draft: FeedDraft, chip: { key: str
   let message = '';
   draft.automatic = false;
   draft.portionChoice = chip.key;
-  if (item && inGrams(app, draft, item)) {
+  if (inScoops(draft, item)) draft.amount = String(numberOf(chip.portion.replace(/勺$/, '')));
+  else if (item && inGrams(app, draft, item)) {
     // 「上次」是按罐记的，按每件净含量换算
     draft.amount = /^\d+g$/.test(chip.portion) ? chip.portion.slice(0, -1) : gramsOf(app, draft, chip.portion, item);
     message = limitGrams(app, draft, item);
@@ -450,13 +492,28 @@ export function switchUnit(app: LegacyApp, draft: FeedDraft, grams: boolean): st
   return message;
 }
 
+/** 在「勺」和「克」之间换算份量。 */
+export function switchScoops(app: LegacyApp, draft: FeedDraft, on: boolean): void {
+  const item = chosenItem(app, draft);
+  if (!canUseScoops(draft, item) || draft.scoop === on) return;
+  const { value } = amountInUse(app, draft, item), fraction = value ? parsePortion(app, value, item).fraction ?? 0 : 0;
+  const grams = /^[\d.]+g$/.test(value) ? parseFloat(value) : fraction * unitGrams(app, item), size = Number(draft.scoopGrams);
+  draft.scoop = on;
+  draft.portionChoice = '';
+  draft.automatic = false;
+  // 换成勺时取最近的半勺
+  if (on) draft.amount = String(grams > 0 && size > 0 ? Math.max(0.5, Math.round(grams / size * 2) / 2) : 1);
+  else draft.amount = value;
+  settlePortion(app, draft, true);
+}
+
 // ---- 打开 ----
 
 function blankDraft(app: LegacyApp): FeedDraft {
   return {
     editId: '', itemId: '', slot: '', slotChosen: false, lastFoodSlot: '', careType: 'medication', care: false, locked: false, fixedProduct: false,
     fromDaily: false, manual: false, homemade: false, dateChosen: false, timeChosen: false, careDate: '', defaultDate: '', timeDate: '', choosingDate: false,
-    reminderSourceId: '', reminderChosen: false, extraReminder: 0, rating: '', ratingChosen: false, oldFlavor: null, portionChoice: '', automatic: false,
+    reminderSourceId: '', reminderChosen: false, extraReminder: 0, rating: '', ratingChosen: false, oldFlavor: null, portionChoice: '', automatic: false, scoop: false, scoopGrams: '', usageModeChosen: false,
     needsUnit: false, recorded: null, countedAmount: '', amountError: '', amountInvalid: '', amountLong: false, deductRefused: false, backdated: false, deductOff: false,
     openKey: '', rollover: false, foodDeduct: false, manualEntries: {}, careErrors: {}, typeMenu: false,
     time: '', date: app.Utils.getTodayStr(), brand: '', name: '', category: 'dry', manualFlavor: '', flavorId: '', amount: '', search: '', note: '', outcome: '',

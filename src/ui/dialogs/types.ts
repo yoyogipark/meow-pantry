@@ -37,7 +37,8 @@ export interface ConfirmView {
   /** 核销几件；只有一种选法时不显示。 */
   quantities: { value: string; label: string }[];
   meal: { shown: boolean; label: string; value: string; max: string };
-  usageMode: boolean;
+  /** 用药方式先选哪一种；不用选时为空。 */
+  usageMode: string;
   discard: { value: string; min: string; max: string; step: string; fixed: boolean; most: string; unit: string; canLess: boolean; canMore: boolean } | null;
 }
 

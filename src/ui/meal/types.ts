@@ -13,16 +13,16 @@ export interface TodayPlan {
   plans: { id: string; name: string; selected: boolean; iconHtml: string }[];
   /** 照常喂不用记：昨天补了什么；没有就是空的。 */
   news: string;
-  /** 大便签以外的几顿。 */
+  /** 大卡以外的几顿。 */
   others: MealMini[];
-  /** 只剩一张小便签，放在大便签右边。换着看哪一顿都不变，免得高度跳。 */
+  /** 只剩一张小卡，放在大卡右边。换着看哪一顿都不变，免得高度跳。 */
   side: boolean;
-  /** 各份餐单会用到的照片：先读好放在大便签底下，换的时候不用等。 */
+  /** 各份餐单会用到的照片：先读好放在大卡底下，换的时候不用等。 */
   photos: Cover[];
-  /** 大便签上的那一顿；都喂完就是 null。 */
+  /** 大卡上的那一顿；都喂完就是 null。 */
   current: CurrentMeal | null;
 }
-/** 一张小便签。 */
+/** 一张小卡。 */
 export interface MealMini {
   slot: RowSlot;
   label: string;
@@ -146,7 +146,7 @@ export interface PlanCardActions {
   setUp(): void;
   closeHint(): void;
   choosePlan(id: string): void;
-  /** 点小便签：没喂的和零食换到大便签上，喂过的跳到当日明细。 */
+  /** 点小卡：没喂的和零食换到大卡上，喂过的跳到当日明细。 */
   view(slot: RowSlot): void;
   record(slot: RowSlot): void;
   adjust(slot: RowSlot): void;

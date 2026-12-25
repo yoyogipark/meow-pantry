@@ -62,6 +62,7 @@ export interface DayTotals {
 export interface TotalCell {
   category: 'dry' | 'can' | 'freeze';
   label: string;
+  iconHtml: string;
   grams: string;
   isZero: boolean;
   /** 例如「/50克」；没设目标时是空字符串。 */

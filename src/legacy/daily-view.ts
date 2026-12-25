@@ -174,6 +174,7 @@ function dayTotals(app: LegacyApp, logs: LegacyLog[], selected: string, isToday:
       return {
         category,
         label: CATEGORIES[category].label,
+        iconHtml: Utils.getCategoryIcon(category, 16),
         grams: Utils.formatNumber(eaten, 0),
         isZero: !(eaten > 0),
         target: hasTarget ? '/' + Utils.formatQuantity(target, '克') : '',

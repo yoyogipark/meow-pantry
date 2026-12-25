@@ -42,20 +42,20 @@ function Compare({ view }: { view: NonNullable<ConfirmView['compare']> }) {
 }
 
 /** 用药方式。点「确定」时从藏着的下拉框读。 */
-function UsageMode({ hidden }: { hidden: boolean }) {
-  const [mode, setMode] = useState(''), select = useRef<HTMLSelectElement>(null);
+function UsageMode({ initial }: { initial: string }) {
+  const [mode, setMode] = useState(initial), select = useRef<HTMLSelectElement>(null);
   const choose = (value: string) => {
     select.current!.value = value;
     setMode(value);
   };
   return (
-    <div id="confirmMedicationUsageModeWrap" className={cx(hidden && 'hidden-view', 'confirm-field sheet-card-row')}>
-      <span id="confirmUsageModeLabel">用药方式</span>
-      <select id="confirmMedicationUsageMode" hidden ref={select} defaultValue="" onChange={event => setMode(event.target.value)}>
+    <div id="confirmMedicationUsageModeWrap" className={cx(!initial && 'hidden-view', 'confirm-field sheet-card-row')}>
+      <span><span id="confirmUsageModeLabel">用药方式</span><small id="confirmUsageModeNote">{usageModes.find(([value]) => value === mode)?.[2]}</small></span>
+      <select id="confirmMedicationUsageMode" hidden ref={select} defaultValue={initial} onChange={event => setMode(event.target.value)}>
         <option value="">请选择</option>{usageModes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
       <div id="confirmUsageModeChoices" className="confirm-usage-choices" role="group" aria-labelledby="confirmUsageModeLabel" tabIndex={-1}>
-        {usageModes.map(([value, label]) => <button key={value} type="button" className="choice-chip" data-usage-mode={value} aria-pressed={mode === value} onClick={() => choose(mode === value ? '' : value)}>{label}</button>)}
+        {usageModes.map(([value, label]) => <button key={value} type="button" className="choice-chip" data-usage-mode={value} aria-pressed={mode === value} onClick={() => choose(value)}>{label}</button>)}
       </div>
     </div>
   );
@@ -117,7 +117,7 @@ export function ConfirmSheet({ view, actions }: { view: ConfirmView; actions: Co
           <span><span id="confirmMealQuantityLabel">{meal.label}</span><small>含已开封余量</small></span>
           <input id="confirmMealQuantity" type="number" min="1" max={meal.max} step="1" inputMode="numeric" placeholder="填数量" className="ios-input confirm-field-input" value={meal.value} />
         </label>
-        <UsageMode hidden={!view.usageMode} />
+        <UsageMode initial={view.usageMode} />
         <div id="confirmDiscardQuantityWrap" className={cx('discard-qty sheet-card-row', !discard && 'hidden-view')}>
           <div className="discard-qty-copy"><label id="confirmDiscardQuantityLabel" htmlFor="confirmDiscardQuantity">丢弃数量</label><small id="confirmDiscardMax">{discard?.most}</small></div>
           <div className="stepper" role="group" aria-label="丢弃数量">

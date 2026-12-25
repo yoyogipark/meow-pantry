@@ -78,7 +78,8 @@ export interface StockFormView {
   namePlaceholder: string;
   nameHasSpec: boolean;
   subtype: { label: string; hidden: boolean; required: boolean; choices: Choice[] };
-  weight: { label: string; required: boolean; placeholder: string; units: Choice[] | null; presets: { label: string; choices: { value: string; label: string; active: boolean }[]; byUnit: boolean } };
+  weight: { label: string; required: boolean; placeholder: string; units: Choice[] | null; /** 不能选单位时写在框里；能选时为空。 */ fixedUnit: string;
+    /** 片剂、胶囊：不填净含量，填每盒几片。 */ pieces: '' | { label: string; unit: string; value: string }; presets: { /** 选的是单位，不是数字。 */ byUnit: boolean; label: string; choices: { value: string; label: string; active: boolean }[] } };
 
   // 数量与价格
   units: Choice[];
@@ -90,7 +91,7 @@ export interface StockFormView {
   packLocked: { toggle: boolean; outer: boolean; numbers: boolean };
   outerUnits: Choice[];
   packNote: string;
-  seal: { value: Seal; help: string; locked: boolean };
+  flavorsShown: boolean;
   mixedLocked: boolean;
   unitChange: string;
   flavors: {
@@ -111,6 +112,8 @@ export interface StockFormView {
   // 日期
   dates: {
     mode: DateMode;
+    /** 吃的说「保鲜」；营养品、药品、日用品说「使用期限」。 */
+    food: boolean;
     /** 日用品的日期放在「更多信息」里，不是必填。 */
     optional: boolean;
     canChooseMode: boolean;
@@ -128,6 +131,7 @@ export interface StockFormView {
     hint: string;
   };
   opening: {
+    food: boolean;
     shown: boolean; historical: boolean; toggleOff: boolean; dateOff: boolean; count: number; title: string; note: string;
     freshUntil: string; showFresh: boolean; left: string; urgent: boolean; error: string; warning: string;
   };
@@ -176,7 +180,6 @@ export interface StockActions {
   pickWeight(grams: string): void;
   pickWeightUnit(unit: string): void;
   stepQuantity(by: number): void;
-  selectSeal(seal: Seal): void;
   touchPackaging(): void;
   selectDateMode(mode: DateMode): void;
   confirmProduced(): void;

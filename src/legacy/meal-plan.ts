@@ -183,7 +183,7 @@ function draftFor(app: LegacyApp, slot: RowSlot, food: PlanFood, choice: StockCh
     draft.flavorId = choice.flavor.id;
     useFlavor(app, draft);
   }
-  Object.assign(draft, { slot, slotChosen: true, lastFoodSlot: slot, amount, automatic: false, deduct: true, note: food.soaked ? '泡水' : '' });
+  Object.assign(draft, { slot, slotChosen: true, lastFoodSlot: slot, amount, scoop: false, automatic: false, deduct: true, note: food.soaked ? '泡水' : '' });
   if (time) draft.time = time;
   if (past) Object.assign(draft, { time: '', timeDate: '', date: past.date, dateChosen: true });
   settleDate(app, draft);
@@ -315,7 +315,10 @@ function liveTargets(app: LegacyApp, book: PlanBook, today: string): Targets {
     const logs = fed.get(meal.slot);
     return !logs || meal.foods.some(food => logs.some(log => log.category === food.category));
   });
-  return planTargets(meals, (food, slot) => pieceGrams(app, food, fed.get(slot)));
+  const targets = planTargets(meals, (food, slot) => pieceGrams(app, food, fed.get(slot))), current = planOn(book, today);
+  // 中途换过餐单：现在这份里没有的种类，目标就等于已经喂的，没有比的意义
+  for (const category of planCategories) if (!current?.meals.some(meal => meal.foods.some(food => food.category === category))) targets[category] = 0;
+  return targets;
 }
 
 /** 合计和历史拿来比较的目标。没有餐单的日子用设置里的每日喂食量。 */

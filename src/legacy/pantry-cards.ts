@@ -145,13 +145,16 @@ function buildDates(app: LegacyApp, item: LegacyItem, days: number | null, opene
   };
 }
 
+/** 「开封保鲜期剩 3 天」；营养品、药品、日用品不说保鲜。 */
+const openingText = (app: LegacyApp, item: LegacyItem, days: number | null) => app.isFoodCategory(item.category) ? app.Utils.formatOpeningExpiry(days) : app.Utils.formatOpeningExpiry(days).replace('开封保鲜期', '开封后使用期限');
+
 function openProgress(app: LegacyApp, item: LegacyItem, days: number | null): OpenProgressView | null {
   const { Utils } = app;
   const percent = openPercent(item, days);
   if (percent === null) return null;
   return {
-    percent, label: '开封保鲜期剩余 ' + Utils.formatPercent(percent), tone: Utils.formatDays(days).tone, tier: tierOf(app, days, true),
-    text: Utils.formatOpeningExpiry(days), total: '共 ' + Utils.formatQuantity(Number(item.openDaysLimit), '天')
+    percent, label: (app.isFoodCategory(item.category) ? '开封保鲜期剩余 ' : '开封后使用期限剩余 ') + Utils.formatPercent(percent), tone: Utils.formatDays(days).tone, tier: tierOf(app, days, true),
+    text: openingText(app, item, days), total: '共 ' + Utils.formatQuantity(Number(item.openDaysLimit), '天')
   };
 }
 
@@ -242,7 +245,7 @@ function buildSupplyCard(reader: StockReader, item: LegacyItem, quantityOf: (ite
     purchased: purchased > 0 ? '购入 ' + Utils.formatNumber(purchased) + unit : '',
     dates: buildDates(app, item, reader.evaluate(item).expDays, opened, true),
     freshness: limit > 0 ? {
-      tone: Utils.formatDays(freshDays).tone, limit: '开封后保鲜期 ' + Utils.formatQuantity(limit, '天'), left: freshDays === null ? '' : Utils.formatOpeningExpiry(freshDays)
+      tone: Utils.formatDays(freshDays).tone, limit: '开封后使用期限 ' + Utils.formatQuantity(limit, '天'), left: freshDays === null ? '' : openingText(app, item, freshDays)
     } : null,
     estimate: opened ? '' : known ? '本批剩 ' + Utils.formatNumber(supply.quantity) + ' ' + unit + ' · ' + daysLeft : sampleNote,
     cycle: opened ? {

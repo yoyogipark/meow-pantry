@@ -7,8 +7,8 @@ import { pageMounter } from '../ui/mountPage';
 import { FeedForm } from '../ui/feed/FeedForm';
 import type { BatchView, FeedActions, FeedMode, FeedShell, FeedValues } from '../ui/feed/types';
 import {
-  backToStock, backToToday, canSwapPack, canUseGrams, changeBatch, changeCareType, changeSlot, chooseNoPortion, choosePortion, chosenFlavor, chosenItem, editFeedDraft, feedMode, inGrams,
-  isCurrentEntry, limitGrams, newFeedDraft, reminderDraft, setReminder, settleDate, settleKind, settlePortion, suggestedReminder, switchUnit, useFlavor, portionInUse,
+  backToStock, backToToday, canSwapPack, canUseGrams, canUseScoops, changeBatch, changeCareType, changeSlot, chooseNoPortion, choosePortion, chosenFlavor, chosenItem, editFeedDraft, feedMode, inGrams,
+  isCurrentEntry, limitGrams, newFeedDraft, reminderDraft, setReminder, settleDate, settleKind, settlePortion, suggestedReminder, switchScoops, switchUnit, useFlavor, portionInUse,
   type FeedDraft, type FeedStart
 } from './feed-draft';
 import { parsePortion } from './feed-portion';
@@ -20,7 +20,7 @@ import { countPack, countSwitch, keepCount } from './piece-count';
 type TextKey = { [Key in keyof FeedValues]: FeedValues[Key] extends string ? Key : never }[keyof FeedValues];
 const textFields: Record<string, TextKey> = {
   feedActualTime: 'time', feedDateInput: 'date', feedBrandInput: 'brand', feedNameInput: 'name', feedCategorySelect: 'category', feedManualFlavor: 'manualFlavor',
-  feedFlavorSelect: 'flavorId', feedAmountInput: 'amount', feedStockSearch: 'search', feedNoteInput: 'note', feedMedicationOutcome: 'outcome', feedMedicationUsageMode: 'usageMode',
+  feedFlavorSelect: 'flavorId', feedAmountInput: 'amount', feedScoopGrams: 'scoopGrams', feedStockSearch: 'search', feedNoteInput: 'note', feedMedicationOutcome: 'outcome', feedMedicationUsageMode: 'usageMode',
   feedNextReminderDays: 'reminder', feedCustomReminderDays: 'customDays', feedNursingOther: 'other', feedFlavorPal: 'rating'
 };
 const switches = { feedDeductStock: 'deduct', feedAutoOpen: 'open' } as const;
@@ -199,6 +199,7 @@ export function installFeedForm(): void {
     draft.customDays = days > 0 ? String(days) : '';
   }
   const byInput: Record<string, () => void> = {
+    feedScoopGrams() { settle(true); },
     feedCustomReminderDate: readReminderDate,
     feedAmountInput() {
       const item = chosenItem(app, draft);
@@ -211,6 +212,7 @@ export function installFeedForm(): void {
     feedStockSelect() { changeBatch(app, draft, find('feedStockSelect')!.value); },
     feedFlavorSelect() { settle(useFlavor(app, draft)); },
     feedFlavorPal() { draft.ratingChosen = true; },
+    feedMedicationUsageMode() { draft.usageModeChosen = true; },
     feedCategorySelect() { settleKind(app, draft); },
     feedCustomReminderDate: readReminderDate,
     feedDeductStock() {
@@ -300,13 +302,16 @@ export function installFeedForm(): void {
         settleKind(app, draft);
       });
     },
-    selectUsageMode(usageMode) { act(() => { draft.usageMode = usageMode; }); },
+    selectUsageMode(usageMode) { act(() => { Object.assign(draft, { usageMode, usageModeChosen: true }); }); },
     backToStock() { act(() => backToStock(app, draft)); },
     toggleProject() {
       act(() => { if (feedMode(draft) === 'nursing' && !draft.reminderChosen) setReminder(draft, suggestedReminder(app, draft)); });
     },
     selectUnit(grams) {
-      act(() => tell(switchUnit(app, draft, grams)));
+      act(() => {
+        if (canUseScoops(draft, chosenItem(app, draft))) switchScoops(app, draft, !grams);
+        else tell(switchUnit(app, draft, grams));
+      });
       fitAmount();
     },
     selectPortion(chip) {

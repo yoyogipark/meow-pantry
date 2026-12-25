@@ -22,7 +22,7 @@ function buildRow(app: LegacyApp, entry: LegacyHistory, day: string | null): His
   const { Utils } = app, meta = metaOf(app, entry.action), single = day !== null;
   const time = /\d{2}:\d{2}/.exec(String(entry.timestamp || ''))?.[0] ?? '';
   // 「余96.84%包」写成「余 96.84%」，减号用真正的负号
-  const delta = String(entry.deltaText || '—').replace(/^单件剩余 /, '余').replace(/^余([\d.]+%).*$/, '余 $1').replace(/^余(?=\d)/, '余 ').replace(/^-(?=\d)/, '−');
+  const delta = String(entry.deltaText || '—').replace(/^单件剩余 /, '余').replace(/^余([\d.]+%).*$/, '余 $1').replace(/^余(?=\d)/, '余 ').replace(/^-(?=\d)/, '−').replace('恢复该口味的开封余量', '恢复余量');
   return {
     id: entry.id, action: app.STOCK_ACTION_META[entry.action] ? entry.action : 'adjust', icon: meta.icon, title: single ? meta.label : entry.name, brand: single ? '' : entry.brand || '',
     note: [single ? [day, time].filter(Boolean).join(' ') : time, single ? '' : meta.label, Utils.shortStockHistoryNote(entry.action, entry.note)].filter(Boolean).join(' · '),

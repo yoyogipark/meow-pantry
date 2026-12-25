@@ -78,7 +78,7 @@ export function buildPlanCard(app: LegacyApp, viewing: RowSlot | '', trip: strin
   const away = eatenAway(book, today), waiting = meals.filter(meal => !fed.has(meal.slot) && !away.includes(meal.slot));
   // 轮到的是已经到点的最后一顿；都没到点就是下一顿
   const next = waiting.filter(meal => hasStarted(app, meal.slot)).at(-1) ?? waiting[0];
-  // 零食没有固定时间：不会自动轮到，点了才换到大便签上；给过了还能再给
+  // 零食没有固定时间：不会自动轮到，点了才换到大卡上；给过了还能再给
   const snack = book.snacks.length ? { slot: 'snack' as const, foods: book.snacks } : null, given = snack ? snacksOn(app, today) : [];
   const shown = viewing === 'snack' && snack ? snack : waiting.find(meal => meal.slot === viewing) ?? next;
   // 临时加喂的、不在餐单里的那顿也列出来

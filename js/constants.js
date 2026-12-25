@@ -100,20 +100,23 @@
   MP.FEED_USAGE_UNITS = ['支', '粒', '个', '块', '根', '条', '勺', '片', '滴', 'g', 'ml', '份'];
   MP.ITEM_FORM_DEFAULTS = { units: ['袋', '罐', '包', '盒', '支', '粒', '片', '瓶', '杯'], netWeightUnit: '克' };
   /* 录入 / 编辑商品的选项，每个类别只列自己用得到的。
-     units 可选包装单位，第一个是默认；outerUnits 组合包装的外包装；shelfMonths 常用保质期（月）；
-     specs 常用规格，单位是 specUnit（不写就是克），湿粮按「用途」分两组；specUnits 日用品的规格单位。
+     units 可选包装单位（内包装，库存按它算）；outerUnits 组合包装的外包装；两个都是第一个为默认。
+     shelfMonths 常用保质期（月）；flavors 为 false 表示没有混合口味。
+     specs 常用规格：数组的单位是 specUnit（不写就是克）；湿粮按「用途」分两组；能选规格单位的按单位分组。
+     specUnits 日用品的规格单位。pieces 片剂、胶囊：不填净含量，填每盒几片，pieceSpecs 是各种包装常见的数量。
      类型有自己的规则时（MP.ITEM_FORM_RULES）用类型的，没写的才用这里的。 */
   MP.SUPPLY_SPEC_UNITS = ['克', '千克', '毫升', '升', '片', '张'];
   MP.LEGACY_SUPPLY_SPEC_UNITS = ['包', '支', '瓶'];
   MP.ITEM_FORM_OPTIONS = {
-    dry: { units: ['袋', '包'], outerUnits: ['箱', '袋', '盒'], shelfMonths: [12, 18, 21, 24], specs: [400, 1500, 1800, 4500, 5400] },
-    can: { units: ['罐', '盒', '杯', '包'], outerUnits: ['箱', '盒', '包'], shelfMonths: [18, 24, 36], specs: { main: [40, 50, 85, 100, 170], snack: [30, 50, 70, 85] } },
-    freeze: { units: ['袋', '包', '罐', '瓶'], outerUnits: ['盒', '箱', '袋', '桶'], shelfMonths: [12, 18, 24], specs: [50, 100, 150, 320, 500] },
+    dry: { units: ['袋', '包', '桶'], outerUnits: ['箱', '盒', '袋', '桶'], shelfMonths: [12, 18, 21, 24], specs: [50, 400, 1500, 1800, 4500, 5400] },
+    can: { units: ['罐', '盒', '杯', '包'], outerUnits: ['盒', '箱', '包'], shelfMonths: [18, 24, 36], specs: { main: [40, 50, 85, 100, 170], snack: [30, 50, 70, 85] } },
+    freeze: { units: ['袋', '包', '罐', '瓶', '桶'], outerUnits: ['盒', '箱', '袋', '桶'], shelfMonths: [12, 18, 24], specs: [50, 100, 150, 320, 500] },
     treat: { units: ['袋', '包', '盒', '罐', '支'], outerUnits: ['盒', '袋', '桶', '箱'], shelfMonths: [12, 18, 24], specs: [15, 30, 50, 100] },
-    supp: { units: ['瓶', '罐', '支', '盒', '袋', '包', '片', '粒'], outerUnits: ['盒', '箱', '袋', '包'], shelfMonths: [12, 18, 24, 36], specs: [30, 60, 100, 120] },
-    med: { units: ['支', '瓶', '盒', '包', '片', '粒'], outerUnits: ['盒', '箱', '袋', '包'], shelfMonths: [18, 24, 36], specs: [5, 10, 15] },
-    supplies: { units: ['袋', '包', '盒', '瓶'], outerUnits: [], shelfMonths: [12, 24, 36], specUnits: MP.SUPPLY_SPEC_UNITS }
+    supp: { units: ['瓶', '罐', '支', '盒', '袋', '包'], outerUnits: ['盒', '箱'], shelfMonths: [12, 18, 24, 36], specs: { '克': [10, 30, 60], '毫升': [5, 10, 30] } },
+    med: { units: ['支', '瓶', '盒', '包'], outerUnits: ['盒', '箱'], shelfMonths: [18, 24, 36], flavors: false, specs: { '克': [10, 30, 60], '毫升': [5, 10, 30], '毫克': [10, 50, 100] } },
+    supplies: { units: ['袋', '包', '盒', '瓶'], outerUnits: [], shelfMonths: [12, 24, 36], flavors: false, specUnits: MP.SUPPLY_SPEC_UNITS, specs: {} }
   };
+  var PILL_COUNTS = { '盒': [10, 20, 30], '瓶': [30, 60, 120], '袋': [30, 60, 120] };
   MP.ITEM_FORM_RULES = {
     can: {
       '罐头': { units: ['罐'], specs: { main: [50, 85, 100, 170], snack: [70, 85] }, conversionLayout: 'none' },
@@ -121,9 +124,9 @@
       '餐包': { units: ['包'], specs: { main: [40, 50, 85], snack: [30, 50, 70] }, conversionLayout: 'none' }
     },
     freeze: {
-      '主食冻干': { units: ['袋', '包', '罐'], specs: [100, 150, 320, 500], conversionLayout: 'none' },
-      '零食冻干': { units: ['袋', '包', '罐'], specs: [40, 60, 100], conversionLayout: 'inline', feedUnit: '块', feedUnits: ['块', '粒', '根', '条'] },
-      '冻干粉末': { units: ['袋', '包', '瓶', '罐'], specs: [50, 100], conversionLayout: 'inline', feedUnit: '勺', help: '填写后可按勺自动扣库存' }
+      '主食冻干': { units: ['袋', '包', '罐', '桶'], specs: [2, 5, 100, 150, 320, 500], conversionLayout: 'none' },
+      '零食冻干': { units: ['袋', '包', '罐', '桶'], specs: [2, 5, 40, 60, 100], conversionLayout: 'inline', feedUnit: '块', feedUnits: ['块', '粒', '根', '条'] },
+      '冻干粉末': { units: ['瓶', '罐', '袋', '包', '桶'], specs: [50, 100], conversionLayout: 'inline', feedUnit: '勺', help: '填写后可按勺自动扣库存' }
     },
     treat: {
       '猫条': { units: ['支'], specs: [12, 14, 15], conversionLayout: 'none', feedUnit: '支' },
@@ -135,23 +138,23 @@
       '其他': { specs: [30, 50, 100] }
     },
     supp: {
-      '粉剂': { units: ['瓶', '罐', '盒', '袋', '包'], specs: [30, 60, 100], conversionLayout: 'inline', feedUnit: '勺' },
+      '粉剂': { units: ['瓶', '罐', '袋', '包'], outerUnits: ['盒', '箱', '袋'], specs: [2, 5, 30, 60, 100], conversionLayout: 'inline', feedUnit: '勺' },
       '膏剂': { units: ['支', '瓶', '罐'], specs: [50, 120], conversionLayout: 'collapsible' },
       '液体': { units: ['瓶', '支', '包'], specs: [30, 60, 100], specUnit: '毫升', conversionLayout: 'collapsible' },
-      '片剂': { units: ['片', '粒'], specs: [], conversionLayout: 'none', feedUnit: '片' },
-      '胶囊': { units: ['粒'], specs: [], conversionLayout: 'none' }
+      '片剂': { units: ['瓶', '盒', '袋'], pieces: '片', pieceSpecs: PILL_COUNTS, flavors: false, conversionLayout: 'none', feedUnit: '片' },
+      '胶囊': { units: ['瓶', '盒', '袋'], pieces: '粒', pieceSpecs: PILL_COUNTS, flavors: false, conversionLayout: 'none', feedUnit: '粒' }
     },
     med: {
-      '片剂': { units: ['片', '粒'], specs: [], conversionLayout: 'none', feedUnit: '片' },
-      '胶囊': { units: ['粒'], specs: [], conversionLayout: 'none' },
+      '片剂': { units: ['盒', '瓶'], outerUnits: ['箱', '盒'], pieces: '片', pieceSpecs: PILL_COUNTS, conversionLayout: 'none', feedUnit: '片' },
+      '胶囊': { units: ['盒', '瓶'], outerUnits: ['箱', '盒'], pieces: '粒', pieceSpecs: PILL_COUNTS, conversionLayout: 'none', feedUnit: '粒' },
       '膏剂': { units: ['支', '瓶'], specs: [5, 10, 15], conversionLayout: 'collapsible' },
-      '滴剂/液体': { units: ['支', '瓶'], specs: [0.75, 1, 5, 10], specUnit: '毫升', conversionLayout: 'inline', selectLiquidUnit: true }
+      '滴剂/液体': { units: ['支', '瓶'], specs: [0.75, 1, 5, 10], specUnit: '毫升', conversionLayout: 'inline', feedUnit: '滴', help: '按支、按 ml 用不用填；填了可以按滴扣库存' }
     },
     supplies: {
-      '猫砂': { units: ['袋', '包', '盒'], specUnits: ['千克', '克', '升'] },
-      '清洁用品': { units: ['瓶', '包', '袋'], specUnits: ['毫升', '升', '克', '片'] },
-      '一次性用品': { units: ['包', '盒', '袋'], specUnits: ['片', '张'] },
-      '配件耗材': { units: ['盒', '包', '袋'], specUnits: ['片', '张', '克'] }
+      '猫砂': { units: ['袋', '包', '盒'], specUnits: ['千克', '克', '升'], specs: { '千克': [2.5, 5, 10], '克': [500, 1000, 2500], '升': [6, 10, 20] } },
+      '清洁用品': { units: ['瓶', '包', '袋'], specUnits: ['毫升', '升', '克', '片'], specs: { '毫升': [250, 500, 1000], '升': [1, 2, 5], '克': [100, 500, 1000], '片': [40, 80, 100] } },
+      '一次性用品': { units: ['包', '盒', '袋'], specUnits: ['片', '张'], specs: { '片': [20, 50, 100], '张': [20, 50, 100] } },
+      '配件耗材': { units: ['盒', '包', '袋'], specUnits: ['片', '张', '克'], specs: { '片': [1, 3, 5, 10], '张': [1, 3, 5, 10], '克': [100, 200, 500] } }
     }
   };
   /* 功效图标配置：名称 / 分组 / 主色 col / 浅底 bg / 填充路径 fill / 在 fill 之上额外描边的路径 extra。
@@ -227,7 +230,7 @@
     partial: { label: '分顿投喂', icon: 'utensils', bg: 'var(--warn-soft)', text: 'var(--status-warning-text)', group: 'consume' },
     consume: { label: '库存核销', icon: 'circle-check', bg: 'var(--ok-soft)', text: 'var(--ok)', group: 'consume' },
     discard: { label: '过期丢弃', icon: 'trash-2', bg: 'var(--danger-soft)', text: 'var(--status-danger-text)', group: 'adjust' },
-    revert:  { label: '撤回退库', icon: 'refresh-cw', bg: 'var(--purple-bg)', text: 'var(--purple-text)', group: 'adjust' },
+    revert:  { label: '撤回退库', icon: 'refresh-cw', bg: 'var(--meal-paper-mauve)', text: 'var(--meal-ink-mauve)', group: 'adjust' },
     adjust:  { label: '手动改库存', icon: 'pencil', bg: 'var(--status-neutral-bg)', text: 'var(--text-main)', group: 'adjust' },
     delete:  { label: '删除批次', icon: 'trash-2', bg: 'var(--danger-soft)', text: 'var(--status-danger-text)', group: 'adjust' }
   };

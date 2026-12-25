@@ -2,6 +2,7 @@
 
 import { consume, expiredStock, mealAmount, openFraction, openItem, removeItem } from '../actions/stock';
 import { tookStock } from '../actions/logs';
+import { usesWhole } from './feed-draft';
 import type { CardAction } from '../ui/pantry/types';
 import type { LegacyApp, LegacyItem } from './globals';
 
@@ -62,7 +63,7 @@ function askConsume(app: LegacyApp, item: LegacyItem, all: boolean): void {
     });
     if (done) UI.renderAll();
   }, {
-    label: each ? '记入每日记录' : '', confirmTone: 'accent', defaultChecked: false, medicationUsageMode: category === 'med', redemption: { quantity: stock, unit: item.unit || '件', all }
+    label: each ? '记入每日记录' : '', confirmTone: 'accent', defaultChecked: false, medicationUsageMode: category !== 'med' ? undefined : item.isOpened || !usesWhole(item) ? 'continuous' : 'single', redemption: { quantity: stock, unit: item.unit || '件', all }
   });
 }
 

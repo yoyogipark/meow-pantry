@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { CatMagnet } from '../components/CatMagnet';
 import { Photo } from '../components/Photo';
 import { cx } from '../cx';
+import { TitleIcon } from '../daily/TitleIcon';
 import { dateEvents, useFieldEvent } from '../useFieldEvent';
 import type { AwayCardView, BackSheetView, LeaveSheetView, TripPlaceName } from './types';
 
@@ -37,15 +38,16 @@ export function TripIcon({ name, size }: { name: keyof typeof shapes; size: numb
 export function AwayCard({ view, onEdit, onBack, onGuide }: { view: AwayCardView; onEdit(): void; onBack(): void; onGuide(): void }) {
   return (
     <section id="dailyMealPlan" className="meal-today" aria-labelledby="dailyMealPlanTitle">
-      <div className="stitch-pad meal-pad">
+      <div className="meal-pad">
+        <i className="meal-awning" aria-hidden="true" />
         <div className="meal-today-head">
+          <TitleIcon tone="plan"><TripIcon name="suitcase" size={18} /></TitleIcon>
           <h3 id="dailyMealPlanTitle" className="meal-title">出门中</h3>
           <button id="editTripBtn" type="button" className="ios-btn-text" onClick={onEdit}>改日期 ›</button>
         </div>
         <div className="meal-notes">
-          <div className="note meal-now trip-now">
+          <div className="meal-now trip-now">
             <CatMagnet />
-            <i className="note-fold" aria-hidden="true" />
             <div className="meal-photos"><span><i className="trip-suitcase"><TripIcon name="suitcase" size={46} /></i></span></div>
             <div className="meal-now-copy">
               <div className="meal-now-head"><b>{view.day}</b><span className="meal-note">{view.until}</span></div>
@@ -57,8 +59,8 @@ export function AwayCard({ view, onEdit, onBack, onGuide }: { view: AwayCardView
           {view.notes.length > 0 && (
             <div className={cx('meal-others', view.notes.length === 1 && 'meal-others--one')}>
               {view.notes.map(({ label, number, unit }, index) => (
-                <div key={label} className="note note--mini meal-mini" data-trip-note={index % 3}>
-                  <i className="magnet" /><i className="note-fold" /><span className="meal-mini-name">{label}</span><span className="meal-mini-value">{number}{unit && <small>{unit}</small>}</span>
+                <div key={label} className="meal-mini" data-trip-note={index % 3}>
+                  <i className="magnet" /><span className="meal-mini-name">{label}</span><span className="meal-mini-value">{number}{unit && <small>{unit}</small>}</span>
                 </div>
               ))}
             </div>

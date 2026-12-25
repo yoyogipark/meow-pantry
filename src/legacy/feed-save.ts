@@ -2,10 +2,12 @@
 
 import { openItem } from '../actions/stock';
 import type { FeedMode } from '../ui/feed/types';
-import { amountInUse, chosenFlavor, chosenItem, deduction, feedMode, otherProject, portionInUse, type FeedDraft } from './feed-draft';
+import { setScoop, scoopOf } from '../core/meal-plan';
+import type { FoodCategory } from '../core/forecast';
+import { amountInUse, chosenFlavor, chosenItem, deduction, feedMode, inScoops, otherProject, portionInUse, scoopCount, type FeedDraft } from './feed-draft';
 import type { FeedingChange, FeedingPlan, LegacyApp, LegacyItem, LegacyLog } from './globals';
 import { amountLog } from './feed-view';
-import { dayTargets } from './meal-plan';
+import { bookOf, dayTargets, keepBook } from './meal-plan';
 
 /** 检查通过、整理好的一条记录。 */
 export interface CheckedFeed {
@@ -216,6 +218,10 @@ export function addFeed(app: LegacyApp, draft: FeedDraft, feed: CheckedFeed): St
     medicationOutcome: feed.outcome, medicationUsageMode: feed.usageMode, careType: food ? undefined : 'medication', flavorChange, portionChange: change,
     consumeHistoryId: made?.units ? state.stockHistory[0]?.id : undefined
   });
+  if (item && inScoops(draft, item)) {
+    log.scoops = scoopCount(draft);
+    keepScoop(app, item, Number(draft.scoopGrams));
+  }
   const finished: FinishedPack | null = finishedPlan && item ? {
     item, plan: finishedPlan,
     finish() {
@@ -228,6 +234,14 @@ export function addFeed(app: LegacyApp, draft: FeedDraft, feed: CheckedFeed): St
     }
   } : null;
   return { log, undoOpening, finished };
+}
+
+/** 一勺多重和餐单共用一处；没改就不写。 */
+function keepScoop(app: LegacyApp, { category, brand = '', name = '' }: LegacyItem, grams: number): void {
+  const book = bookOf(app), product = { category: category as FoodCategory, brand, name };
+  if (scoopOf(book, product)?.grams === grams) return;
+  setScoop(book, product, grams, false);
+  keepBook(app, book);
 }
 
 /** 手填的商品留一份归档，下次能在统计里合在一起。 */

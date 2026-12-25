@@ -775,6 +775,28 @@ html body .delete-row.delete-row.delete-row:active { background: var(--ghost-pre
 .restore-progress-track .progress-bar { display: block; width: 0; background: var(--color-primary); transition: width .2s ease; }
 .restore-progress-note { margin: var(--space-12) 0 0; color: var(--text-muted); font-size: var(--fs-support); }
 
+/* ---------- 30 · 筛选结果条：爪印 + 当前筛选，右边「清除筛选」（组件 FilterResult，各页共用） ---------- */
+.filter-result {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-8);
+  box-sizing: border-box; height: 40px; padding: 0 var(--space-6) 0 var(--space-14);
+  border: 1px dashed var(--filter-result-border); border-radius: var(--radius-20); background: var(--note-surface);
+}
+.filter-result > span {
+  display: flex; align-items: center; gap: var(--space-6); min-width: 0; overflow: hidden;
+  color: var(--ink); font-size: var(--fs-support); font-weight: var(--fw-bold); text-overflow: ellipsis; white-space: nowrap;
+}
+.filter-result > span::before {
+  content: ""; flex: none; width: 14px; height: 14px; background: var(--paw-orange);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -9 16 16'%3E%3Cellipse cx='0' cy='2' rx='5' ry='4'/%3E%3Ccircle cx='-5' cy='-3' r='1.9'/%3E%3Ccircle cx='-2' cy='-6' r='1.9'/%3E%3Ccircle cx='2' cy='-6' r='1.9'/%3E%3Ccircle cx='5' cy='-3' r='1.9'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -9 16 16'%3E%3Cellipse cx='0' cy='2' rx='5' ry='4'/%3E%3Ccircle cx='-5' cy='-3' r='1.9'/%3E%3Ccircle cx='-2' cy='-6' r='1.9'/%3E%3Ccircle cx='2' cy='-6' r='1.9'/%3E%3Ccircle cx='5' cy='-3' r='1.9'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.filter-result > .ios-btn-text {
+  flex: none; height: 36px; min-height: 36px; padding: 0 var(--space-8); border: 0; background: none;
+  color: var(--color-primary-text-raw); font-size: var(--fs-support); font-weight: var(--fw-heavy); white-space: nowrap;
+}
+.filter-result > .ios-btn-text { position: relative; }
+.filter-result > .ios-btn-text::after { content: ""; position: absolute; inset: -4px 0; }
+
 /* ---------- 28 · 页面骨架样式（原 index.html 行内样式；字号按 DESIGN-SYSTEM.md §9.5 归并） ---------- */
 .release-title { margin: 0 0 var(--space-8); font-size: var(--fs-heading); }
 .release-message { margin: 0 0 var(--space-14); line-height: 1.55; }
@@ -792,6 +814,9 @@ html body .delete-row.delete-row.delete-row:active { background: var(--ghost-pre
 .required-mark { color: var(--accent-strong); }
 .ios-input--card { background-color: var(--card-bg); }
 .feed-amount-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); margin-bottom: var(--space-4); }
+.feed-scoop-row { display: flex; align-items: center; gap: var(--space-6); margin-top: var(--space-8); color: var(--text-body); font-size: var(--fs-body); }
+#feedScoopGrams { flex: none; width: 64px; padding: 0 var(--space-6); text-align: center; }
+.feed-scoop-total { margin-inline-start: auto; color: var(--text-muted); font-size: var(--fs-support); }
 .feed-deduct-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); cursor: pointer; }
 .feed-deduct-title { color: var(--accent-strong); font-size: var(--fs-support); font-weight: var(--fw-bold); }
 .feed-reminder-box { padding: var(--space-10) var(--space-12); border-radius: var(--radius-12); background: var(--ok-soft); border: 1px solid var(--positive-border); }

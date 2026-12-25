@@ -2,11 +2,12 @@
 
 import type { BatchView, ChipView, ChoiceRow, FeedOption, FeedView, PortionChip, RatingChip } from '../ui/feed/types';
 import {
-  canSwapPack, canUseGrams, chosenItem, defaultUnit, deduction, feedMode, homemadeId, inGrams, otherProject, selectableBatches, suggestedReminder, type FeedDraft
+  canSwapPack, canUseGrams, canUseScoops, chosenItem, defaultUnit, deduction, feedMode, homemadeId, inGrams, inScoops, otherProject, selectableBatches, suggestedReminder, type FeedDraft
 } from './feed-draft';
-import { countsBySticks, countsWhole, inCurrentUnit, normalizeAmount, parsePortion, portionDetail, stockLeft, unitGrams, usageUnitOf, withGrams } from './feed-portion';
+import { countsBySticks, countsWhole, inCurrentUnit, measureOf, normalizeAmount, parsePortion, pillUnit, portionDetail, stockLeft, unitGrams, usageUnitOf, withGrams } from './feed-portion';
 import type { LegacyApp, LegacyItem, LegacyLog } from './globals';
 import { coverOf } from './pantry-cards';
+import { usageModes } from '../ui/usageModes';
 
 type Parts<Key extends keyof FeedView> = Pick<FeedView, Key>;
 const joined = (parts: (string | undefined | false)[], separator: string) => parts.filter(Boolean).join(separator);
@@ -42,6 +43,9 @@ function buildWhen(app: LegacyApp, draft: FeedDraft): Parts<'time' | 'meal' | 'a
 
 /** 「2g/袋 · 余11袋」。写了一件多重，就不再写总共多少克。 */
 function balanceText(app: LegacyApp, item: LegacyItem): string {
+  const measure = measureOf(item);
+  // 片剂、胶囊写还剩几片，「1盒 + 0.6盒」看不出来
+  if (measure && measure.unit !== 'ml' && item.quantity > 0) return `${app.Utils.formatNumber(measure.size)}${measure.unit}/${item.unit} · 余${app.Utils.formatNumber(stockLeft(item) * measure.size, 1)}${measure.unit}`;
   const { Utils } = app, each = Utils.formatItemSpec({ ...item, spec: '' }), left = item.quantity > 0 ? Utils.formatStockBalance(item) : '已核销';
   return each ? `${each}/${item.unit || '件'} · ${left.replace(/（约[^）]*）$/, '')}` : left;
 }
@@ -120,7 +124,7 @@ function buildStock(app: LegacyApp, draft: FeedDraft, batches: BatchView[]): Par
     flavor: {
       shown: hasFlavor, fixed: Boolean(draft.oldFlavor), ...flavorChoices(app, draft, item)
     },
-    expired: { shown: expired || openExpired, text: expired ? '这一袋已过期，不建议继续喂食' : '这一袋开封保鲜期已过，不建议继续喂食', canSwap: !draft.fixedProduct },
+    expired: { shown: expired || openExpired, text: !food ? expired ? '这一批已过期，不建议继续使用' : '开封后使用期限已过，不建议继续使用' : expired ? '这一袋已过期，不建议继续喂食' : '这一袋开封保鲜期已过，不建议继续喂食', canSwap: !draft.fixedProduct },
     manual: {
       shown: manual, homemade, title: homemade ? '记录自制 / 无品牌食物' : care ? supplement ? '记录未入库营养品' : '记录未入库药品' : '记录未入库商品',
       brandRequired: !care && !homemade, brandPlaceholder: care ? '例如：辉瑞 / 勃林格殷格翰' : '例如：喵梵思',
@@ -139,6 +143,8 @@ function otherPortions(app: LegacyApp, draft: FeedDraft, item: LegacyItem | unde
   const { care } = draft, category = item?.category ?? draft.category, unit = item?.unit ?? (care ? '支' : ''), usageUnit = usageUnitOf(app, item);
   if (care) {
     if (!item) return [['1份'], ['2份']];
+    const pill = pillUnit(app, item);
+    if (pill) return [...pill === '片' ? [['半片'] as [string]] : [], ['1' + pill], ['2' + pill]];
     if (category === 'med') return [['2' + unit]];
     if (category !== 'supp') return [];
     if (item.subtype === '粉剂' || usageUnit === '勺') return [['半勺'], ['1勺'], ['2勺']];
@@ -150,6 +156,7 @@ function otherPortions(app: LegacyApp, draft: FeedDraft, item: LegacyItem | unde
     }
     return [['1份'], ['2份']];
   }
+  if (inScoops(draft, item)) return [['半勺'], ['1勺'], ['2勺'], ['3勺']];
   if (inGrams(app, draft, item)) return [['20g'], ['30g'], ['50g'], [Math.round(unitGrams(app, item)) + 'g', '整' + unit]];
   return presets(app, draft, item).filter(preset => !packagePortions.some(([key]) => key === preset)).map((preset): [string] => [preset])
     .concat(ownUnits(draft, item) && !countsBySticks(item) && usageUnit && !['g', 'ml'].includes(usageUnit) ? countPortions(item!, usageUnit) : []);
@@ -164,7 +171,7 @@ function countPortions(item: LegacyItem, usageUnit: string): [portion: string][]
 const ownUnits = ({ care }: FeedDraft, item: LegacyItem | undefined) => !care && Boolean(item?.subtype) && (item!.category === 'treat' || item!.category === 'freeze');
 function presets(app: LegacyApp, draft: FeedDraft, item: LegacyItem | undefined): string[] {
   const category = item?.category ?? draft.category, all = app.FEED_PORTION_PRESETS, usageUnit = usageUnitOf(app, item);
-  if (category === 'supp' || draft.homemade || inGrams(app, draft, item)) return [];
+  if (category === 'supp' || draft.homemade || inGrams(app, draft, item) || inScoops(draft, item)) return [];
   if (countsBySticks(item)) return ['半支', '1支', '2支'];
   // 一次最多扣一袋，比一袋还重的不给；一袋只有几克的，按半袋、1 袋喂
   const weight = unitGrams(app, item), fits = (grams: string[]) => weight ? grams.filter(text => parseFloat(text) <= weight) : grams;
@@ -176,7 +183,7 @@ function presets(app: LegacyApp, draft: FeedDraft, item: LegacyItem | undefined)
 
 function lastPortion(app: LegacyApp, draft: FeedDraft, item: LegacyItem | undefined): { portion: string; text: string } | null {
   const { care, editId } = draft;
-  if (!item || (!care && editId)) return null;
+  if (!item || (!care && editId) || inScoops(draft, item)) return null;
   const recorded = app.Domain.getLastFedInfoForItem(item, log => (!item.flavors || (Boolean(draft.flavorId) && log.flavorId === draft.flavorId)) &&
     (!care || (log.id !== editId && (log.category === 'med' || log.mealSlot === 'care'))))?.amount, last = recorded && inCurrentUnit(app, recorded, item);
   if (!last || (!care && !normalizeAmount(app, last, item, '').value)) return null;
@@ -200,7 +207,7 @@ function buildChips(app: LegacyApp, draft: FeedDraft): PortionChip[] {
     { key: 'chipLastPortion', kind: 'last' as const, fraction: null, portion: last?.portion ?? '', text: last?.text ?? '', hidden: !last },
     ...packagePortions.map(([key, short, fraction]) => {
       const text = key === '0.5' && care && (item?.category ?? draft.category) === 'med' && unit === '支' ? '1/2支' : key === '1' || whole ? short + unit : key === '0.5' ? '1/2' : short;
-      return { key: text, kind: 'package' as const, fraction, portion: text, text, hidden: care ? !item || item.category === 'supp' || !['0.5', '1'].includes(key) : !shown.includes(key) };
+      return { key: text, kind: 'package' as const, fraction, portion: text, text, hidden: care ? !item || item.category === 'supp' || Boolean(pillUnit(app, item)) || !['0.5', '1'].includes(key) : !shown.includes(key) };
     }),
     ...otherPortions(app, draft, item).map(([text, label]) => ({ key: text, kind: 'other' as const, fraction: null, portion: text, text: label ?? text, hidden: false }))
   ].map(chip => ({ ...chip, disabled: !chip.hidden && cannotUse(chip.portion), active: false }));
@@ -210,6 +217,7 @@ function buildChips(app: LegacyApp, draft: FeedDraft): PortionChip[] {
   const visible = chips.filter(chip => !chip.hidden), same = (a: number | undefined, b: number | undefined) => Math.abs((a ?? 0) - (b ?? 0)) < 1e-6;
   const active = visible.find(chip => portionChoice && chip.key === portionChoice) ?? visible.find(chip => {
     if (!chip.portion) return false;
+    if (inScoops(draft, item)) return draft.amount.trim().replace(/勺$/, '') === (chip.portion === '半勺' ? '0.5' : chip.portion.slice(0, -1));
     if (dose.toLowerCase() === chip.portion.toLowerCase()) return true;
     if (chip.kind === 'package') {
       const written = chip.fraction === 1 / 3 ? ['0.34', '1/3'] : [String(chip.fraction)];
@@ -247,6 +255,11 @@ function deductMessage(app: LegacyApp, draft: FeedDraft): string {
   const usedText = usageUnit && usageUnit !== unit && dose.endsWith(usageUnit) ? `${dose}（约${Utils.formatNumber(used, 2)}${unit}）` : Utils.formatNumber(used, 2) + ' ' + unit;
   const leftText = `（余 ${Utils.formatNumber(before, 2)} ${unit} → ${Utils.formatNumber(Math.max(0, before - used), 2)} ${unit}）`;
   if (!draft.care && countsBySticks(item) && plan.sealedUnits! > 1) return `将从${name}在库扣 ${usedText}${leftText}`;
+  const measure = measureOf(item);
+  if (measure && !(measure.unit === 'ml' && Number.isInteger(used))) {
+    const count = (value: number) => Utils.formatNumber(value * measure.size, 2) + measure.unit;
+    return `${opens ? `开封新${unit}，` : ''}扣 ${count(used)}，余 ${count(before)} → ${count(Math.max(0, before - used))}`;
+  }
   // 都先取整再相减，页面上的数字才能互相对上
   const gramsUsed = grams > 0 ? Math.round(used * grams) : 0, gramsBefore = grams > 0 ? Math.round(before * grams) : 0;
   if (gramsUsed) return `${opens ? `开封新${unit}，` : ''}${name}扣${gramsUsed}g，余${gramsBefore}g → ${Math.max(0, gramsBefore - gramsUsed)}g`;
@@ -264,7 +277,7 @@ function buildAmount(app: LegacyApp, draft: FeedDraft): Parts<'amount' | 'openin
   else if (!care && current > 0 && current < 1) {
     left = `开封这${unit}还剩 ` + (weight > 0 ? `约${Math.round(weight * current)}g（${Utils.formatPortionNumber(current)}）` : Utils.formatPortionNumber(current) + unit);
   }
-  const usual = care ? '' : defaultUnit(app, draft, item), switchable = canUseGrams(app, draft, item);
+  const usual = care ? '' : defaultUnit(app, draft, item), switchable = canUseGrams(app, draft, item), scoopable = canUseScoops(draft, item), scoops = inScoops(draft, item);
   const warnings: string[] = [];
   // 没填每包几粒：「同步扣减库存」那里已经写了；编辑记录时没有那一块，才写在这里
   if (!care && uncounted) {
@@ -279,14 +292,15 @@ function buildAmount(app: LegacyApp, draft: FeedDraft): Parts<'amount' | 'openin
   return {
     amount: {
       label: care ? '用量' : '投喂份量', required: feedMode(draft) !== 'nursing', left, error: draft.amountError, invalid: draft.amountInvalid, long: draft.amountLong,
-      placeholder: care ? careType === 'supplement' ? '例如：1勺、2粒' : '例如：1/2支、1支' : !item ? '例如：1/2、1/3、40g' : sticks ? '例如：半支、1支、2支' : `例如：25g、半${item.unit}、1${item.unit}`,
-      unit: switchable ? { text: grams ? 'g' : '', fixed: grams } : { text: usual && '默认：' + usual, fixed: false },
-      grams: { shown: switchable, on: grams, unit: item?.unit || '罐' }, warning: warnings.join('；'), chips: buildChips(app, draft),
+      placeholder: scoops ? '例如：1、2、0.5' : pillUnit(app, item) ? `例如：1${pillUnit(app, item)}、2${pillUnit(app, item)}` : care ? measureOf(item ?? {})?.unit === 'ml' ? '例如：1ml、2ml' : careType === 'supplement' ? '例如：1勺、2粒' : '例如：1/2支、1支' : !item ? '例如：1/2、1/3、40g' : sticks ? '例如：半支、1支、2支' : `例如：25g、半${item.unit}、1${item.unit}`,
+      scoop: scoops ? { total: dose && '共约 ' + dose } : null,
+      unit: scoopable ? { text: scoops ? '勺' : '', fixed: scoops } : switchable ? { text: grams ? 'g' : '', fixed: grams } : { text: usual && '默认：' + usual, fixed: false },
+      grams: scoopable ? { shown: true, on: !scoops, unit: '勺' } : { shown: switchable, on: grams, unit: (item as LegacyItem | undefined)?.unit || '罐' }, warning: warnings.join('；'), chips: buildChips(app, draft),
       reopen: opening.canRecordAgain && !only ? `换新${item?.unit || '的'}了？记录开封 ›` : ''
     },
     opening: {
       shown: opening.visible, off: Boolean(opening.problem), title: `同时记为${day}开封${flavor ? `（${flavor.name}）` : ''}`,
-      help: !opening.needsNext ? '这批还没开封，记录后开始保鲜倒计时' : opening.problem || `上一${unit}还剩 ${portionDetail(app, item!, opening.remaining)}，将先用完再开新的`
+      help: !opening.needsNext ? care ? '这批还没开封，记录后开始计算使用期限' : '这批还没开封，记录后开始保鲜倒计时' : opening.problem || `上一${unit}还剩 ${portionDetail(app, item!, opening.remaining)}，将先用完再开新的`
     },
     deduct: { shown: Boolean(item) && !editId, off: draft.deductOff, message: deductMessage(app, draft), recordOnly: only }
   };
@@ -348,6 +362,7 @@ export function buildFeedForm(app: LegacyApp, draft: FeedDraft, batches: BatchVi
     return { value, emoji: app.getPalatabilityEmoji(value), label: badge?.label ?? '未评价', active: value === rating };
   });
   return {
+    usageNote: usageModes.find(([value]) => value === draft.usageMode)?.[2] ?? '',
     values: draft, mode, care, careType, editId, itemId: draft.itemId, slot: draft.slot, saving, typeMenu: draft.typeMenu,
     title: mode === 'food' ? editing ? '编辑每日记录' : '记录喂食'
       : (editing ? '编辑' : '记录') + { nursing: '护理', supplement: '营养品', medication: '用药' }[mode] + (editing ? '记录' : ''),

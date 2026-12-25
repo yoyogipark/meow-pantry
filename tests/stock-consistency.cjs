@@ -1071,9 +1071,8 @@ async function run() {
   ui.openFeedModal(twoDoseTube.id, today);
   tubeChips()[2].click();
   assert.equal(el('feedDeductStock').checked, true);
-  el('feedForm').requestSubmit();
-  assert.equal(state.logs.length, 0);
-  set('feedMedicationUsageMode', 'single');
+  assert.equal(el('feedMedicationUsageMode').value, 'single', '没开封的整支一次用完，先选好单次');
+  assert.match(el('feedUsageModeNote').textContent, /一次用完/);
   el('feedForm').requestSubmit();
   el('confirmOkBtn').click();
   await settle();
@@ -1312,12 +1311,8 @@ async function run() {
   }
   chooseForm('med', '滴剂/液体');
   assert.ok(el('stockUsageConfig').open);
-  assert.ok(!el('stockUsageUnitField').classList.contains('hidden-view'));
-  assert.deepEqual(Array.from(el('fieldUsageUnit').options).filter(option => !option.hidden).map(option => option.value), ['', '滴', 'ml']);
-  set('fieldUsageUnit', '滴');
-  set('fieldUsagePerItem', '20');
-  set('fieldUsageUnit', 'ml');
-  assert.equal(el('fieldUsagePerItem').value, '', '改变投喂单位时必须重新填写换算数');
+  assert.equal(el('fieldUsageUnit').value, '滴');
+  assert.equal(el('stockUsageAmountLabel').textContent, '每支含几滴', '写了容量，按 ml 用就不用再填换算');
   chooseForm('supp', '膏剂');
   assert.ok(!el('stockUsageConfig').open);
   assert.ok(!el('stockUsageUnitField').classList.contains('hidden-view'));
@@ -1395,7 +1390,7 @@ async function run() {
   ui.openAddModal();
   const visibleUnits = () => Array.from(el('fieldUnit').options, option => option.value);
   for (const [category, subtype, units, selected] of [
-    ['dry', '', ['袋', '包'], '袋'],
+    ['dry', '', ['袋', '包', '桶'], '袋'],
     ['can', '罐头', ['罐'], '罐'],
     ['can', '餐盒', ['杯', '盒'], '杯'],
     ['can', '餐包', ['包'], '包'],
@@ -1407,20 +1402,20 @@ async function run() {
     ['treat', '奶制品', ['盒', '瓶', '罐', '包', '袋'], '盒'],
     ['treat', '其他', ['袋', '包', '盒', '罐', '支'], '袋'],
     ['treat', '', ['袋', '包', '盒', '罐', '支'], '袋'],
-    ['freeze', '主食冻干', ['袋', '包', '罐'], '袋'],
-    ['freeze', '零食冻干', ['袋', '包', '罐'], '袋'],
-    ['freeze', '冻干粉末', ['袋', '包', '瓶', '罐'], '袋'],
-    ['supp', '粉剂', ['瓶', '罐', '盒', '袋', '包'], '瓶'],
+    ['freeze', '主食冻干', ['袋', '包', '罐', '桶'], '袋'],
+    ['freeze', '零食冻干', ['袋', '包', '罐', '桶'], '袋'],
+    ['freeze', '冻干粉末', ['瓶', '罐', '袋', '包', '桶'], '瓶'],
+    ['supp', '粉剂', ['瓶', '罐', '袋', '包'], '瓶'],
     ['supp', '膏剂', ['支', '瓶', '罐'], '支'],
     ['supp', '液体', ['瓶', '支', '包'], '瓶'],
-    ['supp', '片剂', ['片', '粒'], '片'],
-    ['supp', '胶囊', ['粒'], '粒'],
-    ['supp', '', ['瓶', '罐', '支', '盒', '袋', '包', '片', '粒'], '瓶'],
-    ['med', '片剂', ['片', '粒'], '片'],
-    ['med', '胶囊', ['粒'], '粒'],
+    ['supp', '片剂', ['瓶', '盒', '袋'], '瓶'],
+    ['supp', '胶囊', ['瓶', '盒', '袋'], '瓶'],
+    ['supp', '', ['瓶', '罐', '支', '盒', '袋', '包'], '瓶'],
+    ['med', '片剂', ['盒', '瓶'], '盒'],
+    ['med', '胶囊', ['盒', '瓶'], '盒'],
     ['med', '膏剂', ['支', '瓶'], '支'],
     ['med', '滴剂/液体', ['支', '瓶'], '支'],
-    ['med', '', ['支', '瓶', '盒', '包', '片', '粒'], '支'],
+    ['med', '', ['支', '瓶', '盒', '包'], '支'],
     ['supplies', '猫砂', ['袋', '包', '盒'], '袋'],
     ['supplies', '清洁用品', ['瓶', '包', '袋'], '瓶'],
     ['supplies', '一次性用品', ['包', '盒', '袋'], '包'],
@@ -1436,25 +1431,25 @@ async function run() {
   const texts = id => Array.from(el(id).querySelectorAll('button'), button => button.textContent);
   const outerUnits = () => Array.from(el('fieldPackOuterUnit').options, option => option.value);
   for (const [category, subtype, weights, months, outers] of [
-    ['dry', '', ['400g', '1.5kg', '1.8kg', '4.5kg', '5.4kg'], [12, 18, 21, 24], ['箱', '袋', '盒']],
-    ['can', '罐头', ['50g', '85g', '100g', '170g'], [18, 24, 36], ['箱', '盒', '包']],
-    ['can', '餐包', ['40g', '50g', '85g'], [18, 24, 36], ['箱', '盒']],
-    ['freeze', '主食冻干', ['100g', '150g', '320g', '500g'], [12, 18, 24], ['盒', '箱', '袋', '桶']],
+    ['dry', '', ['50g', '400g', '1.5kg', '1.8kg', '4.5kg', '5.4kg'], [12, 18, 21, 24], ['箱', '盒', '袋', '桶']],
+    ['can', '罐头', ['50g', '85g', '100g', '170g'], [18, 24, 36], ['盒', '箱', '包']],
+    ['can', '餐包', ['40g', '50g', '85g'], [18, 24, 36], ['盒', '箱']],
+    ['freeze', '主食冻干', ['2g', '5g', '100g', '150g', '320g', '500g'], [12, 18, 24], ['盒', '箱', '袋', '桶']],
     ['treat', '猫条', ['12g', '14g', '15g'], [12, 18, 24], ['盒', '袋', '桶', '箱']],
-    ['supp', '膏剂', ['50g', '120g'], [12, 18, 24, 36], ['盒', '箱', '袋', '包']],
-    ['supp', '液体', ['30ml', '60ml', '100ml'], [12, 18, 24, 36], ['盒', '箱', '袋', '包']],
-    ['supp', '片剂', [], [12, 18, 24, 36], ['盒', '箱', '袋', '包']],
-    ['med', '滴剂/液体', ['0.75ml', '1ml', '5ml', '10ml'], [18, 24, 36], ['盒', '箱', '袋', '包']],
-    ['med', '胶囊', [], [18, 24, 36], ['盒', '箱', '袋', '包']],
-    ['supplies', '猫砂', ['kg', 'g', 'L'], [12, 24, 36], []],
-    ['supplies', '一次性用品', ['片', '张'], [12, 24, 36], []]
+    ['supp', '膏剂', ['50g', '120g'], [12, 18, 24, 36], ['盒', '箱']],
+    ['supp', '液体', ['30ml', '60ml', '100ml'], [12, 18, 24, 36], ['盒', '箱']],
+    ['supp', '片剂', ['30片', '60片', '120片'], [12, 18, 24, 36], ['盒', '箱']],
+    ['med', '滴剂/液体', ['0.75ml', '1ml', '5ml', '10ml'], [18, 24, 36], ['盒', '箱']],
+    ['med', '胶囊', ['10粒', '20粒', '30粒'], [18, 24, 36], ['箱', '盒']],
+    ['supplies', '猫砂', ['2.5kg', '5kg', '10kg'], [12, 24, 36], []],
+    ['supplies', '一次性用品', ['20片', '50片', '100片'], [12, 24, 36], []]
   ]) {
     chooseForm(category, subtype);
     const name = category + ':' + subtype;
     assert.deepEqual(texts('stockWeightPresetOptions'), weights, name);
     assert.deepEqual(texts('shelfPresetsBar'), months.map(value => value + '个月'), name);
     assert.deepEqual(outerUnits(), outers, name);
-    if (category === 'supplies') assert.equal(el('fieldNetWeightUnit').value, { kg: '千克' }[weights[0]] ?? weights[0], name + '：只换显示，存的单位不变');
+    if (category === 'supplies') assert.equal(el('fieldNetWeightUnit').value, subtype === '猫砂' ? '千克' : '片', name + '：只换显示，存的单位不变');
   }
   // 已经填了规格：换类型时单位不变，不常用的也留在列表里
   chooseForm('supplies', '猫砂');
@@ -1464,6 +1459,42 @@ async function run() {
   set('fieldSubtype', '一次性用品');
   assert.equal(el('fieldNetWeightUnit').value, '升');
   assert.equal(el('fieldNetWeight').value, '6');
+  // 常用规格跟着单位走，点了只填数字；先填数字再选单位，数字留着
+  chooseForm('supplies', '猫砂');
+  assert.deepEqual(texts('stockWeightPresetOptions'), ['6L', '10L', '20L']);
+  el('stockWeightPresetOptions').querySelectorAll('button')[1].click();
+  assert.deepEqual([el('fieldNetWeight').value, el('fieldNetWeightUnit').value], ['10', '升']);
+  set('fieldNetWeightUnit', '千克');
+  assert.equal(el('fieldNetWeight').value, '10');
+  set('fieldNetWeight', '2500');
+  set('fieldNetWeightUnit', '克');
+  assert.equal(el('fieldNetWeight').value, '2500');
+  assert.equal(el('stockWeightPresetOptions').querySelector('[aria-pressed="true"]').textContent, '2500g');
+  // 选好形态的营养品、药品单位固定；没选形态的可以选，常用规格跟着变
+  const pickable = () => !el('fieldNetWeightUnit').classList.contains('hidden-view');
+  chooseForm('supp', '液体');
+  assert.deepEqual([pickable(), el('netWeightUnit').textContent, el('fieldNetWeightUnit').value], [false, 'ml', '毫升']);
+  chooseForm('supp', '粉剂');
+  assert.deepEqual([pickable(), el('netWeightUnit').textContent, el('fieldNetWeightUnit').value], [false, 'g', '克']);
+  chooseForm('med', '');
+  assert.deepEqual([pickable(), texts('stockWeightPresetOptions')[0]], [true, '10g']);
+  set('fieldNetWeightUnit', '毫克');
+  assert.deepEqual(texts('stockWeightPresetOptions'), ['10mg', '50mg', '100mg']);
+  // 片剂、胶囊：填每盒几片，常见数量跟着包装变
+  chooseForm('med', '片剂');
+  assert.ok(el('netWeightField').classList.contains('hidden-view'));
+  assert.equal(w.document.querySelector('label[for="fieldUsagePerItem"]').textContent, '每盒几片');
+  assert.equal(w.document.querySelectorAll('#fieldUsagePerItem').length, 1);
+  el('stockWeightPresetOptions').querySelectorAll('button')[1].click();
+  assert.equal(el('fieldUsagePerItem').value, '20');
+  set('fieldUnit', '瓶');
+  assert.deepEqual(texts('stockWeightPresetOptions'), ['30片', '60片', '120片']);
+  // 混合口味：药品、片剂没有
+  const flavorsShown = () => !el('fieldMixedFlavors').closest('.stock-pack-flavor-card').parentElement.classList.contains('hidden-view');
+  for (const [category, subtype, shown] of [['dry', '', true], ['supp', '粉剂', true], ['supp', '胶囊', false], ['med', '膏剂', false]]) {
+    chooseForm(category, subtype);
+    assert.equal(flavorsShown(), shown, category + subtype);
+  }
   ui.closeItemModal();
   ui.openAddModal();
   chooseForm('treat', '猫条');
@@ -1471,16 +1502,7 @@ async function run() {
   const innerPackage = el('stockInnerPackage');
   el('fieldPackagingEnabled').click();
   assert.equal(innerPackage.parentElement.id, 'stockQuantityGrid');
-  assert.equal(el('fieldPackSeal').value, 'independent');
-  assert.equal(el('packSealIndependentBtn').getAttribute('aria-pressed'), 'true');
-  el('stockPackSealMode').querySelector('[data-pack-seal="shared"]').click();
-  assert.equal(el('fieldPackSeal').value, 'shared');
-  assert.equal(el('stockPackSealMode').querySelector('[data-pack-seal="shared"]').getAttribute('aria-pressed'), 'true');
-  assert.equal(el('packSealHelp').textContent, '整盒共用一个开封保鲜期');
-  el('stockPackSealMode').querySelector('[data-pack-seal="independent"]').click();
-  assert.equal(el('fieldPackSeal').value, 'independent');
-  assert.equal(el('stockPackSealMode').querySelector('[data-pack-seal="independent"]').getAttribute('aria-pressed'), 'true');
-  assert.equal(el('packSealHelp').textContent, '每支单独算开封保鲜期');
+  assert.doesNotMatch(el('stockPurchasePackaging').textContent, /密封/, '不再问密封方式');
   assert.equal(el('fieldUnit').value, '支');
   set('fieldPackSize', '6');
   el('fieldPackSize').dispatchEvent(new w.Event('input', { bubbles: true }));
@@ -1495,10 +1517,11 @@ async function run() {
   assert.equal(el('stockUsageHelp').textContent, '填写后可按勺自动扣库存');
   el('fieldPackagingEnabled').click();
   set('fieldPackOuterUnit', '袋');
-  assert.deepEqual(visibleUnits(), ['包', '瓶', '罐']);
-  assert.equal(el('fieldUnit').value, '包');
-  set('fieldPackOuterUnit', '盒');
-  assert.ok(!visibleUnits().includes('盒'));
+  assert.equal(el('fieldUnit').value, '瓶', '内包装不冲突就不动');
+  set('fieldUnit', '袋');
+  assert.deepEqual([el('fieldPackOuterUnit').value, el('fieldUnit').value], ['盒', '袋'], '内包装选成和外包装一样的，外包装换一个');
+  set('fieldPackOuterUnit', '袋');
+  assert.deepEqual([el('fieldPackOuterUnit').value, el('fieldUnit').value], ['袋', '瓶'], '外包装选成和内包装一样的，内包装换一个');
   ui.closeItemModal();
 
   const legacyStick = make('legacy-box-stick', 1, '盒', {
@@ -1637,33 +1660,73 @@ async function run() {
   ui.openAddModal();
   chooseForm('med', '片剂');
   el('fieldPackagingEnabled').click();
+  assert.deepEqual([el('fieldPackOuterUnit').value, el('fieldUnit').value], ['箱', '盒']);
   set('fieldPackSize', '6');
   el('fieldPackSize').dispatchEvent(new w.Event('input', { bubbles: true }));
   set('fieldBrand', '测试牌');
   set('fieldName', '药片');
-  set('fieldNetWeight', '1');
+  set('fieldUsagePerItem', '20');
   set('fieldProdDate', today);
   assert.ok(el('stockUsageConfig').classList.contains('hidden-view'));
   el('itemForm').requestSubmit();
   await settle();
   const tablet = state.items.find(row => row.name === '药片');
   assert.ok(tablet);
-  assert.equal(tablet.unit, '片');
+  assert.equal(tablet.unit, '盒');
+  assert.deepEqual([tablet.feedUsageUnit, tablet.feedUsagePerItem, tablet.unit_net_weight_g, tablet.openDaysLimit], ['片', 20, null, null]);
+  assert.equal(utils.formatInventoryItemSpec(tablet), '每盒20片');
   assert.equal(tablet.quantity, 6);
   assert.equal(tablet.purchasePackaging.size, 6);
   assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
   ui.openFeedModal(tablet.id, today);
-  set('feedAmountInput', '1片');
-  set('feedMedicationUsageMode', 'single');
+  assert.equal(el('feedAmountInput').value, '1片', '默认按片，不是整盒');
+  assert.deepEqual(Array.from(el('feedPortionChips').querySelectorAll('button:not(.hidden-view)'), button => button.textContent), ['半片', '1片', '2片']);
+  assert.match(el('feedCareDeductHelp').textContent, /扣 1片，余 120片 → 119片/);
+  assert.equal(el('feedMedicationUsageMode').value, 'continuous', '一盒分几天吃');
   if (!el('feedDeductStock').checked) el('feedDeductStock').click();
   el('feedForm').requestSubmit();
-  el('confirmOkBtn').click();
   await settle();
-  assert.equal(byId(tablet.id).quantity, 5);
+  assert.equal(byId(tablet.id).quantity, 6);
+  assert.equal(byId(tablet.id).openRemainFraction, 0.95);
+  assert.equal(byId(tablet.id).openedDate, today, '吃了一片，开封日期留着');
   el('toastEl').querySelector('button').click();
   await settle();
   assert.equal(byId(tablet.id).quantity, 6);
+  assert.equal(byId(tablet.id).isOpened, false);
   console.log('Shape units, powder and historical packaging pass');
+
+  // 营养液写了容量：按 ml 直接扣，不用另填换算
+  const tonic = make('tonic', 1, '瓶', { category: 'supp', subtype: '液体', unit_net_weight_g: null, unit_spec_value: 60, unit_spec_unit: '毫升' });
+  assert.equal(ui.parseFeedPortion('3ml', tonic).fraction, 0.05);
+  // 以前按片入库的照旧：编辑时只能在片、粒之间改，不会变成 20 盒
+  const loosePills = make('loose-pills', 20, '片', { category: 'med', subtype: '片剂', unit_net_weight_g: null });
+  const sharedCans = make('shared-cans', 6, '杯', { subtype: '餐盒', purchasePackaging: { count: 1, outerUnit: '盒', size: 6, seal: 'shared' } });
+  reset(tonic, loosePills, sharedCans);
+  ui.openEditModal(loosePills.id);
+  assert.deepEqual(visibleUnits(), ['片', '粒']);
+  assert.ok(!el('netWeightField').classList.contains('hidden-view'));
+  el('itemForm').requestSubmit();
+  await settle();
+  assert.deepEqual([byId(loosePills.id).unit, byId(loosePills.id).quantity], ['片', 20]);
+  ui.openEditModal(sharedCans.id);
+  el('itemForm').requestSubmit();
+  await settle();
+  assert.equal(byId(sharedCans.id).purchasePackaging.seal, 'shared', '以前选过共用密封的照旧');
+  // 「保鲜」只用于吃的
+  for (const [category, fresh] of [['dry', true], ['treat', true], ['supp', false], ['med', false]]) {
+    const jar = make('wording-' + category, 2, '瓶', { category, isOpened: true, openedDate: today, openDaysLimit: 30, openRemainFraction: 0.5 });
+    reset(jar);
+    ui.switchTab('pantry');
+    assert.match(el('pantryList').textContent, fresh ? /开封保鲜期剩 30 天/ : /开封后使用期限剩 30 天/, category);
+    ui.openEditModal(jar.id);
+    assert.equal(/保鲜/.test(el('itemForm').textContent), fresh, category);
+    ui.closeItemModal();
+    jar.isOpened = false;
+    ui.openFeedModal(jar.id, today);
+    assert.equal(/保鲜/.test(el('feedForm').textContent), fresh, category);
+    ui.closeFeedModal();
+  }
+  console.log('Liquid volume, loose pills and shared seal history pass');
 
   const noWeight = make('no-weight', 1, '杯');
   reset(noWeight);
@@ -1776,7 +1839,7 @@ async function run() {
 
   assert.equal(domain.stockUnitCorrectionError(make('fractional-unit', 0.5, '杯'), '盒'),
     '当前剩余数量不是整数，无法仅更正计数单位。');
-  assert.equal(domain.stockUnitCorrectionError(make('unsupported-unit', 1, '桶'), '杯'), '该单位暂不支持更正。');
+  assert.equal(domain.stockUnitCorrectionError(make('unsupported-unit', 1, '箱'), '杯'), '该单位暂不支持更正。');
   assert.equal(domain.stockUnitCorrectionError(make('same-outer', 1, '杯', {
     purchasePackaging: { count: 1, outerUnit: '盒', size: 1 }
   }), '盒'), '内包装不能与外包装相同。');
@@ -3670,31 +3733,41 @@ async function run() {
   }));
   renderEveryTab();
   brandScope('all');
-  assert.equal(el('recent30CountBadge').textContent, '3次');
+  assert.equal(el('recent30Switch').querySelector('[data-recent=\"food\"] b').textContent, '3');
   assert.equal(el('recent30PrefBox').querySelector('.pref-cat-can .pref-pill').textContent, '2次·66.7%');
   assert.equal(el('recent30PrefBox').querySelector('.pref-cat-can .pref-product').textContent, '湿粮甲');
   assert.equal(el('recent30PrefBox').querySelector('.pref-cat-can .pref-brand').textContent, '测试牌');
-  assert.equal(el('recent30PrefBox').querySelector('.feeding-care-summary'), null);
-  assert.deepEqual(Array.from(el('recent30CareBox').querySelectorAll('.feeding-care-count'), node => node.textContent),
-    ['1次', '0次', '0次']);
+  const careCard = kind => el('recent30CareBox').querySelector('.pref-cat-' + kind);
+  const careCounts = () => ['med', 'nursing', 'supp'].map(kind => careCard(kind)?.querySelector('.pref-pill').textContent ?? '');
+  const careProjects = () => Array.from(careCard('nursing').querySelectorAll('li'), row => row.textContent);
+  const careProducts = kind => Array.from(careCard(kind).querySelectorAll('.pref-row'), row => Array.from(row.querySelectorAll('.pref-brand, .pref-product, .pref-count b'), node => node.textContent).join(' '));
+  assert.deepEqual(careCounts(), ['1次', '', '']);
+  assert.equal(el('recent30CareBox').querySelector('.care-none').textContent, '护理、营养品暂无记录');
   const recentFoodAndMed = state.logs.slice();
   state.logs.push(domain.sanitizeLog({ id: 'recent-supp', date: today, category: 'supp', brand: '营养牌', name: '营养粉' }),
     domain.sanitizeLog({ id: 'recent-nursing', date: today, category: 'med', careType: 'nursing', careProjects: ['梳毛', '剪指甲'] }),
     domain.sanitizeLog({ id: 'old-nursing', date: utils.shiftDaysFromDate(today, -30), category: 'med', careType: 'nursing', careProjects: ['洗澡'] }));
   renderEveryTab();
-  assert.deepEqual(Array.from(el('recent30CareBox').querySelectorAll('.feeding-care-count'), node => node.textContent),
-    ['1次', '2次', '1次']);
-  assert.equal(el('recent30CareBox').querySelector('.feeding-care-nursing .feeding-care-icon use').getAttribute('href'), '#ui-sparkles');
-  assert.equal(el('recent30CareBox').querySelector('.feeding-care-supp .feeding-care-preview').textContent, '营养粉');
-  assert.match(el('recent30CareBox').textContent, /梳毛 1 · 剪指甲 1/);
+  assert.deepEqual(careCounts(), ['1次', '2次', '1次']);
+  assert.equal(el('recent30CareBox').querySelector('.care-none'), null);
+  assert.deepEqual(careProducts('supp'), ['营养牌 营养粉 1']);
+  assert.deepEqual(careProjects(), ['梳毛 1次今天', '剪指甲 1次今天']);
+  // 喂食、健康与护理点文字切换，默认看喂食
+  const recentShown = () => ['recent30PrefBox', 'recent30CareBox'].map(id => !el(id).classList.contains('hidden-view'));
+  assert.deepEqual(recentShown(), [true, false]);
+  assert.equal(el('recent30Switch').querySelector('[data-recent="care"] b').textContent, '4');
+  el('recent30Switch').querySelector('[data-recent="care"]').click();
+  assert.deepEqual(recentShown(), [false, true]);
+  renderEveryTab();
+  assert.deepEqual(recentShown(), [false, true], '重新整理数据后还停在这边');
+  el('recent30Switch').querySelector('[data-recent="food"]').click();
   assert.doesNotMatch(el('recent30CareBox').textContent, /洗澡/);
-  assert.equal(el('recent30CountBadge').textContent, '3次');
+  assert.equal(el('recent30Switch').querySelector('[data-recent=\"food\"] b').textContent, '3');
   state.logs = state.logs.filter(entry => entry.id === 'recent-nursing');
   renderEveryTab();
-  assert.equal(el('recent30CountBadge').textContent, '0次');
+  assert.equal(el('recent30Switch').querySelector('[data-recent=\"food\"] b').textContent, '0');
   assert.match(el('recent30PrefBox').textContent, /暂无普通食品记录/);
-  assert.deepEqual(Array.from(el('recent30CareBox').querySelectorAll('.feeding-care-count'), node => node.textContent),
-    ['0次', '2次', '0次']);
+  assert.deepEqual(careCounts(), ['', '2次', '']);
   state.logs = recentFoodAndMed;
   renderEveryTab();
   assert.equal(el('brandStatsList').querySelector('.brand-list-spend').textContent, '128.50元');
@@ -3819,11 +3892,10 @@ async function run() {
   reset();
   state.logs = [];
   renderEveryTab();
-  assert.equal(el('recent30CountBadge').textContent, '0次');
+  assert.equal(el('recent30Switch').querySelector('[data-recent=\"food\"] b').textContent, '0');
   assert.match(el('recent30PrefBox').textContent, /暂无喂食记录/);
-  assert.deepEqual(Array.from(el('recent30CareBox').querySelectorAll('.feeding-care-count'), node => node.textContent),
-    ['0次', '0次', '0次']);
-  assert.equal(el('recent30CareBox').querySelectorAll('details').length, 0);
+  assert.deepEqual(careCounts(), ['', '', '']);
+  assert.equal(el('recent30CareBox').querySelector('.care-none').textContent, '用药、护理、营养品暂无记录');
 
   const longCareName = '很长的药品名称'.repeat(12);
   state.logs = [
@@ -3840,7 +3912,7 @@ async function run() {
   ];
   renderEveryTab();
   const foodBox = el('recent30PrefBox');
-  assert.equal(el('recent30CountBadge').textContent, '4次');
+  assert.equal(el('recent30Switch').querySelector('[data-recent=\"food\"] b').textContent, '4');
   assert.equal(foodBox.querySelectorAll('.pref-bar-seg').length, 2);
   assert.equal(foodBox.querySelector('.pref-cat-dry .pref-pill').textContent, '3次·75%');
   assert.equal(foodBox.querySelector('.pref-card.pref-cat-freeze .pref-pill').textContent, '1次·25%');
@@ -3859,107 +3931,26 @@ async function run() {
   assert.equal(dryGroup.querySelector('details'), null);
   state.logs.push(domain.sanitizeLog({ id: 'rank-treat', date: today, category: 'treat', name: '零食' }));
   renderEveryTab();
-  assert.equal(el('recent30CountBadge').textContent, '5次');
+  assert.equal(el('recent30Switch').querySelector('[data-recent=\"food\"] b').textContent, '5');
   assert.equal(foodBox.querySelector('.pref-cat-treat .pref-pill').textContent, '1次·20%');
   assert.equal(foodBox.querySelector('.pref-cat-treat .pref-cat-name').textContent, '零食');
   assert.ok(foodBox.querySelector('.pref-cat-treat .pref-icon .record-category-icon--treat'));
   assert.equal(foodBox.querySelector('.pref-card.pref-cat-other'), null);
-  const medication = el('recent30CareBox').querySelector('.feeding-care-med');
-  assert.equal(medication.open, false);
-  assert.match(medication.querySelector('.feeding-care-preview').textContent, /^药品牌 药品二 2/);
-  assert.doesNotMatch(medication.querySelector('.feeding-care-preview').textContent, /未命名/);
-  assert.equal(medication.querySelector('.feeding-care-count').textContent, '5次');
-  medication.querySelector('summary').click();
-  assert.equal(medication.open, true);
-  assert.deepEqual(Array.from(medication.querySelectorAll('.feeding-care-items [role="listitem"]'), row => row.textContent),
-    ['药品牌 药品二 ×2', '另一品牌 药品二 ×1', longCareName + ' ×1', '药品三 ×1']);
-  assert.equal(el('recent30CareBox').querySelector('.feeding-care-nursing .feeding-care-count').textContent, '3次');
-  assert.equal(el('recent30CareBox').querySelector('.feeding-care-nursing .feeding-care-summary-line').textContent,
-    '梳毛 1 · 刷牙 1 · 剪指甲 1');
-  // 按「哪一行」模拟宽度，而不是按节点：收起和展开切换时元素会重建。
-  const careWidths = new Map();
-  const realRect = w.Element.prototype.getBoundingClientRect;
-  w.Element.prototype.getBoundingClientRect = function () {
-    const kind = this.closest?.('.feeding-care-row')?.className.match(/feeding-care-(med|nursing|supp)/)?.[1];
-    if (careWidths.has(kind)) {
-      if (this.matches('.feeding-care-main')) return { width: careWidths.get(kind) };
-      if (this.matches('.feeding-care-measure-text')) return { width: this.textContent.length * 10 };
-    }
-    return realRect.call(this);
-  };
-  function mockCareWidth(row, width) {
-    const kind = row.className.match(/feeding-care-(med|nursing|supp)/)[1];
-    careWidths.set(kind, width);
-    return value => careWidths.set(kind, value);
-  }
-  let nursingSection = el('recent30CareBox').querySelector('.feeding-care-nursing');
-  const setNursingWidth = mockCareWidth(nursingSection, 1000);
-  w.MeowPantry.Stats.syncCareExpandability();
-  nursingSection = el('recent30CareBox').querySelector('.feeding-care-nursing');
-  assert.equal(nursingSection.tagName, 'DIV');
-  assert.equal(nursingSection.querySelector('.feeding-care-summary-line').textContent, '梳毛 1 · 刷牙 1 · 剪指甲 1');
-  setNursingWidth(170);
-  w.dispatchEvent(new w.Event('resize'));
-  nursingSection = el('recent30CareBox').querySelector('.feeding-care-nursing');
-  assert.equal(nursingSection.tagName, 'DETAILS');
-  assert.equal(nursingSection.querySelector('.feeding-care-summary-line').textContent, '梳毛 1 · 刷牙 1 · 另1项');
-  nursingSection.querySelector('summary').click();
-  assert.deepEqual(Array.from(nursingSection.querySelectorAll('[role="listitem"]'), row => row.textContent),
-    ['梳毛 ×1', '刷牙 ×1', '剪指甲 ×1']);
-  nursingSection.querySelector('[role="listitem"]').click();
-  assert.equal(nursingSection.open, false);
-  nursingSection.querySelector('summary').click();
-  setNursingWidth(1000);
-  w.dispatchEvent(new w.Event('resize'));
-  nursingSection = el('recent30CareBox').querySelector('.feeding-care-nursing');
-  assert.equal(nursingSection.tagName, 'DIV');
-  assert.equal(nursingSection.querySelector('.feeding-care-summary-line').textContent, '梳毛 1 · 刷牙 1 · 剪指甲 1');
-  const supplement = el('recent30CareBox').querySelector('.feeding-care-supp');
-  supplement.querySelector('summary').click();
-  assert.equal(supplement.querySelector('[role="listitem"]').textContent, '营养品一');
-  assert.equal(supplement.querySelector('.feeding-care-count').textContent, '2次');
-  const setSupplementWidth = mockCareWidth(supplement, 100);
-  w.MeowPantry.Stats.syncCareExpandability();
-  let singleSection = el('recent30CareBox').querySelector('.feeding-care-supp');
-  assert.equal(singleSection.tagName, 'DIV');
-  assert.equal(singleSection.querySelector('.feeding-care-preview').textContent, '营养品一');
-  assert.equal(singleSection.querySelector('summary'), null);
-  singleSection.querySelector('.feeding-care-heading').click();
-  assert.equal(singleSection.tagName, 'DIV');
-  setSupplementWidth(20);
-  w.dispatchEvent(new w.Event('resize'));
-  singleSection = el('recent30CareBox').querySelector('.feeding-care-supp');
-  assert.equal(singleSection.tagName, 'DETAILS');
-  singleSection.querySelector('summary').click();
-  assert.equal(singleSection.open, true);
-  setSupplementWidth(100);
-  w.dispatchEvent(new w.Event('resize'));
-  singleSection = el('recent30CareBox').querySelector('.feeding-care-supp');
-  assert.equal(singleSection.tagName, 'DIV');
-  assert.equal(singleSection.querySelector('.feeding-care-preview').textContent, '营养品一');
-
+  assert.deepEqual(careCounts(), ['5次', '3次', '2次']);
+  assert.deepEqual(careProducts('med'), ['药品牌 药品二 2', longCareName + ' 1', '药品三 1', '另一品牌 药品二 1'], '次数多的在前，同名不同品牌分开，长名字写全');
+  assert.equal(careCard('med').querySelector('.pref-summary').textContent, '今天');
+  assert.deepEqual(careProducts('supp'), ['营养品一 2']);
+  assert.deepEqual(careProjects(), ['梳毛 1次今天', '刷牙 1次今天', '剪指甲 1次今天']);
+  // 护理按项目算上次几天前；自己填的一次写了几样，按样分开
+  const daysAgo = days => utils.shiftDaysFromDate(today, -days);
   state.logs = [
-    domain.sanitizeLog({ id: 'long-first-a', date: today, category: 'med', name: longCareName }),
-    domain.sanitizeLog({ id: 'long-first-b', date: today, category: 'med', name: longCareName }),
-    domain.sanitizeLog({ id: 'short-second', date: today, category: 'med', name: '短药名' })
+    domain.sanitizeLog({ id: 'care-a', date: daysAgo(9), category: 'med', careType: 'nursing', careProjects: ['刷牙', '剪毛、清洁眼角'] }),
+    domain.sanitizeLog({ id: 'care-b', date: daysAgo(3), category: 'med', careType: 'nursing', careProjects: ['刷牙'] }),
+    domain.sanitizeLog({ id: 'care-c', date: daysAgo(12), category: 'med', name: '滴剂' })
   ];
   renderEveryTab();
-  const longFirstSection = el('recent30CareBox').querySelector('.feeding-care-med');
-  mockCareWidth(longFirstSection, 120);
-  w.MeowPantry.Stats.syncCareExpandability();
-  assert.equal(longFirstSection.querySelector('.feeding-care-preview-name').textContent, longCareName);
-  assert.equal(longFirstSection.querySelector('.feeding-care-preview-rest').textContent, ' 2');
-  assert.equal(longFirstSection.querySelector('.feeding-care-extra').textContent, ' · 另1项');
-
-  state.logs = ['甲', '乙', '丙', '丁', '戊'].flatMap((name, index) =>
-    Array.from({ length: index + 1 }, (_, repeat) =>
-      domain.sanitizeLog({ id: 'ranked-care-' + index + '-' + repeat, date: today, category: 'med', name })));
-  renderEveryTab();
-  mockCareWidth(el('recent30CareBox').querySelector('.feeding-care-med'), 1000);
-  w.MeowPantry.Stats.syncCareExpandability();
-  const allCareItems = el('recent30CareBox').querySelector('.feeding-care-med');
-  assert.equal(allCareItems.tagName, 'DIV');
-  assert.equal(allCareItems.querySelector('.feeding-care-summary-line').textContent, '戊 5 · 丁 4 · 丙 3 · 乙 2 · 甲 1');
+  assert.deepEqual(careProjects(), ['刷牙 2次3 天前', '剪毛 1次9 天前', '清洁眼角 1次9 天前']);
+  assert.equal(careCard('med').querySelector('.pref-summary').textContent, '上次 12 天前');
 
   const nearDate = utils.shiftDaysFromToday(1);
   reset(make('near-wet-a', 2, '杯', { name: '同名湿粮', spec: '50g', expDate: nearDate }),
@@ -4500,8 +4491,9 @@ async function run() {
   assert.equal(el('dailyTotals').querySelector('.daily-heading .daily-total-datetag').textContent, '2025-01-02 · 已结束',
     'a historical total shows its date tag');
   assert.equal(el('dailyTotals').querySelector('.daily-card-title').textContent, '当日合计');
-  assert.equal(el('dailyTotals').querySelector('.daily-total-track'), null,
-    'a historical date without a saved target omits progress bars');
+  assert.deepEqual(Array.from(el('dailyTotals').querySelectorAll('.daily-total-track > span'), node => node.style.width), ['50%', '0%'],
+    '过去的日子也有小猫爪，只给有目标的猫粮、湿粮');
+  assert.equal(el('dailyTotals').querySelector('[data-category="freeze"] .daily-total-none').textContent, '没有目标');
   assert.match(el('dailyTotals').textContent, /15g/, 'historical totals remain visible');
   state.selectedLogDate = today;
   state.dailyDateSelected = false;
@@ -5250,7 +5242,7 @@ async function run() {
   assert.deepEqual(nursingRows.map(row => row.querySelector('.daily-record-thumb--nursing use').getAttribute('href')),
     ['#nursing-comb', '#nursing-paw']);
   ui.switchTab('stats');
-  assert.deepEqual(Array.from(el('recent30CareBox').querySelectorAll('.feeding-care-nursing .feeding-care-items use'),
+  assert.deepEqual(Array.from(el('recent30CareBox').querySelectorAll('.care-projects use'),
     use => use.getAttribute('href')), ['#nursing-comb', '#nursing-paw']);
   ui.switchTab('daily');
   assert.deepEqual(Array.from(el('dailyMedReminders').querySelectorAll('.med-reminder-name .nursing-project-icon use'),
@@ -5889,9 +5881,14 @@ async function run() {
   assert.ok(!el('fieldNetWeightUnit').classList.contains('hidden-view'));
   assert.equal(el('fieldNetWeightUnit').value, '克');
   assert.equal(el('fieldNetWeight').parentElement, el('fieldNetWeightUnit').parentElement);
-  assert.equal(el('stockWeightPresetLabel').textContent, '常用单位');
+  assert.equal(el('stockWeightPresetLabel').textContent, '常用单位', '没选类型时先给单位');
+  const supplyChips = () => Array.from(el('stockWeightPresetOptions').children, button => button.textContent);
+  assert.deepEqual(supplyChips(), ['g', 'kg', 'ml', 'L', '片', '张']);
+  el('stockWeightPresetOptions').querySelector('[data-spec-unit="升"]').click();
+  assert.equal(el('fieldNetWeightUnit').value, '升');
+  assert.equal(el('stockWeightPresetOptions').querySelector('[aria-pressed="true"]').textContent, 'L');
+  el('stockWeightPresetOptions').querySelector('[data-spec-unit="克"]').click();
   assert.deepEqual(Array.from(el('fieldNetWeightUnit').options, option => option.value), ['克', '千克', '毫升', '升', '片', '张']);
-  assert.deepEqual(Array.from(el('stockWeightPresetOptions').children, button => button.textContent), ['g', 'kg', 'ml', 'L', '片', '张']);
   assert.equal(el('fieldQty').type, 'number');
   assert.equal(el('fieldQty').required, true);
   assert.equal(el('fieldQty').value, '1');
@@ -5987,7 +5984,9 @@ async function run() {
   assert.ok(el('freshUntilCol').classList.contains('hidden-view'));
   el('fieldOpenLimit').value = '8';
   el('fieldOpenLimit').dispatchEvent(new w.Event('input', { bubbles: true }));
-  assert.equal(el('openingSubtitle').textContent, '单独计算开封保鲜期');
+  assert.equal(el('openingSubtitle').textContent, '单独计算开封后使用期限');
+  assert.doesNotMatch(el('itemForm').textContent, /保鲜/, '日用品不说保鲜');
+  assert.equal(el('stockFormDates').querySelectorAll('.stock-date-star').length, 0, '日用品的日期选填，不标红星');
   assert.ok(!el('freshUntilCol').classList.contains('hidden-view'));
   set('fieldOpenedDate', utils.shiftDaysFromToday(-11));
   assert.equal(el('openedDateError').textContent, '');
@@ -6092,13 +6091,13 @@ async function run() {
   cleanerCard.querySelector('[data-action="card-menu"]').click();
   cleanerCard.querySelector('[data-action="toggle-open"]').click();
   assert.equal(el('confirmTitle').textContent, '确认记录开封？');
-  assert.match(el('confirmMessage').textContent, /未设置开封保鲜期，不计算保鲜倒计时/);
+  assert.match(el('confirmMessage').textContent, /未设置开封后使用期限，不计算到期/);
   set('confirmOpenDateInput', yesterday);
-  assert.match(el('confirmMessage').textContent, /未设置开封保鲜期，不计算保鲜倒计时/);
+  assert.match(el('confirmMessage').textContent, /未设置开封后使用期限，不计算到期/);
   const cleanerLimit = byId(supplyNew.id).openDaysLimit;
   byId(supplyNew.id).openDaysLimit = 8;
   set('confirmOpenDateInput', yesterday);
-  assert.match(el('confirmMessage').textContent, /按这个日期计算保鲜倒计时/);
+  assert.match(el('confirmMessage').textContent, /按这个日期计算使用期限/);
   byId(supplyNew.id).openDaysLimit = cleanerLimit;
   set('confirmOpenDateInput', today);
   el('confirmOkBtn').click();
@@ -6124,7 +6123,6 @@ async function run() {
   set('fieldName', '猫砂');
   assert.equal(el('fieldNetWeight').value, '6');
   assert.equal(el('fieldNetWeightUnit').value, '升');
-  assert.equal(el('stockWeightPresetOptions').querySelector('[data-spec-unit="升"]').getAttribute('aria-pressed'), 'true');
   set('fieldNetWeightUnit', '千克');
   assert.equal(el('fieldNetWeight').value, '');
   assert.equal(el('fieldNetWeightUnit').value, '千克');
@@ -6781,7 +6779,7 @@ async function run() {
   assert.match(el('palTierCardsList').querySelector('.pal-batch-dates').textContent, /^(生产 \d{4}-\d{2}-\d{2} · )?到期 \d{4}-\d{2}-\d{2}/);
   assert.ok(el('palTierCardsList').querySelector('.palatability-label--prev'));
   assert.ok(el('palTierCardsList').querySelector('.pal-batch-trend'));
-  assert.ok(el('statsSubViewPal').querySelector('.pal-filter-summary').classList.contains('hidden-view'));
+  assert.ok(el('statsSubViewPal').querySelector('.filter-result').classList.contains('hidden-view'));
   state.items.push(make('rated-med', 1, '支', { category: 'med', brand: '大宠爱', name: '外驱', palatability: 'love' }));
   el('palTierTabBar').querySelector('[data-tier-tab="love"]').click();
   assert.equal(state.statsTierTab, 'love');
@@ -6967,7 +6965,7 @@ async function run() {
   assert.deepEqual(json(ui.getFeedingAmount(state.logs.find(log => log.id === 'hint-two-days'))),
     { primary: '1盒', secondary: '约50g', grams: 50, estimated: true });
   renderEveryTab();
-  assert.equal(el('recent30CountBadge').textContent, '13次');
+  assert.equal(el('recent30Switch').querySelector('[data-recent=\"food\"] b').textContent, '13');
   assert.equal(el('recent30PrefBox').querySelector('.pref-card.pref-cat-dry .pref-summary').textContent,
     '135g·吃4天·日均31.7g');
   assert.equal(el('recent30PrefBox').querySelector('.pref-card.pref-cat-can .pref-summary').textContent,
@@ -7103,7 +7101,7 @@ async function run() {
   el('modalCatSelector').querySelector('[data-form-cat="supp"]').click();
   set('fieldSubtype', '液体');
   assert.equal(el('fieldNetWeightUnit').value, '毫升');
-  assert.ok(!el('fieldNetWeightUnit').classList.contains('hidden-view'));
+  assert.ok(el('fieldNetWeightUnit').classList.contains('hidden-view'), '液体固定用 ml');
   assert.deepEqual(texts('stockWeightPresetOptions'), ['30ml', '60ml', '100ml']);
   set('fieldBrand', '规格测试');
   set('fieldName', '磷虾油 15ml');
@@ -7135,9 +7133,11 @@ async function run() {
   assert.equal(el('fieldNetWeight').value, '15');
   set('fieldNetWeightUnit', '克');
   assert.equal(el('fieldNetWeight').value, '');
+  assert.deepEqual(texts('stockWeightPresetOptions'), [], '按克时不列毫升的规格');
+  set('fieldNetWeightUnit', '毫升');
   el('stockWeightPresetOptions').querySelector('[data-preset-weight="30"]').click();
   assert.equal(el('fieldNetWeight').value, '30');
-  assert.equal(el('fieldNetWeightUnit').value, '毫升', '点常用规格连单位一起选好');
+  assert.equal(el('fieldNetWeightUnit').value, '毫升');
   ui.closeItemModal();
 
   const legacyLiquid = make('legacy-liquid', 1, '瓶', { category: 'supp', subtype: '液体', unit_net_weight_g: 15 });
@@ -7555,7 +7555,7 @@ async function run() {
   reset(unitDry, unitWet, unitFreeze);
   ui.switchTab('daily');
   el('dailyQuickFeedBox').querySelector('[data-quick-feed-item="unit-dry"]').click();
-  assert.equal(el('feedAmountDefaultUnit').textContent, '默认：g');
+  assert.equal(el('feedAmountUnitSwitch').querySelector('[data-feed-unit="g"]').getAttribute('aria-pressed'), 'true', '猫粮在「勺 | g」里选着 g');
   set('feedAmountInput', '15');
   assert.equal(el('feedDeductStock').checked, true);
   assert.match(el('feedSplitAutoInfo').textContent, /扣15g/);
@@ -7683,7 +7683,7 @@ async function run() {
   ui.openEditFeedModal(historicalUnitless.id);
   ui.closeFeedModal();
   ui.openFeedModal(unitDry.id, today);
-  assert.equal(el('feedAmountDefaultUnit').textContent, '默认：g');
+  assert.equal(el('feedAmountUnitSwitch').querySelector('[data-feed-unit="g"]').getAttribute('aria-pressed'), 'true');
   ui.closeFeedModal();
   historicalUnitless.amount = '0';
   ui.openEditFeedModal(historicalUnitless.id);
@@ -7874,7 +7874,6 @@ async function run() {
   assert.equal(el('fieldNetWeight').placeholder, '40 / 100');
   set('fieldPackOuterUnit', '箱');
   assert.equal(el('purchasePackagingPreview').textContent, '', '件数还没填时先不报错');
-  assert.equal(el('stockPackSealMode').querySelector('[data-pack-seal="shared"]').textContent, '整箱共用密封');
   assert.match(el('fieldMixedFlavors').closest('label').textContent, /一箱多种口味/);
   set('fieldUnit', '盒');
   set('fieldPackOuterUnit', '盒');
@@ -7882,7 +7881,6 @@ async function run() {
   set('fieldSubtype', '餐包');
   assert.equal(el('fieldUnit').value, '包');
   assert.ok(!Array.from(el('fieldPackOuterUnit').options).some(option => option.value === '包'), '只有一种内包装时不能选同样的外包装');
-  el('stockPackSealMode').querySelector('[data-pack-seal="independent"]').click();
   ui.closeItemModal?.();
   ui.openAddModal();
   await settle();

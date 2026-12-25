@@ -191,7 +191,9 @@ export interface BrandView {
   /** 没有喂食记录时的提示。 */
   feedEmpty: { message: string; small: boolean } | null;
   foods: FoodPreference[];
-  care: CareSummary[];
+  care: CareView;
+  /** 照顾小结正在看哪边。 */
+  shown: 'food' | 'care';
   scopes: { key: BrandScope; label: string; count: string; active: boolean; empty: boolean }[];
   sortingByStock: boolean;
   currency: Currency;
@@ -211,19 +213,14 @@ export interface FoodPreference {
   share: string;
   summary: string;
   summaryTitle: string;
-  products: { key: string; brand: string; name: string; spec: string; count: string }[];
+  products: PreferenceProduct[];
 }
+export interface PreferenceProduct { key: string; brand: string; name: string; spec: string; count: string }
 
-export interface CareSummary {
-  kind: 'med' | 'nursing' | 'supp';
-  label: string;
-  icon: string;
-  count: string;
-  /** 从多到少，用在收起时的一行。 */
-  ranked: { name: string; count: string }[];
-  /** 展开后的列表。 */
-  items: { name: string; count: string; iconHtml: string }[];
-}
+/** 近 30 天健康与护理；没有记录的是 null，名称写在 none 里。 */
+export interface CareView { med: CareProducts | null; nursing: CareProjects | null; supp: CareProducts | null; none: string; /** 三样一共几次。 */ count: string }
+export interface CareProducts { kind: 'med' | 'supp'; label: string; icon: string; count: string; /** 「上次 12 天前」 */ last: string; products: PreferenceProduct[] }
+export interface CareProjects { count: string; projects: { name: string; iconHtml: string; count: string; last: string }[] }
 
 export interface BrandEntry {
   name: string;
@@ -256,6 +253,7 @@ export interface StatsActions {
   clearTier(): void;
   toggleBatches(key: string): void;
   restock(itemId: string, multipleBatches: boolean): void;
+  showRecent(shown: 'food' | 'care'): void;
   selectScope(scope: BrandScope): void;
   toggleSort(): void;
   selectCurrency(currency: Currency): void;

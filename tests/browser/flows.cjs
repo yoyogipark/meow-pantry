@@ -928,6 +928,48 @@ const flows = {
     assert.equal(await app.page.evaluate(() => document.querySelectorAll('.meal-mini--fed').length), 1);
   },
 
+  async '餐单：换餐单后，合计里没有的种类只写克数，不和自己比'(app) {
+    await app.clearSamples();
+    await app.addDry();
+    await app.addCan();
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.addMealPlan('can');
+    await app.saveMealPlan();
+    await app.choosePlan('猫粮');
+    await app.recordMeal('breakfast');
+    await app.toast('已记录早餐');
+    assert.match(await app.dailyTotal('猫粮'), /25 ?g ?\/50 ?g/);
+    await app.choosePlan('罐头');
+    assert.match(await app.dailyTotal('猫粮'), /^猫粮 25 ?g 没有目标$/);
+    assert.equal(await app.page.evaluate(() => document.querySelector('.daily-total-cell .daily-total-track') !== null && document.querySelectorAll('.daily-total-track').length), 1, '只有湿粮有进度条');
+    await app.choosePlan('猫粮');
+    assert.match(await app.dailyTotal('猫粮'), /25 ?g ?\/50 ?g/, '换回来目标还在');
+  },
+
+  async '记喂食：猫粮按勺填，一勺多重记住，下次直接按勺'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addDry();
+    await app.openQuickFeed();
+    await app.feedUnit('can');
+    await app.feedAmount('2');
+    await app.submitFeed();
+    assert.match(await page.text('#feedAmountError'), /一勺大约多少克/, '没填一勺多重，不能保存');
+    await page.type('#feedScoopGrams', '12');
+    assert.equal(await page.text('#feedScoopTotal'), '共约 24g');
+    assert.match(await app.feedDeductText(), /扣24g/);
+    await app.saveFeed();
+    await app.toast('已记录');
+    assert.match(await app.dailyRow('鸡肉猫粮'), /2 ?勺/);
+    assert.match(await app.dailyTotal('猫粮'), /24 ?g/);
+    await app.reload();
+    await app.openQuickFeed();
+    assert.deepEqual(await page.evaluate(() => ['feedAmountInput', 'feedScoopGrams'].map(id => document.getElementById(id).value)), ['2', '12']);
+    await app.feedUnit('g');
+    assert.equal(await app.feedField('feedAmountInput'), '24g');
+  },
+
   async '餐单：几份换着用，只改这一顿，补记先确认时间，停用后恢复每日喂食量'(app) {
     await app.clearSamples();
     await app.addDry();
@@ -955,7 +997,10 @@ const flows = {
     await app.toast('已记录午餐');
     assert.match(await app.dailyTotal('猫粮'), /25 ?g ?\/75 ?g/);
 
-    // 午餐记完，大便签换成还没记的早餐
+    // 午餐记完，大便签换成还没记的早餐；1 秒内再点不会多记一顿
+    await app.recordMeal('breakfast');
+    assert.equal(await app.mealSheetOpen(), false, '连点不会记到下一顿');
+    await new Promise(resolve => setTimeout(resolve, 1100));
     await app.recordMeal('breakfast');
     assert.equal(await app.mealSheetOpen(), true, '过了时间才记，先确认几点喂的');
     await app.page.waitFor('#mealRecordBackdrop', '早餐的时间已经过了');
@@ -970,7 +1015,7 @@ const flows = {
     assert.match(await app.todayMeal('lunch'), /^午餐 12:\d\d$/);
     assert.match(await app.dailyRow('鸡肉猫粮'), /25 ?g/);
     assert.match(await app.todayMeal('dinner'), /1 ?罐/);
-    assert.match(await app.dailyTotal('猫粮'), /25 ?g ?\/25 ?g/);
+    assert.match(await app.dailyTotal('猫粮'), /^猫粮 25 ?g 没有目标$/, '罐头餐单里没有猫粮，不和自己比');
 
     // 只改这一顿：半罐，时间改早一点
     await new Promise(resolve => setTimeout(resolve, 1800)); // 停手 1 秒后才保存
@@ -1100,14 +1145,14 @@ const flows = {
     assert.match(await app.planMeal('snack'), /三文鱼块/, '换一份餐单，零食还在');
     await app.saveMealPlan();
     assert.match(await app.todayMeal('snack'), /^零食 1 ?块$/);
-    assert.match(await app.dailyTotal('冻干'), /^冻干 0 ?g$/, '零食不设正餐目标');
+    assert.match(await app.dailyTotal('冻干'), /^冻干 0 ?g 没有目标$/, '零食不设正餐目标');
 
     await app.viewMeal('snack');
     assert.match(await app.todayMeal('snack'), /零食 .*1 ?块 三文鱼块 记零食/);
     await app.recordMeal('snack');
     await app.toast('已记录零食 · 1样');
     assert.match(await app.dailyRow('三文鱼块'), /零食 \d\d:\d\d · 奖励牌 约7 ?g/);
-    assert.match(await app.dailyTotal('冻干'), /^冻干 0 ?g$/, '零食冻干不混进冻干合计');
+    assert.match(await app.dailyTotal('冻干'), /^冻干 0 ?g 没有目标$/, '零食冻干不混进冻干合计');
     assert.match(await app.page.text('#dailyTotals'), /零食 .*7 ?g/);
     assert.match(await app.todayMeal('snack'), /^零食 12:\d\d$/);
     assert.doesNotMatch(await app.todayMeal('breakfast'), /12:\d\d/, '不算喂过早餐');
@@ -1123,6 +1168,7 @@ const flows = {
     // 再奖励一次，撤销后只剩一次
     await app.viewMeal('snack');
     assert.match(await app.todayMeal('snack'), /今天给过 1 次.*记零食/);
+    await new Promise(resolve => setTimeout(resolve, 1100));
     await app.recordMeal('snack');
     await app.page.waitFor('.daily-detail-card', '喂食 2次');
     await app.undoFromToast();
@@ -1760,6 +1806,7 @@ const flows = {
     await app.toast('请选择实际喂食的口味');
     assert.equal(await page.evaluate(() => document.getElementById('feedFlavorPicker').open), true);
     assert.deepEqual(await text('#feedFlavorPicker .feed-choice-list button'), [['Lamb 已开封 余1/2杯', false], ['Turkey with Duck 余1杯', false], ['Chicken & Game 余2杯', false], ['Chicken 喂完了', true]]);
+    await page.settle(); // 列表打开后还会滚动，停稳再点
     await page.tap('#feedFlavorPicker [data-choice=lamb]');
     assert.equal(await page.evaluate(() => document.getElementById('feedFlavorPicker').open), false);
     assert.equal(await shown(), 'Lamb 已开封 余1/2杯');
@@ -1783,13 +1830,14 @@ const flows = {
     await page.tap('#feedCategoryPicker [data-choice=can]');
     assert.equal(await app.feedField('feedCategorySelect'), 'can');
 
-    // 用药方式：点一下选好，再点一下取消
+    // 用药方式：没填用量时不选；点一下选好，再点一下不会取消
     await app.feedKind('medication');
     const mode = () => app.feedField('feedMedicationUsageMode');
     await page.tap('#feedUsageModeChoices [data-usage-mode=continuous]');
     assert.equal(await mode(), 'continuous');
     await page.tap('#feedUsageModeChoices [data-usage-mode=continuous]');
-    assert.equal(await mode(), '');
+    assert.equal(await mode(), 'continuous');
+    assert.match(await page.text('#feedUsageModeNote'), /分几天用/);
   },
 
   async '记护理：自定义的提醒日期选了就留住'(app) {

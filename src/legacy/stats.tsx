@@ -18,7 +18,7 @@ const emptyStats = {
   stock: { attentionCount: '', expired: [], feedNext: { urgent: [], surplus: [], rest: [] }, values: [], mainNotes: [], miniNotes: [],
     effects: { count: '', badges: [], selected: null }, timeline: { open: false, nearest: '', total: '', months: [], expanded: false, totalText: '' } },
   pal: { total: '', groups: [], tiers: [], distributionLabel: '', filter: null, reviewCount: '', records: [], pager: { ...hiddenPager, total: '' }, empty: null },
-  brand: { feedCount: '', feedEmpty: null, foods: [], care: [], scopes: [], sortingByStock: false, currency: 'CNY', note: '', total: '',
+  brand: { feedCount: '', feedEmpty: null, foods: [], care: { med: null, nursing: null, supp: null, none: '', count: '0' }, shown: 'food', scopes: [], sortingByStock: false, currency: 'CNY', note: '', total: '',
     brands: [], brandsEmpty: '', showAll: null }
 } satisfies Omit<StatsView, 'blocked' | 'tab'>;
 
@@ -130,6 +130,7 @@ export function installStats(): void {
       const item = app.state.items.find(entry => entry.id === itemId);
       if (item) app.UI.openRestockModal?.(item, { blankDates: multipleBatches });
     },
+    showRecent(shown) { app.state.recentShown = shown; update(); },
     selectScope(scope) { Object.assign(app.state, { brandScopeFilter: scope, brandShowAll: false, brandOpen: '' }); update(); },
     toggleSort() {
       Object.assign(app.state, { brandSort: app.state.brandSort === 'spend' ? 'stock' : 'spend', brandShowAll: false, brandOpen: '' });

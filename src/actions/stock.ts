@@ -5,7 +5,7 @@ import type { LegacyApp, LegacyFlavor, LegacyItem } from '../legacy/globals';
 type Saved = (ok: boolean) => void;
 
 /** 记开封并写流水，不保存。已经开封，或者要按口味开封时返回 false。 */
-export function openItem({ Storage, Domain, Utils, CATEGORIES }: LegacyApp, item: LegacyItem, date: string): boolean {
+export function openItem({ Storage, Domain, Utils, CATEGORIES, isFoodCategory }: LegacyApp, item: LegacyItem, date: string): boolean {
   if (!Storage.canMutate() || item.isOpened || item.flavors) return false;
   const { category, brand, name } = item, unit = item.unit || '件', quantity = Number(item.quantity) || 0, supplies = category === 'supplies';
   item.isOpened = true;
@@ -13,7 +13,7 @@ export function openItem({ Storage, Domain, Utils, CATEGORIES }: LegacyApp, item
   if (!supplies && item.openDaysLimit === undefined) item.openDaysLimit = (CATEGORIES[category] ?? CATEGORIES.dry).defaultOpenDays;
   Domain.appendStockHistory({
     date: item.openedDate, action: 'open', itemId: item.id, category, openingDate: item.openedDate, brand, name, unit, deltaText: '拆封 1' + unit, beforeQty: quantity, afterQty: quantity,
-    note: supplies ? '记录日用品开始使用日期' : Number(item.openDaysLimit) > 0 ? `开启拆封保鲜倒计时（建议 ${item.openDaysLimit} 天内吃完）` : '已记录开封日期'
+    note: supplies ? '记录日用品开始使用日期' : Number(item.openDaysLimit) > 0 ? isFoodCategory(category) ? `开启拆封保鲜倒计时（建议 ${item.openDaysLimit} 天内吃完）` : `开始计算使用期限（建议 ${item.openDaysLimit} 天内用完）` : '已记录开封日期'
   });
   return true;
 }

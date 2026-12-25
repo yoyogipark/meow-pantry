@@ -3,7 +3,7 @@
 import type { LegacyApp, LegacyFlavor, LegacyItem } from './globals';
 
 /** 换算份量只需要商品的这几项；历史记录里也存了一份。 */
-export type PortionItem = Partial<Pick<LegacyItem, 'category' | 'subtype' | 'name' | 'unit' | 'spec' | 'unit_net_weight_g' | 'feedUsageUnit' | 'feedUsagePerItem' | 'feedUnitChosen'>>;
+export type PortionItem = Partial<Pick<LegacyItem, 'category' | 'subtype' | 'name' | 'unit' | 'spec' | 'unit_net_weight_g' | 'unit_spec_value' | 'unit_spec_unit' | 'feedUsageUnit' | 'feedUsagePerItem' | 'feedUnitChosen'>>;
 
 /** finish：写的是「吃完」。fraction：占一件的多少，换算不了时为 0。 */
 export interface Portion { finish?: boolean; valid?: boolean; fraction?: number }
@@ -14,6 +14,19 @@ const amountHint = /\s*[（(](?:约?\s*\d+(?:\.\d+)?\s*(?:g|克|kg|千克|ml|毫
 
 export const unitGrams = ({ Utils }: LegacyApp, item: PortionItem | null | undefined) =>
   item ? Number(item.unit_net_weight_g) || Utils.legacyUnitWeight(item.spec, item.unit) || 0 : 0;
+
+/** 不按克算的一件有多少：片剂、胶囊是几片几粒，液体是几毫升。 */
+export function measureOf(item: PortionItem): { size: number; unit: string } | null {
+  if (item.category !== 'supp' && item.category !== 'med') return null;
+  const { feedUsageUnit: unit = '', feedUsagePerItem } = item, volume = Number(item.unit_spec_value);
+  if (['片', '粒'].includes(unit) && unit !== item.unit && Number(feedUsagePerItem) > 0) return { size: Number(feedUsagePerItem), unit };
+  return item.unit_spec_unit === '毫升' && volume > 0 && !isMilliliter(item.unit ?? '') ? { size: volume, unit: 'ml' } : null;
+}
+/** 片剂、胶囊按盒、瓶入库：按片、按粒用。 */
+export const pillUnit = (app: LegacyApp, item: PortionItem | null | undefined) => {
+  const unit = item && usageRule(app, item)?.pieces;
+  return unit && !['片', '粒'].includes(item.unit ?? '') ? unit : '';
+};
 
 const usageRule = (app: LegacyApp, item: PortionItem | null | undefined) => item?.category ? app.ITEM_FORM_RULES[item.category]?.[item.subtype ?? ''] : undefined;
 /** 零食冻干按块、粒、根、条喂；其他商品是空的。 */
@@ -48,7 +61,7 @@ export const countsWhole = (usageUnit: string | undefined) => /^[块粒根条]$/
 export const countsBySticks = (item: PortionItem | null | undefined) => item?.category === 'treat' && item.unit === '支';
 
 /** 半、1/3、2.5；认不出来就是 0。 */
-function numberOf(text: string): number {
+export function numberOf(text: string): number {
   if (text === '半') return 0.5;
   const parts = /^(\d+)\s*\/\s*(\d+)$/.exec(text);
   if (parts) return Number(parts[1]) / Number(parts[2]);
@@ -76,6 +89,8 @@ export function parsePortion(app: LegacyApp, amount: string | undefined, item: P
       ratio = value * (isKilogram(unit) ? 1000 : 1) / (Number(spec[1]) * (isKilogram(spec[2]!) ? 1000 : 1));
     }
     if (!ratio && item && usageUnit === unit && perItem > 0) ratio = value / perItem;
+    const measure = !ratio && item && isMilliliter(unit) ? measureOf(item) : null;
+    if (measure?.unit === 'ml') ratio = value / measure.size;
     return { valid: true, fraction: Number.isFinite(ratio) ? ratio : 0 };
   }
   text = text.replace(amountHint, '').trim();
@@ -132,6 +147,8 @@ export function portionDetail(app: LegacyApp, item: LegacyItem, fraction: number
   if (usageUnit && Number(item.feedUsagePerItem) > 0) return Utils.formatNumber(Number(item.feedUsagePerItem) * fraction, 2) + usageUnit;
   const spec = Utils.parsePortionSpec(Utils.itemPortionSpec(item));
   if (spec && Number(spec[1]) > 0 && (!spec[3] || spec[3] === item.unit)) return Utils.formatNumber(Math.round(Number(spec[1]) * fraction), 0) + spec[2];
+  const measure = measureOf(item);
+  if (measure) return Utils.formatNumber(measure.size * fraction, 2) + measure.unit;
   return Utils.formatPortionNumber(fraction) + (item.unit || '件');
 }
 
