@@ -5,6 +5,7 @@ import type { CareType, FeedMode, FeedValues } from '../ui/feed/types';
 import { scoopOf } from '../core/meal-plan';
 import { countsBySticks, canPortion, fractionText, inCurrentUnit, isUsageUnit, normalizeAmount, numberOf, parsePortion, pillUnit, unitGrams, usageUnitOf, withGrams, type Portion } from './feed-portion';
 import type { Category, LegacyApp, LegacyFlavor, LegacyItem, LegacyLog } from './globals';
+import { correctedAmount } from './feeding-amount';
 import { bookOf } from './meal-plan';
 
 /** 改成在库商品时，先收好手填的内容；改回来还在。 */
@@ -582,7 +583,7 @@ export function reminderDraft(app: LegacyApp, log: LegacyLog): FeedDraft {
     draft.brand = log.brand;
     draft.name = log.name;
   }
-  draft.amount = log.amount || '';
+  draft.amount = correctedAmount(app, log);
   setReminder(draft, log.reminderDays || Math.max(0, Utils.diffDaysBetween(log.date, log.nextDueDate ?? '') ?? 0));
   settleKind(app, draft);
   return draft;
@@ -601,7 +602,7 @@ export function editFeedDraft(app: LegacyApp, log: LegacyLog): FeedDraft {
     slot: item && !app.isFoodCategory(item.category) ? 'care' : Utils.normalizeMealSlot(log.mealSlot),
     // 扣过库存的记录始终属于原来那批
     locked: Boolean(log.deductedUnit || log.deductedFrac || log.flavorId),
-    category: log.category || 'dry', brand: log.brand || '', name: log.name || '', amount: log.amount || '', note: log.note || '',
+    category: log.category || 'dry', brand: log.brand || '', name: log.name || '', amount: correctedAmount(app, log), note: log.note || '',
     rating: log.flavorPalatability || '', ratingChosen: true
   } satisfies Partial<FeedDraft>);
   if (log.flavorId) {
@@ -609,7 +610,7 @@ export function editFeedDraft(app: LegacyApp, log: LegacyLog): FeedDraft {
     draft.flavorId = log.flavorId;
   }
   useProjects(app, draft, log);
-  const { value } = normalizeAmount(app, log.amount, item, '');
+  const { value } = normalizeAmount(app, draft.amount, item, '');
   draft.needsUnit = food && !value;
   const unit = food ? value.replace(/^(?:半|[\d./]+)/, '') : '';
   // 千克不沿用：把「1kg」改成「50」多半是想写克

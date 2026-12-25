@@ -3,14 +3,14 @@
 import { tookStock } from '../actions/logs';
 import type { FoodCategory } from '../core/forecast';
 import {
-  awayOn, dailyAverage, dayEntry, mealOn, mealSlots, noTargets, planCategories, planOn, planTargets, putDay, readBook, suggestPlans, targetsOn,
-  type FedRow, type MealPlan, type PlanBook, type PlanFood, type PlanMeal, type PlanSlot, type RowSlot, type Targets
+  awayOn, closestPlan, dailyAverage, dayEntry, mealOn, mealSlots, noTargets, planCategories, planOn, planTargets, putDay, readBook, suggestPlans, targetsOn,
+  type FedRow, type MealPlan, type PlanBook, type PlanFood, type PlanMeal, type PlanOption, type PlanSlot, type RowSlot, type Targets
 } from '../core/meal-plan';
 import { mealCategory } from './daily-view';
 import { deduction, isSnack, newFeedDraft, selectableBatches, settleDate, settlePortion, useFlavor, type FeedDraft } from './feed-draft';
 import { isUsageUnit, parsePortion, unitGrams, usageUnitOf, withGrams } from './feed-portion';
 import { addFeed, checkFeed } from './feed-save';
-import { isFoodLog } from './feeding-amount';
+import { correctedAmount, isFoodLog } from './feeding-amount';
 import { runningOut } from './scoop';
 import type { LegacyApp, LegacyFlavor, LegacyItem, LegacyLog } from './globals';
 
@@ -326,7 +326,45 @@ export function dayTargets(app: LegacyApp, date: string): Partial<Record<FoodCat
   const book = bookOf(app), planned = targetsOn(book, date);
   if (awayOn(book, date)) return {};
   if (!planned) return app.state.settings.dailyFeedGrams || {};
-  return book.enabled && date === app.Utils.getFeedingDate() ? liveTargets(app, book, date) : planned;
+  return book.enabled && date === app.Utils.getFeedingDate() ? liveTargets(app, book, date) : closestOn(app, book, date)?.targets ?? {};
+}
+/** 过去这一天和哪份餐单比；没有相符的是空字符串。 */
+export const comparedPlan = (app: LegacyApp, date: string): string => {
+  const closest = closestOn(app, bookOf(app), date);
+  return closest ? closest.name || '餐单' : '';
+};
+
+/** 过去的日子按吃的来认是哪份：当天可能只是切过去看看。 */
+function closestOn(app: LegacyApp, book: PlanBook, date: string): PlanOption | null {
+  const eaten: Partial<Record<FoodCategory, number | null>> = {};
+  for (const log of app.state.logs) {
+    const category = log.date === date && staple(app, log);
+    if (!category) continue;
+    const { grams } = app.UI.getFeedingAmount(log), sum = eaten[category];
+    eaten[category] = grams === null || sum === null ? null : (sum ?? 0) + grams;
+  }
+  return closestPlan(optionsOn(app, book, date), eaten);
+}
+function optionsOn(app: LegacyApp, book: PlanBook, date: string): PlanOption[] {
+  const entry = dayEntry(book, date)!, selected = book.plans.find(plan => plan.id === entry.planId);
+  if (entry.date === date && entry.options) return entry.options;
+  // 当天存的目标可能漏了后来记的几顿：餐单没改过就按记录重算
+  const known = book.enabled && selected && targetsOfPlan(app, selected);
+  const same = known && planCategories.every(category => known[category] === entry.targets[category]);
+  return [
+    { name: selected?.name ?? '', targets: same ? liveTargets(app, book, date) : targetsOn(book, date)! },
+    ...book.plans.filter(plan => plan !== selected).map(plan => ({ name: plan.name, targets: targetsOfPlan(app, plan) }))
+  ];
+}
+/** 改餐单、停用餐单之前调用：把以前每一天能比的几份留下来，以后怎么改都不影响。 */
+export function keepPastDays(app: LegacyApp, book: PlanBook): void {
+  const today = app.Utils.getFeedingDate();
+  for (const date of new Set(app.state.logs.filter(log => log.date < today && staple(app, log)).map(log => log.date))) {
+    const entry = dayEntry(book, date);
+    if (!entry?.planId || awayOn(book, date) || (entry.date === date && entry.options)) continue;
+    const options = optionsOn(app, book, date);
+    putDay(book, { ...entry.date === date ? entry : { planId: entry.planId, targets: entry.targets }, date, options });
+  }
 }
 /** 这一天是不是按餐单比较。 */
 export const plannedOn = (app: LegacyApp, date: string) => targetsOn(bookOf(app), date) !== null;
@@ -362,7 +400,7 @@ export function dailyRate(app: LegacyApp): { grams: Partial<Record<FoodCategory,
 export function suggestion(app: LegacyApp): ReturnType<typeof suggestPlans> {
   const { Utils } = app, today = Utils.getFeedingDate(), from = Utils.shiftDaysFromDate(today, -7);
   const rows = app.state.logs.filter(log => log.date >= from && log.date < today && !isAway(app, log.date) && staple(app, log)).map((log): FedRow => {
-    const amount = String(log.amount || '').trim(), product = app.Domain.resolveLogProduct(log, true);
+    const amount = correctedAmount(app, log), product = app.Domain.resolveLogProduct(log, true);
     const counted = log.category === 'can' && !/(?:g|克|kg|千克)$/i.test(amount);
     const portion = counted ? parsePortion(app, amount, { unit: log.productUnit || product.unit }) : null;
     const { grams } = app.UI.getFeedingAmount(log), weight = Number(log.productUnitWeightGrams || product.unit_net_weight_g);

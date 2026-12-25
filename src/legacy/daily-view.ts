@@ -5,9 +5,9 @@ import type { PlanSlot } from '../core/meal-plan';
 import type { DailyAsk, DailyHomeView, DailyRecord, DayTotals, RecordReminder, RecordType, ReminderTone, TotalCell, WeekView } from '../ui/daily/types';
 import { asksOn } from './auto-feed';
 import { isSnack } from './feed-draft';
-import { isFoodLog, logProduct } from './feeding-amount';
+import { correctedAmount, isFoodLog, logProduct } from './feeding-amount';
 import type { FeedingAmount, LegacyApp, LegacyLog, LogProduct } from './globals';
-import { dayTargets, isAway, pieceText, plannedOn, slotNames, slotStarts } from './meal-plan';
+import { comparedPlan, dayTargets, isAway, pieceText, plannedOn, slotNames, slotStarts } from './meal-plan';
 import { foodCover } from './meal-plan-view';
 
 export const staples = ['dry', 'can', 'freeze'] as const;
@@ -160,6 +160,7 @@ function dayTotals(app: LegacyApp, logs: LegacyLog[], selected: string, isToday:
     else totals[category as keyof typeof totals] += grams;
   }
   const away = isAway(app, selected), targets = dayTargets(app, selected), planned = away || plannedOn(app, selected);
+  const closest = planned && !away && !isToday ? comparedPlan(app, selected) : '';
   const isYesterday = !isToday && selected === Utils.shiftDaysFromDate(Utils.getTodayStr(), -1);
   return {
     title: isToday ? '今日合计' : isYesterday ? '昨日合计' : '当日合计',
@@ -187,7 +188,7 @@ function dayTotals(app: LegacyApp, logs: LegacyLog[], selected: string, isToday:
     }),
     treatGrams: totals.treat > 0 ? Utils.formatNumber(totals.treat, 0) : '',
     unknown: unknown ? Utils.formatQuantity(unknown, '条') + '份量无法换算，未计入合计' : '',
-    compared: away ? '出门，不比目标' : planned ? '对比餐单' : '对比每日喂食量',
+    compared: away ? '出门，不比目标' : !planned ? '对比每日喂食量' : isToday ? '对比餐单' : closest ? `对比「${closest}」` : '没有相符的餐单',
     planned,
     noTargets: !planned && !staples.some(category => Number(targets[category]) > 0)
   };
@@ -266,7 +267,7 @@ function dailyRecords(app: LegacyApp, log: LegacyLog, amount: FeedingAmount): Da
 // 明细里零食和其他食品按原样显示份量，不换算成克
 const showsConversion = (app: LegacyApp, log: LegacyLog) => !isFoodLog(app, log) || (staples as readonly string[]).includes(log.category);
 const dailyAmount = (app: LegacyApp, log: LegacyLog, amount: FeedingAmount) =>
-  showsConversion(app, log) || /^(约\s*)?\d+(?:\.\d+)?\s*(kg|千克|g|克)$/i.test(String(log.amount || '').trim()) ? amount.primary : String(log.amount || '').trim();
+  showsConversion(app, log) || /^(约\s*)?\d+(?:\.\d+)?\s*(kg|千克|g|克)$/i.test(String(log.amount || '').trim()) ? amount.primary : correctedAmount(app, log);
 
 function coverOf(app: LegacyApp, log: LegacyLog): DailyRecord['cover'] {
   const product = logProduct(app, log, true);

@@ -1824,6 +1824,8 @@ async function run() {
   assert.equal(state.stockHistory.find(row => row.itemId === 'other-unit').unit, '罐');
   assert.equal(state.logs[0].productUnit, '杯');
   assert.equal(state.logs[0].amount, '半盒');
+  assert.equal(ui.getFeedingAmount(state.logs[0]).primary, '半杯', '更正单位以后，以前的份量照样能换算');
+  assert.equal(ui.getFeedingAmount(state.logs[0]).grams, 25);
   assert.equal(state.logs[0].note, '自由文字盒装备注');
   assert.equal(state.stockHistory[0].deltaText, '内包装单位由 盒 更正为 杯');
   pass(21);
