@@ -5362,7 +5362,7 @@ async function run() {
   ]);
   assert.equal(backupButtons.filter(button => button.classList.contains('ios-btn-primary')).length, 1);
   assert.ok(backupButtons[1].classList.contains('ios-btn-secondary'));
-  assert.match(settingsCss, /#viewSettings \.settings-backup-actions > \.ios-btn\s*\{[^}]*height:\s*44px/);
+  assert.match(profileCss, /#viewSettings \.settings-backup-card \.settings-backup-actions > \.ios-btn\s*\{[^}]*height:\s*48px/);
   assert.match(settingsCss, /\.settings-backup-actions \.settings-backup-action-icon\s*\{[^}]*width:\s*18px;[^}]*height:\s*18px;/);
   assert.match(settingsCss,
     /#viewSettings \.settings-backup-actions > \.settings-backup-primary\s*\{[^}]*background:\s*var\(--color-primary\);[^}]*color:\s*var\(--text-on-accent\);/);

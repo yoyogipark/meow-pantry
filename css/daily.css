@@ -52,7 +52,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   gap: 0;
   margin: 0 0 var(--space-6);
 }
-#viewDaily #dailyHome .calendar-tray .daily-week-heading > #dailyPastWeek.hidden-view { display: none; }
 #viewDaily #dailyHome .calendar-tray .daily-icon-btn {
   display: grid; place-items: center; width: 32px; height: 32px; min-height: 32px; padding: 0;
   border: 0; background: transparent; color: var(--muted);
@@ -174,7 +173,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewDaily #dailyHome #dailyMedReminders .med-reminder-name strong { color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
 #viewDaily #dailyHome #dailyMedReminders .med-reminder-name .nursing-project-icon { display: none; }
 #viewDaily #dailyHome #dailyMedReminders .med-reminder-status {
-  flex: none; padding: var(--space-2) var(--space-8); border-radius: var(--radius-10); background: var(--secondary-bg); color: var(--muted); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 14px; white-space: nowrap;
+  flex: none; background: var(--secondary-bg); color: var(--muted);
 }
 #viewDaily #dailyHome #dailyMedReminders [data-reminder-state="overdue"] .med-reminder-status { background: var(--overdue-bg); color: var(--overdue-text); }
 #viewDaily #dailyHome #dailyMedReminders [data-reminder-state="today"] .med-reminder-status { background: var(--meal-paper-yellow); color: var(--tone-soon-text); }
@@ -259,10 +258,10 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 /* ---------- 喂食餐单（docs/design/daily.md §12.1）：每日记录卡片、餐单页、「有变化」弹窗、选择弹窗共用 ---------- */
 .meal-card { box-sizing: border-box; padding: var(--space-14); border: var(--page-card-border); border-radius: var(--page-card-radius); background: var(--page-card-bg); box-shadow: var(--page-card-shadow); }
 :is(.meal-card, .meal-today, .meal-page, .meal-sheet, .meal-picker) { font-family: var(--font-sans); }
-.meal-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); margin-bottom: var(--space-12); }
+.meal-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
 .meal-title { margin: 0; color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); line-height: 1.4; }
 :is(.meal-card, .meal-today) .ios-btn-text { min-height: 0; padding: 0; font-size: var(--fs-body); white-space: nowrap; }
-.meal-copy { display: grid; min-width: 0; justify-items: start; text-align: left; }
+.meal-copy { justify-items: start; text-align: left; }
 .meal-name { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); line-height: 1.35; }
 .meal-sub { margin: 0; color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-regular); line-height: 1.45; }
 .meal-icon { display: grid; flex: none; width: 36px; height: 36px; place-items: center; border-radius: var(--radius-12); background: var(--secondary-bg); color: var(--color-primary-text); }
@@ -294,7 +293,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 /* 小猫磁铁坐在标题和「修改」中间的空里，所以间距比别处小 */
 .meal-today-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-10); margin-bottom: var(--space-8); }
 .meal-today-head + .meal-notes--bare { margin-top: var(--space-14); }
-.meal-today-head .ios-btn-text { font-size: var(--fs-body); }
 .meal-head-actions { display: flex; align-items: center; gap: var(--space-10); }
 /* 高 24，比行内按钮再小一圈；标题行仍是 22，卡片不变高 */
 .meal-trip-btn.ios-btn-s { position: relative; height: 24px; min-height: 24px; margin: -1px 0; padding: 0 var(--space-8) 0 var(--space-6); font-size: var(--fs-support); gap: 3px; }
@@ -336,7 +334,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .meal-line b { flex: none; color: var(--text-title); font-size: var(--fs-heading); font-weight: var(--fw-heavy); font-variant-numeric: tabular-nums; }
 .meal-line small { font-size: var(--fs-support); font-weight: var(--fw-semibold); }
 .meal-actions { display: grid; justify-items: center; gap: var(--space-10); }
-.meal-today .meal-actions .ios-btn-text { position: relative; color: var(--text-body); font-size: var(--fs-support); font-weight: var(--fw-semibold); }
+.meal-today .meal-actions .ios-btn-text { position: relative; color: var(--text-body); font-weight: var(--fw-semibold); }
 .meal-today .meal-actions .ios-btn-text::after { content: ""; position: absolute; inset: -5px -14px -10px; }
 /* 商品名放不下（TodayPlan.tsx useFit）：字小一点、多一行，高度不变 */
 .meal-now--long .meal-amount { font-size: var(--fs-display); }
@@ -372,7 +370,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .daily-before-dawn { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-4) var(--space-6); color: var(--text-muted); font-size: var(--fs-body); }
 .daily-before-dawn > .ui-icon { flex: none; color: var(--meal-ink-mauve); }
 .daily-before-dawn > span { flex: 1; min-width: 0; }
-.daily-before-dawn > .ios-btn-text { flex: none; font-size: var(--fs-body); }
+.daily-before-dawn > .ios-btn-text { flex: none; }
 /* ===== 当日明细：猫爪足迹串起一天，按时间排，不给每条加框 ===== */
 .daily-records { margin: 0; padding: 0; list-style: none; }
 .daily-record {
@@ -421,7 +419,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .daily-record--ask .ios-btn { grid-column: 4 / -1; grid-row: 1 / span 2; align-self: center; }
 /* 照常喂不用记：昨天补了什么，看过就没有了 */
 .meal-news { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); margin-top: var(--space-10); color: var(--text-muted); font-size: var(--fs-support); line-height: 1.45; }
-.meal-news .ios-btn-text { flex: none; font-size: var(--fs-support); }
+.meal-news .ios-btn-text { flex: none; }
 /* 只剩一顿：并排放；一顿好几样时太挤，改成下面一条 */
 /* 一整条很长，歪一点点就够，不然两头会碰到缝线 */
 .meal-notes:not(.meal-notes--side) > .meal-others--one > .meal-mini { --note-tilt: -.5deg; }
@@ -547,7 +545,6 @@ html body #mealPlanBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin:
 /* 设置页的入口 */
 .meal-settings { display: flex; align-items: center; justify-content: space-between; gap: var(--space-10); }
 .meal-settings > div { min-width: 0; }
-.meal-settings p { margin: 0; }
 #viewSettings #dailyFeedSettings .meal-settings .settings-card-title { margin: 0; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
 .meal-settings .ios-btn-text { flex: none; min-height: 0; padding: 0; font-size: var(--fs-body); }
 .meal-settings--link { align-items: baseline; margin-top: var(--space-10); }

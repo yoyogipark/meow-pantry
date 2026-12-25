@@ -21,7 +21,6 @@
   --secondary-bg: #F3EADB;
   --secondary-text: #8A5A3A;
   --page-header-bg: #FBF5ED;
-  --page-header-border: #EDE3D6;
   --page-header-subtitle: #806B59;
   --care-reminder-card-bg: #FFFDF6;
 
@@ -29,9 +28,6 @@
   --status-neutral-bg: #F6F3EE;
   --status-neutral-progress: #A8A29E;
   --progress-track-bg: #EBE5DA;
-
-  --font-page-title: 17px;
-  --font-section-title: 15px;
   --font-number: 20px;
   --weight-heading: 700;
 
@@ -43,24 +39,14 @@
   --page-gutter: 14px;
   --card-padding: 12px;
   --card-gap: 8px;
-  --form-gap: 10px;
-  --control-height: 38px;
-  --filter-control-height: 36px;
   --action-height: 40px;
   --status-progress-height: 6px;
-  --icon-button-size: 32px;
-  --daily-week-gap: 4px;
-  --daily-date-gap: 2px;
   --daily-history-date-width: 44px;
-  --font-date-number: 18px;
   --inline-icon-size: 14px;
-  --menu-icon-size: 20px;
   --icon-tile-size: 28px;      /* 圆角方块图标：基本资料卡片标题、卡片 ⋮ 菜单、确认开封面板共用 */
   --icon-tile-radius: var(--radius-10);
-  --scroll-fade-width: 24px;
 
   /* Shared app brand bar; intentionally independent from page-level sizing overrides. */
-  --brand-bar-height: 48px;
   --brand-gap: 8px;
   --brand-title-size: 17px;
   --brand-title-weight: 700;
@@ -68,13 +54,10 @@
 
 /* Existing settings sizing is kept local to that tab. */
 html:has(#viewSettings:not(.hidden-view)) {
-  --font-page-title: 18px;
-  --font-section-title: 16px;
   --font-number: 22px;
   --weight-heading: 600;
   --radius-pill: 99px;
   --radius-input: var(--radius-12);
-  --icon-button-size: 40px;
   --inline-icon-size: 20px;
 }
 :root {
@@ -164,8 +147,6 @@ html:has(#viewSettings:not(.hidden-view)) {
 
 /* Shared component, overlay and chart colors. */
 :root {
-  --brand-surface: var(--color-primary-soft);
-  --brand-ink: var(--color-primary-text);
   --info-bg: #EDF6FA;
   --info-text: #31596C;
   --purple-bg: #F3E8FF;
@@ -184,8 +165,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --flavor-gold: #B7873F;
   --flavor-purple: #8C779D;
   --flavor-blue: #577E9A;
-  --theme-pref-title-1: #3B2A20;
-  --theme-pref-title-2: #F6F0E9;
   --theme-pref-underline-1: #E3D3BF;
   --theme-pref-underline-2: #A88E78;
   --theme-reminder-edge-1: var(--alert-border);
@@ -794,10 +773,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   }
 }
 
-/* 就医详情：第一张概要卡（医院 / 类型 / 日期）的暖黄底（设计稿 MedDetail） */
-:root { --detail-summary-bg: #FFF6E6; }
-@media (prefers-color-scheme: dark) { :root { --detail-summary-bg: #332A1F; } }
-
 /* 全 App 唯一的猫爪素材：库存页进度条末端（css/pantry.css）、就医详情的理赔进度和头卡装饰共用（DESIGN-SYSTEM.md §6.1、§24） */
 :root { --paw-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -9 16 16'%3E%3Cg%3E%3Cellipse cx='0' cy='2' rx='5' ry='4'/%3E%3Ccircle cx='-5' cy='-3' r='1.9'/%3E%3Ccircle cx='-2' cy='-6' r='1.9'/%3E%3Ccircle cx='2' cy='-6' r='1.9'/%3E%3Ccircle cx='5' cy='-3' r='1.9'/%3E%3C/g%3E%3C/svg%3E"); }
 
@@ -827,18 +802,13 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-ffffff: #ffffff;
   --palette-fbeae8: #fbeae8;
   --palette-c9a59f: #c9a59f;
-  --palette-b3402a: #b3402a;
   --palette-f0d8d0: #f0d8d0;
-  --palette-be8069: #be8069;
   --palette-f27a4a: #f27a4a;
   --palette-a0451f: #a0451f;
-  --palette-8f4421: #8f4421;
   --palette-7a3b1d: #7a3b1d;
   --palette-a8481a: #a8481a;
   --palette-3a2a22: #3a2a22;
-  --palette-9a4a22: #9a4a22;
   --palette-b34a15: #b34a15;
-  --palette-d98a62: #d98a62;
   --palette-e8804a: #e8804a;
   --palette-d9895e: #d9895e;
   --palette-4a3022: #4a3022;
@@ -857,25 +827,19 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-f0a878: #f0a878;
   --palette-ffe3d0: #ffe3d0;
   --palette-f2be9a: #f2be9a;
-  --palette-fcebdf: #fcebdf;
   --palette-79573f: #79573f;
   --palette-8a7261: #8a7261;
-  --palette-b9855f: #b9855f;
   --palette-9a8372: #9a8372;
   --palette-9a7b64: #9a7b64;
-  --palette-a58268: #a58268;
   --palette-c28f68: #c28f68;
   --palette-6b5e54: #6b5e54;
   --palette-d3ac8e: #d3ac8e;
-  --palette-8f623f: #8f623f;
   --palette-8a6e58: #8a6e58;
   --palette-795d45: #795d45;
   --palette-f3c9a4: #f3c9a4;
   --palette-776e66: #776e66;
   --palette-a8927e: #a8927e;
-  --palette-756a60: #756a60;
   --palette-fff1e4: #fff1e4;
-  --palette-f2cfae: #f2cfae;
   --palette-b9a592: #b9a592;
   --palette-fbe3cc: #fbe3cc;
   --palette-e8933f: #e8933f;
@@ -884,12 +848,8 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-f6ddc4: #f6ddc4;
   --palette-5a4a3a: #5a4a3a;
   --palette-4a423a: #4a423a;
-  --palette-302b26: #302b26;
-  --palette-987c5f: #987c5f;
   --palette-f2a24f: #f2a24f;
   --palette-9d8061: #9d8061;
-  --palette-f0e2d3: #f0e2d3;
-  --palette-9a5b13: #9a5b13;
   --palette-a98b68: #a98b68;
   --palette-ebcfae: #ebcfae;
   --palette-e3d8cb: #e3d8cb;
@@ -908,10 +868,8 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-d7be9c: #d7be9c;
   --palette-ffd7a0: #ffd7a0;
   --palette-bcaf9d: #bcaf9d;
-  --palette-fffaf3: #fffaf3;
   --palette-e9e2d8: #e9e2d8;
   --palette-e9d9c2: #e9d9c2;
-  --palette-f6f2ec: #f6f2ec;
   --palette-f7f3ed: #f7f3ed;
   --palette-f7f1e8: #f7f1e8;
   --palette-fffdfa: #fffdfa;
@@ -922,8 +880,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-f5eee3: #f5eee3;
   --palette-a18b68: #a18b68;
   --palette-d0b88f: #d0b88f;
-  --palette-eae6df: #eae6df;
-  --palette-b8862b: #b8862b;
   --palette-f7e9c8: #f7e9c8;
   --palette-f3dc96: #f3dc96;
   --palette-fbf0ca: #fbf0ca;
@@ -947,7 +903,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-8cddab: #8cddab;
   --palette-3f6b50: #3f6b50;
   --palette-23392c: #23392c;
-  --palette-2e7d4f: #2e7d4f;
   --palette-eaf4fb: #eaf4fb;
   --palette-e3f0fa: #e3f0fa;
   --palette-bfd8ec: #bfd8ec;
@@ -982,7 +937,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --shadow-faint: 0 2px 10px rgba(28, 25, 23, .04);
   --shadow-sheet: 0 -8px 30px rgba(0, 0, 0, .15);
   --shadow-toast: 0 4px 14px rgba(28, 25, 23, .16);
-  --scrim-strong: rgba(0, 0, 0, .6);
   --scrim: rgba(0, 0, 0, .55);
   --surface-glass: rgba(255, 255, 255, .94);
   --drop-shadow-icon: drop-shadow(0 1px 1px rgba(0, 0, 0, .15));
@@ -1050,7 +1004,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-0a0806: #0a0806;
   --palette-221811: #221811;
   --palette-2d1f14: #2d1f14;
-  --palette-39291c: #39291c;
   --palette-3c230f: #3c230f;
   --palette-3c281e: #3c281e;
   --palette-3c6446: #3c6446;
@@ -1058,7 +1011,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-432d1b: #432d1b;
   --palette-493421: #493421;
   --palette-4d3a26: #4d3a26;
-  --palette-533d27: #533d27;
   --palette-5f462f: #5f462f;
   --palette-674e30: #674e30;
   --palette-783c14: #783c14;
@@ -1069,7 +1021,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-a07828: #a07828;
   --palette-a08228: #a08228;
   --palette-c86428: #c86428;
-  --palette-d7c7ab: #d7c7ab;
   --palette-e0c292: #e0c292;
   --palette-f09a6b: #f09a6b;
 }

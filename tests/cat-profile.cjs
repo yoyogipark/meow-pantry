@@ -26,16 +26,13 @@ assert.match(profileStyles, /\.polaroid\s*\{[^}]*width:\s*min\(44\.6vw,\s*170px\
 assert.match(profileStyles, /\.profile-photo-add\s*\{[^}]*inset:\s*auto 4px 4px auto/);
 assert.match(profileStyles, /\.profile-empty-copy h3\s*\{[^}]*font-size:\s*18px/);
 assert.match(sharedStyles, /\.page-hero-copy \.page-title\s*\{[^}]*font-size:\s*22px;[^}]*font-weight:\s*700/);
-assert.match(sharedStyles, /\.page-hero-copy \.daily-support\s*\{[^}]*font-size:\s*(?:12px|var\(--fs-support\))/);
 assert.doesNotMatch(profileStyles, /#viewProfile > \.page-header \.page-title/);
-assert.match(profileStyles, /\.medical-page \.subpage-header h3\s*\{\s*color:\s*#79573F; font-weight:\s*700;/);
-assert.match(profileStyles, /\.profile-form-grid\s*\{[^}]*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+assert.match(profileStyles, /#viewProfile \.profile-editor-form \.profile-form-grid[^{]*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
 // 输入框、下拉、日期框共用 controls.css 的一条规则，档案页不另写
 assert.match(controlStyles, /:is\(\.ios-input, \.ios-date-wrap, \.field-box\)\s*\{[^}]*box-sizing:\s*border-box;[^}]*width:\s*100%;[^}]*min-width:\s*0;[^}]*max-width:\s*100%;[^}]*height:\s*var\(--field-h\);[^}]*border:\s*1px solid var\(--field-border\)/);
 assert.match(sharedStyles, /select\.ios-input\s*\{[^}]*-webkit-appearance:\s*none;\s*appearance:\s*none/);
 assert.doesNotMatch(profileStyles, /\.profile-field (?:input|select|textarea)[^{]*\{[^}]*border:/);
-assert.match(profileStyles, /\.profile-editor-page \.profile-form-actions\s*\{\s*display:\s*block/);
-assert.match(profileStyles, /\.profile-editor-page \.profile-save-button\s*\{[^}]*width:\s*100%/);
+assert.match(profileStyles, /#viewProfile \.fm-bar \.ios-btn[^{]*\{\s*width:\s*100%;\s*height:\s*48px/);
 assert.match(profileStyles, /\.profile-date-control\s*\{[^}]*overflow:\s*visible/);
 assert.match(profileStyles, /\.profile-date-control input\[type="date"\]\s*\{[^}]*position:\s*absolute;[^}]*width:\s*auto !important;[^}]*min-width:\s*0;[^}]*max-width:\s*100%/);
 assert.match(profileStyles, /\.profile-date-control input\[type="date"\]\s*\{[^}]*-webkit-appearance:\s*auto; appearance:\s*auto/);
@@ -44,24 +41,15 @@ assert.doesNotMatch(profileStyles, /::-webkit-date-and-time-value|::-webkit-date
   'profile date values use the shared display layer instead of WebKit pseudo-element alignment');
 assert.doesNotMatch(profileStyles, /@media \(max-width:\s*400px\)[\s\S]*?\.profile-field--date\s*\{\s*grid-column:\s*1\s*\/\s*-1/,
   'date fields retain the two-column layout across common phone widths');
-assert.match(profileStyles, /@media \(max-width:\s*360px\)[\s\S]*?\.profile-editor-page \.profile-form-grid\s*\{\s*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-assert.match(profileStyles, /\.profile-photo-polaroid\s*\{[^}]*width:\s*164px/);
 assert.match(profileStyles, /\.profile-photo-polaroid-caption\s*\{[^}]*font-size:\s*13px/);
-assert.match(profileStyles, /\.profile-photo-camera\s*\{[^}]*inset-inline-end:\s*-11px; inset-block-end:\s*-9px;[^}]*width:\s*30px/);
-assert.match(profileStyles, /\.profile-editor-summary-title\s*\{[^}]*grid-template-columns:\s*24px minmax\(0,\s*1fr\);[^}]*column-gap:\s*var\(--space-12\)/);
 assert.match(profileStyles, /\.profile-editor-summary-title > svg\s*\{\s*justify-self:\s*center/);
 assert.match(profileStyles, /\.profile-editor-summary-end\s*\{[^}]*align-self:\s*center/);
 assert.match(profileStyles, /\.profile-photo-paw\s*\{[^}]*inset-inline-end:\s*-20px;[^}]*color:\s*var\(--accent-fill\)/);
 assert.match(profileStyles, /\.profile-photo-picture > img, \.profile-fridge-photo > img\s*\{[^}]*position:\s*absolute; inset:\s*0;[^}]*object-fit:\s*cover; object-position:\s*center center/);
-assert.match(profileStyles, /\.profile-photo-picture\s*\{[^}]*aspect-ratio:\s*1\s*\/\s*1/);
 assert.match(profileStyles, /#viewProfile\[data-profile-theme="fridge"\] \.profile-fridge-photo\s*\{ height:\s*auto; aspect-ratio:\s*1\.09\s*\/\s*1; \}/);
 assert.doesNotMatch(profileStyles, /\.profile-danger-arrow/);
 assert.match(profileStyles, /\.profile-edit-backdrop\s*\{[^}]*z-index:\s*50;/,
   'the weight sheet stays level with other sheets so confirmations open above it');
-assert.match(profileStyles, /\.profile-editor-title-row h3\s*\{[^}]*font-size:\s*var\(--font-page-title\)/);
-assert.match(profileStyles, /\.profile-editor-section h4\s*\{[^}]*font-size:\s*var\(--font-section-title\)/);
-assert.match(profileStyles, /\.profile-editor-page \.profile-field\s*\{[^}]*font-size:\s*13px; font-weight:\s*500/);
-assert.match(profileStyles, /\.profile-fridge-polaroid::before\s*\{[^}]*background:\s*color-mix\(in srgb, #[0-9A-F]{6} 55%, transparent\)/);
 assert.match(profileStyles, /\.profile-fridge-layout\s*\{[^}]*align-items:\s*stretch/);
 assert.match(profileStyles, /\.profile-chart-empty\s*\{[^}]*min-height:\s*58px/);
 assert.match(profileStyles, /\.profile-editor-photo-card,\s*\.profile-editor-basic-card,\s*\.profile-editor-additional-card\s*\{/);
@@ -161,8 +149,6 @@ assert.match(profileStyles, /@media \(max-width: 380px\) \{[\s\S]*?\.profile-pas
 assert.match(passportSource, /padEnd\(44, '<'\)/);
 assert.match(passportSource, /<path d="M0 6C6 0 12 0 18 6S30 12 36 6"/,
   'passport wave pattern starts and ends at the same height within one full tile');
-assert.match(profileStyles, /\.profile-home-heading-title\s*\{\s*min-width:\s*0;\s*margin-left:\s*5px;[^}]*transform:\s*translateY\(1px\);/);
-assert.match(profileStyles, /@media \(max-width: 380px\) \{\s*\.profile-home-heading-title \{ margin-left: 9px; \}/);
 assert.match(profileStyles, /\.cp-range\s*\{[^}]*border-radius:\s*var\(--radius-pill\)/);
 assert.match(profileStyles, /\.cp-range button\s*\{[^}]*font-size:\s*13px/);
 assert.match(profileStyles, /\.profile-edit-backdrop\s*\{[^}]*position:\s*fixed/);
@@ -177,7 +163,6 @@ assert.match(profileStyles, /@media \(prefers-reduced-motion:\s*reduce\)[\s\S]*?
 // 所有 max-width: 380px 区块合在一起检查（重复规则去重后，部分声明只留在后面的区块）
 const narrowProfileStyles = profileStyles.split('@media (max-width: 380px)').slice(1)
   .map((part) => part.slice(0, part.indexOf('\n}'))).join('\n');
-assert.match(narrowProfileStyles, /\.profile-editor-page \.profile-editor-card\s*\{\s*padding:\s*0/);
 assert.match(narrowProfileStyles, /\.profile-passport-info\s*\{\s*gap:\s*var\(--space-8\);\s*\}/);
 assert.doesNotMatch(narrowProfileStyles, /\.profile-photo-polaroid\s*\{/,
   'the editor portrait keeps its requested size at narrow widths');

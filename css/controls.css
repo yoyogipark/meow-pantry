@@ -51,13 +51,6 @@
 .ios-btn-tint.ios-btn-s { height: 34px; min-height: 34px; }
 
 /* Danger: outline for entry points, solid only for the final confirmation */
-.ios-btn-danger {
-  border: 1.5px solid var(--danger-border);
-  background: var(--card-bg);
-  color: var(--danger);
-  box-shadow: none;
-}
-.ios-btn-danger:active:not(:disabled) { background: var(--danger-soft); }
 .ios-btn-danger-solid { background: var(--danger-fill); color: var(--text-on-accent); box-shadow: none; }
 .ios-btn-danger-solid:active:not(:disabled) { background: var(--danger-pressed); }
 :is(.ios-btn-danger, .ios-btn-danger-solid):disabled { opacity: .45; }
@@ -119,7 +112,6 @@ html body .seg.seg:is(.seg--field, .seg--l) > button { border-radius: var(--radi
 .seg--l { --seg-h: 44px; --seg-pad: 4px; --seg-radius: var(--radius-14); }
 #viewSettings .settings-preference-row > .seg { grid-column: 1; grid-row: 3; }
 
-
 /* ---------- 9b · 选择 chip（DESIGN-SYSTEM.md §4）----------
    品牌、规格、保质期、位置、口味、适口性、份量、用药方式、提醒、日期快捷……凡是「点一下选一个」的都用 .choice-chip，各页不另写尺寸和颜色。
    几个等宽铺满一行时，容器用 grid 并设 --chip-pad；有自己配色的地方（就医筛选）只在容器上设 --choice-* 颜色，尺寸不动。选中用内阴影加粗描边，宽度不变。
@@ -148,7 +140,6 @@ html body .filter-chip.hidden-view { display: none; }
 html body .filter-chip[aria-pressed="true"] { border-color: transparent; background: var(--filter-fill, var(--color-primary)); color: var(--text-on-accent); }
 html body .filter-chip[aria-pressed="true"] :is(svg, small) { color: inherit; }
 html body .filter-chip::after { content: ""; position: absolute; inset: -6px -2px; }
-
 
 /* ---------- 9d · 输入框（DESIGN-SYSTEM.md §5）：输入框、下拉、日期框和带单位的外框共用这一条，各表单不另写高度、边框、底色 ----------
    单位、币种写在框里面时，外面包一层 .field-box，里面的 .ios-input 自动去掉自己的框 */
