@@ -99,7 +99,7 @@ export function HistorySheet({ view, actions }: { view: HistoryView; actions: Hi
           <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
         </div>
         <div id="historyTypeFilterBar" className="filter-chips no-scrollbar">
-          {types.map(([type, label]) => <button key={type} type="button" data-hist-type={type} className={cx('subfilter-chip', type === view.type && 'active')} onClick={() => actions.selectType(type)}>{label}</button>)}
+          {types.map(([type, label]) => <button key={type} type="button" data-hist-type={type} className="filter-chip" aria-pressed={type === view.type} onClick={() => actions.selectType(type)}>{label}</button>)}
         </div>
         <div id="stockHistoryList" className="stock-history-list"><List list={view.list} /></div>
         <button id="clearHistoryItemFilterBtn" type="button" className={cx('ios-btn-text history-all-link', !view.single && 'hidden-view')} onClick={actions.showAll}>查看全部流水</button>

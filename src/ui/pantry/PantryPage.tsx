@@ -70,8 +70,8 @@ function Categories({ view, actions }: { view: PantryView; actions: PantryAction
   return (
     <section id="categoryBar" className="filter-chips no-scrollbar" inert={view.categoriesCollapsed} aria-hidden={view.categoriesCollapsed} ref={bar}>
       {view.categories.map(category => (
-        <button key={category.id} type="button" data-cat={category.id} className={cx('pill-chip', category.hidden && 'hidden-view', category.active && 'active')} onClick={() => actions.selectCategory(category.id)}>
-          {category.iconHtml ? <Markup html={category.iconHtml} /> : allIcon}{' ' + category.label + ' '}<span className="pill-chip-count">{category.count}</span>
+        <button key={category.id} type="button" data-cat={category.id} className={cx('filter-chip', category.hidden && 'hidden-view')} aria-pressed={category.active} onClick={() => actions.selectCategory(category.id)}>
+          {category.iconHtml ? <Markup html={category.iconHtml} /> : allIcon}{' ' + category.label + ' '}<small>{category.count}</small>
         </button>
       ))}
     </section>

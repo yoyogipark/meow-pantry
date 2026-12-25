@@ -262,24 +262,7 @@
 :is(#viewPantry, #pantryDetailBackdrop) #statCardEmpty { background: var(--status-used-bg); }
 :is(#viewPantry, #pantryDetailBackdrop) #statCardEmpty .stock-piece-count { color: inherit; }
 
-:is(#viewPantry, #pantryDetailBackdrop) #categoryBar { gap: var(--space-6); margin-top: var(--space-14); padding-block: 0; }
-:is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 32px;
-  padding: 0 11px 0 9px;
-  border: 1px solid var(--note-border);
-  border-radius: var(--radius-16);
-  background: var(--card-bg);
-  color: var(--secondary-text);
-  font-size: var(--fs-body);
-  font-weight: var(--fw-heavy);
-}
-:is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip svg { flex: none; width: 15px; height: 15px; color: var(--color-primary-text); }
-:is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip .pill-chip-count { color: var(--text-faint); font-size: var(--fs-caption); font-weight: var(--fw-bold); }
-:is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip.active { border-color: var(--color-primary); background: var(--color-primary); color: var(--text-on-accent); }
-:is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip.active svg { color: var(--text-on-accent); }
+:is(#viewPantry, #pantryDetailBackdrop) #categoryBar { margin-top: var(--space-12); padding-block: var(--space-2); }
 
 :is(#viewPantry, #pantryDetailBackdrop) .pantry-filters { margin-top: var(--space-12); padding: var(--space-12); border-radius: var(--radius-24); box-shadow: var(--page-card-shadow); }
 :is(#viewPantry, #pantryDetailBackdrop) .pantry-search-row { grid-template-columns: minmax(0, 1fr) 44px; gap: var(--space-8); margin-bottom: var(--space-10); }
@@ -373,7 +356,6 @@
 /* ---------- Type spec: text colours on the pantry page (DESIGN-SYSTEM.md §11) ---------- */
 :is(#viewPantry, #pantryDetailBackdrop) #pantryStockSummary { color: var(--text-muted); }
 :is(#viewPantry, #pantryDetailBackdrop) #statCardEmpty { color: var(--text-muted); }
-:is(#viewPantry, #pantryDetailBackdrop) #categoryBar .pill-chip.active .pill-chip-count { color: var(--text-on-accent); }
 :is(#viewPantry, #pantryDetailBackdrop, #itemModalBackdrop) .cat-stock-column--stock { color: var(--text-chip); }
 :is(#viewPantry, #pantryDetailBackdrop, #itemModalBackdrop) .cat-stock-column--opened { color: var(--tone-fresh-text); }
 :is(#viewPantry, #pantryDetailBackdrop, #itemModalBackdrop) .cat-stock-column--used { color: var(--text-muted); }
@@ -382,7 +364,7 @@
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-photo-fed--today { color: var(--tone-fresh-text); }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-open-progress-label > span { color: var(--text-muted); }
 :is(#viewPantry, #pantryDetailBackdrop) :is(.detail-card-dates, .status-card-count, .stock-piece-count, .detail-card-price, .cat-stock-column strong,
-  .compact-summary-stock, .pill-chip-count, .detail-card-expiry-days, .detail-card-open-progress-label) { font-variant-numeric: tabular-nums; }
+  .compact-summary-stock, .detail-card-expiry-days, .detail-card-open-progress-label) { font-variant-numeric: tabular-nums; }
 :is(#viewPantry, #pantryDetailBackdrop) #unbackedBannerText { white-space: normal; text-overflow: clip; line-height: var(--lh-ui); }
 :is(#viewPantry, #pantryDetailBackdrop) :is(input, textarea)::placeholder { color: var(--text-faint); }
 :is(#viewPantry, #pantryDetailBackdrop, #itemModalBackdrop) .cat-stock-column.is-zero { color: var(--text-muted); }

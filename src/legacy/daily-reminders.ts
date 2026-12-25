@@ -65,9 +65,7 @@ function reminder(app: LegacyApp, { log, product, days }: Due, today: string): R
   };
 }
 
-/** 今年的写 12/10，其他年份写 2027/1/3。 */
+/** 今年的写 12月10日，其他年份写 2027-01-03。 */
 function shortDate({ Utils }: LegacyApp, date: string | undefined, today: string): string {
-  if (!date || !Utils.normalizeDateStr(date)) return '—';
-  const [year, month, day] = [Number(date.slice(0, 4)), Number(date.slice(5, 7)), Number(date.slice(8, 10))];
-  return (date.slice(0, 4) === today.slice(0, 4) ? '' : year + '/') + `${month}/${day}`;
+  return Utils.formatFeedingDate(date ?? '', today) || '—';
 }

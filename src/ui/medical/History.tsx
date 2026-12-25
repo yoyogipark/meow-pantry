@@ -54,15 +54,15 @@ function FilterPanel({ view, actions }: { view: MedicalHistoryView; actions: Med
           <legend>{title}</legend>
           <div className="medical-filter-row">
             {['', ...values[key]].map(value => (
-              <button key={value} type="button" data-action="medical-filter-choice" data-filter={key} data-value={value} aria-pressed={view.filter[key] === value}
+              <button key={value} type="button" className="choice-chip" data-action="medical-filter-choice" data-filter={key} data-value={value} aria-pressed={view.filter[key] === value}
                 onClick={() => actions.setFilter({ [key]: value } as Partial<VisitFilter>)}>{value || '全部'}</button>
             ))}
           </div>
         </fieldset>
       ))}
       <div className="medical-filter-actions">
-        <button type="button" data-action="medical-filter-reset" onClick={() => actions.setFilter({ ...noFilter, keyword: view.filter.keyword })}>重置</button>
-        <button type="button" data-action="medical-filter-close" onClick={() => actions.toggleFilters(false)}>确定</button>
+        <button type="button" className="ios-btn ios-btn-ghost ios-btn-l" data-action="medical-filter-reset" onClick={() => actions.setFilter({ ...noFilter, keyword: view.filter.keyword })}>重置</button>
+        <button type="button" className="ios-btn ios-btn-primary ios-btn-l" data-action="medical-filter-close" onClick={() => actions.toggleFilters(false)}>确定</button>
       </div>
     </div>
   );

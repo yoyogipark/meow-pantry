@@ -42,7 +42,7 @@ export function installTrip(app: LegacyApp) {
       number: rest > 0 ? String(rest) : '', word: rest > 0 ? '天后回家' : rest === 0 ? '今天回家' : '该回家了', place: placeText[trip.place],
       notes: !plan ? [{ label: '家里的库存', number: '不动', unit: '' }] : [
         { label: '按餐单', number: plan.name, unit: '' },
-        ...sum.slice(0, 2).map(({ food, unit }) => ({ label: `${total} 天${sum.length > 1 ? foodLabel(app, food, all) : '一共'}约`, ...written(unit === '克' ? Math.round(food.amount) : food.amount, unit) }))
+        ...sum.slice(0, 2).map(({ food, unit }) => ({ label: `${total} 天${sum.length > 1 ? foodLabel(app, food, all) : '一共'}约`, ...written(unit === 'g' ? Math.round(food.amount) : food.amount, unit) }))
       ]
     };
   }

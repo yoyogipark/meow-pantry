@@ -54,7 +54,7 @@ function UsageMode({ hidden }: { hidden: boolean }) {
         <option value="">请选择</option>{usageModes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
       <div id="confirmUsageModeChoices" className="confirm-usage-choices" role="group" aria-labelledby="confirmUsageModeLabel" tabIndex={-1}>
-        {usageModes.map(([value, label]) => <button key={value} type="button" className="pill-chip" data-usage-mode={value} aria-pressed={mode === value} onClick={() => choose(mode === value ? '' : value)}>{label}</button>)}
+        {usageModes.map(([value, label]) => <button key={value} type="button" className="choice-chip" data-usage-mode={value} aria-pressed={mode === value} onClick={() => choose(mode === value ? '' : value)}>{label}</button>)}
       </div>
     </div>
   );

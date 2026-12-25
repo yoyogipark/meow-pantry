@@ -91,7 +91,7 @@ export function weightChart(rows: WeightPoint[], compact: boolean): WeightChart 
     const above = paw ? -(8.6 * paw) - 8 : -dotRadius - 8;
     const point: ChartPoint = { x, y, color: mixColors(pawColors, t), paw };
     if (index === last) {
-      const text = weightText(row.weightKg) + ' kg';
+      const text = weightText(row.weightKg) + 'kg';
       point.bubble = { text, width: Math.max(112, text.length * 17 + 44), tip: above };
     } else if (compact ? index === middle : index === 0 && spots[last]!.x - x > 90) { // 离气泡太近时不标
       point.value = { text: weightText(row.weightKg), y: above };
@@ -106,7 +106,7 @@ export function weightChart(rows: WeightPoint[], compact: boolean): WeightChart 
     const spot = spots[index];
     if (!spot) continue;
     const [year, month, date] = spot.row.date.split('-');
-    const text = withYear ? year + '.' + month : month + '.' + date;
+    const text = withYear ? year + '-' + month : month + '-' + date;
     const half = text.length * labelFont * 0.62 / 2;
     const x = Math.max(half + 4, Math.min(width - half - 48, spot.x)); // 右下角有折角，终点标签停在它左边
     if (!labels.some(other => other.text === text || Math.abs(other.x - x) < half + other.half + labelFont * 0.6)) labels.push({ x, half, text });

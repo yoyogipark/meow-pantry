@@ -53,7 +53,7 @@ export function LeftSheet({ view, actions }: { view: LeftView; actions: LeftActi
               <input id="leftAmount" className="ios-input confirm-field-input" type="text" inputMode="decimal" autoComplete="off" maxLength={7} aria-describedby="leftAmountHint" aria-invalid={Boolean(amount.error)} value={amount.value} />
               {amount.units ? (
                 <span className="seg" role="group" aria-label="单位">
-                  <button type="button" data-left-unit="g" aria-pressed={amount.unit === 'g'} onClick={() => actions.selectUnit('g')}>克</button>
+                  <button type="button" data-left-unit="g" aria-pressed={amount.unit === 'g'} onClick={() => actions.selectUnit('g')}>g</button>
                   <button type="button" data-left-unit="%" aria-pressed={amount.unit === '%'} onClick={() => actions.selectUnit('%')}>%</button>
                 </span>
               ) : <span className="left-unit">%</span>}

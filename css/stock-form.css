@@ -92,7 +92,7 @@
   overflow: visible;
   padding: 0;
 }
-#itemModalBackdrop #itemForm #modalCatSelector .pill-chip {
+#itemModalBackdrop #itemForm #modalCatSelector .category-chip {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -108,13 +108,13 @@
   font-weight: var(--fw-bold);
   white-space: nowrap;
 }
-#itemModalBackdrop #itemForm #modalCatSelector .pill-chip.active {
+#itemModalBackdrop #itemForm #modalCatSelector .category-chip.active {
   border: 1.5px solid var(--orange);
   background: var(--orange-tint);
   color: var(--orange-text);
   font-weight: var(--fw-heavy);
 }
-#itemModalBackdrop #modalCatSelector .pill-chip svg { width: 17px; height: 17px; flex: none; }
+#itemModalBackdrop #modalCatSelector .category-chip svg { width: 17px; height: 17px; flex: none; }
 #itemModalBackdrop [data-form-cat="dry"] svg { color: var(--cat-dry-ink); }
 #itemModalBackdrop [data-form-cat="can"] svg { color: var(--cat-can-ink); }
 #itemModalBackdrop [data-form-cat="freeze"] svg { color: var(--cat-freeze-ink); }
@@ -251,32 +251,14 @@
 #itemModalBackdrop #itemForm .stock-form-combo > span { display: none; }
 
 /* ---------- Chips ---------- */
-#itemModalBackdrop #itemForm #flavorSuggestions > :is(button, .pill-chip) {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  height: 28px;
-  min-height: 28px;
-  padding: 0 var(--space-10);
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-14);
-  background: var(--field-bg);
-  color: var(--chip-ink);
-  font-size: var(--fs-body);
-  font-weight: var(--fw-bold);
-  white-space: nowrap;
-}
-#itemModalBackdrop #itemForm #flavorSuggestions > :is(.active, [aria-pressed="true"]) {
-  border: 1.5px solid var(--orange);
-  background: var(--orange-tint);
-  color: var(--orange-text);
-  font-weight: var(--fw-heavy);
-}
 #itemModalBackdrop #itemForm .stock-form-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 7px; }
 
 /* ---------- 商品信息 ---------- */
 #itemModalBackdrop #itemForm #itemPackageWeight { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--space-10); }
 #itemModalBackdrop #itemForm #itemPackageWeight:has(#itemSubtypeWrap.hidden-view) { grid-template-columns: minmax(0, 1fr); }
+/* 选「自定义」：名称放在形态右边，净含量换到下一行占满，常用规格仍跟在它下面 */
+#itemModalBackdrop #itemForm #customSubtypeField.hidden-view { display: none; }
+#itemModalBackdrop #itemForm #customSubtypeField:not(.hidden-view) + #netWeightField { grid-column: 1 / -1; }
 #itemModalBackdrop #itemForm #itemPackageWeight > #stockWeightPresets,
 #itemModalBackdrop #itemForm #netWeightField #stockWeightPresets { grid-column: 1 / -1; }
 
@@ -719,14 +701,7 @@
   color: var(--placeholder);
   font-size: var(--fs-caption);
 }
-#itemModalBackdrop #itemForm #flavorSuggestions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; overflow: visible; }
-#itemModalBackdrop #itemForm #flavorSuggestions .pill-chip span { color: inherit; }
-#itemModalBackdrop #itemForm #flavorSuggestions #addFlavorBtn {
-  border: 1.5px dashed var(--dashed);
-  background: transparent;
-  color: var(--orange-text);
-  font-weight: var(--fw-heavy);
-}
+#itemModalBackdrop #itemForm #flavorSuggestions { display: flex; flex-wrap: wrap; gap: var(--space-6); margin-top: var(--space-8); overflow: visible; }
 
 /* ---------- 日期与保鲜 ---------- */
 #itemModalBackdrop #itemForm :is(#stockDateMode, #stockUsageMode) {
@@ -891,29 +866,7 @@
 #itemModalBackdrop #itemForm :is(#stockFormMore[open], #stockUsageConfig:is([open], .stock-usage-inline)) { padding: 0 13px 13px; }
 #itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig)[open] > summary { height: auto; min-height: 28px; margin-top: var(--space-12); padding: 0; }
 #itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig)[open] > summary::after { background: var(--orange-text); }
-#itemModalBackdrop #itemForm #palatabilityGroup { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
-#itemModalBackdrop #itemForm #palatabilityGroup .pill-chip {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  height: 32px;
-  min-height: 32px;
-  padding: 0;
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-16);
-  background: var(--field-bg);
-  color: var(--chip-ink);
-  font-size: var(--fs-support);
-  font-weight: var(--fw-bold);
-  white-space: nowrap;
-}
-#itemModalBackdrop #itemForm #palatabilityGroup .pill-chip.active {
-  border: 1.5px solid var(--orange);
-  background: var(--orange-tint);
-  color: var(--orange-text);
-  font-weight: var(--fw-heavy);
-}
+#itemModalBackdrop #itemForm #palatabilityGroup { --chip-pad: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 #itemModalBackdrop #itemForm #palatabilityFieldTitle svg { display: none; }
 
 
@@ -971,7 +924,6 @@
 #itemModalBackdrop #itemForm .stock-form-section > .stock-form-note { display: none; }
 #itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig) > summary::after { border: 0; transform: none; }
 #itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig)[open] > summary::after { margin-left: auto; transform: rotate(180deg); }
-#itemModalBackdrop #itemForm #flavorSuggestions .pill-chip span { padding: 0; border: 0; background: transparent; }
 #itemModalBackdrop #itemForm #flavorFields:not(.hidden-view) { display: flex; flex-direction: column; }
 #itemModalBackdrop #itemForm #flavorQuickActions { display: contents; }
 #itemModalBackdrop #itemForm #flavorProgress { order: 1; }
@@ -1004,25 +956,20 @@
 }
 
 /* QuickPickRow：品牌 / 常用规格 / 常用保质期 / 存放位置 / 购入渠道共用的单行横滑快捷选项，一进页面就显示 */
-#itemModalBackdrop #itemForm .quick-pick { --quick-pick-bleed: 13px; position: relative; height: 32px; margin: var(--space-8) 0 0; }
+#itemModalBackdrop #itemForm .quick-pick { --quick-pick-bleed: 13px; position: relative; height: 36px; margin: var(--space-6) 0 -2px; }
 #itemModalBackdrop #itemForm .quick-pick--labeled { display: flex; align-items: center; gap: var(--space-8); }
 /* 公共 .hscroll 三层组件（controls.css 16b）：外层负 margin 抵消卡片内边距（--quick-pick-bleed = 卡片内边距），内容首尾占位元素等宽放回，
    第一个选项和输入框左对齐，右边缘延伸到卡片边缘并渐隐。带标签的行（常用规格 / 常用保质期）标签在外层左侧不参与滚动，
    左侧不出血（左占位 0、左遮罩从选项区起点开始），右侧照样出血。 */
 #itemModalBackdrop #itemForm .quick-pick .hscroll, #itemModalBackdrop #itemForm .quick-pick.hscroll {
   --hscroll-gap: var(--space-8); --hscroll-inset: var(--quick-pick-bleed); --fade-bg: var(--page-card-bg);
-  height: 32px; margin-inline: calc(var(--quick-pick-bleed) * -1);
+  height: 36px; margin-inline: calc(var(--quick-pick-bleed) * -1);
 }
 #itemModalBackdrop #itemForm .quick-pick--labeled .hscroll { flex: 1; margin-inline: 0 calc(var(--quick-pick-bleed) * -1); }
 #itemModalBackdrop #itemForm .quick-pick--labeled .hscroll .hscroll-spacer[data-spacer="start"] { width: 0; }
-#itemModalBackdrop #itemForm .quick-pick-row { box-sizing: border-box; height: 32px; }
+#itemModalBackdrop #itemForm .quick-pick-row { box-sizing: border-box; height: 36px; }
 #itemModalBackdrop #itemForm .quick-pick-options { display: contents; }
 #itemModalBackdrop #itemForm .quick-pick-label { flex: none; color: var(--text-muted); font-size: var(--fs-support); white-space: nowrap; scroll-snap-align: start; }
-#itemModalBackdrop #itemForm .quick-pick-chip {
-  flex: none; box-sizing: border-box; height: 30px; min-height: 0; padding: 0 var(--space-12); border: 1px solid var(--ghost-border); border-radius: var(--radius-pill);
-  background: var(--search-bg); color: var(--text-chip); font-size: var(--fs-label); font-weight: var(--fw-bold); line-height: 1; white-space: nowrap; scroll-snap-align: start; cursor: pointer;
-}
-#itemModalBackdrop #itemForm .quick-pick-chip:is([aria-pressed="true"], .active) { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--text-tab-count-active); }
 
 /* ---------- 整页表单（录入 / 编辑商品）：左上返回胶囊 + 吊牌卡 + 全宽主按钮；DESIGN-SYSTEM.md §21 ---------- */
 #itemModalBackdrop { align-items: stretch; background: var(--sheet-bg); backdrop-filter: none; -webkit-backdrop-filter: none; }

@@ -154,7 +154,7 @@ export function ManualProduct({ view, actions }: { view: FeedView; actions: Feed
       </div>
       <div>
         <label htmlFor="feedManualFlavor">实际喂食口味</label>
-        <input id="feedManualFlavor" className="ios-input" type="text" placeholder="选填，如 鸡肉口味" value={values.manualFlavor} />
+        <input id="feedManualFlavor" className="ios-input" type="text" placeholder="选填，例如：鸡肉口味" value={values.manualFlavor} />
       </div>
     </div>
   );

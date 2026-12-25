@@ -106,7 +106,7 @@ export function LeaveSheet({ view, actions }: { view: LeaveSheetView; actions: T
       <DateRow id="tripFrom" label="出发" {...view.from} onPick={date => actions.setDate('from', date)} />
       <DateRow id="tripTo" label="回家" {...view.to} onPick={date => actions.setDate('to', date)} />
       <div className="trip-days" role="group" aria-label="出门几天">
-        {view.days.map(({ days, label, selected }) => <button key={days} type="button" className={cx('pill-chip', selected && 'active')} data-trip-days={days} aria-pressed={selected} onClick={() => actions.setDays(days)}>{label}</button>)}
+        {view.days.map(({ days, label, selected }) => <button key={days} type="button" className={cx('choice-chip', selected && 'active')} data-trip-days={days} aria-pressed={selected} onClick={() => actions.setDays(days)}>{label}</button>)}
       </div>
       <div className="trip-places" role="group" aria-label="猫在哪里">
         {places.map(([place, name, how]) => (

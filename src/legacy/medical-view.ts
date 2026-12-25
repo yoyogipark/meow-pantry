@@ -133,4 +133,4 @@ export function readMedicalForm(app: LegacyApp, form: HTMLFormElement): Partial<
   };
 }
 
-export const kilograms = (value: number) => weightText(value) + ' kg';
+export const kilograms = (value: number) => weightText(value) + 'kg';

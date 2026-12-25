@@ -14,7 +14,7 @@ export function NursingProjects({ view, actions }: { view: FeedView; actions: Fe
       <legend>{'护理项目 '}<span className="feed-nursing-multiselect">（可多选）</span></legend>
       <div className="feed-nursing-options">
         {nursing.projects.map(({ name, icon, checked }) => (
-          <label key={name} className="care-chip">
+          <label key={name} className="care-chip choice-chip">
             <input type="checkbox" value={name} data-nursing-project="" checked={checked} onChange={actions.toggleProject} />
             <span className="care-chip-copy" data-label={name}><svg className="nursing-project-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href={'#' + icon} /></svg><span>{name}</span></span>
           </label>
@@ -26,7 +26,7 @@ export function NursingProjects({ view, actions }: { view: FeedView; actions: Fe
           <label htmlFor="feedNursingOther" className="feed-nursing-other-title">{'其他项目 '}<span className="feed-required" aria-hidden="true">*</span></label>
           <span id="feedNursingOtherLast" className={cx('feed-last-note', !nursing.otherLast && 'hidden-view')}>{nursing.otherLast}</span>
         </div>
-        <input id="feedNursingOther" className="ios-input" type="text" placeholder="填写护理项目，如 剪毛、清洁眼角" required={nursing.otherShown && mode === 'nursing'} value={values.other} />
+        <input id="feedNursingOther" className="ios-input" type="text" placeholder="填写护理项目，例如：剪毛、清洁眼角" required={nursing.otherShown && mode === 'nursing'} value={values.other} />
       </div>
     </fieldset>
   );
@@ -46,7 +46,7 @@ export function Outcome({ view, actions }: { view: FeedView; actions: FeedAction
         <Select id="feedMedicationUsageMode" hidden value={values.usageMode} options={[{ value: '', label: '请选择' }, ...usageModes.map(([value, label]) => ({ value, label }))]} />
         <div id="feedUsageModeChoices" className="feed-outcome-choices" role="group" aria-labelledby="feedUsageModeLabel" tabIndex={-1}>
           {usageModes.map(([value, label]) => (
-            <button key={value} type="button" className="care-chip" data-usage-mode={value} aria-pressed={values.usageMode === value} onClick={() => actions.selectUsageMode(values.usageMode === value ? '' : value)}><ChipText text={label} /></button>
+            <button key={value} type="button" className="care-chip choice-chip" data-usage-mode={value} aria-pressed={values.usageMode === value} onClick={() => actions.selectUsageMode(values.usageMode === value ? '' : value)}><ChipText text={label} /></button>
           ))}
         </div>
       </div>
@@ -66,7 +66,7 @@ export function Reminder({ view, actions }: { view: FeedView; actions: FeedActio
   const chips = (kind: 'nursing' | 'medication', shown: boolean) => (
     <div id={kind === 'nursing' ? 'feedNursingReminderChoices' : 'feedMedicationReminderChoices'} className={cx('feed-outcome-choices', !shown && 'hidden-view')} role="group" aria-labelledby="feedReminderTitle">
       {shown && reminder.chips.map(({ value, label, active }) => (
-        <button key={value} type="button" className="care-chip" {...{ ['data-' + kind + '-reminder']: value }} aria-pressed={active} onClick={() => select(value)}><ChipText text={label} /></button>
+        <button key={value} type="button" className="care-chip choice-chip" {...{ ['data-' + kind + '-reminder']: value }} aria-pressed={active} onClick={() => select(value)}><ChipText text={label} /></button>
       ))}
     </div>
   );

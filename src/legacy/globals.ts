@@ -74,6 +74,8 @@ interface LegacyUtils {
   openShelfEndDate(openedDate: string, limit: number): string;
   /** 2026年12月2日 */
   formatCnDateText(date: string): string;
+  /** 克 → g、毫升 → ml；其他单位原样。只用来显示。 */
+  unitLabel(unit: string | undefined): string;
   requiresUnitWeight(category: Category): boolean;
   isPresetEffect(tag: string): boolean;
   getCustomEffects(): { name: string; col: string }[];

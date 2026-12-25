@@ -29,12 +29,12 @@ export function PlanPage({ view, actions, shell }: { view: PlanPageView; actions
       }}>
         {view.suggested && <p className="meal-tip"><UiIcon name="sparkles" size={20} /><span>已按最近 7 天的记录先填好，核对一下就能保存。</span></p>}
         <div className="meal-kinds" role="group" aria-label="餐单">
-          {view.plans.map(plan => <button key={plan.id} type="button" className="pill-chip" data-plan-tab={plan.id} aria-pressed={plan.selected} onClick={() => actions.selectPlan(plan.id)}>{plan.name}</button>)}
-          {view.addable.length > 0 && <button id="addMealPlanBtn" type="button" className="pill-chip meal-kind-add" aria-expanded={view.adding} onClick={actions.toggleAdding}>＋ 加一种</button>}
+          {view.plans.map(plan => <button key={plan.id} type="button" className="choice-chip" data-plan-tab={plan.id} aria-pressed={plan.selected} onClick={() => actions.selectPlan(plan.id)}>{plan.name}</button>)}
+          {view.addable.length > 0 && <button id="addMealPlanBtn" type="button" className="choice-chip choice-chip--add" aria-expanded={view.adding} onClick={actions.toggleAdding}>＋ 加一种</button>}
         </div>
         {view.adding && (
           <div className="meal-kinds meal-kinds--choices" role="group" aria-label="加哪一种">
-            {view.addable.map(option => <button key={option.kind} type="button" className="pill-chip" data-plan-kind={option.kind} onClick={() => actions.addPlan(option.kind)}>{option.name}</button>)}
+            {view.addable.map(option => <button key={option.kind} type="button" className="choice-chip" data-plan-kind={option.kind} onClick={() => actions.addPlan(option.kind)}>{option.name}</button>)}
           </div>
         )}
         <section className="meal-card meal-plan-card" aria-labelledby="mealPlanName">
@@ -58,7 +58,7 @@ export function PlanPage({ view, actions, shell }: { view: PlanPageView; actions
           {view.slots.length > 0 && !view.addingMeal && <button id="addMealBtn" type="button" className="meal-add" onClick={actions.toggleAddingMeal}>＋ 加一顿</button>}
           {view.addingMeal && (
             <div className="meal-kinds meal-kinds--meals" role="group" aria-label="加哪一顿">
-              {view.slots.map(option => <button key={option.slot} type="button" className="pill-chip" data-add-meal={option.slot} onClick={() => actions.addMeal(option.slot)}>{option.label}</button>)}
+              {view.slots.map(option => <button key={option.slot} type="button" className="choice-chip" data-add-meal={option.slot} onClick={() => actions.addMeal(option.slot)}>{option.label}</button>)}
             </div>
           )}
         </section>
@@ -68,7 +68,7 @@ export function PlanPage({ view, actions, shell }: { view: PlanPageView; actions
             {view.scoops.map(scoop => (
               <label key={scoop.key} className="meal-scoop">
                 <span><b>{scoop.name}</b><small>{scoop.note}</small></span>
-                <span className="meal-scoop-amount">约<input type="text" inputMode="decimal" value={scoop.text} placeholder="12" aria-label={scoop.name + '一勺多少克'} onChange={event => actions.typeScoop(scoop.key, event.currentTarget.value)} />克</span>
+                <span className="meal-scoop-amount">约<input type="text" inputMode="decimal" value={scoop.text} placeholder="12" aria-label={scoop.name + '一勺多少克'} onChange={event => actions.typeScoop(scoop.key, event.currentTarget.value)} />g</span>
               </label>
             ))}
           </section>

@@ -6,13 +6,13 @@
     "css/stock-form.css": 2,
     "css/daily.css": 3,
     "css/styles.css": 30,
-    "css/profile.css": 332
+    "css/profile.css": 327
   },
   "midFontSizes": {
     "css/controls.css": 2,
     "css/pantry.css": 7,
-    "css/stock-form.css": 2,
-    "css/daily.css": 8,
+    "css/stock-form.css": 1,
+    "css/daily.css": 7,
     "css/styles.css": 11
   }
 }

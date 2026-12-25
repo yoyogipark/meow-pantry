@@ -16,7 +16,7 @@ function Palatability({ view, onRate }: { view: StockFormView['palatability']; o
       <label id="palatabilityFieldTitle">{view.titleIconHtml && <Markup html={view.titleIconHtml} />}{(view.titleIconHtml && ' ') + view.title}</label>
       <div id="palatabilityGroup" className="grid-safe">
         {view.choices.map(({ key, emoji, label, medication }) => (
-          <button key={key} type="button" data-pal={key} className={cx('pill-chip', view.value === key && 'active')} aria-pressed={view.value === key} onClick={() => onRate(view.value === key ? '' : key)}>
+          <button key={key} type="button" data-pal={key} className={cx('choice-chip', view.value === key && 'active')} aria-pressed={view.value === key} onClick={() => onRate(view.value === key ? '' : key)}>
             <span className={medication ? 'medication-outcome-emoji' : 'palatability-emoji'} aria-hidden="true">{emoji}</span>{medication ? <span>{label}</span> : ' ' + label}
           </button>
         ))}
@@ -51,7 +51,7 @@ export function More({ view, actions, shell, dates }: { view: StockFormView; act
         <Palatability view={view.palatability} onRate={actions.ratePalatability} />
         <div>
           <label htmlFor="fieldLocation">存放位置</label>
-          <input id="fieldLocation" type="text" placeholder="如：储物柜 / 冰箱" className="ios-input" value={values.location} />
+          <input id="fieldLocation" type="text" placeholder="例如：储物柜 / 冰箱" className="ios-input" value={values.location} />
           <QuickPicks id="quickLocationChips" label="常用存放位置" attribute="location" values={view.locations} current={values.location.trim()} shell={shell} onPick={actions.pickLocation} />
           <div id="locationSuggestion" className="stock-form-note" aria-live="polite">
             {view.locationHint && <>相似位置：<button type="button" className="stock-form-link" data-pick-location={view.locationHint} onClick={() => actions.pickLocation(view.locationHint)}>{`使用「${view.locationHint}」`}</button></>}
@@ -59,14 +59,14 @@ export function More({ view, actions, shell, dates }: { view: StockFormView; act
         </div>
         <div>
           <label htmlFor="fieldBatch">购入渠道</label>
-          <input id="fieldBatch" type="text" placeholder="如：旗舰店" className="ios-input" value={values.channel} />
+          <input id="fieldBatch" type="text" placeholder="例如：旗舰店" className="ios-input" value={values.channel} />
           <QuickPicks id="quickBatchChips" label="常用购入渠道" attribute="channel" values={view.channels} current={values.channel.trim()} shell={shell} onPick={actions.pickChannel} />
         </div>
         <Effects view={view.effects} name={values.effectName} hidden={supplies} actions={actions.effects} />
-        <Notes value={values.notes} placeholder={supplies ? '如：吸水性好、粉尘少、需要搭配垃圾袋' : '如：需兑温水骗水、换粮7日过渡用...'} />
+        <Notes value={values.notes} placeholder={supplies ? '例如：吸水性好、粉尘少、需要搭配垃圾袋' : '例如：需兑温水骗水、换粮7日过渡用...'} />
         <div id="stockPackagingSupplementField" className={cx(!supplies && 'hidden-view')}>
           <label id="fieldSpecLabel" htmlFor="fieldSpec">{supplies ? '款式补充' : '包装补充'}</label>
-          <input id="fieldSpec" type="text" placeholder={supplies ? '如：无香 / 绿茶香' : '如：每袋独立密封'} className="ios-input" aria-describedby="fieldSpecHelp" value={values.spec} />
+          <input id="fieldSpec" type="text" placeholder={supplies ? '例如：无香 / 绿茶香' : '例如：每袋独立密封'} className="ios-input" aria-describedby="fieldSpecHelp" value={values.spec} />
           <p id="fieldSpecHelp" className="stock-form-note">{supplies ? '款式不同请分别填写；同款请保持一致。' : '补充包装版本或密封方式。'}</p>
         </div>
       </div>

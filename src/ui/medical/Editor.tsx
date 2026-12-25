@@ -225,7 +225,7 @@ export function MedicalEditor({ view, money, shell, actions }: { view: MedicalEd
             </Group>
             <Group id="exam" title="检查与治疗" hint="诊断 · 治疗 · 体重 · 处方" icon="heart" open={!count(was.diagnosis, was.treatment, was.weightKg, was.prescriptions, was.examItems, was.examResults, was.advice)}
               filled={count(values.diagnosis, values.treatment, values.weightKg, values.prescriptions, values.examItems, values.examResults, values.advice)}
-              summary={[firstLine(values.diagnosis), firstLine(values.treatment), text(values.weightKg) && text(values.weightKg) + ' kg']}>
+              summary={[firstLine(values.diagnosis), firstLine(values.treatment), text(values.weightKg) && text(values.weightKg) + 'kg']}>
               <div className="medical-grid">
                 <LongText name="diagnosis" label="诊断" hint="例如：趾间炎" />
                 <Field name="weightKg" label="体重">

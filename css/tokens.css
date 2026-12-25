@@ -534,7 +534,6 @@ html:has(#viewSettings:not(.hidden-view)) {
 #viewDaily {
   --ink-soft: #7D5F4C;
   --muted: #8A7261;
-  --chip-text: var(--text-chip);
   --card-border: #F1E4D3;
   --card-shadow: 0 3px 9px rgba(120, 80, 40, .07);
   --tray-bg: var(--note-surface);
@@ -550,8 +549,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --row-bg: #FFFAF2;
   --track: #EDE3D3;
   --feed-green: #5E9E6A;
-  --chip-bg: var(--search-bg);
-  --chip-border: var(--ghost-border);
   --remind-icon: #7A6320;
   --record-paw: #E8933F;
   --record-amount: #B34A15;
@@ -785,8 +782,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --card-icon-bg: #FCEBD6; --tag-stripe-profile: #E88FA6;
   /* 吊牌色条每页一色（DESIGN-SYSTEM.md §7），库存页用 --color-primary */
   --tag-stripe-daily: #E3B04B; --tag-stripe-stats: #8FA84A; --tag-stripe-settings: #B39B84;
-  /* 选中 Chip（DESIGN-SYSTEM.md §21） */
-  --chip-selected-bg: #FFE3D0; --chip-selected-border: #F3C9A4; --chip-selected-ink: #B34A15;
   /* 滚动与固定（§22）：页面底栏、顶部细栏 */
   --disclosure-pill-bg: #F3E7D8;
   --bottom-bar-bg: #FFFBF5; --bottom-bar-line: #EFE4D4; --float-back-shadow: 0 3px 9px rgba(120, 80, 40, .12);
@@ -797,7 +792,6 @@ html:has(#viewSettings:not(.hidden-view)) {
     --eb-count-bg: #2A231E; --eb-count-shadow: 0 1px 3px rgba(0, 0, 0, .4);
     --effect-field-bg: #39312B; --effect-new-border: #6F6157; --effect-new-bg: #241F1B;
     --card-icon-bg: #3A2C20;
-    --chip-selected-bg: #4A3224; --chip-selected-border: #7A5238; --chip-selected-ink: #F7A56B;
     --disclosure-pill-bg: #3A302A;
     --bottom-bar-bg: #26201B; --bottom-bar-line: #3A302A; --float-back-shadow: 0 3px 9px rgba(0, 0, 0, .4);
   }

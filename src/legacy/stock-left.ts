@@ -14,7 +14,7 @@ export const knownLeft = (item: LegacyItem): number => {
 export const percentText = ({ Utils }: LegacyApp, fraction: number) => Utils.formatNumber(fraction * 100, 1) + '%';
 export const gramsText = (app: LegacyApp, item: LegacyItem, fraction: number) => {
   const weight = unitGrams(app, item);
-  return weight > 0 ? app.Utils.formatNumber(weight * fraction, weight < 20 ? 1 : 0) + '克' : '';
+  return weight > 0 ? app.Utils.formatNumber(weight * fraction, weight < 20 ? 1 : 0) + 'g' : '';
 };
 
 /** 开封盒第一行：「余 55% · 825克」；罐头、猫条是一半、四分之一这类时写「余 1/2罐」。不知道余量时为空。 */

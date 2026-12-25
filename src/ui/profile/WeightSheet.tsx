@@ -39,12 +39,12 @@ export function WeightSheet({ view, shell, actions }: { view: WeightSheetView; s
                 <label className="profile-field fm-field">
                   <span>{'体重（kg） '}<b>*</b></span>
                   <span className="fm-unit">
-                    <input name="weightKg" type="number" inputMode="decimal" min="0.1" max="30" step="0.01" required defaultValue={view.weightKg} placeholder="例如 4.25" aria-label="体重（kg）" />
+                    <input name="weightKg" type="number" inputMode="decimal" min="0.1" max="30" step="0.01" required defaultValue={view.weightKg} placeholder="例如：4.25" aria-label="体重（kg）" />
                     <span aria-hidden="true">kg</span>
                   </span>
                 </label>
               </div>
-              {view.last && <p className="fm-last">{'上次 ' + view.last.weight + ' kg'}{view.last.change && <span className="fm-chip">{view.last.change}</span>}</p>}
+              {view.last && <p className="fm-last">{'上次 ' + view.last.weight + 'kg'}{view.last.change && <span className="fm-chip">{view.last.change}</span>}</p>}
               <NoteField name="note" value={view.note} max={500} placeholder="例如：饭后称的、刚洗完澡" />
             </section>
             {view.id && <DeleteRow action="weight-delete" id={view.id} title="删除这条记录" note="删除后不能恢复" onClick={() => actions.deleteWeight(view.id)} />}

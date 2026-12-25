@@ -50,7 +50,7 @@ export function installLeftSheet(): void {
   function buildView(): LeftView {
     const { Utils, Domain } = app, current = item!, name = current.unit || '件', stock = Number(current.quantity), known = knownLeft(current);
     const fraction = typed(), tooMuch = fraction > 1 + 1e-9, wrong = text !== '' && !(fraction > 0);
-    const full = weight() > 0 ? `一整${name}是 ${Utils.formatNumber(weight(), 1)} 克` : `一整${name}是 100%`;
+    const full = weight() > 0 ? `一整${name}是 ${Utils.formatNumber(weight(), 1)}g` : `一整${name}是 100%`;
     const changed = fraction > 0 && !tooMuch && Math.abs(fraction - (known || 1)) > 1e-4;
     const count = all ? stock : 1, left = stock - count, eaten = Number(pieces);
     const single = Domain.isSingleServingUnit(current), number = (grams: number) => Utils.formatNumber(grams, 1);
@@ -63,8 +63,8 @@ export function installLeftSheet(): void {
         choice: stock > 1 ? { all, one: `只这 1 ${name}`, every: `全部 ${Utils.formatQuantity(stock, name)}`, hint: `在库 ${Utils.formatQuantity(stock, name)}，开着 1${name}` } : null,
         meal: single ? { checked: logMeal, note: `补记到 ${Utils.formatCnDateText(mealDate).replace(/^\d+年/, '')}`, pieces, max: count } : null,
         scoop: scoop && count === 1 && scoop.grams !== scoop.current ? {
-          checked: useScoop, label: `一勺改成约 ${number(scoop.grams)} 克`,
-          note: scoop.far ? `和原来的 ${number(scoop.current)} 克差得有点多，可能有几顿没记` : `这${name}喂了 ${scoop.scoops} 勺，原来写的是 ${number(scoop.current)} 克`
+          checked: useScoop, label: `一勺改成约 ${number(scoop.grams)}g`,
+          note: scoop.far ? `和原来的 ${number(scoop.current)}g 差得有点多，可能有几顿没记` : `这${name}喂了 ${scoop.scoops} 勺，原来写的是 ${number(scoop.current)}g`
         } : counted && count === 1 ? { checked: useScoop, ...countSwitch(app, current, counted, '这') } : null
       } : null,
       before: finishing ? left > 0 ? `核销后在库还有 ${Utils.formatQuantity(left, name)}，没开封` : '这一批会移到「已核销」' : '原来 ' + (known ? describe(known) : '没记余量'),
@@ -121,7 +121,7 @@ export function installLeftSheet(): void {
       }
       const forget = counted && count === 1 && useScoop ? keepCount(target, counted) : null, learned = forget && counted;
       const done = consume(app, target, count, undefined, meal, ok => {
-        if (ok) UI.showToast((meal ? `已核销库存并补记喂食，归属 ${date}，可在每日记录中修改日期` : '已核销 ' + Utils.formatQuantity(count, target.unit || '件')) + (weighed && weighed.grams !== weighed.current ? `，一勺改成约 ${Utils.formatNumber(weighed.grams, 1)} 克` : '')
+        if (ok) UI.showToast((meal ? `已核销库存并补记喂食，归属 ${date}，可在每日记录中修改日期` : '已核销 ' + Utils.formatQuantity(count, target.unit || '件')) + (weighed && weighed.grams !== weighed.current ? `，一勺改成约 ${Utils.formatNumber(weighed.grams, 1)}g` : '')
           + (learned ? `，每${target.unit || '件'}记成约 ${Utils.formatNumber(learned.perItem, 1)} ${learned.unit}` : ''));
       });
       if (!done) {

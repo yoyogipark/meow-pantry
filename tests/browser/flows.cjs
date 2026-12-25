@@ -85,22 +85,22 @@ const flows = {
     await app.feedAmount('30');
     await app.palatability('love');
     await app.saveFeed();
-    await app.cardShows('三文鱼罐', '余 64.7% · 55克', '开封 1');
+    await app.cardShows('三文鱼罐', '余 64.7% · 55g', '开封 1');
     await app.tab('daily');
-    assert.match(await app.dailyRow('三文鱼罐'), /30 ?克/);
-    assert.match(await app.dailyTotal('湿粮'), /30 ?克/);
+    assert.match(await app.dailyRow('三文鱼罐'), /30 ?g/);
+    assert.match(await app.dailyTotal('湿粮'), /30 ?g/);
 
     // 改份量只改记录，不动已经扣过的库存。
     await app.dailyMenu('edit');
     await app.feedAmount('50'); // 只填数字，沿用原来的克
     await app.saveFeed();
-    assert.match(await app.dailyRow('三文鱼罐'), /50 ?克/);
+    assert.match(await app.dailyRow('三文鱼罐'), /50 ?g/);
     await app.tab('pantry');
-    await app.cardShows('三文鱼罐', '余 64.7% · 55克');
+    await app.cardShows('三文鱼罐', '余 64.7% · 55g');
 
     await app.reload();
     await app.tab('daily');
-    assert.match(await app.dailyRow('三文鱼罐'), /50 ?克/);
+    assert.match(await app.dailyRow('三文鱼罐'), /50 ?g/);
     await app.dailyMenu('delete');
     assert.match(await app.confirmTitle(), /删除这条记录/);
     await app.confirm();
@@ -176,28 +176,28 @@ const flows = {
       state.settings.dailyFeedGrams.dry = 50;
       Storage.saveToStorage(false, () => { UI.renderAll(); resolve(); });
     }));
-    await app.cardShows('鸡肉猫粮', '余 55% · 825克');
+    await app.cardShows('鸡肉猫粮', '余 55% · 825g');
     await app.openCardMenu();
     assert.match(await page.text('.card-overflow-menu:not(.hidden-view)'), /还剩多少 改余量、吃完了/);
     await page.tap('[data-action=change-left]');
-    assert.match(await page.text('.left-sheet'), /在库 2 ?袋.*原来 55% · 825克 · 约 16 天/);
+    assert.match(await page.text('.left-sheet'), /在库 2 ?袋.*原来 55% · 825g · 约 16 天/);
     assert.equal(await page.evaluate(() => document.getElementById('saveLeftBtn').disabled), true, '没改不能保存');
 
     // 选袋子，或者自己填克数、百分比
     await page.tap('[data-left="50"]');
     assert.equal(await page.evaluate(() => document.getElementById('leftAmount').value), '750');
-    assert.match(await page.text('#leftSummary'), /现在 50% · 750克 · 约 15 天/);
+    assert.match(await page.text('#leftSummary'), /现在 50% · 750g · 约 15 天/);
     await page.type('#leftAmount', '1600');
-    assert.match(await page.text('#leftAmountHint'), /太多了，一整袋是 1,?500 克/);
+    assert.match(await page.text('#leftAmountHint'), /太多了，一整袋是 1,?500g/);
     assert.equal(await page.evaluate(() => document.getElementById('saveLeftBtn').disabled), true);
     await page.type('#leftAmount', '600');
     await page.tap('[data-left-unit="%"]');
     assert.equal(await page.evaluate(() => document.getElementById('leftAmount').value), '40');
     await page.tap('#saveLeftBtn');
     await app.toast('余量已改为 40%');
-    await app.cardShows('鸡肉猫粮', '余 40% · 600克', '在库 2');
+    await app.cardShows('鸡肉猫粮', '余 40% · 600g', '在库 2');
     const history = await app.stockHistory();
-    assert.ok(history.includes('余量校正 55% → 40%（825克 → 600克）'), history);
+    assert.ok(history.includes('余量校正 55% → 40%（825g → 600g）'), history);
     await app.closeHistory();
     await app.tab('daily');
     assert.equal(await app.dailyRowCount(), 0, '不算喂食');
@@ -234,7 +234,7 @@ const flows = {
     }));
     await app.search('三文鱼罐');
     await app.cardMenu('change-left');
-    assert.equal(await page.evaluate(() => document.getElementById('saveLeftBtn').disabled), true, '半罐显示成 43 克，没动过就不算改');
+    assert.equal(await page.evaluate(() => document.getElementById('saveLeftBtn').disabled), true, '半罐显示成 43g，没动过就不算改');
     await page.tap('[data-left="0"]');
     await page.tap('[data-left-finish=all]');
     await page.tap('#leftLogMeal');
@@ -243,7 +243,7 @@ const flows = {
     await page.tap('#saveLeftBtn');
     await app.toast('已核销库存并补记喂食');
     await app.tab('daily');
-    assert.match(await app.dailyRow('三文鱼罐'), /1\/2罐|43 ?克/);
+    assert.match(await app.dailyRow('三文鱼罐'), /1\/2罐|43 ?g/);
     assert.equal(await page.evaluate(() => MeowPantry.state.items.find(item => item.name === '三文鱼罐' && !item.sourceBatchId).quantity), 0);
   },
 
@@ -495,7 +495,7 @@ const flows = {
     await page.type('[name=weightKg]', '3.9');
     await page.tap('[type=submit]', '保存体重');
     await app.toast('体重记录已保存');
-    assert.match(await app.bodyText(), /较上次 \+0\.3 kg/);
+    assert.match(await app.bodyText(), /较上次 \+0\.3kg/);
     await page.tap('[data-action=weight-history]');
     await page.tap('[data-action=weight-edit]', '2026-11-01');
     await page.tap('[data-action=weight-delete]');
@@ -649,7 +649,7 @@ const flows = {
     await app.dailyFeed('can', '1.5');
     assert.equal((await app.settings()).can, '80', '不接受小数，退回原来的值');
     await app.tab('stats');
-    assert.match(await app.bodyText(), /60 ?克\/天/);
+    assert.match(await app.bodyText(), /60 ?g\/天/);
 
     // 改预警天数后，「现在有 N 批临期」要马上跟着变。
     await app.tab('pantry');
@@ -736,7 +736,7 @@ const flows = {
     await page.tap('#priorityFeedList [data-priority-feed]', undefined, { index: 0 });
     await app.feedAmount('20g');
     await app.saveFeed();
-    assert.match(await page.text('#priorityFeedList .attention-row', '金枪鱼主食罐'), /余 23 克/);
+    assert.match(await page.text('#priorityFeedList .attention-row', '金枪鱼主食罐'), /余 23 ?g/);
 
     // 到期时间轴默认收起；展开后刷新页面还是展开的。
     const timelineOpen = () => page.evaluate(() => document.querySelector('.feeding-timeline').open);
@@ -831,13 +831,13 @@ const flows = {
     await app.openMealPlan();
     assert.match(await app.planMeal('breakfast'), /鸡肉猫粮/);
     await app.addPlanFood('dinner', '湿粮');
-    assert.equal(await app.planTotal(), '猫粮 50克 · 湿粮 1罐');
+    assert.equal(await app.planTotal(), '猫粮 50g · 湿粮 1罐');
     await app.saveMealPlan();
     await app.toast('喂食餐单已保存');
     await app.reload();
     await app.tab('daily');
-    assert.match(await app.dailyTotal('猫粮'), /0 ?克 ?\/50克/);
-    assert.match(await app.dailyTotal('湿粮'), /0 ?克 ?\/85克/);
+    assert.match(await app.dailyTotal('猫粮'), /0 ?g ?\/50 ?g/);
+    assert.match(await app.dailyTotal('湿粮'), /0 ?g ?\/85 ?g/);
 
     // 早餐：一样，点一下就记好
     assert.equal(await app.fedMeals(), 0);
@@ -845,7 +845,7 @@ const flows = {
     await app.toast('已记录早餐');
     assert.match(await app.todayMeal('breakfast'), /^早餐 12:\d\d$/, '喂过的只写时间');
     assert.equal(await app.fedMeals(), 1);
-    assert.match(await app.dailyRow('鸡肉猫粮'), /12:\d\d .*25 ?克/);
+    assert.match(await app.dailyRow('鸡肉猫粮'), /12:\d\d .*25 ?g/);
 
     // 晚餐：默认开最先到期的，在「有变化」里换成另一罐
     assert.match(await app.todayMeal('dinner'), /鸡肉猫粮 .*先到期的罐 1 ?罐/);
@@ -885,7 +885,7 @@ const flows = {
     assert.match(await app.todayPlan(), /猫粮 罐头 混合/);
     assert.match(await app.todayMeal('lunch'), /记午餐/, '到点的那顿在大便签上');
     assert.match(await app.todayMeal('breakfast'), /^早餐 还没记/, '过了时间还没记的贴一张小白条');
-    assert.match(await app.todayMeal('dinner'), /^晚餐 25 ?克$/);
+    assert.match(await app.todayMeal('dinner'), /^晚餐 25 ?g$/);
     const height = await app.mealNoteHeight();
     await app.viewMeal('dinner');
     assert.match(await app.todayMeal('dinner'), /记晚餐/, '点小便签换到大便签上');
@@ -897,7 +897,7 @@ const flows = {
     await app.viewMeal('lunch');
     await app.recordMeal('lunch');
     await app.toast('已记录午餐');
-    assert.match(await app.dailyTotal('猫粮'), /25 ?克 ?\/75克/);
+    assert.match(await app.dailyTotal('猫粮'), /25 ?g ?\/75 ?g/);
 
     // 午餐记完，大便签换成还没记的早餐
     await app.recordMeal('breakfast');
@@ -912,9 +912,9 @@ const flows = {
     // 晚上改吃罐头：喂过的午餐不变
     await app.choosePlan('罐头');
     assert.match(await app.todayMeal('lunch'), /^午餐 12:\d\d$/);
-    assert.match(await app.dailyRow('鸡肉猫粮'), /25 ?克/);
+    assert.match(await app.dailyRow('鸡肉猫粮'), /25 ?g/);
     assert.match(await app.todayMeal('dinner'), /1 ?罐/);
-    assert.match(await app.dailyTotal('猫粮'), /25 ?克 ?\/25克/);
+    assert.match(await app.dailyTotal('猫粮'), /25 ?g ?\/25 ?g/);
 
     // 只改这一顿：半罐，时间改早一点
     await new Promise(resolve => setTimeout(resolve, 1800)); // 停手 1 秒后才保存
@@ -954,7 +954,7 @@ const flows = {
     await app.toast('已停用喂食餐单');
     assert.equal((await app.settings()).dry, '50', '原来的每日喂食量还在');
     await app.tab('daily');
-    assert.match(await app.dailyTotal('猫粮'), /\/50克/);
+    assert.match(await app.dailyTotal('猫粮'), /\/50 ?g/);
     await app.openMealPlan();
     assert.equal(await app.page.evaluate(() => document.querySelectorAll('[data-plan-tab]').length), 3, '写好的餐单还留着');
   },
@@ -1044,15 +1044,15 @@ const flows = {
     assert.match(await app.planMeal('snack'), /三文鱼块/, '换一份餐单，零食还在');
     await app.saveMealPlan();
     assert.match(await app.todayMeal('snack'), /^零食 1 ?块$/);
-    assert.match(await app.dailyTotal('冻干'), /^冻干 0 ?克$/, '零食不设正餐目标');
+    assert.match(await app.dailyTotal('冻干'), /^冻干 0 ?g$/, '零食不设正餐目标');
 
     await app.viewMeal('snack');
     assert.match(await app.todayMeal('snack'), /零食 .*1 ?块 三文鱼块 记零食/);
     await app.recordMeal('snack');
     await app.toast('已记录零食 · 1样');
-    assert.match(await app.dailyRow('三文鱼块'), /零食 \d\d:\d\d · 奖励牌 约7 ?克/);
-    assert.match(await app.dailyTotal('冻干'), /^冻干 0 ?克$/, '零食冻干不混进冻干合计');
-    assert.match(await app.page.text('#dailyTotals'), /零食 .*7 ?克/);
+    assert.match(await app.dailyRow('三文鱼块'), /零食 \d\d:\d\d · 奖励牌 约7 ?g/);
+    assert.match(await app.dailyTotal('冻干'), /^冻干 0 ?g$/, '零食冻干不混进冻干合计');
+    assert.match(await app.page.text('#dailyTotals'), /零食 .*7 ?g/);
     assert.match(await app.todayMeal('snack'), /^零食 12:\d\d$/);
     assert.doesNotMatch(await app.todayMeal('breakfast'), /12:\d\d/, '不算喂过早餐');
 
@@ -1142,7 +1142,7 @@ const flows = {
       CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) { window.drawn.push(text); return draw.call(this, text, ...rest); };
     });
     const board = await picture(() => page.tap('#tripGuideBtn'));
-    for (const part of ['每天吃这些', '早餐', '午餐', '晚餐', '5 天一共约 225克']) assert.ok(board.includes(part), part + '：' + board);
+    for (const part of ['每天吃这些', '早餐', '午餐', '晚餐', '5 天一共约 225g']) assert.ok(board.includes(part), part + '：' + board);
     assert.ok(!board.includes('储粮桶'), board);
     assert.deepEqual(await page.evaluate(() => ['[data-guide=places]', '[data-guide-visits]'].map(css => Boolean(document.querySelector(css)))), [false, false]);
     await page.tap('#closeGuideBtn');
@@ -1206,8 +1206,8 @@ const flows = {
     await page.tap('#seeMealNewsBtn');
     const rows = () => page.evaluate(() => Array.from(document.querySelectorAll('#dailyFeedTimeline .daily-record'), row => row.innerText.replace(/\s+/g, ' ').trim()));
     const [breakfast, lunch, dinner, ...more] = await rows();
-    assert.match(breakfast, /07:40.* 25 ?克/);
-    assert.match(lunch, /按餐单补.* 25 ?克/);
+    assert.match(breakfast, /07:40.* 25 ?g/);
+    assert.match(lunch, /按餐单补.* 25 ?g/);
     assert.match(dinner, /晚餐的罐头 还没选是哪一罐，没扣库存 选一罐/);
     assert.deepEqual(more, []);
     const stock = () => page.evaluate(() => MeowPantry.state.items.filter(item => item.quantity > 0).map(item => [item.name, item.quantity, Math.round((item.openRemainFraction || 0) * 100)]));
@@ -1420,6 +1420,75 @@ const flows = {
       ['鳕鱼蛋黄口味', 2, 0.5, 'love', '鳕鱼蛋黄口味']);
   },
 
+  async '选择 chip、筛选按钮每一处都一个样，横滑时不切边；药品自定义形态放在右边'(app) {
+    const { page } = app;
+    const chips = where => page.evaluate(place => {
+      const shown = Array.from(document.querySelectorAll('.choice-chip')).filter(chip => chip.checkVisibility());
+      const styles = new Set(shown.map(chip => {
+        const { fontSize, fontWeight, backgroundColor, color, borderTopWidth, alignItems, display } = getComputedStyle(chip), on = chip.matches('[aria-pressed=true], .active, :has(> input:checked)');
+        return [on, chip.classList.contains('choice-chip--add'), chip.offsetHeight, fontSize, fontWeight, backgroundColor, color, borderTopWidth, alignItems, display].join();
+      }));
+      const cut = shown.filter(({ parentElement: row, offsetTop, offsetHeight }) => /auto|scroll/.test(getComputedStyle(row).overflowX) && (row.clientHeight - offsetHeight < 3)).map(chip => chip.textContent);
+      return { place, count: shown.length, styles: Array.from(styles), cut };
+    }, where);
+    const all = new Set();
+    const check = async (where, least) => {
+      const { count, styles, cut } = await chips(where);
+      assert.ok(count >= least, where + ' 只有 ' + count + ' 个');
+      assert.deepEqual(cut, [], where + '：行高不够，iPhone 会切掉底边');
+      styles.forEach(style => all.add(style));
+    };
+    await app.clearSamples();
+    await app.addDry({ name: '样式猫粮' });
+    await app.addCan();
+    await app.openAddForm('med');
+    await page.choose('#fieldSubtype', '__custom__');
+    const boxes = await page.evaluate(() => ['fieldSubtype', 'fieldSubtypeCustom', 'fieldNetWeight', 'stockWeightPresets'].map(id => { const { left, top } = document.getElementById(id).getBoundingClientRect(); return [Math.round(left), Math.round(top)]; }));
+    assert.ok(boxes[1][1] === boxes[0][1] && boxes[1][0] > boxes[0][0], '自定义形态和形态同一行，在右边');
+    assert.ok(boxes[2][1] > boxes[0][1] && boxes[3][1] > boxes[2][1], '净含量在下一行，常用规格跟着它');
+    await page.tap('#stockFormMore > summary');
+    await check('录入药品', 10);
+    await page.evaluate(() => MeowPantry.UI.closeItemModal());
+    await page.waitGone('#itemForm');
+    await app.openQuickFeed();
+    await check('记喂食', 6);
+    await app.feedKind('nursing');
+    await page.tap('.feed-nursing-options .care-chip', '梳毛');
+    await check('记护理', 10);
+    assert.ok(all.size <= 3, '普通、选中、添加各只有一种样子：\n' + Array.from(all).join('\n'));
+    await page.evaluate(() => MeowPantry.UI.closeFeedModal());
+
+    // 筛选按钮：各页也是同一个样子（历史记录的用药、护理换了颜色，这里不选它们）
+    const filters = new Set();
+    const collect = async (where, scope) => {
+      const { found, looks, cut } = await page.evaluate(css => {
+        const shown = Array.from(document.querySelectorAll(css + ' .filter-chip')).filter(chip => chip.checkVisibility()), row = document.querySelector(css);
+        return { found: shown.length, cut: row.clientHeight - 32 < 3, looks: shown.map(chip => {
+          const { fontSize, fontWeight, backgroundColor, color, borderTopWidth, paddingLeft } = getComputedStyle(chip);
+          return [chip.getAttribute('aria-pressed'), chip.offsetHeight, fontSize, fontWeight, backgroundColor, color, borderTopWidth, paddingLeft].join();
+        }) };
+      }, scope);
+      assert.ok(found >= 2, where + ' 只有 ' + found + ' 个');
+      assert.equal(cut, false, where + '：行高不够，iPhone 会切掉底边');
+      looks.forEach(look => filters.add(look));
+    };
+    await app.tab('pantry');
+    await collect('库存分类', '#categoryBar');
+    await page.tap('#openStockHistoryBtn');
+    await collect('库存流水', '#historyTypeFilterBar');
+    await app.closeHistory();
+    await app.openAddForm('dry');
+    await page.tap('#stockFormMore > summary');
+    await page.tap('#openEffectPickerBtn');
+    await collect('功效分组', '#effectPickerTabs');
+    await page.evaluate(() => MeowPantry.UI.closeItemModal());
+    await page.waitGone('#itemForm');
+    await app.tab('stats');
+    await page.tap('#statsSubTabSwitch button', '品牌与偏好');
+    await collect('品牌分类', '#brandScopeBar');
+    assert.equal(filters.size, 2, '普通、选中各只有一种样子：\n' + Array.from(filters).join('\n'));
+  },
+
   async '小包装的快捷份量：不给比一袋还重的克数，只有几克的按袋喂'(app) {
     const { page } = app;
     const chips = () => page.evaluate(() => Array.from(document.querySelectorAll('#feedPortionChips button'), chip => chip.checkVisibility() ? chip.textContent.trim() : '').filter(Boolean));
@@ -1531,7 +1600,7 @@ const flows = {
     }, unit);
     assert.equal(await card(), '', '按克的没有这张卡片');
     await units('scoop');
-    assert.match(await card(), /^一勺多重 鸡肉猫粮 先按这个算，吃完一袋会自动算准 约 ?克$/);
+    assert.match(await card(), /^一勺多重 鸡肉猫粮 先按这个算，吃完一袋会自动算准 约 ?g$/);
     assert.equal(await page.evaluate(() => document.querySelectorAll('.meal-scoop input').length), 1, '几顿只写一次');
     await units('g');
     assert.equal(await card(), '');
@@ -1564,12 +1633,12 @@ const flows = {
       await page.tap('[data-left="0"]');
       return page.evaluate(() => { const row = document.querySelector('.left-scoop'); return row && [row.innerText.replace(/\s+/g, ' ').trim(), row.querySelector('input').checked]; });
     };
-    assert.deepEqual(await finish(), ['一勺改成约 12.7 克 这袋喂了 118 勺，原来写的是 12 克', true]);
+    assert.deepEqual(await finish(), ['一勺改成约 12.7g 这袋喂了 118 勺，原来写的是 12g', true]);
     await page.tap('[data-left-finish=all]');
     assert.equal(await page.has('.left-scoop'), false, '一次核销好几袋时算不准');
     await page.tap('[data-left-finish=one]');
     await page.tap('#saveLeftBtn');
-    await app.toast('一勺改成约 12.7 克');
+    await app.toast('一勺改成约 12.7g');
     assert.deepEqual([await stock(), await scoop()], [[1, false, 0], [12.7, true, 12.7, 12.7]]);
     await app.reload();
     await app.tab('daily');
@@ -1608,7 +1677,7 @@ const flows = {
     await app.toastGone();
     await record();
     await page.tap('#confirmOkBtn');
-    await app.toast('一勺改成约 12.5 克');
+    await app.toast('一勺改成约 12.5g');
     assert.deepEqual([await stock(), await scoop()], [[1, false, 0], [12.5, true, 12.5, 12.5]], '整顿都算在旧的一袋上');
     await app.undoFromToast();
     await app.toast('已撤销');
@@ -1681,9 +1750,9 @@ const flows = {
     await app.addDry();
     await app.cardMenu('toggle-open');
     await app.pickDate('confirmOpenDateInput', '2026-11-20');
-    assert.match(await app.page.text('#confirmMessage'), /2026年11月20日/);
+    assert.match(await app.page.text('#confirmMessage'), /2026-11-20/);
     await app.confirm();
-    await app.toast('2026年11月20日');
+    await app.toast('2026-11-20');
     assert.equal(await app.page.evaluate(() => MeowPantry.state.items.find(item => item.name === '鸡肉猫粮').openedDate), '2026-11-20');
   },
 
@@ -1709,7 +1778,7 @@ const flows = {
     await page.tap('#leaveBtn');
     await app.pickDate('tripFrom', '2026-11-30');
     await app.pickDate('tripTo', '2026-12-04');
-    assert.match(await page.text('#tripNeeds'), /猫粮大约要 150克 ✓ 够，家里有 500克 湿粮大约要 5罐 还差 2罐/);
+    assert.match(await page.text('#tripNeeds'), /猫粮大约要 150g ✓ 够，家里有 500g 湿粮大约要 5罐 还差 2罐/);
     await app.pickDate('tripTo', '2027-01-20');
     assert.match(await page.text('.trip-sheet'), /回家 1月20日/, '超过一周、跨年也能选');
     assert.equal(await page.evaluate(() => document.getElementById('tripTo').value), '2027-01-20');
@@ -1727,7 +1796,7 @@ const flows = {
 
     // 今天中午回来：3 顿早餐、2 顿晚餐；看预览不动库存
     await page.tap('#tripBackBtn');
-    assert.match(await page.text('.trip-sheet'), /鸡肉猫粮 大概剩 41% · 410克.*三文鱼罐 在库还有 1罐/);
+    assert.match(await page.text('.trip-sheet'), /鸡肉猫粮 大概剩 41% · 410g.*三文鱼罐 在库还有 1罐/);
     assert.deepEqual(await stock(), before);
     await page.tap('#arriveBtn');
     await app.toast('欢迎回家，库存已对好');
@@ -1787,7 +1856,7 @@ const flows = {
     assert.match(await app.todayMeal('breakfast'), /早餐 已过期 .*过期猫粮 .*记早餐/);
     await app.recordMeal('breakfast');
     await app.toast('已记录早餐 · 1样，有已过期的');
-    assert.match(await app.dailyRow('过期猫粮'), /25 ?克/);
+    assert.match(await app.dailyRow('过期猫粮'), /25 ?g/);
 
     // 湿粮先挑没过期的，过期的排在最后，也能自己选
     assert.match(await app.todayMeal('dinner'), /新鲜的罐/);

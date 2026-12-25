@@ -63,7 +63,7 @@ export function Effects({ view, name, hidden, actions }: { view: EffectsView; na
       <div className="effect-expand">
         <div id="effectPickerPanel" className="effect-picker-panel" inert={!open}>
           <div id="effectPickerTabs" className="effect-picker-tabs no-scrollbar" role="group" aria-label="功效分组">
-            {view.groups.map(group => <button key={group.name} type="button" className="effect-picker-tab" data-effect-group={group.name} aria-pressed={group.active} onClick={() => actions.group(group.name)}>{group.name}</button>)}
+            {view.groups.map(group => <button key={group.name} type="button" className="filter-chip" data-effect-group={group.name} aria-pressed={group.active} onClick={() => actions.group(group.name)}>{group.name}</button>)}
           </div>
           <div id="effectPickerGrid" className="effect-picker-grid effect-badge-grid">
             {view.cells.map(({ tag, badgeHtml, selected, custom }) => (

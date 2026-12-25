@@ -18,7 +18,7 @@ export const Totals = memo(function Totals({ totals }: { totals: DayTotals | str
         </div>
         {totals.treatGrams && (
           <div className="daily-total-treat">
-            <span className="daily-total-treat-main"><span>零食</span><strong data-consumed-grams="">{totals.treatGrams}</strong><span>克</span></span>
+            <span className="daily-total-treat-main"><span>零食</span><strong data-consumed-grams="">{totals.treatGrams}</strong><span>g</span></span>
             <span className="daily-total-treat-note">不设目标 · 不计入达标</span>
           </div>
         )}
@@ -39,7 +39,7 @@ function Label({ cell, over }: { cell: TotalCell; over?: string }) {
 
 function Value({ cell, target }: { cell: TotalCell; target: string }) {
   return <>
-    <strong data-consumed-grams="">{cell.grams}</strong><span className="daily-total-unit">克</span>
+    <strong data-consumed-grams="">{cell.grams}</strong><span className="daily-total-unit">g</span>
     {target && <span className="daily-target">{target}</span>}
   </>;
 }

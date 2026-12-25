@@ -119,7 +119,7 @@ const QuickFeed = memo(function QuickFeed({ items, onFeed }: { items: DailyHomeV
         <div className="daily-quick-feed-strip">
           <div id="dailyQuickFeedTrack" className="filter-chips no-scrollbar" ref={track} onScroll={syncFade}>
             {items.map(item => (
-              <button key={item.itemId} type="button" className="pill-chip" data-quick-feed-item={item.itemId} onClick={() => onFeed(item.itemId)}>{item.label}</button>
+              <button key={item.itemId} type="button" className="choice-chip" data-quick-feed-item={item.itemId} onClick={() => onFeed(item.itemId)}>{item.label}</button>
             ))}
           </div>
         </div>

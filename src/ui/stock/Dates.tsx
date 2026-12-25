@@ -39,7 +39,7 @@ export function Dates({ view, values, actions, shell }: { view: StockFormView['d
         </div>
         <LabeledPicks id="shelfPresetsBar" labelId="stockShelfPresetLabel" optionsId="stockShelfPresetOptions" label="常用保质期" shell={shell}>
           {view.presets.map(({ months, active }) => (
-            <button key={months} type="button" data-preset-months={months} className="quick-pick-chip" aria-pressed={active} onClick={() => actions.pickShelf(months)}>{months + '个月'}</button>
+            <button key={months} type="button" data-preset-months={months} className="choice-chip" aria-pressed={active} onClick={() => actions.pickShelf(months)}>{months + '个月'}</button>
           ))}
         </LabeledPicks>
         <div id="openLimitColWrap">

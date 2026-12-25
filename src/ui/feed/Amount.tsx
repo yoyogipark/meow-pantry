@@ -9,7 +9,7 @@ import type { FeedActions, FeedView, PortionChip } from './types';
 function Chip({ chip, care, onSelect }: { chip: PortionChip; care: boolean; onSelect(chip: PortionChip): void }) {
   const { kind } = chip;
   return (
-    <button type="button" id={kind === 'last' ? 'chipLastPortion' : undefined} className={cx(care && 'care-chip', chip.hidden && 'hidden-view')} data-portion={chip.portion}
+    <button type="button" id={kind === 'last' ? 'chipLastPortion' : undefined} className={cx('choice-chip', chip.hidden && 'hidden-view')} data-portion={chip.portion}
       data-frac={chip.fraction === null ? undefined : chip.fraction === 1 / 3 ? '0.34' : chip.fraction}
       data-package-portion={kind === 'package' ? '' : undefined} data-configured-portion={kind === 'other' ? '' : undefined} data-care-portion={kind === 'other' && care ? '' : undefined}
       aria-pressed={chip.active} disabled={chip.disabled} onClick={() => onSelect(chip)}>
@@ -38,7 +38,7 @@ export function Amount({ view, actions, openIcon }: { view: FeedView; actions: F
           </div>
           <div id="feedAmountUnitSwitch" className={cx('seg feed-unit-switch', !grams.shown && 'hidden-view')} role="group" aria-label="份量单位">
             <button type="button" data-feed-unit="can" aria-pressed={!grams.on} onClick={() => actions.selectUnit(false)}>{grams.unit}</button>
-            <button type="button" data-feed-unit="g" aria-pressed={grams.on} onClick={() => actions.selectUnit(true)}>克</button>
+            <button type="button" data-feed-unit="g" aria-pressed={grams.on} onClick={() => actions.selectUnit(true)}>g</button>
           </div>
         </div>
         <p id="feedAmountError" className={cx('feed-amount-error', !amount.error && 'hidden-view')} role="status">{amount.error}</p>

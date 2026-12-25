@@ -23,7 +23,7 @@ export function buildOpenDate(app: LegacyApp, item: LegacyItem | undefined, date
       return { days, label, date: day, active: day === date };
     }),
     message: said ? {
-      day: said === today ? `今天（${Utils.formatCnDateText(said)}）` : Utils.formatCnDateText(said),
+      day: said === today ? `今天（${said}）` : ` ${said} `,
       rest: limit > 0 ? '，并按这个日期计算保鲜倒计时。' : '；未设置开封保鲜期，不计算保鲜倒计时。'
     } : null
   };

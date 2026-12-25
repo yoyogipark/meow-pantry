@@ -40,7 +40,7 @@ export function QuickPicks({ id, label, values, current, attribute, shell, onPic
   return (
     <ScrollRow id={id} className="quick-pick hscroll" label={label} hidden={!values.length} shell={shell}>
       {values.map(value => (
-        <button key={value} type="button" className="quick-pick-chip" {...{ ['data-pick-' + attribute]: value }} aria-pressed={value === current} onClick={() => onPick(value)}>{value}</button>
+        <button key={value} type="button" className="choice-chip" {...{ ['data-pick-' + attribute]: value }} aria-pressed={value === current} onClick={() => onPick(value)}>{value}</button>
       ))}
     </ScrollRow>
   );

@@ -157,7 +157,7 @@ export function installProfile(): void {
     },
     deleteWeight(id) {
       const row = app.state.weightRecords.find(record => record.id === id);
-      const detail = row ? row.date + ' · ' + weightText(row.weightKg) + ' kg\n' : '';
+      const detail = row ? row.date + ' · ' + weightText(row.weightKg) + 'kg\n' : '';
       app.UI.openConfirm('删除这条体重记录？', detail + '删除后无法恢复。', '删除', () => app.CatProfile.deleteWeight(id, (ok, error) => {
         if (!ok) { app.UI.showToast(error!); return; }
         closeForm();

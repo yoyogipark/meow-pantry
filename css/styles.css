@@ -102,11 +102,11 @@ html { scrollbar-gutter: stable; }
   color: var(--text-on-accent);
 }
 
-:is(.ios-btn-primary:not(#confirmOkBtn), #openQuickFeedBtn, .filter-chips > .active, #pantryDisplayToggle button.active, .daily-week-days button[aria-current="date"], .feed-care-segments button[aria-pressed="true"]):active {
+:is(.ios-btn-primary:not(#confirmOkBtn), #openQuickFeedBtn, .filter-chip[aria-pressed="true"], #pantryDisplayToggle button.active, .daily-week-days button[aria-current="date"], .feed-care-segments button[aria-pressed="true"]):active {
   --accent-fill: var(--color-primary-hover);
 }
 @media (hover: hover) {
-  :is(.ios-btn-primary:not(#confirmOkBtn), #openQuickFeedBtn, .filter-chips > .active, #pantryDisplayToggle button.active, .daily-week-days button[aria-current="date"], .feed-care-segments button[aria-pressed="true"]):hover {
+  :is(.ios-btn-primary:not(#confirmOkBtn), #openQuickFeedBtn, .filter-chip[aria-pressed="true"], #pantryDisplayToggle button.active, .daily-week-days button[aria-current="date"], .feed-care-segments button[aria-pressed="true"]):hover {
     --accent-fill: var(--color-primary-hover);
   }
   #quickBackupNowBtn:hover { text-decoration: underline; }
@@ -425,23 +425,7 @@ input[type="date"].ios-input::-webkit-date-and-time-value {
 }
 #viewPantry .btn-feed__icon, #pantryDetailBackdrop .btn-feed__icon, #viewStats .btn-feed__icon { color: currentColor; }
 
-.pill-chip {
-  white-space: nowrap;
-  padding: 7px 13px;
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-body);
-  border: 1px solid var(--border-warm);
-  background: var(--card-bg);
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
 
-.pill-chip.active {
-  background: var(--selection-bg);
-  color: var(--accent-strong);
-  border-color: var(--accent);
-}
 
 .filter-chips {
   display: flex;
@@ -449,23 +433,6 @@ input[type="date"].ios-input::-webkit-date-and-time-value {
   overflow-x: auto;
   padding-block: var(--space-2);
   margin-bottom: var(--card-gap);
-}
-.filter-chips > :is(.pill-chip, .subfilter-chip) {
-  flex: none;
-  padding: 5px var(--space-10);
-  white-space: nowrap;
-  border: var(--border-default-width) solid var(--border-warm);
-  border-radius: var(--radius-pill);
-  background: var(--card-bg);
-  color: var(--text-muted);
-  font-size: var(--fs-support);
-  font-weight: var(--fw-medium);
-  cursor: pointer;
-}
-.filter-chips > :is(.pill-chip, .subfilter-chip).active {
-  border-color: var(--accent);
-  background: var(--accent-fill);
-  color: var(--text-on-accent);
 }
 
 .metric-card {
@@ -671,7 +638,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .feed-auto-open input:disabled { opacity: .5; }
 .feed-reopen-link {
   min-height: 32px; margin: var(--space-4) 0 -4px; padding: 0; border: 0; background: transparent;
-  color: var(--accent-strong); font-size: var(--fs-support); text-decoration: none; cursor: pointer;
+  color: var(--text-link); font-size: var(--fs-body); font-weight: var(--fw-heavy); text-decoration: none; cursor: pointer;
 }
 
 .compact-stock-card {
@@ -833,7 +800,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   padding-inline: 7px;
 }
 
-.flavor-row .ios-btn, #addFlavorBtn {
+.flavor-row .ios-btn {
   min-height: 32px;
   padding: var(--space-4) var(--space-8);
   margin-top: var(--space-4);
@@ -1542,20 +1509,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 .pal-record-cover { width: 56px; height: 56px; object-fit: cover; border-radius: var(--radius-10); border: 1px solid var(--border-warm); background: var(--card-bg); }
 .pal-record-main { min-width: 0; }
 .pal-record-title { color: var(--text-main); font-size: var(--fs-emph); font-weight: var(--fw-heavy); overflow-wrap: anywhere; }
-#brandScopeBar { flex-wrap: nowrap; gap: var(--space-4); padding: 0; margin: 0; scroll-snap-type: x proximity; }
-#brandScopeBar > button {
-  display: grid; align-items: center; min-height: 32px; padding: 0;
-  border: 0; background: transparent; font-size: var(--fs-body); font-weight: var(--fw-heavy); scroll-snap-align: start;
-}
-#brandScopeBar > button > span {
-  display: flex; align-items: center; justify-content: center; gap: var(--space-4); height: 32px; padding-inline: 11px;
-  border: var(--border-default-width) solid var(--border-warm);
-  border-radius: var(--radius-pill); background: var(--card-bg);
-}
-#brandScopeBar > button.active > span { background: var(--color-primary); border-color: var(--color-primary); color: var(--text-on-accent); }
-#brandScopeBar > button.is-empty { opacity: .5; }
-#brandScopeBar small { color: var(--text-weak); font-size: var(--fs-caption); font-weight: var(--fw-bold); }
-#brandScopeBar .active small { color: inherit; opacity: .75; }
+#brandScopeBar { margin: 0; scroll-snap-type: x proximity; }
 .brand-archive-panel { padding-inline: 13.5px; }
 .brand-scope-wrap { margin-bottom: var(--space-12); }
 .brand-controls-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-8) var(--space-12); color: var(--text-muted); font-size: var(--fs-support); }
@@ -1787,7 +1741,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 }
 
 .stock-form-chips > * { flex: 0 0 auto; white-space: nowrap; }
-#itemForm #modalCatSelector .pill-chip { padding-inline: var(--space-10) !important; }
+#itemForm #modalCatSelector .category-chip { padding-inline: var(--space-10) !important; }
 #itemForm #modalCatSelector .active,
 #itemForm .stock-form-footer .ios-btn-primary {
   background: var(--accent-fill);
@@ -1836,7 +1790,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 .stock-form-category-strip::after { right: 0; background: linear-gradient(to right, transparent, var(--card-bg)); }
 .stock-form-category-strip.has-before::before, .stock-form-category-strip.has-more::after { opacity: 1; }
 #modalCatSelector { padding-inline-end: var(--space-24); }
-#itemForm :is(#modalCatSelector, #palatabilityGroup, #stockEffectTags) button {
+#itemForm :is(#modalCatSelector, #stockEffectTags) button {
   display: inline-flex; align-items: center; justify-content: center;
   height: 30px; min-height: 30px; padding-block: 0 !important; font-size: var(--fs-support) !important;
 }
@@ -1844,7 +1798,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 #itemForm :is(#modalCatSelector, #palatabilityGroup) button { gap: var(--space-6); }
 #itemForm :is(#modalCatSelector, #palatabilityGroup) button svg { flex: none; margin: 0; }
 
-#itemForm :is(button, summary, .purchase-packaging-toggle) {
+#itemForm :is(button, summary, .purchase-packaging-toggle):where(:not(.choice-chip, .filter-chip)) {
   min-height: 44px;
 }
 #itemForm input.ios-input[type="number"] { border-radius: var(--radius-10); }
@@ -1995,7 +1949,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 #stockDateEstimateBadge { padding: var(--space-2) 5px; border-radius: var(--radius-6); background: var(--status-neutral-bg); }
 #itemForm #stockDateEstimate.is-expired { color: var(--status-warning-text) !important; }
 
-#stockWeightPresets button { padding-inline: var(--space-6); }
 @media (max-width: 374px) {
   #stockWeightPresets {
     position: relative; padding-inline-end: var(--space-16);
@@ -2112,7 +2065,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   cursor: pointer;
   text-decoration: none;
 }
-.stock-form-link { font-size: var(--fs-support); }
+.stock-form-link { color: var(--text-link); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
 .stock-form-photo .stock-form-link { white-space: nowrap; }
 .stock-form-price-row { display: grid; grid-template-columns: 56% minmax(0, 1fr); align-items: center; gap: var(--space-8); }
 .stock-form-price-input { position: relative; min-width: 0; }
@@ -2249,27 +2202,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   scrollbar-width: none;
 }
 #flavorSuggestions::-webkit-scrollbar { display: none; }
-#flavorSuggestions .pill-chip {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  margin: 0;
-  padding: 0;
-  background: transparent;
-  border: 0;
-}
-#flavorSuggestions .pill-chip span {
-  display: inline-flex;
-  align-items: center;
-  height: 30px;
-  padding-inline: var(--space-12);
-  border: var(--border-default-width) solid var(--border-warm);
-  border-radius: var(--radius-pill);
-  background: var(--card-bg);
-  font-size: var(--fs-body);
-  white-space: nowrap;
-}
-#flavorSuggestions #addFlavorBtn span { border-color: var(--accent-edge); color: var(--accent-strong); }
 #itemForm #flavorQuickActions { display: grid; gap: var(--space-4); min-width: 0; }
 #itemForm .stock-form-flavor-actions { display: flex; justify-content: space-between; align-items: center; gap: var(--space-8); }
 #itemForm .stock-form-flavor-actions button { flex: none; font-size: var(--fs-support); white-space: nowrap; }
@@ -2277,19 +2209,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 
 #flavorReasonWrap { margin-top: var(--space-8) !important; }
 #purchasePackagingPreview:empty { display: none; }
-#itemForm #palatabilityGroup .pill-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
-  min-width: 0;
-  border-color: transparent;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-main);
-  white-space: nowrap;
-}
 
 .stock-form-opening-header {
   display: grid;
@@ -2335,12 +2254,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 #openedDateError { margin: 5px 0 0; font-size: var(--fs-caption); }
 #openedDateError:empty { display: none; }
 #itemForm .ios-date-wrap:has(#fieldOpenedDate[aria-invalid="true"]) { border-color: var(--status-danger-text); }
-#itemForm #palatabilityGroup .active {
-  background: transparent;
-  border-color: transparent;
-  color: var(--accent-strong);
-  font-weight: var(--fw-semibold);
-}
 #cloneBatchFromEditBtn {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -2599,7 +2512,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   flex: none; padding: 0 5px; border-radius: var(--radius-pill);
   background: var(--accent-soft); color: var(--accent-strong); font-size: var(--fs-caption);
 }
-#dailyHistoryFilters .is-empty { opacity: .65; }
 .daily-history-day > :last-child { white-space: nowrap; }
 .daily-history-end { text-align: center; }
 
@@ -3497,10 +3409,10 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   display: flex; align-items: center; justify-content: space-between;
   padding-bottom: var(--space-8); margin-bottom: var(--space-8); border-bottom: 0.5px solid var(--control-border);
 }
-#feedForm label, #feedForm .feed-meal-label, #feedStockLabel, #feedNursingProjects legend {
+#feedForm label:where(:not(.choice-chip, .filter-chip)), #feedForm .feed-meal-label, #feedStockLabel, #feedNursingProjects legend {
   color: var(--text-main); font-size: var(--fs-emph); font-weight: var(--fw-medium);
 }
-#feedForm label, #feedStockLabel { display: block; margin-bottom: var(--space-4); }
+#feedForm label:where(:not(.choice-chip, .filter-chip)), #feedStockLabel { display: block; margin-bottom: var(--space-4); }
 #feedForm .feed-auto-open { display: flex; min-height: 62px; margin: 0; }
 #feedForm :is(.ios-input, .ios-date-wrap) {
   box-sizing: border-box;
@@ -3634,15 +3546,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   display: flex; gap: 5px; flex-wrap: nowrap; overflow-x: auto; margin-top: var(--space-6);
 }
 #feedPortionChips:empty { display: none; }
-#feedForm #feedPortionChips button:not(.care-chip) {
-  display: inline-flex; align-items: center; flex: none; min-height: 32px; padding: 0 9px; white-space: nowrap;
-  border: 1px solid var(--control-border); border-radius: var(--radius-pill);
-  background: var(--control-bg); color: var(--text-muted); font-size: var(--fs-support); cursor: pointer;
-}
-#feedForm #feedPortionChips button:not(.care-chip)[aria-pressed="true"] {
-  border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong);
-}
-#feedForm #feedPortionChips button:disabled { opacity: .4; cursor: not-allowed; }
 #feedDeductBox { padding: var(--space-8) var(--space-10); border: 1px solid var(--border-warm); border-radius: var(--radius-10); background: var(--card-bg); }
 #feedForm #feedManualDeductLabelWrap { display: flex; min-height: 44px; margin: 0; }
 #feedForm #feedDeductLabel { font-size: var(--fs-body) !important; color: var(--text-main) !important; font-weight: var(--fw-regular) !important; }
@@ -4046,59 +3949,8 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 }
 #feedForm.feed-care-mode #feedPortionChips { gap: var(--space-8); flex-wrap: wrap; }
 .feed-outcome-choices { display: flex; flex-wrap: wrap; gap: var(--space-8); }
-#feedForm {
-  --care-control-border: color-mix(in srgb, var(--text-muted) 36%, var(--control-border));
-}
-#feedForm .care-chip {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
-  height: 36px;
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0 var(--space-14);
-  border: 0.5px solid var(--care-control-border);
-  border-radius: var(--radius-pill);
-  background: var(--control-bg);
-  color: var(--text-muted);
-  font: inherit;
-  font-size: var(--fs-emph);
-  font-weight: var(--fw-regular);
-  white-space: nowrap;
-  cursor: pointer;
-}
-#feedForm .care-chip:is(:has(:checked), [aria-pressed="true"]) {
-  padding-inline: 13.5px;
-  border-width: 1px;
-  border-color: var(--accent-fill);
-  background: color-mix(in srgb, var(--accent-fill) 18%, var(--control-bg));
-  color: color-mix(in srgb, var(--accent-strong) 58%, var(--text-main));
-  font-weight: var(--fw-semibold);
-}
-#feedForm :is(.feed-nursing-options, #feedNursingReminderChoices, #feedMedicationReminderChoices, #feedPalatabilityChoices, #feedMedicationOutcomeChoices) .care-chip,
-#feedForm.feed-care-mode #feedPortionChips .care-chip {
-  height: 32px;
-  gap: 3px;
-  padding-inline: var(--space-10);
-  font-size: var(--fs-emph);
-}
-#feedForm :is(.feed-nursing-options, #feedNursingReminderChoices, #feedMedicationReminderChoices, #feedPalatabilityChoices, #feedMedicationOutcomeChoices) .care-chip:is(:has(:checked), [aria-pressed="true"]),
-#feedForm.feed-care-mode #feedPortionChips .care-chip[aria-pressed="true"] {
-  border-width: 2px;
-  padding-inline: 8.5px;
-  background: color-mix(in srgb, var(--accent-fill) 24%, var(--control-bg));
-}
 #feedForm :is(#feedPalatabilityChoices, #feedMedicationOutcomeChoices) :is(.palatability-emoji, .medication-outcome-emoji) {
   font-size: var(--fs-title); line-height: 1;
-}
-#feedForm :is(#feedPalatabilityChoices, #feedMedicationOutcomeChoices) .care-chip { font-size: var(--fs-body); }
-#feedPalatabilityChoices { flex-wrap: nowrap; gap: var(--space-2); overflow-x: auto; }
-#feedForm #feedPalatabilityChoices .care-chip,
-#feedForm #feedPalatabilityChoices .care-chip[aria-pressed="true"] {
-  flex: 1 0 auto; padding-inline: 3px;
 }
 #feedForm.feed-nursing-mode .feed-nursing-options .care-chip-copy { gap: var(--space-4); }
 #feedForm.feed-nursing-mode .feed-nursing-options .care-chip-copy .ui-icon { width: 14px; height: 14px; }
@@ -4290,7 +4142,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   .page-hero-header--action .page-hero-cat { width: 56px; }
 }
 #dailyQuickFeedBox > p { margin-bottom: var(--space-6); }
-#dailyQuickFeedTrack { padding-block: 0; }
 #dailyHome .daily-detail-heading { margin: 0 0 var(--space-4); }
 #dailyDetailTitle { font-size: var(--fs-title); font-weight: var(--fw-semibold); }
 #dailyTotalCountBadge { font-size: var(--fs-support); }
@@ -4396,7 +4247,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 
 #forecastValues.forecast-values strong.is-empty { color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); }
 #forecastValues.forecast-values > i { align-self: center; width: 1px; height: 14px; background: var(--border-warm); }
-#viewStats .filter-chips > :is(.pill-chip, .subfilter-chip):not(.active) { background: var(--secondary-bg); }
 #viewStats #statsSubViewStock #categoryStatsGrid { gap: var(--space-6); }
 #viewStats #statsSubViewStock #categoryStatsGrid .metric-card { padding: var(--space-8) var(--space-10); border: 0; background: var(--status-neutral-bg); }
 #viewStats #statsSubViewStock #categoryStatsGrid .forecast-tile--urgent { box-shadow: inset 0 0 0 1.5px var(--status-danger-progress); }
@@ -5000,12 +4850,7 @@ html body #viewStats .feeding-tabs.feeding-tabs:has(> #statsSubTabSwitch) { disp
 .effect-expand > * { min-height: 0; overflow: hidden; }
 .effect-picker-panel { padding: 0 var(--space-12); } /* 上下不能用 padding：0fr 收起时 padding 收不掉会露出一截 */
 .effect-picker-panel > :first-child { margin-top: 0; }
-.effect-picker-tabs { margin-top: var(--space-2); display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-6); box-sizing: border-box; height: 32px; margin-bottom: var(--space-10); padding: 0; overflow-x: auto; }
-.effect-picker-tab {
-  flex: none; align-self: center; box-sizing: border-box; height: 28px; padding: 0 var(--space-12); border: 0; border-radius: var(--radius-14); background: var(--effect-field-bg); color: var(--text-muted);
-  font: inherit; font-size: var(--fs-support); font-weight: var(--fw-bold); line-height: 28px; white-space: nowrap; cursor: pointer;
-}
-.effect-picker-tab[aria-pressed="true"] { background: var(--text-title); color: var(--text-on-accent); font-weight: var(--fw-heavy); }
+.effect-picker-tabs { margin-top: var(--space-2); display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-6); box-sizing: border-box; height: 36px; margin-bottom: var(--space-8); padding: 0; overflow-x: auto; }
 .effect-picker-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-10) var(--space-2); margin: 0; padding: var(--space-6) 0 0; }
 .effect-picker-cell { position: relative; display: flex; justify-content: center; min-width: 0; }
 .effect-picker-grid .effect-badge-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -5020,7 +4865,6 @@ html body #viewStats .feeding-tabs.feeding-tabs:has(> #statsSubTabSwitch) { disp
   background: var(--text-muted); color: var(--page-card-bg); font-size: var(--fs-caption); line-height: 16px; cursor: pointer;
 }
 .effect-cell-del::after { content: ""; position: absolute; inset: -8px; }
-#itemForm .effect-picker-tab { min-height: 0; }
 #itemForm .effect-badge-cell { min-height: 30px; }
 #itemForm .effect-cell-del { min-width: 0; min-height: 0; }
 #itemForm .effect-color-dot { min-width: 16px; min-height: 0; height: 16px; }

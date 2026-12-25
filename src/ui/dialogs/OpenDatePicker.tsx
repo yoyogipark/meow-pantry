@@ -22,7 +22,7 @@ export function OpenDatePicker({ id, inputId, view, onPick }: { id: string; inpu
         </label>
         <div className="open-date-presets" role="group" aria-label="开封日期快捷选择">
           {view?.presets.map(({ days, label, date, active }) => (
-            <button key={days} type="button" className={cx('pill-chip', active && 'active')} data-open-date-offset={days} aria-pressed={active} onClick={() => onPick(date)}>{label}</button>
+            <button key={days} type="button" className={cx('choice-chip', active && 'active')} data-open-date-offset={days} aria-pressed={active} onClick={() => onPick(date)}>{label}</button>
           ))}
         </div>
       </div>

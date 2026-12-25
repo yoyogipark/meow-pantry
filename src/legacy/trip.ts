@@ -31,12 +31,12 @@ export function supplyOf(app: LegacyApp, food: PlanFood): Supply {
   const choices = choicesFor(app, food), [first] = choices;
   const known = choices.filter(choice => sizeOf(app, food, choice.item) > 0);
   return {
-    food, first, unit: food.unit === 'piece' ? first?.item.unit || '罐' : food.unit === 'count' ? food.countUnit! : '克',
+    food, first, unit: food.unit === 'piece' ? first?.item.unit || '罐' : food.unit === 'count' ? food.countUnit! : 'g',
     stock: choices.length && !known.length ? null : Math.round(known.reduce((sum, choice) => sum + stockOf(choice) * sizeOf(app, food, choice.item), 0) * 100) / 100
   };
 }
-/** 「240克」「4罐」「1罐半」不写，统一用数字。 */
-export const countText = ({ Utils }: LegacyApp, amount: number, unit: string) => Utils.formatNumber(amount, unit === '克' ? 0 : 2) + unit;
+/** 「240g」「4罐」「1罐半」不写，统一用数字。 */
+export const countText = ({ Utils }: LegacyApp, amount: number, unit: string) => Utils.formatNumber(amount, unit === 'g' ? 0 : 2) + unit;
 
 export interface Used { food: PlanFood; amount: number }
 export interface Taken { /** 每样最后动到的那批；没扣的是空。 */ items: (LegacyItem | undefined)[]; before: ReturnType<typeof keep> }

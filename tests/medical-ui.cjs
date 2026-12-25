@@ -725,7 +725,7 @@ async function attachmentStatusChecks() {
   assert.equal(document.getElementById('followUpSheetTitle').textContent, '添加复诊');
   assert.equal(document.getElementById('followUpSheetSubtitle').textContent, '虚构疫苗 · 2024-06-02');
   assert.deepEqual([...sheet.querySelectorAll('[data-follow-up-offset]')].map(e => e.textContent), ['3天后', '1周后', '2周后']);
-  assert.ok(sheet.querySelector('[data-follow-up-offset]').classList.contains('pill-chip'), 'same chip as the open-date sheet');
+  assert.ok(sheet.querySelector('[data-follow-up-offset]').classList.contains('choice-chip'), 'same chip as the open-date sheet');
   assert.equal(document.getElementById('followUpSheetDate').value, '2024-06-22', 'defaults to one week later');
   assert.equal(sheet.querySelector('[data-follow-up-offset="7"]').getAttribute('aria-pressed'), 'true');
   assert.equal(document.getElementById('followUpSheetRemind').checked, true);

@@ -74,9 +74,9 @@ export function Flavors({ view, actions }: { view: StockFormView; actions: Stock
           </div>
           <div id="flavorSuggestions" className={cx(editing && 'hidden-view')}>
             {flavors.suggestions.map(({ name, used }) => (
-              <button key={name} type="button" className={cx('pill-chip', used && 'hidden-view')} data-suggest-flavor={name} onClick={() => actions.addFlavor(name)}><span>{'＋ ' + name}</span></button>
+              <button key={name} type="button" className={cx('choice-chip', used && 'hidden-view')} data-suggest-flavor={name} onClick={() => actions.addFlavor(name)}><span>{'＋ ' + name}</span></button>
             ))}
-            <button type="button" className="pill-chip" id="addFlavorBtn" onClick={() => actions.addFlavor()}><span>＋ 自定义口味</span></button>
+            <button type="button" className="choice-chip choice-chip--add" id="addFlavorBtn" onClick={() => actions.addFlavor()}><span>＋ 自定义口味</span></button>
           </div>
         </div>
         <label id="flavorReasonWrap" className={cx(!flavors.adjusted && 'hidden-view')}>
@@ -89,7 +89,7 @@ export function Flavors({ view, actions }: { view: StockFormView; actions: Stock
 
 // ---- 每种口味的适口性 ----
 
-const ratings = [['love', '😍', '超爱'], ['ok', '😋', '正常'], ['coax', '😐', '需哄'], ['meh', '😣', '不吃']] as const;
+const ratings = [['love', '😍', '超爱吃'], ['ok', '😋', '正常吃'], ['coax', '😐', '需哄吃'], ['meh', '😣', '不爱吃']] as const;
 const RatingLabel = ({ emoji, label }: { emoji: string; label: string }) => <><span className="palatability-emoji" aria-hidden="true">{emoji}</span><span>{label}</span></>;
 
 function FlavorRating({ row, index, onRate }: { row: FlavorRowView; index: number; onRate(key: string): void }) {

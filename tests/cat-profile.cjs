@@ -558,10 +558,10 @@ assert.equal(profileRoot.querySelector('#sterilizationDateField').classList.cont
 closeProfileEditor();
 assert.deepEqual([...profileRoot.querySelectorAll('.profile-sticky-age-group')].map(group => group.textContent),
   ['3岁', '11个月']);
-assert.equal(profileRoot.querySelector('.profile-sticky-meta').textContent, '出生 2020.02.29');
+assert.equal(profileRoot.querySelector('.profile-sticky-meta').textContent, '出生 2020-02-29');
 assert.equal(profileRoot.querySelector('.profile-sticky-calendar-top small').textContent, '距离 4 岁生日');
 assert.equal(profileRoot.querySelector('.profile-sticky-birthday-count').textContent, '1天');
-assert.match(profileRoot.querySelector('.profile-sticky-birthday-age').textContent, /^\d{4}\.\d{2}\.\d{2}$/, 'the birthday ticket shows the date');
+assert.match(profileRoot.querySelector('.profile-sticky-birthday-age').textContent, /^\d{4}-\d{2}-\d{2}$/, 'the birthday ticket shows the date');
 assert.equal(profileRoot.querySelector('.profile-sticky-progress').dataset.progress, '99.73');
 assert.equal(profileRoot.querySelectorAll('.profile-sticky-progress svg.is-on').length, 10, 'a nearly complete year fills every paw');
 assert.equal(profileRoot.querySelector('.profile-sticky--age').tagName, 'DIV',
@@ -633,7 +633,7 @@ uiState.weightRecords.push(
 );
 uiContext.MeowPantry.CatProfileUI.render();
 assert.equal(profileRoot.querySelector('.cp-latest'), null, 'the fridge trend card shows the latest weight in the chart bubble and polaroid magnet');
-assert.equal(profileRoot.querySelector('.cp-delta').textContent, '较上次 +0.1 kg');
+assert.equal(profileRoot.querySelector('.cp-delta').textContent, '较上次 +0.1kg');
 assert.match(profileRoot.querySelector('.fh-date').textContent, /最近称重$/);
 assert.equal(dom.window.document.getElementById('viewProfile').dataset.profileTheme, 'fridge');
 assert.equal(profileRoot.querySelectorAll('.profile-fridge-polaroid').length, 1);
@@ -665,7 +665,7 @@ assert.match(addWeightButton.textContent, /记体重/);
 assert.equal(profileRoot.querySelectorAll('.profile-chart-point').length, 4,
   'same-day weight records remain separate accessible chart points');
 assert.equal(profileRoot.querySelector('.cp-delta').textContent,
-  '较上次 +0.1 kg');
+  '较上次 +0.1kg');
 assert.equal(profileRoot.querySelectorAll('.cp-weight .cp-title svg').length, 1,
   'the fridge weight card title carries one cat face');
 assert.equal(profileRoot.querySelectorAll('.profile-chart-point[data-action]').length, 0, 'the trend chart is read-only');
@@ -684,7 +684,7 @@ assert.equal(profileRoot.querySelectorAll('.cp-range button').length, 3);
 uiState.weightRecords.forEach((row, index) => { row.date = originalWeightDates[index]; });
 uiContext.MeowPantry.CatProfileUI.render();
 assert.deepEqual([...profileRoot.querySelectorAll('.profile-chart-label')].map(label => label.textContent),
-  ['01.01', '02.21'], 'same-year chart labels retain month and day; an end label crowding the tick is dropped');
+  ['01-01', '02-21'], 'same-year chart labels retain month and day; an end label crowding the tick is dropped');
 {
   // Start / tick / end labels never overlap (estimated width at the largest theme size), at most 3 labels.
   const noOverlap = () => {
@@ -704,8 +704,8 @@ assert.deepEqual([...profileRoot.querySelectorAll('.profile-chart-label')].map(l
   });
   uiContext.MeowPantry.CatProfileUI.render();
   const texts = [...profileRoot.querySelectorAll('.profile-chart-label')].map(label => label.textContent);
-  assert.ok(texts.includes('2024.10'), 'the tick wins over a crowding start label: ' + texts.join(','));
-  assert.ok(!texts.includes('2024.09'), 'the crowding start label is hidden');
+  assert.ok(texts.includes('2024-10'), 'the tick wins over a crowding start label: ' + texts.join(','));
+  assert.ok(!texts.includes('2024-09'), 'the crowding start label is hidden');
   noOverlap();
   uiState.weightRecords.forEach((row, index) => { row.date = saved[index]; });
   uiContext.MeowPantry.CatProfileUI.render();
@@ -715,7 +715,7 @@ uiState.weightRecords.forEach(row => {
 });
 uiContext.MeowPantry.CatProfileUI.render();
 const crossYearLabels = [...profileRoot.querySelectorAll('.profile-chart-label')];
-assert.deepEqual(crossYearLabels.map(label => label.textContent), ['2025.12', '2026.12'],
+assert.deepEqual(crossYearLabels.map(label => label.textContent), ['2025-12', '2026-12'],
   'cross-year chart endpoints include their year and month');
 assert.ok(crossYearLabels.every(label => Number(label.getAttribute('x')) >= 0 &&
   Number(label.getAttribute('x')) <= 720), 'cross-year endpoint labels stay within the chart viewBox');
@@ -724,7 +724,7 @@ const newestWeight = uiState.weightRecords.find(row => row.id === 'weight-latest
 newestWeight.weightKg = 4.1;
 uiContext.MeowPantry.CatProfileUI.render();
 assert.equal(profileRoot.querySelector('.cp-delta').textContent,
-  '较上次 -0.1 kg');
+  '较上次 -0.1kg');
 newestWeight.weightKg = 4.2;
 uiContext.MeowPantry.CatProfileUI.render();
 assert.equal(profileRoot.querySelector('.cp-delta'), null, 'an unchanged weight shows no delta chip');
@@ -1150,12 +1150,12 @@ assert.equal(profileRoot.querySelector('.profile-chart').getAttribute('viewBox')
   'the passport trend chart uses the full-bleed plot geometry');
 assert.equal(profileRoot.querySelector('.profile-chart').getAttribute('role'), 'img');
 assert.match(profileRoot.querySelector('.profile-chart').getAttribute('aria-label'), /体重趋势，共4条记录/);
-assert.equal(profileRoot.querySelector('.profile-chart-point--last .profile-chart-bubble text').textContent, '4.3 kg',
+assert.equal(profileRoot.querySelector('.profile-chart-point--last .profile-chart-bubble text').textContent, '4.3kg',
   'the passport chart labels its latest weight in a bubble');
 assert.equal(profileRoot.querySelectorAll('.profile-chart-value').length, 1, 'the middle point shows its value');
 assert.ok(profileRoot.querySelector('.profile-chart-fill'), 'the trend line has an area fill');
 assert.ok(profileRoot.querySelector('.profile-chart-base'), 'the trend chart has a dashed baseline');
-assert.equal(profileRoot.querySelector('.cp-delta').textContent, '较上次 +0.1 kg');
+assert.equal(profileRoot.querySelector('.cp-delta').textContent, '较上次 +0.1kg');
 assert.ok(profileRoot.querySelector('.cp-delta svg'), 'a rising weight shows an up arrow');
 assert.equal(profileRoot.querySelector('.cp-weight .cp-title h3').textContent, '体重趋势');
 assert.equal(profileRoot.querySelector('.cp-watermark'), null, 'the passport cards carry no paw watermark');
@@ -1273,7 +1273,7 @@ assert.deepEqual([...profileRoot.querySelectorAll('.profile-sticky-age-group')].
   ['4岁'],
   'the fridge age card identifies the age reached on the actual birthday');
 assert.equal(profileRoot.querySelector('.profile-sticky-birthday-count').textContent, '0天');
-assert.match(profileRoot.querySelector('.profile-sticky-birthday-age').textContent, /^\d{4}\.\d{2}\.\d{2}$/, 'the birthday ticket shows the date');
+assert.match(profileRoot.querySelector('.profile-sticky-birthday-age').textContent, /^\d{4}-\d{2}-\d{2}$/, 'the birthday ticket shows the date');
 assert.equal(profileRoot.querySelector('.profile-sticky-progress').dataset.progress, '0.00');
 assert.equal(profileRoot.querySelectorAll('.profile-sticky-progress svg.is-on').length, 0);
 assert.equal(profileRoot.querySelector('.profile-birthday-card'), null);

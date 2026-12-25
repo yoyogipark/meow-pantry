@@ -13,7 +13,7 @@ for (const file of ['constants.js', 'utils.js', 'domain.js', 'storage.js']) {
 
 const { Utils, Storage, Domain } = sandbox.MeowPantry;
 
-assert.equal(Utils.formatQuantity(1250.7, '克'), '1,251克');
+assert.equal(Utils.formatQuantity(1250.7, '克'), '1,251g');
 assert.equal(Utils.formatQuantity(2.5, '袋'), '2.5袋');
 assert.equal(Utils.formatMoney(128.5, 'CNY'), '128.50元');
 assert.equal(Utils.formatMoney(4880.2, 'JPY', '袋'), '4,880円/袋');
@@ -66,7 +66,7 @@ assert.equal(Utils.getFeedingDateFromTime('2026-12-02T01:59'), '2026-12-01');
 assert.equal(Utils.getFeedingDateFromTime('2026-12-02T02:00'), '2026-12-02');
 assert.equal(Utils.getFeedingDateFromTime('2027-01-01T01:03'), '2026-12-31');
 assert.equal(Utils.formatFeedingDateTime('2026-12-02T01:03'), '12月2日 01:03');
-assert.equal(Utils.formatFeedingDate('2026-12-31', '2027-01-01'), '2026年12月31日');
+assert.equal(Utils.formatFeedingDate('2026-12-31', '2027-01-01'), '2026-12-31');
 assert.equal(Utils.getMealSlotFromDateTime('2026-12-02T01:22'), 'late_night');
 assert.equal(Utils.getMealSlotFromDateTime('2026-12-02T09:58'), 'breakfast');
 const feedingBackup = Storage.validateAndParseBackup(JSON.stringify({
@@ -170,9 +170,9 @@ assert.equal(Utils.formatPer100gPrice(36, 'CNY', 1800), '≈2.00元/100g');
 for (const [item, expected] of [
   [{ category: 'supplies', unit: '支', unit_spec_value: 150, unit_spec_unit: '克', spec: '150g' }, '150g'],
   [{ category: 'supplies', unit: '包', unit_spec_value: 11, unit_spec_unit: '升', spec: '11000毫升/包' }, '11L'],
-  [{ category: 'supp', unit: '瓶', unit_spec_value: 100, unit_spec_unit: '毫升', spec: '100ml' }, '100mL'],
-  [{ category: 'supp', unit: '瓶', unit_spec_value: 100, unit_spec_unit: '毫升', spec: '100毫升/支' }, '100mL · 100mL/支'],
-  [{ category: 'supp', unit: '瓶', unit_spec_value: 100, unit_spec_unit: '毫升', spec: '150毫升 · 无香' }, '100mL · 150mL · 无香'],
+  [{ category: 'supp', unit: '瓶', unit_spec_value: 100, unit_spec_unit: '毫升', spec: '100ml' }, '100ml'],
+  [{ category: 'supp', unit: '瓶', unit_spec_value: 100, unit_spec_unit: '毫升', spec: '100毫升/支' }, '100ml · 100ml/支'],
+  [{ category: 'supp', unit: '瓶', unit_spec_value: 100, unit_spec_unit: '毫升', spec: '150毫升 · 无香' }, '100ml · 150ml · 无香'],
   [{ category: 'treat', unit: '支', unit_net_weight_g: 14, spec: '113克' }, '14g · 113g'],
   [{ category: 'can', unit: '罐', spec: '85克' }, '85g'],
   [{ category: 'supplies', unit: '包', unit_spec_value: 80, unit_spec_unit: '片', spec: '80片' }, '80片']

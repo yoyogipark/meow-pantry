@@ -120,8 +120,8 @@
     var date = Utils.normalizeDateStr(value);
     if (!date) return '';
     var reference = Utils.normalizeDateStr(referenceDate) || Utils.getLocalTodayStr();
-    var prefix = date.slice(0, 4) === reference.slice(0, 4) ? '' : Number(date.slice(0, 4)) + '年';
-    return prefix + Number(date.slice(5, 7)) + '月' + Number(date.slice(8, 10)) + '日';
+    if (date.slice(0, 4) !== reference.slice(0, 4)) return date;
+    return Number(date.slice(5, 7)) + '月' + Number(date.slice(8, 10)) + '日';
   };
 
   Utils.formatFeedingDateTime = function (value) {
@@ -328,8 +328,11 @@
     return Utils.formatDecimal(value, 0, digits === undefined ? 2 : digits);
   };
 
+  // 重量、容量只在显示时写成 g / kg / mg / ml / L；存的单位（克、毫升…）不变，旧数据和备份照常能用
+  var unitSymbols = { '克': 'g', '千克': 'kg', '毫克': 'mg', '毫升': 'ml', '升': 'L' };
+  Utils.unitLabel = function (unit) { return Object.hasOwn(unitSymbols, unit) ? unitSymbols[unit] : unit || ''; };
   Utils.formatQuantity = function (value, unit) {
-    return Utils.formatNumber(value, /^(克|g)$/i.test(unit) ? 0 : undefined) + (unit || '');
+    return Utils.formatNumber(value, /^(克|g)$/i.test(unit) ? 0 : undefined) + Utils.unitLabel(unit);
   };
 
   Utils.formatPercent = function (value) {
@@ -487,8 +490,7 @@
     var date = Utils.parseLocalDate(value);
     if (!date) return '';
     var current = Utils.parseLocalDate(today) || new Date();
-    return (date.getFullYear() === current.getFullYear() ? '' : date.getFullYear() + '年') +
-      (date.getMonth() + 1) + '月' + date.getDate() + '日';
+    return date.getFullYear() === current.getFullYear() ? (date.getMonth() + 1) + '月' + date.getDate() + '日' : Utils.normalizeDateStr(value);
   };
 
   Utils.formatSentenceDate = function (value) {
@@ -565,7 +567,7 @@
     if (supplyValue > 0 && item.unit_spec_unit && (item.category === 'supplies' ||
         (['supp', 'med'].includes(item.category) && item.unit_spec_unit === '毫升') ||
         (item.category === 'med' && item.unit_spec_unit === '毫克'))) {
-      return Utils.formatNumber(supplyValue, item.unit_spec_unit === '毫克' ? 10 : undefined) + item.unit_spec_unit + (item.spec ? ' · ' + String(item.spec).trim() : '');
+      return Utils.formatNumber(supplyValue, item.unit_spec_unit === '毫克' ? 10 : undefined) + Utils.unitLabel(item.unit_spec_unit) + (item.spec ? ' · ' + String(item.spec).trim() : '');
     }
     var weight = Number(item.unit_net_weight_g);
     var note = String(item.spec || '').trim();
@@ -580,14 +582,14 @@
     function measure(value, unit) {
       var units = {
         '克': ['g', 1], 'g': ['g', 1], '千克': ['kg', 1000], 'kg': ['kg', 1000], '毫克': ['mg', 0.001], 'mg': ['mg', 0.001],
-        '毫升': ['mL', 1], 'ml': ['mL', 1], '升': ['L', 1000], 'l': ['L', 1000],
+        '毫升': ['ml', 1], 'ml': ['ml', 1], '升': ['L', 1000], 'l': ['L', 1000],
         '片': ['片', 1], '张': ['张', 1]
       };
       var info = units[String(unit || '').toLowerCase()];
       if (!info || !(Number(value) > 0)) return null;
       return {
         text: Utils.formatNumber(Number(value), info[0] === 'mg' ? 10 : undefined) + info[0],
-        dimension: info[0] === 'kg' || info[0] === 'mg' ? 'g' : info[0] === 'L' ? 'mL' : info[0],
+        dimension: info[0] === 'kg' || info[0] === 'mg' ? 'g' : info[0] === 'L' ? 'ml' : info[0],
         baseValue: Number(value) * info[1]
       };
     }
@@ -666,7 +668,7 @@
     var m = String(specStr).trim().match(/^(\d+(?:\.\d+)?)\s*(g|克|ml|毫升)$/i);
     if (!m) return baseLabel;
     var totalG = parseFloat(m[1]);
-    var unitG = m[2];
+    var unitG = Utils.unitLabel(m[2]);
     if (!totalG || totalG <= 0) return baseLabel;
     var partG = Math.round(totalG * frac);
     return baseLabel + ' (约' + partG + unitG + ')';

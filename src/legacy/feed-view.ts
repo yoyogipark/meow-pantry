@@ -123,9 +123,9 @@ function buildStock(app: LegacyApp, draft: FeedDraft, batches: BatchView[]): Par
     expired: { shown: expired || openExpired, text: expired ? '这一袋已过期，不建议继续喂食' : '这一袋开封保鲜期已过，不建议继续喂食', canSwap: !draft.fixedProduct },
     manual: {
       shown: manual, homemade, title: homemade ? '记录自制 / 无品牌食物' : care ? supplement ? '记录未入库营养品' : '记录未入库药品' : '记录未入库商品',
-      brandRequired: !care && !homemade, brandPlaceholder: care ? '如：辉瑞 / 勃林格殷格翰' : '如 喵梵思',
+      brandRequired: !care && !homemade, brandPlaceholder: care ? '例如：辉瑞 / 勃林格殷格翰' : '例如：喵梵思',
       nameLabel: care ? supplement ? '营养品名称' : '药品名称' : homemade ? '食物名称' : '商品名', nameRequired: mode !== 'nursing',
-      namePlaceholder: care ? supplement ? '填写营养品名称' : '如：大宠爱 / 福来恩 / 拜宠清' : homemade ? '如 自制鸡肉鲜食' : '如 小灶猫饭'
+      namePlaceholder: care ? supplement ? '填写营养品名称' : '例如：大宠爱 / 福来恩 / 拜宠清' : homemade ? '例如：自制鸡肉鲜食' : '例如：小灶猫饭'
     }
   };
 }
@@ -150,7 +150,7 @@ function otherPortions(app: LegacyApp, draft: FeedDraft, item: LegacyItem | unde
     }
     return [['1份'], ['2份']];
   }
-  if (inGrams(app, draft, item)) return [['20g', '20克'], ['30g', '30克'], ['50g', '50克'], [Math.round(unitGrams(app, item)) + 'g', '整' + unit]];
+  if (inGrams(app, draft, item)) return [['20g'], ['30g'], ['50g'], [Math.round(unitGrams(app, item)) + 'g', '整' + unit]];
   return presets(app, draft, item).filter(preset => !packagePortions.some(([key]) => key === preset)).map((preset): [string] => [preset])
     .concat(ownUnits(draft, item) && !countsBySticks(item) && usageUnit && !['g', 'ml'].includes(usageUnit) ? countPortions(item!, usageUnit) : []);
 }
@@ -268,7 +268,7 @@ function buildAmount(app: LegacyApp, draft: FeedDraft): Parts<'amount' | 'openin
   const warnings: string[] = [];
   // 没填每包几粒：「同步扣减库存」那里已经写了；编辑记录时没有那一块，才写在这里
   if (!care && uncounted) {
-    if (editId) warnings.push(`填了每${unit}几${usageUnitOf(app, item)}才能换算成克`);
+    if (editId) warnings.push(`填了每${unit}几${usageUnitOf(app, item)}才能换算成 g`);
   } else if (!care && dose) {
     const { grams: converted } = app.UI.getFeedingAmount(amountLog(app, dose, item, item?.category ?? draft.category));
     if (converted === null) warnings.push('无法换算为克数，请检查商品净含量及投喂单位设置');
@@ -279,8 +279,8 @@ function buildAmount(app: LegacyApp, draft: FeedDraft): Parts<'amount' | 'openin
   return {
     amount: {
       label: care ? '用量' : '投喂份量', required: feedMode(draft) !== 'nursing', left, error: draft.amountError, invalid: draft.amountInvalid, long: draft.amountLong,
-      placeholder: care ? careType === 'supplement' ? '如 1勺、2粒' : '如 1/2支、1支' : !item ? '如 1/2、1/3、40g' : sticks ? '如 半支、1支、2支' : `如 25g、半${item.unit}、1${item.unit}`,
-      unit: switchable ? { text: grams ? '克' : '', fixed: grams } : { text: usual && '默认：' + (usual === 'g' ? '克' : usual), fixed: false },
+      placeholder: care ? careType === 'supplement' ? '例如：1勺、2粒' : '例如：1/2支、1支' : !item ? '例如：1/2、1/3、40g' : sticks ? '例如：半支、1支、2支' : `例如：25g、半${item.unit}、1${item.unit}`,
+      unit: switchable ? { text: grams ? 'g' : '', fixed: grams } : { text: usual && '默认：' + usual, fixed: false },
       grams: { shown: switchable, on: grams, unit: item?.unit || '罐' }, warning: warnings.join('；'), chips: buildChips(app, draft),
       reopen: opening.canRecordAgain && !only ? `换新${item?.unit || '的'}了？记录开封 ›` : ''
     },
@@ -359,6 +359,6 @@ export function buildFeedForm(app: LegacyApp, draft: FeedDraft, batches: BatchVi
       return { value, emoji, label, active: value === outcome };
     }),
     reminder: buildReminder(app, draft),
-    notePlaceholder: mode === 'nursing' ? '如：状态是否配合、有无异常' : care ? '如：有无呕吐、精神状态' : '如：秒光盘、兑了40ml温水、便便正常'
+    notePlaceholder: mode === 'nursing' ? '例如：状态是否配合、有无异常' : care ? '例如：有无呕吐、精神状态' : '例如：秒光盘、兑了40ml温水、便便正常'
   };
 }

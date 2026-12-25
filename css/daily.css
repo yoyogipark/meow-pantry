@@ -199,14 +199,9 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewDaily #dailyHome #dailyQuickFeedBox .daily-quick-feed-strip::after,
 #viewDaily #dailyHome #dailyQuickFeedBox .daily-quick-feed-strip.has-more::after { content: none; display: none; }
 #viewDaily #dailyHome #dailyQuickFeedTrack {
-  margin-block: 0; /* layout, gap, fade: shared scroll-row rule (controls.css §16) */
+  margin-block: -2px; padding-block: var(--space-2); /* 比 chip 高 4px；layout, gap, fade: shared scroll-row rule (controls.css §16) */
 }
 #viewDaily #dailyHome #dailyQuickFeedTrack::-webkit-scrollbar { display: none; }
-#viewDaily #dailyHome #dailyQuickFeedTrack .pill-chip {
-  flex: none; box-sizing: border-box; height: 32px; min-height: 32px; padding: 0 var(--space-12);
-  border: 1.5px solid var(--chip-border); border-radius: var(--radius-16); background: var(--chip-bg); box-shadow: none;
-  color: var(--chip-text); font-size: var(--fs-label); font-weight: var(--fw-bold); line-height: 29px; white-space: nowrap;
-}
 
 /* ---------- 7. Cards: totals, detail ---------- */
 #viewDaily #dailyHome #dailyTotals.ios-card,
@@ -501,7 +496,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .meal-add:active { background: var(--ghost-pressed); }
 
 /* 餐单页（§21、§22）：一份餐单一张卡，每顿之间用细线分开 */
-html body #mealPlanBackdrop .hang-tag.hang-tag.hang-tag { --tag-stripe: var(--tag-stripe-daily); }
+html body #mealPlanBackdrop .hang-tag.hang-tag.hang-tag { --tag-stripe: var(--tag-stripe-daily); --hang-tag-title-size: var(--fs-heading); --hang-tag-title-lh: 24px; }
 #mealPlanBackdrop { align-items: stretch; background: var(--page-bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
 #mealPlanBackdrop .meal-page { display: flex; box-sizing: border-box; max-width: 580px; height: 100dvh; max-height: none; flex-direction: column; padding: var(--page-top-pad) var(--page-gutter) 0; overflow-y: auto; border-radius: 0; background: var(--page-bg); box-shadow: none; animation: none; }
 .meal-page > * { flex: none; }
@@ -510,7 +505,6 @@ html body #mealPlanBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin:
 .meal-kinds { display: flex; flex-wrap: wrap; gap: var(--space-6); }
 .meal-kinds--choices { margin-top: calc(-1 * var(--space-4)); }
 .meal-kinds--meals { margin-top: var(--space-4); padding-top: var(--space-10); border-top: 1px solid var(--field-border); }
-.meal-kind-add { border-style: dashed; }
 .meal-plan-card { padding-top: var(--space-12); }
 .meal-plan-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); min-height: 32px; margin-bottom: var(--space-8); }
 .meal-plan-head .meal-sub { text-align: right; }
@@ -537,7 +531,7 @@ html body #mealPlanBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin:
 .meal-sheet-head { display: flex; flex: none; align-items: center; gap: var(--space-10); padding-bottom: var(--space-8); }
 .meal-sheet-head h3 { flex: 1; margin: 0; color: var(--text-title); font-size: var(--fs-heading); font-weight: var(--fw-heavy); }
 .meal-sheet-icon { display: grid; flex: none; width: 40px; height: 40px; place-items: center; border: 1px solid var(--card-border-warm); border-radius: var(--radius-14); background: var(--page-card-bg); color: var(--color-primary); }
-.meal-sheet-close { display: grid; flex: none; width: 34px; height: 34px; padding: 0; place-items: center; border: 0; border-radius: 50%; background: var(--secondary-bg); color: var(--text-title); cursor: pointer; }
+.meal-sheet-close { display: grid; flex: none; width: 32px; height: 32px; padding: 0; place-items: center; border: 0; border-radius: 50%; background: var(--secondary-bg); color: var(--text-title); cursor: pointer; }
 .meal-sheet-fields { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; gap: var(--space-12); padding: var(--space-4) 0 var(--space-14); overflow-y: auto; overscroll-behavior: contain; }
 .meal-sheet-fields > * { flex: none; }
 .meal-sheet-fields .meal-card-head { margin-bottom: var(--space-8); }
@@ -593,9 +587,7 @@ html body #mealPlanBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin:
 .trip-row :is(input, select) { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; font-size: var(--fs-title); }
 .trip-row:focus-within { border-color: var(--color-primary); }
 .trip-row input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer; }
-.trip-days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-8); padding: var(--space-10) 0 var(--space-12); border-bottom: 1px solid var(--field-border); }
-.trip-days .pill-chip { justify-content: center; min-width: 0; border-color: transparent; background: var(--record-bg); color: var(--text-chip); }
-.trip-days .pill-chip.active { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--color-primary-text); }
+.trip-days { --chip-pad: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-8); padding: var(--space-10) 0 var(--space-12); border-bottom: 1px solid var(--field-border); }
 .trip-places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-8); padding: var(--space-12) 0; border-bottom: 1px solid var(--field-border); }
 .trip-places button { display: grid; justify-items: center; gap: 1px; min-width: 0; margin: 0; padding: 9px 0 var(--space-8); border: 1.5px solid transparent; border-radius: var(--radius-14); background: var(--record-bg); color: var(--text-title); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-bold); cursor: pointer; touch-action: manipulation; }
 .trip-places button[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-primary-soft); }

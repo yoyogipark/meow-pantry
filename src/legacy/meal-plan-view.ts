@@ -165,7 +165,7 @@ function snackRow(app: LegacyApp, food: EditFood, once: boolean): FoodRowView {
   const [choice] = choicesFor(app, plainFood(food), food.picked), item = choice?.item, usage = usageUnitOf(app, item) || food.countUnit || '';
   const units: FoodRowView['units'] = [
     ...usage && usage !== item?.unit && !/^(g|克|ml|毫升)$/i.test(usage) || food.unit === 'count' ? [{ value: 'count' as const, label: food.countUnit || usage }] : [],
-    { value: 'g', label: '克' }, ...item?.unit || food.unit === 'piece' ? [{ value: 'piece' as const, label: item?.unit || '件' }] : []
+    { value: 'g', label: 'g' }, ...item?.unit || food.unit === 'piece' ? [{ value: 'piece' as const, label: item?.unit || '件' }] : []
   ];
   const kind = item?.subtype || app.CATEGORIES[food.category].label;
   return {
@@ -189,7 +189,7 @@ export function foodRow(app: LegacyApp, food: EditFood, once: boolean): FoodRowV
     canPick: once ? others || (!choice && !wet) : !wet, warning: !choice || (!!choice.expired && !any),
     amount: food.unit === 'piece' ? pieceText(app, food.amount, pieceUnit) : food.text, typed: food.unit !== 'piece',
     canLess: food.unit === 'piece' ? food.amount > pieceSteps[0]! : number(food.text) > stepSize(food), unit: food.unit,
-    units: wet ? [{ value: 'piece', label: pieceUnit }, { value: 'g', label: '克' }] : [{ value: 'g', label: '克' }, { value: 'scoop', label: '勺' }],
+    units: wet ? [{ value: 'piece', label: pieceUnit }, { value: 'g', label: 'g' }] : [{ value: 'g', label: 'g' }, { value: 'scoop', label: '勺' }],
     soaked: food.category === 'freeze' ? food.soaked : null
   };
 }

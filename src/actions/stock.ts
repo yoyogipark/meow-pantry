@@ -30,7 +30,7 @@ export function setLeft({ state, Storage, Domain, Utils }: LegacyApp, item: Lega
   const { id, category, brand, name, openRemainFraction, portionRevision } = item, unit = item.unit || '件', quantity = Number(item.quantity) || 0;
   const weight = Number(item.unit_net_weight_g) || Utils.legacyUnitWeight(item.spec, item.unit) || 0, full = fraction >= 1;
   const old = Number(openRemainFraction) > 0 ? Number(openRemainFraction) : 0;
-  const percent = (value: number) => Utils.formatNumber(value * 100, 1) + '%', grams = (value: number) => Utils.formatNumber(weight * value, weight < 20 ? 1 : 0) + '克';
+  const percent = (value: number) => Utils.formatNumber(value * 100, 1) + '%', grams = (value: number) => Utils.formatNumber(weight * value, weight < 20 ? 1 : 0) + 'g';
   // 满的一件和刚开封时一样，不写余量
   item.openRemainFraction = full ? 0 : fraction;
   const record = Domain.appendStockHistory({

@@ -137,7 +137,7 @@ function feedNext(app: LegacyApp, forecasts: Forecasts, today: string, expanded:
   const portionsIn = (match: (item: LegacyItem) => boolean) =>
     state.items.filter(item => quantityOf(item) > 0 && match(item)).flatMap(item => portionsOf(app, item, today)).sort(byDays);
   const horizon = Number(state.settings.warnDays) || 60;
-  const grams = (value: number) => `≈${Utils.formatNumber(value, 0)} 克`;
+  const grams = (value: number) => `≈${Utils.formatNumber(value, 0)}g`;
   const isUrgent = (portion: Portion) => portion.days <= urgentDays;
 
   const view = (portion: Portion, tone: FeedItem['tone']): FeedItem => {
@@ -154,7 +154,7 @@ function feedNext(app: LegacyApp, forecasts: Forecasts, today: string, expanded:
       tone,
       deadline: days === Infinity ? '未填到期日期' : Math.round(days) === 0 ? (opening ? '今天吃完' : '今天到期')
         : `${Utils.formatNumber(days)} ${opening ? '天内吃完' : '天后到期'}`,
-      amount: portion.grams > 0 ? { value: (opened && !known ? '≈' : '') + Utils.formatNumber(portion.grams, 0), unit: '克' }
+      amount: portion.grams > 0 ? { value: (opened && !known ? '≈' : '') + Utils.formatNumber(portion.grams, 0), unit: 'g' }
         : { value: Utils.formatNumber(opened && known ? Math.max(0, quantity - 1) + fraction : quantity, 2), unit: item.unit || '件' },
       leftover: portion.leftover > 0.5 ? grams(portion.leftover) : '',
       blocked

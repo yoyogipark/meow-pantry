@@ -65,7 +65,7 @@ export function RatingChips({ id, labelledBy, attribute, chips, medication, onSe
   return (
     <div id={id} className="feed-outcome-choices" role="group" aria-labelledby={labelledBy}>
       {chips.map(({ value, emoji, label, active }) => (
-        <button key={value} type="button" className="care-chip" {...{ [attribute]: value }} aria-pressed={active} onClick={() => onSelect(active ? '' : value)}>
+        <button key={value} type="button" className="choice-chip" {...{ [attribute]: value }} aria-pressed={active} onClick={() => onSelect(active ? '' : value)}>
           <span className="care-chip-copy feed-rating-copy"><span className={medication ? 'medication-outcome-emoji' : 'palatability-emoji'} aria-hidden="true">{emoji}</span><span>{label}</span></span>
         </button>
       ))}

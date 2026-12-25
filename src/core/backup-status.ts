@@ -34,20 +34,20 @@ export interface BackupStatus {
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
-/** 统一显示成 2026/12/02 12:00；只有日期时不带时间，无法识别时是空字符串。 */
+/** 统一显示成 2026-12-02 12:00；只有日期时不带时间，无法识别时是空字符串。 */
 export function formatSnapshotTime(value: unknown): string {
   const raw = String(value || '');
   const match = /^(\d{4})-(\d{2})-(\d{2})(?:$|[ T](\d{2}):(\d{2}))/.exec(raw);
   if (match) {
     const [, year, month, day, hour, minute] = match;
-    return `${year}/${month}/${day}` + (hour ? ` ${hour}:${minute}` : '');
+    return `${year}-${month}-${day}` + (hour ? ` ${hour}:${minute}` : '');
   }
   return formatDateTime(new Date(raw.replace(' ', 'T')));
 }
 
 export function formatDateTime(date: Date): string {
   if (!Number.isFinite(date.getTime())) return '';
-  return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function bannerText(pending: number, neverBackedUp: boolean, ageDays: number | null, formatNumber: (value: number) => string): string {
@@ -69,7 +69,7 @@ export function backupStatus(input: BackupStatusInput): BackupStatus {
     .filter(Number.isFinite);
   const latest = exact.length ? Math.max(...exact) : null;
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(input.lastBackupDate) ? input.lastBackupDate : '';
-  const latestLabel = latest !== null ? formatDateTime(new Date(latest)) : dateOnly.replace(/-/g, '/');
+  const latestLabel = latest !== null ? formatDateTime(new Date(latest)) : dateOnly;
   const stamp = latest !== null ? latest : dateOnly ? new Date(dateOnly + 'T00:00:00').getTime() : NaN;
   const ageDays = Number.isFinite(stamp) ? Math.floor((input.now - stamp) / 86400000) : null;
 

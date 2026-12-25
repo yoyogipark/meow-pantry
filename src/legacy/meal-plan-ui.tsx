@@ -360,7 +360,7 @@ export function installMealPlan(): MealPlanCard {
     if (!out) { if (write(slot, entries, time, 'keep', null)) done(); return; }
     const { food, choice: { item } } = out, unit = item.unit || '袋', label = app.CATEGORIES[food.category].label;
     const answer = (empty: 'finish' | 'keep') => { if (write(slot, entries, time, empty, out)) done(); };
-    app.UI.openConfirm(`这${unit}${label}吃完了吗？`, `按一勺 ${app.Utils.formatNumber(food.scoopGrams, 1)} 克算，「${item.name}」开着的这${unit}该吃完了。还有剩就接着喂，不会算到新的一${unit}上。`, '吃完了', () => answer('finish'), {
+    app.UI.openConfirm(`这${unit}${label}吃完了吗？`, `按一勺 ${app.Utils.formatNumber(food.scoopGrams, 1)}g 算，「${item.name}」开着的这${unit}该吃完了。还有剩就接着喂，不会算到新的一${unit}上。`, '吃完了', () => answer('finish'), {
       confirmTone: 'accent', alternativeLabel: '还有剩', onAlternative: () => answer('keep')
     });
   }
@@ -376,7 +376,7 @@ export function installMealPlan(): MealPlanCard {
     keepBook(app, book);
     viewing = '';
     const date = result.logs[0]!.date, label = slotNames[slot];
-    const scoopNote = changes && weighed.grams !== weighed.current ? `，一勺改成约 ${app.Utils.formatNumber(weighed.grams, 1)} 克` : '';
+    const scoopNote = changes && weighed.grams !== weighed.current ? `，一勺改成约 ${app.Utils.formatNumber(weighed.grams, 1)}g` : '';
     app.Storage.saveToStorage(false, ok => {
       if (!ok) return;
       app.UI.showToast(`已记录${label}${result.undeducted ? '，有的没填净含量，没扣库存' : ` · ${app.Utils.formatQuantity(entries.length, '样')}`}${result.expired ? '，有已过期的' : ''}${scoopNote}`, '', 'bottom', {

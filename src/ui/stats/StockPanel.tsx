@@ -138,7 +138,7 @@ function FeedRow({ item, actions, inGroup = false }: { item: FeedItem; actions: 
         {item.blocked ? <span>请先处理已过期开封件</span>
           : item.leftover ? <span className="attention-waste">{'会剩 ' + item.leftover}</span>
           : inGroup ? <span>吃得完</span>
-          : <span>余 <b>{item.amount.value}</b>{' ' + item.amount.unit}</span>}
+          : <span>余 <b>{item.amount.value}</b>{(item.amount.unit === 'g' ? '' : ' ') + item.amount.unit}</span>}
       </RowContent>
       {!item.blocked && <FeedButton itemId={item.itemId} flavorId={item.flavorId} label={'记喂食：' + item.name} onFeed={actions.feed} />}
     </div>

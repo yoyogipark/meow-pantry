@@ -34,7 +34,7 @@ export function FollowUpSheet({ view, saving, onSave, onClose }:
           <div className="open-date-presets" role="group" aria-label="复诊日期快捷选择">
             {presets.map(([days, label]) => {
               const active = date === daysAfter(view.today, days);
-              return <button key={days} type="button" className={cx('pill-chip', active && 'active')} data-follow-up-offset={days} aria-pressed={active} onClick={() => setDate(daysAfter(view.today, days))}>{label}</button>;
+              return <button key={days} type="button" className={cx('choice-chip', active && 'active')} data-follow-up-offset={days} aria-pressed={active} onClick={() => setDate(daysAfter(view.today, days))}>{label}</button>;
             })}
           </div>
           <label className="date-sheet-switch">
