@@ -141,7 +141,7 @@ function medicationBlock(app: LegacyApp, log: LegacyLog): HistoryBlock {
   const product = logProduct(app, log);
   return {
     name: product.name,
-    outcome: log.medicationOutcome ? app.getMedicationOutcomeInfo(log.medicationOutcome, product.category) : null,
+    outcome: log.medicationOutcome ? app.getMedicationOutcomeInfo(log.medicationOutcome) : null,
     amount: String(log.amount || '').trim(),
     detail: [knownBrand(product) || String(log.note || '').trim(), clockLabel(app, log)].filter(Boolean).join(' · '),
     time: '',

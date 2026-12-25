@@ -18,6 +18,7 @@
 - 本页按设计稿使用的中间字号，作为新的标准变量加入 `--fs-*`：`--fs-label-sm` 11.5px（逾期标签、单位、明细第二行）、`--fs-label` 12.5px（chip、合计类别名）、`--fs-title-lg` 17px（卡片标题、选中日期数字）、`--fs-stat` 21px（合计数字）、`--fs-tag-title` 24px（吊牌标题）。`TYPOGRAPHY.md` §1 禁用中间值的规则对这五个变量例外。
 - 本页辅助文字用 `--muted`、跳转链接用 `--orange-text`（设计稿取值，比 §11 的 `--text-muted` / `--text-link` 浅）。
 - **历史页颜色**：日期块按记录类型用 `--history-food-bg / -med-bg / -nursing-bg`，今天用 `--history-today-bg`；状态胶囊用 `--history-ok-bg / -low-bg / -over-bg`。
+- **下次提醒**（用药、护理）：选项等宽排成一行；「自定义」没选时虚线，选中变实线。选了「自定义」才出现「提醒日期」，用共通日期框 `DateBox`（`src/ui/stock/parts.tsx`），没选时写「选择日期」；不直接显示系统日期控件，iPhone 上会超出卡片，而且是空白的。「使用情况」和适口性一样四格等宽，用药和营养品同一套文字和表情。
 - **记录弹窗颜色**（喂食 / 用药 / 营养品 / 护理共用）：弹窗底 `--sheet-cream`、卡片 `--page-card-bg`、输入框 `--record-bg`、描边 `--card-border-warm`；「自动记开封」用 `--feed-open-*`，「同步扣减库存」用 `--feed-deduct-*`。
 
 ### 12.1 喂食餐单（`src/ui/meal/`，样式在 `css/daily.css` 末尾）

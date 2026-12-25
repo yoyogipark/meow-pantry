@@ -3,6 +3,7 @@
 import { useRef } from 'react';
 import { Markup } from '../components/Markup';
 import { cx } from '../cx';
+import { DateBox } from '../stock/parts';
 import { usageModes } from '../usageModes';
 import { ChipText, RatingChips, Select } from './parts';
 import type { FeedActions, FeedView } from './types';
@@ -85,10 +86,10 @@ export function Reminder({ view, actions }: { view: FeedView; actions: FeedActio
           <span>自定义间隔（天）</span>
           <input id="feedCustomReminderDays" className="ios-input" type="number" inputMode="numeric" min="1" max="3650" step="1" disabled={!reminder.custom} value={values.customDays} />
         </label>
-        <label id="feedCustomReminderDateField" className={cx(!picksDate && 'hidden-view')}>
-          {'提醒日期 '}
-          <input id="feedCustomReminderDate" className="ios-input" type="date" disabled={!picksDate} required={picksDate} min={reminder.min} max={reminder.max} value={reminder.date} ref={date} />
-        </label>
+        <div id="feedCustomReminderDateField" className={cx(!picksDate && 'hidden-view')}>
+          <label htmlFor="feedCustomReminderDate">提醒日期</label>
+          <DateBox id="feedCustomReminderDate" disabled={!picksDate} required={picksDate} min={reminder.min} max={reminder.max} value={reminder.date} input={date} />
+        </div>
         <small id="feedReminderPreview" className={cx(!reminder.preview && 'hidden-view')} aria-live="polite">{reminder.preview}</small>
       </div>
     </div>

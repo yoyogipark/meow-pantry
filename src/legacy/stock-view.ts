@@ -202,7 +202,7 @@ function buildMore(app: LegacyApp, draft: StockDraft): Parts<'more' | 'palatabil
       titleIconHtml: category === 'med' || category === 'supp' ? Utils.getCategoryIcon(category, 20) : '',
       title: category === 'med' ? '给药反应与耐受度记录' : category === 'supp' ? '营养品接受度反馈' : '猫咪适口性',
       choices: ratings.map(key => {
-        const outcome = category === 'med' ? app.getMedicationOutcomeInfo(medicationOutcomes[key], '') : null;
+        const outcome = category === 'med' ? app.getMedicationOutcomeInfo(medicationOutcomes[key]) : null;
         return { key, medication: Boolean(outcome), emoji: outcome?.emoji ?? app.getPalatabilityEmoji(key), label: outcome?.label ?? labels[key] };
       })
     },

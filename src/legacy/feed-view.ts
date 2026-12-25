@@ -355,7 +355,7 @@ export function buildFeedForm(app: LegacyApp, draft: FeedDraft, batches: BatchVi
     ...buildWhen(app, draft), ...buildStock(app, draft, batches), ...buildAmount(app, draft), nursing: buildNursing(app, draft),
     ratings: { chips: ratings, options: [plain('', '未评价'), ...ratings.map(({ value, emoji, label }) => plain(value, emoji + ' ' + label))] },
     outcomes: ['smooth', 'coaxed', 'resisted', 'vomited'].map(value => {
-      const { emoji, label } = app.getMedicationOutcomeInfo(value, careType === 'supplement' ? 'supp' : 'med');
+      const { emoji, label } = app.getMedicationOutcomeInfo(value);
       return { value, emoji, label, active: value === outcome };
     }),
     reminder: buildReminder(app, draft),

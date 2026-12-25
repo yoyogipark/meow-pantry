@@ -845,7 +845,7 @@ export interface LegacyApp {
   /** 「开封」用的图标名。 */
   ICON_OPEN: string;
   CURRENCIES: Record<string, { unitWord: string; decimals: number; step: string; placeholder: string }>;
-  getMedicationOutcomeInfo(outcome: string, category: string): { label: string; emoji: string };
+  getMedicationOutcomeInfo(outcome: string): { label: string; emoji: string };
   isFoodCategory(category: string): boolean;
   /** 没评价过时为 null。 */
   getPalatabilityBadgeInfo(item: { category: string; palatability?: string }): { key: string; label: string; emoji?: string } | null;

@@ -1743,6 +1743,37 @@ const flows = {
     await app.pickDate('feedCustomReminderDate', '2027-01-15');
     assert.equal(await app.page.evaluate(() => document.getElementById('feedCustomReminderDate').value), '2027-01-15');
     assert.match(await app.page.text('#feedReminderPreview'), /将在 2027-01-15 提醒/);
+    assert.equal(await app.page.text('#feedCustomReminderDateText'), '2027-01-15');
+  },
+
+  async '记用药：选项都在一行，提醒日期没选时写着「选择日期」，不超出卡片'(app) {
+    await app.openQuickFeed();
+    await app.feedKind('medication');
+    await app.page.tap('[data-medication-reminder=custom]');
+    assert.equal(await app.page.text('#feedCustomReminderDateText'), '选择日期');
+    const found = await app.page.evaluate(() => {
+      const rows = id => new Set([...document.querySelectorAll(id + ' button')].map(button => Math.round(button.getBoundingClientRect().top))).size;
+      const right = css => document.querySelector(css).getBoundingClientRect().right;
+      return {
+        rows: ['#feedMedicationOutcomeChoices', '#feedMedicationReminderChoices'].map(rows),
+        over: right('#feedCustomReminderDateField .ios-date-wrap') - right('#medNextReminderBox'),
+        inputOver: right('#feedCustomReminderDate') - right('#feedCustomReminderDateField .ios-date-wrap'),
+        border: getComputedStyle(document.querySelector('[data-medication-reminder=custom]')).borderTopStyle
+      };
+    });
+    assert.deepEqual(found.rows, [1, 1]);
+    assert.ok(found.over <= 0.5 && found.inputOver <= 0.5, JSON.stringify(found));
+    assert.equal(found.border, 'solid', '选中后不再是虚线');
+    // 喂食、用药、营养品、护理的小标题同一种字
+    const fonts = new Set();
+    for (const kind of ['food', 'medication', 'supplement', 'nursing']) {
+      await app.feedKind(kind);
+      const seen = await app.page.evaluate(() => [...document.querySelectorAll('#feedForm :is(.feed-meal-label, .feed-card-title, #feedReminderTitle, #feedAmountLabel)')]
+        .filter(label => label.offsetHeight).map(label => { const style = getComputedStyle(label); return [style.fontSize, style.fontWeight, style.color].join(' '); }));
+      assert.ok(seen.length, kind);
+      seen.forEach(font => fonts.add(font));
+    }
+    assert.equal(fonts.size, 1, [...fonts].join('；'));
   },
 
   async '记开封：手动选的日期不会被改回去'(app) {

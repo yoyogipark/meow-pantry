@@ -214,13 +214,9 @@
     meh: 'vomited'
   };
 
-  var supplementOutcomeEmoji = { smooth: '✅', coaxed: '🥹', resisted: '🙅' };
-
-  MP.getMedicationOutcomeInfo = function (value, category) {
-    var key = Object.hasOwn(MP.MEDICATION_OUTCOMES, value) ? value : '';
-    var info = MP.MEDICATION_OUTCOMES[key];
-    return MP.getCategoryGroup(category) === 'supp' && Object.hasOwn(supplementOutcomeEmoji, key)
-      ? Object.assign({}, info, { emoji: supplementOutcomeEmoji[key] }) : info;
+  /** 用药和营养品共用同一套文字和表情。 */
+  MP.getMedicationOutcomeInfo = function (value) {
+    return MP.MEDICATION_OUTCOMES[Object.hasOwn(MP.MEDICATION_OUTCOMES, value) ? value : ''];
   };
 
   MP.STOCK_ACTION_META = {

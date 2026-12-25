@@ -5117,7 +5117,7 @@ async function run() {
   assert.ok(el('medNextReminderBox').classList.contains('hidden-view'));
   assert.ok(!el('feedMedicationOutcomeField').classList.contains('hidden-view'));
   assert.deepEqual(Array.from(el('feedMedicationOutcomeChoices').children, button => button.textContent),
-    ['✅顺利', '🥹需哄喂', '🙅抗拒', '🤮吐了']);
+    ['😊顺利', '🥺需哄喂', '😣抗拒', '🤮吐了']);
   const visiblePortions = () => Array.from(el('feedPortionChips').querySelectorAll('button:not(.hidden-view)'), button => button.textContent.trim());
   assert.deepEqual(visiblePortions(), ['1份', '2份']);
   el('feedCareTypeGroup').querySelector('[data-feed-care-type="medication"]').click();
@@ -5165,7 +5165,7 @@ async function run() {
   assert.equal(state.logs[0].nextDueDate, '');
   assert.equal(state.logs[0].deductedFrac, 0.05);
   ui.renderDailyView();
-  assert.equal(el('dailyFeedTimeline').querySelector('.daily-medication-outcome').textContent, '✅');
+  assert.equal(el('dailyFeedTimeline').querySelector('.daily-medication-outcome').textContent, '😊');
   assert.equal(el('dailyFeedTimeline').querySelector('.daily-medication-outcome').getAttribute('aria-label'), '顺利');
   ui.openEditFeedModal(state.logs[0].id);
   assert.match(el('feedModalTitle').textContent, /编辑营养品记录/);

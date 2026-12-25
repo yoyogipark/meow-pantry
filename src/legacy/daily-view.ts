@@ -248,7 +248,7 @@ function dailyRecords(app: LegacyApp, log: LegacyLog, amount: FeedingAmount): Da
     tooltip: [name, log.note].filter(Boolean).join(' · '),
     cover,
     nursingIconHtml: type === 'nursing' ? Utils.nursingProjectIcon(name) : '',
-    outcome: type === 'medication' && log.medicationOutcome ? app.getMedicationOutcomeInfo(log.medicationOutcome, product.category) : null,
+    outcome: type === 'medication' && log.medicationOutcome ? app.getMedicationOutcomeInfo(log.medicationOutcome) : null,
     slot: type === 'food' ? slot?.id ?? '' : type,
     slotLabel: type === 'food' ? slot?.label || '其他' : recordTypes[type],
     brand: type === 'nursing' ? '' : brand,

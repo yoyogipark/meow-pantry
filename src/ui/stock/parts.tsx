@@ -1,6 +1,6 @@
 // 录入 / 编辑商品表单共用的小部件。
 
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode, Ref } from 'react';
 import { cx } from '../cx';
 import { useToggledClass } from '../useToggledClass';
 import type { Choice, StockShell } from './types';
@@ -79,8 +79,9 @@ export function Icon({ size, stroke = 1.8, children }: { size: number; stroke?: 
 }
 
 /** 日期框：显示统一样式的文字，点到的是系统的日期选择。 */
-export function DateBox({ id, value, pending, badge, invalid, describedBy, disabled, onClick }: {
-  id: string; value: string; pending?: boolean; badge?: ReactNode; invalid?: boolean; describedBy?: string; disabled?: boolean; onClick?(): void;
+export function DateBox({ id, value, pending, badge, invalid, describedBy, disabled, required, min, max, input, onClick }: {
+  id: string; value: string; pending?: boolean; badge?: ReactNode; invalid?: boolean; describedBy?: string; disabled?: boolean;
+  required?: boolean; min?: string; max?: string; input?: Ref<HTMLInputElement>; onClick?(): void;
 }) {
   return (
     <div className={cx('ios-date-wrap', pending && 'stock-form-date-pending')}>
@@ -89,7 +90,8 @@ export function DateBox({ id, value, pending, badge, invalid, describedBy, disab
       <svg className="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <use href="#stock-calendar-icon" />
       </svg>
-      <input id={id} type="date" value={value} aria-invalid={invalid} aria-describedby={describedBy} disabled={disabled} onClick={onClick} />
+      <input id={id} type="date" value={value} aria-invalid={invalid} aria-describedby={describedBy} disabled={disabled}
+        required={required} min={min} max={max} ref={input} onClick={onClick} />
     </div>
   );
 }

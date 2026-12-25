@@ -3806,7 +3806,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop #feedForm .feed-card-date .ios-date-wrap {
   position: relative; display: inline-flex; align-items: center; gap: 5px; width: auto; height: auto; min-height: 0; max-height: none; padding: var(--space-6) 0; border: 0; border-radius: 0; background: transparent; overflow: visible;
 }
-#feedModalBackdrop .feed-card-date .ios-date-display { order: 1; color: var(--color-primary-text); font-size: var(--fs-body); font-weight: var(--fw-heavy); line-height: 1.2; }
+#feedModalBackdrop .feed-card-date .ios-date-display { order: 1; padding: 0; color: var(--color-primary-text); font-size: var(--fs-body); font-weight: var(--fw-heavy); line-height: 1.2; }
 #feedModalBackdrop .feed-card-date .stock-date-icon { position: static; order: 2; width: 15px; height: 15px; color: var(--color-primary-text); transform: none; }
 #feedModalBackdrop .feed-card-date input[type="date"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 
@@ -3825,7 +3825,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 
 #feedModalBackdrop #feedForm .care-chip .care-chip-copy { color: inherit; }
 #feedModalBackdrop #feedForm #feedPortionChips, #feedModalBackdrop #feedForm .feed-outcome-choices, #feedModalBackdrop #feedForm .feed-nursing-options { display: flex; flex-wrap: wrap; gap: var(--space-6); }
-#feedModalBackdrop #feedForm #feedPalatabilityChoices { --chip-pad: var(--space-4); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#feedModalBackdrop #feedForm :is(#feedPalatabilityChoices, #feedMedicationOutcomeChoices) { --chip-pad: var(--space-4); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 /* note + footer */
 #feedModalBackdrop .feed-form-footer {
@@ -3961,8 +3961,18 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop #feedForm.feed-nursing-mode .feed-reminder-fields > label:first-child { grid-column: 1; grid-row: 1; }
 #feedModalBackdrop #feedForm.feed-nursing-mode #feedNursingSuggestion { grid-column: 2; grid-row: 1; margin: 0; color: var(--text-muted); font-size: var(--fs-support); white-space: nowrap; }
 #feedModalBackdrop #feedForm.feed-nursing-mode #feedNursingSuggestion.hidden-view { display: none; }
-#feedModalBackdrop #feedForm.feed-nursing-mode #feedNursingReminderChoices { --chip-pad: 2px; grid-row: 2; display: grid; grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); gap: 5px; margin-top: var(--space-8); }
+#feedModalBackdrop #feedForm.feed-nursing-mode #feedNursingReminderChoices { --chip-pad: 2px; grid-row: 2; display: grid; grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); gap: 5px; }
 #feedModalBackdrop #feedForm.feed-nursing-mode #feedNursingReminderChoices .care-chip-copy { min-width: 0; padding: 0; }
+/* 标题到选项的距离和「使用情况」一样（这里多了一道 grid 间距） */
+#feedModalBackdrop #feedForm .feed-reminder-fields > label:first-child { margin-bottom: var(--space-2); }
+/* 提醒日期：和录入商品同一个日期框 */
+#feedModalBackdrop #feedForm #feedCustomReminderDateField { min-width: 0; margin-top: var(--space-10); }
+#feedModalBackdrop #feedForm #feedCustomReminderDateField > label { display: block; }
+#feedModalBackdrop #feedForm #feedCustomReminderDateField .ios-date-wrap { padding: 0 var(--space-14); }
+#feedModalBackdrop #feedForm #feedCustomReminderDateField .ios-date-display { justify-content: flex-start; color: inherit; font-size: inherit; font-weight: inherit; }
+#feedModalBackdrop #feedForm #feedCustomReminderDateField .ios-date-display.is-placeholder { color: var(--text-faint); }
+/* 用药：五个提醒选项排成一行 */
+#feedModalBackdrop #feedForm #feedMedicationReminderChoices:not(.hidden-view) { --chip-pad: var(--space-2); display: grid; grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); gap: 5px; }
 #feedModalBackdrop #feedForm #feedReminderPreview {
   position: relative; display: block; margin: var(--space-8) 0 0; padding: 0 0 0 18px; border: 0; background: transparent; color: var(--text-muted); font-size: var(--fs-support); line-height: 1.4;
 }

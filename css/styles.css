@@ -3936,9 +3936,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 }
 #feedForm.feed-care-mode .ios-date-display { font-size: var(--fs-title); }
 #feedForm.feed-care-mode #feedMealPicker > summary { font-size: var(--stock-field-font-size); }
-#feedForm.feed-care-mode :is(label:not(.care-chip), .feed-meal-label, #feedStockLabel, #feedNursingProjects legend) {
-  color: var(--text-main); font-size: var(--fs-emph); font-weight: var(--fw-medium);
-}
 .feed-care-mode .feed-locked-product { background: var(--card-bg); border: 0.5px solid var(--control-border); border-radius: var(--radius-12); }
 .feed-care-mode .feed-locked-product img { width: 36px; height: 36px; }
 .feed-care-mode .feed-locked-copy strong { font-size: var(--fs-emph); }
@@ -3954,7 +3951,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 }
 #feedForm.feed-nursing-mode .feed-nursing-options .care-chip-copy { gap: var(--space-4); }
 #feedForm.feed-nursing-mode .feed-nursing-options .care-chip-copy .ui-icon { width: 14px; height: 14px; }
-#feedForm .care-chip:is([data-nursing-reminder="custom"], [data-medication-reminder="custom"]) { border-style: dashed; }
+#feedForm .care-chip:is([data-nursing-reminder="custom"], [data-medication-reminder="custom"]):not([aria-pressed="true"]) { border-style: dashed; }
 .feed-care-mode #feedNextReminderDays { display: none; }
 :is(#feedNursingReminderChoices, #feedMedicationReminderChoices) { min-width: 0; }
 .feed-care-mode #medNextReminderBox { padding: 0 !important; border: 0 !important; background: transparent !important; }
@@ -3964,8 +3961,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 #feedNursingSuggestion { margin: 0; color: var(--text-muted); font-size: var(--fs-support); }
 .feed-care-mode :is(.feed-reminder-note, .feed-reminder-fields [data-category-icon]) { display: none; }
 #feedReminderPreview { color: var(--text-muted); font-size: var(--fs-support); }
-#feedCustomReminderDate { display: block; margin-top: var(--space-4); width: 100%; text-align: center; }
-#feedCustomReminderDate::-webkit-date-and-time-value { text-align: center; }
 .feed-care-mode .feed-form-footer {
   flex: none;
   background: var(--card-bg);
