@@ -821,16 +821,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   align-items: center;
 }
 .pantry-controls-row { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
-.pantry-search-field, .pantry-history-trigger { position: relative; min-width: 0; }
-.pantry-search-field svg {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-#viewPantry #searchInput,
-#viewPantry .pantry-controls-row .ios-input { width: 100%; min-width: 0; }
-#viewPantry #searchInput:focus { border-color: var(--color-primary-border); }
+.pantry-history-trigger { position: relative; min-width: 0; }
 #viewPantry select.ios-input { background-color: var(--secondary-bg); border: 0; }
 #viewPantry .pantry-controls-row .ios-input {
   white-space: nowrap;
@@ -2911,7 +2902,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   white-space: nowrap;
   pointer-events: none;
 }
-.detail-card-photo-fed--overdue { background: var(--palette-ffe9c7); }
+.detail-card-photo-fed--overdue { background: var(--tone-week-bg); }
 
 .detail-card-shelf {
   position: relative;
@@ -3014,8 +3005,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   border-radius: var(--radius-card);
 }
 .page-header.page-hero-card {
-  /* Match the shared cat's background mask to the open header. */
-  --page-header-bg: var(--bg-cream);
   padding: var(--page-hero-inset);
 }
 @media (prefers-color-scheme: dark) {
@@ -3766,7 +3755,8 @@ html body #viewStats .feeding-tabs.feeding-tabs:has(> #statsSubTabSwitch) { disp
 }
 .effect-picker-foot { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 36px; margin: var(--space-10) 0 var(--space-12); padding-top: var(--space-6); border-top: 1px dashed var(--ghost-border); }
 .effect-picker-count { color: var(--text-muted); font-size: var(--fs-support); }
-.effect-picker-foot .ios-btn-text { min-height: 0; height: 100%; padding: 0 var(--space-4); border: 0; background: none; color: var(--text-tab-count-active); font: inherit; font-size: var(--fs-label); font-weight: var(--fw-heavy); cursor: pointer; }
+#itemForm .effect-picker-foot .ios-btn-text { position: relative; min-height: 0; height: 100%; padding: 0 var(--space-4); border: 0; background: none; color: var(--text-tab-count-active); font: inherit; font-size: var(--fs-label); font-weight: var(--fw-heavy); cursor: pointer; }
+#itemForm .effect-picker-foot .ios-btn-text::after { content: ""; position: absolute; inset: -8px -6px; }
 
 /* 已过期区块：紧凑版（外框 8 8 8 10，行高 32，列表上下各 2px，不留其他空白） */
 

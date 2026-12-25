@@ -253,17 +253,6 @@
 
 :is(#viewPantry, #pantryDetailBackdrop) .pantry-filters { padding: var(--space-12); }
 :is(#viewPantry, #pantryDetailBackdrop) .pantry-search-row { grid-template-columns: minmax(0, 1fr) 44px; gap: var(--space-8); margin-bottom: var(--space-10); }
-:is(#viewPantry, #pantryDetailBackdrop) #searchInput {
-  height: 44px;
-  min-height: 44px;
-  padding-left: 38px;
-  border: 1.5px solid var(--ghost-border);
-  border-radius: var(--radius-22);
-  background: var(--search-bg);
-  color: var(--ink);
-  font-size: var(--fs-body);
-}
-:is(#viewPantry, #pantryDetailBackdrop) .pantry-search-field svg { inset-inline-start: 14px; width: 17px; height: 17px; color: var(--icon-muted); }
 :is(#viewPantry, #pantryDetailBackdrop) #openStockHistoryBtn { width: 44px; height: 44px; min-height: 44px; }
 :is(#viewPantry, #pantryDetailBackdrop) #openStockHistoryBtn svg { width: 18px; height: 18px; color: var(--color-primary-text); }
 :is(#viewPantry, #pantryDetailBackdrop) .pantry-controls-row { gap: var(--space-8); }
@@ -467,7 +456,7 @@
 }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-when { font-weight: var(--fw-heavy); }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-duration { flex: none; margin: 0;
-  background: var(--palette-ffffff); color: var(--text-chip);
+  background: var(--page-card-bg); color: var(--text-chip);
 }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-line {
   margin-top: var(--space-4); overflow: hidden; color: var(--head-muted-raw); font-size: var(--fs-caption); text-overflow: ellipsis; white-space: nowrap;

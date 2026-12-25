@@ -361,7 +361,7 @@
 #itemModalBackdrop #itemForm .stock-form-price-row { display: block; }
 #itemModalBackdrop #itemForm #modalUnitPriceHint { display: none; }
 /* Stepper */
-#itemModalBackdrop #itemForm .stock-form-stepper { padding: 0 var(--space-4); }
+#itemModalBackdrop #itemForm .stock-form-stepper { overflow: visible; padding: 0 var(--space-4); } /* 不裁掉加减按钮的点按范围 */
 #itemModalBackdrop #itemForm .stock-form-stepper input.ios-input { padding: 0; text-align: center; font-size: var(--fs-title); font-weight: var(--fw-heavy); }
 #itemModalBackdrop #itemForm .stock-form-stepper > span { display: none; }
 /* Open: row 1 = count·outer | size·inner, row 2 = price | qty (read-only) */

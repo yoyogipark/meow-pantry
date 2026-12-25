@@ -90,7 +90,7 @@ function Filters({ view, actions }: { view: PantryView; actions: PantryActions }
   return (
     <section className="ios-card pantry-filters">
       <div className="pantry-search-row">
-        <div className="pantry-search-field">
+        <div className="search-field">
           <input id="searchInput" type="search" placeholder="搜索品牌、口味、位置" aria-label="搜索品牌、口味、位置" className="ios-input" ref={search} onInput={event => actions.search(event.currentTarget.value)} />
           <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
         </div>

@@ -94,7 +94,7 @@ export function HistorySheet({ view, actions }: { view: HistoryView; actions: Hi
       </div>
       <div className="history-scroll" data-page-scroll="" ref={scroller}>
         <Product view={view.product} />
-        <div id="historySearchField" className={cx('pantry-search-field history-search-field', view.single && 'hidden-view')}>
+        <div id="historySearchField" className={cx('search-field history-search-field', view.single && 'hidden-view')}>
           <input id="historySearchInput" type="search" placeholder="搜索品牌、商品名、备注" aria-label="搜索品牌、商品名、备注" className="ios-input" value={view.search} ref={search} />
           <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
         </div>

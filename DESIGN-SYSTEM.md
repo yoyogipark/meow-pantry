@@ -94,7 +94,6 @@
 | 取消 Ghost | `ios-btn ios-btn-ghost ios-btn-cancel` | 白底，1.5px 描边，最小宽 88 | 只用于取消、返回、稍后；永远放在主按钮左侧 | 取消、稍后确认 |
 | 弱强调 Tint | `ios-btn ios-btn-tint` | 淡橙底，橙字 | 次要但需要被看见的操作 | 撤销上次操作、＋ 添加费用项目 |
 | 文字链接 | `ios-btn-text` | 纯文字 `--text-link`，13px / 800；跳转类末尾带 ›；录入页的 `.stock-form-link`、记录弹窗的「换新包了 ›」同样 | 查看更多、跳转、清除筛选 | 体重历史 ›、清除筛选 |
-| 危险描边 | `ios-btn ios-btn-danger` | 白底，红字，红描边 | 卡片或弹窗里的危险入口；编辑页的删除一律用 `.delete-row`（§5.2） | 目前没有使用 |
 | 危险实心 | `ios-btn ios-btn-danger-solid` | 红底白字 | 只用于二次确认弹窗里的最终确认 | 确认删除 |
 | 图标按钮 | `icon-btn` | 圆形，米色底；`--lg` 为 36px；弹窗右上角的关闭键用 `icon-btn sheet-close`（32px，× 16px，点按范围 44） | 没有文字的操作 | 关闭 ×、更多 ⋮（一律用竖的 `more-vertical` 20px 图标，不用横的 ⋯） |
 
@@ -172,6 +171,7 @@
 | 弹出菜单 | 宽 176，外框用 `--popover-*`（与猫咪档案 ⋮ 弹窗相同），内边距 8，行间距 2，每项高 ≥ 44；详见 §5.2 | 按下为米色底；「删除」放最后，红色，上方加分隔线 |
 | 输入框、下拉、日期框 | 所有表单一样：高 `--field-h`（42）、圆角 `--field-radius`（14）、1px `--field-border`、`--field-bg` 米色底，字 14px；上面的字段名 13px / 800 `--text-title`，必填 `*` 用 `--text-danger`。单位、币种写在框里面，单位离框边 14px。样式只有 `css/controls.css` 9d 一条：输入框、下拉加 `.ios-input`，日期框 `.ios-date-wrap`，带单位的外面包 `.field-box`；各表单不另写高度、边框、底色和聚焦 | 聚焦时为橙描边 |
 | 下拉选择框 | 尺寸同上，右侧向下箭头 16px、离右边 10px（`--select-arrow`，全 App 只用这一个，不用上下双箭头） | 聚焦时为橙描边加淡橙光圈 |
+| 搜索框 | 外面包 `.search-field`，里面 `.ios-input` 加 17px 放大镜（`css/controls.css` 9e）：高 44、全圆角、1.5px `--ghost-border`、`--search-bg` 底，字 13px；粮仓、库存流水、就医历史共用，各页不另写 | 聚焦时为橙描边加淡橙光圈 |
 | 底部确认弹窗 | 白底、圆角 28、拖动条，没有图标和卡片；详见 §5.0 | 左 Ghost（米色底、无描边）、右主按钮，等宽、高 48、文字 16 / 700，不带彩色阴影 |
 
 - **下拉点开用哪种**：选项只是一个短词的（单位、币种、排序、状态）用系统自带的 `<select>`；一行里要看余量、日期、标签或照片的，用展开列表。同一个表单里只用一种：记录弹窗（喂食、用药、营养品、护理）全用展开列表，组件是 `Choice`（`src/ui/feed/parts.tsx`）和商品批次列表。只有两三个短选项、又要常点的（用药方式），用小胶囊直接选，不用下拉。
@@ -487,7 +487,7 @@ JS 里还有少量没迁移的行内样式，按页面逐页改，改完用截�
 - **四种填写页一样**（录入 / 编辑商品、创建 / 编辑资料、记录 / 编辑就医、记录弹窗）：卡片左右 `--page-gutter`（14；弹窗 16）、卡片之间 `--module-gap`（12）、圆角 20，吊牌标题 `--fs-heading`（18），输入框和字段名见 §5。
 - **选填分区**：默认收起，整行可点，右侧写「未填写 / 已填 N 项」，箭头在最右边，收起朝下、展开朝上（录入商品的「更多信息」统计：适口性、位置、渠道、备注、功效）。
 - **删除**：放在所有内容最后，用共通删除行 `.delete-row`（§5.2），点击后二次确认。
-- **未保存确认**：表单被改动（`input` / `change` / 点表单体里的按钮）后，返回、Esc 先弹「放弃这次修改？」：主按钮「继续编辑」，描边危险按钮「放弃修改」（`UI.openConfirm(..., { unsaved: true, alternativeLabel, onAlternative })`，`#confirmModalBackdrop.confirm-unsaved`）。保存后的内部关闭（`UI.closeItemModal`）不弹确认；用户主动关闭走 `UI.requestCloseItemModal`。
+- **未保存确认**：表单被改动（`input` / `change` / 点表单体里的按钮）后，返回、Esc 先弹「放弃这次修改？」：主按钮「继续编辑」，淡红底红字的「放弃修改」（`UI.openConfirm(..., { unsaved: true, alternativeLabel, onAlternative })`，`#confirmModalBackdrop.confirm-unsaved`）。保存后的内部关闭（`UI.closeItemModal`）不弹确认；用户主动关闭走 `UI.requestCloseItemModal`。
 - **档案侧三页和卡片**：见 `docs/design/profile.md`。
 - **快速记录弹窗**（喂食 / 用药 / 营养品 / 护理 / 体重）：右上 ✕ 或下滑关闭（`UI.bindSheetSwipeClose`，抓手和标题区加 `.sheet-swipe-zone`，向下拖过 90px 触发），底栏只放 1 个全宽主按钮，不叠第二层弹窗，不贴胶带。有未保存内容（喂食弹窗只算用户真实操作 `isTrusted`）时关闭先弹「放弃这次修改？」（同上）。
   - **记体重**是 `.profile-edit-sheet.weight-sheet` 底部弹窗（叠在档案首页上，不再是整页）：日期和体重同一排，备注单独一排；删除用 `.delete-row`（§5.2）。

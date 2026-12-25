@@ -763,13 +763,9 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 
 /* Medical history: search, summary card, month groups and the shared paw timeline. */
 .medical-search-row { display: flex; gap: var(--space-8); }
-.medical-search-row input {
-  flex: 1; min-width: 0; margin: 0; padding: 0 var(--space-14); color: var(--text-main); font: inherit; font-size: var(--fs-emph);
-}
-.medical-search-row input:focus { border-color: var(--md-accent); outline: none; }
+.medical-search-row .search-field { flex: 1; }
 .medical-filter-button {
   position: relative; display: inline-flex; flex: none; align-items: center; gap: var(--space-6); padding: 0 var(--space-14);
-  border: 1px solid var(--md-field-border);
   color: var(--md-accent-text); font: inherit; font-size: var(--fs-emph); font-weight: var(--fw-semibold); cursor: pointer;
 }
 .medical-filter-button::after { content: ""; position: absolute; inset: -2px 0; }
@@ -2073,10 +2069,7 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 #viewProfile .medical-history,
 #viewProfile .wh-page { display: flex; min-height: calc(100dvh - 150px); flex-direction: column; }
 #viewProfile .medical-search-row { flex: none; margin: var(--space-4) 0 var(--space-12); }
-#viewProfile .medical-search-row input,
-#viewProfile .medical-filter-button {
-  height: 44px; border: 1px solid var(--cp-field-border); border-radius: var(--radius-16); background: var(--cp-surface);
-}
+#viewProfile .medical-filter-button { height: 44px; border: 1.5px solid var(--ghost-border); border-radius: var(--radius-22); background: var(--search-bg); }
 #viewProfile .medical-filter-button[aria-expanded="true"] { border-color: var(--md-accent); }
 #viewProfile .medical-history-stats {
   flex: none; padding: var(--space-12) 0 var(--space-10); border-radius: var(--radius-24); background: var(--cp-surface); box-shadow: var(--cp-shadow);
@@ -3024,10 +3017,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #dailyMedReminders .med-reminder-more[open] > summary { display: none; }
 #dailyMedReminders .med-reminder-more[open] { display: grid; }
 
-/* quick feed: standalone scrolling row */
-#dailyQuickFeedBox .daily-quick-feed-strip::after { width: 44px; }
-#dailyQuickFeedTrack { padding-inline: var(--page-gutter, var(--space-16)) 0; }
-
 /* today totals */
 #dailyTotals .daily-heading { margin-bottom: var(--space-10); }
 #dailyTotals .daily-total-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -3091,15 +3080,15 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 
 #dailyTotals .daily-heading { align-items: center; justify-content: flex-start; gap: var(--space-8); }
 #dailyTotals .daily-total-datetag {
-  flex: none; background: var(--palette-f1e4d3); color: var(--text-muted);
+  flex: none; background: var(--secondary-bg); color: var(--text-muted);
 }
 #dailyTotals .daily-heading > .daily-total-meta { margin-left: auto; }
 #dailyTotals .daily-total-status { display: flex; align-items: center; gap: 5px; min-height: 20px; margin-top: 7px; }
 #dailyTotals .daily-total-badge { flex: none; }
-#dailyTotals .daily-total-badge[data-status="ok"] { background: var(--palette-e1f0dd); color: var(--tone-fresh-text); }
-#dailyTotals .daily-total-badge[data-status="low"] { background: var(--palette-f6e6d2); color: var(--tone-soon-text); }
-#dailyTotals .daily-total-badge[data-status="over"] { background: var(--palette-f7e9c8); color: var(--tone-soon-text); }
-#dailyTotals .daily-total-badge[data-status="none"] { background: var(--palette-efe6d8); color: var(--text-muted); }
+#dailyTotals .daily-total-badge[data-status="ok"] { background: var(--history-ok-bg); color: var(--tone-fresh-text); }
+#dailyTotals .daily-total-badge[data-status="low"] { background: var(--history-low-bg); color: var(--tone-soon-text); }
+#dailyTotals .daily-total-badge[data-status="over"] { background: var(--history-over-bg); color: var(--tone-soon-text); }
+#dailyTotals .daily-total-badge[data-status="none"] { background: var(--secondary-bg); color: var(--text-muted); }
 #dailyTotals .daily-total-note { min-width: 0; overflow: hidden; color: var(--text-muted); font-size: var(--fs-caption); text-overflow: ellipsis; white-space: nowrap; }
 
 /* ===== v6: header count text; rows share one two-column grid ===== */

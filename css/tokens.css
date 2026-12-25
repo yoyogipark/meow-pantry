@@ -20,7 +20,6 @@
   --control-border: #D6D3D1;
   --secondary-bg: #F3EADB;
   --secondary-text: #8A5A3A;
-  --page-header-bg: #FBF5ED;
   --page-header-subtitle: #806B59;
   --care-reminder-card-bg: #FFFDF6;
 
@@ -856,7 +855,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-75634d: #75634d;
   --palette-907b61: #907b61;
   --palette-f6f2ed: #f6f2ed;
-  --palette-f6e6d2: #f6e6d2;
   --palette-b89b76: #b89b76;
   --palette-3b342b: #3b342b;
   --palette-ead9c3: #ead9c3;
@@ -874,13 +872,10 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-f7f1e8: #f7f1e8;
   --palette-fffdfa: #fffdfa;
   --palette-c1a77f: #c1a77f;
-  --palette-ffe9c7: #ffe9c7;
-  --palette-efe6d8: #efe6d8;
   --palette-f7f0e5: #f7f0e5;
   --palette-f5eee3: #f5eee3;
   --palette-a18b68: #a18b68;
   --palette-d0b88f: #d0b88f;
-  --palette-f7e9c8: #f7e9c8;
   --palette-f3dc96: #f3dc96;
   --palette-fbf0ca: #fbf0ca;
   --palette-fffefa: #fffefa;
@@ -893,7 +888,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-edf2e6: #edf2e6;
   --palette-e4f1d9: #e4f1d9;
   --palette-9cc38a: #9cc38a;
-  --palette-e1f0dd: #e1f0dd;
   --palette-4f7650: #4f7650;
   --palette-5e9e6a: #5e9e6a;
   --palette-ddf0e2: #ddf0e2;

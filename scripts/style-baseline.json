@@ -2,11 +2,11 @@
   "colorFunctions": {},
   "palette": {
     "css/controls.css": 6,
-    "css/pantry.css": 2,
+    "css/pantry.css": 1,
     "css/stock-form.css": 2,
     "css/daily.css": 3,
-    "css/styles.css": 17,
-    "css/profile.css": 276
+    "css/styles.css": 16,
+    "css/profile.css": 271
   },
   "midFontSizes": {
     "css/controls.css": 2,
