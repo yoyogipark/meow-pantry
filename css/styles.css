@@ -580,6 +580,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .compact-summary-progress { display: block; height: 3px; margin-top: 5px; overflow: hidden; border-radius: var(--radius-3); background: var(--status-neutral-bg); }
 .compact-summary-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--compact-progress); }
 .compact-summary-progress.is-empty { visibility: hidden; }
+/* 到期或过期：剩余是 0，底槽用淡红 */
+.compact-summary-progress.is-over { background: var(--compact-bg); }
 .compact-swipe-action {
   position: absolute; inset: 0 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 3px; width: 88px; border: 0; background: var(--accent); color: var(--text-on-accent); font: inherit; font-size: var(--fs-support); cursor: pointer;

@@ -280,12 +280,13 @@ export function buildCompactRow(reader: StockReader, item: LegacyItem): CompactR
   const stock = '在库 ' + Utils.formatQuantity(Number(item.quantity) || 0, unit) + ' · 开封 ' + Utils.formatNumber(opened ? Math.max(1, openStock(app, item).packages) : 0) +
     (used > 0 ? ' · ' + (item.discardedCount ? '核销 ' : '已用 ') + Utils.formatNumber(used) : '');
   const { tone } = Utils.formatDays(days);
-  const left = showOpening ? openPercent(item, openDays) : shelfPercent(app, item, expDays);
+  // 和详细卡片一样，条越长剩得越多
+  const percent = showOpening ? openPercent(item, openDays) : shelfPercent(app, item, expDays);
   const swipe = swipeAction(app, item);
   return {
     key: item.id, archived: false, soldOut: false, status, name: item.name, spec, stock, swipe, cover: coverOf(app, item),
     tone: tone === 'unknown' ? 'unknown' : tone === 'expired' || tone === 'urgent' ? 'danger' : tone === 'warning' ? 'warning' : 'ok',
-    tier: tierOf(app, days, showOpening), brand: joined([item.brand, category, Utils.isSnackCan(item) && '罐头'], ' · '), percent: left === null ? null : 100 - left,
+    tier: tierOf(app, days, showOpening), brand: joined([item.brand, category, Utils.isSnackCan(item) && '罐头'], ' · '), percent,
     label: '查看批次详情：' + joined([item.brand, category, item.name, spec, status, stock], '，') + swipeHint(swipe.label)
   };
 }

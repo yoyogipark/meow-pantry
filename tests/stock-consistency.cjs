@@ -2362,8 +2362,9 @@ async function run() {
   assert.equal(compactOpened.querySelector('.compact-swipe-action use').getAttribute('href'), '#feed-paw');
   assert.doesNotMatch(compactOpened.textContent, /😋/);
   assert.equal(compactOpened.querySelector('.compact-summary-status').textContent, '开封过期 1 天');
-  assert.equal(compactOpened.querySelector('.compact-summary-progress span').style.width, '100%');
-  assert.equal(compactUnopened.querySelector('.compact-summary-progress span').style.width, '0%');
+  assert.equal(compactOpened.querySelector('.compact-summary-progress span').style.width, '0%', '已过期，剩余是 0');
+  assert.ok(compactOpened.querySelector('.compact-summary-progress').classList.contains('is-over'));
+  assert.equal(compactUnopened.querySelector('.compact-summary-progress span').style.width, '100%');
   assert.equal(w.document.querySelector('.compact-stock-card[data-id="' + multiCardItem.id + '"] .compact-summary-status').textContent, '开封剩 1 天');
   compactOpened.querySelector('.compact-row-main').click();
   assert.ok(!el('pantryDetailBackdrop').classList.contains('hidden-view'));
@@ -2447,7 +2448,7 @@ async function run() {
     const detailed = holder.querySelector('.detail-card-open-progress');
     const compactPercent = Number.parseFloat(row.querySelector('.compact-summary-progress span').style.width);
     const detailedPercent = Number.parseFloat(detailed.querySelector('.progress-bar').style.width);
-    assert.equal(compactPercent + detailedPercent, 100);
+    assert.equal(compactPercent, detailedPercent, '极简和详细的进度条一样长');
     assert.ok(detailed.classList.contains('detail-card-open-progress--' + tone));
     assert.ok(row.classList.contains('compact-tone--' + (tone === 'fresh' ? 'ok' : tone === 'urgent' ? 'danger' : tone)));
   }
@@ -2460,7 +2461,7 @@ async function run() {
     assert.equal(Number.parseFloat(holder.querySelector('[data-open-progress] .progress-bar').style.width),
       Math.max(0, remaining) / 20 * 100);
   }
-  for (const [remaining, tone, expectedWidth] of [[-2, 'expired', 100], [0, 'urgent', 100], [3, 'urgent', 97], [4, 'warning', 96], [12, 'warning', 88], [14, 'warning', 86], [15, 'fresh', 85]]) {
+  for (const [remaining, tone, expectedWidth] of [[-2, 'expired', 0], [0, 'urgent', 0], [3, 'urgent', 3], [4, 'warning', 4], [12, 'warning', 12], [14, 'warning', 14], [15, 'fresh', 15]]) {
     const item = make('packaging-progress', 1, '罐', {
       prodDate: utils.shiftDaysFromToday(remaining - 100), expDate: utils.shiftDaysFromToday(remaining),
       isOpened: true, openedDate: today, openDaysLimit: 20
@@ -2469,8 +2470,8 @@ async function run() {
     const row = el('pantryList').querySelector('.compact-stock-card');
     const holder = batchDetail(item.id);
     assert.equal(row.querySelector('.compact-summary-status').textContent, utils.formatExpiryShort(remaining, false));
-    assert.equal(Number.parseFloat(row.querySelector('.compact-summary-progress span').style.width), expectedWidth);
-    assert.equal(Number.parseFloat(holder.querySelector('[data-shelf-progress] .progress-bar').style.width) + expectedWidth, 100);
+    assert.equal(Math.round(Number.parseFloat(row.querySelector('.compact-summary-progress span').style.width)), expectedWidth);
+    assert.equal(Math.round(Number.parseFloat(holder.querySelector('[data-shelf-progress] .progress-bar').style.width)), expectedWidth);
     const expiryBadge = holder.querySelector('.detail-card-expiry-days');
     assert.equal(expiryBadge.textContent, utils.formatExpiryShort(remaining, false).replace(/ /g, ''));
     assert.equal(expiryBadge.getAttribute('aria-label'), utils.formatExpiryShort(remaining, false));
