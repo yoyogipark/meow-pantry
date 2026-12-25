@@ -31,18 +31,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
     var(--tray-bg);
   box-shadow: none;
 }
-#viewDaily #dailyHome .calendar-tray::before {
-  content: "";
-  position: absolute;
-  left: 26px; top: -8px;
-  width: 54px; height: 16px;
-  background: var(--tape-blue);
-  opacity: .92;
-  transform: rotate(-4deg);
-  z-index: 3;
-  pointer-events: none;
-}
-
 /* ---------- 4.2 Month row ---------- */
 #viewDaily #dailyHome .calendar-tray .daily-week-heading {
   display: grid;
@@ -137,13 +125,13 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 
 /* ---------- 5. 护理提醒：白卡，标题一条淡黄；收起时只看到淡黄这条，展开后一行一项、虚线隔开 ---------- */
 #viewDaily #dailyHome #dailyMedReminders .med-reminder-group {
-  overflow: hidden; border: var(--page-card-border); border-radius: var(--page-card-radius); background: var(--page-card-bg); box-shadow: var(--page-card-shadow);
+  overflow: hidden; border: 1px solid var(--tone-soon-border); border-radius: var(--page-card-radius); background: var(--page-card-bg); box-shadow: var(--page-card-shadow);
 }
-#viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary { height: auto; min-height: 54px; padding: 9px var(--space-14); gap: var(--space-10); background: var(--remind-bg); }
+#viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary { height: auto; min-height: 54px; padding: 9px var(--space-14); gap: var(--space-8); background: var(--remind-bg); }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary .med-reminder-icon {
-  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--page-card-bg); color: var(--remind-icon);
+  display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: var(--radius-10); background: var(--remind-tile); color: var(--text-title);
 }
-#viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary .med-reminder-icon svg { width: 20px; height: 20px; color: var(--remind-icon); }
+#viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary .med-reminder-icon svg { width: 16px; height: 16px; color: var(--text-title); }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-heading { height: 20px; flex-wrap: nowrap; align-items: center; gap: var(--space-8); white-space: nowrap; }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-heading strong {
   color: var(--ink); font-size: var(--fs-title); font-weight: var(--fw-heavy); line-height: 20px; white-space: nowrap;
@@ -358,7 +346,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   min-height: 110px; padding: var(--space-6) var(--space-10); border: 7px solid transparent; border-radius: var(--radius-18); box-shadow: var(--mood-note-shadow);
   background:
     linear-gradient(var(--card-tint) 0 0) padding-box,
-    repeating-conic-gradient(var(--check-2) 0 25%, var(--check-1) 0 50%, var(--edge) 0 75%, var(--check-1) 0) 0 0 / 16px 16px border-box;
+    repeating-conic-gradient(var(--check-2) 0 25%, var(--edge) 0 50%) 50% 50% / 16px 16px border-box;
 }
 .meal-now .cat-magnet { top: -21px; width: 30px; height: 24px; margin-left: -15px; }
 .meal-photos > span { display: block; padding: var(--space-4); border-radius: var(--radius-8); background: var(--meal-frame); box-shadow: var(--note-shadow); }

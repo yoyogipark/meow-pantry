@@ -520,7 +520,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   --overdue-text: #A8444E;
   --row-bg: #FFFAF2;
   --track: #EDE3D3;
-  --remind-icon: #7A6320;
+  --remind-tile: #F8DA8E;
   --record-paw: #E8933F;
   --record-amount: #B34A15;
   --record-faint: #B7A290;
@@ -537,7 +537,7 @@ html:has(#viewSettings:not(.hidden-view)) {
     --overdue-text: #FF8A8F;
     --row-bg: var(--control-bg);
     --track: #3A302A;
-    --remind-icon: #EBC85E;
+    --remind-tile: #90763A;
     --record-amount: #F7A56B;
     --record-faint: #8F8173;
   }
