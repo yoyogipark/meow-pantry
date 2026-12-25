@@ -21,7 +21,7 @@ export function Dates({ view, values, actions, shell }: { view: StockFormView['d
       <div className="stock-form-date-grid">
         <div id="stockProductionField" className={cx(!view.showProduced && 'hidden-view')}>
           <label htmlFor="fieldProdDate">{'生产日期 '}<Required className="stock-date-star" /><span id="productionDatePending" className={cx(!view.producedPending && 'hidden-view')}>待确认</span></label>
-          <DateBox id="fieldProdDate" value={values.produced} pending={view.producedPending} onClick={actions.confirmProduced} />
+          <DateBox id="fieldProdDate" value={values.produced} onClick={actions.confirmProduced} />
         </div>
         <div id="stockExpiryField" className={cx(!view.showExpires && 'hidden-view')} data-tier={tier}>
           <label htmlFor="fieldExpDate">

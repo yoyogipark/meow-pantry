@@ -622,10 +622,6 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   margin-top: 7px;
 }
 
-.purchase-packaging-grid .ios-input {
-  margin-top: var(--space-4);
-}
-
 .purchase-packaging-preview, .purchase-packaging-note {
   margin: var(--space-6) 0 0;
   overflow-wrap: anywhere;
@@ -1323,7 +1319,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 
 :is(#itemForm, #feedForm, .date-sheet, .meal-auto-card) {
   --stock-control-height: 40px;
-  --stock-unit-font-size: var(--fs-emph);
   --stock-field-inset: 12px;
 }
 
@@ -1381,7 +1376,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 #itemForm .stock-date-icon { position: absolute; inset-inline-end: 12px; pointer-events: none; }
 #fieldExpDateInlineEstimate { position: absolute; inset-inline-end: 36px; pointer-events: none; }
 #itemModalBackdrop.is-editing-item #fieldExpDateInlineEstimate { display: none; }
-#itemForm .ios-date-wrap.stock-form-date-pending { border-color: var(--status-warning-progress); }
 #productionDatePending { color: var(--status-warning-text); margin-inline-start: 3px; }
 
 .stock-form-chips {
@@ -1445,7 +1439,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 #itemForm :is(button, summary, .purchase-packaging-toggle):where(:not(.choice-chip, .filter-chip, .stepper-btn, .seg > button)) {
   min-height: 44px;
 }
-#itemForm :is(button, summary, input, select):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+#itemForm :is(button, summary, input:not(.ios-input)):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 #itemForm.validation-attempted .is-invalid,
 #itemForm.validation-attempted :is(.ios-date-wrap, .field-box):has(.is-invalid) { border-color: var(--status-danger-text); }
 
@@ -1616,15 +1610,8 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 .stock-form-suffix input { padding-inline-end: 34px !important; }
 #itemForm:not(:has(#fieldPackagingEnabled:checked)) #fieldQty { padding-inline-end: 9px !important; }
 #itemForm:not(:has(#fieldPackagingEnabled:checked)) #stockQuantityUnit { display: none; }
-.stock-form-suffix span {
-  position: absolute;
-  inset-inline-end: 9px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--text-muted);
-  font-size: var(--stock-unit-font-size);
-  pointer-events: none;
-}
+/* 单位浮在输入框上，点单位也能点到输入框；离右边的距离、颜色和字号用共通的 .field-box */
+.stock-form-suffix > span { position: absolute; inset-inline-end: 0; top: 50%; transform: translateY(-50%); pointer-events: none; }
 #itemForm input[type="number"] { appearance: textfield; }
 #itemForm input::-webkit-inner-spin-button,
 #itemForm input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
@@ -1668,9 +1655,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   min-height: 40px;
   max-height: 40px;
   padding-inline: var(--space-10);
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-10);
-  background: var(--control-bg);
 }
 #itemForm :is(.flavor-name-field [data-flavor-name], .flavor-row [data-flavor-name-display],
   #stockFlavorRatings [data-flavor-rating-name]) { font-size: var(--fs-support); }
@@ -2694,9 +2678,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 .feed-stock-option-text { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .feed-stock-choices button[aria-pressed="true"] {
   background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent-strong);
-}
-#feedForm #feedStockPickerTrigger {
-  border-color: var(--control-border); box-shadow: none;
 }
 #feedForm #feedStockPickerTrigger:focus-visible {
   outline: 2px solid var(--accent-strong); outline-offset: 2px;

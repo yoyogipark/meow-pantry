@@ -159,7 +159,7 @@ textarea.ios-input { height: auto; padding-block: 9px; line-height: 22px; resize
 .field-box > span { flex: none; color: var(--text-muted); font-size: var(--fs-body); font-weight: var(--fw-regular); }
 .field-box > span:first-child { padding-left: var(--space-14); }
 .field-box > span:first-child + .ios-input { padding-left: var(--space-6); }
-.field-box > span:last-child { padding-right: var(--space-14); }
+.field-box > span:not(:first-child) { padding-right: var(--space-14); }
 
 /* ---------- 9c · 开关：全 App 只有这一条（DESIGN-SYSTEM.md §4）；打开的颜色要换只设 --switch-on ---------- */
 html body input[type="checkbox"][role="switch"] {

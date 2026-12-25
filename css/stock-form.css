@@ -409,7 +409,6 @@
 }
 #itemModalBackdrop #itemForm #stockPurchasePackaging:has(#fieldPackagingEnabled:checked) .stock-form-stepper > span {
   display: inline;
-  padding: 0;
   color: var(--qty-ink);
   font-size: var(--fs-body);
   font-weight: var(--fw-heavy);

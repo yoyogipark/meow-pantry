@@ -26,7 +26,7 @@ export function WeightSheet({ view, shell, actions }: { view: WeightSheetView; s
       }}>
       <section className="profile-edit-sheet weight-sheet" role="dialog" aria-modal="true" aria-labelledby="weightSheetTitle" ref={sheet}>
         <span className="sheet-grip sheet-swipe-zone" aria-hidden="true" />
-        <div className="profile-editor-title-row compact-editor-header sheet-swipe-zone" ref={header}>
+        <div className="profile-editor-title-row compact-editor-header sheet-swipe-zone has-scroll-divider" ref={header}>
           <h3 id="weightSheetTitle">{title}</h3>
           <button type="button" className="icon-btn sheet-close" data-action="profile-back" aria-label={'关闭' + title} onClick={close}><LineIcon name="close" size={20} /></button>
         </div>

@@ -79,12 +79,12 @@ export function Icon({ size, stroke = 1.8, children }: { size: number; stroke?: 
 }
 
 /** 日期框：显示统一样式的文字，点到的是系统的日期选择。 */
-export function DateBox({ id, value, pending, badge, invalid, describedBy, disabled, required, min, max, input, onClick }: {
-  id: string; value: string; pending?: boolean; badge?: ReactNode; invalid?: boolean; describedBy?: string; disabled?: boolean;
+export function DateBox({ id, value, badge, invalid, describedBy, disabled, required, min, max, input, onClick }: {
+  id: string; value: string; badge?: ReactNode; invalid?: boolean; describedBy?: string; disabled?: boolean;
   required?: boolean; min?: string; max?: string; input?: Ref<HTMLInputElement>; onClick?(): void;
 }) {
   return (
-    <div className={cx('ios-date-wrap', pending && 'stock-form-date-pending')}>
+    <div className="ios-date-wrap">
       <span id={id + 'Text'} className={cx('ios-date-display', !value && 'is-placeholder')}>{value || '选择日期'}</span>
       {badge}
       <svg className="stock-date-icon" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
