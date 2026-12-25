@@ -145,7 +145,7 @@ function PhotoPicker({ view, actions }: { view: MedicalEditorView; actions: Medi
         </label>
       </div>
       <div className="fm-orig-row">
-        <label className="medical-attachment-original"><input type="checkbox" data-medical-original="" ref={original} />{' 保留原图 '}<span>（含位置信息）</span></label>
+        <label className="medical-attachment-original"><input type="checkbox" className="confirm-extra-check" data-medical-original="" ref={original} />{' 保留原图 '}<span>（含位置信息）</span></label>
         <p className="medical-attachment-hint">默认压缩 · 上限 100 MB</p>
       </div>
       <p className="medical-note" data-medical-attachment-progress="" role="status">{view.photoProgress}</p>
@@ -282,7 +282,7 @@ export function MedicalEditor({ view, money, shell, actions }: { view: MedicalEd
               <div className="medical-followup-extra" hidden={!followUp}>
                 <div className="medical-grid">
                   <Select name="reminderDays" label="应用内提醒" options={[['', '不提醒'], ['0', '当天'], ['1', '提前 1 天'], ['3', '提前 3 天'], ['7', '提前 7 天']].map(([value, label]) => <option key={value} value={value}>{label}</option>)} />
-                  <label className="medical-checkbox"><input type="checkbox" name="reminderCompleted" defaultChecked={Boolean(initial.reminderCompleted)} />{' 已完成复诊'}</label>
+                  <label className="medical-checkbox"><input type="checkbox" role="switch" name="reminderCompleted" defaultChecked={Boolean(initial.reminderCompleted)} />{' 已完成复诊'}</label>
                 </div>
                 <p className="medical-reminder-note">应用内提醒仅在 App 内显示，不发送系统通知。</p>
               </div>

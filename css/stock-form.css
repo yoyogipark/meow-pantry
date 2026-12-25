@@ -77,7 +77,7 @@
 #itemModalBackdrop .stock-form-body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-10);
+  gap: var(--module-gap);
   padding: 0 var(--space-14) var(--space-14);
   background: var(--sheet-bg);
 }
@@ -124,7 +124,7 @@
 #itemModalBackdrop [data-form-cat="supplies"] svg { color: var(--cat-supplies-ink); }
 
 /* ---------- Cards ---------- */
-#itemModalBackdrop #itemForm :is(.stock-form-section, #stockPurchasePackaging, #stockFormDates, #batchOpeningCard, #stockFormMore[open], #stockUsageConfig) {
+#itemModalBackdrop #itemForm :is(.stock-form-section, #stockPurchasePackaging, #stockFormDates, #batchOpeningCard, #stockFormMore[open], #stockUsageConfig:is([open], .stock-usage-inline)) {
   margin: 0;
   padding: 0 13px 13px;
   border: 1px solid var(--card-border);
@@ -859,12 +859,13 @@
 #itemModalBackdrop #itemForm #openingDaysLeft.is-urgent { color: var(--tone-expired-text); }
 
 /* ---------- 更多信息 ---------- */
-#itemModalBackdrop #itemForm #stockFormMore {
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig) {
+  padding: 0;
   border: 1px solid var(--card-border);
-  border-radius: var(--radius-18);
+  border-radius: var(--radius-20);
   background: var(--card-bg);
 }
-#itemModalBackdrop #itemForm #stockFormMore > summary {
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig) > summary {
   display: flex;
   align-items: center;
   gap: var(--space-8);
@@ -876,8 +877,8 @@
   font-weight: var(--fw-heavy);
   list-style: none;
 }
-#itemModalBackdrop #itemForm #stockFormMore > summary::-webkit-details-marker { display: none; }
-#itemModalBackdrop #itemForm #stockFormMore > summary::after {
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig) > summary::-webkit-details-marker { display: none; }
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig) > summary::after {
   content: "";
   width: 16px;
   height: 16px;
@@ -886,12 +887,10 @@
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-#itemModalBackdrop #itemForm #stockFormMore .stock-form-more-hint { margin-left: auto; white-space: nowrap; }
-#itemModalBackdrop #itemForm #stockFormMore[open] { border-radius: var(--radius-20); padding: 0 13px 13px; }
-#itemModalBackdrop #itemForm #stockFormMore[open] > summary { height: auto; min-height: 28px; margin-top: var(--space-12); padding: 0; }
-#itemModalBackdrop #itemForm #stockFormMore[open] > summary .stock-form-more-hint { font-size: 0; }
-#itemModalBackdrop #itemForm #stockFormMore[open] > summary .stock-form-more-hint::after { content: "收起"; color: var(--orange-text); font-size: var(--fs-support); font-weight: var(--fw-heavy); }
-#itemModalBackdrop #itemForm #stockFormMore[open] > summary::after { background: var(--orange-text); }
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig) .stock-form-more-hint { margin-left: auto; white-space: nowrap; }
+#itemModalBackdrop #itemForm :is(#stockFormMore[open], #stockUsageConfig:is([open], .stock-usage-inline)) { padding: 0 13px 13px; }
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig)[open] > summary { height: auto; min-height: 28px; margin-top: var(--space-12); padding: 0; }
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig)[open] > summary::after { background: var(--orange-text); }
 #itemModalBackdrop #itemForm #palatabilityGroup { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 #itemModalBackdrop #itemForm #palatabilityGroup .pill-chip {
   display: flex;
@@ -970,8 +969,8 @@
 #itemModalBackdrop #itemForm #pickPhotoBtn span { font-size: inherit; line-height: 1.2; }
 #itemModalBackdrop #itemForm .stock-form-photo:not(.has-photos) #pickPhotoBtn { flex-direction: row; }
 #itemModalBackdrop #itemForm .stock-form-section > .stock-form-note { display: none; }
-#itemModalBackdrop #itemForm #stockFormMore > summary::after { border: 0; transform: none; }
-#itemModalBackdrop #itemForm #stockFormMore[open] > summary::after { transform: rotate(180deg); }
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig) > summary::after { border: 0; transform: none; }
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig)[open] > summary::after { margin-left: auto; transform: rotate(180deg); }
 #itemModalBackdrop #itemForm #flavorSuggestions .pill-chip span { padding: 0; border: 0; background: transparent; }
 #itemModalBackdrop #itemForm #flavorFields:not(.hidden-view) { display: flex; flex-direction: column; }
 #itemModalBackdrop #itemForm #flavorQuickActions { display: contents; }
@@ -983,7 +982,9 @@
 #itemModalBackdrop #itemForm #flavorReasonWrap { order: 5; }
 #itemModalBackdrop #itemForm .stock-form-missing-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
 #itemModalBackdrop [data-form-mode="edit"] #itemForm #stockFormDates :is(#stockProductionField, #stockExpiryField) .stock-date-star { display: none; }
-#itemModalBackdrop #itemForm #stockFormMore .stock-form-more-body { padding: 0; }
+/* 字段标签自带 11px 上边距，行与行之间不再另加 */
+#itemModalBackdrop #itemForm #stockFormMore .stock-form-more-body { gap: 0; padding: 0; }
+#itemModalBackdrop #itemForm #stockFormMore .stock-form-more-body > :is(#stockFormDates, #stockEffectTagsField, :has(> #stockEffectTagsField)) { margin-top: var(--space-12); }
 
 /* Preset chip rows span the full card width and wrap back to the left edge */
 #itemModalBackdrop #itemForm #itemPackageWeight > #stockWeightPresets { grid-column: 1 / -1; }
@@ -1054,11 +1055,11 @@ html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag .stock-e
 #itemModalBackdrop .stock-edit-stock .cat-stock-bar { gap: var(--space-4); }
 #itemModalBackdrop .stock-edit-stock .cat-stock-bar > * { width: 44px; }
 /* 「更多信息」摘要：右侧 S 号胶囊（未填写 / 已填 N 项） */
-#itemModalBackdrop #itemForm #stockFormMore .stock-form-more-hint {
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig) .stock-form-more-hint {
   display: inline-flex; align-items: center; box-sizing: border-box; height: 20px; padding: 0 var(--space-8); border-radius: var(--radius-10); background: var(--disclosure-pill-bg);
   color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-heavy); line-height: 1;
 }
-#itemModalBackdrop #itemForm #stockFormMore[open] > summary .stock-form-more-hint { display: none; }
+#itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig)[open] > summary .stock-form-more-hint { display: none; }
 
 /* 编辑组合包装时，总数变动后「剩余数量」短暂高亮 */
 #itemModalBackdrop #itemForm .stock-form-suffix.is-flash { animation: stock-qty-flash 0.9s ease-out; }
@@ -1071,5 +1072,3 @@ html body #itemModalBackdrop .form-hang-tag.form-hang-tag.form-hang-tag .stock-e
 }
 /* 备注：和上面的字段隔开（式样见 css/controls.css 第 34 组） */
 #itemModalBackdrop #itemForm .note-field { margin-top: var(--space-12); }
-/* 都还没填时，「添加功效」「添加备注」挨着放 */
-#itemModalBackdrop #itemForm .effect-field:not(.hidden-view) + .note-field.is-empty { margin-top: 0; }

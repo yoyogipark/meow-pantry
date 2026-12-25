@@ -342,6 +342,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   /* 共通输入框（米色底 + 浅描边）：录入商品弹窗内另有同值定义，开封日期选择等弹窗外控件用这里 */
   --field-bg: #FBF6EC;
   --field-border: #F1E4D3;
+  --field-h: 42px; --field-radius: var(--radius-14); /* 所有表单的输入框、下拉、日期框 */
   --note-dash: #DCC9AA;
   /* 弹出菜单外框（猫咪档案 ⋮、库存卡片 ⋮ 共用）：近白奶油底、浅描边、圆角 20、暖色阴影 */
   --popover-bg: #FFFDF8;
@@ -813,10 +814,9 @@ html:has(#viewSettings:not(.hidden-view)) {
 :root {
   --photo-frame-pad: 3px; --photo-frame-radius: var(--radius-14); --photo-frame-border: var(--card-border-warm);
   --photo-frame-bg: var(--page-card-bg); --photo-frame-shadow: 0 2px 6px rgba(120, 80, 40, .14);
-  --medical-field-h: 44px; --medical-field-radius: var(--radius-12);
   --medical-step-dot: 22px; --medical-step-line: 2px;
   --medical-cal-w: 48px;
-  --fm-bar-height: 76px;
+  --fm-bar-height: 72px;
   /* 理赔进度圆点上的对勾 / 猫爪：深浅模式都用白色（圆点是主题橙 / 成功绿 / 危险红实心） */
   --step-dot-ink: #FFFFFF;
   /* 「猫咪档案 › 就医记录」卡的浅绿点点纸（冰箱贴主题的 --fh-gcard / --fh-gdot / --fh-gborder 引用这里） */
@@ -837,7 +837,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-fbeae8: #fbeae8;
   --palette-c9a59f: #c9a59f;
   --palette-b3402a: #b3402a;
-  --palette-d9482b: #d9482b;
   --palette-f0d8d0: #f0d8d0;
   --palette-be8069: #be8069;
   --palette-f27a4a: #f27a4a;
@@ -945,7 +944,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-e6edc6: #e6edc6;
   --palette-c9db94: #c9db94;
   --palette-8fa84a: #8fa84a;
-  --palette-5e7330: #5e7330;
   --palette-4a5c26: #4a5c26;
   --palette-7fa03f: #7fa03f;
   --palette-edf2e6: #edf2e6;

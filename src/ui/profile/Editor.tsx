@@ -21,7 +21,7 @@ function Disclosure({ title, hint, icon, filled, className, children }:
         </span>
         <span className="profile-editor-summary-end">
           <small className="disclosure-pill" data-profile-summary="">{filled ? '已填 ' + filled + ' 项' : '未填写'}</small>
-          <span className="profile-editor-summary-arrow"><UiIcon name="chevron-right" /></span>
+          <span className="medical-group-arrow" aria-hidden="true"><UiIcon name="chevron-down" /></span>
         </span>
       </summary>
       <div className="profile-editor-disclosure-content">{children}</div>

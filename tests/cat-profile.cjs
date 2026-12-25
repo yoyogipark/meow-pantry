@@ -495,7 +495,7 @@ assert.equal(profileForm.querySelector('.profile-photo-options'), null, 'no add-
 profileForm.querySelector('.profile-photo-camera').click();
 assert.equal(photoPickerClicks, 2, 'the camera badge opens the existing native file picker');
 assert.ok(profileForm.querySelector('.profile-insurance-editor summary use[href="#ui-lock"]'));
-assert.ok(profileForm.querySelector('.profile-insurance-editor summary use[href="#ui-chevron-right"]'));
+assert.ok(profileForm.querySelector('.profile-insurance-editor summary use[href="#ui-chevron-down"]'));
 assert.ok(profileRoot.querySelector('.profile-back .profile-line-icon--chevron-left, .profile-back svg'));
 assert.doesNotMatch(profileForm.textContent, /PROFILE DETAILS/);
 const moreDetails = profileForm.querySelector('.profile-more-editor');

@@ -682,10 +682,10 @@ html body .subpage-header .subpage-tag .page-hero-copy .page-title { font-size: 
 /* 开关行：46×28 的开关，和记喂食、录入商品的一样 */
 .date-sheet-switch { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); box-sizing: border-box; min-height: 52px; margin-top: var(--space-12); padding: var(--space-10) 0; border-top: 1px solid var(--field-border); cursor: pointer; }
 .date-sheet-switch > span { display: grid; gap: var(--space-2); min-width: 0; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
-.date-sheet-switch input[role="switch"] { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 46px; height: 28px; margin: 0; border: 0; border-radius: var(--radius-14); background: var(--switch-off); cursor: pointer; }
-.date-sheet-switch input[role="switch"]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--switch-thumb); transition: transform .15s ease; }
-.date-sheet-switch input[role="switch"]:checked { background: var(--color-primary); }
-.date-sheet-switch input[role="switch"]:checked::after { transform: translateX(18px); }
+:is(.date-sheet-switch, .medical-checkbox) input[role="switch"] { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 46px; height: 28px; margin: 0; border: 0; border-radius: var(--radius-14); background: var(--switch-off); cursor: pointer; }
+:is(.date-sheet-switch, .medical-checkbox) input[role="switch"]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--switch-thumb); transition: transform .15s ease; }
+:is(.date-sheet-switch, .medical-checkbox) input[role="switch"]:checked { background: var(--color-primary); }
+:is(.date-sheet-switch, .medical-checkbox) input[role="switch"]:checked::after { transform: translateX(18px); }
 .confirm-sheet .sheet-card > .date-sheet-switch:last-child { border-bottom: 0; }
 .date-sheet-switch small { color: var(--text-muted); font-size: var(--fs-body); font-weight: var(--fw-regular); }
 
@@ -741,7 +741,6 @@ html body .delete-row.delete-row.delete-row {
   background: var(--page-card-bg); box-shadow: none; color: var(--danger-text); font: inherit; text-align: start; text-decoration: none; cursor: pointer;
 }
 html body .delete-row.delete-row.delete-row.hidden-view { display: none; }
-html body #medicalForm .delete-row.delete-row.delete-row { margin-bottom: var(--space-14); }
 html body .delete-row.delete-row.delete-row:active { background: var(--ghost-pressed); }
 .delete-row-copy { display: grid; flex: 1; gap: var(--space-2); min-width: 0; }
 .delete-row-copy strong { color: var(--danger-text); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
@@ -834,7 +833,7 @@ html body .delete-row.delete-row.delete-row:active { background: var(--ghost-pre
 .confirm-extra { display: flex; align-items: center; gap: var(--space-10); min-height: 34px; cursor: pointer; }
 .confirm-extra-check {
   appearance: none; -webkit-appearance: none; position: relative; flex: none; box-sizing: border-box; width: 20px; height: 20px; margin: 0;
-  border: 1.5px solid var(--ghost-border); border-radius: var(--radius-6); background: var(--card-bg); cursor: pointer;
+  border: 1.5px solid var(--text-faint); border-radius: var(--radius-6); background: var(--card-bg); cursor: pointer;
 }
 .confirm-extra-check:checked { border-color: var(--color-primary); background: var(--color-primary); }
 .confirm-extra-check:checked::after {

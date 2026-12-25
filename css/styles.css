@@ -1807,10 +1807,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   border: 0;
   border-radius: 0;
 }
-#itemForm #stockUsageConfig:not(.stock-usage-inline) { padding: 0; }
-#itemForm #stockUsageConfig:not(.stock-usage-inline) > .stock-form-grid,
-#itemForm #stockUsageConfig:not(.stock-usage-inline) > #stockUsageHelp { margin-inline: var(--space-10); }
-#itemForm #stockUsageConfig:not(.stock-usage-inline) > #stockUsageHelp { margin-bottom: var(--space-12); }
 #stockUsageHelp { margin: var(--space-4) 0 0; }
 
 .stock-form-grid { display: grid; gap: var(--space-10); min-width: 0; }
