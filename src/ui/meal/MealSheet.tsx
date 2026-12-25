@@ -28,7 +28,7 @@ export function MealSheet({ view, actions, shell }: { view: MealSheetView; actio
         {view.late && <p className="meal-tip" role="status"><UiIcon name="calendar" size={20} /><span>{view.late}</span></p>}
         <section className="meal-card">
           <label className="meal-time-label" htmlFor="mealRecordTime">喂食时间</label>
-          <div className="meal-time ios-input"><span>{view.timeText}</span><CalendarIcon /><input id="mealRecordTime" type="datetime-local" step="60" value={view.time} onChange={event => actions.changeTime(event.currentTarget.value)} /></div>
+          <div className="meal-time ios-date-wrap"><span>{view.timeText}</span><CalendarIcon /><input id="mealRecordTime" type="datetime-local" step="60" value={view.time} onChange={event => actions.changeTime(event.currentTarget.value)} /></div>
         </section>
         <section className="meal-card">
           <div className="meal-card-head"><h4 className="meal-title">{view.heading}</h4><span className="meal-sub">只改这一次，餐单不变</span></div>

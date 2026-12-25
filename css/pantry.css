@@ -2,10 +2,6 @@
    Loaded after controls.css. Colors come from css/tokens.css only. */
 
 /* ---------- Status panel: dotted note with washi tape and pins ---------- */
-:is(#viewPantry, #pantryDetailBackdrop) .status-card-grid {
-  position: relative;
-  background: radial-gradient(circle, var(--note-dot) 1.4px, transparent 1.6px) 0 0 / 16px 16px, var(--note-surface);
-}
 :is(#viewPantry, #pantryDetailBackdrop) .status-card-grid::before {
   content: "";
   position: absolute;
@@ -19,7 +15,6 @@
   transform: rotate(-4deg);
   pointer-events: none;
 }
-:is(#viewPantry, #pantryDetailBackdrop) .status-card { position: relative; }
 :is(#viewPantry, #pantryDetailBackdrop) .status-card::before {
   content: "";
   position: absolute;
@@ -28,6 +23,10 @@
   background: var(--pin-gray);
   box-shadow: var(--shadow-pressed);
   pointer-events: none;
+  top: -8px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
 }
 :is(#viewPantry, #pantryDetailBackdrop) #statCardStock::before { background: var(--pin-orange); }
 :is(#viewPantry, #pantryDetailBackdrop) #statCardExpiring::before { background: var(--pin-yellow); }
@@ -232,21 +231,20 @@
 
 /* the add button follows the shared hang-tag action (40px circle, see DESIGN-SYSTEM.md §13) */
 
-:is(#viewPantry, #pantryDetailBackdrop) .status-card-grid { gap: 7px; padding: 18px var(--space-10) var(--space-10); border: 1px solid var(--note-border); border-radius: var(--radius-24); }
+:is(#viewPantry, #pantryDetailBackdrop) .status-card-grid { position: relative; background: radial-gradient(circle, var(--note-dot) 1.4px, transparent 1.6px) 0 0 / 16px 16px, var(--note-surface); gap: 7px; padding: 18px var(--space-10) var(--space-10); border: 1px solid var(--note-border); border-radius: var(--radius-24); }
 :is(#viewPantry, #pantryDetailBackdrop) .status-card {
+  position: relative;
   padding: var(--space-12) var(--space-8) 9px var(--space-10);
   border: 1px solid var(--status-card-border);
   border-radius: var(--radius-16);
   box-shadow: var(--shadow-soft);
 }
-:is(#viewPantry, #pantryDetailBackdrop) .status-card::before { top: -8px; width: 16px; height: 16px; margin-left: -8px; }
 :is(#viewPantry, #pantryDetailBackdrop) .status-card.selected { border-color: var(--color-primary); box-shadow: inset 0 0 0 .5px var(--color-primary), var(--shadow-soft); outline: 0; }
 :is(#viewPantry, #pantryDetailBackdrop) .status-card-label { gap: 3px; font-size: var(--fs-support); font-weight: var(--fw-heavy); }
 :is(#viewPantry, #pantryDetailBackdrop) .status-card-count { margin-top: var(--space-2); font-size: var(--fs-display); font-weight: var(--fw-heavy); line-height: 1.15; }
 :is(#viewPantry, #pantryDetailBackdrop) .status-card-count::after { content: "批"; margin-left: var(--space-2); font-size: var(--fs-caption); font-weight: var(--fw-bold); }
 :is(#viewPantry, #pantryDetailBackdrop) .status-card .stock-piece-count { font-size: var(--fs-caption); }
 :is(#viewPantry, #pantryDetailBackdrop) #statCardStock { color: var(--ink); }
-:is(#viewPantry, #pantryDetailBackdrop) #statCardEmpty { background: var(--status-used-bg); }
 :is(#viewPantry, #pantryDetailBackdrop) #statCardEmpty .stock-piece-count { color: inherit; }
 
 :is(#viewPantry, #pantryDetailBackdrop) #categoryBar { padding-block: var(--space-2); }
@@ -319,10 +317,10 @@
   color: var(--secondary-text);
   font-size: var(--fs-body);
   font-weight: var(--fw-heavy);
+  gap: 5px;
 }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons > button::before { content: none; }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons > button::after { content: ""; position: absolute; inset: -4px; }
-:is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons > .btn-feed { gap: 5px; }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons > .btn-feed svg { width: 15px; height: 15px; }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons > .detail-card-history-btn svg { width: 17px; height: 17px; }
 
@@ -331,7 +329,7 @@
 
 /* ---------- Type spec: text colours on the pantry page (DESIGN-SYSTEM.md §11) ---------- */
 :is(#viewPantry, #pantryDetailBackdrop) #pantryStockSummary { color: var(--text-muted); }
-:is(#viewPantry, #pantryDetailBackdrop) #statCardEmpty { color: var(--text-muted); }
+:is(#viewPantry, #pantryDetailBackdrop) #statCardEmpty { background: var(--status-used-bg); color: var(--text-muted); }
 :is(#viewPantry, #pantryDetailBackdrop, #itemModalBackdrop) .cat-stock-column--stock { color: var(--text-chip); }
 :is(#viewPantry, #pantryDetailBackdrop, #itemModalBackdrop) .cat-stock-column--opened { color: var(--tone-fresh-text); }
 :is(#viewPantry, #pantryDetailBackdrop, #itemModalBackdrop) .cat-stock-column--used { color: var(--text-muted); }
@@ -366,7 +364,7 @@
 
 /* ---------- 已核销 filter (画布「已核销 + 示例横幅 + 筛选结果」, 汇总放法 C, 底部只显示在库) ---------- */
 /* category row: collapsed under 已核销 renders nothing */
-#viewPantry #categoryBar.is-collapsed { display: none; }
+#viewPantry #categoryBar.is-collapsed { max-height: 0; margin-bottom: 0; padding-block: 0; overflow: hidden; opacity: 0; visibility: hidden; display: none; }
 
 /* filter result: its own dashed strip under the search card */
 #viewPantry .pantry-filter-result {
@@ -451,10 +449,10 @@
 }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-batch-main {
   display: flex; gap: var(--space-8); min-width: 0; color: var(--ink); font-size: var(--fs-label); white-space: nowrap;
+  align-items: center;
 }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-batch-id { flex: none; min-width: 22px; background: var(--record-id-bg); color: var(--head-muted-raw);
 }
-:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-when { font-weight: var(--fw-heavy); }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-duration { flex: none; margin: 0;
   background: var(--page-card-bg); color: var(--text-chip);
 }
@@ -565,8 +563,8 @@
 #viewPantry #pantryList .redeemed-month + .redeemed-month .redeemed-month-head { margin-top: var(--space-6); }
 
 /* the redeemed card inside the 核销记录 sheet: same component, no outer margin (the sheet has its own padding) */
-#pantryDetailBody > .redeemed-card.is-sheet { margin: 0; }
 #pantryDetailBody > .redeemed-card.is-sheet {
+  margin: 0;
   box-sizing: border-box; border: var(--page-card-border); border-radius: var(--page-card-radius); background: var(--page-card-bg); box-shadow: var(--page-card-shadow);
 }
 /* 批次详情: on the cream sheet the batch card keeps the same frame it has in the list (it used to be flattened into a white sheet) */
@@ -580,11 +578,10 @@
 #viewPantry #pantryList .redeemed-row-stock .cat-stock-icon { flex: none; width: 22px; height: 16px; }
 
 /* record row 1: #n · 开封日 开封 → 核销日 核销 · 用时 — one line, the dates give way first */
-:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-batch-main { align-items: center; }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-dates {
   display: flex; flex: 0 1 auto; align-items: baseline; gap: var(--space-4); min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
-:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-when { display: inline-flex; flex: none; align-items: baseline; gap: var(--space-2); }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-when { font-weight: var(--fw-heavy); display: inline-flex; flex: none; align-items: baseline; gap: var(--space-2); }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-when b { color: var(--ink); font-size: var(--fs-label); font-weight: var(--fw-heavy); }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-when small { color: var(--head-muted-raw); font-size: var(--fs-caption); font-weight: var(--fw-regular); }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-arrow { flex: none; color: var(--record-faint-raw); font-size: var(--fs-caption); }

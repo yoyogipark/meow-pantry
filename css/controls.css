@@ -182,9 +182,9 @@ html body input[type="checkbox"][role="switch"].hidden-view { display: none; }
 
 /* ---------- 10 · Pagination ---------- */
 .list-pagination-buttons button { color: var(--color-primary-text); }
-.list-pagination-buttons button::before { inset: 6px; border-radius: 50%; background: var(--secondary-bg); }
+.list-pagination-buttons button::before { content: ""; position: absolute; z-index: -1; inset: 6px; border-radius: 50%; background: var(--secondary-bg); }
 .list-pagination-buttons button:active:not(:disabled)::before { background: var(--secondary-pressed); }
-.list-pagination-buttons button:disabled { color: var(--disabled-text); }
+.list-pagination-buttons button:disabled { cursor: default; color: var(--disabled-text); }
 .list-pagination-buttons button:disabled::before { background: var(--secondary-bg); }
 .list-pagination-total { min-width: 0; overflow: hidden; color: var(--text-faint-raw); font-size: var(--fs-support); text-overflow: ellipsis; white-space: nowrap; }
 .list-pagination-total.hidden-view { display: none; }
@@ -209,7 +209,6 @@ html body input[type="checkbox"][role="switch"].hidden-view { display: none; }
 }
 /* 整页表单和带保存按钮的弹窗：提示条放在保存按钮上方，不挡标题和返回；--toast-bar-offset 由 UI.showToast 量出 */
 .toast-box.toast-box--bar { top: auto; bottom: calc(var(--toast-bar-offset, 0px) + var(--space-12)); }
-#quickBackupNowBtn.ios-btn { font-weight: var(--fw-heavy); }
 #quickBackupNowBtn.ios-btn:hover { text-decoration: none; }
 .save-protection--compact .ios-btn-secondary.ios-btn-s { margin-block: var(--space-4); }
 
@@ -256,7 +255,6 @@ html body input[type="checkbox"][role="switch"].hidden-view { display: none; }
 .restore-mode-choices { min-width: 0; padding: 0; border: 0; }
 .restore-mode-choices label { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-14) 0; cursor: pointer; }
 .restore-mode-choices :is(strong, small) { display: block; }
-.restore-mode-choices small { margin-top: var(--space-4); line-height: 1.5; }
 /* 单选圆点自己画：浏览器自带的会按对比度给橙色圆点配黑圈 */
 :is(.restore-mode-choices, .flavor-open-option) input[type="radio"] {
   appearance: none; -webkit-appearance: none; flex: none; box-sizing: border-box; width: 20px; height: 20px; margin: 0;
@@ -264,24 +262,12 @@ html body input[type="checkbox"][role="switch"].hidden-view { display: none; }
 }
 :is(.restore-mode-choices, .flavor-open-option) input[type="radio"]:checked { border: 6px solid var(--color-primary); }
 .restore-mode-choices strong { color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-bold); line-height: 20px; }
-.restore-mode-choices small { color: var(--text-muted); font-size: var(--fs-body); }
+.restore-mode-choices small { margin-top: var(--space-4); line-height: 1.5; color: var(--text-muted); font-size: var(--fs-body); }
 
 /* ---------- 15 · Home backup banner (yellow reminder) ---------- */
-#unbackedBanner {
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  gap: var(--space-8);
-  min-height: 48px;
-  margin-bottom: var(--space-10);
-  padding: var(--space-6) var(--space-8) var(--space-6) var(--space-12);
-  border: 1px solid var(--tone-soon-border);
-  border-radius: var(--radius-16);
-  background: var(--tone-soon-bg);
-  color: var(--tone-soon-text);
-  box-shadow: none;
-}
 #unbackedBanner .unbacked-banner-icon { color: var(--tone-soon-bar); }
 #unbackedBannerText { min-width: 0; overflow: hidden; font-size: var(--fs-body); font-weight: var(--fw-bold); text-overflow: ellipsis; white-space: nowrap; }
-#quickBackupNowBtn.ios-btn { min-height: 32px; height: 32px; padding: 0 var(--space-14); background: var(--color-primary); color: var(--text-on-accent); font-size: var(--fs-body); }
+#quickBackupNowBtn.ios-btn { font-weight: var(--fw-heavy); min-height: 32px; height: 32px; padding: 0 var(--space-14); background: var(--color-primary); color: var(--text-on-accent); font-size: var(--fs-body); }
 #dismissBackupBannerBtn.ios-btn-text { min-width: 40px; min-height: 40px; padding: 0 var(--space-4); color: var(--tone-soon-text); font-size: var(--fs-body); font-weight: var(--fw-bold); }
 #dismissBackupBannerBtn.ios-btn-text:active { color: var(--tone-soon-text); text-decoration: underline; }
 /* Only the home page shows the banner; other pages rely on the gear's red dot. */
@@ -327,7 +313,6 @@ html body :is(.filter-chips, #dailyQuickFeedTrack, #feedPortionChips).fade-right
 .scroll-sentinel[data-sentinel="start"] { margin-inline-end: calc(-1px - var(--scroll-row-gap)); }
 .scroll-sentinel[data-sentinel="end"] { margin-inline-start: calc(-1px - var(--scroll-row-gap)); }
 #viewStats .filter-chips { --fade-bg: var(--feeding-card); }
-#viewPantry #categoryBar { --fade-bg: var(--page-bg); }
 /* rows that wrap instead of scrolling are not scroll rows: no fade, no end padding */
 html body :is(#itemModalBackdrop #flavorSuggestions, #feedForm.feed-care-mode #feedPortionChips) {
   padding-inline: 0; overflow: visible;
@@ -554,7 +539,7 @@ html body .stepper-btn:disabled { color: var(--disabled-text); opacity: 1; curso
 .eb-count {
   position: absolute; right: -6px; bottom: -3px; box-sizing: border-box; min-width: 18px; height: 17px; padding: 0 var(--space-4);
   border-radius: var(--radius-pill); background: var(--eb-count-bg); box-shadow: var(--eb-count-shadow);
-  color: var(--eff-col); font-size: var(--fs-micro); font-style: normal; font-weight: var(--fw-heavy); line-height: 17px; text-align: center;
+  color: var(--text-title); font-size: var(--fs-micro); font-style: normal; font-weight: var(--fw-heavy); line-height: 17px; text-align: center;
 }
 .effect-badge.is-selected .eb-disc { background-color: var(--eff-col); box-shadow: var(--eb-shadow), 0 0 0 2px var(--eb-select-ring); }
 .effect-badge.is-selected .eb-ring { border-color: var(--palette-ffffff); }
@@ -886,7 +871,7 @@ html body .delete-row.delete-row.delete-row:active { background: var(--ghost-pre
 .left-sheet .confirm-field small.is-error { color: var(--danger-text); }
 .left-sheet .confirm-field .seg { flex: none; }
 .left-amount { display: flex; flex: none; align-items: center; gap: var(--space-8); }
-.left-amount .seg button { min-width: 36px; }
+html body .left-amount .seg.seg > button { min-width: 36px; }
 .left-unit { color: var(--text-muted); font-size: var(--fs-emph); }
 .left-meal-note { display: block; color: var(--text-muted); font-size: var(--fs-body); }
 .left-summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-10); margin: 0; padding-top: var(--space-12); color: var(--text-muted); font-size: var(--fs-body); font-variant-numeric: tabular-nums; line-height: 1.5; }

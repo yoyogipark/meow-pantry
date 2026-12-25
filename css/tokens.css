@@ -663,8 +663,8 @@ html:has(#viewSettings:not(.hidden-view)) {
   letter-spacing: 0;
 }
 
-/* 喂养分析、猫咪档案、设置：先统一辅助文字颜色，其余旧变量还没迁移（DESIGN-SYSTEM.md §11） */
-#viewStats, #viewProfile, #viewSettings {
+/* 喂养分析、猫咪档案、设置、底部导航：先统一辅助文字颜色，其余旧变量还没迁移（DESIGN-SYSTEM.md §11） */
+#viewStats, #viewProfile, #viewSettings, .bottom-nav {
   --text-muted: var(--text-muted-v2);
   --text-support: var(--text-muted-v2);
   --feeding-muted: var(--text-muted-v2);
@@ -979,7 +979,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   --feed-deduct-bg: #FFF7EA; --feed-deduct-border: #F5E6CC;
   --history-food-bg: #FFF7EA; --history-today-bg: #FBE3CC; --history-med-bg: #EEF4DA;
   --history-nursing-bg: #E5EFFB; --history-nursing-ink: #3F72B8; --history-danger-ink: #A8444E;
-  --history-ok-bg: #E1F0DD; --history-low-bg: #F6E6D2; --history-over-bg: #F7E9C8;
+  --history-ok-bg: #E1F0DD; --history-low-bg: #F9EBDA; --history-over-bg: #F9EDD0;
   --cp-medical-ink: #1F5A33;
 }
 @media (prefers-color-scheme: dark) {
@@ -1004,7 +1004,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-422f1b: #422f1b;
   --palette-432d1b: #432d1b;
   --palette-493421: #493421;
-  --palette-4d3a26: #4d3a26;
   --palette-5f462f: #5f462f;
   --palette-674e30: #674e30;
   --palette-783c14: #783c14;
