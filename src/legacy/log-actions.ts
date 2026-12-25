@@ -1,6 +1,7 @@
 // 删除每日记录，以及保存后提示里的「撤销」。
 
 import { removeLog, tookStock } from '../actions/logs';
+import { correctedAmount } from './feeding-amount';
 import type { LegacyApp } from './globals';
 
 export function askDeleteLog(app: LegacyApp, id: string): void {
@@ -25,7 +26,7 @@ export function askDeleteLog(app: LegacyApp, id: string): void {
     deleteLog: {
       category, item, cover: known ? app.getItemCoverSrc(item) : '', name: [product.brand, product.name].filter(Boolean).join(' '),
       meta: [Utils.formatListDate(log.date), product.subtype || log.subtype || known?.label].filter(Boolean).join(' · '),
-      amount: String(log.amount || '').replace(/^(\d+(?:[./]\d+)?)\s*(?=[^\d\s])/, '$1 '), restore
+      amount: correctedAmount(app, log).replace(/^(\d+(?:[./]\d+)?)\s*(?=[^\d\s])/, '$1 '), restore
     }
   });
 }

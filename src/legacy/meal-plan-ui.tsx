@@ -11,7 +11,7 @@ import { installTrip } from './trip-ui';
 import { pageMounter } from '../ui/mountPage';
 import { legacyApp } from './globals';
 import {
-  bookOf, choiceName, choicesFor, fedOn, foodText, holdBook, isHolding, isLate, keepBook, mealsToday, recordMeal, rememberToday, rowToday, sameProduct, slotNames, snackFood, stockChoices, suggestion, targetsOfPlan, withStock, type MealEntry, type RecordedMeal
+  bookOf, choiceName, choicesFor, fedOn, foodText, holdBook, isHolding, isLate, keepBook, keepPastDays, mealsToday, recordMeal, rememberToday, rowToday, sameProduct, slotNames, snackFood, stockChoices, suggestion, targetsOfPlan, withStock, type MealEntry, type RecordedMeal
 } from './meal-plan';
 import {
   buildPlanCard, changeUnit, choiceDetail, editFood, editMeals, foodCover, foodProblem, foodRow, plainFood, slotIcon, stepFood, type EditFood, type EditMeal
@@ -265,6 +265,7 @@ export function installMealPlan(): MealPlanCard {
       return;
     }
     const book = bookOf(app), date = today(), entry = dayEntry(book, date);
+    keepPastDays(app, book);
     book.plans = plainPlans().map(({ id, name, meals }) => ({ id, name, meals: inOrder(meals.filter(meal => meal.foods.length)) }));
     book.snacks = snacks.foods.map(plainFood);
     for (const food of book.plans.flatMap(known => known.meals).flatMap(meal => meal.foods)) if (food.unit === 'scoop') setScoop(book, food, food.scoopGrams, scoops.get(productKey(food))!.measured);
@@ -343,6 +344,7 @@ export function installMealPlan(): MealPlanCard {
         const book = bookOf(app);
         book.enabled = false;
         book.trip = null;
+        keepPastDays(app, book);
         putDay(book, { date: today(), planId: '', targets: { dry: 0, can: 0, freeze: 0 } });
         keepBook(app, book);
         closePage();

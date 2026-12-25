@@ -23,9 +23,18 @@ function parseWeight(text: string): { grams: number; estimated: boolean } | null
   return match && { grams: Number(match[2]) * (/^(kg|千克)$/i.test(match[3]!) ? 1000 : 1), estimated: Boolean(match[1]) };
 }
 
+/** 商品的单位后来更正过（盒改成杯）：以前写的「半盒」读成「半杯」。只影响显示和换算，不改记录。 */
+export function correctedAmount({ state }: LegacyApp, log: LegacyLog): string {
+  const amount = String(log.amount || '').trim(), unit = log.productUnit;
+  const [, count, old, rest = ''] = /^(.*?)(盒|杯|罐|袋|包|支|粒|片|瓶|桶|件|听)(\s*[（(][^（）()]*[）)])?$/.exec(amount) ?? [];
+  if (!old || !unit || !log.itemId || old === unit) return amount;
+  const corrected = state.stockHistory.some(entry => entry.itemId === log.itemId && entry.action === 'adjust' && String(entry.deltaText).startsWith(`内包装单位由 ${old} 更正为 `));
+  return corrected ? count + unit + rest : amount;
+}
+
 export function feedingAmount(app: LegacyApp, log: LegacyLog): FeedingAmount {
   const { Utils } = app;
-  const amount = String(log.amount || '').trim();
+  const amount = correctedAmount(app, log);
   const isFood = isFoodLog(app, log);
   const weight = parseWeight(amount);
   if (weight) {

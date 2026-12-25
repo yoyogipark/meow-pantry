@@ -40,7 +40,11 @@ export interface PlanDay {
   slots?: Partial<Record<PlanSlot, string>>;
   /** 这一天实际的目标，例如开的罐头大小不同。只管这一天。 */
   dayTargets?: Targets;
+  /** 改餐单之前留下的：这一天当时能选的几份和目标，选中的在最前。以后改餐单不影响这一天。 */
+  options?: PlanOption[];
 }
+/** 拿来和这一天吃的比较的一份餐单。 */
+export interface PlanOption { name: string; targets: Targets }
 /** home：在家，有人上门喂；carry：寄养，自己带粮；host：寄养，吃对方的。 */
 export const tripPlaces = ['home', 'carry', 'host'] as const;
 export type TripPlace = typeof tripPlaces[number];
@@ -62,7 +66,7 @@ export interface PlanBook { version: 1; enabled: boolean; hintClosed: boolean; p
 
 export const maxPlans = 5;
 export const maxNameLength = 6;
-const maxDays = 800;
+const maxDays = 3000;
 const maxFoods = 8;
 const maxTrips = 100;
 
@@ -107,6 +111,8 @@ function readDay(raw: unknown): PlanDay | null {
   const day: PlanDay = { date: raw.date, planId: text(raw.planId), targets: readTargets(raw.targets) };
   if (object(raw.slots)) day.slots = Object.fromEntries(Object.entries(raw.slots).filter(([slot, id]) => isSlot(slot) && text(id))) as PlanDay['slots'];
   if (object(raw.dayTargets)) day.dayTargets = readTargets(raw.dayTargets);
+  const options = Array.isArray(raw.options) ? raw.options.filter(object).slice(0, maxPlans + 1) : [];
+  if (options.length) day.options = options.map(option => ({ name: text(option.name).slice(0, maxNameLength), targets: readTargets(option.targets) }));
   return day;
 }
 function readTrip(raw: unknown): Trip | null {
@@ -248,6 +254,25 @@ export function targetsOn(book: PlanBook, date: string): Targets | null {
   const entry = dayEntry(book, date);
   if (!entry?.planId) return null;
   return entry.date === date && entry.dayTargets ? entry.dayTargets : entry.targets;
+}
+
+/** 过去这一天吃的最像哪一份：每样差多少加起来最少的。一样像时用排在前面的（当天选中的）；吃的几样哪份都没有时是 null。
+ *  eaten 只写吃过的种类，克数不明时是 null。 */
+export function closestPlan(options: readonly PlanOption[], eaten: Partial<Record<FoodCategory, number | null>>): PlanOption | null {
+  const fed = planCategories.filter(category => eaten[category] !== undefined);
+  if (!fed.length) return options[0] ?? null;
+  let closest: PlanOption | null = null, least = Infinity;
+  for (const option of options) {
+    if (!fed.some(category => option.targets[category] > 0)) continue;
+    const apart = planCategories.reduce((sum, category) => {
+      const target = option.targets[category], grams = eaten[category];
+      if (grams === null) return sum + (target > 0 ? 0 : 1);
+      const most = Math.max(target, grams ?? 0);
+      return most > 0 ? sum + Math.abs(target - (grams ?? 0)) / most : sum;
+    }, 0);
+    if (apart < least - 1e-9) { closest = option; least = apart; }
+  }
+  return closest;
 }
 
 // ---- 每天大约吃多少 ----

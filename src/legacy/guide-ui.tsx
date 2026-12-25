@@ -7,6 +7,7 @@ import { drawGuide, type GuidePicture, type GuideProduct, type GuideSnack } from
 import { pageMounter } from '../ui/mountPage';
 import { dueReminders } from './daily-reminders';
 import type { LegacyApp } from './globals';
+import { correctedAmount } from './feeding-amount';
 import { amountText, bookOf, choiceName, choicesFor, keepBook, slotNames } from './meal-plan';
 import { foodCover, slotIcon, splitAmount } from './meal-plan-view';
 import { countText, shortDate, supplyOf, tripDays } from './trip';
@@ -68,7 +69,7 @@ export function installGuide(app: LegacyApp) {
     const today = Utils.getTodayStr(), within = Math.max(0, Utils.diffDaysBetween(today, to) ?? 0);
     return dueReminders(app, within).map(({ log, product, days }) => {
       const due = Utils.shiftDaysFromDate(today, days), date = due < from ? from : due;
-      return { date: `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`, at: date, text: [product.name, app.Domain.getCareType(log) === 'nursing' ? '' : String(log.amount || '').trim()].filter(Boolean).join(' ') };
+      return { date: `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`, at: date, text: [product.name, app.Domain.getCareType(log) === 'nursing' ? '' : correctedAmount(app, log)].filter(Boolean).join(' ') };
     }).sort((a, b) => a.at.localeCompare(b.at));
   }
 

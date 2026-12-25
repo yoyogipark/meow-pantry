@@ -96,6 +96,15 @@ async function load(name) {
 
   assert.deepEqual(planTargets(plan('x', ['breakfast', dry(2, { unit: 'scoop', scoopGrams: 12.5 }), can(0.5)], ['dinner', can(40, { unit: 'g' })]).meals, () => 85), { dry: 25, can: 82.5, freeze: 0 });
 
+  // 过去的日子按吃的来认是哪份；切过去看看不算
+  const choices = [{ name: '粮', targets }, { name: '罐', targets: wet }, { name: '混', targets: { dry: 20, can: 85, freeze: 0 } }];
+  const closest = eaten => core.closestPlan(choices, eaten)?.name;
+  assert.deepEqual([closest({ can: 150 }), closest({ can: null }), closest({ dry: 18, can: 85 }), closest({ dry: 48 }), closest({}), closest({ freeze: 5 })], ['罐', '罐', '混', '粮', '粮', undefined]);
+  assert.equal(core.closestPlan([choices[1], { name: '罐二', targets: wet }], { can: 100 }).name, '罐', '一样像时用选中的');
+  const kept = readBook({ version: 1, days: [{ date: '2026-12-04', planId: '罐', targets: wet, options: choices }] });
+  assert.deepEqual(kept.days[0].options, choices, '备份里带着');
+  assert.deepEqual(readBook(structuredClone(kept)), kept);
+
   // 照常喂不用记：过去的日子里，餐单有、却没记的几顿
   assert.deepEqual(['breakfast', 'dinner'].map(slot => core.planFor(book, '2026-12-04', slot).id), ['粮', '罐']);
   const missed = (source, date, ...slots) => core.missedMeals(source, date, slots).map(meal => meal.slot);

@@ -1,7 +1,7 @@
 // 每包几粒：不知道的先不填，一包吃完后把喂过的加起来。不碰页面。
 
 import { countsWhole, isUsageUnit, parsePortion, usageUnitOf } from './feed-portion';
-import { isFoodLog } from './feeding-amount';
+import { correctedAmount, isFoodLog } from './feeding-amount';
 import type { LegacyApp, LegacyItem } from './globals';
 import { bookOf } from './meal-plan';
 
@@ -33,7 +33,7 @@ export function countPack(app: LegacyApp, item: LegacyItem): CountedPack | null 
     if (pieces) {
       eaten += pieces;
       if (log.auto) guessed += pieces;
-    } else other += parsePortion(app, log.amount, item).fraction ?? 0;
+    } else other += parsePortion(app, correctedAmount(app, log), item).fraction ?? 0;
   }
   if (!(eaten > 0) || guessed * 3 > eaten || other > 0.7) return null;
   const perItem = eaten / (1 - other);

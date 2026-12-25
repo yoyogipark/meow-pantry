@@ -7,6 +7,7 @@ import type { FoodCategory } from '../core/forecast';
 import { amountInUse, chosenFlavor, chosenItem, deduction, feedMode, inScoops, otherProject, portionInUse, scoopCount, type FeedDraft } from './feed-draft';
 import type { FeedingChange, FeedingPlan, LegacyApp, LegacyItem, LegacyLog } from './globals';
 import { amountLog } from './feed-view';
+import { correctedAmount } from './feeding-amount';
 import { bookOf, dayTargets, keepBook } from './meal-plan';
 
 /** 检查通过、整理好的一条记录。 */
@@ -135,8 +136,9 @@ export function updateFeed(app: LegacyApp, draft: FeedDraft, feed: CheckedFeed):
   const deducted = Boolean(log.deductedUnit || log.deductedFrac), food = feed.mode === 'food';
   if (log.auto) log.auto = false;
   // 份量改过，就不再是原来那几勺
-  if (log.amount !== feed.amount) delete log.scoops;
-  const keepsDeduction = log.amount !== feed.amount && Boolean(log.portionChange || log.flavorChange || deducted);
+  const changed = correctedAmount(app, log) !== feed.amount;
+  if (changed) delete log.scoops;
+  const keepsDeduction = changed && Boolean(log.portionChange || log.flavorChange || deducted);
   log.date = feed.date;
   if (food && feed.fedAt) log.fedAt = feed.fedAt;
   else if (food) delete log.fedAt;

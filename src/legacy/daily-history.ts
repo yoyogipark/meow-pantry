@@ -2,7 +2,7 @@
 
 import type { HistoryBlock, HistoryDay, HistoryFilter, HistoryView, RecordType } from '../ui/daily/types';
 import { careReminder, clockSeconds, createdAt, feedingTime, isCareLog, knownBrand, mealCategory, nursingProjects, recordType, recordTypes, staples, timeLabel } from './daily-view';
-import { isFoodLog, logProduct } from './feeding-amount';
+import { correctedAmount, isFoodLog, logProduct } from './feeding-amount';
 import type { LegacyApp, LegacyLog } from './globals';
 import { dayTargets, isAway } from './meal-plan';
 
@@ -142,7 +142,7 @@ function medicationBlock(app: LegacyApp, log: LegacyLog): HistoryBlock {
   return {
     name: product.name,
     outcome: log.medicationOutcome ? app.getMedicationOutcomeInfo(log.medicationOutcome) : null,
-    amount: String(log.amount || '').trim(),
+    amount: correctedAmount(app, log),
     detail: [knownBrand(product) || String(log.note || '').trim(), clockLabel(app, log)].filter(Boolean).join(' · '),
     time: '',
     reminder: isCareLog(app, log) ? careReminder(app, log, 'medication', app.Utils.getTodayStr()) : null
