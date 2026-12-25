@@ -79,7 +79,7 @@ export const dateLabel = ({ Utils }: LegacyApp, date: string) => Utils.formatSen
 
 const unreadable = '每日记录无法核对。';
 
-export function buildHomeView(app: LegacyApp, logsByDate: Map<string, LegacyLog[]>, selected: string, today: string, weekEnd: string): Omit<DailyHomeView, 'mealPlan'> {
+export function buildHomeView(app: LegacyApp, logsByDate: Map<string, LegacyLog[]>, selected: string, today: string, weekEnd: string): Omit<DailyHomeView, 'mealPlan' | 'restock'> {
   const { Storage } = app;
   const preview = Storage.getPreviewSources();
   // 凌晨 2 点前，前一天还在喂，也按今天显示

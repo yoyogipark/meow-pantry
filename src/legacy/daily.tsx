@@ -11,6 +11,7 @@ import { buildHomeView } from './daily-view';
 import { feedingAmount } from './feeding-amount';
 import { legacyApp, type LegacyLog } from './globals';
 import { installMealPlan } from './meal-plan-ui';
+import { buildRestock, hideRestock } from './restock';
 
 const historyPage = 12;
 
@@ -41,7 +42,7 @@ export function installDaily(): void {
     // 只重算看得见的那个视图，另一个留着上次的内容
     if (!view || !showingHistory) syncWeek(selectedDate());
     return {
-      home: view && showingHistory ? view.home : { ...buildHomeView(app, byDate, selectedDate(), today, weekEnd), mealPlan: showsPlan() ? mealPlan.view() : null },
+      home: view && showingHistory ? view.home : { ...buildHomeView(app, byDate, selectedDate(), today, weekEnd), mealPlan: showsPlan() ? mealPlan.view() : null, restock: showsPlan() ? buildRestock(app) : null },
       history: view && !showingHistory ? view.history : buildHistoryView(app, byDate, historyFilter, historyLimit, today)
     };
   }
@@ -127,6 +128,18 @@ export function installDaily(): void {
     recordReminder(logId) {
       const log = app.state.logs.find(entry => entry.id === logId);
       if (log) app.UI.openFeedFromReminder?.(log);
+    },
+    openRestock() {
+      app.state.statsSubTab = 'stock';
+      app.UI.switchTab!('stats');
+      app.Stats.renderStatsView!();
+      document.querySelector('#statsSubViewStock .feeding-overview')?.scrollIntoView?.({ block: 'center' });
+    },
+    hideRestock() {
+      const undo = hideRestock(app);
+      if (!undo) return;
+      update();
+      app.UI.showToast('已收起提醒', '', 'bottom', { label: '撤销', onClick() { undo(); update(); } });
     },
     openHistory,
     closeHistory,

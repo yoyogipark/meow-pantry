@@ -14,6 +14,8 @@ export interface DailyHomeView {
   quickFeed: { itemId: string; label: string }[];
   /** 今日餐单；看以前的日子时是 null。 */
   mealPlan: PlanCardView;
+  /** 粮快吃完了；够吃，或者看以前的日子时是 null。 */
+  restock: RestockView | null;
   /** 字符串表示不能统计的原因。 */
   totals: DayTotals | string;
   counts: string;
@@ -22,6 +24,14 @@ export interface DailyHomeView {
   isToday: boolean;
   /** 凌晨 2 点前看日历上的今天：喂食还算前一天。 */
   beforeDawn: { date: string; text: string } | null;
+}
+
+export interface RestockView {
+  title: string;
+  iconHtml: string;
+  /** 已经没有能吃的，例如「冻干吃完了」。 */
+  gone: string[];
+  low: { label: string; days: string }[];
 }
 
 export interface WeekView {
@@ -150,6 +160,8 @@ export interface DailyActions {
   editLog(logId: string): void;
   deleteLog(logId: string): void;
   recordReminder(logId: string): void;
+  openRestock(): void;
+  hideRestock(): void;
   openHistory(): void;
   closeHistory(): void;
   filterHistory(filter: HistoryFilter): void;

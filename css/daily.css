@@ -269,6 +269,14 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .meal-remove { display: grid; flex: none; width: 28px; height: 24px; padding: 0; place-items: center; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; }
 .meal-setup { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-10); }
 .meal-setup > div { display: grid; min-width: 0; }
+/* 粮快吃完了：左边整块可点，右边「知道了」 */
+#dailyRestock { display: flex; align-items: center; gap: var(--space-10); }
+#openRestockBtn { display: flex; flex: 1; align-items: center; gap: var(--space-10); min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.restock-copy { display: grid; min-width: 0; }
+.restock-copy i { color: var(--text-muted); font-style: normal; }
+.restock-copy .meal-sub > span { white-space: nowrap; }
+.restock-copy b { color: var(--text-title); font-weight: var(--fw-heavy); }
+#hideRestockBtn { flex: none; height: 32px; min-height: 32px; padding: 0 var(--space-12); font-size: var(--fs-body); }
 .meal-swap { position: relative; padding: 0; border: 0; background: transparent; color: var(--text-link); font: inherit; font-size: var(--fs-support); font-weight: var(--fw-heavy); line-height: 1.45; text-align: left; cursor: pointer; }
 .meal-swap::after { content: ""; position: absolute; inset: -10px; }
 .meal-swap--warning { color: var(--tone-soon-text); }

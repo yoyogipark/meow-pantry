@@ -20,7 +20,7 @@
     "test:utils": "node tests/utils-and-backup.cjs",
     "test:sha256": "node tests/sha256-compat.mjs",
     "test:backup-archive": "node tests/backup-archive.mjs && node tests/backup-workflow.cjs",
-    "test:forecast": "node tests/forecast.cjs && node tests/meal-plan.cjs",
+    "test:forecast": "node tests/forecast.cjs && node tests/meal-plan.cjs && node tests/restock.cjs",
     "test:profile": "node tests/cat-profile.cjs",
     "test:profile-storage": "node tests/cat-profile-storage.cjs",
     "test:medical": "node tests/medical-record.cjs && node tests/medical-attachments.cjs && node tests/medical-ui.cjs && node tests/medical-attachment-ui.cjs && node tests/medical-integration.cjs && node tests/medical-omissions.cjs && node tests/medical-zip-roundtrip.cjs && node tests/restore-file-copies.cjs",

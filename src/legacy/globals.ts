@@ -394,6 +394,8 @@ export interface LegacySettings {
   profileTheme?: string;
   /** 喂食餐单，由 src/core/meal-plan.ts 的 readBook 读取。 */
   mealPlans?: unknown;
+  /** 「粮快吃完了」点过「知道了」的种类，由 src/core/restock.ts 的 readSeen 读取。 */
+  restockSeen?: unknown;
   pantryStatusHintSeen?: boolean;
   pantryDisplayMode: 'card' | 'compact';
   /** 详细和极简各记各的每页条数。 */

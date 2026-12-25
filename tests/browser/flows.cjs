@@ -717,6 +717,62 @@ const flows = {
     assert.equal(await dot(), false, '备份后没有红点');
   },
 
+  async '粮快吃完了：不到 7 天才出现，点了去看粮仓储备，知道了能撤销，吃完再提醒一次，补货后重新算'(app) {
+    const { page } = app;
+    const shown = () => page.has('#dailyRestock');
+    const says = async text => assert.equal(await page.text('#dailyRestock .meal-sub'), text);
+    await app.clearSamples();
+    await app.addDry({ name: '大袋猫粮', quantity: '1' });
+    await app.tab('daily');
+    assert.equal(await shown(), false, '1500g 够吃 30 天');
+
+    await app.tab('pantry');
+    await app.cardMenu('delete');
+    await app.confirm();
+    await app.addDry({ name: '小袋猫粮', grams: '200', quantity: '1', price: '20' });
+    await app.tab('daily');
+    await says('约剩 猫粮 4 天');
+    await page.tap('#dailyWeekDays button', undefined, { index: 0 });
+    assert.equal(await shown(), false, '以前的日子不提醒');
+    await page.tap('#dailyWeekDays button', undefined, { index: 6 });
+
+    await page.tap('#openRestockBtn');
+    await page.waitFor('#statsSubViewStock .feeding-overview');
+    assert.match(await page.text('.forecast-tile--dry .fnote-days'), /4\s*天/, '和粮仓储备的天数一样');
+
+    await app.tab('daily');
+    await page.tap('#hideRestockBtn');
+    await app.toast('已收起提醒');
+    assert.equal(await shown(), false);
+    await app.undoFromToast();
+    await page.waitFor('#dailyRestock');
+    await page.tap('#hideRestockBtn');
+    await app.reload();
+    await app.tab('daily');
+    assert.equal(await shown(), false, '重新打开也记得');
+
+    // 一次吃完：再提醒一次
+    await app.openQuickFeed();
+    await app.pickFeedBatch('小袋猫粮');
+    await app.feedAmount('200');
+    await app.submitFeed();
+    await app.waitConfirm('会超过每日目标');
+    await app.confirm();
+    await app.feedSaved();
+    await app.waitConfirm('这袋已用完，是否核销');
+    await app.confirm();
+    await page.waitFor('#dailyRestock', '粮吃完了');
+    await says('猫粮吃完了');
+    await page.tap('#hideRestockBtn');
+    assert.equal(await shown(), false);
+
+    await app.tab('pantry');
+    await app.addDry({ name: '新买猫粮', grams: '300', quantity: '1', price: '20' });
+    await app.tab('daily');
+    await page.waitFor('#dailyRestock', '粮快吃完了');
+    await says('约剩 猫粮 6 天');
+  },
+
   async '喂养分析：处理过期、记喂食、跳转、评价和品牌筛选'(app) {
     const { page } = app;
     await app.tab('settings');

@@ -8,6 +8,7 @@ import { useRemeasure } from '../useRemeasure';
 import { History } from './History';
 import { RecordList } from './RecordList';
 import { Reminders } from './Reminders';
+import { Restock } from './Restock';
 import { Totals } from './Totals';
 import type { DailyActions, DailyHomeView, HistoryView, RemindersView, WeekView } from './types';
 
@@ -35,6 +36,7 @@ export function DailyPage({ home, reminders, history, showingHistory, actions }:
           </header>
           <Week week={home.week} actions={actions} />
           <Reminders view={reminders} onRecord={actions.recordReminder} />
+          <Restock view={home.restock} onOpen={actions.openRestock} onHide={actions.hideRestock} />
           {home.beforeDawn && (
             <div className="daily-before-dawn"><UiIcon name="moon" size={18} /><span>{home.beforeDawn.text}</span><button id="seeFeedingDayBtn" type="button" className="ios-btn-text" onClick={() => actions.selectDay(home.beforeDawn!.date)}>去看 ›</button></div>
           )}

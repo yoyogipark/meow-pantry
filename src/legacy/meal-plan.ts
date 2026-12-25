@@ -47,7 +47,8 @@ export function keepBook(app: LegacyApp, book: PlanBook): void {
 
 // ---- 已经喂过的 ----
 
-const staple = (app: LegacyApp, log: LegacyLog): FoodCategory | '' => {
+/** 这条喂食算哪种口粮；零食、用药等是空字符串。 */
+export const staple = (app: LegacyApp, log: LegacyLog): FoodCategory | '' => {
   // 零食即使记在早上，也不算喂过早餐
   const category = isFoodLog(app, log) ? mealCategory(app, log) : '';
   return (planCategories as readonly string[]).includes(category) ? category as FoodCategory : '';

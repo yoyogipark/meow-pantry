@@ -2841,7 +2841,7 @@ html body .app-shell > #sampleBanner { margin: 0 0 var(--module-gap); }
 html body :is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag { margin: 0 0 var(--module-gap); }
 html body :is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile) :is(
   #unbackedBanner, .status-card-grid, #categoryBar, .pantry-filters, #pantryPaginationBar,
-  .calendar-tray, #dailyMedReminders, #dailyMealPlan, #dailyQuickFeedBox, #dailyTotals, .daily-detail-card, #dailyHistoryFilters,
+  .calendar-tray, #dailyMedReminders, #dailyRestock, #dailyMealPlan, #dailyQuickFeedBox, #dailyTotals, .daily-detail-card, #dailyHistoryFilters,
   .feeding-tabs
 ) { margin-top: 0; margin-bottom: var(--module-gap); }
 html body #viewPantry #pantryList { margin: 0 0 var(--module-gap-tight); gap: var(--module-gap); }
