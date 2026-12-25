@@ -240,6 +240,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   --focus-outline: #CC641F;
   --seg-track: #F3EADB;
   --seg-thumb: #FFFFFF;
+  --switch-off: #E8DDCF; --switch-thumb: #FFFFFF; /* 所有开关：关着的底色；圆点深浅色都是白的 */
   --seg-ink: #5A3319;
   --seg-muted: #8A7261;
   --toast-bg: #FDEBD9;
@@ -268,6 +269,7 @@ html:has(#viewSettings:not(.hidden-view)) {
     --focus-outline: #F7A56B;
     --seg-track: #3A302A;
     --seg-thumb: #4A3F37;
+    --switch-off: #4A3F37;
     --seg-ink: #F3E9DD;
     --seg-muted: #B8A797;
     --toast-bg: #3D2A17;
@@ -591,7 +593,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --orange-text: var(--text-link);
   --orange-tint: #FDEBD9;
   --orange-shadow: rgba(240, 132, 58, .4);
-  --switch-off: #E8DDCF;
   --danger-text: var(--text-danger);
   --danger-border: #F2B5B5;
   --track: #EADFCE;
@@ -629,7 +630,6 @@ html:has(#viewSettings:not(.hidden-view)) {
     --divider: #3A302A;
     --orange: #F39150;
     --orange-tint: rgba(243, 145, 80, .18);
-    --switch-off: #4A3F37;
     --danger-border: rgba(255, 107, 107, .42);
     --track: #3A302A;
     --dashed: #5A4A3E;
@@ -1044,7 +1044,7 @@ html:has(#viewSettings:not(.hidden-view)) {
 /* 记录弹窗（自动记开封 / 扣减库存 / 开关）、每日记录的历史页（日期块按记录类型、状态胶囊）、档案首页就医卡文字 */
 :root {
   --feed-open-bg: #EEF5E2; --feed-open-border: #D6E5BA; --feed-open-ink: #6B8A2E;
-  --feed-deduct-bg: #FFF7EA; --feed-deduct-border: #F5E6CC; --feed-switch-off: #E7DCCB;
+  --feed-deduct-bg: #FFF7EA; --feed-deduct-border: #F5E6CC;
   --history-food-bg: #FFF7EA; --history-today-bg: #FBE3CC; --history-med-bg: #EEF4DA;
   --history-nursing-bg: #E5EFFB; --history-nursing-ink: #3F72B8; --history-danger-ink: #A8444E;
   --history-ok-bg: #E1F0DD; --history-low-bg: #F6E6D2; --history-over-bg: #F7E9C8;
@@ -1053,7 +1053,7 @@ html:has(#viewSettings:not(.hidden-view)) {
 @media (prefers-color-scheme: dark) {
   :root {
     --feed-open-bg: var(--tone-fresh-bg); --feed-open-border: var(--tone-fresh-border); --feed-open-ink: var(--tone-fresh-text);
-    --feed-deduct-bg: #33281E; --feed-deduct-border: #5A3D22; --feed-switch-off: #5A4B3F;
+    --feed-deduct-bg: #33281E; --feed-deduct-border: #5A3D22;
     --history-food-bg: #33281E; --history-today-bg: #4A3222; --history-med-bg: var(--tone-fresh-bg);
     --history-nursing-bg: #22303F; --history-nursing-ink: #9CC0EE; --history-danger-ink: var(--tone-expired-text);
     --history-ok-bg: var(--tone-fresh-bg); --history-low-bg: var(--tone-soon-bg); --history-over-bg: var(--tone-soon-bg);

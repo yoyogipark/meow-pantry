@@ -203,6 +203,11 @@ export function deduction(app: LegacyApp, draft: FeedDraft) {
   return { item, flavor, opening, dose, portion, convertible, sealedOnly, plan, unit, reason, uncounted };
 }
 
+/** 「换新包了」：开着的算吃完，换下一件。只剩一件、混合口味、补记以前的不行。 */
+export function canSwapPack(app: LegacyApp, draft: FeedDraft): boolean {
+  const item = chosenItem(app, draft);
+  return Boolean(item?.isOpened && !item.flavors && Number(item.quantity) > 1 && !draft.editId && !draft.care && isCurrentEntry(app, draft));
+}
 /** 份量、口味、开封有变化后，重新决定要不要扣库存。amountChanged：份量变了，可以自动打开扣库存。 */
 export function settlePortion(app: LegacyApp, draft: FeedDraft, amountChanged = false): void {
   const current = isCurrentEntry(app, draft), mayTurnOn = (amountChanged || draft.backdated) && !draft.care && current;

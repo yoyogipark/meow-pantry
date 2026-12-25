@@ -41,6 +41,7 @@ export function installConfirm(): void {
         cover: record.cover ? coverFrom(app, record.cover, record.item) : null, iconHtml: Utils.getCategoryIcon(record.category), name: record.name, meta: record.meta, amount: deleteLog?.amount ?? null
       } : null,
       extra: label ? { label, checked: Boolean(options.defaultChecked), restore: deleteLog?.restore ?? '' } : null,
+      toggle: options.toggle ?? null,
       meal: { shown: many && extra, value: meal, max: many ? String(quantity) : '', label: redemption ? `实际${usesMedication ? '用' : '吃'}了几${redemption.unit}` : '' },
       discard: discard ? {
         value: discarding, min: least, step: least, max: String(discard.quantity), fixed: Boolean(discard.fixed), most: '最多 ' + Utils.formatQuantity(discard.quantity, discard.unit), unit: discard.unit,
@@ -122,7 +123,7 @@ export function installConfirm(): void {
     }
     if (options.openDateItem && buildView().openDate!.error) { find('confirmOpenDateInput').focus(); return; }
     if (options.compare && !choice) return;
-    const checked = options.restoreMode ? picked('confirmRestoreMode') === 'merge' : extra;
+    const checked = options.toggle ? find('confirmToggle').checked : options.restoreMode ? picked('confirmRestoreMode') === 'merge' : extra;
     const eaten = !options.discard && checked && quantity > 1 ? Number(meal) : quantity;
     if (checked && options.label && quantity > 1 && (!Number.isInteger(eaten) || eaten < 1 || eaten > quantity)) {
       refuse('请填写实际补记件数，不能超过核销数量', 'confirmMealQuantity');

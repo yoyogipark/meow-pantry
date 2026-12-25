@@ -97,13 +97,15 @@ export function closeOnEscape(picker: RefObject<HTMLDetailsElement | null>) {
 }
 
 /** 一行开关：图标、说明、右边的开关。 */
-export function SwitchRow({ id, wrapId, className, hidden, icon, checked, disabled, onChange, children }: {
+export function SwitchRow({ id, wrapId, className, hidden, icon, checked, disabled, onChange, children, instead }: {
   id: string; wrapId: string; className: string; hidden?: boolean; icon: string; checked: boolean; disabled: boolean; onChange(): void; children: ReactNode;
+  /** 代替开关放在右边的；null 是右边空着。 */ instead?: ReactNode;
 }) {
   return (
     <label id={wrapId} className={cx(className, hidden && 'hidden-view')} data-medication-field={id === 'feedAutoOpen' ? '' : undefined}>
       <svg className="feed-bar-icon" width="18" height="18" aria-hidden="true"><use href={'#ui-' + icon} /></svg>{children}
-      <input id={id} type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={onChange} />
+      <input id={id} type="checkbox" role="switch" className={cx(instead !== undefined && 'hidden-view')} checked={checked} disabled={disabled} onChange={onChange} />
+      {instead}
     </label>
   );
 }

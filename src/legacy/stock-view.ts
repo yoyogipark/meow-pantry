@@ -65,8 +65,7 @@ function buildFlavors(app: LegacyApp, draft: StockDraft): StockFormView['flavors
   const colors = flavorColors(flavors.map(row => row.name.trim())), used = new Set(flavors.map(row => row.name.trim().toLowerCase()));
   const adjusted = enabled && editing && flavorAdjustments(draft).length > 0;
   let summary = '', allocation: StockFormView['flavors']['allocation'] = '', segments: StockFormView['flavors']['segments'] = null, left = 0;
-  if (enabled && editing) summary = '原始配比保留，盘点差异可按口味调整。';
-  else if (enabled && pack) {
+  if (enabled && !editing && pack) {
     const rows = allocatedFlavors(draft, pack.count), total = pack.count * pack.size;
     const allocated = rows.reduce((sum, row) => sum + row.quantity, 0);
     left = total - allocated;
@@ -89,7 +88,7 @@ function buildFlavors(app: LegacyApp, draft: StockDraft): StockFormView['flavors
       return {
         id: row.id, name: row.name, naming: row.naming, count: row.count, color: colors[index]!, rating: row.rating, canAdd: left >= 0,
         stock: stock && counted && {
-          perPack: stock.perPack, locked: stock.locked, canAdjustOpen: stock.canAdjustOpen, panelOpen: stock.panelOpen, percent: stock.percent,
+          ratio: `每${draft.packOuter || '包装'} ${stock.perPack} ${unit}`, opened: '已开封' + (Number.isFinite(counted.percent) ? ` ${counted.percent}%` : ''), locked: stock.locked, canAdjustOpen: stock.canAdjustOpen, panelOpen: stock.panelOpen, percent: stock.percent,
           changed: !counted.changed ? '' : counted.whole !== stock.initialCount ? `已改 ${stock.initialCount}→${counted.whole}`
             : `已改余量 ${stock.initialPercent}%→` + (Number.isFinite(counted.percent) ? counted.percent + '%' : '待填写')
         }
@@ -140,7 +139,7 @@ function buildQuantity(app: LegacyApp, draft: StockDraft): Parts<'units' | 'unit
       help: usage.oldUnit ? '沿用原有换算单位；如需更改，请确认换算数量。'
         : usage.conflicting ? '库存单位与投喂单位相同，请清空换算数量或改为 1。'
         : usage.oldStick ? `旧商品按${draft.source!.unit}入库，可核对原有换算数量。`
-        : usage.help || (usageUnit && usageUnit === usage.stockUnit ? `库存单位与投喂单位相同，按 1 ${usage.stockUnit}计算，无需填写。` : '未填写换算时仅记录，不按该单位扣库存。')
+        : usage.help || (usageUnit && usageUnit === usage.stockUnit ? `库存单位与投喂单位相同，按 1 ${usage.stockUnit}计算，无需填写。` : app.isFoodCategory(draft.category) ? `不知道可以不填，吃完一${usage.stockUnit}后会帮你算。` : '未填写换算时仅记录，不按该单位扣库存。')
     }
   };
 }

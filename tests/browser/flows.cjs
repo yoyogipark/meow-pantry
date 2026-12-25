@@ -1349,6 +1349,77 @@ const flows = {
     assert.equal(await deduct(), false, '自己关掉过就不再勾');
   },
 
+  async '不知道一包几粒：只记录，换新包时减 1 包并数出每包几粒，下一包自动扣'(app) {
+    const { page } = app;
+    const chosen = fn => page.evaluate(fn);
+    const today = await chosen(() => MeowPantry.Utils.getFeedingDate());
+    await app.clearSamples();
+    await app.addItem({ category: 'freeze', brand: '奖励牌', name: '羊奶猫草粒', subtype: '零食冻干', grams: '10', quantity: '4', produced: '2026-11-05' });
+    const item = () => chosen(() => { const { quantity, isOpened, feedUsageUnit, feedUsagePerItem } = MeowPantry.state.items[0]; return [quantity, isOpened, feedUsageUnit, feedUsagePerItem]; });
+    const box = () => chosen(() => ['#feedDeductLabel', '#feedSplitAutoInfo', '#feedSwapPackBtn'].map(css => document.querySelector(css)?.textContent ?? ''));
+    await app.openFeedFromCard();
+    assert.deepEqual(await box(), ['这次只记录，不扣库存', '吃完一袋时再扣库存', ''], '还没开封，不能换新包');
+    assert.equal(await chosen(() => document.getElementById('feedDeductStock').checkVisibility()), false, '不放点不开的开关');
+    await page.type('#feedAmountInput', '20');
+    await app.saveFeed();
+    assert.deepEqual((await item()).slice(0, 2), [4, true]);
+    await app.openFeedFromCard();
+    await page.type('#feedAmountInput', '26粒');
+    await app.saveFeed();
+
+    await app.openFeedFromCard();
+    assert.deepEqual(await box(), ['这次只记录，不扣库存', '吃完这袋，点右边减 1 袋', '换新袋了 ›']);
+    await page.type('#feedAmountInput', '5粒');
+    await page.tap('#feedSwapPackBtn');
+    assert.deepEqual([await page.text('#confirmTitle'), await page.text('#confirmMessage')], ['换新的一袋？', '上一袋算吃完了，在库 4袋变成 3袋']);
+    assert.match(await page.text('#confirmModalBackdrop .date-sheet-switch'), /每袋记成约 46 粒.*上一袋一共喂了 46 粒/s);
+    await page.tap('#confirmOkBtn');
+    assert.deepEqual(await item(), [3, false, '粒', 46]);
+    assert.deepEqual(await chosen(() => [document.getElementById('feedAmountInput').value, document.getElementById('feedDeductStock').checked, document.getElementById('feedAutoOpen').checked]), ['5粒', true, true], '填好的份量算在新的一袋上');
+    await app.saveFeed();
+    assert.deepEqual(await chosen(() => { const { quantity, isOpened, openedDate, openRemainFraction } = MeowPantry.state.items[0]; return [quantity, isOpened, openedDate, Math.round(openRemainFraction * 46)]; }), [3, true, today, 41]);
+
+    // 同一天换的，上一袋的记录不算进来；关掉开关就只减库存
+    await page.evaluate(() => new Promise(resolve => { MeowPantry.state.items[0].feedUsagePerItem = null; MeowPantry.Storage.saveToStorage(false, resolve); }));
+    await app.tab('pantry');
+    await app.openFeedFromCard();
+    await page.tap('#feedSwapPackBtn');
+    assert.match(await page.text('#confirmModalBackdrop .date-sheet-switch'), /约 5 粒/);
+    await page.tap('#confirmToggle');
+    await page.tap('#confirmOkBtn');
+    assert.deepEqual(await item(), [2, false, '粒', null]);
+  },
+
+  async '编辑混合口味：名字可以改，以前的喂食记录跟着改；不能空着、不能同名'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addCan({ name: '猫咪果冻' });
+    await page.evaluate(() => new Promise(resolve => {
+      const { state, Storage, UI, Domain } = MeowPantry, item = state.items[0];
+      Object.assign(item, { unit: '盒', quantity: 3, isOpened: false, openedDate: '', openRemainFraction: 0, purchasePackaging: { count: 1, outerUnit: '箱', size: 6 }, flavors: [
+        { id: 'cod', name: '鳕鱼蛋黄口末', perPack: 3, quantity: 2, openedDate: '2026-12-01', openRemainFraction: 0.5, palatability: 'love' }, { id: 'berry', name: '蓝莓蔓越莓口味', perPack: 3, quantity: 1 }
+      ] });
+      Domain.appendFeedingLog({ date: '2026-12-01', itemId: item.id, category: 'can', brand: item.brand, name: item.name, amount: '半盒', flavorId: 'cod', flavorName: '鳕鱼蛋黄口末' });
+      Storage.saveToStorage(false, () => { UI.renderAll(); UI.openEditModal(item.id); resolve(); });
+    }));
+    const row = () => page.evaluate(() => { const element = document.querySelector('.flavor-row'); return [element.offsetHeight, element.scrollWidth <= element.clientWidth]; });
+    assert.equal(await page.text('[data-flavor-id=cod] .flavor-stock-note'), '每箱 3 盒 已开封 50%');
+    const before = await row();
+    await page.tap('[data-flavor-id=cod] [data-flavor-name-display]');
+    assert.deepEqual(await row(), before, '点开改名时高度不变');
+    await page.type('[data-flavor-id=cod] [data-flavor-name]', '蓝莓蔓越莓口味');
+    await page.tap('#saveItemBtn');
+    await app.toast('两种口味不能同名');
+    await page.type('[data-flavor-id=cod] [data-flavor-name]', '');
+    await page.tap('#saveItemBtn');
+    await app.toast('请填写口味名称');
+    await page.type('[data-flavor-id=cod] [data-flavor-name]', '鳕鱼蛋黄口味');
+    await page.tap('#saveItemBtn');
+    await page.waitGone('#itemForm');
+    assert.deepEqual(await page.evaluate(() => { const { items, logs } = MeowPantry.state, [cod] = items[0].flavors; return [cod.name, cod.quantity, cod.openRemainFraction, cod.palatability, logs[0].flavorName]; }),
+      ['鳕鱼蛋黄口味', 2, 0.5, 'love', '鳕鱼蛋黄口味']);
+  },
+
   async '小包装的快捷份量：不给比一袋还重的克数，只有几克的按袋喂'(app) {
     const { page } = app;
     const chips = () => page.evaluate(() => Array.from(document.querySelectorAll('#feedPortionChips button'), chip => chip.checkVisibility() ? chip.textContent.trim() : '').filter(Boolean));

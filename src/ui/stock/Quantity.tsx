@@ -113,7 +113,7 @@ export function UsageConfig({ view, values }: { view: StockFormView['usageConfig
         <div>
           <label id="stockUsageAmountLabel" htmlFor="fieldUsagePerItem">{view.amountLabel}</label>
           <div className={cx(view.pieces && 'stock-form-combo')}>
-            <input id="fieldUsagePerItem" className="ios-input" type="number" min="0" step="any" inputMode="decimal" placeholder="如 30" value={values.usageAmount} />
+            <input id="fieldUsagePerItem" className="ios-input" type="number" min="0" step="any" inputMode="decimal" placeholder="选填" value={values.usageAmount} />
             {view.pieces && <Select id="fieldUsageUnit" label="按什么数" value={values.usageUnit} choices={view.units} />}
           </div>
         </div>

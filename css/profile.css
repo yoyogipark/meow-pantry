@@ -3928,12 +3928,12 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop .feed-card:has(#feedAutoOpenBox) { gap: var(--space-12); }
 /* switches: 46x28, 22px knob inset 3px, no border, centred on the whole row */
 #feedModalBackdrop #feedAutoOpen, #feedModalBackdrop #feedForm #feedDeductStock {
-  appearance: none; -webkit-appearance: none; position: relative; flex: 0 0 46px; width: 46px; height: 28px; margin: 0 0 0 auto; padding: 0; border: 0; border-radius: var(--radius-14); background: var(--feed-switch-off);
+  appearance: none; -webkit-appearance: none; position: relative; flex: 0 0 46px; width: 46px; height: 28px; margin: 0 0 0 auto; padding: 0; border: 0; border-radius: var(--radius-14); background: var(--switch-off);
 }
 #feedModalBackdrop #feedAutoOpen::after, #feedModalBackdrop #feedForm #feedDeductStock::after {
-  content: ""; position: absolute; top: 3px; left: 3px; right: auto; width: 22px; height: 22px; border-radius: 50%; background: var(--palette-ffffff); transform: none; transition: transform .15s ease;
+  content: ""; position: absolute; top: 3px; left: 3px; right: auto; width: 22px; height: 22px; border-radius: 50%; background: var(--switch-thumb); transform: none; transition: transform .15s ease;
 }
-#feedModalBackdrop #feedAutoOpen:checked::after, #feedModalBackdrop #feedForm #feedDeductStock:checked::after { left: 3px; right: auto; transform: translateX(18px); background: var(--palette-ffffff); }
+#feedModalBackdrop #feedAutoOpen:checked::after, #feedModalBackdrop #feedForm #feedDeductStock:checked::after { left: 3px; right: auto; transform: translateX(18px); background: var(--switch-thumb); }
 #feedModalBackdrop #feedForm #feedAutoOpen:checked { border: 0; background-color: var(--palette-7fa03f); }
 #feedModalBackdrop #feedForm #feedDeductStock:checked { border: 0; background: var(--color-primary); }
 #feedModalBackdrop #feedAutoOpen:disabled, #feedModalBackdrop #feedForm #feedDeductStock:disabled { opacity: .55; }
@@ -3953,6 +3953,10 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
   display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 #feedModalBackdrop #feedDeductBox small.hidden-view { display: none; }
+/* 不知道一包几粒时，开关换成「换新包了 ›」 */
+#feedModalBackdrop #feedForm #feedDeductStock.hidden-view { display: none; }
+#feedModalBackdrop .feed-swap-link { position: relative; flex: none; margin-left: auto; padding: 0; border: 0; background: transparent; color: var(--text-link); font: inherit; font-size: var(--fs-support); font-weight: var(--fw-bold); white-space: nowrap; cursor: pointer; }
+#feedModalBackdrop .feed-swap-link::after { content: ""; position: absolute; inset: -14px -12px; }
 
 /* ===== v12: nursing detail (last-done line, other project, reminder row) ===== */
 #feedModalBackdrop #feedAutoOpenBox strong, #feedModalBackdrop #feedAutoOpenBox:hover strong { color: var(--text-title); }

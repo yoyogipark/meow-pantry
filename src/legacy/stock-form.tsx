@@ -74,8 +74,9 @@ export function installStockForm(): void {
     field.classList.remove('is-invalid');
     if (field.id !== 'fieldOpenedDate') field.removeAttribute('aria-invalid'); // 开封日期的由组件显示
   }
-  function reject({ message, target, flavorId }: Problem): void {
-    const field = flavorId ? flavorElement(flavorId)!.querySelector<HTMLElement>('[data-flavor-count]') : find(target ?? '');
+  function reject({ message, target, flavorId, renames }: Problem): void {
+    if (flavorId && renames) act(changes => changes.updateFlavor(flavorId, { naming: true }));
+    const field = flavorId ? flavorElement(flavorId)!.querySelector<HTMLElement>(renames ? '[data-flavor-name]' : '[data-flavor-count]') : find(target ?? '');
     if (field) {
       draft.attempted = true;
       const section = field.closest('details');

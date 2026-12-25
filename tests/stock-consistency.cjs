@@ -771,7 +771,7 @@ async function run() {
   ui.openFeedModal(stripUnknown.id, today);
   assert.equal(el('feedAmountInput').value, '1支');
   assert.equal(el('feedDeductStock').disabled, true);
-  assert.equal(el('feedSplitAutoInfo').textContent, '填了每盒几支才能扣库存');
+  assert.equal(el('feedSplitAutoInfo').textContent, '吃完一盒时再扣库存');
   assert.equal(el('feedAmountHint').textContent, '', '同一件事只写一次');
   el('feedForm').requestSubmit();
   assert.equal(stripUnknown.quantity, 1);
@@ -1357,7 +1357,8 @@ async function run() {
   ui.openFeedModal(freezeTreat.id, today);
   assert.equal(el('feedAmountInput').value, '1块');
   assert.equal(el('feedDeductStock').disabled, true);
-  assert.equal(el('feedSplitAutoInfo').textContent, '填了每包几块才能扣库存');
+  assert.equal(el('feedDeductLabel').textContent, '这次只记录，不扣库存');
+  assert.equal(el('feedSplitAutoInfo').textContent, '吃完一包时再扣库存');
   assert.equal(el('feedAmountHint').textContent, '', '同一件事只写一次');
   ui.closeFeedModal();
 
@@ -4123,7 +4124,7 @@ async function run() {
   ui.openEditModal(oldBundle.id);
   await settle();
   const editRows = el('flavorRows').querySelectorAll('.flavor-row');
-  assert.ok(editRows[0].querySelector('[data-flavor-name]').readOnly);
+  assert.equal(editRows[0].querySelector('[data-flavor-name]').readOnly, false, '入库以后口味名还能改');
   assert.ok(editRows[0].querySelector('[data-flavor-open-panel]').classList.contains('hidden-view'));
   editRows[0].querySelector('[data-flavor-open]').click();
   assert.equal(editRows[0].querySelector('[data-flavor-open]').getAttribute('aria-expanded'), 'true');

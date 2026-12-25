@@ -613,6 +613,8 @@ export interface ConfirmOptions {
   /** 勾选项，例如「同时退回库存」。 */
   label?: string;
   defaultChecked?: boolean;
+  /** 一行开关，结果也放在 checked 里。 */
+  toggle?: { label: string; note: string };
   /** 恢复备份：选合并还是覆盖。 */
   restoreMode?: boolean;
   /** 要选用药方式。 */

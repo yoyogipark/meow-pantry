@@ -2,7 +2,7 @@
 
 import type { BatchView, ChipView, ChoiceRow, FeedOption, FeedView, PortionChip, RatingChip } from '../ui/feed/types';
 import {
-  canUseGrams, chosenItem, defaultUnit, deduction, feedMode, homemadeId, inGrams, otherProject, selectableBatches, suggestedReminder, type FeedDraft
+  canSwapPack, canUseGrams, chosenItem, defaultUnit, deduction, feedMode, homemadeId, inGrams, otherProject, selectableBatches, suggestedReminder, type FeedDraft
 } from './feed-draft';
 import { countsBySticks, countsWhole, inCurrentUnit, normalizeAmount, parsePortion, portionDetail, stockLeft, unitGrams, usageUnitOf, withGrams } from './feed-portion';
 import type { LegacyApp, LegacyItem, LegacyLog } from './globals';
@@ -229,6 +229,11 @@ function buildChips(app: LegacyApp, draft: FeedDraft): PortionChip[] {
   return chips;
 }
 
+/** 没填一包几粒：吃完一包时才扣。开着的、后面还有新的，可以直接换。 */
+function recordOnly(app: LegacyApp, draft: FeedDraft, item: LegacyItem): FeedView['deduct']['recordOnly'] {
+  const unit = item.unit || '件', swap = canSwapPack(app, draft);
+  return { help: swap ? `吃完这${unit}，点右边减 1 ${unit}` : `吃完一${unit}时再扣库存`, swap: swap ? `换新${unit}了 ›` : '' };
+}
 /** 保存后库存会怎么变，用一句话说明。 */
 function deductMessage(app: LegacyApp, draft: FeedDraft): string {
   const { Utils, Domain } = app;
@@ -269,6 +274,7 @@ function buildAmount(app: LegacyApp, draft: FeedDraft): Parts<'amount' | 'openin
     if (converted === null) warnings.push('无法换算为克数，请检查商品净含量及投喂单位设置');
     if (item && !(portion!.valid && portion!.fraction! > 0)) warnings.push('无法换算库存扣减量，请检查商品规格及投喂单位换算');
   }
+  const only = !care && !editId && uncounted ? recordOnly(app, draft, item!) : null;
   const today = Utils.getTodayStr(), day = date === today ? '今天' : !Utils.normalizeDateStr(date) ? ' 所选日期 ' : ` ${date.slice(0, 4) === today.slice(0, 4) ? date.slice(5) : date} `;
   return {
     amount: {
@@ -276,13 +282,13 @@ function buildAmount(app: LegacyApp, draft: FeedDraft): Parts<'amount' | 'openin
       placeholder: care ? careType === 'supplement' ? '如 1勺、2粒' : '如 1/2支、1支' : !item ? '如 1/2、1/3、40g' : sticks ? '如 半支、1支、2支' : `如 25g、半${item.unit}、1${item.unit}`,
       unit: switchable ? { text: grams ? '克' : '', fixed: grams } : { text: usual && '默认：' + (usual === 'g' ? '克' : usual), fixed: false },
       grams: { shown: switchable, on: grams, unit: item?.unit || '罐' }, warning: warnings.join('；'), chips: buildChips(app, draft),
-      reopen: opening.canRecordAgain ? `换新${item?.unit || '的'}了？记录开封 ›` : ''
+      reopen: opening.canRecordAgain && !only ? `换新${item?.unit || '的'}了？记录开封 ›` : ''
     },
     opening: {
       shown: opening.visible, off: Boolean(opening.problem), title: `同时记为${day}开封${flavor ? `（${flavor.name}）` : ''}`,
       help: !opening.needsNext ? '这批还没开封，记录后开始保鲜倒计时' : opening.problem || `上一${unit}还剩 ${portionDetail(app, item!, opening.remaining)}，将先用完再开新的`
     },
-    deduct: { shown: Boolean(item) && !editId, off: draft.deductOff, message: deductMessage(app, draft) }
+    deduct: { shown: Boolean(item) && !editId, off: draft.deductOff, message: deductMessage(app, draft), recordOnly: only }
   };
 }
 /** 只用来换算克数的一条记录。 */

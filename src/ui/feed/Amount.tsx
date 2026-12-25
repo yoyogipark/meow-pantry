@@ -19,7 +19,7 @@ function Chip({ chip, care, onSelect }: { chip: PortionChip; care: boolean; onSe
 }
 
 export function Amount({ view, actions, openIcon }: { view: FeedView; actions: FeedActions; openIcon: string }) {
-  const { amount, opening, deduct, values, care } = view, { unit, grams } = amount;
+  const { amount, opening, deduct, values, care } = view, { unit, grams } = amount, only = deduct.recordOnly, message = only?.help ?? deduct.message;
   const field = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => { field.current!.setCustomValidity(amount.invalid); }, [amount.invalid]);
   return (
@@ -51,10 +51,11 @@ export function Amount({ view, actions, openIcon }: { view: FeedView; actions: F
         <span><strong id="feedAutoOpenTitle">{opening.title}</strong><small id="feedAutoOpenHelp">{opening.help}</small></span>
       </SwitchRow>
       <div data-medication-field="" id="feedDeductBox" className={cx(!deduct.shown && 'hidden-view')}>
-        <SwitchRow id="feedDeductStock" wrapId="feedManualDeductLabelWrap" className="feed-deduct-row" icon="package" checked={values.deduct} disabled={deduct.off} onChange={() => actions.change('feedDeductStock')}>
+        <SwitchRow id="feedDeductStock" wrapId="feedManualDeductLabelWrap" className="feed-deduct-row" icon="package" checked={values.deduct} disabled={deduct.off} onChange={() => actions.change('feedDeductStock')}
+          instead={only ? only.swap ? <button id="feedSwapPackBtn" type="button" className="feed-swap-link" onClick={actions.swapPack}>{only.swap}</button> : null : undefined}>
           <span className="feed-deduct-copy">
-            <span id="feedDeductLabel" className="feed-deduct-title">同步扣减库存</span>
-            <small id="feedCareDeductHelp" className={cx(!care && 'hidden-view')}>{deduct.message}</small><small id="feedSplitAutoInfo" className={cx(care && 'hidden-view')} title={deduct.message}>{deduct.message}</small>
+            <span id="feedDeductLabel" className="feed-deduct-title">{only ? '这次只记录，不扣库存' : '同步扣减库存'}</span>
+            <small id="feedCareDeductHelp" className={cx(!care && 'hidden-view')}>{message}</small><small id="feedSplitAutoInfo" className={cx(care && 'hidden-view')} title={message}>{message}</small>
           </span>
         </SwitchRow>
       </div>

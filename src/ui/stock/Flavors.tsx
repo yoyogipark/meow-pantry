@@ -1,6 +1,7 @@
 // 组合包装里的「混合口味」：每种口味几件；以及「更多信息」里每种口味的适口性。
 
 import { useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react';
+import { UiIcon } from '../components/UiIcon';
 import { cx } from '../cx';
 import type { FlavorRowView, StockActions, StockFormView } from './types';
 
@@ -15,16 +16,23 @@ function FlavorRow({ row, actions }: { row: FlavorRowView; actions: StockActions
     event.preventDefault();
     event.currentTarget.blur();
   };
-  const nameClass = cx('stock-flavor-name', row.naming && 'hidden-view');
   return (
-    <div className="flavor-row" data-flavor-id={id} style={colored(row.color)}>
+    <div className={cx('flavor-row', stock && 'flavor-row--stock', row.naming && 'is-naming')} data-flavor-id={id} style={colored(row.color)}>
       <i className="flavor-dot" aria-hidden="true" />
       <div className="flavor-name-field">
-        <input className={cx('ios-input stock-flavor-name', !row.naming && 'hidden-view')} data-flavor-name="" aria-label="口味名称" placeholder="口味名称" readOnly={Boolean(stock)}
+        <input className={cx('ios-input stock-flavor-name', !row.naming && 'hidden-view')} data-flavor-name="" aria-label="口味名称" placeholder="口味名称"
           value={row.name} ref={nameField} onKeyDown={leaveOnEnter} onBlur={() => actions.finishName(id)} />
-        {stock ? <span className={nameClass} data-flavor-name-display="" title={name}>{name}</span>
-          : <button type="button" className={nameClass} data-flavor-name-display="" title={name} aria-label={'编辑口味名称 ' + name} onClick={() => actions.edit(id)}>{name}</button>}
+        <button type="button" className={cx('stock-flavor-name', row.naming && 'hidden-view')} data-flavor-name-display="" title={name} aria-label={'编辑口味名称 ' + name} onClick={() => actions.edit(id)}>
+          {stock ? <><span>{name}</span><UiIcon name="pencil" size={14} /></> : name}
+        </button>
       </div>
+      {stock && (
+        <div className={cx('flavor-stock-note', row.naming && 'hidden-view')}>
+          <small className={cx('flavor-ratio', stock.changed && 'hidden-view')}>{stock.ratio}</small>
+          <small data-flavor-changed="" className={cx(!stock.changed && 'hidden-view')}>{stock.changed}</small>
+          {stock.canAdjustOpen && <button type="button" data-flavor-open="" aria-expanded={stock.panelOpen} aria-label={`${name}，${stock.opened}，修改余量`} onClick={() => actions.toggleOpened(id)}>{stock.opened}<UiIcon name="chevron-right" size={12} /></button>}
+        </div>
+      )}
       <div className="flavor-quantity">
         {stock && <span>余</span>}
         <div className="flavor-stepper">
@@ -34,12 +42,9 @@ function FlavorRow({ row, actions }: { row: FlavorRowView; actions: StockActions
         </div>
       </div>
       {!stock && <button type="button" data-remove-flavor="" aria-label="删除口味" onClick={() => actions.remove(id)}>×</button>}
-      {stock?.canAdjustOpen && <button type="button" data-flavor-open="" aria-expanded={stock.panelOpen} onClick={() => actions.toggleOpened(id)}>已开封</button>}
-      {stock && <small className="flavor-ratio">{'原始配比：每包装 ' + stock.perPack}</small>}
-      <small data-flavor-changed="" className={cx(!stock?.changed && 'hidden-view')}>{stock?.changed}</small>
       {stock?.canAdjustOpen && (
         <label data-flavor-open-panel="" className={cx(!stock.panelOpen && 'hidden-view')}>
-          已开封单件余量（%，填0表示移除该件）
+          <span>开着的还剩几 %（0 是吃完）</span>
           <input className="ios-input" type="number" min="0" max="100" step="0.01" inputMode="decimal" data-flavor-percent="" value={stock.percent} />
         </label>
       )}
@@ -63,8 +68,8 @@ export function Flavors({ view, actions }: { view: StockFormView; actions: Stock
         </div>
         <div id="flavorRows">{flavors.rows.map(row => <FlavorRow key={row.id} row={row} actions={actions.flavor} />)}</div>
         <div id="flavorQuickActions">
-          <div className="stock-form-flavor-actions">
-            <button type="button" className={cx('stock-form-link', editing && 'hidden-view')} data-flavor-distribute="even" disabled={!flavors.canDistribute} onClick={actions.distributeFlavors}>平均分配</button>
+          <div className={cx('stock-form-flavor-actions', editing && 'hidden-view')}>
+            <button type="button" className="stock-form-link" data-flavor-distribute="even" disabled={!flavors.canDistribute} onClick={actions.distributeFlavors}>平均分配</button>
             <p id="flavorSummary" role="status" tabIndex={-1} data-allocation={flavors.allocation}>{flavors.summary}</p>
           </div>
           <div id="flavorSuggestions" className={cx(editing && 'hidden-view')}>

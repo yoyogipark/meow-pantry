@@ -104,7 +104,11 @@ export interface FeedView {
     error: string; invalid: string; warning: string; long: boolean; chips: PortionChip[]; reopen: string;
   };
   opening: { shown: boolean; off: boolean; title: string; help: string };
-  deduct: { shown: boolean; off: boolean; message: string };
+  deduct: {
+    shown: boolean; off: boolean; message: string;
+    /** 不知道一件有几粒，只记录：不显示开关；swap 是「换新包了 ›」，不能换时为空。 */
+    recordOnly: { help: string; swap: string } | null;
+  };
 
   ratings: { options: FeedOption[]; chips: RatingChip[] };
   outcomes: RatingChip[];
@@ -146,6 +150,7 @@ export interface FeedActions {
   selectUnit(grams: boolean): void;
   selectPortion(chip: PortionChip): void;
   recordOpening(): void;
+  swapPack(): void;
   rate(value: string): void;
   selectOutcome(value: string): void;
   selectReminder(value: string): void;

@@ -88,6 +88,11 @@ export function ConfirmSheet({ view, actions }: { view: ConfirmView; actions: Co
           <div key={label} className={cx('sheet-card-row confirm-fact', long && 'is-long')}><span>{label}</span><strong className={cx(accent && 'is-accent')}>{value}{note && <small>{note}</small>}</strong></div>
         ))}
       </div>
+      {view.toggle && (
+        <div className="sheet-card">
+          <label className="date-sheet-switch"><span>{view.toggle.label}<small>{view.toggle.note}</small></span><input id="confirmToggle" type="checkbox" role="switch" defaultChecked /></label>
+        </div>
+      )}
       <div id="confirmCard" className={cx('sheet-card', !record && !row && !meal.shown && !view.usageMode && !discard && 'hidden-view')}>
         <div className={cx('delete-log-record sheet-card-row', !record && 'hidden-view')}>
           <span id="deleteLogCategoryIcon">{record && (record.cover ? <Photo cover={record.cover} /> : <Markup html={record.iconHtml} />)}</span>

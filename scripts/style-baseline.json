@@ -3,10 +3,10 @@
   "palette": {
     "css/controls.css": 6,
     "css/pantry.css": 2,
-    "css/stock-form.css": 4,
+    "css/stock-form.css": 2,
     "css/daily.css": 3,
     "css/styles.css": 30,
-    "css/profile.css": 340
+    "css/profile.css": 338
   },
   "midFontSizes": {
     "css/controls.css": 2,

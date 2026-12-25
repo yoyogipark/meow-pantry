@@ -9,6 +9,7 @@ import { legacyApp, type LegacyItem } from './globals';
 import type { FoodCategory } from '../core/forecast';
 import { setScoop } from '../core/meal-plan';
 import { bookOf, dailyRate, keepBook } from './meal-plan';
+import { countPack, countSwitch, keepCount, type CountedPack } from './piece-count';
 import { weighPack, type ScoopResult } from './scoop';
 import { coverOf } from './pantry-cards';
 import { daysLeft, daysText, gramsText, knownLeft, percentText } from './stock-left';
@@ -26,6 +27,8 @@ export function installLeftSheet(): void {
   let item: LegacyItem | undefined, opened = 0, saved = '', daily = 0;
   /** 这袋吃完后，倒推出来的一勺多重。 */
   let scoop: ScoopResult | null = null, useScoop = false;
+  /** 没填一包几粒的，吃完后数出来的。和一勺多重用同一个开关。 */
+  let counted: CountedPack | null = null;
   let text = '', unit: 'g' | '%' = 'g', finishing = false, all = false, logMeal = false, pieces = '', mealDate = '';
 
   /** 原来的余量，或者选的袋子：按这个比例算，不受显示时四舍五入影响。自己打字后是 null。 */
@@ -62,7 +65,7 @@ export function installLeftSheet(): void {
         scoop: scoop && count === 1 && scoop.grams !== scoop.current ? {
           checked: useScoop, label: `一勺改成约 ${number(scoop.grams)} 克`,
           note: scoop.far ? `和原来的 ${number(scoop.current)} 克差得有点多，可能有几顿没记` : `这${name}喂了 ${scoop.scoops} 勺，原来写的是 ${number(scoop.current)} 克`
-        } : null
+        } : counted && count === 1 ? { checked: useScoop, ...countSwitch(app, current, counted, '这') } : null
       } : null,
       before: finishing ? left > 0 ? `核销后在库还有 ${Utils.formatQuantity(left, name)}，没开封` : '这一批会移到「已核销」' : '原来 ' + (known ? describe(known) : '没记余量'),
       after: !finishing && changed ? describe(fraction) : '',
@@ -82,7 +85,8 @@ export function installLeftSheet(): void {
     finishing = all = logMeal = false;
     pieces = '';
     scoop = weighPack(app, target);
-    useScoop = scoop !== null && !scoop.far;
+    counted = scoop ? null : countPack(app, target);
+    useScoop = scoop ? !scoop.far : counted !== null;
     // 打开弹窗时的日期，过了零点也按弹窗里写的那天记
     mealDate = app.Utils.getFeedingDate();
     write(knownLeft(target) || 1);
@@ -115,10 +119,15 @@ export function installLeftSheet(): void {
         setScoop(book, target as LegacyItem & { category: FoodCategory }, weighed.grams, true);
         keepBook(app, book);
       }
+      const forget = counted && count === 1 && useScoop ? keepCount(target, counted) : null, learned = forget && counted;
       const done = consume(app, target, count, undefined, meal, ok => {
-        if (ok) UI.showToast((meal ? `已核销库存并补记喂食，归属 ${date}，可在每日记录中修改日期` : '已核销 ' + Utils.formatQuantity(count, target.unit || '件')) + (weighed && weighed.grams !== weighed.current ? `，一勺改成约 ${Utils.formatNumber(weighed.grams, 1)} 克` : ''));
+        if (ok) UI.showToast((meal ? `已核销库存并补记喂食，归属 ${date}，可在每日记录中修改日期` : '已核销 ' + Utils.formatQuantity(count, target.unit || '件')) + (weighed && weighed.grams !== weighed.current ? `，一勺改成约 ${Utils.formatNumber(weighed.grams, 1)} 克` : '')
+          + (learned ? `，每${target.unit || '件'}记成约 ${Utils.formatNumber(learned.perItem, 1)} ${learned.unit}` : ''));
       });
-      if (!done) state.settings.mealPlans = stored;
+      if (!done) {
+        state.settings.mealPlans = stored;
+        forget?.();
+      }
       close();
       if (done) UI.renderAll();
       return;

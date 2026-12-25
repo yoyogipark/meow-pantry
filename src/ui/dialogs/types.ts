@@ -33,6 +33,7 @@ export interface ConfirmView {
   /** 要删除的记录、要丢弃的商品。 */
   record: { cover: Cover | null; iconHtml: string; name: string; meta: string; amount: string | null } | null;
   extra: { label: string; checked: boolean; restore: string } | null;
+  toggle: { label: string; note: string } | null;
   /** 核销几件；只有一种选法时不显示。 */
   quantities: { value: string; label: string }[];
   meal: { shown: boolean; label: string; value: string; max: string };
