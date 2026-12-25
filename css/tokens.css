@@ -94,7 +94,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   --accent-fill: var(--color-primary);
   --alert-border: #F0E4BE;
   --text-support: #716960;
-  --focus-ring: var(--color-primary-border);
+  --focus-ring: var(--focus-outline);
   --settings-radius-button: var(--radius-12);
 }
 @media (prefers-color-scheme: dark) {
@@ -186,8 +186,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --flavor-blue: #577E9A;
   --theme-pref-title-1: #3B2A20;
   --theme-pref-title-2: #F6F0E9;
-  --theme-pref-label-1: #8A7466;
-  --theme-pref-label-2: #CBB8A9;
   --theme-pref-underline-1: #E3D3BF;
   --theme-pref-underline-2: #A88E78;
   --theme-reminder-edge-1: var(--alert-border);
@@ -590,7 +588,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --orange: #F0843A;
   --orange-text: var(--text-link);
   --orange-tint: #FDEBD9;
-  --orange-shadow: rgba(240, 132, 58, .4);
   --danger-text: var(--text-danger);
   --danger-border: #F2B5B5;
   --track: #EADFCE;
@@ -667,8 +664,8 @@ html:has(#viewSettings:not(.hidden-view)) {
     --text-danger: #FF8A80;
   }
 }
-/* Pages already migrated to the spec: old text tokens point at the new roles. */
-#viewPantry, #pantryDetailBackdrop, #itemModalBackdrop, #viewDaily, #feedModalBackdrop {
+/* Pages already migrated to the spec, and every dialog (.modal-backdrop): old text tokens point at the new roles. */
+#viewPantry, #viewDaily, .modal-backdrop {
   --text-main: var(--text-title);
   --ink: var(--text-title);
   --text-muted: var(--text-muted-v2);
@@ -872,11 +869,9 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-d3ac8e: #d3ac8e;
   --palette-8f623f: #8f623f;
   --palette-8a6e58: #8a6e58;
-  --palette-b7a290: #b7a290;
   --palette-795d45: #795d45;
   --palette-f3c9a4: #f3c9a4;
   --palette-776e66: #776e66;
-  --palette-d9cfc6: #d9cfc6;
   --palette-a8927e: #a8927e;
   --palette-756a60: #756a60;
   --palette-fff1e4: #fff1e4;
@@ -908,7 +903,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-b9afa2: #b9afa2;
   --palette-f1e4d3: #f1e4d3;
   --palette-e7d4bb: #e7d4bb;
-  --palette-d9cdbd: #d9cdbd;
   --palette-e3c9a6: #e3c9a6;
   --palette-c6a77d: #c6a77d;
   --palette-d7be9c: #d7be9c;
@@ -985,7 +979,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --shadow-nav: 0 -4px 14px rgba(120, 80, 40, .07);
   --shadow-accent: 0 3px 8px rgba(240, 132, 58, .35);
   --shadow-small-neutral: 0 1px 3px rgba(0, 0, 0, .2);
-  --shadow-small: 0 1px 4px rgba(120, 80, 40, .15);
   --shadow-faint: 0 2px 10px rgba(28, 25, 23, .04);
   --shadow-sheet: 0 -8px 30px rgba(0, 0, 0, .15);
   --shadow-toast: 0 4px 14px rgba(28, 25, 23, .16);
@@ -1006,7 +999,6 @@ html:has(#viewSettings:not(.hidden-view)) {
     --shadow-chip: 0 1px 3px rgba(0, 0, 0, .35);
     --shadow-nav: 0 -4px 14px rgba(0, 0, 0, .35);
     --shadow-small-neutral: 0 1px 3px rgba(0, 0, 0, .4);
-    --shadow-small: 0 1px 4px rgba(0, 0, 0, .35);
     --shadow-faint: 0 2px 10px rgba(0, 0, 0, .25);
     --shadow-sheet: 0 -8px 30px rgba(0, 0, 0, .45);
     --shadow-toast: 0 4px 14px rgba(0, 0, 0, .5);

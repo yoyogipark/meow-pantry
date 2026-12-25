@@ -41,7 +41,7 @@
 
 - `npm run check:typography` 同时检查颜色：组件样式里出现 `#hex` 就失败。主题变量的定义（如 `--fh-text: #…`）可以写色值。
 - 同一个检查也拦组件声明里的 `rgba()` / `rgb()` / `hsl()`（阴影、遮罩也算）。新写的阴影、遮罩一律先在 `css/tokens.css` 定义变量再引用。
-- **阴影 / 遮罩 token**（`css/tokens.css`，含深色值）：`--shadow-hairline / -chip / -pressed / -raised / -soft / -small / -small-neutral / -float / -faint / -photo / -nav / -accent / -sheet / -toast`、`--magnet-bevel`、`--drop-shadow-icon / -magnet`、`--overlay-bg`（所有弹窗背后的遮罩，暖棕）、`--scrim`、`--scrim-strong`、`--surface-glass`；卡片阴影用 `--page-card-shadow`。深色模式下这些阴影统一改为黑色基调。6 个样式文件现已全部无死 rgba（基线为 0）。需要「颜色 + 透明度」时写 `color-mix(in srgb, var(--palette-xxxxxx) 18%, transparent)`，`--palette-*` 在 `css/tokens.css` 里定义；阴影优先用上面的 `--shadow-*`。
+- **阴影 / 遮罩 token**（`css/tokens.css`，含深色值）：`--shadow-hairline / -chip / -pressed / -raised / -soft / -small-neutral / -float / -faint / -photo / -nav / -accent / -sheet / -toast`、`--magnet-bevel`、`--drop-shadow-icon / -magnet`、`--overlay-bg`（所有弹窗背后的遮罩，暖棕）、`--scrim`、`--scrim-strong`、`--surface-glass`；卡片阴影用 `--page-card-shadow`。深色模式下这些阴影统一改为黑色基调。6 个样式文件现已全部无死 rgba（基线为 0）。需要「颜色 + 透明度」时写 `color-mix(in srgb, var(--palette-xxxxxx) 18%, transparent)`，`--palette-*` 在 `css/tokens.css` 里定义；阴影优先用上面的 `--shadow-*`。
 - 没人用的变量不留：`npm run check:typography` 会列出 CSS、JS、HTML 都没有引用的变量，删掉即可；成套配色里暂时用不到的（如 `--cat-med-bg`）写进脚本的 `keepVars`。
 - `css/tokens.css` 的「固定色板」`--palette-<hex>` 是 2026-12 从组件样式里收拢的旧色值，值与迁移前一致、**不随深色模式变化**。这些地方在深色模式下仍是浅色写法，以后按页面改成语义变量（如 `--text-title`）时要同时核对深色模式。新代码不要再引用 `--palette-*`，用语义变量。
 - **只许减少的旧写法**：`rgba()` 等颜色函数、`--palette-*`、中间字号（`TYPOGRAPHY.md` §1）的现有数量按文件记在 `scripts/style-baseline.json`。新增会让检查失败；减少后运行 `npm run check:typography -- --update-baseline` 收紧。
@@ -96,7 +96,7 @@
 | 文字链接 | `ios-btn-text` | 纯文字 `--text-link`，13px / 800；跳转类末尾带 ›；录入页的 `.stock-form-link`、记录弹窗的「换新包了 ›」同样 | 查看更多、跳转、清除筛选 | 体重历史 ›、清除筛选 |
 | 危险描边 | `ios-btn ios-btn-danger` | 白底，红字，红描边 | 卡片或弹窗里的危险入口；编辑页的删除一律用 `.delete-row`（§5.2） | 目前没有使用 |
 | 危险实心 | `ios-btn ios-btn-danger-solid` | 红底白字 | 只用于二次确认弹窗里的最终确认 | 确认删除 |
-| 图标按钮 | `icon-btn` | 圆形，米色底；`--lg` 为 36px，`--outline` 为白底描边 | 没有文字的操作 | 关闭 ×、更多 ⋮（一律用竖的 `more-vertical` 20px 图标，不用横的 ⋯） |
+| 图标按钮 | `icon-btn` | 圆形，米色底；`--lg` 为 36px；弹窗右上角的关闭键用 `icon-btn sheet-close`（32px，× 16px，点按范围 44） | 没有文字的操作 | 关闭 ×、更多 ⋮（一律用竖的 `more-vertical` 20px 图标，不用横的 ⋯） |
 
 二次确认弹窗（`UI.openConfirm`）的确认按钮默认是危险实心款。非破坏性的确认要传 `confirmTone: 'accent'`（例如开封、核销、合并位置、更正单位、导入与恢复）；红色只留给删除、丢弃、清空、清除暂存、撤销上次操作这类找不回来的操作，或传 `backupConfirm: true`，此时按钮自动换成主按钮。
 
@@ -113,7 +113,7 @@
 
 补充尺寸：
 
-- 整页表单和弹窗底栏的主按钮高 48px、16px / 800，左右和卡片对齐。
+- 整页表单和弹窗底栏的主按钮高 48px、16px / 800，左右和卡片对齐。底色、按下和不可用的颜色都来自共通的 `ios-btn-primary`，不要按 id 另写底色，不然按下和不可用时不会变色；整页的带橙色投影，弹窗里的不带。
 - 底栏组合：取消固定 88px，主按钮占满剩余宽度。
 - Tint 按钮的 S 档高 34px，用于展开可选字段。
 - 图标按钮 32px（关闭）或 36px（历史、大图关闭），图标 16–20px。点按区不足 44px 时，用透明区域补足。
@@ -145,16 +145,16 @@
 
 | 控件 | 写法 | 规格 | 选中样式 | 用在哪里 |
 | --- | --- | --- | --- | --- |
-| 分段控件 | 容器加 `seg`；选中项用 `aria-pressed="true"` 或 `.active` | 高 36；米色凹槽 `--seg-track`，圆角 12，内边距 3 | 白色滑块加柔和投影，文字 `--seg-ink` 粗体；未选中为 `--seg-muted`、600 | 临期预警、默认币种、记录弹窗的用药 / 营养品 / 护理、所有二选一的表单项（喂养分析的顶部 Tab 用索引签 §20.2，适口性类别用文字 Tab §20.3） |
+| 分段控件 | 容器加 `seg`；选中项用 `aria-pressed="true"` 或 `.active`。尺寸只有四种：默认 36；`seg--s` 28（卡片标题行里的用途、日期类型）；`seg--field` 和输入框同高（份量单位、性别、绝育）；`seg--l` 44（设置页） | 高 36；米色凹槽 `--seg-track`，圆角 12，内边距 3 | 白色滑块加柔和投影，文字 `--seg-ink` 粗体；未选中为 `--seg-muted`、600 | 临期预警、默认币种、记录弹窗的用药 / 营养品 / 护理、所有二选一的表单项（喂养分析的顶部 Tab 用索引签 §20.2，适口性类别用文字 Tab §20.3） |
 | 图标分段 | — | 每格 36×36 | 白底，橙色图标 | 库存视图的详细 / 极简切换 |
 | 筛选按钮 | `.filter-chip`，外面一行 `.filter-chips` | 和选择 Chip 同尺寸（高 32、13px / 700），`--card-bg` 底、1px `--field-border`；图标 15，数量用 `<small>` 11px；没有内容的加 `is-empty` 变淡 | 实心橙、白字（`aria-pressed="true"`）；历史记录的用药绿、护理蓝只设 `--filter-fill` | 库存分类、历史记录、库存流水、品牌分类、功效分组 |
 | 选择 Chip | `.choice-chip`（`css/controls.css` 9b）；添加用 `.choice-chip--add`（虚线） | 高 32、圆角胶囊、左右 12、13px / 700、`--field-bg` 底、1px `--field-border`、`--text-chip` 字；几个等宽铺满时容器设 `--chip-pad`；就医筛选用自己的颜色，只设 `--choice-*`。各页不另写尺寸和颜色；横滑的行要比 chip 高 4px，不然 iPhone 会切掉底边 | `--color-primary-soft` 底 + `--color-primary` 描边（内阴影加粗，宽度不变）+ `--text-link` 字 | 品牌、规格、保质期、位置、口味、适口性、份量、用药方式、下次提醒、日期快捷、几天、餐单、就医筛选、快捷投喂。录入商品最上面的类别（`.category-chip`，带图标，高 36，只有这一处）和下面的筛选按钮是另外两种 |
 | 带数量的 Chip | — | 数量放在右上角 20px 小圆里 | 橙底白字；数量为 0 时变灰 | 适口性分档、分类计数 |
 | 状态卡 | — | 整张卡可点 | 1.5px 橙描边，不改底色；数量为 0 时整卡变淡，但仍可点 | 库存页的库存 / 临期 / 过期 / 用完 |
-| 开关 | `role="switch"`；弹窗、卡片里一行开关用 `.date-sheet-switch` | 46×28，圆点 22；开关到下面内容 11–12px | 打开时为橙色 | 所有开关，不另做小号 |
+| 开关 | `<input type="checkbox" role="switch">`，样式只有 `css/controls.css` 9c 一条，不另写；换颜色只设 `--switch-on`；弹窗、卡片里一行开关用 `.date-sheet-switch` | 46×28，圆点 22；开关到下面内容 11–12px | 打开时为橙色 | 所有开关，不另做小号 |
 | 复选框 | `.confirm-extra-check` | 20×20，圆角 6，1.5px `--text-faint` 描边，不用浏览器自带的 | 橙底白勾；整行可点 | 复诊已完成、保留原图、确认弹窗的附加选项 |
 | 单选卡片 | `.restore-mode-choices label`、`.flavor-open-option` | 整张卡可点，圆角 14；圆点 20×20 自己画，不用浏览器自带的（会出现黑圈） | 淡橙底、橙描边、橙圈白心圆点 | 恢复方式、选择开封口味 |
-| 步进器 | — | 加减按钮为 32px 米色圆形 | 到最小值时 − 置灰 | 用药、营养品数量 |
+| 加减按钮 | 组件 `StepButton`（`.stepper-btn`），全 App 只用这一个 | 32px 米色圆形、橙色加减号，点按范围补到 44 | 到最小值时 − 置灰 | 入库数量、口味数量、丢弃数量、餐单份量 |
 
 同一组 Tab 要么每个都带图标，要么都不带。
 
@@ -170,7 +170,7 @@
 | 存储错误条 | 淡红底 `--danger-soft`，警示图标，文字 `--danger-text` | 首选操作用次按钮 S，其余用文字链接；不要竖排多个同等按钮 |
 | 备份状态条 | 高 44，圆角 16。待备份为金色 `--backup-due-bg`；超过 7 天没备份或从未备份为淡红 `--backup-stale-bg`，带铃铛图标；已备份为绿色 `--backup-done-bg` | 已备份时「立即备份」降为次按钮样式 |
 | 弹出菜单 | 宽 176，外框用 `--popover-*`（与猫咪档案 ⋮ 弹窗相同），内边距 8，行间距 2，每项高 ≥ 44；详见 §5.2 | 按下为米色底；「删除」放最后，红色，上方加分隔线 |
-| 输入框、下拉、日期框 | 所有表单一样：高 `--field-h`（42）、圆角 `--field-radius`（14）、1px `--field-border`、`--field-bg` 米色底，字 14px；上面的字段名 13px / 800 `--text-title`，必填 `*` 用 `--text-danger`。单位、币种写在框里面 | 聚焦时为橙描边 |
+| 输入框、下拉、日期框 | 所有表单一样：高 `--field-h`（42）、圆角 `--field-radius`（14）、1px `--field-border`、`--field-bg` 米色底，字 14px；上面的字段名 13px / 800 `--text-title`，必填 `*` 用 `--text-danger`。单位、币种写在框里面。样式只有 `css/controls.css` 9d 一条：输入框、下拉加 `.ios-input`，日期框 `.ios-date-wrap`，带单位的外面包 `.field-box`；各表单不另写高度、边框、底色和聚焦 | 聚焦时为橙描边 |
 | 下拉选择框 | 尺寸同上，右侧向下箭头 16px、离右边 10px（`--select-arrow`，全 App 只用这一个，不用上下双箭头） | 聚焦时为橙描边加淡橙光圈 |
 | 底部确认弹窗 | 白底、圆角 28、拖动条，没有图标和卡片；详见 §5.0 | 左 Ghost（米色底、无描边）、右主按钮，等宽、高 48、文字 16 / 700，不带彩色阴影 |
 
@@ -216,6 +216,7 @@
 - **库存核销**：数量和勾选同一行，左「数量 1罐 ⌃⌄」，右「☐ 记入每日记录」；核销多件并勾选时，下面多一行「实际吃了几罐」（药品是「用了」）。
 - **删除喂食记录 / 丢弃过期库存**：商品行左边 48×48 商品图（`MP.getItemCoverSrc`，没拍照用类别插画），不用类别图标。
 - 背后的遮罩只用 `--overlay-bg`（`.modal-backdrop` 自带），不要单独改色。
+- **拖动条只有 `.sheet-grip` 一种**（40×4，`--grip-warm`），不另写。
 - **画了拖动条就要能下拉关闭**：拖动条和标题区加 `.sheet-swipe-zone`，用 `UI.bindSheetSwipeClose`。确认弹窗下拉等于取消。不能关闭的弹窗（导入进度）和居中的看图弹窗不画拖动条。
 
 ### 5.1 日期选择（确认开封、选择开封口味、添加复诊共用，`css/controls.css`）
@@ -254,7 +255,7 @@
 - **日期只有两种写法**：带年份的一律 `2026-12-02`（有时间写 `2026-12-02 12:00`），不用 `/`、`.`，也不写「2026年12月2日」；不带年份的写「12月2日」。月份标题写「2026年12月」，护照印章用 `2026.12.02`，是这两处的装饰。
 - **事件日期**（开封、使用、核销、喂食、流水）写「M月D日」，不是今年时写 `YYYY-MM-DD`；生产、到期、出生这类总是写全。
 - **单位**：重量、容量显示成 `g` / `kg` / `mg` / `ml` / `L`，紧跟数字不空格（`Utils.unitLabel`、`Utils.formatQuantity`）；存的单位还是克、毫升，旧数据和备份不变，手动输入「20克」也认。
-- **输入框提示**：举例一律「例如：…」。适口性一律「超爱吃 / 正常吃 / 需哄吃 / 不爱吃」。
+- **输入框提示**：举例一律「例如：…」。适口性一律「超爱吃 / 正常吃 / 需哄吃 / 不爱吃」，营养品一律「主动吃 / 拌粮吃 / 需哄喂 / 拒食」；文字只写在 `js/constants.js` 的 `PALATABILITY`，各页都从那里读。
 - 空间不够时，缩小字号（说明文字最小 10.5px）或调整文字位置，不要截短日期、也不要压缩进度条。
 
 ## 9. 字体与字号
@@ -285,7 +286,7 @@ JS 里还有少量没迁移的行内样式，按页面逐页改，改完用截�
 
 ## 11. 文字颜色角色（画布「字体规范」页）
 
-- **已落实**：库存页、批次详情、录入 / 编辑商品、每日记录页、记录弹窗。这些页面的旧变量（`--text-main`、`--ink`、`--text-muted` 等）在 `css/tokens.css` 的「Common type spec」里指向下表。
+- **已落实**：库存页、每日记录页，以及所有弹窗和整页表单（`.modal-backdrop`，新弹窗带上这个类就行，不用再加名单）。这些页面的旧变量（`--text-main`、`--ink`、`--text-muted` 等）在 `css/tokens.css` 的「Common type spec」里指向下表。
 - **部分落实**：喂养分析、猫咪档案、设置的 `--text-muted` 已统一为下表的值（2026-12-23）；`--text-main` 等其余旧变量和 `--text-faint` 仍是旧值（浅色 `--text-faint` #A89683）。`--text-faint` 换成新值会更浅，换之前先确认没有用在要读的文字上。继续迁移时逐页核对浅色和深色。
 
 | 角色 | 浅色 | 深色 | 用在哪里 |
@@ -519,7 +520,7 @@ JS 里还有少量没迁移的行内样式，按页面逐页改，改完用截�
 列表子页和整页表单用同一套头部，不再用「‹ 标题」单行栏或吊牌卡里的圆形返回钮。
 
 - 结构：`.subpage-header` 包两行：上面 `.form-page-bar > .back-pill.subpage-back`（文案「返回档案」/「返回每日记录」），下面 `.hang-tag.subpage-tag`（`h2/h3.page-title` + 一行 `.daily-support` 概要 + 右侧 `.page-hero-cat` 小猫）。
-- 吊牌卡：细绳和图钉在右上，圆角 `20px 6px 20px 20px`，标题 `--fs-page` / `--fw-heavy`；左侧色条沿用所在页面颜色（档案侧用 `--tag-stripe-profile`）。
+- 吊牌卡：细绳和图钉在右上，圆角 `20px 6px 20px 20px`；标题和各主页面的吊牌一样（24px / 800，§13），不另写字号；左侧色条沿用所在页面颜色（档案侧用 `--tag-stripe-profile`）。
 - **子页面页头统一规则（所有带「‹ 返回」的页面：体重历史、就医历史 / 详情 / 编辑、编辑资料、历史记录、录入 / 编辑商品）**：
   - 设置齿轮只在一级页面（粮仓库存、每日记录、喂养分析、猫咪档案）。参数 `showSettings`：页面根节点是 `.profile-subpage`（体重记录面板 `.we-page` 除外）/ `#dailyHistory` 时全局 `.app-header` 隐藏（`css/controls.css` `body:has(...)`），一级页面没有这些节点所以照常显示。子页面以后要有专属设置，在标题卡右侧放 ⋯ 菜单，不用全局齿轮。
   - 页面最上面一行是「‹ 返回」：行高 `--page-bar-h`（38，等于一级页齿轮行），页面内容起点 `--page-top-pad`（一级页、子页、整页表单都一样，不要各页单独写 padding-top）。标题卡紧跟其后，间距 `--subpage-gap`（8）；标题卡到下面第一个模块 `--module-gap`。

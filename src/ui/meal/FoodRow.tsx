@@ -1,6 +1,7 @@
 // 一样食物：上面是名字，下面是说明和份量。餐单页和「有变化」共用。
 
 import { Photo } from '../components/Photo';
+import { StepButton } from '../components/StepButton';
 import { UiIcon } from '../components/UiIcon';
 import { cx } from '../cx';
 import { Cross } from './TodayPlan';
@@ -23,7 +24,7 @@ export function FoodRow({ food, actions }: { food: FoodRowView; actions: FoodAct
           {food.canPick ? <button type="button" className={cx('meal-swap', food.warning && 'meal-swap--warning')} data-meal-pick="" onClick={() => actions.pick(key)}>{food.detail} ›</button> : <span className="meal-sub">{food.detail}</span>}
         </span>
         <span className="meal-stepper">
-          <button type="button" className="meal-step" aria-label={'减少' + food.name} disabled={!food.canLess} onClick={() => actions.step(key, -1)}><Sign /></button>
+          <StepButton label={'减少' + food.name} disabled={!food.canLess} onClick={() => actions.step(key, -1)} />
           <span className="meal-stepper-value">
             {food.typed ? <input type="text" inputMode="decimal" size={Math.max(1, food.amount.length)} aria-label={food.name + '的份量'} value={food.amount} onChange={event => actions.type(key, event.currentTarget.value)} /> : <span>{food.amount}</span>}
             <span className="meal-unit">
@@ -33,13 +34,9 @@ export function FoodRow({ food, actions }: { food: FoodRowView; actions: FoodAct
               </select>
             </span>
           </span>
-          <button type="button" className="meal-step" aria-label={'增加' + food.name} onClick={() => actions.step(key, 1)}><Sign plus /></button>
+          <StepButton plus label={'增加' + food.name} onClick={() => actions.step(key, 1)} />
         </span>
       </div>
     </div>
   );
-}
-
-function Sign({ plus = false }: { plus?: boolean }) {
-  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d={plus ? 'M5 12h14M12 5v14' : 'M5 12h14'} /></svg>;
 }

@@ -91,51 +91,32 @@
 .icon-btn:active:not(:disabled) { background: var(--secondary-pressed); }
 .icon-btn:disabled { color: var(--disabled-text); cursor: not-allowed; }
 .icon-btn--lg { width: 36px; height: 36px; }
-.icon-btn--outline { border: 1.5px solid var(--ghost-border); background: var(--card-bg); }
+/* 弹窗右上角的关闭键：和 .icon-btn 一起用，点按范围 44 */
+.icon-btn.sheet-close { position: relative; margin-left: auto; color: var(--text-title); }
+.sheet-close::after { content: ""; position: absolute; inset: -6px; }
+.sheet-close svg { width: 16px; height: 16px; stroke-width: 2.4; }
 
 /* ---------- 8 · Segmented control: cream track + white thumb ---------- */
-:is(.seg, #warnDaysGroup, #defaultCurrencyGroup, #feedCareTypeGroup) {
-  position: relative;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-template-columns: none;
-  gap: var(--space-2);
-  box-sizing: border-box;
-  height: 36px;
-  margin-inline: 0;
-  padding: 3px;
-  border: 0;
-  border-radius: var(--radius-12);
-  background: var(--seg-track);
+/* 尺寸只有四种：默认 36；.seg--s 28（卡片标题行里）；.seg--field 和输入框同高；.seg--l 44（设置页，和 46–48 的按钮并排） */
+html body .seg.seg {
+  position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; gap: var(--space-2);
+  box-sizing: border-box; height: var(--seg-h, 36px); margin-inline: 0; padding: var(--seg-pad, 3px); border: 0; border-radius: var(--seg-radius, var(--radius-12)); background: var(--seg-track);
 }
-:is(.seg, #feedCareTypeGroup)::before { display: none; }
-:is(.seg, #warnDaysGroup, #defaultCurrencyGroup, #feedCareTypeGroup) > button {
-  position: relative;
-  min-width: 0;
-  height: 30px;
-  min-height: 0;
-  padding: 0 var(--space-6);
-  border: 0;
-  border-radius: calc(var(--radius-12) - 3px);
-  background: transparent;
-  color: var(--seg-muted);
-  font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-  box-shadow: none;
-  cursor: pointer;
-  transform: none;
-  transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
+html body .seg.seg > button {
+  position: relative; min-width: 0; height: auto; min-height: 0; padding: 0 var(--space-6); border: 0; border-radius: calc(var(--radius-12) - 3px);
+  background: transparent; box-shadow: none; color: var(--seg-muted); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-semibold); line-height: 1.2; white-space: nowrap;
+  cursor: pointer; transform: none; transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
 }
-:is(.seg, #warnDaysGroup, #defaultCurrencyGroup, #feedCareTypeGroup) > button:is([aria-pressed="true"], .active) {
-  background: var(--seg-thumb);
-  color: var(--seg-ink);
-  font-weight: var(--fw-heavy);
-  box-shadow: var(--shadow-raised);
-}
-:is(.seg, #warnDaysGroup, #defaultCurrencyGroup, #feedCareTypeGroup) > button:disabled { color: var(--disabled-text); cursor: not-allowed; }
-#feedCareTypeGroup.hidden-view { display: none; }
+html body .seg.seg > button:is([aria-pressed="true"], .active) { background: var(--seg-thumb); box-shadow: var(--shadow-raised); color: var(--seg-ink); font-weight: var(--fw-heavy); }
+html body .seg.seg > button:disabled { color: var(--disabled-text); cursor: not-allowed; }
+html body .seg.seg.hidden-view { display: none; }
+.seg--s { --seg-h: 28px; --seg-pad: 2px; }
+html body .seg.seg.seg--s { flex: none; grid-auto-columns: auto; gap: 0; }
+html body .seg.seg.seg--s > button { padding: 0 9px; border-radius: var(--radius-10); font-size: var(--fs-support); }
+.seg--field { --seg-h: var(--field-h); --seg-radius: var(--field-radius); }
+html body .seg.seg.seg--field { border: 1px solid var(--field-border); }
+html body .seg.seg:is(.seg--field, .seg--l) > button { border-radius: var(--radius-10); font-size: var(--fs-emph); }
+.seg--l { --seg-h: 44px; --seg-pad: 4px; --seg-radius: var(--radius-14); }
 #viewSettings .settings-preference-row > .seg { grid-column: 1; grid-row: 3; }
 
 
@@ -168,6 +149,39 @@ html body .filter-chip[aria-pressed="true"] { border-color: transparent; backgro
 html body .filter-chip[aria-pressed="true"] :is(svg, small) { color: inherit; }
 html body .filter-chip::after { content: ""; position: absolute; inset: -6px -2px; }
 
+
+/* ---------- 9d · 输入框（DESIGN-SYSTEM.md §5）：输入框、下拉、日期框和带单位的外框共用这一条，各表单不另写高度、边框、底色 ----------
+   单位、币种写在框里面时，外面包一层 .field-box，里面的 .ios-input 自动去掉自己的框 */
+:is(.ios-input, .ios-date-wrap, .field-box) {
+  box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; height: var(--field-h); min-height: var(--field-h); margin: 0; padding: 0 var(--space-14);
+  border: 1px solid var(--field-border); border-radius: var(--field-radius); outline: 0; background-color: var(--field-bg); color: var(--text-title);
+  font-family: inherit; font-size: var(--fs-emph); font-weight: var(--fw-medium); transition: border-color .15s ease, box-shadow .15s ease;
+}
+.ios-input:focus, :is(.ios-date-wrap, .field-box):focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-focus); }
+:is(.ios-input, .field-box input)::placeholder { color: var(--text-faint); font-weight: var(--fw-regular); opacity: 1; }
+textarea.ios-input { height: auto; padding-block: 9px; line-height: 22px; resize: none; }
+.ios-date-display { justify-content: flex-start; color: inherit; font-size: inherit; font-weight: inherit; line-height: 1.25; }
+.ios-date-display.is-placeholder { color: var(--text-faint); font-weight: var(--fw-regular); }
+.field-box { position: relative; display: flex; align-items: center; padding: 0; overflow: hidden; }
+.field-box > .ios-input { flex: 1; width: 100%; height: 100%; min-height: 0; border: 0; border-radius: 0; background-color: transparent; }
+.field-box > .ios-input:focus { box-shadow: none; }
+.field-box > span { flex: none; color: var(--text-muted); font-size: var(--fs-body); font-weight: var(--fw-regular); }
+.field-box > span:first-child { padding-left: var(--space-14); }
+.field-box > span:first-child + .ios-input { padding-left: var(--space-6); }
+.field-box > span:last-child { padding-right: var(--space-14); }
+
+/* ---------- 9c · 开关：全 App 只有这一条（DESIGN-SYSTEM.md §4）；打开的颜色要换只设 --switch-on ---------- */
+html body input[type="checkbox"][role="switch"] {
+  -webkit-appearance: none; appearance: none; position: relative; flex: none; box-sizing: border-box; width: 46px; height: 28px; margin: 0; padding: 0;
+  border: 0; border-radius: var(--radius-14); background: var(--switch-off); cursor: pointer;
+}
+html body input[type="checkbox"][role="switch"]::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--switch-thumb); box-shadow: var(--shadow-small-neutral); transition: transform .15s ease;
+}
+html body input[type="checkbox"][role="switch"]:checked { background: var(--switch-on, var(--color-primary)); }
+html body input[type="checkbox"][role="switch"]:checked::after { transform: translateX(18px); }
+html body input[type="checkbox"][role="switch"]:disabled { opacity: .45; cursor: default; }
+html body input[type="checkbox"][role="switch"].hidden-view { display: none; }
 
 /* ---------- 10 · Pagination ---------- */
 .list-pagination-buttons button { color: var(--color-primary-text); }
@@ -394,12 +408,13 @@ html body #feedForm.feed-care-mode #feedPortionChips .scroll-sentinel { display:
 .pill--accent { background: var(--color-primary-soft); color: var(--text-link); }   /* 进行中（就医理赔：已申请 / 审核中、就诊类型） */
 
 .stepper { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-pill); background: var(--secondary-bg); }
-.stepper-btn {
-  display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
-  background: transparent; color: var(--secondary-text); font: inherit; font-size: var(--fs-title); font-weight: var(--fw-heavy); cursor: pointer;
+html body .stepper-btn {
+  position: relative; display: grid; flex: none; place-items: center; box-sizing: border-box; width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--secondary-bg); color: var(--color-primary-text); cursor: pointer;
 }
-.stepper-btn:disabled { color: var(--disabled-text); cursor: default; }
-.stepper-btn:not(:disabled):active { background: var(--ghost-border); }
+html body .stepper-btn::after { content: ""; position: absolute; inset: -6px -4px; }
+html body .stepper-btn:not(:disabled):active { background: var(--secondary-pressed); }
+html body .stepper-btn:disabled { color: var(--disabled-text); opacity: 1; cursor: default; }
 .stepper-value { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: 64px; height: 28px; padding: 0 var(--space-8); border-radius: var(--radius-pill); background: var(--page-card-bg); color: var(--text-title); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
 .stepper-value input { width: 3.2em; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: right; -moz-appearance: textfield; appearance: textfield; }
 .stepper-value input::-webkit-inner-spin-button, .stepper-value input::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
@@ -609,6 +624,8 @@ body.form-page-open[data-page-route="profile"] :is(.app-header, #sampleBanner, #
 }
 /* 键盘弹出（文本框聚焦）时隐藏页面底栏，收起后恢复 */
 body.has-keyboard :is(#itemModalBackdrop #itemForm .stock-form-footer, #mealPlanBackdrop .meal-page-footer, #viewProfile .fm-bar, #viewProfile .compact-editor .fm-bar.compact-footer) { display: none; }
+/* 弹窗顶部的拖动条：全 App 同一条，只有离标题的距离按弹窗类别不同 */
+.sheet-grip { display: block; flex: none; width: 40px; height: 4px; margin: 0 auto var(--space-12); border-radius: var(--radius-2); background: var(--grip-warm); }
 /* 弹窗：标题行下方的滚动分隔线（内容滚动后出现） */
 .has-scroll-divider { border-bottom: 1px solid transparent; transition: border-color 150ms ease; }
 .has-scroll-divider.is-scrolled { border-bottom-color: var(--bottom-bar-line); }
@@ -644,7 +661,6 @@ html body :is(#viewProfile, #viewDaily, #itemModalBackdrop, #mealPlanBackdrop) :
 html body :is(#viewProfile, #viewDaily, #itemModalBackdrop, #mealPlanBackdrop) :is(.form-hang-tag, .subpage-tag).hang-tag.hang-tag.hang-tag::after { left: auto; right: 29.5px; }
 html body #viewProfile .subpage-header .subpage-tag.hang-tag.hang-tag.hang-tag { --tag-stripe: var(--tag-stripe-profile); }
 .subpage-header .subpage-tag .page-hero-copy { flex: 1; min-width: 0; margin: 0; text-align: left; }
-html body .subpage-header .subpage-tag .page-hero-copy .page-title { font-size: var(--fs-page); font-weight: var(--fw-heavy); line-height: 1.25; }
 .subpage-header .subpage-tag .page-hero-cat { flex: none; }
 
 /* ---------- 30 · 底部确认弹窗（DESIGN-SYSTEM.md §5.0、§5.1）：UI.openConfirm 的所有弹窗和 .date-sheet 面板（添加复诊、选择开封口味）共用 ----------
@@ -652,7 +668,7 @@ html body .subpage-header .subpage-tag .page-hero-copy .page-title { font-size: 
 :is(#confirmModalBackdrop, .date-sheet) .modal-sheet { max-width: 580px; padding: var(--space-10) var(--space-24) max(var(--space-24), env(safe-area-inset-bottom)); border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--page-card-bg); }
 @media (min-width: 640px) { :is(#confirmModalBackdrop, .date-sheet) .modal-sheet { border-radius: var(--radius-28); } }
 :is(#confirmModalBackdrop, .date-sheet) .sheet-swipe-zone { touch-action: none; }
-:is(#confirmModalBackdrop, .date-sheet) .delete-log-handle { width: 40px; height: 4px; margin: 0 auto var(--space-20); border-radius: var(--radius-2); background: var(--grip-warm); }
+:is(#confirmModalBackdrop, .date-sheet) .sheet-grip { margin-bottom: var(--space-20); }
 :is(#confirmModalBackdrop, .date-sheet) .confirm-sheet-title { margin: 0; color: var(--text-title); font-size: var(--fs-heading); font-weight: var(--fw-heavy); line-height: 26px; overflow-wrap: anywhere; }
 :is(#confirmModalBackdrop, .date-sheet) :is(.delete-log-subtitle, .confirm-sheet-message) { margin: var(--space-4) 0 0; color: var(--text-muted); font-size: var(--fs-emph); line-height: 22px; overflow-wrap: anywhere; }
 :is(#confirmModalBackdrop, .date-sheet) :is(.delete-log-subtitle, .confirm-sheet-message):empty { display: none; }
@@ -700,10 +716,6 @@ html body .subpage-header .subpage-tag .page-hero-copy .page-title { font-size: 
 /* 开关行：46×28 的开关，和记喂食、录入商品的一样 */
 .date-sheet-switch { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); box-sizing: border-box; min-height: 52px; margin-top: var(--space-12); padding: var(--space-10) 0; border-top: 1px solid var(--field-border); cursor: pointer; }
 .date-sheet-switch > span { display: grid; gap: var(--space-2); min-width: 0; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
-:is(.date-sheet-switch, .medical-checkbox) input[role="switch"] { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 46px; height: 28px; margin: 0; border: 0; border-radius: var(--radius-14); background: var(--switch-off); cursor: pointer; }
-:is(.date-sheet-switch, .medical-checkbox) input[role="switch"]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--switch-thumb); transition: transform .15s ease; }
-:is(.date-sheet-switch, .medical-checkbox) input[role="switch"]:checked { background: var(--color-primary); }
-:is(.date-sheet-switch, .medical-checkbox) input[role="switch"]:checked::after { transform: translateX(18px); }
 .confirm-sheet .sheet-card > .date-sheet-switch:last-child { border-bottom: 0; }
 .date-sheet-switch small { color: var(--text-muted); font-size: var(--fs-body); font-weight: var(--fw-regular); }
 

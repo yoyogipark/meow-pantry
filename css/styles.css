@@ -102,11 +102,11 @@ html { scrollbar-gutter: stable; }
   color: var(--text-on-accent);
 }
 
-:is(.ios-btn-primary:not(#confirmOkBtn), #openQuickFeedBtn, .filter-chip[aria-pressed="true"], #pantryDisplayToggle button.active, .daily-week-days button[aria-current="date"], .feed-care-segments button[aria-pressed="true"]):active {
+:is(.ios-btn-primary:not(#confirmOkBtn), #openQuickFeedBtn, .filter-chip[aria-pressed="true"], #pantryDisplayToggle button.active, .daily-week-days button[aria-current="date"]):active {
   --accent-fill: var(--color-primary-hover);
 }
 @media (hover: hover) {
-  :is(.ios-btn-primary:not(#confirmOkBtn), #openQuickFeedBtn, .filter-chip[aria-pressed="true"], #pantryDisplayToggle button.active, .daily-week-days button[aria-current="date"], .feed-care-segments button[aria-pressed="true"]):hover {
+  :is(.ios-btn-primary:not(#confirmOkBtn), #openQuickFeedBtn, .filter-chip[aria-pressed="true"], #pantryDisplayToggle button.active, .daily-week-days button[aria-current="date"]):hover {
     --accent-fill: var(--color-primary-hover);
   }
   #quickBackupNowBtn:hover { text-decoration: underline; }
@@ -124,24 +124,7 @@ input::placeholder, textarea::placeholder {
   opacity: 1;
 }
 
-.ios-input {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  height: var(--control-height);
-  min-height: var(--control-height);
-  padding: var(--space-6) var(--card-padding);
-  border-radius: var(--radius-input);
-  border: var(--border-default-width) solid var(--control-border);
-  background-color: var(--control-bg);
-  color: var(--text-main);
-  font-size: var(--fs-emph);
-  line-height: 24px;
-  outline: none;
-  box-sizing: border-box;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
-}
+.ios-input { display: block; line-height: 24px; }
 
 select.ios-input {
   -webkit-appearance: none;
@@ -153,29 +136,7 @@ select.ios-input {
   padding-right: 30px !important;
 }
 
-.ios-date-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  height: var(--control-height);
-  min-height: var(--control-height);
-  padding: 0 var(--space-10);
-  border-radius: var(--radius-input);
-  border: var(--border-default-width) solid var(--control-border);
-  background-color: var(--card-bg);
-  box-sizing: border-box;
-  overflow: hidden;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.ios-date-wrap:focus-within {
-  border-color: var(--color-primary-border);
-  box-shadow: 0 0 0 3px var(--color-primary-focus);
-}
+.ios-date-wrap { position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 
 .ios-date-display {
   display: flex;
@@ -215,12 +176,6 @@ input[type="date"].ios-input::-webkit-date-and-time-value {
 .grid > * {
   min-width: 0;
   max-width: 100%;
-}
-
-.ios-input:focus {
-  border-color: var(--color-primary-border);
-  background-color: var(--card-bg);
-  box-shadow: 0 0 0 3px var(--color-primary-focus);
 }
 
 .bottom-nav {
@@ -625,17 +580,6 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .feed-auto-open > span { display: grid; gap: 3px; min-width: 0; }
 .feed-auto-open strong { color: var(--status-warning-text); font-size: var(--fs-body); font-weight: var(--fw-regular); }
 .feed-auto-open small { color: var(--text-muted); font-size: var(--fs-support); line-height: 1.35; }
-.feed-auto-open input {
-  appearance: none; position: relative; flex: 0 0 36px; width: 36px; height: 22px; margin: 0;
-  border: 1px solid var(--border-warm); border-radius: var(--radius-pill); background: var(--status-neutral-bg);
-}
-.feed-auto-open input::after {
-  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
-  border-radius: 50%; background: var(--card-bg); transition: transform .15s ease;
-}
-.feed-auto-open input:checked { border-color: var(--status-warning-text); background: var(--status-warning-text); }
-.feed-auto-open input:checked::after { transform: translateX(14px); background: var(--text-on-accent); }
-.feed-auto-open input:disabled { opacity: .5; }
 .feed-reopen-link {
   min-height: 32px; margin: var(--space-4) 0 -4px; padding: 0; border: 0; background: transparent;
   color: var(--text-link); font-size: var(--fs-body); font-weight: var(--fw-heavy); text-decoration: none; cursor: pointer;
@@ -739,7 +683,6 @@ html:has(body.pantry-detail-open), body.pantry-detail-open { background-color: v
 body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); width: 100%; }
 .pantry-detail-sheet { padding: 0 0 calc(var(--space-16) + env(safe-area-inset-bottom, 0px)); }
 .pantry-detail-grip-area { display: grid; place-items: center; height: 20px; touch-action: none; }
-.pantry-detail-grip { width: 36px; height: 4px; border-radius: var(--radius-4); background: var(--control-border); }
 .pantry-detail-header { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-16); touch-action: none; }
 .pantry-detail-header h2 { margin: 0; color: var(--text-main); font-size: var(--fs-heading); }
 #pantryDetailBody { padding: var(--space-8) var(--space-16) 0; }
@@ -1540,7 +1483,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 .brand-list-name { overflow: hidden; font-size: var(--fs-emph); font-weight: var(--fw-medium); text-overflow: ellipsis; white-space: nowrap; }
 .brand-list-stock { color: var(--text-muted); font-size: var(--fs-support); }
 .brand-list-value { display: grid; justify-items: end; gap: 5px; min-width: 0; text-align: end; }
-.brand-list-spend { max-width: 100%; color: var(--text-main); font-size: var(--fs-emph); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.brand-list-spend { max-width: 100%; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
 .brand-spend-track { display: block; width: 84px; height: 3px; overflow: hidden; border-radius: var(--radius-pill); background: var(--bg-cream); }
 .brand-spend-track > span { display: block; min-width: 2px; height: 100%; border-radius: inherit; background: var(--color-primary); }
 .brand-list-arrow {
@@ -1557,7 +1500,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   min-height: 32px; padding: var(--space-6) 0; font-size: var(--fs-emph);
 }
 .brand-product-row + .brand-product-row { border-top: 0.5px solid var(--border-warm); }
-.brand-product-name { min-width: 0; overflow-wrap: anywhere; }
+.brand-product-name { min-width: 0; color: var(--text-title); overflow-wrap: anywhere; }
 .brand-product-stock { color: var(--text-muted); white-space: nowrap; font-size: var(--fs-support); }
 .brand-product-stock.has-stock { color: var(--ok); }
 .brand-product-stock.is-low { color: var(--status-warning-text); }
@@ -1641,9 +1584,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   --stock-field-font-size: var(--fs-emph);
   --stock-unit-font-size: var(--fs-emph);
   --stock-field-inset: 12px;
-  --stock-placeholder-color: color-mix(in srgb, var(--text-muted) 76%, var(--control-bg));
-  --stock-switch-off: var(--status-neutral-bg);
-  --stock-switch-thumb: color-mix(in srgb, var(--text-muted) 32%, var(--stock-switch-off));
 }
 
 #itemForm {
@@ -1689,14 +1629,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 #itemForm input[type="checkbox"] { accent-color: var(--accent); }
 #itemForm .stock-form-required { color: var(--accent-strong); }
 
-#itemForm .ios-input,
-#itemForm .ios-date-wrap{
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  margin: 0;
-}
-#itemForm :is(.ios-input, .ios-date-wrap, .flavor-stepper input),
+#itemForm .flavor-stepper input,
 #itemForm #stockFlavorRatings .flavor-rating-picker summary {
   box-sizing: border-box;
   height: var(--stock-control-height);
@@ -1704,29 +1637,19 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   max-height: var(--stock-control-height);
 }
 
-#itemForm :is(.ios-input, .ios-date-display, .stock-flavor-name, .flavor-stepper input,
-  .flavor-rating-picker summary, .flavor-rating-options button) {
+#itemForm :is(.flavor-stepper input, .flavor-rating-picker summary, .flavor-rating-options button) {
   color: var(--text-main);
   font-size: var(--stock-field-font-size);
   font-weight: var(--fw-regular);
   line-height: 1.25;
 }
-#itemForm .ios-input { padding-block: 0; padding-inline-start: var(--stock-field-inset); }
-#itemForm .ios-input::placeholder, #itemForm .ios-date-display.is-placeholder {
-  color: var(--stock-placeholder-color);
-  opacity: 1;
-}
-#itemForm input[readonly] { background-color: var(--status-neutral-bg); }
-#itemForm :is(select.ios-input, .flavor-rating-picker summary) {
+#itemForm .flavor-rating-picker summary {
   background-image: var(--select-arrow);
   background-repeat: no-repeat;
   background-position: right 10px center;
   background-size: 16px 16px;
 }
-#itemForm select.ios-input { -webkit-appearance: none; appearance: none; }
-#itemForm select.ios-input:has(option[value=""]:checked) { color: var(--stock-placeholder-color); }
-#itemForm :is(#fieldPackOuterUnit, #fieldUnit).ios-input { font-size: var(--stock-unit-font-size); }
-#itemForm .ios-date-display { justify-content: flex-start; padding: 0 35px 0 var(--stock-field-inset); }
+#itemForm select.ios-input:has(option[value=""]:checked) { color: var(--text-faint); }
 #itemForm .stock-date-icon { position: absolute; inset-inline-end: 12px; color: var(--text-main); pointer-events: none; }
 #fieldExpDateInlineEstimate { position: absolute; inset-inline-end: 36px; pointer-events: none; }
 #itemModalBackdrop.is-editing-item #fieldExpDateInlineEstimate { display: none; }
@@ -1742,8 +1665,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 
 .stock-form-chips > * { flex: 0 0 auto; white-space: nowrap; }
 #itemForm #modalCatSelector .category-chip { padding-inline: var(--space-10) !important; }
-#itemForm #modalCatSelector .active,
-#itemForm .stock-form-footer .ios-btn-primary {
+#itemForm #modalCatSelector .active {
   background: var(--accent-fill);
   color: var(--text-on-accent);
   border-color: var(--accent);
@@ -1790,7 +1712,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 .stock-form-category-strip::after { right: 0; background: linear-gradient(to right, transparent, var(--card-bg)); }
 .stock-form-category-strip.has-before::before, .stock-form-category-strip.has-more::after { opacity: 1; }
 #modalCatSelector { padding-inline-end: var(--space-24); }
-#itemForm :is(#modalCatSelector, #stockEffectTags) button {
+#itemForm #stockEffectTags button {
   display: inline-flex; align-items: center; justify-content: center;
   height: 30px; min-height: 30px; padding-block: 0 !important; font-size: var(--fs-support) !important;
 }
@@ -1798,13 +1720,12 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 #itemForm :is(#modalCatSelector, #palatabilityGroup) button { gap: var(--space-6); }
 #itemForm :is(#modalCatSelector, #palatabilityGroup) button svg { flex: none; margin: 0; }
 
-#itemForm :is(button, summary, .purchase-packaging-toggle):where(:not(.choice-chip, .filter-chip)) {
+#itemForm :is(button, summary, .purchase-packaging-toggle):where(:not(.choice-chip, .filter-chip, .stepper-btn, .seg > button)) {
   min-height: 44px;
 }
-#itemForm input.ios-input[type="number"] { border-radius: var(--radius-10); }
 #itemForm :is(button, summary, input, select):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 #itemForm.validation-attempted .is-invalid,
-#itemForm.validation-attempted .ios-date-wrap:has(.is-invalid) { border-color: var(--status-danger-text); }
+#itemForm.validation-attempted :is(.ios-date-wrap, .field-box):has(.is-invalid) { border-color: var(--status-danger-text); }
 
 #itemForm .purchase-packaging { padding: 0 var(--space-12) var(--space-12); background: var(--card-bg); border-color: var(--border-warm); }
 #itemForm .purchase-packaging:not(:has(#fieldPackagingEnabled:checked)) {
@@ -1815,27 +1736,12 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   color: var(--text-main); font-size: var(--fs-body); cursor: pointer;
 }
 .purchase-packaging-toggle > span { display: flex; align-items: center; gap: var(--space-6); }
-#itemForm .purchase-packaging-toggle input, #feedForm #feedDeductStock {
-  appearance: none; position: relative; width: 36px; height: 22px; margin: 0;
-  flex: none; border: 1px solid var(--border-warm); border-radius: var(--radius-pill);
-  background: var(--stock-switch-off); cursor: pointer;
-}
-#itemForm .purchase-packaging-toggle input::after, #feedForm #feedDeductStock::after {
-  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
-  border-radius: 50%; background: var(--stock-switch-thumb);
-}
-#itemForm .purchase-packaging-toggle input:checked, #feedForm #feedDeductStock:checked { background: var(--accent-fill); border-color: var(--accent); }
-#itemForm .purchase-packaging-toggle input:checked::after, #feedForm #feedDeductStock:checked::after { left: auto; right: 2px; background: var(--text-on-accent); }
-#itemForm .purchase-packaging-toggle input:disabled, #feedForm #feedDeductStock:disabled { opacity: .55; cursor: default; }
 #stockPackGrid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: start; margin-top: var(--stock-pack-gap);
 }
 #stockPackGrid > div { min-width: 0; }
 #itemForm #stockPackGrid label { line-height: 16px; white-space: nowrap; }
-#itemForm #stockPackGrid .ios-input {
-  border-radius: var(--radius-10);
-}
 #stockQuantityGrid { margin-top: var(--stock-pack-gap); gap: var(--stock-pack-gap); }
 #itemForm #stockQuantityGrid {
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.3fr) minmax(0, 0.9fr);
@@ -1887,38 +1793,8 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   gap: var(--space-8);
   margin-top: var(--stock-pack-gap);
 }
-#stockPackSealMode {
-  box-sizing: border-box;
-  display: flex;
-  gap: 3px;
-  height: 40px;
-  margin-top: var(--space-4);
-  padding: var(--space-2);
-  border-radius: var(--radius-10);
-  background: var(--secondary-bg);
-}
-#itemForm #stockPackSealMode button {
-  box-sizing: border-box;
-  flex: 1;
-  height: 36px;
-  min-height: 36px;
-  padding: 0 var(--space-4);
-  border: 1px solid transparent;
-  border-radius: var(--radius-8);
-  background: transparent;
-  color: var(--text-muted);
-  font-size: var(--fs-support);
-  cursor: pointer;
-}
-#itemForm #stockPackSealMode button[aria-pressed="true"] {
-  border-color: var(--border-warm);
-  background: var(--card-bg);
-  color: var(--accent-strong);
-  font-weight: var(--fw-semibold);
-}
-#itemForm #stockPackSealMode button:disabled { opacity: .55; cursor: default; }
+#stockPackSealMode { margin-top: var(--space-4); }
 #purchasePackagingPreview { color: var(--status-warning-text); font-size: var(--fs-support); }
-#itemForm #fieldQty[readonly] { background: var(--secondary-bg); }
 #itemForm #fieldQty[readonly] { text-align: start; }
 #stockPackSizeUnit:empty, #stockQuantityUnit:empty { display: none; }
 #itemForm #fieldPackSize { padding-inline-end: 5px !important; }
@@ -1929,20 +1805,11 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   margin: 0 0 var(--space-8); color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium);
 }
 #stockFlavorRatings { display: grid; gap: var(--space-8); }
-#itemForm .flavor-row [data-flavor-step] { min-width: 36px; min-height: 40px; }
 #itemForm .flavor-row [data-remove-flavor] { min-width: 44px; min-height: 44px; }
 #itemForm #flavorSummary { margin: 0 0 0 auto; text-align: end; }
 #itemForm #flavorSummary.is-invalid { outline: 1px solid var(--status-danger-text); }
 
 .stock-form-date-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); margin-bottom: var(--space-6); }
-#stockDateMode, #stockUsageMode { box-sizing: border-box; display: flex; gap: 3px; height: 40px; padding: var(--space-2); border-radius: var(--radius-10); background: var(--status-neutral-bg); margin-bottom: var(--space-8); }
-#itemForm :is(#stockDateMode, #stockUsageMode) button {
-  box-sizing: border-box; flex: 1; height: 36px; min-height: 36px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-8);
-  background: transparent; color: var(--text-muted); font-size: var(--fs-body); cursor: pointer;
-}
-#itemForm :is(#stockDateMode, #stockUsageMode) button[aria-pressed="true"] {
-  border-color: var(--border-warm); background: var(--card-bg); color: var(--text-main); font-weight: var(--fw-semibold);
-}
 
 #itemModalBackdrop:not(.is-editing-item) #calcProdFromExpBtn { display: none; }
 #itemForm #stockDateEstimate { margin: var(--space-6) 0 0; }
@@ -2068,14 +1935,8 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 .stock-form-link { color: var(--text-link); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
 .stock-form-photo .stock-form-link { white-space: nowrap; }
 .stock-form-price-row { display: grid; grid-template-columns: 56% minmax(0, 1fr); align-items: center; gap: var(--space-8); }
-.stock-form-price-input { position: relative; min-width: 0; }
-#itemForm #fieldPrice { min-width: 0; padding-inline-end: 60px; text-align: start; }
-#itemForm #priceCurrencyUnit {
-  position: absolute; inset: 50% 0 auto auto; width: 56px; transform: translateY(-50%);
-  border: 0; border-radius: 0 var(--radius-10) var(--radius-10) 0;
-  background-color: transparent; color: var(--text-muted); font-size: var(--stock-unit-font-size);
-  padding-right: var(--space-24) !important; background-position: right 6px center;
-}
+.stock-form-price-input { min-width: 0; }
+#itemForm #priceCurrencyUnit { padding-right: var(--space-24) !important; background-position: right 6px center; }
 /* 最窄的手机上，字比间距要紧 */
 @media (max-width: 360px) { #itemForm select.ios-input { padding-right: 22px !important; background-position: right 5px center; } }
 #itemForm #modalUnitPriceHint { font-size: var(--fs-support); overflow-wrap: anywhere; }
@@ -2110,7 +1971,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 #flavorSummary[data-allocation="complete"] { color: var(--status-normal-text); }
 #flavorSummary[data-allocation="pending"] { color: var(--status-danger-text); }
 #flavorSummary[data-allocation="incomplete"] { color: var(--status-danger-text); }
-#itemForm .flavor-row button {
+#itemForm .flavor-row button:where(:not(.stepper-btn)) {
   border: var(--border-default-width) solid var(--border-warm);
   border-radius: var(--radius-input);
   background: var(--card-bg);
@@ -2181,10 +2042,8 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   background: transparent;
   font-size: var(--fs-body); font-variant-numeric: tabular-nums; text-align: center;
 }
-#itemForm .flavor-stepper button { font-size: var(--fs-body); }
-#itemForm .flavor-row button { min-width: 40px; margin: 0; padding: 0 3px; }
-#itemForm .flavor-row button:disabled { opacity: 0.55; }
-#itemForm .flavor-stepper button, #itemForm .flavor-row [data-remove-flavor] {
+#itemForm .flavor-row button:where(:not(.stepper-btn)) { min-width: 40px; margin: 0; padding: 0 3px; }
+#itemForm .flavor-row [data-remove-flavor] {
   background: transparent;
   border: 0;
   border-radius: var(--radius-pill);
@@ -2223,30 +2082,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   font-weight: var(--fw-medium);
   white-space: nowrap;
 }
-#itemForm #fieldIsOpened {
-  appearance: none;
-  position: relative;
-  width: 42px;
-  height: 25px;
-  margin: 0;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--stock-switch-off);
-  cursor: pointer;
-}
-#itemForm #fieldIsOpened::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 19px;
-  height: 19px;
-  border-radius: 50%;
-  background: var(--stock-switch-thumb);
-}
-#itemForm #fieldIsOpened[aria-checked="true"] { background: var(--accent-fill); }
-#itemForm #fieldIsOpened[aria-checked="true"]::after { left: auto; right: 3px; background: var(--text-on-accent); }
-#itemForm #fieldIsOpened:disabled { opacity: .65; cursor: default; }
 #openedExtraFields { margin-top: var(--space-10); grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .stock-form-fresh-label { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 3px; }
 #openingDaysLeft { font-size: var(--fs-caption); color: var(--text-muted); }
@@ -2594,7 +2429,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 .settings-preference + .settings-preference { padding-top: var(--space-6); border-top: var(--border-default-width) solid var(--border-warm); }
 .settings-preference .settings-card-title { font-size: var(--fs-emph); }
 #dailyFeedSettings { gap: 0; }
-#warnDaysGroup { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .settings-snapshot {
   display: flex;
   align-items: center;
@@ -2902,7 +2736,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 }
 #viewSettings .settings-preferences-card {
   --pref-title: var(--theme-pref-title-1);
-  --pref-label: var(--theme-pref-label-1);
   --pref-underline: var(--theme-pref-underline-1);
   --pref-accent: var(--color-primary-border);
   display: grid;
@@ -2925,11 +2758,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   min-height: 44px;
   padding: 0;
   background: transparent;
-}
-#viewSettings #dailyFeedSettings :is(label, .daily-feed-input > span) {
-  margin: 0;
-  font-size: var(--fs-body);
-  color: var(--pref-label);
 }
 #viewSettings #dailyFeedSettings label { cursor: pointer; }
 #viewSettings #dailyFeedSettings .daily-feed-input {
@@ -2976,12 +2804,10 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 @media (prefers-color-scheme: dark) {
   #viewSettings .settings-preferences-card {
     --pref-title: var(--theme-pref-title-2);
-    --pref-label: var(--theme-pref-label-2);
     --pref-underline: var(--theme-pref-underline-2);
   }
 }
 
-#itemModalBackdrop.is-editing-item #fieldQty { background: var(--card-bg); }
 
 #itemModalBackdrop { bottom: var(--stock-form-keyboard-offset, 0px); }
 
@@ -3206,8 +3032,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 
 #itemForm.stock-form-supplies .stock-form-price,
 #itemForm.stock-form-supplies #stockInnerPackage { min-width: 0; width: 100%; }
-#itemForm.stock-form-supplies #fieldPrice { padding-inline-end: 44px; }
-#itemForm.stock-form-supplies #priceCurrencyUnit { width: 42px; padding-inline: 5px var(--space-16); }
 #itemForm.stock-form-supplies #purchasePackagingFields,
 #itemForm.stock-form-supplies #stockPackOptions { display: none !important; }
 
@@ -3238,7 +3062,7 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   padding-inline: var(--space-8) var(--space-20);
   border-radius: var(--radius-10); background-color: var(--control-bg);
 }
-#itemForm #stockFlavorRatings .flavor-rating-picker summary.is-placeholder { color: var(--stock-placeholder-color); }
+#itemForm #stockFlavorRatings .flavor-rating-picker summary.is-placeholder { color: var(--text-faint); }
 .flavor-rating-picker summary::-webkit-details-marker { display: none; }
 .flavor-rating-options {
   position: absolute; z-index: 4; inset: calc(100% + 3px) 0 auto;
@@ -3281,7 +3105,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  background: var(--card-bg);
   cursor: pointer;
   list-style: none;
 }
@@ -3317,18 +3140,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
   color: var(--accent-strong);
 }
 
-.feed-modal-close {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--status-neutral-bg);
-  color: var(--text-main);
-  cursor: pointer;
-}
 .feed-care-field { display: grid; gap: var(--space-4); font-weight: var(--fw-medium); }
 .feed-care-mode #feedPortionChips button:not([data-package-portion], [data-care-portion], #chipLastPortion),
 .feed-care-mode .feed-reminder-inline-note,
@@ -3337,46 +3148,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 .feed-care-mode .feed-reminder-fields > label { white-space: nowrap; }
 .feed-care-mode .feed-reminder-note { display: block; color: var(--text-muted); font-size: var(--fs-caption); }
 .feed-care-mode #feedNextReminderDays { width: 100% !important; }
-.feed-care-segments {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  height: 44px;
-  box-sizing: border-box;
-  padding: 3px;
-  border: 0.5px solid var(--control-border);
-  border-radius: var(--radius-12);
-  background: var(--secondary-bg);
-}
-.feed-care-segments::before {
-  content: "";
-  position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc((100% - 6px) / 3);
-  box-sizing: border-box;
-  background: var(--card-bg);
-  border: 1px solid var(--border-warm);
-  border-radius: calc(var(--radius-12) - 3px);
-  transition: transform 150ms ease;
-}
-.feed-care-segments:has([data-feed-care-type="supplement"][aria-pressed="true"])::before { transform: translateX(100%); }
-.feed-care-segments:has([data-feed-care-type="nursing"][aria-pressed="true"])::before { transform: translateX(200%); }
-.feed-care-segments button {
-  position: relative;
-  min-height: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: var(--fs-emph);
-  font-weight: var(--fw-regular);
-  white-space: nowrap;
-}
-.feed-care-segments button[aria-pressed="true"] { color: var(--accent-strong); font-weight: var(--fw-semibold); }
-@media (prefers-reduced-motion: reduce) {
-  .feed-care-segments::before { transition: none; }
-}
 .feed-nursing-mode [data-medication-field] { display: none !important; }
 .feed-nursing-projects {
   min-width: 0;
@@ -3414,12 +3185,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 }
 #feedForm label:where(:not(.choice-chip, .filter-chip)), #feedStockLabel { display: block; margin-bottom: var(--space-4); }
 #feedForm .feed-auto-open { display: flex; min-height: 62px; margin: 0; }
-#feedForm :is(.ios-input, .ios-date-wrap) {
-  box-sizing: border-box;
-  height: var(--stock-control-height); min-height: var(--stock-control-height); max-height: var(--stock-control-height);
-  padding-block: 0; padding-inline-start: var(--stock-field-inset);
-  color: var(--text-main); font-size: var(--stock-field-font-size); font-weight: var(--fw-regular);
-}
 #feedForm, #feedForm > .feed-form-fields > *, #feedForm #feedActualTimeField {
   min-width: 0;
   max-width: 100%;
@@ -3464,26 +3229,20 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 @media (max-width: 370px) {
   #feedForm:not(.feed-care-mode) .feed-date-meal-row { grid-template-columns: 1fr; }
 }
-#feedForm :is(select.ios-input, .feed-meal-picker > summary) {
+#feedForm .feed-meal-picker > summary {
   -webkit-appearance: none; appearance: none; padding-inline-end: 30px;
   background-image: var(--select-arrow); background-position: right 10px center;
   background-repeat: no-repeat; background-size: 16px 16px;
 }
 #feedForm .feed-meal-picker > summary { position: relative; background-image: none; }
-#feedForm :is(.feed-datetime-wrap, #feedMealPicker > summary, #feedAmountInput) {
-  height: var(--stock-control-height); min-height: var(--stock-control-height); max-height: var(--stock-control-height);
-  border: var(--border-default-width) solid var(--control-border); border-radius: var(--radius-input);
-  background-color: var(--control-bg); color: var(--text-main); font-size: var(--stock-field-font-size); font-weight: var(--fw-regular);
-}
-#feedForm .feed-meal-picker > summary:focus:not(:focus-visible) { box-shadow: none; border-color: var(--control-border); }
+#feedForm .feed-meal-picker > summary:focus:not(:focus-visible) { box-shadow: none; border-color: var(--field-border); }
 #feedForm .feed-meal-picker > summary::after {
   content: ""; position: absolute; right: 10px; top: calc(50% - 8px);
   width: 16px; height: 16px; background: var(--select-arrow) center / 16px no-repeat;
 }
 #feedForm .feed-meal-picker[open] > summary::after { transform: rotate(180deg); }
-#feedForm .ios-date-display { justify-content: flex-start; padding-right: 28px; font-size: var(--fs-emph); font-weight: var(--fw-regular); }
+#feedForm .ios-date-display { padding-right: 28px; }
 #feedForm .stock-date-icon { position: absolute; right: 12px; pointer-events: none; color: var(--text-muted); }
-#feedForm .ios-input::placeholder, #feedForm .ios-date-display.is-placeholder { color: var(--stock-placeholder-color); }
 #feedMealSelection { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .feed-locked-product {
   display: flex; align-items: center; gap: 9px;
@@ -3509,8 +3268,8 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 }
 #feedForm .feed-flavor-heading label { margin: 0; }
 /* 选口味、品类：和商品批次、餐次时段同样的展开列表 */
-#feedForm .feed-choice > summary { height: 46px; min-height: 46px; padding: 0 34px 0 var(--space-14); }
-#feedForm .feed-choice > summary.is-placeholder { color: var(--stock-placeholder-color); font-weight: var(--fw-regular); }
+#feedForm .feed-choice > summary { padding-right: 34px; }
+#feedForm .feed-choice > summary.is-placeholder { color: var(--text-faint); font-weight: var(--fw-regular); }
 #feedForm .feed-choice > summary[aria-disabled="true"] { cursor: default; }
 #feedForm .feed-choice > summary[aria-disabled="true"]::after { display: none; }
 .feed-choice-row { display: flex; align-items: center; gap: var(--space-8); width: 100%; min-width: 0; }
@@ -3931,11 +3690,6 @@ details.feeding-care-row .feeding-care-summary-line::after { content: "›"; fle
 }
 .feed-care-mode .feed-form-fields > * { flex: none; min-width: 0; }
 .feed-care-mode .feed-date-meal-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-#feedForm.feed-care-mode :is(.ios-input, .ios-date-wrap) {
-  height: 44px; min-height: 44px; max-height: 44px; font-size: var(--fs-title);
-}
-#feedForm.feed-care-mode .ios-date-display { font-size: var(--fs-title); }
-#feedForm.feed-care-mode #feedMealPicker > summary { font-size: var(--stock-field-font-size); }
 .feed-care-mode .feed-locked-product { background: var(--card-bg); border: 0.5px solid var(--control-border); border-radius: var(--radius-12); }
 .feed-care-mode .feed-locked-product img { width: 36px; height: 36px; }
 .feed-care-mode .feed-locked-copy strong { font-size: var(--fs-emph); }
@@ -4179,7 +3933,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   
   #feedModalBackdrop .feed-form-sheet,
   #feedModalBackdrop .feed-form-footer { background: var(--card-bg); }
-  #feedModalBackdrop .ios-btn-primary { color: var(--bg-cream); }
 }
 
 /* Redeemed inventory */

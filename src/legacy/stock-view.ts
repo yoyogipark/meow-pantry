@@ -15,9 +15,6 @@ import {
 const quickPickLimit = 12;
 const nameExamples = { dry: '鸡肉无谷配方', can: '鸡肉主食罐', freeze: '冻干鸡胸肉', treat: '金枪鱼猫条', supp: '益生菌', med: '大宠爱外驱', supplies: '豆腐猫砂 / 宠物湿巾' };
 const weightExamples = { dry: '1500', can: '85 / 170', freeze: '100', treat: '15', supp: '60', med: '1', supplies: '6' };
-const palatabilityLabels = { love: '超爱吃', ok: '正常吃', coax: '需哄吃', meh: '不爱吃' };
-const supplementLabels = { love: '主动吃', ok: '拌粮吃', coax: '需哄喂', meh: '拒食' };
-const medicationOutcomes = { love: 'smooth', ok: 'coaxed', coax: 'resisted', meh: 'vomited' };
 const ratings = ['love', 'ok', 'coax', 'meh'] as const;
 
 const plain = (value: string): Choice => ({ value, label: value });
@@ -193,7 +190,6 @@ function buildMore(app: LegacyApp, draft: StockDraft): Parts<'more' | 'palatabil
   const { category, palatability } = draft;
   const { items } = app.state, { Utils } = app;
   const supplies = category === 'supplies', mixed = draft.packaged && draft.mixed;
-  const labels = category === 'supp' ? supplementLabels : palatabilityLabels;
   const filled = [draft.location, draft.channel, draft.notes].filter(text => text.trim()).length + Number(Boolean(palatability)) + Number(draft.effects.length > 0);
   return {
     more: { open: draft.moreOpen, summary: filled ? `已填 ${Utils.formatNumber(filled)} 项` : '未填写' },
@@ -202,8 +198,8 @@ function buildMore(app: LegacyApp, draft: StockDraft): Parts<'more' | 'palatabil
       titleIconHtml: category === 'med' || category === 'supp' ? Utils.getCategoryIcon(category, 20) : '',
       title: category === 'med' ? '给药反应与耐受度记录' : category === 'supp' ? '营养品接受度反馈' : '猫咪适口性',
       choices: ratings.map(key => {
-        const outcome = category === 'med' ? app.getMedicationOutcomeInfo(medicationOutcomes[key]) : null;
-        return { key, medication: Boolean(outcome), emoji: outcome?.emoji ?? app.getPalatabilityEmoji(key), label: outcome?.label ?? labels[key] };
+        const { emoji, label } = app.getPalatabilityBadgeInfo({ category, palatability: key })!;
+        return { key, medication: category === 'med', emoji: emoji ?? app.getPalatabilityEmoji(key), label };
       })
     },
     locations: unique(items.filter(item => !supplies || item.category === 'supplies').map(item => item.location).concat(supplies ? [] : app.COMMON_LOCATIONS)).slice(0, quickPickLimit),

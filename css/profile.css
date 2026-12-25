@@ -120,8 +120,6 @@
 }
 .medical-page h3 { margin: var(--space-4) 0 var(--space-14); font-size: var(--font-page-title); font-weight: var(--weight-heading); line-height: 1.3; }
 .medical-page .subpage-header h3 { color: var(--palette-79573f); font-weight: var(--fw-bold); }
-.medical-page .profile-field input, .medical-page .profile-field select, .medical-page .profile-field textarea { font-weight: var(--fw-regular); }
-.medical-page .profile-date-control .ios-date-display { justify-content: center; padding-inline: 30px; text-align: center; }
 .medical-expense-warning { color: var(--danger); font-size: var(--fs-body); line-height: 1.5; }
 .medical-expense { padding: 5px 0; border-top: 1px solid var(--border-warm); }
 .medical-checkbox { display: flex; align-items: center; gap: var(--space-8); min-height: 44px; }
@@ -153,14 +151,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 .medical-grid { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); }
 #medicalForm .medical-field > span:first-child { top: 3px; left: 10px; }
 #medicalForm .medical-field > span b { color: var(--palette-b3402a); }
-#medicalForm .medical-field input:not([type="date"]), #medicalForm .medical-field select,
-#medicalForm .medical-field textarea {
-  display: block; width: 100%; height: auto; min-height: 20px; margin: 0; padding: 0; border: 0;
-  border-radius: 0; background-color: transparent; color: var(--medical-text); font: inherit; font-size: var(--fs-emph); line-height: 20px;
-  text-overflow: ellipsis;
-}
-#medicalForm .medical-field select { text-overflow: ellipsis; }
-#medicalForm .medical-field input::placeholder, #medicalForm .medical-field textarea::placeholder { color: var(--palette-776e66); opacity: 1; }
 #medicalForm .profile-date-icon { width: 15px; height: 15px; right: 10px; }
 .medical-optional[hidden], .medical-capsule[hidden] { display: none; }
 .medical-capsules { display: flex; flex-wrap: wrap; gap: var(--space-6); }
@@ -240,20 +230,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   color: var(--text-main); font-size: var(--fs-body); font-weight: var(--fw-medium);
 }
 .profile-field > span b { color: var(--danger); }
-.profile-field input, .profile-field select, .profile-field textarea {
-  box-sizing: border-box; display: block; width: 100%; min-width: 0; min-inline-size: 0; max-width: 100%;
-  padding: 0 11px; border: var(--border-default-width) solid var(--control-border); border-radius: var(--radius-input);
-  background: var(--control-bg); color: var(--text-main); font: inherit; font-size: var(--fs-title);
-}
-.profile-field input:not([type="checkbox"]), .profile-field select { height: 44px; min-height: 44px; }
-.profile-field input[type="date"] { min-width: 0; min-inline-size: 0; }
-.profile-field textarea { min-height: 68px; padding: var(--space-10) 11px; resize: vertical; }
-.profile-field select.ios-input {
-  padding-inline-end: 34px;
-  -webkit-appearance: none; appearance: none;
-  background-image: var(--select-arrow);
-  background-repeat: no-repeat; background-position: right 10px center; background-size: 16px 16px;
-}
 .profile-form-grid { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-10); }
 .profile-form-grid > .profile-field { min-width: 0; }
 .profile-field--full { grid-column: 1 / -1; }
@@ -369,27 +345,13 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   min-width: 0; min-inline-size: 0; margin: 7px 0;
   font-size: var(--fs-body); font-weight: var(--fw-medium);
 }
-.profile-editor-page .profile-field input,
-.profile-editor-page .profile-field select,
-.profile-editor-page .profile-field textarea { font-weight: var(--fw-regular); }
-.profile-editor-page .profile-field input::placeholder,
-.profile-editor-page .profile-field textarea::placeholder { color: var(--text-muted); opacity: .8; }
 .profile-editor-page .profile-form-grid {
   min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-10);
 }
 .profile-editor-page .profile-form-grid > .profile-field { min-width: 0; min-inline-size: 0; }
 .profile-editor-page .profile-field--date { min-width: 0; min-inline-size: 0; }
-.profile-date-control {
-  position: relative; display: flex; width: 100%; min-width: 0; min-inline-size: 0; max-width: 100%;
-  height: 44px; min-height: 44px; align-items: center; padding: 0 11px; overflow: visible;
-  box-sizing: border-box; border: var(--border-default-width) solid var(--control-border); border-radius: var(--radius-input);
-  background: var(--control-bg); color: var(--text-main);
-}
-.profile-date-control .ios-date-display {
-  justify-content: flex-start; padding-inline: 0 30px; color: var(--text-main);
-  font-size: var(--fs-title); font-weight: var(--fw-regular); line-height: 1.25; text-align: start;
-}
-.profile-date-control .ios-date-display.is-placeholder { color: var(--text-muted); }
+.profile-date-control { min-inline-size: 0; overflow: visible; }
+.profile-date-control .ios-date-display { padding-inline: 0 30px; text-align: start; }
 .profile-date-icon {
   position: absolute; inset-inline-end: 11px; display: block; width: 16px; height: 16px;
   color: var(--text-muted); pointer-events: none;
@@ -788,7 +750,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .bottom-nav-i
   --compact-background: var(--bg-cream); --compact-card: var(--card-bg); --compact-border: var(--border-warm);
   --compact-input: var(--control-bg); --compact-input-border: var(--control-border);
   --compact-text: var(--text-main); --compact-muted: var(--text-muted);
-  --compact-accent: var(--accent-fill); --compact-placeholder: var(--text-muted);
+  --compact-accent: var(--accent-fill);
   color: var(--compact-text); padding-bottom: 64px;
 }
 .compact-editor-header { display: flex; height: 40px; align-items: center; gap: var(--space-2); margin: 0; }
@@ -849,9 +811,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .bottom-nav-i
   grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8);
 }
 .compact-editor .profile-field--name { grid-column: 1 / -1; }
-.compact-editor #catProfileForm .profile-field--name .ios-input {
-  height: 42px; min-height: 42px; max-height: 42px; font-size: var(--fs-title); font-weight: var(--fw-medium);
-}
 .compact-editor .profile-field-error { color: var(--danger); font-size: var(--fs-support); font-weight: var(--fw-regular); line-height: 1.3; }
 .compact-editor .profile-field-error[hidden] { display: none; }
 .compact-editor .profile-segment-pair {
@@ -869,51 +828,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .bottom-nav-i
   position: static; color: var(--compact-text); font-size: var(--fs-body); font-weight: var(--fw-semibold); line-height: 16px;
 }
 .compact-editor .profile-field > span b { color: var(--status-danger-text); }
-.compact-editor .profile-field :is(input:not([type="date"]):not([type="checkbox"]), select:not(.visually-hidden), textarea),
-#medicalForm .medical-field :is(input:not([type="date"]), select, textarea) {
-  box-sizing: border-box; display: block; width: 100%; min-width: 0; max-width: 100%; height: 36px;
-  min-height: 36px; margin: 0; padding: 0 var(--space-12); border: 1px solid var(--compact-input-border);
-  border-radius: var(--radius-12); background-color: var(--compact-input); color: var(--compact-text);
-  font: inherit; font-size: var(--fs-emph); font-weight: var(--fw-regular); line-height: 20px; text-overflow: ellipsis;
-}
-.compact-editor .profile-field select:not(.visually-hidden),
-#medicalForm .medical-field select { padding-right: 30px; }
-.compact-editor .profile-field textarea,
-#medicalForm .medical-field textarea { height: 48px; min-height: 48px; padding: 7px var(--space-12); overflow: hidden; resize: none; font-size: var(--fs-emph); line-height: 17px; }
-#medicalForm .medical-field textarea[rows="1"] { white-space: pre; height: 36px; min-height: 36px; padding: 7px var(--space-12); font-size: var(--fs-emph); line-height: 20px; }
-.compact-editor .profile-field :is(input, textarea)::placeholder { color: var(--compact-placeholder); opacity: 1; }
-#catProfileForm .profile-field :is(input.ios-input, textarea.ios-input):focus {
-  border-color: var(--color-primary-border); background-color: var(--card-bg);
-  box-shadow: 0 0 0 3px var(--color-primary-focus);
-}
-.compact-editor .profile-date-control, #medicalForm .profile-date-control {
-  box-sizing: border-box; height: 36px; min-height: 36px; padding: 0 var(--space-12);
-  border: 1px solid var(--compact-input-border); border-radius: var(--radius-12); background: var(--compact-input);
-}
-.compact-editor .profile-date-control:focus-within {
-  border-color: var(--color-primary-border); background: var(--card-bg);
-  box-shadow: 0 0 0 3px var(--color-primary-focus);
-}
-.compact-editor .profile-date-control .ios-date-display,
-#medicalForm .profile-date-control .ios-date-display {
-  justify-content: flex-start; padding-inline: 0 25px; color: var(--compact-text);
-  font-size: var(--fs-emph); text-align: left; text-overflow: ellipsis;
-}
-.compact-editor .profile-date-control .ios-date-display.is-placeholder { color: var(--compact-placeholder); }
-.compact-segment {
-  display: flex; box-sizing: border-box; min-width: 0; height: 36px; padding: 3px;
-  border-radius: var(--radius-12); background: var(--secondary-bg);
-}
-.compact-segment button {
-  flex: 1 1 0; min-width: 0; padding: 0; border: 0; border-radius: calc(var(--radius-12) - 3px);
-  background: transparent; color: var(--compact-muted); font: inherit; font-size: var(--fs-support);
-  white-space: nowrap; cursor: pointer;
-}
-.compact-segment button[aria-pressed="true"] {
-  border: 1px solid var(--accent-fill); background: var(--compact-card); color: var(--compact-text);
-  font-weight: var(--fw-bold); box-shadow: 0 1px 4px var(--color-primary-shadow);
-}
-.compact-segment button:focus-visible { outline: 2px solid var(--compact-accent); outline-offset: -2px; }
 #medicalForm > .medical-group { padding: var(--space-10) var(--space-12) 0; border-color: var(--compact-border); border-radius: var(--radius-16); background: var(--compact-card); }
 #medicalForm > .medical-group:not([open]) { padding-bottom: var(--space-10); }
 #medicalForm .medical-group-title { color: var(--compact-text); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
@@ -938,7 +852,7 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .bottom-nav-i
 }
 @media (prefers-color-scheme: dark) {
 
-  .compact-editor .profile-editor-photo-card, .compact-segment { background: var(--secondary-bg); }
+  .compact-editor .profile-editor-photo-card { background: var(--secondary-bg); }
   .compact-editor .profile-editor-additional-card .profile-editor-disclosure + .profile-editor-disclosure { border-color: var(--border-warm); }
   #medicalForm .medical-capsule { color: var(--accent-strong); }
 }
@@ -948,10 +862,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 .profile-editor-disclosure:not([open]) > .profile-editor-disclosure-content,
 #medicalForm .medical-group:not([open]) > .profile-editor-disclosure-content,
 #medicalForm .medical-optional[hidden], #medicalForm .medical-capsule[hidden] { display: none; }
-#catProfileForm .profile-field textarea.ios-input { height: 48px; min-height: 48px; padding: 7px var(--space-12); }
-#medicalForm .medical-field textarea.ios-input { padding: var(--space-8) var(--space-12); height: 48px; min-height: 48px; }
-#medicalForm .medical-field textarea.ios-input[rows="1"] { height: 36px; min-height: 36px; }
-.compact-segment button[data-field="sex"]:first-child { flex-grow: 1; }
 #medicalForm .medical-expense { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px; align-items: end; }
 #medicalForm .medical-expense .medical-expense-remove {
   display: grid; grid-column: auto; width: 36px; height: 36px; place-items: center;
@@ -1087,7 +997,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   color: var(--md-accent-text); font: inherit; font-size: var(--fs-emph); font-weight: var(--fw-semibold); cursor: pointer;
 }
 .medical-filter-button::after { content: ""; position: absolute; inset: -2px 0; }
-.medical-filter-button[aria-expanded="true"] { border-color: var(--md-accent); }
 .medical-filter-badge {
   position: absolute; top: -7px; right: -7px; display: grid; min-width: 18px; height: 18px; place-items: center; padding: 0 5px;
   border: 2px solid var(--bg-cream); border-radius: var(--radius-pill); background: var(--md-badge); color: var(--text-on-accent);
@@ -1212,19 +1121,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 #medicalForm.compact-form .medical-field { gap: var(--space-6); }
 #medicalForm.compact-form .medical-field > span:first-child { color: var(--md-muted); font-size: var(--fs-body); font-weight: var(--fw-regular); line-height: 18px; }
 #medicalForm.compact-form .medical-field > span b { color: var(--md-accent); }
-#medicalForm.compact-form .medical-field :is(input:not([type="date"]), select, textarea),
-#medicalForm.compact-form .profile-date-control {
-  height: 44px; min-height: 44px; padding-inline: var(--space-14); border: 1px solid var(--md-field-border);
-  border-radius: var(--radius-12); background-color: var(--md-field-bg); color: var(--text-main); font-size: var(--fs-emph);
-}
-#medicalForm.compact-form .medical-field select { padding-right: 34px; }
-#medicalForm.compact-form .medical-field textarea.ios-input { height: auto; min-height: 88px; padding: 11px var(--space-14); font-size: var(--fs-emph); line-height: 21px; }
-#medicalForm.compact-form .medical-field textarea.ios-input[rows="1"] { min-height: 44px; padding: 11px var(--space-14); }
-#medicalForm.compact-form .medical-field :is(input, select, textarea):focus,
-#medicalForm.compact-form .profile-date-control:focus-within { border-color: var(--md-accent); outline: none; }
-#medicalForm.compact-form .medical-field :is(input, textarea)::placeholder { color: var(--md-hint); }
-#medicalForm.compact-form .profile-date-control .ios-date-display { color: var(--text-main); }
-#medicalForm.compact-form .profile-date-control .ios-date-display.is-placeholder { color: var(--md-hint); }
 #medicalForm.compact-form .medical-checkbox {
   min-height: 44px; padding: 0 var(--space-14); border: 1px solid var(--md-field-border); border-radius: var(--radius-12);
   background: var(--md-field-bg); color: var(--text-main); font-size: var(--fs-emph);
@@ -2162,17 +2058,6 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   z-index: 3;
 }
 .profile-edit-sheet .profile-editor-title-row h3 { margin: 0; }
-.profile-editor-close {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  flex: none;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--t2);
-}
 .profile-edit-sheet .profile-editor-card { padding: 0; }
 .profile-edit-sheet .profile-form-actions {
   position: sticky;
@@ -2297,12 +2182,9 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 .profile-edit-sheet {
   max-height: 90vh; max-height: 90dvh; background: var(--palette-ffffff); overflow-y: auto;
 }
-.profile-sheet-grab {
-  display: block; width: 40px; height: 5px; margin: var(--space-8) auto 0; border-radius: var(--radius-3); background: var(--palette-d9cfc6);
-}
 .profile-edit-sheet .profile-editor-title-row {
   position: sticky; top: 0; min-height: 48px; margin: 0 -16px 0; padding: 0 var(--space-16);
-  border-bottom: 0; background: var(--palette-ffffff);
+  background: var(--palette-ffffff);
 }
 .profile-edit-sheet .profile-editor-photo-card { margin-top: var(--space-16); }
 .profile-edit-sheet .profile-form-actions.compact-footer {
@@ -2534,6 +2416,7 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 #viewProfile .medical-filter-button {
   height: 44px; border: 1px solid var(--cp-field-border); border-radius: var(--radius-16); background: var(--cp-surface);
 }
+#viewProfile .medical-filter-button[aria-expanded="true"] { border-color: var(--md-accent); }
 #viewProfile .medical-history-stats {
   flex: none; padding: var(--space-12) 0 var(--space-10); border-radius: var(--radius-24); background: var(--cp-surface); box-shadow: var(--cp-shadow);
 }
@@ -2606,7 +2489,6 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 /* Weight history page (grid paper, sticky-note summary) */
 #viewProfile .wh-page { display: flex; min-height: calc(100dvh - 150px); flex-direction: column; }
 #viewProfile .wh-page .subpage-header h3, #viewProfile .we-page .subpage-header h3 { color: var(--cp-ink); font-size: var(--fs-heading); font-weight: var(--fw-heavy); }
-#viewProfile .wh-page .subpage-back, #viewProfile .we-page .subpage-back { color: var(--cp-text); }
 #viewProfile .wh-paper {
   position: relative; display: flex; flex: 1; min-height: 160px; flex-direction: column; margin-top: var(--space-4); padding: 0 var(--space-16) var(--space-14);
   border: 1px solid var(--cp-grid-border); border-radius: var(--radius-24); overflow: hidden; box-shadow: var(--cp-shadow);
@@ -3101,7 +2983,7 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) { bac
 body:has(#viewProfile[data-profile-mode="weight"]:not(.hidden-view)) .bottom-nav { display: none; }
 #viewProfile .fm-page {
   --fm-card: #FFFAF2; --fm-line: #F1E4D3; --fm-ink: #5A3319; --fm-label: #7D5F4C;
-  --fm-muted: #9A8372; --fm-accent: var(--color-primary); --fm-accent-ink: #B34A15; --fm-field: #FFFFFF; --fm-bar: #FFFBF5; --fm-bar-line: #EFE4D4;
+  --fm-muted: #9A8372; --fm-field: #FFFFFF; --fm-bar: #FFFBF5; --fm-bar-line: #EFE4D4;
   --fm-dash: #E3C9A6; --fm-chip-bg: #FFEBDD; --fm-chip-ink: #9A4216; --fm-sticky: #FBF0BF; --fm-sticky-ink: #6B5320;
   padding: 0 0 100px; background: transparent; color: var(--fm-ink);
 }
@@ -3110,7 +2992,7 @@ body:has(#viewProfile[data-profile-mode="weight"]:not(.hidden-view)) .bottom-nav
   body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) { background: var(--bg-cream); }
   #viewProfile .fm-page {
     --fm-card: var(--card-bg); --fm-line: var(--border-warm); --fm-ink: var(--text-main);
-    --fm-label: var(--text-muted); --fm-muted: var(--text-muted); --fm-accent-ink: #F5B48E; --fm-field: var(--control-bg); --fm-bar: var(--bg-cream);
+    --fm-label: var(--text-muted); --fm-muted: var(--text-muted); --fm-field: var(--control-bg); --fm-bar: var(--bg-cream);
     --fm-bar-line: var(--border-warm); --fm-dash: #6B5A48; --fm-chip-bg: rgba(240, 154, 107, .2); --fm-chip-ink: #F5B48E;
     --fm-sticky: #4A3F25; --fm-sticky-ink: #F1E3B0;
   }
@@ -3131,21 +3013,7 @@ body:has(#viewProfile[data-profile-mode="weight"]:not(.hidden-view)) .bottom-nav
 #viewProfile .fm-page .profile-field { display: grid; gap: var(--space-6); margin: 0; min-width: 0; }
 #viewProfile .fm-page .profile-field > span:first-child, #viewProfile #medicalForm .medical-field > span:first-child { color: var(--text-title); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
 #viewProfile .fm-page .profile-field b, #viewProfile #medicalForm .medical-field > span b { color: var(--text-danger); font-weight: var(--fw-bold); }
-#viewProfile .fm-page .profile-date-control, #viewProfile .fm-unit, #viewProfile .fm-page .ios-input,
-#viewProfile .fm-page .fm-field textarea {
-  box-sizing: border-box; width: 100%; height: var(--field-h); min-height: var(--field-h); padding: 0 var(--space-14); border: 1px solid var(--field-border); border-radius: var(--field-radius);
-  background: var(--field-bg); color: var(--fm-ink); font-size: var(--fs-emph); font-family: inherit; box-shadow: none;
-}
-#viewProfile .fm-page .ios-input::placeholder, #viewProfile .fm-unit input::placeholder, #viewProfile .fm-field textarea::placeholder { color: var(--palette-b7a290); }
-#viewProfile .fm-page .profile-date-control { display: flex; align-items: center; }
-#viewProfile .fm-page .profile-date-control .ios-date-display { font-size: inherit; }
-#viewProfile .fm-page .profile-date-icon, #viewProfile .fm-page select.ios-input { color: var(--fm-muted); }
-#viewProfile .fm-unit { display: flex; align-items: center; gap: var(--space-8); }
-#viewProfile .fm-unit input { min-width: 0; flex: 1; width: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--fm-ink); font: inherit; font-size: var(--fs-emph); }
-#viewProfile .fm-unit > span { color: var(--fm-accent-ink); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
-#viewProfile .fm-unit:focus-within, #viewProfile .fm-page .ios-input:focus, #viewProfile .fm-field textarea:focus { border-color: var(--fm-accent); outline: 0; box-shadow: none; }
-#viewProfile .fm-page textarea, #viewProfile .fm-page .fm-field textarea { height: 84px; padding: var(--space-10) var(--space-14); resize: none; line-height: 1.45; }
-#viewProfile #medicalForm .medical-field textarea.ios-input[rows="2"] { min-height: 84px; }
+#viewProfile .fm-page .profile-date-icon { color: var(--fm-muted); }
 #viewProfile .fm-last { display: flex; align-items: center; gap: var(--space-8); margin: 0; color: var(--fm-muted); font-size: var(--fs-support); }
 #viewProfile .fm-chip { padding: var(--space-2) 9px; border-radius: var(--radius-pill); background: var(--fm-chip-bg); color: var(--fm-chip-ink); font-size: var(--fs-support); font-weight: var(--fw-bold); }
 #viewProfile .fm-bar, #viewProfile .compact-editor .fm-bar.compact-footer, #viewProfile #medicalForm.compact-form .medical-save-bar.fm-bar {
@@ -3160,7 +3028,7 @@ body:has(#viewProfile[data-profile-mode="weight"]:not(.hidden-view)) .bottom-nav
   border: 1.5px solid var(--palette-ead9c3); background: var(--fm-field); color: var(--fm-label); font-weight: var(--fw-bold);
 }
 #viewProfile .fm-bar .ios-btn-primary, #viewProfile #medicalForm.compact-form .medical-save-bar.fm-bar .ios-btn-primary {
-  border: 0; background: var(--color-primary); color: var(--text-on-accent); font-weight: var(--fw-heavy); box-shadow: 0 6px 14px var(--color-primary-shadow);
+  border: 0; background: var(--accent-fill); color: var(--text-on-accent); font-weight: var(--fw-heavy); box-shadow: 0 6px 14px var(--color-primary-shadow);
 }
 
 /* Medical form sections */
@@ -3189,10 +3057,6 @@ body:has(#viewProfile[data-profile-mode="weight"]:not(.hidden-view)) .bottom-nav
 #viewProfile .fm-orig-row .medical-attachment-hint { margin: 0; flex: none; color: var(--fm-muted); font-size: var(--fs-caption); white-space: nowrap; }
 
 /* Medical form controls: beat the older #medicalForm field styling */
-#viewProfile #medicalForm .medical-field :is(.ios-input, .profile-date-control) { width: 100%; padding: 0 var(--space-14); box-shadow: none; }
-#viewProfile #medicalForm .medical-field select.ios-input { color: var(--fm-ink); }
-#viewProfile #medicalForm .medical-field textarea.ios-input[rows="2"] { height: 84px; }
-#viewProfile #medicalForm .medical-field .ios-input:focus { border-color: var(--fm-accent); outline: 0; box-shadow: none; }
 
 /* Passport home: trend card sits closer to the passport, no cat face before its title */
 #viewProfile[data-profile-theme="passport"] .cp-card--passport.cp-weight { margin-top: 0; }
@@ -3448,7 +3312,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewProfile .profile-editor-form .profile-field--full, #viewProfile .profile-editor-form .profile-editor-disclosure-content > p { grid-column: 1 / -1; }
 #viewProfile .profile-editor-form .profile-editor-disclosure-content > p { margin: 0; color: var(--palette-9a8372); font-size: var(--fs-support); }
 #viewProfile .profile-editor-form .profile-field > span:first-child { padding-left: var(--space-2); }
-#viewProfile .profile-editor-form #catProfileForm .profile-field--name .ios-input, #viewProfile .profile-editor-form .profile-field--name .ios-input { height: var(--field-h); min-height: var(--field-h); max-height: var(--field-h); font-size: var(--fs-emph); font-weight: var(--fw-regular); }
 #viewProfile .profile-editor-form .profile-segment-pair { gap: var(--space-10); }
 #viewProfile .profile-editor-form .profile-date-icon { right: 14px; width: 18px; height: 18px; color: var(--palette-9a8372); }
 /* collapsible cards */
@@ -3461,13 +3324,10 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewProfile .profile-editor-additional-card [data-profile-summary] { display: none; }
 #viewProfile .profile-editor-additional-card details[open] > .profile-editor-disclosure-content { margin-top: var(--space-14); }
 /* segmented switches */
-#viewProfile .profile-editor-form .compact-segment { height: var(--field-h); padding: var(--space-4); border-radius: var(--field-radius); background: var(--palette-f1e4d3); }
-#viewProfile .profile-editor-form .compact-segment button { height: 34px; flex: 1 1 0; border: 1.5px solid transparent; border-radius: var(--radius-10); color: var(--palette-8a7261); font-size: var(--fs-emph); font-weight: var(--fw-semibold); }
 #viewProfile .profile-editor-form .profile-form-hint { margin: 0; color: var(--palette-8a7261); font-size: var(--fs-body); text-align: center; }
 /* action bar */
 #viewProfile .profile-form-actions.fm-bar .ios-btn-ghost { color: var(--palette-6b3e21); border-color: var(--palette-ead9c3); font-size: var(--fs-emph); }
-#viewProfile .profile-form-actions.fm-bar .ios-btn-primary { background: var(--color-primary); box-shadow: 0 4px 10px color-mix(in srgb, var(--palette-c86428) 30%, transparent); font-weight: var(--fw-heavy); }
-#viewProfile .profile-form-actions.fm-bar .ios-btn-primary:disabled { background: var(--palette-f1e4d3); color: var(--palette-b7a290); box-shadow: none; opacity: 1; }
+#viewProfile .profile-form-actions.fm-bar .ios-btn-primary:disabled { background: var(--disabled-bg); color: var(--disabled-text); box-shadow: none; }
 /* sheet */
 #viewProfile .profile-edit-sheet { border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--palette-f7f1e8); }
 #viewProfile .profile-edit-sheet .profile-editor-page.fm-page { padding: 0; }
@@ -3475,11 +3335,8 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewProfile .weight-sheet .fm-page { --fm-gutter: var(--space-16); --fm-card: var(--page-card-bg); padding-bottom: calc(var(--fm-bar-height) + var(--space-16) + env(safe-area-inset-bottom, 0px)); }
 #viewProfile .weight-sheet .fm-card { border: 0; box-shadow: none; }
 #viewProfile .weight-sheet #weightRecordForm .fm-bar { border-top-color: transparent; background: var(--sheet-cream); }
-#viewProfile .weight-sheet .profile-editor-close { position: relative; width: 32px; height: 32px; min-width: 32px; min-height: 32px; margin: 0; padding: 0; background: var(--secondary-bg); color: var(--text-title); }
-#viewProfile .weight-sheet .profile-editor-close::after { content: ""; position: absolute; inset: -6px; }
-#viewProfile .weight-sheet .profile-editor-close svg { width: 16px; height: 16px; }
-#viewProfile .profile-edit-sheet .profile-sheet-grab { width: 44px; height: 5px; margin: var(--space-10) auto 9px; border-radius: var(--radius-3); background: var(--palette-d9cdbd); }
-#viewProfile .profile-edit-sheet .profile-editor-title-row { position: static; min-height: 0; margin: 0 0 var(--space-12); padding: 0 var(--space-12) 0 var(--space-20); background: transparent; display: flex; align-items: center; justify-content: space-between; }
+#viewProfile .profile-edit-sheet .sheet-grip { margin: var(--space-10) auto; }
+#viewProfile .profile-edit-sheet .profile-editor-title-row { position: static; min-height: 0; margin: 0 0 11px; padding: 0 var(--space-12) 0 var(--space-20); background: transparent; display: flex; align-items: center; justify-content: space-between; }
 #viewProfile .profile-edit-sheet .profile-editor-title-row h3 { color: var(--palette-5a3319); font-size: var(--fs-heading); font-weight: var(--fw-heavy); }
 #viewProfile .profile-edit-sheet .profile-editor-form { margin: 0 var(--space-16); }
 #viewProfile .profile-edit-sheet .profile-form-actions.fm-bar.compact-footer {
@@ -3488,24 +3345,13 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 @media (prefers-color-scheme: dark) {
   #viewProfile .profile-edit-sheet { background: var(--bg-cream); }
   #viewProfile .profile-edit-sheet .profile-editor-title-row h3 { color: var(--text-main); }
-  #viewProfile .profile-edit-sheet .profile-sheet-grab { background: var(--border-warm); }
   #viewProfile .profile-editor-form > .profile-editor-photo-card { border-color: var(--border-warm); background: var(--secondary-bg); }
   #viewProfile .profile-editor-photo-card .profile-photo-polaroid { background: var(--card-bg); }
   #viewProfile .profile-editor-photo-card .profile-photo-picture { background: var(--control-bg); }
-  #viewProfile .profile-editor-form .compact-segment { background: var(--control-bg); }
-  #viewProfile .profile-editor-form .compact-segment button { color: var(--text-muted); }
-  #viewProfile .profile-form-actions.fm-bar .ios-btn-primary:disabled { background: var(--control-bg); color: var(--text-muted); }
   #viewProfile .profile-form-actions.fm-bar .ios-btn-ghost { color: var(--text-main); }
 }
 
 /* incremental: segmented switch selection, stacked textareas, insurance rows */
-#viewProfile .profile-editor-form .compact-segment button[aria-pressed="true"] {
-  box-shadow: 0 2px 5px color-mix(in srgb, var(--palette-785028) 12%, transparent);
-  border-color: transparent; background: var(--palette-ffffff); color: var(--palette-b34a15); font-weight: var(--fw-heavy); box-shadow: 0 2px 6px color-mix(in srgb, var(--palette-785028) 16%, transparent);
-}
-@media (prefers-color-scheme: dark) {
-  #viewProfile .profile-editor-form .compact-segment button[aria-pressed="true"] { background: var(--card-bg); color: var(--palette-f5b48e); }
-}
 #viewProfile .profile-editor-form .profile-more-editor textarea.ios-input { height: 84px; min-height: 84px; padding: var(--space-10) var(--space-14); resize: none; line-height: 1.45; }
 #viewProfile .profile-editor-form .profile-insurance-pair { display: grid; grid-template-columns: minmax(0, 1fr) 100px; gap: var(--space-10); min-width: 0; }
 #viewProfile .profile-editor-form .profile-insurance-pair > .profile-field { min-width: 0; }
@@ -3751,9 +3597,8 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
   display: flex; flex-direction: column; height: min(92dvh, 780px); max-height: 92dvh; padding: var(--space-8) var(--space-16) 0; overflow: hidden;
   border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--sheet-cream); box-shadow: 0 -8px 30px color-mix(in srgb, var(--palette-3c230f) 18%, transparent);
 }
-#feedModalBackdrop .feed-sheet-grip { display: block; flex: none; width: 40px; height: 4px; margin: 0 auto var(--space-12); border-radius: var(--radius-2); background: var(--grip-warm); }
 #feedModalBackdrop .feed-form-header {
-  position: relative; z-index: 3; display: flex; flex: none; align-items: center; justify-content: flex-start; gap: var(--space-10); margin: 0 0 var(--space-12); padding: 0; border: 0;
+  position: relative; z-index: 3; display: flex; flex: none; align-items: center; justify-content: flex-start; gap: var(--space-10); margin: 0 0 var(--space-12); padding: 0;
 }
 #feedModalBackdrop .feed-title-icon {
   display: grid; flex: none; place-items: center; width: 40px; height: 40px; border: 1px solid var(--card-border-warm); border-radius: var(--radius-14); background: var(--page-card-bg); color: var(--color-primary);
@@ -3780,9 +3625,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop .feed-type-menu button[aria-checked="true"] { background: var(--color-primary-soft); color: var(--color-primary-text); font-weight: var(--fw-heavy); }
 #feedModalBackdrop .feed-type-menu button[aria-checked="true"] .feed-menu-icon { color: var(--color-primary); }
 #feedModalBackdrop .feed-type-menu button[aria-checked="true"] .feed-menu-check { display: block; }
-#feedModalBackdrop .feed-modal-close {
-  display: grid; flex: none; place-items: center; width: 32px; height: 32px; margin-left: auto; border: 0; border-radius: 50%; background: var(--secondary-bg); color: var(--text-title);
-}
 
 /* the old segmented control and the "record type" picker are replaced by the title menu */
 #feedModalBackdrop #feedCareTypeGroup { display: none !important; }
@@ -3813,15 +3655,9 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop #feedForm label:not(.care-chip):not(.feed-auto-open), #feedModalBackdrop #feedForm .feed-meal-label, #feedModalBackdrop #feedForm #feedStockLabel,
 #feedModalBackdrop #feedForm #feedNursingProjects legend { margin: 0 0 var(--space-6); color: var(--text-title); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
 #feedModalBackdrop #feedForm :is([style*="accent-strong"], .required-mark) { color: var(--text-danger) !important; }
-#feedModalBackdrop #feedForm :is(.ios-input, .ios-date-wrap):not(.feed-card-date *) {
-  height: var(--field-h); min-height: var(--field-h); max-height: var(--field-h); padding-block: 0; border: 1px solid var(--card-border-warm); border-radius: var(--field-radius); background: var(--record-bg); color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-medium);
-}
 /* 份量单位切换：和左边的输入框同高、同圆角、同描边 */
-#feedModalBackdrop #feedForm .feed-unit-switch { box-sizing: border-box; height: var(--field-h); padding: 3px; border: 1px solid var(--card-border-warm); border-radius: var(--field-radius); }
-#feedModalBackdrop #feedForm .feed-unit-switch > button { min-width: 40px; height: 34px; border-radius: var(--radius-10); font-size: var(--fs-emph); }
-#feedModalBackdrop #feedForm .ios-input::placeholder { color: var(--text-faint); }
+#feedModalBackdrop #feedForm .feed-unit-switch > button { min-width: 40px; }
 #feedModalBackdrop #feedForm .feed-date-meal-row { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--space-10); }
-#feedModalBackdrop #feedForm .feed-meal-picker > summary { color: var(--text-title); font-size: var(--fs-emph); }
 
 #feedModalBackdrop #feedForm .care-chip .care-chip-copy { color: inherit; }
 #feedModalBackdrop #feedForm #feedPortionChips, #feedModalBackdrop #feedForm .feed-outcome-choices, #feedModalBackdrop #feedForm .feed-nursing-options { display: flex; flex-wrap: wrap; gap: var(--space-6); }
@@ -3832,10 +3668,8 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
   display: flex; flex: none; gap: var(--space-10); margin: 0 -16px; padding: var(--space-12) var(--space-16) max(var(--space-14), env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--card-border-warm); background: var(--sheet-cream);
 }
 #feedModalBackdrop #saveFeedBtn {
-  flex: 1 1 auto; width: auto !important; height: 48px; min-height: 48px; padding: 0 var(--space-16); border: 0; border-radius: var(--radius-24); background: var(--color-primary); color: var(--text-on-accent); font-size: var(--fs-title); font-weight: var(--fw-heavy);
-  box-shadow: none;
+  flex: 1 1 auto; width: auto !important; height: 48px; min-height: 48px; padding: 0 var(--space-16); border: 0; border-radius: var(--radius-24); font-size: var(--fs-title);
 }
-#feedModalBackdrop #feedForm input[role="switch"]:checked { background-color: var(--color-primary); }
 #feedModalBackdrop #feedForm .feed-reminder-fields > label, #feedModalBackdrop #feedForm #feedReminderTitle, #feedModalBackdrop #feedForm #feedMedicationUsageModeWrap {
   color: var(--text-title) !important; font-size: var(--fs-body) !important; font-weight: var(--fw-heavy) !important;
 }
@@ -3886,7 +3720,8 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop #feedAutoOpenBox.hidden-view, #feedModalBackdrop #feedDeductBox.hidden-view { display: none; }
 #feedModalBackdrop #feedForm #feedManualDeductLabelWrap { flex: 1 1 auto; min-width: 0; min-height: 0; align-items: center; gap: var(--space-10); justify-content: flex-start; display: contents !important; margin: 0 !important; }
 #feedModalBackdrop #feedManualDeductLabelWrap .feed-deduct-copy { flex: 1 1 auto; min-width: 0; }
-#feedModalBackdrop #feedForm #feedManualDeductLabelWrap #feedDeductStock { margin-left: auto; }
+#feedModalBackdrop #feedForm :is(#feedAutoOpen, #feedDeductStock) { margin-left: auto; }
+#feedModalBackdrop #feedAutoOpen { --switch-on: var(--palette-7fa03f); }
 #feedModalBackdrop .feed-bar-icon { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; }
 #feedModalBackdrop #feedAutoOpenBox > span { flex: 1 1 auto; display: grid; gap: 1px; min-width: 0; }
 #feedModalBackdrop #feedAutoOpenBox strong, #feedModalBackdrop #feedForm #feedDeductLabel { font-size: var(--fs-body) !important; font-weight: var(--fw-heavy) !important; line-height: 1.3; }
@@ -3898,17 +3733,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop :is(#feedSplitAutoInfo, #feedCareDeductHelp) { color: var(--text-muted); }
 #feedModalBackdrop #feedAutoOpenBox + #feedDeductBox, #feedModalBackdrop #feedAutoOpenBox:not(.hidden-view) ~ #feedDeductBox { margin-top: 0; }
 #feedModalBackdrop .feed-card:has(#feedAutoOpenBox) { gap: var(--space-12); }
-/* switches: 46x28, 22px knob inset 3px, no border, centred on the whole row */
-#feedModalBackdrop #feedAutoOpen, #feedModalBackdrop #feedForm #feedDeductStock {
-  appearance: none; -webkit-appearance: none; position: relative; flex: 0 0 46px; width: 46px; height: 28px; margin: 0 0 0 auto; padding: 0; border: 0; border-radius: var(--radius-14); background: var(--switch-off);
-}
-#feedModalBackdrop #feedAutoOpen::after, #feedModalBackdrop #feedForm #feedDeductStock::after {
-  content: ""; position: absolute; top: 3px; left: 3px; right: auto; width: 22px; height: 22px; border-radius: 50%; background: var(--switch-thumb); transform: none; transition: transform .15s ease;
-}
-#feedModalBackdrop #feedAutoOpen:checked::after, #feedModalBackdrop #feedForm #feedDeductStock:checked::after { left: 3px; right: auto; transform: translateX(18px); background: var(--switch-thumb); }
-#feedModalBackdrop #feedForm #feedAutoOpen:checked { border: 0; background-color: var(--palette-7fa03f); }
-#feedModalBackdrop #feedForm #feedDeductStock:checked { border: 0; background: var(--color-primary); }
-#feedModalBackdrop #feedAutoOpen:disabled, #feedModalBackdrop #feedForm #feedDeductStock:disabled { opacity: .55; }
 
 /* back-fill notice */
 #feedModalBackdrop .feed-backfill-bar {
@@ -3920,13 +3744,11 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop .feed-backfill-today { position: relative; flex: none; padding: 0; border: 0; background: transparent; color: var(--color-primary-text); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-heavy); cursor: pointer; }
 #feedModalBackdrop .feed-backfill-today::after { content: ""; position: absolute; inset: -8px -6px; }
 #feedModalBackdrop #feedDeductBox .feed-deduct-copy { flex: 1 1 auto; min-width: 0; }
-#feedModalBackdrop #feedDeductBox #feedDeductStock { margin: 0 0 0 auto; align-self: center; }
 #feedModalBackdrop #feedDeductBox small, #feedModalBackdrop #feedDeductBox :is(#feedSplitAutoInfo, #feedCareDeductHelp) {
   display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 #feedModalBackdrop #feedDeductBox small.hidden-view { display: none; }
 /* 不知道一包几粒时，开关换成「换新包了 ›」 */
-#feedModalBackdrop #feedForm #feedDeductStock.hidden-view { display: none; }
 #feedModalBackdrop .feed-swap-link { position: relative; flex: none; margin-left: auto; padding: 0; border: 0; background: transparent; color: var(--text-link); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-heavy); white-space: nowrap; cursor: pointer; }
 #feedModalBackdrop .feed-swap-link::after { content: ""; position: absolute; inset: -14px -12px; }
 
@@ -3952,11 +3774,9 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #feedModalBackdrop #feedForm .feed-last-note { position: relative; flex: none; padding-left: 18px; color: var(--text-muted); font-size: var(--fs-support); line-height: 1.4; }
 #feedModalBackdrop #feedForm .feed-last-note.hidden-view { display: none; }
 #feedModalBackdrop #feedForm .feed-last-note::before { top: 1px; }
-#feedModalBackdrop #feedForm #feedNursingOther { height: var(--field-h); min-height: var(--field-h); border: 1px solid var(--card-border-warm); border-radius: var(--field-radius); background: var(--record-bg); font-size: var(--fs-emph); }
-#feedModalBackdrop #feedForm #feedNursingOther::placeholder { color: var(--text-faint); }
 
 /* reminder block, nursing */
-#feedModalBackdrop #feedForm.feed-nursing-mode .feed-reminder-fields { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-8); row-gap: 0; }
+#feedModalBackdrop #feedForm.feed-nursing-mode .feed-reminder-fields { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 #feedModalBackdrop #feedForm.feed-nursing-mode .feed-reminder-fields > * { grid-column: 1 / -1; }
 #feedModalBackdrop #feedForm.feed-nursing-mode .feed-reminder-fields > label:first-child { grid-column: 1; grid-row: 1; }
 #feedModalBackdrop #feedForm.feed-nursing-mode #feedNursingSuggestion { grid-column: 2; grid-row: 1; margin: 0; color: var(--text-muted); font-size: var(--fs-support); white-space: nowrap; }
@@ -3968,9 +3788,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 /* 提醒日期：和录入商品同一个日期框 */
 #feedModalBackdrop #feedForm #feedCustomReminderDateField { min-width: 0; margin-top: var(--space-10); }
 #feedModalBackdrop #feedForm #feedCustomReminderDateField > label { display: block; }
-#feedModalBackdrop #feedForm #feedCustomReminderDateField .ios-date-wrap { padding: 0 var(--space-14); }
-#feedModalBackdrop #feedForm #feedCustomReminderDateField .ios-date-display { justify-content: flex-start; color: inherit; font-size: inherit; font-weight: inherit; }
-#feedModalBackdrop #feedForm #feedCustomReminderDateField .ios-date-display.is-placeholder { color: var(--text-faint); }
 /* 用药：五个提醒选项排成一行 */
 #feedModalBackdrop #feedForm #feedMedicationReminderChoices:not(.hidden-view) { --chip-pad: var(--space-2); display: grid; grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); gap: 5px; }
 #feedModalBackdrop #feedForm #feedReminderPreview {
@@ -4020,10 +3837,11 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 /* backup buttons */
 #viewSettings .settings-backup-card .settings-backup-actions { gap: var(--space-10); }
 #viewSettings .settings-backup-card .settings-backup-actions > .ios-btn {
-  box-sizing: border-box; height: 48px; min-height: 48px; border: 0; border-radius: var(--button-radius); box-shadow: none; background: var(--secondary-bg); color: var(--text-chip); font-size: var(--fs-emph); font-weight: var(--fw-heavy);
+  box-sizing: border-box; height: 48px; min-height: 48px; border: 0; border-radius: var(--button-radius); box-shadow: none; color: var(--text-chip); font-size: var(--fs-emph); font-weight: var(--fw-heavy);
 }
-#viewSettings .settings-backup-card .settings-backup-actions > .ios-btn.settings-backup-primary { background: var(--color-primary); color: var(--text-on-accent); }
+#viewSettings .settings-backup-card .settings-backup-actions > .ios-btn.settings-backup-primary { background: var(--accent-fill); color: var(--text-on-accent); }
 #viewSettings .settings-backup-card .settings-backup-actions > .ios-btn.settings-backup-primary.is-quiet { background: var(--secondary-bg); color: var(--text-chip); }
+#viewSettings .settings-backup-card .settings-backup-actions > .ios-btn.settings-backup-primary.is-quiet:active { background: var(--secondary-pressed); }
 #viewSettings .settings-backup-card .settings-backup-estimate, #viewSettings .settings-backup-card .settings-backup-help {
   margin: 0; color: var(--head-muted-raw); font-size: var(--fs-support); font-weight: var(--fw-regular); line-height: 1.5;
 }
@@ -4033,12 +3851,12 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewSettings .settings-snapshot-icon { flex: none; width: 16px; height: 16px; color: var(--head-muted-raw); }
 #viewSettings .settings-backup-card #undoSnapshotTimeText { color: var(--head-muted-raw); font-size: var(--fs-support); }
 #viewSettings .settings-backup-card #undoOverwriteBtn {
-  flex: none; border: 0; background: var(--color-primary-soft); color: var(--color-primary-text); font-size: var(--fs-body); font-weight: var(--fw-heavy);
+  flex: none; border: 0; font-size: var(--fs-body); font-weight: var(--fw-heavy);
 }
 
 /* export grid */
 #viewSettings .settings-export-grid { gap: var(--space-10); }
-#viewSettings .settings-export-grid > .ios-btn { border-radius: var(--button-radius); background: var(--secondary-bg); }
+#viewSettings .settings-export-grid > .ios-btn { border-radius: var(--button-radius); }
 
 /* preferences */
 #viewSettings #dailyFeedSettings .daily-feed-value, #viewSettings #dailyFeedSettings input, #viewSettings #dailyFeedSettings .daily-feed-display { font-size: var(--fs-page); font-weight: var(--fw-heavy); }
@@ -4124,8 +3942,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewSettings #dailyFeedSettings input, #viewSettings #dailyFeedSettings .daily-feed-display { text-align: center; }
 
 /* preferences sizing: match the 46–48px buttons above (segments 44, titles 14) */
-#viewSettings .settings-preferences-card .seg { height: 44px; padding: var(--space-4); border-radius: var(--radius-14); gap: var(--space-2); }
-#viewSettings .settings-preferences-card .seg > button { height: 36px; border-radius: var(--radius-10); font-size: var(--fs-emph); }
 #viewSettings .settings-preferences-card .settings-preference-row > h3.settings-card-title,
 #viewSettings #dailyFeedSettings .daily-feed-heading .settings-card-title { font-size: var(--fs-emph); }
 #viewSettings .settings-warn-impact { margin-top: var(--space-10); padding: var(--space-6) var(--space-12); border-radius: var(--radius-10); font-size: var(--fs-support); }
@@ -4175,7 +3991,7 @@ html body #viewProfile .form-hang-tag.form-hang-tag.form-hang-tag { --tag-stripe
   content: ""; position: absolute; z-index: 2; top: -1px; right: 2px; width: 4px; height: 7px; border: solid var(--text-on-accent); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg);
 }
 
-#feedModalBackdrop .feed-form-header.has-scroll-divider { padding-bottom: var(--space-8); margin-bottom: var(--space-4); }
+#feedModalBackdrop .feed-form-header.has-scroll-divider { padding-bottom: var(--space-8); margin-bottom: 3px; } /* 加上 1px 分隔线共 4px */
 
 /* 选填分区收起行（共通：§21） */
 #viewProfile :is(.profile-editor-form > .fm-card:has(> details), #medicalForm .medical-group.fm-card) { padding: var(--space-12) var(--space-12) var(--space-12) var(--space-14); }
@@ -4219,33 +4035,14 @@ html body #viewProfile #medicalForm .medical-group { scroll-margin-top: var(--sp
 
 /* --- 编辑页：字段（短字段两列、长字段整行；下拉框右侧向下箭头；单位 / 货币符号在框内）--- */
 html body #viewProfile #medicalForm .medical-grid { align-items: start; gap: var(--space-12) var(--space-10); }
-html body #viewProfile #medicalForm .medical-field :is(input.ios-input, select, textarea, .profile-date-control),
-html body #viewProfile #medicalForm .medical-affix {
-  box-sizing: border-box; min-height: var(--field-h); border: 1px solid var(--field-border); border-radius: var(--field-radius);
-  background-color: var(--field-bg); color: var(--text-title); font-size: var(--fs-emph);
-}
-html body #viewProfile #medicalForm .medical-field :is(input.ios-input, select, .profile-date-control) { height: var(--field-h); }
-html body #viewProfile #medicalForm .medical-field textarea.ios-input,
-html body #viewProfile #medicalForm .medical-field textarea.ios-input[rows="1"] {
-  height: auto; min-height: var(--field-h); padding: 9px var(--space-14); line-height: 22px; overflow: hidden; resize: none; white-space: pre-wrap;
-}
+html body #viewProfile #medicalForm .medical-field textarea.ios-input { overflow: hidden; white-space: pre-wrap; }
 html body #viewProfile #medicalForm .medical-select { position: relative; display: block; min-width: 0; }
-html body #viewProfile #medicalForm .medical-select select.ios-input {
-  width: 100%; padding: 0 30px 0 var(--space-14); text-overflow: ellipsis;
-  background-image: var(--select-arrow); background-repeat: no-repeat; background-position: right 10px center; background-size: 16px 16px;
-}
+html body #viewProfile #medicalForm .medical-select select.ios-input { text-overflow: ellipsis; }
 html body #viewProfile #medicalForm .medical-select select:invalid,
 html body #viewProfile #medicalForm .medical-select select:has(option[value=""]:checked) { color: var(--text-faint); }
 html body #viewProfile #medicalForm .medical-select select option { color: var(--text-title); }
-html body #viewProfile #medicalForm .medical-affix { display: flex; align-items: center; gap: var(--space-6); height: var(--field-h); padding: 0 var(--space-14); }
-html body #viewProfile #medicalForm .medical-affix:focus-within { border-color: var(--md-accent); }
-html body #viewProfile #medicalForm .medical-affix input {
-  flex: 1; width: 100%; min-width: 0; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0;
-  background: transparent; box-shadow: none; color: var(--text-title); font: inherit; font-size: var(--fs-emph); font-variant-numeric: tabular-nums; outline: 0;
-}
-html body #viewProfile #medicalForm .medical-affix input::placeholder { color: var(--text-faint); }
+html body #viewProfile #medicalForm .medical-affix input { font-variant-numeric: tabular-nums; }
 html body #viewProfile #medicalForm .medical-affix input[readonly] { color: var(--text-muted); }
-html body #viewProfile #medicalForm .medical-affix-text { flex: none; color: var(--text-muted); font-size: var(--fs-emph); font-weight: var(--fw-bold); }
 html body #viewProfile #medicalForm .medical-divider { margin: var(--space-2) 0; border: 0; border-top: 1px dashed var(--ghost-border); }
 html body #viewProfile #medicalForm .medical-field-hint { margin: 0; color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); line-height: 1.45; }
 html body #viewProfile #medicalForm .medical-followup-extra { display: grid; gap: var(--space-8); }

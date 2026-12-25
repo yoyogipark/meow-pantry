@@ -6799,7 +6799,8 @@ async function run() {
   assert.equal(el('palTierCardsList').querySelector('.palatability-label').getAttribute('aria-label'), '顺利');
   assert.equal(el('palTierCardsList').querySelector('.palatability-label').textContent, '😊');
   el('palGroupSwitch').querySelector('[data-pal-group="supp"]').click();
-  assert.equal(el('palTierTabBar').querySelector('[data-tier-tab="love"] [data-tier-label]').textContent, '主动爱吃');
+  assert.deepEqual(Array.from(el('palTierTabBar').querySelectorAll('[data-tier-label]'), label => label.textContent),
+    ['主动吃', '拌粮吃', '需哄喂', '拒食']);
   assert.match(el('palTierCardsList').textContent, /还没有营养品评价记录/);
   el('palGroupSwitch').querySelector('[data-pal-group="food"]').click();
   state.items.pop();

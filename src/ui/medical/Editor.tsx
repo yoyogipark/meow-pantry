@@ -66,9 +66,9 @@ const plainOptions = (values: string[]) => values.map(value => <option key={valu
 function MoneyInput({ name, value, hint, readOnly, onInput }: { name: string; value: string; hint: string; readOnly?: boolean; onInput?(): void }) {
   const { money, values } = useContext(Form);
   return (
-    <span className="fm-unit medical-affix has-prefix">
+    <span className="field-box medical-affix has-prefix">
       <span className="medical-affix-text" data-currency-symbol="" aria-hidden="true">{money.symbol(values.currency)}</span>
-      <input className="medical-affix-input" name={name} placeholder={hint} type="text" inputMode="decimal" autoComplete="off" defaultValue={value} readOnly={readOnly} onInput={onInput}
+      <input className="ios-input medical-affix-input" name={name} placeholder={hint} type="text" inputMode="decimal" autoComplete="off" defaultValue={value} readOnly={readOnly} onInput={onInput}
         onFocus={event => {
           const input = event.currentTarget;
           if (!input.readOnly && input.value.includes(',')) input.value = input.value.replace(/,/g, '');
@@ -229,8 +229,8 @@ export function MedicalEditor({ view, money, shell, actions }: { view: MedicalEd
               <div className="medical-grid">
                 <LongText name="diagnosis" label="诊断" hint="例如：趾间炎" />
                 <Field name="weightKg" label="体重">
-                  <span className="fm-unit medical-affix has-suffix">
-                    <input className="medical-affix-input" name="weightKg" placeholder="例如：5.6" type="text" inputMode="decimal" autoComplete="off" defaultValue={initial.weightKg} /><span className="medical-affix-text" aria-hidden="true">kg</span>
+                  <span className="field-box medical-affix has-suffix">
+                    <input className="ios-input medical-affix-input" name="weightKg" placeholder="例如：5.6" type="text" inputMode="decimal" autoComplete="off" defaultValue={initial.weightKg} /><span className="medical-affix-text" aria-hidden="true">kg</span>
                   </span>
                 </Field>
               </div>

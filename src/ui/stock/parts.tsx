@@ -64,7 +64,7 @@ export function Segments<Value extends string>({ id, label, attribute, data, val
   disabled?: boolean; className?: string; onSelect(value: Value): void;
 }) {
   return (
-    <div id={id} className={className} role="group" aria-label={label} {...data}>
+    <div id={id} className={cx('seg', className)} role="group" aria-label={label} {...data}>
       {options.map(option => (
         <button key={option.value} id={option.id} type="button" {...{ [attribute]: option.value }} aria-pressed={option.value === value} disabled={disabled} onClick={() => onSelect(option.value)}>{option.label}</button>
       ))}

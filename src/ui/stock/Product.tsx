@@ -64,7 +64,7 @@ export function Product({ view, actions, shell }: { view: StockFormView; actions
       <div className="stock-form-card-head">
         <h3 id="stockSectionInfoTitle" className="stock-form-section-title">商品信息</h3>
         <span id="stockFormCategoryNote" className={cx('stock-form-card-aside', wet && 'hidden-view')}>{view.categoryNote}</span>
-        <Segments id="stockUsageMode" className={cx(!wet && 'hidden-view')} label="湿粮用途" attribute="data-stock-usage" data={{ 'data-usage': view.usage }} value={view.usage}
+        <Segments id="stockUsageMode" className={cx('seg--s', !wet && 'hidden-view')} label="湿粮用途" attribute="data-stock-usage" data={{ 'data-usage': view.usage }} value={view.usage}
           options={[{ value: 'main', label: '主食' }, { value: 'snack', label: '零食' }]} onSelect={actions.selectUsage} />
       </div>
       <Photos view={view.photos} actions={actions} />
@@ -92,7 +92,7 @@ export function Product({ view, actions, shell }: { view: StockFormView; actions
         </div>
         <div id="netWeightField">
           <label htmlFor="fieldNetWeight"><span id="fieldNetWeightLabel">{weight.label}</span> <Required id="netWeightRequired" hidden={!weight.required} /></label>
-          <div className="stock-form-suffix stock-form-spec-input">
+          <div className="field-box stock-form-suffix stock-form-spec-input">
             <input id="fieldNetWeight" aria-describedby="netWeightUnit" className="ios-input" type="number" min="0" step="any" inputMode="decimal" required={weight.required}
               placeholder={weight.placeholder} value={values.weight} />
             <span id="netWeightUnit" className={cx(weight.units && 'hidden-view')}>g</span>

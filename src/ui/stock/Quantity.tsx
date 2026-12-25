@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import { UiIcon } from '../components/UiIcon';
+import { StepButton } from '../components/StepButton';
 import { cx } from '../cx';
 import { Flavors } from './Flavors';
 import { Required, Segments, Select } from './parts';
@@ -40,17 +41,17 @@ export function Quantity({ view, actions }: { view: StockFormView; actions: Stoc
             <label htmlFor="fieldQty">
               <span id="fieldQtyLabel">{quantity.label}</span> <Required id="stockQuantityRequired" hidden={quantity.readOnly} /><span id="stockQtyFormula" className="stock-form-label-hint">{quantity.formula}</span>
             </label>
-            <div className="stock-form-suffix stock-form-stepper" ref={box}>
-              <button type="button" className="stock-stepper-btn is-minus" data-qty-step="-1" aria-label="减少一件" onClick={() => actions.stepQuantity(-1)}>−</button>
+            <div className="field-box stock-form-suffix stock-form-stepper" ref={box}>
+              <StepButton label="减少一件" data-qty-step="-1" disabled={!(Number(quantity.value) > 0)} onClick={() => actions.stepQuantity(-1)} />
               <input id="fieldQty" type="number" min="0" max={quantity.max} step={quantity.step} inputMode="decimal" required className="ios-input" readOnly={quantity.readOnly} value={quantity.value} />
               <span id="stockQuantityUnit" aria-hidden="true">{values.unit}</span>
-              <button type="button" className="stock-stepper-btn is-plus" data-qty-step="1" aria-label="增加一件" onClick={() => actions.stepQuantity(1)}>+</button>
+              <StepButton plus label="增加一件" data-qty-step="1" onClick={() => actions.stepQuantity(1)} />
             </div>
           </div>
           <div className="stock-form-price">
             <label htmlFor="fieldPrice">总价</label>
             <div className="stock-form-price-row">
-              <div className="stock-form-price-input">
+              <div className="field-box stock-form-price-input">
                 <input id="fieldPrice" type="number" min="0" step={view.priceStep} inputMode="decimal" placeholder={view.pricePlaceholder} className="ios-input" aria-describedby="modalUnitPriceHint" value={values.price} />
                 <Select id="priceCurrencyUnit" label="总价币种" value={values.currency} choices={[{ value: 'CNY', label: '元' }, { value: 'JPY', label: '円' }]} />
               </div>
@@ -66,14 +67,14 @@ export function Quantity({ view, actions }: { view: StockFormView; actions: Stoc
           <div id="stockPackGrid" className="purchase-packaging-grid">
             <div>
               <label htmlFor="fieldPackCount">{'购买数量 · 外包装 '}<Required /></label>
-              <div className="stock-form-combo">
+              <div className="field-box stock-form-combo">
                 <input id="fieldPackCount" type="number" min="1" step="1" inputMode="numeric" className="ios-input" disabled={packLocked.numbers} value={values.packCount} onBlur={actions.touchPackaging} />
                 <Select id="fieldPackOuterUnit" label="外包装" value={values.packOuter} choices={view.outerUnits} disabled={packLocked.outer} />
               </div>
             </div>
             <div>
               <label htmlFor="fieldPackSize"><span id="stockPackSizeLabel">{'每' + values.packOuter + '件数'}</span>{' · 内包装 '}<Required /></label>
-              <div id="stockPackSizeCombo" className="stock-form-combo">
+              <div id="stockPackSizeCombo" className="field-box stock-form-combo">
                 <input id="fieldPackSize" type="number" min="1" step="1" inputMode="numeric" className="ios-input" disabled={packLocked.numbers} value={values.packSize} onBlur={actions.touchPackaging} />
                 <span id="stockPackSizeUnit" aria-hidden="true">{values.unit}</span>
                 {packaged && unit}
@@ -112,7 +113,7 @@ export function UsageConfig({ view, values }: { view: StockFormView['usageConfig
         </div>
         <div>
           <label id="stockUsageAmountLabel" htmlFor="fieldUsagePerItem">{view.amountLabel}</label>
-          <div className={cx(view.pieces && 'stock-form-combo')}>
+          <div className={cx(view.pieces && 'field-box stock-form-combo')}>
             <input id="fieldUsagePerItem" className="ios-input" type="number" min="0" step="any" inputMode="decimal" placeholder="选填" value={values.usageAmount} />
             {view.pieces && <Select id="fieldUsageUnit" label="按什么数" value={values.usageUnit} choices={view.units} />}
           </div>

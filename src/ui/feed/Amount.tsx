@@ -36,7 +36,7 @@ export function Amount({ view, actions, openIcon }: { view: FeedView; actions: F
               aria-describedby="feedAmountDefaultUnit feedAmountError feedAmountHint" value={values.amount} ref={field} onInvalid={event => actions.amountInvalid(event.currentTarget)} />
             <span id="feedAmountDefaultUnit" className={cx('feed-amount-default-unit', !unit.text && 'hidden-view')}>{unit.text}</span>
           </div>
-          <div id="feedAmountUnitSwitch" className={cx('seg feed-unit-switch', !grams.shown && 'hidden-view')} role="group" aria-label="份量单位">
+          <div id="feedAmountUnitSwitch" className={cx('seg seg--field feed-unit-switch', !grams.shown && 'hidden-view')} role="group" aria-label="份量单位">
             <button type="button" data-feed-unit="can" aria-pressed={!grams.on} onClick={() => actions.selectUnit(false)}>{grams.unit}</button>
             <button type="button" data-feed-unit="g" aria-pressed={grams.on} onClick={() => actions.selectUnit(true)}>g</button>
           </div>

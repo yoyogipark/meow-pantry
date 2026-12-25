@@ -29,7 +29,7 @@ export function LeftSheet({ view, actions }: { view: LeftView; actions: LeftActi
   });
   return (
     <div className="modal-sheet confirm-sheet left-sheet" ref={sheet}>
-      <div className="delete-log-handle sheet-swipe-zone" aria-hidden="true" />
+      <div className="sheet-grip sheet-swipe-zone" aria-hidden="true" />
       <div className="confirm-heading sheet-swipe-zone">
         <h3 id="leftSheetTitle" className="confirm-sheet-title">还剩多少？</h3>
         <p className="confirm-sheet-message">{finish ? '核销吃完的，库存跟着减少' : '选个大概就行。只改余量，不算喂食'}</p>

@@ -18,11 +18,11 @@ export function MealSheet({ view, actions, shell }: { view: MealSheetView; actio
       event.preventDefault();
       actions.save();
     }}>
-      <span className="meal-sheet-grip sheet-swipe-zone" aria-hidden="true" />
+      <span className="sheet-grip sheet-swipe-zone" aria-hidden="true" />
       <div className="meal-sheet-head sheet-swipe-zone" ref={header}>
         <span className="meal-sheet-icon"><svg width="22" height="22" aria-hidden="true"><use href="#feed-paw" /></svg></span>
         <h3 id="mealRecordTitle">{view.title}</h3>
-        <button id="closeMealRecordBtn" type="button" aria-label="关闭" className="meal-sheet-close" onClick={actions.close}><Cross /></button>
+        <button id="closeMealRecordBtn" type="button" aria-label="关闭" className="icon-btn sheet-close" onClick={actions.close}><Cross /></button>
       </div>
       <div className="meal-sheet-fields" ref={fields}>
         {view.late && <p className="meal-tip" role="status"><UiIcon name="calendar" size={20} /><span>{view.late}</span></p>}

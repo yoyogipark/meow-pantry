@@ -9,7 +9,7 @@ export function Picker({ view, actions, shell }: { view: PickerView; actions: Pi
   useLayoutEffect(() => { shell.bindSwipeClose(sheet.current!, actions.close); }, []);
   return (
     <div className="modal-sheet confirm-sheet meal-picker" ref={sheet}>
-      <div className="delete-log-handle sheet-swipe-zone" aria-hidden="true" />
+      <div className="sheet-grip sheet-swipe-zone" aria-hidden="true" />
       <div className="confirm-heading sheet-swipe-zone"><h3 id="mealPickerTitle" className="confirm-sheet-title">{view.title}</h3><p className="confirm-sheet-message">{view.message}</p></div>
       <div className="meal-picker-options" role="radiogroup" aria-labelledby="mealPickerTitle">
         {view.options.map(option => (

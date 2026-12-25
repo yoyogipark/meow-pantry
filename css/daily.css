@@ -476,10 +476,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .meal-soak::after { content: ""; position: absolute; inset: -6px -2px; }
 .meal-soak[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--color-primary-text); }
 .meal-stepper { display: inline-flex; flex: none; align-items: center; gap: var(--space-4); }
-.meal-step { position: relative; display: grid; width: 30px; height: 30px; padding: 0; place-items: center; border: 0; border-radius: 50%; background: var(--secondary-bg); color: var(--color-primary-text); cursor: pointer; }
-.meal-step::after { content: ""; position: absolute; inset: -7px -4px; }
-.meal-step:not(:disabled):active { background: var(--ghost-border); }
-.meal-step:disabled { color: var(--disabled-text); cursor: default; }
 .meal-stepper-value { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: 60px; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); font-variant-numeric: tabular-nums; }
 .meal-stepper-value > input { box-sizing: content-box; width: auto; min-width: 0; padding: var(--space-4) 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; text-align: right; field-sizing: content; }
 .meal-unit { position: relative; display: inline-flex; align-items: center; }
@@ -527,11 +523,9 @@ html body #mealPlanBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin:
 
 /* 「有变化」：和记录弹窗同一套外框（css/profile.css #feedModalBackdrop） */
 #mealRecordBackdrop .meal-sheet { display: flex; box-sizing: border-box; max-width: 480px; max-height: 92dvh; flex-direction: column; padding: var(--space-8) var(--space-16) 0; overflow: hidden; border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--sheet-cream); }
-.meal-sheet-grip { display: block; flex: none; width: 40px; height: 4px; margin: 0 auto var(--space-12); border-radius: var(--radius-2); background: var(--grip-warm); }
 .meal-sheet-head { display: flex; flex: none; align-items: center; gap: var(--space-10); padding-bottom: var(--space-8); }
 .meal-sheet-head h3 { flex: 1; margin: 0; color: var(--text-title); font-size: var(--fs-heading); font-weight: var(--fw-heavy); }
 .meal-sheet-icon { display: grid; flex: none; width: 40px; height: 40px; place-items: center; border: 1px solid var(--card-border-warm); border-radius: var(--radius-14); background: var(--page-card-bg); color: var(--color-primary); }
-.meal-sheet-close { display: grid; flex: none; width: 32px; height: 32px; padding: 0; place-items: center; border: 0; border-radius: 50%; background: var(--secondary-bg); color: var(--text-title); cursor: pointer; }
 .meal-sheet-fields { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; gap: var(--space-12); padding: var(--space-4) 0 var(--space-14); overflow-y: auto; overscroll-behavior: contain; }
 .meal-sheet-fields > * { flex: none; }
 .meal-sheet-fields .meal-card-head { margin-bottom: var(--space-8); }

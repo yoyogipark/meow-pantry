@@ -11,7 +11,7 @@ export function Dates({ view, values, actions, shell }: { view: StockFormView['d
     <div id="stockFormDates" className="stock-form-dates" data-mode={mode}>
       <div className="stock-form-card-head">
         <h3 className="stock-form-section-title">日期与保鲜</h3>
-        <Segments id="stockDateMode" className={cx(!view.canChooseMode && 'hidden-view')} label="日期类型" attribute="data-stock-date" data={{ 'data-mode': mode }} value={mode}
+        <Segments id="stockDateMode" className={cx('seg--s', !view.canChooseMode && 'hidden-view')} label="日期类型" attribute="data-stock-date" data={{ 'data-mode': mode }} value={mode}
           options={[{ value: 'production', label: '填生产日期' }, { value: 'expiry', label: '填到期日期' }]} onSelect={actions.selectDateMode} />
       </div>
       <div id="stockDateHeading" className="stock-form-date-heading">
@@ -32,7 +32,7 @@ export function Dates({ view, values, actions, shell }: { view: StockFormView['d
         <div id="stockShelfField">
           <label htmlFor="fieldShelfValue">保质期</label>
           {/* 保质期都按月填；以前按天存过的照原样显示 */}
-          <div className="stock-form-suffix">
+          <div className="field-box stock-form-suffix">
             <input id="fieldShelfValue" type="number" min="1" max="3650" inputMode="numeric" className="ios-input" placeholder={mode === 'expiry' && view.canDerive ? '选填' : ''} value={values.shelf} />
             <span>{values.shelfUnit === 'days' ? '天' : '个月'}</span><input id="fieldShelfUnit" type="hidden" value={values.shelfUnit} />
           </div>
@@ -44,7 +44,7 @@ export function Dates({ view, values, actions, shell }: { view: StockFormView['d
         </LabeledPicks>
         <div id="openLimitColWrap">
           <label htmlFor="fieldOpenLimit">开封后保鲜期</label>
-          <div className="stock-form-suffix">
+          <div className="field-box stock-form-suffix">
             <input id="fieldOpenLimit" type="number" min="1" max="365" inputMode="numeric" className="ios-input" value={values.openLimit} /><span aria-hidden="true">天</span>
           </div>
         </div>

@@ -173,57 +173,10 @@
 #itemModalBackdrop #itemForm .stock-form-note { color: var(--muted); font-size: var(--fs-support); }
 
 /* ---------- Inputs (42px) ---------- */
-#itemModalBackdrop #itemForm .stock-form-body :is(input.ios-input, select.ios-input, textarea.ios-input, .ios-date-wrap) {
-  box-sizing: border-box;
-  height: 42px;
-  min-height: 42px;
-  padding: 0 var(--space-14);
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-14);
-  background-color: var(--field-bg);
-  color: var(--ink);
-  font-size: var(--fs-emph);
-  white-space: nowrap;
-}
-#itemModalBackdrop #itemForm .stock-form-body :is(input, textarea)::placeholder { color: var(--placeholder); }
-#itemModalBackdrop #itemForm .stock-form-body :is(input.ios-input, select.ios-input, textarea.ios-input):focus,
-#itemModalBackdrop #itemForm .ios-date-wrap:focus-within { border: 1.5px solid var(--orange); outline: 0; }
 #itemModalBackdrop #itemForm .ios-date-wrap { display: flex; align-items: center; justify-content: space-between; }
-#itemModalBackdrop #itemForm .ios-date-display { padding: 0 var(--space-20) 0 0; color: var(--ink); font-size: var(--fs-emph); white-space: nowrap; }
+#itemModalBackdrop #itemForm .ios-date-display { padding: 0 var(--space-20) 0 0; }
 #itemModalBackdrop #itemForm .stock-date-icon { width: 18px; height: 18px; color: var(--muted); }
-/* Suffix fields: one box, the unit sits inside */
-#itemModalBackdrop #itemForm .stock-form-suffix {
-  position: relative;
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  height: 42px;
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-14);
-  background: var(--field-bg);
-}
-#itemModalBackdrop #itemForm .stock-form-suffix:focus-within { border: 1.5px solid var(--orange); }
-#itemModalBackdrop #itemForm .stock-form-suffix input.ios-input { flex: 1; min-width: 0; height: 40px; min-height: 40px; border: 0; background: transparent; }
-#itemModalBackdrop #itemForm .stock-form-suffix > span { flex: none; padding-right: var(--space-14); color: var(--muted); font-size: var(--fs-body); }
-#itemModalBackdrop #itemForm .stock-form-price-input,
-#itemModalBackdrop #itemForm .stock-form-combo {
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  height: 42px;
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-14);
-  background: var(--field-bg);
-  overflow: hidden;
-}
-#itemModalBackdrop #itemForm :is(.stock-form-price-input, .stock-form-combo):focus-within { border: 1.5px solid var(--orange); }
-#itemModalBackdrop #itemForm :is(.stock-form-price-input, .stock-form-combo) :is(input.ios-input, select.ios-input) {
-  height: 40px;
-  min-height: 40px;
-  border: 0;
-  background-color: transparent;
-}
-#itemModalBackdrop #itemForm .stock-form-price-input input.ios-input { flex: 1; min-width: 0; }
+#itemModalBackdrop #itemForm .stock-form-price-input input.ios-input { flex: 1; min-width: 0; padding-right: 0; }
 #itemModalBackdrop #itemForm .stock-form-price-input select.ios-input {
   flex: none;
   width: auto;
@@ -402,38 +355,8 @@
 /* 开关、分段到下面内容的距离全表单一样（11–12px）：下面第一行标签自带 11px，容器不再另加 */
 #itemModalBackdrop #itemForm .purchase-packaging { --stock-pack-gap: 0px; }
 #itemModalBackdrop #itemForm #openedExtraFields { margin-top: 0; }
-#itemModalBackdrop #itemForm #stockDateMode { margin-bottom: 0; }
 #itemModalBackdrop #itemForm .stock-pack-flavor-card .stock-form-flavor-heading { min-height: 28px; }
 #itemModalBackdrop #itemForm #flavorFields:not(.hidden-view) { padding: 0; }
-/* Switch 46×28 */
-#itemModalBackdrop #itemForm .purchase-packaging-toggle input[role="switch"] {
-  appearance: none;
-  -webkit-appearance: none;
-  position: relative;
-  flex: none;
-  width: 46px;
-  height: 28px;
-  margin: 0;
-  border: 0;
-  border-radius: var(--radius-14);
-  background: var(--switch-off);
-  cursor: pointer;
-}
-#itemModalBackdrop #itemForm .purchase-packaging-toggle input[role="switch"]::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--switch-thumb);
-  box-shadow: var(--shadow-small-neutral);
-  transition: transform .15s ease;
-}
-#itemModalBackdrop #itemForm .purchase-packaging-toggle input[role="switch"]:checked { background: var(--orange); }
-#itemModalBackdrop #itemForm .purchase-packaging-toggle input[role="switch"]:checked::after { transform: translateX(18px); }
-#itemModalBackdrop #itemForm .purchase-packaging-toggle input[role="switch"]:disabled { opacity: .5; }
 
 /* Closed: qty | price | package (one row) */
 #itemModalBackdrop #itemForm #stockQuantityGrid {
@@ -448,23 +371,6 @@
 #itemModalBackdrop #itemForm .stock-form-stepper { padding: 0 var(--space-4); }
 #itemModalBackdrop #itemForm .stock-form-stepper input.ios-input { padding: 0; text-align: center; font-size: var(--fs-title); font-weight: var(--fw-heavy); }
 #itemModalBackdrop #itemForm .stock-form-stepper > span { display: none; }
-#itemModalBackdrop #itemForm .stock-stepper-btn {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  min-height: 32px;
-  padding: 0;
-  border: 1px solid var(--field-border);
-  border-radius: 50%;
-  background: var(--card-bg);
-  color: var(--placeholder);
-  font-size: var(--fs-heading);
-  line-height: 1;
-}
-#itemModalBackdrop #itemForm .stock-stepper-btn.is-plus { border: 0; background: var(--orange-tint); color: var(--orange-text); }
 /* Open: row 1 = count·outer | size·inner, row 2 = price | qty (read-only) */
 #itemModalBackdrop #itemForm #purchasePackagingFields { order: -2; }
 #itemModalBackdrop #itemForm #stockPackGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--space-10); }
@@ -501,7 +407,7 @@
   background: var(--orange-tint);
   padding: 0 var(--space-14);
 }
-#itemModalBackdrop #itemForm #stockPurchasePackaging:has(#fieldPackagingEnabled:checked) .stock-stepper-btn { display: none; }
+#itemModalBackdrop #itemForm #stockPurchasePackaging:has(#fieldPackagingEnabled:checked) .stock-form-stepper > .stepper-btn { display: none; }
 #itemModalBackdrop #itemForm #stockPurchasePackaging:has(#fieldPackagingEnabled:checked) .stock-form-stepper input.ios-input {
   padding: 0;
   color: var(--qty-ink);
@@ -521,32 +427,6 @@
 #itemModalBackdrop #itemForm .stock-pack-seal-heading { display: flex; align-items: baseline; justify-content: space-between; margin: 11px var(--space-2) var(--space-6); }
 #itemModalBackdrop #itemForm .stock-pack-seal-heading .stock-form-pack-label { margin: 0; color: var(--ink); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
 #itemModalBackdrop #itemForm #packSealHelp { margin: 0; color: var(--muted); font-size: var(--fs-support); }
-#itemModalBackdrop #itemForm #stockPackSealMode {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  box-sizing: border-box;
-  height: 38px;
-  padding: var(--space-4);
-  border: 0;
-  border-radius: var(--radius-16);
-  background: var(--beige);
-}
-#itemModalBackdrop #itemForm #stockPackSealMode button {
-  height: 30px;
-  min-height: 30px;
-  border: 0;
-  border-radius: var(--radius-12);
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
-}
-#itemModalBackdrop #itemForm #stockPackSealMode button[aria-pressed="true"] {
-  background: var(--seg-thumb);
-  box-shadow: var(--shadow-small);
-  color: var(--ink);
-  font-weight: var(--fw-heavy);
-}
 #itemModalBackdrop #itemForm #purchasePackagingPreview:empty { display: none; }
 /* Mixed flavours */
 #itemModalBackdrop #itemForm .stock-pack-flavor-card {
@@ -671,24 +551,12 @@
 #itemModalBackdrop #itemForm .flavor-stepper {
   display: flex;
   align-items: center;
-  height: 30px;
+  height: 36px;
   padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--field-bg);
 }
-#itemModalBackdrop #itemForm .flavor-stepper button {
-  width: 26px;
-  height: 26px;
-  min-width: 26px;
-  min-height: 26px;
-  padding: 0;
-  border: 1px solid var(--field-border);
-  border-radius: 50%;
-  background: var(--card-bg);
-  color: var(--placeholder);
-}
-#itemModalBackdrop #itemForm .flavor-stepper button[data-flavor-step="1"] { border: 0; background: var(--orange-tint); color: var(--orange-text); }
 #itemModalBackdrop #itemForm .flavor-stepper input { width: 32px; height: 26px; min-height: 26px; border: 0; background: transparent; color: var(--ink); text-align: center; font-weight: var(--fw-heavy); }
 #itemModalBackdrop #itemForm .flavor-row [data-remove-flavor] {
   width: 20px;
@@ -704,35 +572,6 @@
 #itemModalBackdrop #itemForm #flavorSuggestions { display: flex; flex-wrap: wrap; gap: var(--space-6); margin-top: var(--space-8); overflow: visible; }
 
 /* ---------- 日期与保鲜 ---------- */
-#itemModalBackdrop #itemForm :is(#stockDateMode, #stockUsageMode) {
-  display: flex;
-  gap: 0;
-  height: auto;
-  padding: var(--space-2);
-  border: 0;
-  border-radius: var(--radius-12);
-  background: var(--beige);
-}
-#itemModalBackdrop #itemForm #stockUsageMode { margin-bottom: 0; } /* 和标题行一样高，换类别时下面的内容不跳 */
-#itemModalBackdrop #itemForm :is(#stockDateMode, #stockUsageMode).hidden-view { display: none; }
-#itemModalBackdrop #itemForm :is(#stockDateMode, #stockUsageMode) button {
-  height: 24px;
-  min-height: 24px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: var(--radius-10);
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--fs-support);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-}
-#itemModalBackdrop #itemForm :is(#stockDateMode, #stockUsageMode) button[aria-pressed="true"] {
-  background: var(--seg-thumb);
-  box-shadow: var(--shadow-small);
-  color: var(--ink);
-  font-weight: var(--fw-heavy);
-}
 #itemModalBackdrop #itemForm #stockDateHeading,
 #itemModalBackdrop #itemForm #stockDateEstimate { display: none; }
 /* 编辑时的「根据到期日期反推生产日期」：按钮高 44px，文字上下各有约 14px，下边收进卡片留白，看起来上下一样 */
@@ -801,31 +640,6 @@
 #itemModalBackdrop #itemForm #batchOpeningCard .stock-form-opening-header > svg { display: none; }
 #itemModalBackdrop #itemForm #batchOpeningCard .stock-form-opening-header > div { flex: 1; min-width: 0; }
 #itemModalBackdrop #itemForm #openedCheckboxTitle { color: var(--ink); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
-#itemModalBackdrop #itemForm #fieldIsOpened[role="switch"] {
-  appearance: none;
-  -webkit-appearance: none;
-  position: relative;
-  width: 46px;
-  height: 28px;
-  margin: 0;
-  border: 0;
-  border-radius: var(--radius-14);
-  background: var(--switch-off);
-}
-#itemModalBackdrop #itemForm #fieldIsOpened[role="switch"]::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--switch-thumb);
-  box-shadow: var(--shadow-small-neutral);
-  transition: transform .15s ease;
-}
-#itemModalBackdrop #itemForm #fieldIsOpened[role="switch"]:checked { background: var(--orange); }
-#itemModalBackdrop #itemForm #fieldIsOpened[role="switch"]:checked::after { transform: translateX(18px); }
 #itemModalBackdrop #itemForm #openedExtraFields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--space-10); }
 #itemModalBackdrop #itemForm #openedExtraFields.hidden-view { display: none; }
 #itemModalBackdrop #itemForm .stock-form-fresh-label { display: flex; align-items: baseline; justify-content: space-between; }
@@ -910,9 +724,6 @@
   min-height: 48px;
   border: 0;
   border-radius: var(--radius-24);
-  background: var(--orange);
-  box-shadow: 0 6px 14px var(--orange-shadow);
-  color: var(--text-on-accent);
   font-size: var(--fs-title);
   font-weight: var(--fw-heavy);
 }

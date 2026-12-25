@@ -4,6 +4,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Markup } from '../components/Markup';
 import { Photo } from '../components/Photo';
+import { StepButton } from '../components/StepButton';
 import { cx } from '../cx';
 import { usageModes } from '../usageModes';
 import { useFieldEvent } from '../useFieldEvent';
@@ -68,7 +69,7 @@ export function ConfirmSheet({ view, actions }: { view: ConfirmView; actions: Co
   const choosesQuantity = quantities.length > 1, row = choosesQuantity || Boolean(extra);
   return (
     <div className="modal-sheet confirm-sheet" ref={sheet}>
-      <div className="delete-log-handle sheet-swipe-zone" aria-hidden="true" />
+      <div className="sheet-grip sheet-swipe-zone" aria-hidden="true" />
       <div className="confirm-heading sheet-swipe-zone">
         <div>
           <h3 id="confirmTitle" className="confirm-sheet-title">{view.title}</h3>
@@ -120,12 +121,12 @@ export function ConfirmSheet({ view, actions }: { view: ConfirmView; actions: Co
         <div id="confirmDiscardQuantityWrap" className={cx('discard-qty sheet-card-row', !discard && 'hidden-view')}>
           <div className="discard-qty-copy"><label id="confirmDiscardQuantityLabel" htmlFor="confirmDiscardQuantity">丢弃数量</label><small id="confirmDiscardMax">{discard?.most}</small></div>
           <div className="stepper" role="group" aria-label="丢弃数量">
-            <button type="button" className="stepper-btn" data-discard-step="-1" aria-label="减少数量" disabled={!discard?.canLess} onClick={() => actions.stepDiscard(-1)}>−</button>
+            <StepButton label="减少数量" data-discard-step="-1" disabled={!discard?.canLess} onClick={() => actions.stepDiscard(-1)} />
             <span className="stepper-value">
               <input id="confirmDiscardQuantity" type="number" min={discard?.min} max={discard?.max} step={discard?.step} readOnly={discard?.fixed} inputMode="decimal" aria-describedby="confirmDiscardMax" value={discard?.value ?? ''} />
               <span id="confirmDiscardUnit">{discard?.unit}</span>
             </span>
-            <button type="button" className="stepper-btn" data-discard-step="1" aria-label="增加数量" disabled={!discard?.canMore} onClick={() => actions.stepDiscard(1)}>+</button>
+            <StepButton plus label="增加数量" data-discard-step="1" disabled={!discard?.canMore} onClick={() => actions.stepDiscard(1)} />
           </div>
         </div>
       </div>

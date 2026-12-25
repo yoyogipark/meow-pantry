@@ -13,10 +13,10 @@ export function BatchSheet({ card, context, onClose }: { card: ListCard | null; 
   const drag = useSheetDrag(sheet, onClose);
   return (
     <div className={cx('modal-sheet pantry-detail-sheet', redeemed && 'is-redeemed')} ref={sheet}>
-      <div className="pantry-detail-grip-area" aria-hidden="true" {...drag}><div className="pantry-detail-grip" /></div>
+      <div className="pantry-detail-grip-area" aria-hidden="true" {...drag}><div className="sheet-grip" /></div>
       <div className="pantry-detail-header" {...drag}>
         <div className="pantry-detail-title"><h2 id="pantryDetailTitle">{redeemed ? '核销记录' : '批次详情'}</h2><span id="pantryDetailTag" className={cx('pantry-detail-tag pill pill--m', !redeemed && 'hidden-view')}>已核销</span></div>
-        <button id="closePantryDetailBtn" type="button" className="sheet-close-btn" aria-label={redeemed ? '关闭核销记录' : '关闭批次详情'} onClick={onClose}>
+        <button id="closePantryDetailBtn" type="button" className="icon-btn sheet-close" aria-label={redeemed ? '关闭核销记录' : '关闭批次详情'} onClick={onClose}>
           <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg>
         </button>
       </div>

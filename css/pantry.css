@@ -455,7 +455,7 @@
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-tags > :last-child:not(.redeemed-category):not(.redeemed-brand) { margin-left: auto; }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-tags :is(.redeemed-brand) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-tags :is(.detail-card-rating, .pal-emoji, .detail-card-rating-wrap) { flex: none; margin-left: auto; font-size: var(--fs-page); line-height: 1; }
-:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-copy h3 { margin: var(--space-6) 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-copy h3 { margin: var(--space-6) 0 0; color: var(--text-title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 汇总 C: three small figures, no fill, no border, no green */
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-stats { display: flex; align-items: center; margin-top: var(--space-8); }
@@ -584,7 +584,7 @@
   box-sizing: border-box; padding: 0 var(--space-14) calc(22px + env(safe-area-inset-bottom, 0px)); border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--sheet-cream);
 }
 :is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-grip-area { height: auto; padding: 9px 0 0; }
-:is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-grip { width: 40px; height: 4px; border-radius: var(--radius-2); background: var(--grip-warm); }
+.pantry-detail-grip-area .sheet-grip { margin: 0; }
 :is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-header { margin-top: var(--space-12); padding: 0; }
 :is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-title { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
 :is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-header h2 { color: var(--ink); font-size: var(--fs-heading); font-weight: var(--fw-heavy); white-space: nowrap; }
@@ -593,11 +593,6 @@
   background: var(--status-used-bg); color: var(--status-used-text); font-size: var(--fs-caption); font-weight: var(--fw-heavy); white-space: nowrap;
 }
 :is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-tag.hidden-view { display: none; }
-:is(#pantryDetailBackdrop, #historyModalBackdrop) .sheet-close-btn {
-  display: grid; place-items: center; flex: none; width: 32px; height: 32px; min-height: 32px; padding: 0; border: 0; border-radius: 50%;
-  background: var(--secondary-bg); color: var(--ink); font-size: 0; cursor: pointer;
-}
-:is(#pantryDetailBackdrop, #historyModalBackdrop) .sheet-close-btn svg { width: 15px; height: 15px; stroke-width: 2.6; }
 #pantryDetailBackdrop #pantryDetailBody { padding: var(--space-12) 0 0; }
 /* month to month: the list's own 8px gap + 6px = 14px above each later month header */
 #viewPantry #pantryList .redeemed-month + .redeemed-month .redeemed-month-head { margin-top: var(--space-6); }

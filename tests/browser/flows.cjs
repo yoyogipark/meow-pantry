@@ -922,8 +922,8 @@ const flows = {
     await app.tab('daily');
     assert.match(await app.todayMeal('dinner'), /1 ?罐/, '重新打开，选的那份还在');
     await app.adjustMeal('dinner');
-    await app.page.tap('#mealRecordBackdrop .meal-step', '减少');
-    await app.page.tap('#mealRecordBackdrop .meal-step', '减少');
+    await app.page.tap('#mealRecordBackdrop .stepper-btn', '减少');
+    await app.page.tap('#mealRecordBackdrop .stepper-btn', '减少');
     await app.page.choose('#mealRecordTime', '2026-12-02T11:45');
     await app.saveMealSheet();
     await app.toast('已记录晚餐');

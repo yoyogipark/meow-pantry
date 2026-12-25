@@ -15,6 +15,7 @@ const denormalizeFonts = (css) => css
   .replace(/var\(--palette-([0-9a-f]{6,8})\)/g, (all, hex) => '#' + hex.toUpperCase());
 const profileStyles = denormalizeFonts(fs.readFileSync('css/profile.css', 'utf8'));
 const sharedStyles = denormalizeFonts(fs.readFileSync('css/styles.css', 'utf8'));
+const controlStyles = denormalizeFonts(fs.readFileSync('css/controls.css', 'utf8'));
 const passportSource = ['artwork', 'layout', 'pages', 'book'].map(name => fs.readFileSync(`src/ui/passport/${name}.ts`, 'utf8')).join('\n');
 const appDocument = new JSDOM(fs.readFileSync('index.html', 'utf8')).window.document;
 assert.match(profileStyles, /\.profile-theme-menu\s*\{[^}]*position:\s*absolute/);
@@ -29,16 +30,16 @@ assert.match(sharedStyles, /\.page-hero-copy \.daily-support\s*\{[^}]*font-size:
 assert.doesNotMatch(profileStyles, /#viewProfile > \.page-header \.page-title/);
 assert.match(profileStyles, /\.medical-page \.subpage-header h3\s*\{\s*color:\s*#79573F; font-weight:\s*700;/);
 assert.match(profileStyles, /\.profile-form-grid\s*\{[^}]*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-assert.match(profileStyles, /\.profile-field input, \.profile-field select, \.profile-field textarea\s*\{[^}]*box-sizing:\s*border-box;[^}]*width:\s*100%;[^}]*min-width:\s*0;[^}]*max-width:\s*100%/);
-assert.match(profileStyles, /\.profile-field input, \.profile-field select, \.profile-field textarea\s*\{[^}]*border:\s*var\(--border-default-width\) solid var\(--control-border\)/);
-assert.match(profileStyles, /\.profile-field input:not\(\[type="checkbox"\]\), \.profile-field select\s*\{[^}]*height:\s*44px; min-height:\s*44px/);
-assert.match(profileStyles, /\.profile-field select\.ios-input\s*\{[^}]*-webkit-appearance:\s*none; appearance:\s*none/);
+// 输入框、下拉、日期框共用 controls.css 的一条规则，档案页不另写
+assert.match(controlStyles, /:is\(\.ios-input, \.ios-date-wrap, \.field-box\)\s*\{[^}]*box-sizing:\s*border-box;[^}]*width:\s*100%;[^}]*min-width:\s*0;[^}]*max-width:\s*100%;[^}]*height:\s*var\(--field-h\);[^}]*border:\s*1px solid var\(--field-border\)/);
+assert.match(sharedStyles, /select\.ios-input\s*\{[^}]*-webkit-appearance:\s*none;\s*appearance:\s*none/);
+assert.doesNotMatch(profileStyles, /\.profile-field (?:input|select|textarea)[^{]*\{[^}]*border:/);
 assert.match(profileStyles, /\.profile-editor-page \.profile-form-actions\s*\{\s*display:\s*block/);
 assert.match(profileStyles, /\.profile-editor-page \.profile-save-button\s*\{[^}]*width:\s*100%/);
-assert.match(profileStyles, /\.profile-date-control\s*\{[^}]*height:\s*44px;[^}]*overflow:\s*visible/);
+assert.match(profileStyles, /\.profile-date-control\s*\{[^}]*overflow:\s*visible/);
 assert.match(profileStyles, /\.profile-date-control input\[type="date"\]\s*\{[^}]*position:\s*absolute;[^}]*width:\s*auto !important;[^}]*min-width:\s*0;[^}]*max-width:\s*100%/);
 assert.match(profileStyles, /\.profile-date-control input\[type="date"\]\s*\{[^}]*-webkit-appearance:\s*auto; appearance:\s*auto/);
-assert.match(profileStyles, /\.profile-date-control \.ios-date-display\s*\{[^}]*justify-content:\s*flex-start/);
+assert.match(controlStyles, /\.ios-date-display\s*\{[^}]*justify-content:\s*flex-start/);
 assert.doesNotMatch(profileStyles, /::-webkit-date-and-time-value|::-webkit-datetime-edit/,
   'profile date values use the shared display layer instead of WebKit pseudo-element alignment');
 assert.doesNotMatch(profileStyles, /@media \(max-width:\s*400px\)[\s\S]*?\.profile-field--date\s*\{\s*grid-column:\s*1\s*\/\s*-1/,
@@ -756,7 +757,7 @@ assert.equal(weightForm.querySelector('.profile-date-control .ios-date-display')
 assert.equal(weightForm.elements.namedItem('weightKg').min, '0.1');
 assert.equal(weightForm.elements.namedItem('weightKg').max, '30');
 assert.equal(weightForm.elements.namedItem('weightKg').step, '0.01');
-profileRoot.querySelector('.weight-sheet .profile-editor-close').click();
+profileRoot.querySelector('.weight-sheet .sheet-close').click();
 assert.equal(profileRoot.querySelector('.delete-row'), null,
   'profile deletion is not exposed on the home page');
 openProfileEditorFromMenu();
@@ -1202,7 +1203,7 @@ assert.equal(uiState.weightRecords.length, 4, 'theme switching preserves weight 
   assert.doesNotMatch(profileRoot.textContent, /阳阳|所属档案/);
   assert.ok(profileRoot.querySelector('#weightRecordForm [name="weightKg"]') && profileRoot.querySelector('#weightRecordForm [name="date"]'));
   assert.equal(profileRoot.querySelector('[data-action="weight-delete"]'), null, 'a new record has no delete action');
-  profileRoot.querySelector('.weight-sheet .profile-editor-close').click();
+  profileRoot.querySelector('.weight-sheet .sheet-close').click();
   assert.ok(profileRoot.querySelector('.cp-weight'));
   uiState.weightRecords.push({id: 'weight-prev-year', catId: 'ui-cat', date: '2023-02-27', weightKg: 4.5, recordedAt: -1});
   uiContext.MeowPantry.CatProfileUI.render();

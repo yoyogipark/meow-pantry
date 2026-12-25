@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { UiIcon } from '../components/UiIcon';
+import { StepButton } from '../components/StepButton';
 import { cx } from '../cx';
 import type { FlavorRowView, StockActions, StockFormView } from './types';
 
@@ -36,9 +37,9 @@ function FlavorRow({ row, actions }: { row: FlavorRowView; actions: StockActions
       <div className="flavor-quantity">
         {stock && <span>余</span>}
         <div className="flavor-stepper">
-          <button type="button" data-flavor-step="-1" aria-label="减少一件" disabled={stock?.locked} onClick={() => actions.step(id, -1)}>−</button>
+          <StepButton label="减少一件" data-flavor-step="-1" disabled={stock?.locked} onClick={() => actions.step(id, -1)} />
           <input type="number" min="0" step="1" inputMode="numeric" data-flavor-count="" aria-label="口味数量" disabled={stock?.locked} value={row.count} onKeyDown={leaveOnEnter} />
-          <button type="button" data-flavor-step="1" aria-label="增加一件" disabled={stock ? stock.locked : !row.canAdd} onClick={() => actions.step(id, 1)}>+</button>
+          <StepButton plus label="增加一件" data-flavor-step="1" disabled={stock ? stock.locked : !row.canAdd} onClick={() => actions.step(id, 1)} />
         </div>
       </div>
       {!stock && <button type="button" data-remove-flavor="" aria-label="删除口味" onClick={() => actions.remove(id)}>×</button>}

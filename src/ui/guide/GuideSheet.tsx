@@ -49,7 +49,7 @@ export function GuideSheet({ view, actions }: { view: GuideSheetView; actions: G
   );
   return (
     <div className="modal-sheet confirm-sheet guide-sheet" ref={sheet}>
-      <div className="delete-log-handle sheet-swipe-zone" aria-hidden="true" />
+      <div className="sheet-grip sheet-swipe-zone" aria-hidden="true" />
       <div className="confirm-heading sheet-swipe-zone">
         <h3 id="guideTitle" className="confirm-sheet-title">喂养说明</h3>
         <p className="confirm-sheet-message">{large ? '长按图片，存到相册，再发给对方' : '发给帮忙的人，对方不用装 App'}</p>

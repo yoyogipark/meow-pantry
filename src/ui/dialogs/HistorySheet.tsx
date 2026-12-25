@@ -81,12 +81,12 @@ export function HistorySheet({ view, actions }: { view: HistoryView; actions: Hi
   return (
     <div className="modal-sheet pantry-detail-sheet history-sheet" ref={sheet}>
       <div className="history-top" ref={top}>
-        <div className="pantry-detail-grip-area sheet-swipe-zone" aria-hidden="true"><div className="pantry-detail-grip" /></div>
+        <div className="pantry-detail-grip-area sheet-swipe-zone" aria-hidden="true"><div className="sheet-grip" /></div>
         <div className="pantry-detail-header sheet-swipe-zone">
           <div className="pantry-detail-title"><h2 id="historyModalTitle">{view.title}</h2><span id="historyCountBadge" className="history-count">{view.count}</span></div>
           <div className="history-head-side">
             <button id="exportStockHistoryCsvBtn" type="button" className="ios-btn ios-btn-secondary ios-btn-s" aria-label="导出库存流水 CSV" onClick={actions.export}>导出</button>
-            <button id="closeHistoryModalBtn" type="button" className="sheet-close-btn" aria-label="关闭库存流水" onClick={actions.close}>
+            <button id="closeHistoryModalBtn" type="button" className="icon-btn sheet-close" aria-label="关闭库存流水" onClick={actions.close}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
           </div>

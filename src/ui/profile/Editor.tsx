@@ -40,7 +40,7 @@ function Segment({ name, label, value, initial, options, legacy = [], onChange }
         <option value="">未填写</option>
         {[...options, ...legacy].map(([id, text]) => <option key={id} value={id}>{text}</option>)}
       </select>
-      <div className="compact-segment" role="group" aria-labelledby={`profile-${name}-label`}>
+      <div className="seg seg--field" role="group" aria-labelledby={`profile-${name}-label`}>
         {options.map(([id, text]) => (
           <button key={id} type="button" data-action="profile-segment" data-field={name} data-value={id} aria-pressed={value === id}
             onClick={() => { select.current!.value = value === id ? '' : id; onChange(); }}>{text}</button>
@@ -202,7 +202,7 @@ export function Editor({ view, shell, actions }: { view: EditorView; shell: Form
                   {text('insuranceCompany', '保险公司', 100)}
                   <label className="profile-field">
                     <span>赔付比例</span>
-                    <span className="stock-form-suffix"><input className="ios-input" name="insurancePercent" type="number" min="0" max="100" step="0.1" inputMode="decimal" defaultValue={initial.insurancePercent} /><span aria-hidden="true">%</span></span>
+                    <span className="field-box"><input className="ios-input" name="insurancePercent" type="number" min="0" max="100" step="0.1" inputMode="decimal" defaultValue={initial.insurancePercent} /><span aria-hidden="true">%</span></span>
                   </label>
                 </div>
                 {text('insuranceProduct', '保险产品', 120, true, '例如：70% 补偿计划')}

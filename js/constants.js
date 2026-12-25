@@ -189,10 +189,10 @@
   };
 
   MP.PALATABILITY = {
-    love: { label: '超爱吃', suppLabel: '主动爱吃', emoji: '😍', bg: 'var(--accent-soft)', text: 'var(--accent-strong)' },
-    ok:   { label: '正常吃', suppLabel: '拌粮顺吃', emoji: '😋', bg: 'var(--warn-soft)', text: 'var(--status-warning-text)' },
+    love: { label: '超爱吃', suppLabel: '主动吃', emoji: '😍', bg: 'var(--accent-soft)', text: 'var(--accent-strong)' },
+    ok:   { label: '正常吃', suppLabel: '拌粮吃', emoji: '😋', bg: 'var(--warn-soft)', text: 'var(--status-warning-text)' },
     coax: { label: '需哄吃', suppLabel: '需哄喂',   emoji: '😐', bg: 'var(--info-bg)', text: 'var(--info-text)' },
-    meh:  { label: '不爱吃', suppLabel: '抗拒拒食', emoji: '😣', bg: 'var(--status-neutral-bg)', text: 'var(--text-main)' }
+    meh:  { label: '不爱吃', suppLabel: '拒食', emoji: '😣', bg: 'var(--status-neutral-bg)', text: 'var(--text-main)' }
   };
 
   MP.getPalatabilityEmoji = function (key) {

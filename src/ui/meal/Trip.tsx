@@ -74,7 +74,7 @@ function Shell({ title, message, actions, footer, children }: { title: string; m
   useLayoutEffect(() => { actions.bindSwipeClose(sheet.current!, actions.close); }, []);
   return (
     <div className="modal-sheet confirm-sheet trip-sheet" ref={sheet}>
-      <div className="delete-log-handle sheet-swipe-zone" aria-hidden="true" />
+      <div className="sheet-grip sheet-swipe-zone" aria-hidden="true" />
       <div className="confirm-heading sheet-swipe-zone"><h3 id="tripTitle" className="confirm-sheet-title">{title}</h3><p className="confirm-sheet-message">{message}</p></div>
       <div className="sheet-card">{children}</div>
       <div className="confirm-actions confirm-actions--row">{footer}</div>
