@@ -3599,10 +3599,11 @@ html body #viewStats .feeding-tabs.feeding-tabs:has(> #statsSubTabSwitch) { disp
 .effect-field-count[hidden], .effect-field-hint[hidden] { display: none; }
 .effect-field-hint { flex: 1; min-width: 0; color: var(--text-tab-idle); font-size: var(--fs-support); text-align: end; }
 .effect-field-chips { display: contents; }
-.effect-field-chips:empty, .effect-field.is-open .effect-field-chips { display: none; }
-.effect-field-body.is-multi .effect-field-chips:not(:empty) { display: flex; flex-wrap: wrap; flex: 0 0 100%; gap: 5px; margin-top: calc(var(--space-2) * -1); }
+.effect-field-chips:empty, .effect-field.is-open .effect-field-body .effect-field-chips:not(:empty) { display: none; }
+/* 箭头只在第一行：标签从第二行开始占满整宽，一行放得下四个四字的 */
+.effect-field-body.is-multi .effect-field-chips:not(:empty) { display: flex; flex-wrap: wrap; flex: 0 0 calc(100% + 36px); gap: 5px var(--space-4); margin: calc(var(--space-2) * -1) -36px 0 0; }
 .effect-field-body > .effect-field-add { position: absolute; top: var(--space-4); right: 0; }
-.effect-chip--compact { --ec-height: 24px; --ec-dot: 20px; --ec-icon: 12px; }
+.effect-chip.effect-chip--compact { --ec-height: 24px; --ec-dot: 18px; --ec-icon: 11px; gap: var(--space-2); padding: 0 5px 0 3px; }
 .effect-field-add {
   display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%;
   background: var(--effect-field-bg); color: var(--text-chip); transition: transform 150ms ease;
