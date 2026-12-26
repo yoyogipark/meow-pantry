@@ -1,6 +1,6 @@
 // 今日合计 / 当日合计：猫粮、湿粮、冻干对比餐单或每日喂食量，用一排小猫爪表示进度。data-forecast-action 的点击由 src/legacy/navigation.ts 统一处理。
 
-import { memo } from 'react';
+import { Fragment, memo } from 'react';
 import { Markup } from '../components/Markup';
 import { cx } from '../cx';
 import { TitleIcon } from './TitleIcon';
@@ -19,9 +19,9 @@ export const Totals = memo(function Totals({ totals }: { totals: DayTotals | str
         <div className="daily-total-grid">
           {totals.cells.map(cell => <Cell key={cell.category} cell={cell} unset={totals.isToday && !totals.planned && !cell.target} compared={totals.cells.some(other => other.target)} />)}
         </div>
-        {totals.treatGrams && (
+        {totals.treats.length > 0 && (
           <div className="daily-total-treat" title="不设目标，不计入达标">
-            <span>零食</span><i className="daily-leader" aria-hidden="true" /><span><strong data-consumed-grams="">{totals.treatGrams}</strong>g</span>
+            <span>零食</span><i className="daily-leader" aria-hidden="true" /><span>{totals.treats.map(({ number, unit }, index) => <Fragment key={unit}>{index > 0 && ' · '}<strong data-consumed-grams={unit === 'g' ? '' : undefined}>{number}</strong>{unit}</Fragment>)}</span>
           </div>
         )}
         {totals.unknown && <p className="daily-support">{totals.unknown}</p>}

@@ -232,9 +232,9 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewDaily #dailyHome #dailyTotals .daily-total-badge[data-status="ok"] { color: var(--tone-fresh-text); }
 #viewDaily #dailyHome #dailyTotals .daily-total-badge[data-status="none"] { color: var(--muted); font-weight: var(--fw-semibold); }
 /* 五只小猫爪（和猫咪档案「距离生日」下面那排一样）。用 SVG 直接画，不用镂空蒙版：蒙版在手机长截图里会变黑 */
-#viewDaily #dailyHome #dailyTotals .daily-total-track { --paw-fill: var(--cat-head-orange); position: relative; width: 85px; height: 17px; margin-top: var(--space-6); }
-#viewDaily #dailyHome #dailyTotals [data-category="can"] .daily-total-track { --paw-fill: var(--cat-head-yellow); }
-#viewDaily #dailyHome #dailyTotals [data-category="freeze"] .daily-total-track { --paw-fill: var(--cat-head-blue); }
+#viewDaily #dailyHome #dailyTotals .daily-total-track { --paw-fill: var(--total-paw-dry); position: relative; width: 85px; height: 17px; margin-top: var(--space-6); }
+#viewDaily #dailyHome #dailyTotals [data-category="can"] .daily-total-track { --paw-fill: var(--total-paw-can); }
+#viewDaily #dailyHome #dailyTotals [data-category="freeze"] .daily-total-track { --paw-fill: var(--total-paw-freeze); }
 #viewDaily #dailyHome #dailyTotals .daily-total-track svg { display: block; width: 85px; height: 17px; margin: 0; fill: var(--track); }
 #viewDaily #dailyHome #dailyTotals .daily-total-track span { position: absolute; top: 0; bottom: 0; left: 0; overflow: hidden; }
 #viewDaily #dailyHome #dailyTotals .daily-total-track span svg { fill: var(--paw-fill); }

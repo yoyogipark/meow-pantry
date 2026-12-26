@@ -4904,6 +4904,15 @@ async function run() {
         'without a food ID, brand and name identify a food independently of portions');
       assert.equal(historyDay('2026-12-01').querySelector('.daily-history-totals').textContent,
         '猫粮 30g · 湿粮（部分份量无法换算）');
+      state.logs = [
+        log('snack-g', { date: '2026-12-01', category: 'treat', name: '猫条', amount: '15g' }),
+        log('snack-a', { date: '2026-12-01', category: 'treat', name: '草粒', amount: '4粒' }),
+        log('snack-b', { date: '2026-12-01', category: 'treat', name: '草粒', amount: '2粒' }),
+        log('snack-c', { date: '2026-12-01', category: 'treat', name: '排毛棒', amount: '半根' })
+      ];
+      ui.renderDailyView();
+      assert.equal(historyDay('2026-12-01').querySelector('.daily-history-totals').textContent, '零食 15g、6粒、半根',
+        'snacks that cannot be weighed are counted in their own unit');
       ui.closeDailyHistory();
     } finally {
       w.Date = OriginalDate;

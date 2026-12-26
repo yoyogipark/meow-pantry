@@ -708,7 +708,9 @@ html:has(#viewSettings:not(.hidden-view)) {
   --meal-ink-yellow: #A87B12; --meal-ink-orange: #CC641F; --meal-ink-green: #5E8638; --meal-ink-blue: #3F75AE; --meal-ink-mauve: #8E6379; --meal-ink-pink: #C2607A; --meal-magnet-mauve: #C39CB0;
   --meal-frame: #FFFFFF;
   /* 今日餐单的小食堂：遮阳篷、木牌、菜单卡的格子边（--meal-check 是格子的深浅） */
-  --awning-main: #F7B283; --awning-light: #FFF4E6; --awning-line: rgba(170, 95, 45, .28); --sign-bg: #F3E2CB; --sign-ink: #8A5A34; --sign-string: #CBAA84; --ticket-bg: #FFF1DC; --ticket-line: #E3C39A; --ticket-ink: #8A5A34; --ticket-pressed: #FBE3C2; --meal-check: 9%;
+  --awning-main: #F7B283; --awning-light: #FFF4E6; --awning-line: rgba(170, 95, 45, .28); --sign-bg: #F3E2CB; --sign-ink: #8A5A34; --sign-string: #CBAA84; --ticket-bg: #FFF1DC; --ticket-line: #E3C39A; --ticket-ink: #8A5A34; --ticket-pressed: #FBE3C2;
+  /* 今日合计的小猫爪：喂过以后的小磁铁色，比 --cat-head-* 淡 */
+  --total-paw-dry: #F3B88C; --total-paw-can: #F6D483; --total-paw-freeze: #A5C2E5; --meal-check: 9%;
   --pack-body: #FFFDF8; --pack-food: #F3B56B; --pack-line: #B98A5A; --pack-top: #F3E3CB; --coin-bg: #F7D774; --coin-line: #E3B341; --coin-ink: var(--tone-soon-text);
   --text-tab-idle: #A08C7A; --text-tab-count-idle: #B7A290; --text-tab-count-active: #B8531A;
   --highlighter: #FFD39E;
@@ -727,7 +729,8 @@ html:has(#viewSettings:not(.hidden-view)) {
     --meal-paper-yellow: #4E431F; --meal-paper-orange: #573A24; --meal-paper-green: #34452A; --meal-paper-blue: #2A3E55; --meal-paper-mauve: #45333C; --meal-paper-pink: #4E2C34;
     --meal-ink-yellow: #F2D98A; --meal-ink-orange: #F7A56B; --meal-ink-green: #B9D08A; --meal-ink-blue: #A9CBEF; --meal-ink-mauve: #E3BDD0; --meal-ink-pink: #F4B3C0;
     --meal-frame: #4A4038;
-    --awning-main: #8A4E2C; --awning-light: #4A3B30; --awning-line: rgba(0, 0, 0, .35); --sign-bg: #4A3A2C; --sign-ink: #E9D7C4; --sign-string: #7A6350; --ticket-bg: #4A3A2C; --ticket-line: #7A6350; --ticket-ink: #F1DDC6; --ticket-pressed: #5A4736; --meal-check: 13%;
+    --awning-main: #8A4E2C; --awning-light: #4A3B30; --awning-line: rgba(0, 0, 0, .35); --sign-bg: #4A3A2C; --sign-ink: #E9D7C4; --sign-string: #7A6350; --ticket-bg: #4A3A2C; --ticket-line: #7A6350; --ticket-ink: #F1DDC6; --ticket-pressed: #5A4736;
+    --total-paw-dry: #D9935F; --total-paw-can: #D9BC62; --total-paw-freeze: #7F9CBD; --meal-check: 13%;
     --note-shadow: 0 4px 8px rgba(0, 0, 0, .4);
     --note-fold-color: rgba(0, 0, 0, .25);
     --pack-body: #3A312A; --pack-food: #C98645; --pack-line: #B8957A; --pack-top: #4B3E34; --coin-bg: #8A6A1E; --coin-line: #C9A03A;
