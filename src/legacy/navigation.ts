@@ -8,6 +8,19 @@ const tabs = { pantry: ['viewPantry', 'navBtnPantry'], daily: ['viewDaily', 'nav
 type Tab = keyof typeof tabs;
 const tabNames = Object.keys(tabs) as Tab[];
 
+const lastTabKey = 'mp_last_tab';
+/** 上次停在哪一页，只存在这台设备上；设置页不算。没有记过时返回 null，照旧从粮仓开始。 */
+function lastTab(): Tab | null {
+  try {
+    const saved = localStorage.getItem(lastTabKey) as Tab;
+    return saved !== 'settings' && tabNames.includes(saved) ? saved : null;
+  } catch { return null; }
+}
+function rememberTab(tab: Tab): void {
+  if (tab === 'settings') return;
+  try { localStorage.setItem(lastTabKey, tab); } catch { /* 只影响下次从哪一页开始 */ }
+}
+
 export function clearPantryFilters({ state }: LegacyApp): void {
   Object.assign(state, { statusFilter: 'in_stock', pantryHealthFilter: '', catFilter: 'all', brandFilter: 'all', searchQuery: '', pantryPage: 1 });
 }
@@ -29,13 +42,17 @@ export function installNavigation(): void {
     renderers[tab](resetCategory);
   }
 
-  function switchTab(tab: Tab): void {
+  function showTab(tab: Tab): void {
     app.state.activeTab = tab;
     for (const name of tabNames) {
       const [view, button] = tabs[name];
       find(view).classList.toggle('hidden-view', name !== tab);
       find(button).classList.toggle('active', name === tab);
     }
+  }
+
+  function switchTab(tab: Tab): void {
+    showTab(tab);
     // 备份提醒横幅跟着当前页面走；设置页自己有备份状态，横幅留在粮仓
     find(tabs[tab === 'settings' ? 'pantry' : tab][0]).querySelector('.page-hero-card')!.after(find('unbackedBanner'));
     if (stale.has(tab) || tab === 'settings' || tab === 'profile') render(tab);
@@ -98,7 +115,14 @@ export function installNavigation(): void {
     switchTab: tab => switchTab(tab as Tab),
     renderAll,
     mountNavigation() {
-      for (const tab of tabNames) find(tabs[tab][1]).addEventListener('click', () => switchTab(tab));
+      // 数据还没读好，先只换显示的页面；读好后 App 再调用 switchTab 画出来
+      const last = lastTab();
+      if (last) showTab(last);
+      for (const tab of tabNames) find(tabs[tab][1]).addEventListener('click', () => {
+        switchTab(tab);
+        // 数据只读保护时，什么都不往本机写
+        if (app.Storage.canMutate()) rememberTab(tab);
+      });
       document.addEventListener('click', event => {
         const link = (event.target as Element).closest<HTMLElement>('[data-forecast-action]');
         if (link) followLink(link);

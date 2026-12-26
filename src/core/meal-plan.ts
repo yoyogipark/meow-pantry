@@ -115,6 +115,8 @@ function readDay(raw: unknown): PlanDay | null {
   if (options.length) day.options = options.map(option => ({ name: text(option.name).slice(0, maxNameLength), targets: readTargets(option.targets) }));
   return day;
 }
+/** 当天出门、当天就回来：不算出门。以前会记成一整天出门（带着 slots），读的时候去掉。 */
+const sameDayBack = (trip: Trip) => trip.from === trip.to && Boolean(trip.slots?.length);
 function readTrip(raw: unknown): Trip | null {
   if (!object(raw) || !validDate(raw.from) || !validDate(raw.to) || raw.to < raw.from || !(tripPlaces as readonly unknown[]).includes(raw.place)) return null;
   const slots = Array.isArray(raw.slots) ? raw.slots.filter(isSlot) : [];
@@ -157,7 +159,7 @@ export function readBook(raw: unknown): PlanBook {
   for (const food of book.plans.flatMap(plan => plan.meals).flatMap(meal => meal.foods)) if (food.unit === 'scoop') setScoop(book, food, scoopOf(book, food)?.grams ?? food.scoopGrams);
   const auto = readAuto(raw.auto);
   if (auto) book.auto = auto;
-  book.trips = (Array.isArray(raw.trips) ? raw.trips : []).map(readTrip).filter(trip => trip !== null).slice(-maxTrips);
+  book.trips = (Array.isArray(raw.trips) ? raw.trips : []).map(readTrip).filter(trip => trip !== null).filter(trip => !sameDayBack(trip)).slice(-maxTrips);
   return book;
 }
 

@@ -42,7 +42,7 @@ export const TodayPlanCard = memo(function TodayPlanCard({ view, actions }: { vi
           <TitleIcon tone="plan"><UiIcon name="utensils" /></TitleIcon>
           <h3 id="dailyMealPlanTitle" className="meal-title">今日餐单</h3>
           <span className="meal-head-actions">
-            <button id="leaveBtn" type="button" className="ios-btn ios-btn-secondary ios-btn-s meal-trip-btn" aria-label={view.trip === '出门' ? '出门' : '出门，' + view.trip} onClick={actions.leave}><TripIcon name="suitcase" size={16} />{view.trip}</button>
+            <button id="leaveBtn" type="button" className="ticket-btn" aria-label={view.trip === '出门' ? '出门' : '出门，' + view.trip} onClick={actions.leave}><span className="ticket"><TripIcon name="suitcase" size={18} /><span>{view.trip}</span></span></button>
             <button id="editMealPlanBtn" type="button" className="ios-btn-text" onClick={actions.setUp}>修改 ›</button>
           </span>
         </div>

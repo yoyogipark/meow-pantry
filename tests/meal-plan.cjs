@@ -51,7 +51,7 @@ async function load(name) {
   const { awayOn, eatenAway, addUp } = core;
   const trip = (from, to, extra = {}) => ({ from, to, place: 'home', planId: 'a', ...extra });
   const away = readBook({ version: 1, enabled: true, plans: [plan('a', ['breakfast', dry(25)])], trip: trip('2026-12-10', '2026-12-12'),
-    trips: [trip('2026-12-01', '2026-12-03', { place: 'host', slots: ['breakfast', 'nope'] }), trip('2026-12-05', '2026-12-04'), trip('x', '2026-12-04'), trip('2026-12-01', '2026-12-02', { place: '?' }), null] });
+    trips: [trip('2026-12-01', '2026-12-03', { place: 'host', slots: ['breakfast', 'nope'] }), trip('2026-12-05', '2026-12-04'), trip('2026-12-06', '2026-12-06', { slots: ['breakfast'] }), trip('x', '2026-12-04'), trip('2026-12-01', '2026-12-02', { place: '?' }), null] });
   assert.deepEqual(away.trips, [trip('2026-12-01', '2026-12-03', { place: 'host', slots: ['breakfast'] })]);
   assert.deepEqual(readBook(JSON.parse(JSON.stringify(away))), away);
   assert.deepEqual(['2026-11-30', '2026-12-01', '2026-12-03', '2026-12-04', '2026-12-09', '2026-12-10', '2026-12-20'].map(date => awayOn(away, date)), [false, true, true, false, false, true, true]);

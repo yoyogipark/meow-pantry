@@ -1186,6 +1186,18 @@ const flows = {
     assert.equal(await app.dailyRowCount(), 1, '记录还在');
   },
 
+  async '打开 App 回到上次的页面：设置页不算'(app) {
+    const { page } = app;
+    const shown = () => page.evaluate(() => [MeowPantry.state.activeTab, ...['Pantry', 'Daily', 'Stats', 'Profile', 'Settings'].filter(name => !document.getElementById('view' + name).classList.contains('hidden-view') && document.getElementById('view' + name).innerText.trim())]);
+    assert.deepEqual(await shown(), ['pantry', 'Pantry'], '第一次从粮仓开始');
+    for (const [button, tab, view] of [['Daily', 'daily', 'Daily'], ['Stats', 'stats', 'Stats'], ['Profile', 'profile', 'Profile'], ['Settings', 'profile', 'Profile'], ['Pantry', 'pantry', 'Pantry']]) {
+      await page.evaluate(name => document.getElementById('navBtn' + name).click(), button);
+      await app.reload();
+      await page.settle();
+      assert.deepEqual(await shown(), [tab, view], button);
+    }
+  },
+
   async '喂养说明图：画出来，跟着选项变，能分享，内容下次还在'(app) {
     const { page } = app;
     await app.clearSamples();
@@ -1974,6 +1986,33 @@ const flows = {
     await page.tap('#closeTripBtn');
     await app.toast('已取消出门');
     assert.equal(await page.text('#leaveBtn'), '出门');
+  },
+
+  async '出门：当天就回来不算出门，今天的餐单和合计照常'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addDry();
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.saveMealPlan();
+    const stock = () => page.evaluate(() => MeowPantry.state.items.map(item => [item.quantity, item.openedRemaining])), unchanged = await stock();
+    await page.tap('#leaveBtn');
+    await page.tap('#saveTripBtn');
+    await app.toast('路上小心');
+    assert.match(await page.text('#dailyMealPlan'), /出门中/);
+    await page.tap('#tripBackBtn');
+    await app.toast('欢迎回家，今天照常记');
+    assert.doesNotMatch(await page.text('#dailyTotals'), /不比目标/);
+    assert.deepEqual(await stock(), unchanged);
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    assert.match(await page.text('#dailyMealPlan'), /出门中/);
+    await page.tap('#tripBackBtn');
+    await app.toast('欢迎回家，今天照常记');
+    await app.reload();
+    await app.tab('daily');
+    assert.doesNotMatch(await page.text('#viewDaily'), /出门中|不比目标|✓ ?出门/);
+    assert.deepEqual(await stock(), unchanged);
   },
 
   async '餐单：过期的只提醒，照样能记'(app) {

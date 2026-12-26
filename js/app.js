@@ -713,6 +713,7 @@
     UI.refreshPhotoViews = function () { UI.renderAll(); };
     Storage.loadFromStorage(function () {
       UI.renderAll();
+      if (st.activeTab !== 'pantry') UI.switchTab(st.activeTab); // 从上次停的那一页开始
       UI.fillMissedMeals();
       // Unpublished restore staging left by a closed page holds a full copy of photos and attachments.
       if (Storage.sweepOrphanRestoreJobs) Storage.sweepOrphanRestoreJobs().then(function (removed) {
