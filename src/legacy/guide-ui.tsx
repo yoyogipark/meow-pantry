@@ -26,7 +26,7 @@ const quiet = (photo: Promise<HTMLImageElement>) => photo.catch(() => null);
 
 export function installGuide(app: LegacyApp) {
   const mount = pageMounter('guideBackdrop'), { Utils } = app;
-  let key = 0, opened = false, trip: Trip | null = null, places = true, care = true, visits: 1 | 2 = 2, phone = '', notes = '', saved = '';
+  let key = 0, opened = false, trip: Trip | null = null, places = true, care = true, visits: 1 | 2 = 2, notes = '', saved = '';
   let picture = '', file: File | null = null, failed = false, large = false, timer = 0, drawing = 0, listening = false;
 
   const photoOf = (cover: Cover) => quiet(cover.photoId ? app.Storage.readPhoto(cover.photoId).then(loadBlob) : loadUrl(cover.src));
@@ -56,13 +56,13 @@ export function installGuide(app: LegacyApp) {
     const place = atHome && places && String(first?.item.location ?? '').trim();
     return {
       name: any ? '罐头，哪款都行' : food.name || (first ? choiceName(first) : app.CATEGORIES[food.category].label),
-      note: [food.soaked && '泡水喂', food.unit === 'scoop' && `1 勺约 ${Utils.formatNumber(food.scoopGrams, 0)}g`, any && '开着的先喂', place && '在' + place, total].filter((text): text is string => Boolean(text)),
+      note: [food.soaked && '加温水喂', food.unit === 'scoop' && `1 勺约 ${Utils.formatNumber(food.scoopGrams, 0)}g`, any && '开着的先喂', place && '在' + place, total].filter((text): text is string => Boolean(text)),
       photo: await photoOf(foodCover(app, food, first?.item))
     };
   }
   async function snackOf(food: PlanFood, atHome: boolean): Promise<GuideSnack> {
     const product = await productOf(food, '', atHome);
-    return { ...product, ...portionOf(food), note: product.note.length ? product.note : ['想奖励它的时候给'] };
+    return { ...product, ...portionOf(food), note: [atHome && visits === 2 ? '每天给一次，早晚都行' : '每天给一次', ...product.note] };
   }
   /** 出门这几天到期的护理和用药；已经过期的也写，算在出发那天。 */
   function todo({ from, to }: Trip): GuidePicture['todo'] {
@@ -93,7 +93,7 @@ export function installGuide(app: LegacyApp) {
         portions: await Promise.all(portions.map(async food => ({ ...portionOf(food), kind: kindOf(food), product: together ? await productOf(food, '', home) : null })))
       }))),
       snacks: plan ? await Promise.all(book.snacks.map(food => snackOf(food, home))) : [],
-      todo: care ? todo(current) : [], notes: notes.split('\n').map(line => line.trim()).filter(Boolean), phone: phone.trim()
+      todo: care ? todo(current) : [], notes: notes.split('\n').map(line => line.trim()).filter(Boolean)
     };
   }
   async function draw(): Promise<void> {
@@ -128,15 +128,15 @@ export function installGuide(app: LegacyApp) {
   function show(): void {
     if (!opened || !trip) return;
     const due = todo(trip).length;
-    mount(<GuideSheet key={key} actions={actions} view={{ picture, failed, places: trip.place === 'home' ? places : null, care, visits: trip.place === 'home' ? visits : null, careHint: due ? `这几天到期的 ${due} 项` : '', phone, notes, way: way(), large }} />);
+    mount(<GuideSheet key={key} actions={actions} view={{ picture, failed, places: trip.place === 'home' ? places : null, care, visits: trip.place === 'home' ? visits : null, careHint: due ? `这几天到期的 ${due} 项` : '', notes, way: way(), large }} />);
   }
-  /** 电话和注意事项记住，下次不用重填。 */
+  /** 注意事项和开关记住，下次不用重填。 */
   function remember(): void {
-    const now = JSON.stringify([phone, notes, places, care, visits]);
+    const now = JSON.stringify([notes, places, care, visits]);
     if (now === saved || !app.Storage.canMutate()) return;
     saved = now;
     const book = bookOf(app);
-    book.guide = { phone: phone.trim(), notes: notes.trim(), places, care, visits };
+    book.guide = { notes: notes.trim(), places, care, visits };
     keepBook(app, book);
     app.Storage.saveToStorage(true);
   }
@@ -162,8 +162,8 @@ export function installGuide(app: LegacyApp) {
       show();
       redraw();
     },
-    type(which, text) {
-      if (which === 'phone') phone = text; else notes = text;
+    type(text) {
+      notes = text;
       show();
       redraw(400);
     },
@@ -180,6 +180,7 @@ export function installGuide(app: LegacyApp) {
     },
     back() { large = false; show(); },
     close,
+    syncNotes: sheet => app.UI.syncNoteFields(sheet),
     bindSwipeClose: (sheet, onClose) => app.UI.bindSheetSwipeClose(sheet, onClose)
   };
 
@@ -193,10 +194,9 @@ export function installGuide(app: LegacyApp) {
     large = failed = false;
     places = guide?.places ?? true;
     care = guide?.care ?? true;
-    phone = guide?.phone ?? '';
     notes = guide?.notes ?? allergies.map(cat => (app.state.cats.length > 1 ? cat.name : '') + '过敏：' + cat.allergies!.trim()).join('\n');
     visits = guide?.visits ?? 2;
-    saved = JSON.stringify([phone, notes, places, care, visits]);
+    saved = JSON.stringify([notes, places, care, visits]);
     const element = document.getElementById('guideBackdrop')!;
     if (!listening) element.addEventListener('click', event => { if (event.target === element) close(); });
     listening = true;

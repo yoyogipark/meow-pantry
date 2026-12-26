@@ -68,3 +68,15 @@ export function feedingAmount(app: LegacyApp, log: LegacyLog): FeedingAmount {
     ? { primary: portion.replace(/\s+/g, ''), secondary: converted, grams, estimated }
     : { primary: converted, grams, estimated };
 }
+
+/** 换不成克的零食按原来的单位加起来：4粒、半根。连单位都看不出来的放进 rest。 */
+export function countPieces(app: LegacyApp, logs: LegacyLog[]): { pieces: { number: string; unit: string }[]; rest: LegacyLog[] } {
+  const sums = new Map<string, number>(), rest: LegacyLog[] = [];
+  for (const log of logs) {
+    const [, half, top, bottom, unit] = /^(?:(半)|(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?)\s*([^\d\s（()）]{1,4})$/.exec(correctedAmount(app, log)) ?? [];
+    const count = half ? 0.5 : Number(top) / Number(bottom ?? 1);
+    if (unit && count > 0 && Number.isFinite(count)) sums.set(unit, (sums.get(unit) ?? 0) + count);
+    else rest.push(log);
+  }
+  return { pieces: Array.from(sums, ([unit, count]) => ({ number: count === 0.5 ? '半' : app.Utils.formatNumber(count, 1), unit })), rest };
+}

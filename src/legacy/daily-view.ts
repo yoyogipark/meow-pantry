@@ -5,7 +5,7 @@ import type { PlanSlot } from '../core/meal-plan';
 import type { DailyAsk, DailyHomeView, DailyRecord, DayTotals, RecordReminder, RecordType, ReminderTone, TotalCell, WeekView } from '../ui/daily/types';
 import { asksOn } from './auto-feed';
 import { isSnack } from './feed-draft';
-import { correctedAmount, isFoodLog, logProduct } from './feeding-amount';
+import { correctedAmount, countPieces, isFoodLog, logProduct } from './feeding-amount';
 import type { FeedingAmount, LegacyApp, LegacyLog, LogProduct } from './globals';
 import { comparedPlan, dayTargets, isAway, pieceText, plannedOn, slotNames, slotStarts } from './meal-plan';
 import { foodCover } from './meal-plan-view';
@@ -151,14 +151,18 @@ function quickFeed(app: LegacyApp): DailyHomeView['quickFeed'] {
 function dayTotals(app: LegacyApp, logs: LegacyLog[], selected: string, isToday: boolean): DayTotals {
   const { Utils, UI, CATEGORIES } = app;
   const totals = { dry: 0, can: 0, freeze: 0, treat: 0 };
-  let unknown = 0;
+  const loose: LegacyLog[] = [], unknown: LegacyLog[] = [];
   for (const log of logs) {
     const category = mealCategory(app, log);
     if (!isFoodLog(app, log) || !(category in totals)) continue;
     const { grams } = UI.getFeedingAmount(log);
-    if (grams === null) unknown++;
+    if (grams === null) (category === 'treat' ? loose : unknown).push(log);
     else totals[category as keyof typeof totals] += grams;
   }
+  // 零食不设目标，换不成克就直接写几粒、几根
+  const { pieces, rest } = countPieces(app, loose);
+  unknown.push(...rest);
+  const unknownNames = [...new Set(unknown.map(log => logProduct(app, log).name).filter(Boolean))];
   const away = isAway(app, selected), targets = dayTargets(app, selected), planned = away || plannedOn(app, selected);
   const closest = planned && !away && !isToday ? comparedPlan(app, selected) : '';
   const isYesterday = !isToday && selected === Utils.shiftDaysFromDate(Utils.getTodayStr(), -1);
@@ -186,9 +190,9 @@ function dayTotals(app: LegacyApp, logs: LegacyLog[], selected: string, isToday:
             : eaten >= target * 0.9 ? { key: 'ok', label: '达标', note: percent } : { key: 'low', label: '偏少', note: percent }
       };
     }),
-    treatGrams: totals.treat > 0 ? Utils.formatNumber(totals.treat, 0) : '',
-    unknown: unknown ? Utils.formatQuantity(unknown, '条') + '份量无法换算，未计入合计' : '',
-    compared: away ? '出门，不比目标' : !planned ? '对比每日喂食量' : isToday ? '对比餐单' : closest ? `对比「${closest}」` : '没有相符的餐单',
+    treats: [...totals.treat > 0 ? [{ number: Utils.formatNumber(totals.treat, 0), unit: 'g' }] : [], ...pieces],
+    unknown: unknown.length ? (unknownNames.length ? unknownNames.join('、') + '的' : '') + '份量无法换算，未计入合计' : '',
+    compared: away ? '出门，不比目标' : !planned ? '对比每日喂食量' : isToday ? '对比餐单' : closest ? closest === '餐单' ? '对比餐单' : `对比「${closest.replace(/餐单$/, '')}」餐单` : '没有相符的餐单',
     planned,
     noTargets: !planned && !staples.some(category => Number(targets[category]) > 0)
   };

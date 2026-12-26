@@ -228,6 +228,18 @@ export function installTrip(app: LegacyApp) {
     back(): void {
       const book = bookOf(app), { trip } = book;
       if (!trip) return;
+      // 当天出门当天就回来：不算出门，不扣库存，今天照常一顿一顿记
+      if (trip.from === today()) {
+        if (!app.Storage.canMutate()) return;
+        store(book => { book.trip = null; }, () => undoToast('欢迎回家，今天照常记', () => {
+          const book = bookOf(app);
+          if (book.trip || !book.enabled) return false;
+          book.trip = trip;
+          keepBook(app, book);
+          return true;
+        }));
+        return;
+      }
       if (trip.place === 'host') {
         if (!app.Storage.canMutate()) return;
         store(end(trip), () => undoToast('欢迎回家', () => {

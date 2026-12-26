@@ -49,7 +49,8 @@ export interface DayTotals {
   /** 过去的日期显示「12月1日 · 已结束」。 */
   dateTag: string;
   cells: TotalCell[];
-  treatGrams: string;
+  /** 零食：能换算的合成克，换不了的按粒、根、块写。 */
+  treats: { number: string; unit: string }[];
   unknown: string;
   /** 右上角说明和什么比。 */
   compared: string;

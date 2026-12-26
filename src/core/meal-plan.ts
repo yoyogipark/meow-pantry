@@ -52,7 +52,7 @@ export type TripPlace = typeof tripPlaces[number];
 /** slots：回来那天已经在外面吃过的几顿，不用再记。 */
 export interface Trip { from: string; to: string; place: TripPlace; planId: string; slots?: PlanSlot[] }
 /** 喂养说明图上自己填的内容，下次接着用。visits：有人上门喂时一天来几次。 */
-export interface Guide { phone: string; notes: string; places: boolean; care: boolean; visits: 1 | 2 }
+export interface Guide { notes: string; places: boolean; care: boolean; visits: 1 | 2 }
 /** 没写死是哪款的罐头：等用户选那顿喂的是哪一罐。 */
 export interface AskedCan { date: string; slot: PlanSlot; food: PlanFood }
 /** 补过的一天。short：库存不够、没补上的几顿；plans：按哪几份餐单补的，记名字。 */
@@ -115,6 +115,8 @@ function readDay(raw: unknown): PlanDay | null {
   if (options.length) day.options = options.map(option => ({ name: text(option.name).slice(0, maxNameLength), targets: readTargets(option.targets) }));
   return day;
 }
+/** 当天出门、当天就回来：不算出门。以前会记成一整天出门（带着 slots），读的时候去掉。 */
+const sameDayBack = (trip: Trip) => trip.from === trip.to && Boolean(trip.slots?.length);
 function readTrip(raw: unknown): Trip | null {
   if (!object(raw) || !validDate(raw.from) || !validDate(raw.to) || raw.to < raw.from || !(tripPlaces as readonly unknown[]).includes(raw.place)) return null;
   const slots = Array.isArray(raw.slots) ? raw.slots.filter(isSlot) : [];
@@ -143,7 +145,7 @@ export function readBook(raw: unknown): PlanBook {
   book.snacks = (Array.isArray(raw.snacks) ? raw.snacks : []).map(readSnack).filter(food => food !== null).slice(0, maxFoods);
   book.enabled = raw.enabled === true && book.plans.length > 0;
   book.trip = book.enabled ? readTrip(raw.trip) : null;
-  if (object(raw.guide)) book.guide = { phone: text(raw.guide.phone).slice(0, 30), notes: text(raw.guide.notes).slice(0, 300), places: raw.guide.places !== false, care: raw.guide.care !== false, visits: raw.guide.visits === 1 ? 1 : 2 };
+  if (object(raw.guide)) book.guide = { notes: text(raw.guide.notes).slice(0, 300), places: raw.guide.places !== false, care: raw.guide.care !== false, visits: raw.guide.visits === 1 ? 1 : 2 };
   for (const scoop of Array.isArray(raw.scoops) ? raw.scoops : []) {
     if (!object(scoop) || !isCategory(scoop.category) || !positive(scoop.grams)) continue;
     const { category, asked } = scoop, product = { category, brand: text(scoop.brand), name: text(scoop.name) };
@@ -157,7 +159,7 @@ export function readBook(raw: unknown): PlanBook {
   for (const food of book.plans.flatMap(plan => plan.meals).flatMap(meal => meal.foods)) if (food.unit === 'scoop') setScoop(book, food, scoopOf(book, food)?.grams ?? food.scoopGrams);
   const auto = readAuto(raw.auto);
   if (auto) book.auto = auto;
-  book.trips = (Array.isArray(raw.trips) ? raw.trips : []).map(readTrip).filter(trip => trip !== null).slice(-maxTrips);
+  book.trips = (Array.isArray(raw.trips) ? raw.trips : []).map(readTrip).filter(trip => trip !== null).filter(trip => !sameDayBack(trip)).slice(-maxTrips);
   return book;
 }
 

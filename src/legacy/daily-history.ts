@@ -2,7 +2,7 @@
 
 import type { HistoryBlock, HistoryDay, HistoryFilter, HistoryView, RecordType } from '../ui/daily/types';
 import { careReminder, clockSeconds, createdAt, feedingTime, isCareLog, knownBrand, mealCategory, nursingProjects, recordType, recordTypes, staples, timeLabel } from './daily-view';
-import { correctedAmount, isFoodLog, logProduct } from './feeding-amount';
+import { correctedAmount, countPieces, isFoodLog, logProduct } from './feeding-amount';
 import type { LegacyApp, LegacyLog } from './globals';
 import { dayTargets, isAway } from './meal-plan';
 
@@ -95,12 +95,15 @@ function foodTotals(app: LegacyApp, foods: LegacyLog[]): string {
   const { Utils, UI, Storage, CATEGORIES } = app;
   if (Storage.getPreviewSources()?.mixed) return '数据来源不一致，合计暂不可用';
   return [...staples, 'treat' as const].flatMap(category => {
-    const amounts = foods.filter(log => mealCategory(app, log) === category).map(log => UI.getFeedingAmount(log));
+    const logs = foods.filter(log => mealCategory(app, log) === category), amounts = logs.map(log => UI.getFeedingAmount(log));
     if (!amounts.length) return [];
+    const loose = logs.filter((_, index) => amounts[index]!.grams === null);
+    const { pieces, rest } = category === 'treat' ? countPieces(app, loose) : { pieces: [], rest: loose };
     const known = amounts.filter(amount => amount.grams !== null);
     const grams = known.reduce((sum, amount) => sum + amount.grams!, 0);
-    return [CATEGORIES[category].label + (known.length ? ` ${known.some(amount => amount.estimated) ? '约' : ''}${Utils.formatQuantity(grams, '克')}` : '') +
-      (known.length !== amounts.length ? '（部分份量无法换算）' : '')];
+    const parts = [...known.length ? [(known.some(amount => amount.estimated) ? '约' : '') + Utils.formatQuantity(grams, '克')] : [], ...pieces.map(({ number, unit }) => number + unit)];
+    return [CATEGORIES[category].label + (parts.length ? ' ' + parts.join('、') : '') +
+      (rest.length ? '（部分份量无法换算）' : '')];
   }).join(' · ');
 }
 
