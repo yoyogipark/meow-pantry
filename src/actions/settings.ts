@@ -50,7 +50,7 @@ export function clearAllData({ state, Storage, UI }: LegacyApp, confirmation: Co
     state.cats = [];
     state.weightRecords = [];
     state.medicalRecords = [];
-    // 餐单里写着商品、出门日期和联系电话，不是偏好设置
+    // 餐单里写着商品、出门日期和给帮忙的人的留言，不是偏好设置
     delete state.settings.mealPlans;
     // 备份记录说的是被清空的数据，一起清掉（撤销时恢复）。预警天数、币种、每日喂食量保留。
     Object.assign(state.settings, {

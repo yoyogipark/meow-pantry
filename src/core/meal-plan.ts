@@ -52,7 +52,7 @@ export type TripPlace = typeof tripPlaces[number];
 /** slots：回来那天已经在外面吃过的几顿，不用再记。 */
 export interface Trip { from: string; to: string; place: TripPlace; planId: string; slots?: PlanSlot[] }
 /** 喂养说明图上自己填的内容，下次接着用。visits：有人上门喂时一天来几次。 */
-export interface Guide { phone: string; notes: string; places: boolean; care: boolean; visits: 1 | 2 }
+export interface Guide { notes: string; places: boolean; care: boolean; visits: 1 | 2 }
 /** 没写死是哪款的罐头：等用户选那顿喂的是哪一罐。 */
 export interface AskedCan { date: string; slot: PlanSlot; food: PlanFood }
 /** 补过的一天。short：库存不够、没补上的几顿；plans：按哪几份餐单补的，记名字。 */
@@ -143,7 +143,7 @@ export function readBook(raw: unknown): PlanBook {
   book.snacks = (Array.isArray(raw.snacks) ? raw.snacks : []).map(readSnack).filter(food => food !== null).slice(0, maxFoods);
   book.enabled = raw.enabled === true && book.plans.length > 0;
   book.trip = book.enabled ? readTrip(raw.trip) : null;
-  if (object(raw.guide)) book.guide = { phone: text(raw.guide.phone).slice(0, 30), notes: text(raw.guide.notes).slice(0, 300), places: raw.guide.places !== false, care: raw.guide.care !== false, visits: raw.guide.visits === 1 ? 1 : 2 };
+  if (object(raw.guide)) book.guide = { notes: text(raw.guide.notes).slice(0, 300), places: raw.guide.places !== false, care: raw.guide.care !== false, visits: raw.guide.visits === 1 ? 1 : 2 };
   for (const scoop of Array.isArray(raw.scoops) ? raw.scoops : []) {
     if (!object(scoop) || !isCategory(scoop.category) || !positive(scoop.grams)) continue;
     const { category, asked } = scoop, product = { category, brand: text(scoop.brand), name: text(scoop.name) };

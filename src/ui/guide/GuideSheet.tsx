@@ -1,6 +1,7 @@
 // 喂养说明：先看图片，再选写哪些内容，然后分享。
 
 import { useLayoutEffect, useRef } from 'react';
+import { UiIcon } from '../components/UiIcon';
 import { cx } from '../cx';
 import { useFieldEvent } from '../useFieldEvent';
 
@@ -15,7 +16,6 @@ export interface GuideSheetView {
   care: boolean;
   /** 「这几天到期的 2 项」；没有时为空，不显示开关。 */
   careHint: string;
-  phone: string;
   notes: string;
   /** share：系统分享；download：电脑上下载；press：长按图片保存。 */
   way: 'share' | 'download' | 'press';
@@ -25,10 +25,11 @@ export interface GuideSheetView {
 export interface GuideActions {
   toggle(which: 'places' | 'care', on: boolean): void;
   setVisits(count: 1 | 2): void;
-  type(which: 'phone' | 'notes', text: string): void;
+  type(text: string): void;
   send(): void;
   back(): void;
   close(): void;
+  syncNotes(sheet: HTMLElement): void;
   bindSwipeClose(sheet: HTMLElement, onClose: () => void): void;
 }
 
@@ -37,9 +38,10 @@ const buttons = { share: '分享图片', download: '保存图片', press: '保�
 export function GuideSheet({ view, actions }: { view: GuideSheetView; actions: GuideActions }) {
   const sheet = useRef<HTMLDivElement>(null), { large } = view;
   useLayoutEffect(() => { actions.bindSwipeClose(sheet.current!, actions.close); }, []);
+  // 打开时、放大图片回来时，按有没有内容显示成「+ 添加」或米色框
+  useLayoutEffect(() => { actions.syncNotes(sheet.current!); }, [large]);
   useFieldEvent(sheet, ['input'], field => {
-    if (field.id === 'guidePhone') actions.type('phone', field.value);
-    if (field.id === 'guideNotes') actions.type('notes', field.value);
+    if (field.id === 'guideNotes') actions.type(field.value);
   });
   const toggle = (which: 'places' | 'care', label: string, hint: string) => (
     <label className="date-sheet-switch">
@@ -69,8 +71,15 @@ export function GuideSheet({ view, actions }: { view: GuideSheetView; actions: G
           )}
           {view.places !== null && toggle('places', '写上存放位置', '')}
           {view.careHint && toggle('care', '写上护理和用药', view.careHint)}
-          <label className="confirm-field sheet-card-row"><span>联系电话<small>可以不填</small></span><input id="guidePhone" className="ios-input confirm-field-input" type="tel" autoComplete="off" maxLength={30} value={view.phone} /></label>
-          <label className="guide-notes"><span>请注意</span><textarea id="guideNotes" className="ios-input" rows={3} maxLength={300} placeholder="例如：水每天换，猫砂每天铲" value={view.notes} onChange={() => { /* 由 useFieldEvent 处理 */ }} /></label>
+          <div id="guideNotesField" className="note-field is-empty" data-note-field="">
+            <button type="button" className="note-field-add" data-note-add=""><span aria-hidden="true">+</span>添加注意事项</button>
+            <div className="note-field-head"><span id="guideNotesLabel">请注意</span><button type="button" className="note-field-done" data-note-done="">完成</button></div>
+            <div className="note-field-box">
+              <textarea id="guideNotes" rows={1} aria-labelledby="guideNotesLabel" className="note-field-input" maxLength={300} data-note-max="300" placeholder="例如：水每天换，猫砂每天铲" value={view.notes} onChange={() => { /* 由 useFieldEvent 处理 */ }} />
+              <span className="note-field-count" data-note-count="" />
+              <button type="button" className="note-field-edit" data-note-edit="" aria-label="编辑注意事项"><UiIcon name="pencil" size={15} /></button>
+            </div>
+          </div>
         </div>
       )}
       <div className="confirm-actions confirm-actions--row">

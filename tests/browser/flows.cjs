@@ -1217,12 +1217,12 @@ const flows = {
     await app.tab('daily');
     const first = await picture(() => page.tap('#tripGuideBtn'));
     for (const part of ['拜托你啦', '12月1日 – 5日', '每天来两次，喂这些', '早上来', '晚上来', '30', '15', '鸡肉猫粮', '在真空储粮桶']) assert.ok(first.includes(part), part + '：' + first);
-    assert.ok(!first.includes('有事找我') && !first.includes('请注意'), '没填的不出现');
+    assert.ok(!first.includes('请注意'), '没填的不出现');
     const once = await picture(() => page.tap('[data-guide-visits="1"]'));
     assert.ok(once.includes('每天来一次，喂这些') && once.includes('45') && !once.includes('晚上来'), once);
     assert.ok(!(await picture(() => page.tap('[data-guide=places]'))).includes('真空储粮桶'), '关掉存放位置');
-    const filled = await picture(() => page.type('#guidePhone', '090-0000-0000'));
-    assert.ok(filled.includes('有事找我') && filled.includes('090-0000-0000'));
+    const filled = await picture(() => (async () => { await page.tap('#guideNotesField [data-note-add]'); await page.type('#guideNotes', '水每天换'); })());
+    assert.ok(filled.includes('请注意') && filled.includes('水每天换'));
     assert.equal(filled.split(' ').filter(text => text === '鸡肉猫粮').length, 1, '同一款粮只写一次');
     await page.tap('#sendGuideBtn');
     assert.deepEqual(await page.evaluate(() => window.shared), ['喂养说明.png', 'image/png', true]);
@@ -1230,7 +1230,7 @@ const flows = {
     await app.reload();
     await app.tab('daily');
     await page.tap('#tripGuideBtn');
-    assert.deepEqual(await page.evaluate(() => [document.getElementById('guidePhone').value, document.querySelector('[data-guide=places]').checked, document.querySelector('[data-guide-visits="1"]').getAttribute('aria-pressed')]), ['090-0000-0000', false, 'true'], '下次不用重填');
+    assert.deepEqual(await page.evaluate(() => [document.getElementById('guideNotes').value, document.querySelector('[data-guide=places]').checked, document.querySelector('[data-guide-visits="1"]').getAttribute('aria-pressed')]), ['水每天换', false, 'true'], '下次不用重填');
     await page.tap('#closeGuideBtn');
 
     // 寄养自己带粮：按每顿写，写一共多少，不写家里放哪儿
