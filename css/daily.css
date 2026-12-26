@@ -210,6 +210,8 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 }
 
 /* 7.1 Today totals */
+/* 餐单名字长、屏幕窄时，「对比…餐单」换到下一行，不挤标题 */
+#viewDaily #dailyHome #dailyTotals .daily-heading { flex-wrap: wrap; }
 #viewDaily #dailyHome #dailyTotals .daily-total-grid { display: flex; gap: var(--space-10); }
 #viewDaily #dailyHome #dailyTotals .daily-total-grid > * { flex: 1; min-width: 0; }
 #viewDaily #dailyHome #dailyTotals .daily-total-label { display: flex; align-items: center; gap: var(--space-6); min-width: 0; }
@@ -509,9 +511,11 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .meal-food-title { display: flex; min-width: 0; align-items: center; gap: var(--space-6); }
 .meal-food-name .meal-remove { margin-right: calc(-1 * var(--space-6)); }
 .meal-food-notes { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); }
-.meal-soak { position: relative; flex: none; height: 22px; padding: 0 var(--space-8); border: 1px solid var(--ghost-border); border-radius: var(--radius-pill); background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-caption); font-weight: var(--fw-bold); line-height: 1; white-space: nowrap; cursor: pointer; }
+.meal-soak { position: relative; display: inline-flex; flex: none; align-items: center; gap: 3px; height: 22px; padding: 0 var(--space-8); border: 1px dashed var(--note-dash); border-radius: var(--radius-pill); background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-caption); font-weight: var(--fw-bold); line-height: 1; white-space: nowrap; cursor: pointer; }
+.meal-soak svg { flex: none; stroke-width: 3; }
+.meal-soak span { text-box: trim-both cap alphabetic; }
 .meal-soak::after { content: ""; position: absolute; inset: -6px -2px; }
-.meal-soak[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--color-primary-text); }
+.meal-soak[aria-pressed="true"] { border: 1px solid var(--color-primary); background: var(--color-primary-soft); color: var(--color-primary-text); }
 .meal-stepper { display: inline-flex; flex: none; align-items: center; gap: var(--space-4); }
 .meal-stepper-value { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: 60px; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); font-variant-numeric: tabular-nums; }
 .meal-stepper-value > input { box-sizing: content-box; width: auto; min-width: 0; padding: var(--space-4) 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; text-align: right; field-sizing: content; }

@@ -4,6 +4,7 @@ import { Photo } from '../components/Photo';
 import { StepButton } from '../components/StepButton';
 import { UiIcon } from '../components/UiIcon';
 import { cx } from '../cx';
+import { LineIcon } from '../profile/LineIcon';
 import { Cross } from './TodayPlan';
 import type { FoodActions, FoodRowView } from './types';
 
@@ -15,7 +16,7 @@ export function FoodRow({ food, actions }: { food: FoodRowView; actions: FoodAct
       <div className="meal-food-name">
         <span className="meal-food-title">
           <span className="meal-name" title={food.name}>{food.name}</span>
-          {food.soaked !== null && <button type="button" className="meal-soak" aria-pressed={food.soaked} onClick={() => actions.soak(key)}>泡水</button>}
+          {food.soaked !== null && <button type="button" className="meal-soak" aria-pressed={food.soaked} onClick={() => actions.soak(key)}><LineIcon name={food.soaked ? 'check' : 'plus'} size={10} /><span>泡水</span></button>}
         </span>
         <button type="button" className="meal-remove" aria-label={'去掉' + food.name} onClick={() => actions.remove(key)}><Cross /></button>
       </div>

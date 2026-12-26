@@ -56,7 +56,7 @@ export function installGuide(app: LegacyApp) {
     const place = atHome && places && String(first?.item.location ?? '').trim();
     return {
       name: any ? '罐头，哪款都行' : food.name || (first ? choiceName(first) : app.CATEGORIES[food.category].label),
-      note: [food.soaked && '泡水喂', food.unit === 'scoop' && `1 勺约 ${Utils.formatNumber(food.scoopGrams, 0)}g`, any && '开着的先喂', place && '在' + place, total].filter((text): text is string => Boolean(text)),
+      note: [food.soaked && '加温水喂', food.unit === 'scoop' && `1 勺约 ${Utils.formatNumber(food.scoopGrams, 0)}g`, any && '开着的先喂', place && '在' + place, total].filter((text): text is string => Boolean(text)),
       photo: await photoOf(foodCover(app, food, first?.item))
     };
   }

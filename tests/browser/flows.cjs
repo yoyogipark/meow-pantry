@@ -1258,7 +1258,7 @@ const flows = {
       MeowPantry.Storage.saveToStorage(false, () => { MeowPantry.UI.renderAll(); resolve(); });
     }));
     const both = await picture(() => page.tap('#tripGuideBtn'));
-    assert.match(both, /早上来 .*鸡肉猫粮.* 30 .*晚上来 .*鸡肉冻干 .*泡水喂.* 10 /);
+    assert.match(both, /早上来 .*鸡肉猫粮.* 30 .*晚上来 .*鸡肉冻干 .*加温水喂.* 10 /);
     assert.equal(both.split(' ').filter(text => ['猫粮', '冻干'].includes(text)).length, 0, '不用再写一遍是哪种：' + both);
   },
 

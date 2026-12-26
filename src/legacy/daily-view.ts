@@ -188,7 +188,7 @@ function dayTotals(app: LegacyApp, logs: LegacyLog[], selected: string, isToday:
     }),
     treatGrams: totals.treat > 0 ? Utils.formatNumber(totals.treat, 0) : '',
     unknown: unknown ? Utils.formatQuantity(unknown, '条') + '份量无法换算，未计入合计' : '',
-    compared: away ? '出门，不比目标' : !planned ? '对比每日喂食量' : isToday ? '对比餐单' : closest ? `对比「${closest}」` : '没有相符的餐单',
+    compared: away ? '出门，不比目标' : !planned ? '对比每日喂食量' : isToday ? '对比餐单' : closest ? closest === '餐单' ? '对比餐单' : `对比「${closest.replace(/餐单$/, '')}」餐单` : '没有相符的餐单',
     planned,
     noTargets: !planned && !staples.some(category => Number(targets[category]) > 0)
   };
