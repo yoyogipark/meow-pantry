@@ -295,8 +295,9 @@ html body :is(.filter-chips, #dailyQuickFeedTrack, #flavorSuggestions, #feedPort
   gap: var(--scroll-row-gap);
   max-width: 100%;
   margin-inline: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
+  /* 只能左右滑：点按范围会比这一排高几像素，不锁住就能上下拖，按钮底边被切平 */
+  overflow: auto hidden;
+  overscroll-behavior-x: none;
   scrollbar-width: none;
 }
 html body :is(.filter-chips, #dailyQuickFeedTrack, #flavorSuggestions, #feedPortionChips)::-webkit-scrollbar { display: none; }
@@ -341,7 +342,7 @@ html body #feedForm.feed-care-mode #feedPortionChips .scroll-sentinel { display:
 .hscroll { --hscroll-gap: var(--space-6); position: relative; min-width: 0; }
 .hscroll-track {
   display: flex; flex-wrap: nowrap; align-items: center; gap: var(--hscroll-gap);
-  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  overflow: auto hidden; overscroll-behavior-x: none; scrollbar-width: none; -webkit-overflow-scrolling: touch;
 }
 .hscroll-track::-webkit-scrollbar { display: none; }
 .hscroll-track > * { flex: none; }

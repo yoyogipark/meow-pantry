@@ -73,12 +73,13 @@
 #itemModalBackdrop .stock-form-body > :first-child:is(input) + input + div { margin-top: var(--space-12); }
 
 /* Category tabs: 4 + 3 grid */
-#itemModalBackdrop .stock-form-category-strip { margin-top: var(--space-12); overflow: visible; }
+#itemModalBackdrop .stock-form-category-strip { overflow: visible; }
 #itemModalBackdrop #itemForm #modalCatSelector {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-6);
   overflow: visible;
+  margin: 0;
   padding: 0;
 }
 #itemModalBackdrop #itemForm #modalCatSelector .category-chip {

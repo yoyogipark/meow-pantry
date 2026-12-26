@@ -419,6 +419,7 @@ JS 里还有少量没迁移的行内样式，按页面逐页改，改完用截�
 | 间距 | chip 之间 `--scroll-row-gap`（6px） |
 | 滚动条 | 隐藏 |
 
+- **只能左右滑**：`overflow: auto hidden`，不能上下拖（按钮的点按范围比这一排高几像素，不锁住就会被拖偏、底边切平）；到头不回弹（`overscroll-behavior-x: none`）。
 - **`.hscroll` 三层组件**（`css/controls.css`，`UI.bindHScroll`，`js/modal.js`）：外层 `.hscroll`（relative、不滚动、负 margin 出血，左右渐隐 `::before` / `::after` 挂在这一层）、中层 `.hscroll-track`（`overflow-x: auto` 的 flex 行）、内容首尾各一个宽 `--hscroll-inset` 的占位元素（不用 padding-right，iOS Safari 的 flex 滚动容器会忽略它），首尾哨兵在占位元素外侧；`IntersectionObserver`（root 为 track，threshold 0.99）切换外层 `.fade-left` / `.fade-right`。录入商品里的品牌、常用规格、常用保质期、存放位置、购入渠道都用它（`--fade-bg` 为 `--page-card-bg`，出血量 = 卡片内边距）；带标签的行（`.quick-pick--labeled`）标签在外层左侧不参与滚动，左侧不出血。其余横滑行（`.filter-chips` 等）暂用上面的 `::before` / `::after` 方式。
 - 目前适用：库存页分类 Tab（`#categoryBar`）、每日记录的快捷投喂、全部历史的筛选、录入弹窗的最近品牌、记录弹窗的份量 chip（以及所有 `.filter-chips`）。新加横滑行时把选择器加进共通规则。
 - 会**换行**而不是横滑的 chip 组（录入弹窗的口味建议、护理模式的份量 chip）不属于横滑行：不渐隐、不留结尾空白。
