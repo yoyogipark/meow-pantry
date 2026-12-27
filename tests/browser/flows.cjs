@@ -1060,6 +1060,61 @@ const flows = {
     assert.equal(await app.page.evaluate(() => document.querySelectorAll('[data-plan-tab]').length), 3, '写好的餐单还留着');
   },
 
+  async '餐单：这顿今天不喂，加到别的顿或者少吃，能撤销和恢复'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addDry();
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.addMeal('lunch');
+    await app.saveMealPlan();
+    await app.adjustMeal('lunch');
+    await page.tap('#skipMealBtn', '这顿今天不喂');
+    const options = () => page.evaluate(() => Array.from(document.querySelectorAll('[data-skip-to]'), button => button.innerText.replace(/\s+/g, ' ') + (button.getAttribute('aria-pressed') === 'true' ? ' ✓' : '')));
+    assert.deepEqual(await options(), ['加到早餐 25g → 50g', '加到晚餐 25g → 50g ✓', '今天少吃 全天 50g']);
+    await page.tap('#skipMealBtn', '还是要喂');
+    assert.equal(await page.text('#saveMealRecordBtn'), '记午餐');
+    await page.tap('#skipMealBtn');
+    await app.saveMealSheet();
+    await app.toast('午餐今天不喂，晚餐改成 50g');
+    assert.equal(await app.todayMeal('lunch'), '午餐 不喂');
+    assert.match(await app.todayMeal('dinner'), /50 ?g/);
+    assert.match(await app.dailyTotal('猫粮'), /0 ?g ?\/75 ?g/, '加到别的顿，目标不变');
+    await app.undoFromToast();
+    await app.toast('已撤销');
+    assert.match(await app.todayMeal('lunch'), /记午餐/);
+
+    // 今天少吃：目标跟着少；重新打开还在；点小卡恢复
+    await app.skipMeal('lunch', '');
+    await app.toast('午餐今天不喂');
+    assert.match(await app.dailyTotal('猫粮'), /0 ?g ?\/50 ?g/);
+    await app.reload();
+    await app.tab('daily');
+    assert.equal(await app.todayMeal('lunch'), '午餐 不喂');
+    await app.viewMeal('lunch');
+    await app.waitConfirm('午餐照常喂吗？');
+    await app.confirm();
+    await app.toast('午餐照常喂');
+    assert.match(await app.dailyTotal('猫粮'), /0 ?g ?\/75 ?g/);
+
+    // 加到晚餐以后记晚餐：一次记 50g；喂过的那顿不能再选
+    await app.skipMeal('lunch', 'dinner');
+    await app.toast('晚餐改成 50g');
+    await app.viewMeal('dinner');
+    await app.recordMeal('dinner');
+    await app.toast('已记录晚餐');
+    assert.match(await app.dailyRow('鸡肉猫粮'), /50 ?g/);
+    assert.match(await app.dailyTotal('猫粮'), /50 ?g ?\/75 ?g/);
+    await app.adjustMeal('breakfast');
+    await page.tap('#skipMealBtn');
+    assert.deepEqual(await options(), ['今天少吃 全天 50g ✓']);
+    await page.tap('#closeMealRecordBtn');
+    await app.viewMeal('lunch');
+    await page.waitFor('#confirmMessage', '已经加到晚餐喂过了');
+    await app.cancelConfirm();
+    assert.equal(await app.todayMeal('lunch'), '午餐 不喂');
+  },
+
   async '保存没完成：导出的是 ZIP，能导回来'(app) {
     await app.clearSamples();
     await app.addDry({ name: '保存前的猫粮' });

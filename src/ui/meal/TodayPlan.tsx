@@ -66,9 +66,9 @@ export function Cross() {
 }
 
 function Mini({ meal, onView }: { meal: MealMini; onView(): void }) {
-  const { label, fed, late, usual, value } = meal;
+  const { label, fed, skipped, late, usual, value } = meal;
   return (
-    <button type="button" className={cx('meal-mini', fed && 'meal-mini--fed', late && 'meal-mini--late')} data-meal-row={meal.slot} aria-label={`${label}，${fed ? '已喂' : usual ? '照常' : late ? '还没记' : '还没喂'}，${value.number}${value.unit}`} onClick={onView}>
+    <button type="button" className={cx('meal-mini', (fed || skipped) && 'meal-mini--fed', late && 'meal-mini--late')} data-meal-row={meal.slot} aria-label={skipped ? `${label}，今天不喂` : `${label}，${fed ? '已喂' : usual ? '照常' : late ? '还没记' : '还没喂'}，${value.number}${value.unit}`} onClick={onView}>
       {meal.slot === 'snack' ? <HeartMagnet /> : <i className="magnet" />}
       <span className="meal-mini-name">{label}{late && <span className={cx('meal-late', usual && 'meal-late--usual')}>{usual ? '照常' : '还没记'}</span>}</span>
       <span className="meal-mini-value">

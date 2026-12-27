@@ -38,11 +38,14 @@ export interface PlanDay {
   targets: Targets;
   /** 中途换过餐单：已经喂过的几顿按原来那份算。只管这一天。 */
   slots?: Partial<Record<PlanSlot, string>>;
+  /** 这一天不喂的几顿：份量加到哪一顿，空字符串是少吃一顿。只管这一天。 */
+  skips?: Skips;
   /** 这一天实际的目标，例如开的罐头大小不同。只管这一天。 */
   dayTargets?: Targets;
   /** 改餐单之前留下的：这一天当时能选的几份和目标，选中的在最前。以后改餐单不影响这一天。 */
   options?: PlanOption[];
 }
+export type Skips = Partial<Record<PlanSlot, PlanSlot | ''>>;
 /** 拿来和这一天吃的比较的一份餐单。 */
 export interface PlanOption { name: string; targets: Targets }
 /** home：在家，有人上门喂；carry：寄养，自己带粮；host：寄养，吃对方的。 */
@@ -110,6 +113,10 @@ function readDay(raw: unknown): PlanDay | null {
   if (!object(raw) || !validDate(raw.date)) return null;
   const day: PlanDay = { date: raw.date, planId: text(raw.planId), targets: readTargets(raw.targets) };
   if (object(raw.slots)) day.slots = Object.fromEntries(Object.entries(raw.slots).filter(([slot, id]) => isSlot(slot) && text(id))) as PlanDay['slots'];
+  if (object(raw.skips)) {
+    const skips = Object.fromEntries(Object.entries(raw.skips).filter(([slot, to]) => isSlot(slot) && (to === '' || isSlot(to) && to !== slot))) as Skips;
+    if (Object.keys(skips).length) day.skips = skips;
+  }
   if (object(raw.dayTargets)) day.dayTargets = readTargets(raw.dayTargets);
   const options = Array.isArray(raw.options) ? raw.options.filter(object).slice(0, maxPlans + 1) : [];
   if (options.length) day.options = options.map(option => ({ name: text(option.name).slice(0, maxNameLength), targets: readTargets(option.targets) }));
@@ -197,6 +204,31 @@ export function planFor(book: PlanBook, date: string, slot: PlanSlot): MealPlan 
   return kept ?? planOn(book, date);
 }
 export const mealOn = (book: PlanBook, date: string, slot: PlanSlot): PlanMeal | null => planFor(book, date, slot)?.meals.find(meal => meal.slot === slot) ?? null;
+/** 这一天不喂的几顿；后来还是喂了的不算。 */
+export function skipsOn(book: PlanBook, date: string, fed: readonly PlanSlot[]): Skips {
+  const entry = dayEntry(book, date);
+  return entry?.date !== date ? {} : Object.fromEntries(Object.entries(entry.skips ?? {}).filter(([slot]) => !fed.includes(slot as PlanSlot))) as Skips;
+}
+/** 去掉这一天不喂的几顿，份量加到选好的那顿上。那顿后来也不喂了，就接着往后加。 */
+export function withoutSkipped(book: PlanBook, date: string, meals: readonly PlanMeal[], fed: readonly PlanSlot[]): PlanMeal[] {
+  const skips = skipsOn(book, date, fed), skipped = mealSlots.filter(slot => skips[slot] !== undefined);
+  if (!skipped.length) return meals.slice();
+  const endOf = (slot: PlanSlot) => {
+    let to: PlanSlot | '' = slot;
+    for (let step = 0; to && skips[to] !== undefined; step++) to = step > mealSlots.length ? '' : skips[to]!;
+    return to;
+  };
+  return meals.filter(meal => skips[meal.slot] === undefined).map(meal => {
+    // 中途换过餐单时，加进来的份量和那一顿按同一份算
+    const added = skipped.filter(slot => endOf(slot) === meal.slot).flatMap(slot => planFor(book, date, meal.slot)?.meals.find(known => known.slot === slot) ?? []);
+    return added.length ? { slot: meal.slot, foods: addUp([meal, ...added], true) } : meal;
+  });
+}
+/** 这一天这一顿不喂。to 是份量加到哪一顿；不写就是照常喂。 */
+export function skipMeal(book: PlanBook, day: PlanDay, slot: PlanSlot, to?: PlanSlot | ''): void {
+  const { skips: { [slot]: _, ...others } = {}, ...rest } = day, skips: Skips = to === undefined ? others : { ...others, [slot]: to };
+  putDay(book, { ...rest, ...Object.keys(skips).length && { skips } });
+}
 export function putDay(book: PlanBook, day: PlanDay): void {
   book.days = [...book.days.filter(known => known.date !== day.date), day].sort((a, b) => a.date < b.date ? -1 : 1).slice(-maxDays);
 }
@@ -215,7 +247,7 @@ const sameFood = (a: PlanFood, b: PlanFood) => a.category === b.category && a.br
 export function missedMeals(book: PlanBook, date: string, fed: readonly PlanSlot[]): PlanMeal[] {
   const outside = eatenAway(book, date);
   if (!dayEntry(book, date)?.planId || awayOn(book, date) && !outside.length) return [];
-  return mealSlots.flatMap(slot => fed.includes(slot) || outside.includes(slot) ? [] : mealOn(book, date, slot) ?? []);
+  return withoutSkipped(book, date, mealSlots.flatMap(slot => mealOn(book, date, slot) ?? []), fed).filter(({ slot }) => !fed.includes(slot) && !outside.includes(slot));
 }
 
 /** 几顿加起来，每样一共多少；按勺的换成克，scoops 时仍写几勺。 */

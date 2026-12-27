@@ -624,6 +624,8 @@ html body #mealPlanBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin:
 .trip-places button[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-primary-soft); }
 .trip-places button:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
 .trip-places small { color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-medium); white-space: nowrap; }
+.meal-skip.trip-places { grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; padding: 0; border-bottom: 0; }
+.meal-skip-link { align-self: center; min-height: 44px; margin: calc(-1 * var(--space-6)) 0 calc(-1 * var(--space-12)); padding: 0 var(--space-12); }
 .trip-needs { padding-top: var(--space-12); color: var(--text-muted); font-size: var(--fs-body); line-height: 1.7; }
 .trip-needs p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-10); margin: 0; }
 .trip-needs b { color: var(--text-title); font-weight: var(--fw-bold); }

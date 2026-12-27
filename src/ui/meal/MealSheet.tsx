@@ -8,6 +8,7 @@ import { Cross } from './TodayPlan';
 import type { MealSheetActions, MealSheetView, MealShell } from './types';
 
 export function MealSheet({ view, actions, shell }: { view: MealSheetView; actions: MealSheetActions; shell: MealShell }) {
+  const { skip } = view;
   const sheet = useRef<HTMLFormElement>(null), header = useRef<HTMLDivElement>(null), fields = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     shell.bindScrollDivider(fields.current!, header.current!);
@@ -25,16 +26,25 @@ export function MealSheet({ view, actions, shell }: { view: MealSheetView; actio
         <button id="closeMealRecordBtn" type="button" aria-label="关闭" className="icon-btn sheet-close" onClick={actions.close}><Cross /></button>
       </div>
       <div className="meal-sheet-fields" ref={fields}>
-        {view.late && <p className="meal-tip" role="status"><UiIcon name="calendar" size={20} /><span>{view.late}</span></p>}
-        <section className="meal-card">
+        {skip && (
+          <section className="meal-card">
+            <div className="meal-card-head"><h4 className="meal-title">{skip.heading}</h4><span className="meal-sub">只改今天，餐单不变</span></div>
+            <div className="trip-places meal-skip" role="group" aria-label={skip.heading}>
+              {skip.options.map(({ to, label, note, selected }) => <button key={to} type="button" data-skip-to={to} aria-pressed={selected} onClick={() => actions.chooseSkip(to)}><b>{label}</b><small>{note}</small></button>)}
+            </div>
+          </section>
+        )}
+        {!skip && view.late && <p className="meal-tip" role="status"><UiIcon name="calendar" size={20} /><span>{view.late}</span></p>}
+        {!skip && <section className="meal-card">
           <label className="meal-time-label" htmlFor="mealRecordTime">喂食时间</label>
           <div className="meal-time ios-date-wrap"><span>{view.timeText}</span><CalendarIcon /><input id="mealRecordTime" type="datetime-local" step="60" value={view.time} onChange={event => actions.changeTime(event.currentTarget.value)} /></div>
-        </section>
-        <section className="meal-card">
+        </section>}
+        {!skip && <section className="meal-card">
           <div className="meal-card-head"><h4 className="meal-title">{view.heading}</h4><span className="meal-sub">只改这一次，餐单不变</span></div>
           {view.foods.map(food => <FoodRow key={food.key} food={food} actions={actions} />)}
           <button id="addMealRecordFoodBtn" type="button" className="meal-add" onClick={actions.addFood}>＋ 加一样</button>
-        </section>
+        </section>}
+        {view.canSkip && <button id="skipMealBtn" type="button" className="ios-btn-text meal-skip-link" onClick={actions.toggleSkip}>{skip ? '还是要喂 ›' : '这顿今天不喂 ›'}</button>}
       </div>
       <div className="meal-sheet-footer feed-form-footer"><button id="saveMealRecordBtn" type="submit" className="ios-btn ios-btn-primary" disabled={!view.ready}>{view.saveLabel}</button></div>
     </form>

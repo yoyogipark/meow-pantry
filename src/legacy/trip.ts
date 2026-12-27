@@ -1,6 +1,6 @@
 // 出门：算这几天按餐单要多少、家里够不够；回来时一次扣掉。不碰页面。
 
-import { addUp, planOn, type PlanBook, type PlanFood, type PlanMeal, type Trip } from '../core/meal-plan';
+import { addUp, planOn, withoutSkipped, type PlanBook, type PlanFood, type PlanMeal, type Trip } from '../core/meal-plan';
 import { isUsageUnit, unitGrams } from './feed-portion';
 import type { LegacyApp, LegacyItem } from './globals';
 import { amountText, choicesFor, fedOn, hasStarted, keep, recordMeal, type StockChoice } from './meal-plan';
@@ -16,7 +16,7 @@ export function tripFoods(app: LegacyApp, book: PlanBook, trip: Trip, to: string
   if (!plan) return [];
   for (let date = trip.from, step = 0; date <= to && step < 400; date = app.Utils.shiftDaysFromDate(date, 1), step++) {
     const fed = fedOn(app, date);
-    meals.push(...plan.meals.filter(({ slot }) => !(count !== 'whole' && fed.has(slot)) && !(count === 'arrived' && date === today && !hasStarted(app, slot))));
+    meals.push(...withoutSkipped(book, date, plan.meals, Array.from(fed.keys())).filter(({ slot }) => !(count !== 'whole' && fed.has(slot)) && !(count === 'arrived' && date === today && !hasStarted(app, slot))));
   }
   return addUp(meals);
 }
