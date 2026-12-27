@@ -30,7 +30,7 @@ export const TodayPlanCard = memo(function TodayPlanCard({ view, actions }: { vi
       <div className="meal-pad">
         <i className="meal-awning" aria-hidden="true" />
         {view.plans.length > 0 && (
-          <div className={cx('meal-signs', view.plans.length === 5 && 'meal-signs--5')} role="group" aria-label="今天用哪份餐单">
+          <div className={cx('meal-signs', view.plans.length <= 3 && 'meal-signs--few', view.plans.length === 5 && 'meal-signs--5')} role="group" aria-label="今天用哪份餐单">
             {view.plans.map(plan => (
               <button key={plan.id} type="button" className={cx('meal-sign', plan.selected && 'active')} data-meal-plan={plan.id} aria-pressed={plan.selected} onClick={() => actions.choosePlan(plan.id)}>
                 <Markup html={plan.iconHtml} /><span>{plan.name}</span>

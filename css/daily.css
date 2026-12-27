@@ -311,8 +311,13 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .meal-sign.active { background: var(--color-primary); color: var(--text-on-accent); font-weight: var(--fw-heavy); }
 .meal-sign:focus-visible { outline: 2px solid var(--color-primary-text); outline-offset: 2px; }
 .meal-sign > svg { flex: none; width: 15px; height: 15px; margin: 0; }
-.meal-sign.active > svg, .meal-sign.active > svg * { stroke: currentColor; }
+/* 图标平时用类别色，选中后和字一样 */
+.meal-sign.active > svg, .meal-sign.active > svg * { color: inherit; stroke: currentColor; }
+.meal-sign.active .category-icon-chicken { fill: none; }
 .meal-sign > span { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+/* 两三块时不撑满，不然像大按钮：居中，每块至少 96，名字长就跟着变宽 */
+.meal-signs--few { display: flex; justify-content: center; gap: var(--space-12); }
+.meal-signs--few .meal-sign { flex: 0 1 auto; min-width: min(96px, (100% - 2 * var(--space-12)) / 3); padding: 0 var(--space-10); }
 .meal-signs--5 { gap: var(--space-4); }
 .meal-signs--5 .meal-sign { padding: 0; font-size: var(--fs-support); }
 .meal-signs--5 .meal-sign > svg { display: none; }
