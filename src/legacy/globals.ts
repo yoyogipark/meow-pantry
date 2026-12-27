@@ -17,6 +17,7 @@ interface LegacyUtils {
   getTodayStr(): string;
   /** 喂食用的「今天」：凌晨算前一天。 */
   getFeedingDate(): string;
+  formatDateObj(date: Date): string;
   shiftDaysFromDate(date: string, days: number): string;
   getWeekdayName(date: string): string;
   formatSentenceDate(date: string): string;

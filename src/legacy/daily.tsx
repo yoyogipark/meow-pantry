@@ -28,7 +28,7 @@ export function installDaily(): void {
   let view: { home: DailyHomeView; history: ReturnType<typeof buildHistoryView> };
   let reminders: ReturnType<typeof buildRemindersView> = null;
 
-  /** 餐单只管今天；凌晨 2 点前还算前一天，那时日历上的今天不放餐单，只写一行说明。数据读不出来时不显示。 */
+  /** 餐单只管今天；凌晨 2 点前还算前一天，那时日历上的今天不放餐单，写「凌晨 2 点开门」。数据读不出来时不显示。 */
   const showsPlan = () => selectedDate() === Utils.getFeedingDate() && !app.Storage.getPreviewSources();
   const selectedDate = () => app.state.selectedLogDate || Utils.getFeedingDate();
 

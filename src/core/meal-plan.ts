@@ -38,14 +38,16 @@ export interface PlanDay {
   targets: Targets;
   /** 中途换过餐单：已经喂过的几顿按原来那份算。只管这一天。 */
   slots?: Partial<Record<PlanSlot, string>>;
-  /** 这一天不喂的几顿：份量加到哪一顿，空字符串是少吃一顿。只管这一天。 */
+  /** 这一天不喂的几顿：份量加到哪里。只管这一天。 */
   skips?: Skips;
   /** 这一天实际的目标，例如开的罐头大小不同。只管这一天。 */
   dayTargets?: Targets;
   /** 改餐单之前留下的：这一天当时能选的几份和目标，选中的在最前。以后改餐单不影响这一天。 */
   options?: PlanOption[];
 }
-export type Skips = Partial<Record<PlanSlot, PlanSlot | ''>>;
+/** 不喂的份量加到哪一顿；写几顿就是平均分，空字符串是少吃一顿。 */
+export type SkipTo = PlanSlot | '' | readonly PlanSlot[];
+export type Skips = Partial<Record<PlanSlot, SkipTo>>;
 /** 拿来和这一天吃的比较的一份餐单。 */
 export interface PlanOption { name: string; targets: Targets }
 /** home：在家，有人上门喂；carry：寄养，自己带粮；host：寄养，吃对方的。 */
@@ -114,7 +116,7 @@ function readDay(raw: unknown): PlanDay | null {
   const day: PlanDay = { date: raw.date, planId: text(raw.planId), targets: readTargets(raw.targets) };
   if (object(raw.slots)) day.slots = Object.fromEntries(Object.entries(raw.slots).filter(([slot, id]) => isSlot(slot) && text(id))) as PlanDay['slots'];
   if (object(raw.skips)) {
-    const skips = Object.fromEntries(Object.entries(raw.skips).filter(([slot, to]) => isSlot(slot) && (to === '' || isSlot(to) && to !== slot))) as Skips;
+    const skips = Object.fromEntries(Object.entries(raw.skips).filter(([slot, to]) => isSlot(slot) && (to === '' || (Array.isArray(to) && to.length ? to : [to]).every(other => isSlot(other) && other !== slot)))) as Skips;
     if (Object.keys(skips).length) day.skips = skips;
   }
   if (object(raw.dayTargets)) day.dayTargets = readTargets(raw.dayTargets);
@@ -209,23 +211,39 @@ export function skipsOn(book: PlanBook, date: string, fed: readonly PlanSlot[]):
   const entry = dayEntry(book, date);
   return entry?.date !== date ? {} : Object.fromEntries(Object.entries(entry.skips ?? {}).filter(([slot]) => !fed.includes(slot as PlanSlot))) as Skips;
 }
+/** 平均分时最小分到多少：1 克、半勺；按罐喂的不拆。 */
+const splitStep = ({ unit }: PlanFood) => unit === 'g' ? 1 : unit === 'scoop' ? 0.5 : 0;
+const splitUnits = (food: PlanFood) => splitStep(food) && Math.floor(food.amount / splitStep(food) + 0.001);
+/** 能不能平均分成几份：罐头不分，每份都要分得到。 */
+export const canSplit = (foods: readonly PlanFood[], count: number) => foods.every(food => food.category !== 'can' && splitUnits(food) >= count);
+/** 平均分成几份，除不尽的多给前面的；不能拆的整份给第一顿。 */
+export function splitFoods(foods: readonly PlanFood[], count: number): PlanFood[][] {
+  return Array.from({ length: count }, (_, index) => foods.flatMap(food => {
+    const step = splitStep(food), units = splitUnits(food);
+    if (!step || count < 2) return index ? [] : [food];
+    const amount = (Math.floor(units / count) + Number(index < units % count)) * step + (index ? 0 : food.amount - units * step);
+    return amount > 0 ? [{ ...food, amount: Math.round(amount * 100) / 100 }] : [];
+  }));
+}
 /** 去掉这一天不喂的几顿，份量加到选好的那顿上。那顿后来也不喂了，就接着往后加。 */
 export function withoutSkipped(book: PlanBook, date: string, meals: readonly PlanMeal[], fed: readonly PlanSlot[]): PlanMeal[] {
   const skips = skipsOn(book, date, fed), skipped = mealSlots.filter(slot => skips[slot] !== undefined);
   if (!skipped.length) return meals.slice();
-  const endOf = (slot: PlanSlot) => {
-    let to: PlanSlot | '' = slot;
-    for (let step = 0; to && skips[to] !== undefined; step++) to = step > mealSlots.length ? '' : skips[to]!;
-    return to;
+  /** 从 from 分出来的份量里，最后落到 goal 这顿的。 */
+  const reach = (from: PlanSlot, foods: readonly PlanFood[], goal: PlanSlot, passed: readonly PlanSlot[] = []): PlanFood[] => {
+    const to = skips[from]!, seen = [...passed, from];
+    const next = (typeof to === 'string' ? to ? [to] : [] : to).filter(slot => !seen.includes(slot) && (skips[slot] !== undefined || meals.some(meal => meal.slot === slot)));
+    const parts = splitFoods(foods, next.length);
+    return next.flatMap((slot, index) => skips[slot] !== undefined ? reach(slot, parts[index]!, goal, seen) : slot === goal ? parts[index]! : []);
   };
   return meals.filter(meal => skips[meal.slot] === undefined).map(meal => {
     // 中途换过餐单时，加进来的份量和那一顿按同一份算
-    const added = skipped.filter(slot => endOf(slot) === meal.slot).flatMap(slot => planFor(book, date, meal.slot)?.meals.find(known => known.slot === slot) ?? []);
-    return added.length ? { slot: meal.slot, foods: addUp([meal, ...added], true) } : meal;
+    const added = skipped.flatMap(slot => reach(slot, planFor(book, date, meal.slot)?.meals.find(known => known.slot === slot)?.foods ?? [], meal.slot));
+    return added.length ? { slot: meal.slot, foods: addUp([meal, { slot: meal.slot, foods: added }], true) } : meal;
   });
 }
-/** 这一天这一顿不喂。to 是份量加到哪一顿；不写就是照常喂。 */
-export function skipMeal(book: PlanBook, day: PlanDay, slot: PlanSlot, to?: PlanSlot | ''): void {
+/** 这一天这一顿不喂。to 是份量加到哪里；不写就是照常喂。 */
+export function skipMeal(book: PlanBook, day: PlanDay, slot: PlanSlot, to?: SkipTo): void {
   const { skips: { [slot]: _, ...others } = {}, ...rest } = day, skips: Skips = to === undefined ? others : { ...others, [slot]: to };
   putDay(book, { ...rest, ...Object.keys(skips).length && { skips } });
 }

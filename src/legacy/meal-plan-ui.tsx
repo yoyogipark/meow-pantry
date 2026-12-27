@@ -1,6 +1,6 @@
 // 喂食餐单的三个画面：餐单页、「有变化」弹窗、选择弹窗；以及每日记录卡片上的操作。
 
-import { dayEntry, dayKinds, inOrder, kindNames, maxNameLength, maxPlans, mealSlots, planCategories, planOn, putDay, scoopOf, setScoop, skipMeal, starterPlan, type AskedCan, type MealPlan, type PlanFood, type PlanSlot, type RowSlot } from '../core/meal-plan';
+import { dayEntry, dayKinds, inOrder, kindNames, maxNameLength, maxPlans, mealSlots, planCategories, planOn, putDay, scoopOf, setScoop, skipMeal, starterPlan, type AskedCan, type MealPlan, type PlanFood, type PlanSlot, type RowSlot, type SkipTo } from '../core/meal-plan';
 import type { FoodCategory } from '../core/forecast';
 import { MealSheet } from '../ui/meal/MealSheet';
 import { Picker } from '../ui/meal/Picker';
@@ -11,10 +11,10 @@ import { installTrip } from './trip-ui';
 import { pageMounter } from '../ui/mountPage';
 import { legacyApp } from './globals';
 import {
-  bookOf, choiceName, choicesFor, fedOn, foodText, holdBook, isHolding, isLate, keepBook, keepPastDays, recordMeal, rememberToday, rowToday, sameProduct, skippedToday, slotNames, slotsToday, snackFood, stockChoices, suggestion, targetsOfPlan, withStock, type MealEntry, type RecordedMeal
+  bookOf, choiceName, choicesFor, fedOn, foodText, holdBook, isEarly, isHolding, isLate, keepBook, keepPastDays, recordMeal, rememberToday, rowToday, sameProduct, skippedToday, slotNames, slotsToday, snackFood, stockChoices, suggestion, targetsOfPlan, withStock, type MealEntry, type RecordedMeal
 } from './meal-plan';
 import {
-  buildPlanCard, changeUnit, choiceDetail, dayOf, editFood, editMeals, foodCover, foodProblem, foodRow, mealTextToday, plainFood, skipTargets, skipView, slotIcon, stepFood, type EditFood, type EditMeal
+  buildPlanCard, changeUnit, choiceDetail, dayOf, editFood, editMeals, foodCover, foodProblem, foodRow, mealTextToday, plainFood, restoreText, skipView, slotIcon, stepFood, usualSkip, type EditFood, type EditMeal
 } from './meal-plan-view';
 import { coverOf } from './pantry-cards';
 import { keepFeeding, runningOut, weighPack, type RunningOut } from './scoop';
@@ -34,8 +34,9 @@ export function installMealPlan(): MealPlanCard {
   const mountPage = pageMounter('mealPlanBackdrop'), mountSheet = pageMounter('mealRecordBackdrop'), mountPicker = pageMounter('mealPickerBackdrop');
   const today = () => app.Utils.getFeedingDate();
   const tell = (message: string) => app.UI.showToast(message);
-  /** 点开看的那一顿；记完、换餐单、换了一天后回到轮到的那顿。 */
-  let viewing: RowSlot | '' = '', viewingDay = '';
+  /** 点开看的那一顿；记完、换餐单、到了下一个时段或换了一天后，回到轮到的那顿。 */
+  let viewing: RowSlot | '' = '', viewingTime = '';
+  const timeNow = () => today() + app.Utils.getCurrentMealSlot();
   let key = 0;
 
   const shell: MealShell = {
@@ -410,7 +411,7 @@ export function installMealPlan(): MealPlanCard {
 
   // ---- 「有变化」 ----
 
-  let sheet: { slot: RowSlot; meal: EditMeal; time: string; late: string; /** 今天不喂时，份量加到哪一顿；null 是照常记。 */ skip: PlanSlot | '' | null } | null = null, sheetOpened = '';
+  let sheet: { slot: RowSlot; meal: EditMeal; time: string; late: string; /** 今天不喂时，份量加到哪里；null 是照常记。 */ skip: SkipTo | null } | null = null, sheetOpened = '';
   const sheetContent = () => JSON.stringify([sheet?.time, sheet?.meal.foods.map(food => [plainFood(food), food.text, food.scoopText, food.picked])]);
   const showSheet = () => withStock(drawSheet);
   function drawSheet(): void {
@@ -422,10 +423,11 @@ export function installMealPlan(): MealPlanCard {
       canSkip: slot !== 'snack', skip: skipping ? skipView(app, bookOf(app), today(), slot, skip) : null
     }} />);
   }
-  function openSheet(slot: RowSlot): void {
+  /** early：离这顿还早就点了「记」。 */
+  function openSheet(slot: RowSlot, early = false): void {
     const foods = rowToday(app, bookOf(app), today(), slot);
     if (!foods) return;
-    const late = isLate(app, slot, slotsToday(app, bookOf(app), today())) ? `${slotNames[slot]}的时间已经过了，确认一下是几点喂的` : '';
+    const late = isLate(app, slot, slotsToday(app, bookOf(app), today())) ? `${slotNames[slot]}的时间已经过了，确认一下是几点喂的` : early ? `还没到${slotNames[slot]}的时间，确认一下是几点喂的` : '';
     key++;
     scoops = readScoops();
     sheet = { slot, late, skip: null, time: app.Utils.getNowDateTimeStr().replace(' ', 'T'), meal: { slot, foods: foods.map(food => editFood(food)) } };
@@ -441,19 +443,21 @@ export function installMealPlan(): MealPlanCard {
     });
   }
   /** 今天这顿不喂，或者（to 不写）恢复照常喂。 */
-  function putSkip(slot: PlanSlot, to?: PlanSlot | ''): void {
+  function putSkip(slot: PlanSlot, to?: SkipTo): void {
     const book = bookOf(app);
     skipMeal(book, dayOf(app, book, today()), slot, to);
     rememberToday(app, book);
     keepBook(app, book);
     viewing = to === undefined ? slot : '';
+    viewingTime = timeNow();
   }
-  function saveSkip(slot: PlanSlot, to: PlanSlot | ''): void {
+  function saveSkip(slot: PlanSlot, to: SkipTo): void {
     if (!app.Storage.canMutate()) { app.Storage.notifyWriteBlocked(); return; }
     const date = today();
     putSkip(slot, to);
     closeSheet();
-    const message = `${slotNames[slot]}今天不喂` + (to ? `，${slotNames[to]}改成 ${mealTextToday(app, bookOf(app), date, to)}` : '');
+    const fed = fedOn(app, date), added = (typeof to === 'string' ? to ? [to] : [] : to).filter(other => !fed.has(other));
+    const message = `${slotNames[slot]}今天不喂` + (added.length > 2 ? '，分到后面几顿' : added.length ? '，' + added.map(other => `${slotNames[other]}改成 ${mealTextToday(app, bookOf(app), date, other)}`).join('，') : '');
     app.Storage.saveToStorage(false, ok => {
       if (!ok) return;
       app.UI.showToast(message, '', 'bottom', {
@@ -467,14 +471,13 @@ export function installMealPlan(): MealPlanCard {
     });
     refreshDaily();
   }
-  /** 点「不喂」的小卡：问一下再恢复。 */
+  /** 点「不喂」的小卡：问一下再恢复；时间已经过了就是要补记，接着打开「记早餐」。 */
   function askRestore(slot: PlanSlot): void {
-    const to = dayOf(app, bookOf(app), today()).skips?.[slot], name = slotNames[slot];
-    const message = !to ? '恢复后照餐单喂。' : fedOn(app, today()).has(to) ? `这份已经加到${slotNames[to]}喂过了，恢复后今天会多吃一份。` : `加到${slotNames[to]}的份量会改回来。`;
-    app.UI.openConfirm(`${name}照常喂吗？`, message, '照常喂', () => {
+    const name = slotNames[slot], late = isLate(app, slot, slotsToday(app, bookOf(app), today()));
+    app.UI.openConfirm(late ? `要补记${name}吗？` : `${name}照常喂吗？`, restoreText(app, bookOf(app), today(), slot, late), late ? '补记' + name : '照常喂', () => {
       if (!app.Storage.canMutate()) { app.Storage.notifyWriteBlocked(); return; }
       putSkip(slot);
-      store(() => tell(`${name}照常喂`));
+      store(() => { if (late) openSheet(slot); else tell(`${name}照常喂`); });
     }, { confirmTone: 'accent' });
   }
   function saveSheet(): void {
@@ -503,12 +506,10 @@ export function installMealPlan(): MealPlanCard {
     save: saveSheet,
     toggleSkip() {
       if (!sheet || sheet.slot === 'snack') return;
-      // 先选还没喂的下一顿，没有就选前一顿
-      const { before, after } = skipTargets(app, bookOf(app), today(), sheet.slot);
-      sheet.skip = sheet.skip === null ? after ?? before ?? '' : null;
+      sheet.skip = sheet.skip === null ? usualSkip(app, bookOf(app), today(), sheet.slot) : null;
       showSheet();
     },
-    chooseSkip(to: PlanSlot | '') { if (sheet) { sheet.skip = to; showSheet(); } },
+    chooseSkip(to: SkipTo) { if (sheet) { sheet.skip = to; showSheet(); } },
     changeTime(time: string) { if (sheet) { sheet.time = time; showSheet(); } },
     addFood() {
       const add = (food: PlanFood, picked: string) => { sheet?.meal.foods.push(editFood(food, picked)); showSheet(); };
@@ -622,6 +623,7 @@ export function installMealPlan(): MealPlanCard {
       const foods = rowToday(app, bookOf(app), today(), slot);
       if (!foods) return;
       if (isLate(app, slot, slotsToday(app, bookOf(app), today()))) { openSheet(slot); return; }
+      if (isEarly(app, slot)) { openSheet(slot, true); return; }
       record(slot, foods.map(food => ({ food, picked: '' })));
     },
     adjust: slot => openSheet(slot),
@@ -670,6 +672,10 @@ export function installMealPlan(): MealPlanCard {
     mountMealPlan() {
       window.addEventListener('pagehide', saveNow);
       document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+      // 一直开着时，到了下一顿也换过去
+      window.setInterval(() => {
+        if (!document.hidden && app.state.activeTab === 'daily' && viewingTime && viewingTime !== timeNow() && !document.body.classList.contains('modal-open')) app.UI.renderDailyView!();
+      }, 60000);
       for (const [id, close] of [['mealRecordBackdrop', requestCloseSheet], ['mealPickerBackdrop', cancelPicker]] as const) {
         const element = document.getElementById(id)!;
         element.addEventListener('click', event => { if (event.target === element) close(); });
@@ -680,9 +686,9 @@ export function installMealPlan(): MealPlanCard {
   return {
     actions,
     view() {
-      if (viewingDay !== today()) {
+      if (viewingTime !== timeNow()) {
         viewing = '';
-        viewingDay = today();
+        viewingTime = timeNow();
       }
       const book = bookOf(app);
       return withStock(() => trip.card(book) ?? buildPlanCard(app, viewing, trip.label(book)));

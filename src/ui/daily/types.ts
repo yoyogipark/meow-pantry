@@ -12,6 +12,8 @@ export interface DailyHomeView {
   dateLabel: string;
   week: WeekView;
   quickFeed: { itemId: string; label: string }[];
+  /** 有今日餐单时是「临时加喂」，只列餐单以外的；以前的日子是「补记」。 */
+  quickFeedTitle: string;
   /** 今日餐单；看以前的日子时是 null。 */
   mealPlan: PlanCardView;
   /** 粮快吃完了；够吃，或者看以前的日子时是 null。 */
@@ -23,7 +25,7 @@ export interface DailyHomeView {
   records: (DailyRecord | DailyAsk)[] | string;
   isToday: boolean;
   /** 凌晨 2 点前看日历上的今天：喂食还算前一天。 */
-  beforeDawn: { date: string; text: string } | null;
+  beforeDawn: { date: string; title: string; text: string; /** 餐单开着：画成还没开门的小食堂；没设餐单或出门中只是一张白卡。 */ shop: boolean } | null;
 }
 
 export interface RestockView {

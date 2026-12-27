@@ -3,7 +3,7 @@
 import { tookStock } from '../actions/logs';
 import type { FoodCategory } from '../core/forecast';
 import {
-  awayOn, closestPlan, dailyAverage, dayEntry, mealOn, mealSlots, noTargets, planCategories, planOn, planTargets, putDay, readBook, skipsOn, suggestPlans, targetsOn, withoutSkipped,
+  awayOn, closestPlan, dailyAverage, dayEntry, foodGrams, mealOn, mealSlots, noTargets, planCategories, planOn, planTargets, putDay, readBook, skipsOn, suggestPlans, targetsOn, withoutSkipped,
   type FedRow, type MealPlan, type PlanBook, type PlanFood, type PlanMeal, type PlanOption, type PlanSlot, type RowSlot, type Targets
 } from '../core/meal-plan';
 import { mealCategory } from './daily-view';
@@ -70,6 +70,12 @@ export const snacksOn = (app: LegacyApp, date: string): LegacyLog[] => app.state
 /** 下一顿的时段已经开始：这一顿是补记，时间要用户确认。 */
 export function isLate(app: LegacyApp, slot: RowSlot, slots: readonly PlanSlot[]): boolean {
   return slot !== 'snack' && slots.some(other => slotStarts[other] > slotStarts[slot] && hasStarted(app, other));
+}
+/** 离这一顿开始还有 1 小时以上：多半是点错了，记之前先确认。 */
+export function isEarly(app: LegacyApp, slot: RowSlot): boolean {
+  if (slot === 'snack') return false;
+  const now = new Date(), hour = now.getHours();
+  return slotStarts[slot] * 60 - ((hour < app.FEEDING_DAY_START_HOUR ? hour + 24 : hour) * 60 + now.getMinutes()) > 60;
 }
 export function hasStarted(app: LegacyApp, slot: PlanSlot): boolean {
   const hour = new Date().getHours();
@@ -313,6 +319,22 @@ export function skippedToday(app: LegacyApp, book: PlanBook, today: string): Pla
 }
 /** 今天排了哪几顿，不喂的也算：用来看这一顿是不是过了时间。 */
 export const slotsToday = (app: LegacyApp, book: PlanBook, today: string): PlanSlot[] => [...mealsToday(app, book, today).map(meal => meal.slot), ...skippedToday(app, book, today)];
+/** 哪一顿已经多喂了，够抵不喂的这一顿（多出来的至少有一半）：出门前先多喂了的。 */
+export function fedExtra(app: LegacyApp, book: PlanBook, today: string, slot: PlanSlot): PlanSlot | undefined {
+  const fed = fedOn(app, today), meals = mealsToday(app, book, today), skipped = meals.find(meal => meal.slot === slot);
+  const grams = (meal: PlanMeal) => meal.foods.filter(food => skipped!.foods.some(({ category }) => category === food.category)).reduce((sum, food) => sum + foodGrams(food, pieceGrams(app, food, fed.get(meal.slot))), 0);
+  const need = skipped ? grams(skipped) : 0;
+  if (!need) return undefined;
+  return meals.filter(meal => {
+    const eaten = (fed.get(meal.slot) ?? []).filter(log => skipped!.foods.some(({ category }) => category === staple(app, log))).reduce((sum, log) => sum + (app.UI.getFeedingAmount(log).grams ?? 0), 0);
+    return eaten - grams(meal) >= need / 2;
+  }).at(-1)?.slot;
+}
+/** 今天这份餐单里写明了是哪款的，连零食一起；没有餐单或出门中是 null。 */
+export function foodsToday(app: LegacyApp, today: string): PlanFood[] | null {
+  const book = bookOf(app), plan = planOn(book, today);
+  return plan && !awayOn(book, today) ? [...plan.meals.flatMap(meal => meal.foods), ...book.snacks].filter(food => food.name) : null;
+}
 /** 今日餐单上的一格吃什么。 */
 export const rowToday = (app: LegacyApp, book: PlanBook, today: string, slot: RowSlot): PlanFood[] | undefined =>
   slot === 'snack' ? book.snacks.length ? book.snacks : undefined : mealsToday(app, book, today).find(meal => meal.slot === slot)?.foods;

@@ -1101,7 +1101,10 @@ const flows = {
     await app.skipMeal('lunch', 'dinner');
     await app.toast('晚餐改成 50g');
     await app.viewMeal('dinner');
+    // 中午就点「记晚餐」：先确认
     await app.recordMeal('dinner');
+    await page.waitFor('#mealRecordBackdrop', '还没到晚餐的时间');
+    await app.saveMealSheet();
     await app.toast('已记录晚餐');
     assert.match(await app.dailyRow('鸡肉猫粮'), /50 ?g/);
     assert.match(await app.dailyTotal('猫粮'), /50 ?g ?\/75 ?g/);
@@ -1113,6 +1116,77 @@ const flows = {
     await page.waitFor('#confirmMessage', '已经加到晚餐喂过了');
     await app.cancelConfirm();
     assert.equal(await app.todayMeal('lunch'), '午餐 不喂');
+  },
+
+  async '餐单：不喂的份量分到后面几顿、已经多喂了、过了时间再补记'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addDry();
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.addMeal('lunch');
+    await app.addMeal('late_night');
+    await app.saveMealPlan();
+    const options = () => page.evaluate(() => Array.from(document.querySelectorAll('[data-skip-to]'), button => button.innerText.replace(/\s+/g, ' ') + (button.getAttribute('aria-pressed') === 'true' ? ' ✓' : '')));
+    // 后面还有两顿：先选平均分
+    await app.adjustMeal('lunch');
+    await page.tap('#skipMealBtn');
+    assert.deepEqual(await options(), ['加到早餐 25g → 50g', '加到晚餐 25g → 50g', '分到后面几顿 每顿多 12–13g ✓', '今天少吃 全天 75g']);
+    await app.saveMealSheet();
+    await app.toast('午餐今天不喂，晚餐改成 38g，夜宵改成 37g');
+    assert.match(await app.dailyTotal('猫粮'), /0 ?g ?\/100 ?g/, '全天不变');
+    await app.reload();
+    await app.tab('daily');
+    assert.match(await app.todayMeal('late_night'), /37 ?g/);
+    await app.viewMeal('lunch');
+    await app.waitConfirm('午餐照常喂吗？');
+    assert.equal(await page.text('#confirmMessage'), '晚餐会变回 25g，夜宵变回 25g。');
+    await app.confirm();
+    await app.toast('午餐照常喂');
+
+    // 早餐多喂了一份：午餐不喂时目标不变，后面也不加
+    await app.adjustMeal('breakfast');
+    for (let count = 0; count < 5; count++) await page.tap('#mealRecordBackdrop [aria-label^="增加"]');
+    await app.saveMealSheet();
+    await app.toast('已记录早餐');
+    await app.adjustMeal('lunch');
+    await page.tap('#skipMealBtn');
+    assert.deepEqual(await options(), ['早餐已经多喂了 全天还是 100g ✓', '加到晚餐 25g → 50g', '分到后面几顿 每顿多 12–13g', '今天少吃 全天 75g']);
+    await app.saveMealSheet();
+    await app.toast('午餐今天不喂');
+    assert.match(await app.dailyTotal('猫粮'), /50 ?g ?\/100 ?g/);
+    assert.match(await app.todayMeal('dinner'), /25 ?g/);
+  },
+
+  async '餐单：不喂的那顿时间过了，点小卡补记；到了下一顿大卡换过去'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addDry();
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.addMeal('lunch');
+    await app.saveMealPlan();
+    await app.skipMeal('breakfast', 'lunch');
+    await app.toast('早餐今天不喂，午餐改成 50g');
+    await app.viewMeal('breakfast');
+    await app.waitConfirm('要补记早餐吗？');
+    assert.equal(await page.text('#confirmMessage'), '午餐会从 50g 变回 25g。');
+    await app.confirm();
+    await page.waitFor('#mealRecordBackdrop', '早餐的时间已经过了');
+    assert.equal(await page.text('#saveMealRecordBtn'), '记早餐');
+    await app.saveMealSheet();
+    await app.toast('已记录早餐');
+    assert.match(await app.todayMeal('lunch'), /25 ?g/);
+
+    // 点开看晚餐；时段一变，回到轮到的午餐
+    await app.viewMeal('dinner');
+    assert.match(await app.todayMeal('dinner'), /记晚餐/);
+    await page.evaluate(() => {
+      const Now = Date;
+      window.Date = class extends Now { constructor(...args) { super(...(args.length ? args : [Now.now() + 2.5 * 3600000])); } static now() { return Now.now() + 2.5 * 3600000; } };
+      MeowPantry.UI.renderAll();
+    });
+    assert.match(await app.todayMeal('lunch'), /记午餐/);
   },
 
   async '保存没完成：导出的是 ZIP，能导回来'(app) {
@@ -1166,12 +1240,35 @@ const flows = {
     assert.equal(await exposed(), 0);
     for (const slot of ['breakfast', 'dinner']) {
       await app.recordMeal(slot);
+      if (slot === 'dinner') await app.saveMealSheet(); // 中午记晚餐要先确认
       await app.toast('已记录');
       if (slot === 'breakfast') await app.toastGone();
     }
     assert.equal(await app.page.has('.meal-now'), false);
     assert.equal(await preloaded(), 1);
     assert.equal(await exposed(), 0, '没有大便签盖着时看不见');
+  },
+
+  async '临时加喂：不列餐单里有的，看以前的日子和没有餐单时照样都列'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addDry();
+    await app.addItem({ category: 'treat', brand: '奖励牌', name: '鱼片', grams: '30', quantity: '1', produced: '2026-11-01' });
+    await app.tab('daily');
+    const quick = () => page.evaluate(() => { const box = document.querySelector('#dailyQuickFeedBox'); return box.checkVisibility() ? [box.querySelector('p').textContent, ...Array.from(box.querySelectorAll('button'), button => button.textContent).sort()] : []; });
+    const all = ['快捷投喂', '鱼片', '鸡肉猫粮'].sort();
+    assert.deepEqual((await quick()).sort(), all, '还没设餐单');
+    await app.openMealPlan();
+    await app.saveMealPlan();
+    assert.deepEqual(await quick(), ['临时加喂', '鱼片']);
+    await app.pickDay('2026-12-01');
+    assert.deepEqual((await quick()).sort(), ['补记', '鱼片', '鸡肉猫粮'].sort(), '以前的日子可能要补记');
+    await app.pickDay('2026-12-02');
+    await app.openMealPlan();
+    await page.tap('[data-add-food=snack]');
+    await app.pickMealOption('鱼片');
+    await app.saveMealPlan();
+    assert.deepEqual(await quick(), [], '餐单里都有，整块不显示');
   },
 
   async '餐单：零食写一次，每份都有；不算正餐，能记好几次'(app) {
@@ -1222,10 +1319,11 @@ const flows = {
 
     // 再奖励一次，撤销后只剩一次
     await app.viewMeal('snack');
-    assert.match(await app.todayMeal('snack'), /今天给过 1 次.*记零食/);
+    assert.match(await app.todayMeal('snack'), /已给 1块.*记零食/);
     await new Promise(resolve => setTimeout(resolve, 1100));
     await app.recordMeal('snack');
     await app.page.waitFor('.daily-detail-card', '喂食 2次');
+    assert.match(await app.todayMeal('snack'), /^零食 ?×2 12:\d\d$/, '次数在名字旁边，时间还在');
     await app.undoFromToast();
     await app.toast('已撤销');
     assert.equal(await app.dailyRowCount(), 1);
@@ -1728,6 +1826,7 @@ const flows = {
     const { page } = app;
     await app.clearSamples();
     await app.addDry();
+    await app.addItem({ category: 'treat', brand: '奖励牌', name: '鱼片', grams: '30', quantity: '1', produced: '2026-11-01' });
     await app.tab('daily');
     await app.openMealPlan();
     await app.saveMealPlan();
@@ -1739,15 +1838,15 @@ const flows = {
       await app.reload();
       await app.tab('daily');
       const look = () => page.evaluate(() => [MeowPantry.state.selectedLogDate, Boolean(document.querySelector('#dailyMealPlan')), document.querySelector('#dailyTotals .daily-card-title').textContent,
-        document.querySelector('.daily-total-datetag')?.textContent ?? '', document.querySelector('.daily-before-dawn span')?.textContent ?? '']);
-      assert.deepEqual(await look(), ['2026-12-02', true, '今日合计', '算到凌晨 2 点', ''], '还算 12 月 2 日');
+        document.querySelector('.daily-total-datetag')?.textContent ?? '', document.querySelector('.daily-dawn-copy')?.innerText.replace(/\s*\n\s*/g, '，') ?? '', Boolean(document.querySelector('[data-quick-feed-item]'))]);
+      assert.deepEqual(await look(), ['2026-12-02', true, '今日合计', '算到凌晨 2 点', '', true], '还算 12 月 2 日');
       await page.tap('[data-daily-date="2026-12-03"]');
-      assert.deepEqual(await look(), ['2026-12-03', false, '今日合计', '', '凌晨 2 点前喂的，还算 12月2日的'], '日历上的今天不放同一张餐单');
+      assert.deepEqual(await look(), ['2026-12-03', false, '今日合计', '', '凌晨 2 点开门，现在喂的还算 12月2日的', false], '日历上的今天不放同一张餐单，也先收起快捷投喂');
       await page.tap('#seeFeedingDayBtn');
       assert.equal((await look())[0], '2026-12-02');
       // 到了 2 点自动换到新的一天
       await page.evaluate(() => { window.shiftClock += 2 * 3600e3; document.dispatchEvent(new Event('visibilitychange')); });
-      assert.deepEqual(await look(), ['2026-12-03', true, '今日合计', '', '']);
+      assert.deepEqual(await look(), ['2026-12-03', true, '今日合计', '', '', true]);
       await page.tap('[data-daily-date="2026-12-02"]');
       assert.deepEqual((await look()).slice(1, 4), [false, '昨日合计', '12月2日 · 已结束']);
     } finally { await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier }); }
