@@ -4658,6 +4658,22 @@ async function run() {
     state.logs.reverse();
     ui.renderDailyView();
     assert.deepEqual(detailNames(w), expected, 'chronological order is independent of stored array order');
+    // 护理和用药写记录的时间：第二天凌晨 2 点前算当晚，更晚是补记；以前的日子不写从现在算的「N天后」
+    const care = (id, extra) => log(id, { date: '2026-11-30', category: 'med', mealSlot: 'care', careType: 'nursing', nextDueDate: utils.shiftDaysFromToday(4), ...extra });
+    const nextMonth = (hour, minute, suffix) => 'log_' + new Date(2026, 11, 1, hour, minute).getTime() + '_' + suffix;
+    state.logs = [care(nextMonth(14, 3, 3), { careProjects: ['剪指甲'] }), care(nextMonth(1, 27, 2), { careProjects: ['刷牙'] }), care(datedId(30, 20, 23, 1), { careProjects: ['梳毛'] })];
+    ui.renderDailyView();
+    assert.deepEqual(detailNames(w), ['梳毛', '刷牙', '剪指甲']);
+    assert.deepEqual(Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-record-time'), node => node.textContent), ['20:23', '次日 01:27', '补记']);
+    assert.match(el('dailyFeedTimeline').textContent, /下次 /);
+    assert.doesNotMatch(el('dailyFeedTimeline').textContent, /天后|今天|逾期/);
+    ui.renderMedReminderBanner();
+    assert.equal(el('dailyMedReminders').textContent, '', '看以前的日子时不放提醒');
+    state.selectedLogDate = today;
+    ui.renderDailyView();
+    ui.renderMedReminderBanner();
+    assert.match(el('dailyMedReminders').textContent, /3 项护理提醒/);
+    state.selectedLogDate = '2026-11-30';
   }
 
   {
@@ -4699,6 +4715,9 @@ async function run() {
       }
       localNow = new OriginalDate(2026, 11, 1, 0, 17).getTime();
       renderEveryTab();
+      assert.equal(el('dailyQuickFeedBox').querySelector('[data-quick-feed-item]') === null, true, 'the calendar day hides quick feed until 02:00, because the entry would land on the previous day');
+      state.selectedLogDate = '2026-11-30';
+      ui.renderDailyView();
       el('dailyQuickFeedBox').querySelector('[data-quick-feed-item="midnight-food"]').click();
       assert.equal(el('feedDateInput').value, '2026-11-30', 'quick feed uses the same attribution as manual entry');
       assert.equal(el('feedDateHint').textContent, '计入11月30日');

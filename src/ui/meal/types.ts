@@ -1,6 +1,6 @@
 // 喂食餐单的画面：今日餐单卡片、餐单页、「有变化」弹窗、选择弹窗。文字都已经格式化好。
 
-import type { PlanSlot, PlanUnit, RowSlot } from '../../core/meal-plan';
+import type { PlanSlot, PlanUnit, RowSlot, SkipTo } from '../../core/meal-plan';
 import type { Cover } from '../components/Photo';
 
 /** 每日记录里的卡片。没设餐单时是 'setup'；不显示时是 null。 */
@@ -33,7 +33,9 @@ export interface MealMini {
   late: boolean;
   /** 打开了「照常喂不用记」：没记也会按餐单补上，不催。 */
   usual: boolean;
-  /** 喂过的写几点，没喂的写份量。 */
+  /** 今天给了几次：零食两次以上才有，写在名字旁边。 */
+  times?: number;
+  /** 喂过的写最近一次几点，没喂的写份量。 */
   value: { number: string; unit: string };
 }
 export interface CurrentMeal {
@@ -99,7 +101,7 @@ export interface PlanPageView {
   auto: boolean;
 }
 export interface MealSheetView { key: number; title: string; heading: string; late: string; time: string; timeText: string; foods: FoodRowView[]; saveLabel: string; ready: boolean; /** 零食没有「这顿今天不喂」。 */ canSkip: boolean; /** 正在选不喂的那顿份量加到哪儿。 */ skip: SkipView | null }
-export interface SkipView { heading: string; options: { to: PlanSlot | ''; label: string; note: string; selected: boolean }[] }
+export interface SkipView { heading: string; options: { to: SkipTo; label: string; note: string; selected: boolean }[] }
 export interface PickerView { key: number; title: string; message: string; options: { id: string; cover: Cover; name: string; detail: string }[]; chosen: string; ok: string }
 
 // ---- 出门 ----
@@ -181,7 +183,7 @@ export interface PlanPageActions extends FoodActions {
   setAuto(on: boolean): void;
   typeScoop(key: string, text: string): void;
 }
-export interface MealSheetActions extends FoodActions { close(): void; save(): void; changeTime(time: string): void; addFood(): void; /** 换到「今天不喂」，再点换回来。 */ toggleSkip(): void; chooseSkip(to: PlanSlot | ''): void }
+export interface MealSheetActions extends FoodActions { close(): void; save(): void; changeTime(time: string): void; addFood(): void; /** 换到「今天不喂」，再点换回来。 */ toggleSkip(): void; chooseSkip(to: SkipTo): void }
 export interface PickerActions { choose(id: string): void; confirm(): void; close(): void }
 export interface MealShell {
   mountFloatBack(options: { button: HTMLElement; tag: HTMLElement; root: HTMLElement; onBack(): void }): { disconnect(): void } | null;

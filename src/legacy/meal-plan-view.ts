@@ -1,11 +1,12 @@
 // 整理餐单卡片和一样食物要显示的内容。
 
-import { addUp, dayEntry, eatenAway, mealSlots, planCategories, planOn, skipMeal, type MealPlan, type PlanBook, type PlanDay, type PlanFood, type PlanMeal, type PlanSlot, type RowSlot } from '../core/meal-plan';
+import { addUp, canSplit, dayEntry, eatenAway, mealSlots, planCategories, planOn, skipMeal, splitFoods, type MealPlan, type PlanBook, type PlanDay, type PlanFood, type PlanMeal, type PlanSlot, type RowSlot, type SkipTo } from '../core/meal-plan';
 import type { Cover } from '../ui/components/Photo';
 import type { FoodRowView, MealMini, SkipView, TodayPlan, TodayFood } from '../ui/meal/types';
 import { newsText } from './auto-feed';
-import type { LegacyApp, LegacyItem } from './globals';
-import { amountText, bookOf, choiceName, choicesFor, fedOn, hasStarted, isLate, mealsToday, pieceText, sameProduct, skippedToday, slotNames, slotsToday, snacksOn, stockChoices, targetsOfPlan, whyMissing, type StockChoice } from './meal-plan';
+import { countPieces } from './feeding-amount';
+import type { LegacyApp, LegacyItem, LegacyLog } from './globals';
+import { amountText, bookOf, choiceName, choicesFor, fedExtra, fedOn, hasStarted, isLate, mealsToday, pieceText, sameProduct, skippedToday, slotNames, slotsToday, snacksOn, stockChoices, targetsOfPlan, whyMissing, type StockChoice } from './meal-plan';
 import { countsWhole, unitGrams, usageUnitOf } from './feed-portion';
 import { coverOf } from './pantry-cards';
 
@@ -86,7 +87,7 @@ export function buildPlanCard(app: LegacyApp, viewing: RowSlot | '', trip: strin
   const rows: { slot: RowSlot; foods: PlanFood[] }[] = mealSlots.map(slot => meals.find(meal => meal.slot === slot) ?? (fed.has(slot) || skipped.includes(slot) ? { slot, foods: [] } : null)).filter(meal => meal !== null);
   if (snack) rows.push(snack);
   const foods = shown?.foods.map((food, index) => todayFood(app, food, foodKey(shown.slot, index)));
-  if (shown === snack && foods?.length === 1 && !foods[0]!.note && given.length) foods[0]!.note = `今天给过 ${given.length} 次`;
+  if (shown === snack && foods?.length === 1 && !foods[0]!.note && given.length) foods[0]!.note = givenText(app, given);
   return {
     kind: 'today', trip, news: newsText(app, book),
     plans: book.plans.length > 1 ? book.plans.map(plan => ({ id: plan.id, name: plan.name, selected: plan === current || plan.id === current.id, iconHtml: planIcon(app, plan) })) : [],
@@ -101,6 +102,7 @@ export function buildPlanCard(app: LegacyApp, viewing: RowSlot | '', trip: strin
         slot, label: slotNames[slot], fed: !!logs, skipped: false, late,
         // 罐头要选是哪一罐，不会自动补，照旧提醒
         usual: late && !!book.auto && [food, ...more].every(one => one && (one.category !== 'can' || one.name)),
+        times: slot === 'snack' && given.length > 1 ? given.length : undefined,
         value: logs || !food ? { number: time || '已喂', unit: '' } : more.length ? { number: String(more.length + 1), unit: '样' } : splitAmount(amountText(app, food, choicesFor(app, food)[0]?.item.unit))
       };
     }),
@@ -110,6 +112,20 @@ export function buildPlanCard(app: LegacyApp, viewing: RowSlot | '', trip: strin
   };
 }
 
+/** 大卡上写今天给过几次、一共多少。要短，份量到两位数也不截断。 */
+function givenText(app: LegacyApp, given: readonly LegacyLog[]): string {
+  const total = givenTotal(app, given), times = app.Utils.formatQuantity(given.length, '次');
+  return !total ? '已给 ' + times : given.length === 1 ? '已给 ' + total : `${times} · 共 ${total}`;
+}
+
+/** 今天给的零食一共多少；几种单位加不起来，或者有份量不清楚的，不写。 */
+function givenTotal(app: LegacyApp, given: readonly LegacyLog[]): string {
+  const { pieces, rest } = countPieces(app, given.slice());
+  if (pieces.length === 1 && !rest.length) return pieces[0]!.number + pieces[0]!.unit;
+  const grams = given.map(log => app.UI.getFeedingAmount(log).grams);
+  return grams.every(amount => amount !== null) ? app.Utils.formatQuantity(grams.reduce((sum, amount) => sum + amount, 0), '克') : '';
+}
+
 // ---- 这顿今天不喂 ----
 
 /** 今天的一条；以前没写过就照现在这份新开一条。 */
@@ -117,11 +133,21 @@ export function dayOf(app: LegacyApp, book: PlanBook, today: string): PlanDay {
   const entry = dayEntry(book, today), plan = planOn(book, today)!;
   return entry?.date === today ? entry : { date: today, planId: plan.id, targets: targetsOfPlan(app, plan) };
 }
-/** 份量能加到哪几顿：前面和后面最近的、还没喂的。 */
-export function skipTargets(app: LegacyApp, book: PlanBook, today: string, slot: PlanSlot): { before: PlanSlot | undefined; after: PlanSlot | undefined } {
-  const fed = fedOn(app, today), away = eatenAway(book, today), at = mealSlots.indexOf(slot);
-  const open = mealsToday(app, book, today).map(meal => meal.slot).filter(other => !fed.has(other) && !away.includes(other));
-  return { before: open.filter(other => mealSlots.indexOf(other) < at).at(-1), after: open.find(other => mealSlots.indexOf(other) > at) };
+/** 份量能加到哪里。extra：已经多喂过的那顿；before、after：前面和后面最近的、还没喂的；rest：后面还没喂的几顿平均分。 */
+interface SkipTargets { extra: PlanSlot | undefined; before: PlanSlot | undefined; after: PlanSlot | undefined; rest: PlanSlot[] | undefined }
+function skipTargets(app: LegacyApp, book: PlanBook, today: string, slot: PlanSlot): SkipTargets {
+  const fed = fedOn(app, today), away = eatenAway(book, today), at = mealSlots.indexOf(slot), meals = mealsToday(app, book, today);
+  const open = meals.map(meal => meal.slot).filter(other => !fed.has(other) && !away.includes(other)), later = open.filter(other => mealSlots.indexOf(other) > at);
+  const extra = fedExtra(app, book, today, slot);
+  return {
+    extra, before: extra ? undefined : open.filter(other => mealSlots.indexOf(other) < at).at(-1), after: later[0],
+    rest: later.length > 1 && canSplit(meals.find(meal => meal.slot === slot)?.foods ?? [], later.length) ? later : undefined
+  };
+}
+/** 先选好的：已经多喂了就不再加；后面有几顿就平均分，免得一顿太多。 */
+export function usualSkip(app: LegacyApp, book: PlanBook, today: string, slot: PlanSlot): SkipTo {
+  const { extra, before, after, rest } = skipTargets(app, book, today, slot);
+  return extra ?? rest ?? after ?? before ?? '';
 }
 /** 「14g」「1罐」；几样时写「2样」。 */
 const mealText = (app: LegacyApp, foods: readonly PlanFood[]): string => {
@@ -131,21 +157,54 @@ const mealText = (app: LegacyApp, foods: readonly PlanFood[]): string => {
   return number + unit;
 };
 export const mealTextToday = (app: LegacyApp, book: PlanBook, today: string, slot: PlanSlot) => mealText(app, mealsToday(app, book, today).find(meal => meal.slot === slot)?.foods ?? []);
-export function skipView(app: LegacyApp, book: PlanBook, today: string, slot: PlanSlot, chosen: PlanSlot | ''): SkipView {
-  const { before, after } = skipTargets(app, book, today, slot);
-  const tried = (to: PlanSlot | '') => {
+/** 「每顿多 3–4g」；一顿吃几样时不写数字。 */
+function splitNote(app: LegacyApp, foods: readonly PlanFood[], count: number): string {
+  if (foods.length !== 1) return '每顿多一点';
+  const parts = splitFoods(foods, count), most = mealText(app, parts[0]!), least = splitAmount(mealText(app, parts.at(-1)!)).number;
+  return '每顿多 ' + (splitAmount(most).number === least ? most : `${least}–${most}`);
+}
+export function skipView(app: LegacyApp, book: PlanBook, today: string, slot: PlanSlot, chosen: SkipTo): SkipView {
+  const { extra, before, after, rest } = skipTargets(app, book, today, slot);
+  const tried = (to: SkipTo) => {
     const next = structuredClone(book);
     skipMeal(next, dayOf(app, next, today), slot, to);
     return next;
   };
-  const rest = addUp(mealsToday(app, tried(''), today));
-  return {
-    heading: `这顿的 ${mealTextToday(app, book, today, slot)}怎么办`.replace('g怎', 'g 怎'),
-    options: [
-      ...[before, after].filter(to => to !== undefined).map(to => ({ to, label: '加到' + slotNames[to], note: `${mealTextToday(app, book, today, to)} → ${mealTextToday(app, tried(to), today, to)}`, selected: to === chosen })),
-      { to: '' as const, label: '今天少吃', note: rest.length === 1 ? '全天 ' + mealText(app, rest) : rest.length ? '其他几顿不变' : '今天不喂', selected: chosen === '' }
-    ]
-  };
+  const whole = (to: SkipTo) => addUp(mealsToday(app, tried(to), today)), less = whole('');
+  const option = (to: SkipTo, label: string, note: string) => ({ to, label, note, selected: String(to) === String(chosen) });
+  const options = [option('', '今天少吃', less.length === 1 ? '全天 ' + mealText(app, less) : less.length ? '其他几顿不变' : '今天不喂')];
+  if (rest) options.unshift(option(rest, '分到后面几顿', splitNote(app, mealsToday(app, book, today).find(meal => meal.slot === slot)!.foods, rest.length)));
+  for (const to of [after, before]) if (to) options.unshift(option(to, '加到' + slotNames[to], `${mealTextToday(app, book, today, to)} → ${mealTextToday(app, tried(to), today, to)}`));
+  if (extra) {
+    const same = whole(extra);
+    options.unshift(option(extra, slotNames[extra] + '已经多喂了', same.length === 1 ? '全天还是 ' + mealText(app, same) : '其他几顿不变'));
+  }
+  return { heading: `这顿的 ${mealTextToday(app, book, today, slot)}怎么办`.replace('g怎', 'g 怎'), options };
+}
+/** 「不喂」改回来以后会怎样：哪几顿变回多少，已经喂掉的会多算多少。late：这顿的时间已经过了。 */
+export function restoreText(app: LegacyApp, book: PlanBook, today: string, slot: PlanSlot, late: boolean): string {
+  const next = structuredClone(book);
+  skipMeal(next, dayOf(app, next, today), slot);
+  const now = mealsToday(app, book, today), then = mealsToday(app, next, today), fed = fedOn(app, today);
+  const changed = now.flatMap(meal => {
+    const old = then.find(other => other.slot === meal.slot);
+    return old && JSON.stringify(old.foods) !== JSON.stringify(meal.foods) ? [{ slot: meal.slot, from: meal.foods, to: old.foods }] : [];
+  });
+  const names = (list: typeof changed) => list.map(entry => slotNames[entry.slot]).join('、');
+  const eaten = changed.filter(entry => fed.has(entry.slot)), open = changed.filter(entry => !fed.has(entry.slot)), parts: string[] = [];
+  if (eaten.length) {
+    const more = addUp(eaten.map(entry => ({ slot: entry.slot, foods: entry.from })), true), less = addUp(eaten.map(entry => ({ slot: entry.slot, foods: entry.to })), true);
+    const extra = more.length === 1 && less.length === 1 ? ' ' + mealText(app, [{ ...more[0]!, amount: Math.round((more[0]!.amount - less[0]!.amount) * 100) / 100 }]) : '';
+    parts.push(`${slotNames[slot]}的份量已经加到${names(eaten)}喂过了，再${late ? '记' : '喂'}会多算${extra || '一份'}`);
+  }
+  if (open.some(({ from, to }) => from.length > 1 || to.length > 1)) parts.push(`加到${names(open)}的那份会去掉`);
+  else if (open.length === 1) parts.push(`${slotNames[open[0]!.slot]}会从 ${mealText(app, open[0]!.from)} 变回 ${mealText(app, open[0]!.to)}`);
+  else if (open.length) parts.push(open.map(({ slot: other, to }, index) => `${slotNames[other]}${index ? '' : '会'}变回 ${mealText(app, to)}`).join('，'));
+  if (!changed.length) {
+    const less = addUp(now), whole = addUp(then);
+    parts.push(less.length === 1 && whole.length === 1 ? `今天的目标会从 ${mealText(app, less)} 变回 ${mealText(app, whole)}` : '改回来以后照餐单喂');
+  }
+  return parts.join('；') + '。';
 }
 
 /** 正在改的一样食物；数字先按打的字存着。 */

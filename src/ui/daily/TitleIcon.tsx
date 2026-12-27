@@ -2,6 +2,6 @@
 
 import type { ReactNode } from 'react';
 
-export function TitleIcon({ tone, children }: { tone: 'plan' | 'totals' | 'records'; children: ReactNode }) {
+export function TitleIcon({ tone, children }: { tone: 'plan' | 'totals' | 'records' | 'night'; children: ReactNode }) {
   return <span className="daily-title-icon" data-tone={tone} aria-hidden="true">{children}</span>;
 }

@@ -1,13 +1,13 @@
 // 整理每日记录首页要显示的内容：日历、快捷投喂、合计、明细。
 
 import { parseAttributes } from '../ui/components/Markup';
-import type { PlanSlot } from '../core/meal-plan';
+import type { PlanFood, PlanSlot } from '../core/meal-plan';
 import type { DailyAsk, DailyHomeView, DailyRecord, DayTotals, RecordReminder, RecordType, ReminderTone, TotalCell, WeekView } from '../ui/daily/types';
 import { asksOn } from './auto-feed';
 import { isSnack } from './feed-draft';
 import { correctedAmount, countPieces, isFoodLog, logProduct } from './feeding-amount';
 import type { FeedingAmount, LegacyApp, LegacyLog, LogProduct } from './globals';
-import { comparedPlan, dayTargets, isAway, pieceText, plannedOn, slotNames, slotStarts } from './meal-plan';
+import { bookOf, comparedPlan, dayTargets, foodsToday, isAway, pieceText, plannedOn, sameProduct, slotNames, slotStarts } from './meal-plan';
 import { foodCover } from './meal-plan-view';
 
 export const staples = ['dry', 'can', 'freeze'] as const;
@@ -64,6 +64,8 @@ export function careReminder({ Utils }: LegacyApp, log: LegacyLog, type: RecordT
   const date = Utils.formatRelativeYearDate(log.nextDueDate, today);
   const days = Utils.diffDaysFromToday(log.nextDueDate, today);
   if (!date || days === null) return null;
+  // 以前的日子只写日期：「今天」「4天后」是从现在算的，放在那天里看不懂
+  if (log.date < Utils.getFeedingDate()) return { tone: '', date, suffix: '' };
   const tone = reminderTone(days);
   if (type === 'nursing') return { tone, date, suffix: days === 0 ? '今天' : days > 0 ? days + '天后' : `已逾期 ${-days} 天` };
   return { tone, date, suffix: tone ? reminderStatus(days) : (log.reminderDays ?? 0) > 0 ? log.reminderDays + '天后' : '' };
@@ -84,7 +86,10 @@ export function buildHomeView(app: LegacyApp, logsByDate: Map<string, LegacyLog[
   const preview = Storage.getPreviewSources();
   // 凌晨 2 点前，前一天还在喂，也按今天显示
   const feeding = app.Utils.getFeedingDate(), isToday = selected === today || selected === feeding;
-  const home = { dateLabel: dateLabel(app, selected), week: weekView(app, logsByDate, selected, today, weekEnd), isToday, beforeDawn: selected === today && feeding < today && !preview ? { date: feeding, text: `凌晨 ${app.FEEDING_DAY_START_HOUR} 点前喂的，还算 ${app.Utils.formatFeedingDate(feeding)}的` } : null };
+  const beforeDawn = selected === today && feeding < today && !preview ? dawnView(app, feeding, selected) : null;
+  // 只有今天放着餐单时，才把餐单里有的去掉；看以前的日子可能要补记，照样都列
+  const planned = selected === feeding && !preview ? foodsToday(app, feeding) : null;
+  const home = { dateLabel: dateLabel(app, selected), week: weekView(app, logsByDate, selected, today, weekEnd), isToday, beforeDawn, quickFeedTitle: !isToday ? '补记' : planned ? '临时加喂' : '快捷投喂' };
   if (preview?.logs === '无法核对') {
     return { ...home, week: { ...home.week, hidden: true }, quickFeed: [], totals: unreadable, counts: '无法核对', records: unreadable };
   }
@@ -94,12 +99,18 @@ export function buildHomeView(app: LegacyApp, logsByDate: Map<string, LegacyLog[
   for (const log of logs) counts[recordType(app, log)]++;
   return {
     ...home,
-    quickFeed: preview?.mixed ? [] : quickFeed(app),
+    // 凌晨喂的记到前一天，在这一页点了看不到刚记的，先收起来
+    quickFeed: preview?.mixed || beforeDawn ? [] : quickFeed(app, planned ?? []),
     totals: preview?.mixed ? '数据来源不一致或无法核对，统计暂不可用。' : dayTotals(app, logs, selected, isToday),
     counts: (Object.keys(recordTypes) as RecordType[]).filter(type => counts[type])
       .map(type => `${recordTypes[type]} ${app.Utils.formatQuantity(counts[type], '次')}`).join(' · '),
     records: withAsks(app, logs, selected)
   };
+}
+
+function dawnView(app: LegacyApp, feeding: string, today: string): DailyHomeView['beforeDawn'] {
+  const book = bookOf(app), shop = book.enabled && book.plans.length > 0 && !isAway(app, today), hour = app.FEEDING_DAY_START_HOUR;
+  return { date: feeding, title: shop ? `凌晨 ${hour} 点开门` : `新的一天从凌晨 ${hour} 点开始`, text: `现在喂的还算 ${app.Utils.formatFeedingDate(feeding)}的`, shop };
 }
 
 function weekView(app: LegacyApp, logsByDate: Map<string, LegacyLog[]>, selected: string, today: string, end: string): WeekView {
@@ -129,9 +140,9 @@ function weekTitle(start: string, end: string): string {
   return `${startYear}年${startMonth}月 · ${startDay}–${endDay}日`;
 }
 
-function quickFeed(app: LegacyApp): DailyHomeView['quickFeed'] {
+function quickFeed(app: LegacyApp, planned: readonly PlanFood[]): DailyHomeView['quickFeed'] {
   const { state, Domain, getCategoryGroup, isFoodCategory } = app;
-  const rows = state.items.filter(item => getCategoryGroup(item.category) !== 'supplies').map(item => {
+  const rows = state.items.filter(item => getCategoryGroup(item.category) !== 'supplies' && !planned.some(food => food.category === item.category && sameProduct(food, item))).map(item => {
     const expired = Domain.stockExpiryEntries(item).map(entry => entry.evaluation.status === 'expired');
     // 开封且知道余量的最前，其次开封的，再次食品
     const score = (item.isOpened ? ((item.openRemainFraction ?? 0) > 0 ? 100 : 60) : 0) + (isFoodCategory(item.category) ? 20 : 0);
@@ -286,6 +297,15 @@ function recordTime(app: LegacyApp, log: LegacyLog): DailyRecord['time'] {
   }
   if (log.auto) return { label: '按餐单补', title: '这一顿没有记，按餐单补上的', nextDay: false };
   const created = createdAt(log);
-  // 护理和用药没有单独填时间，就用记录的时间；喂食写明是记录的时间，不是喂的时间
-  return created && { label: (isFoodLog(app, log) ? '记录 ' : '') + timeLabel(created), title: '由记录 ID 推算的创建时间；实际喂食时间未知', nextDay: false };
+  if (!created) return null;
+  // 喂食写明是记录的时间，不是喂的时间
+  if (isFoodLog(app, log)) return { label: '记录 ' + timeLabel(created), title: '由记录 ID 推算的创建时间；实际喂食时间未知', nextDay: false };
+  return careTime(app, log, created);
+}
+
+/** 护理和用药没有单独填时间，就用记录的时间：第二天凌晨 2 点前记的算当晚，再晚就是补记，不知道几点做的。 */
+export function careTime({ Utils, FEEDING_DAY_START_HOUR }: LegacyApp, log: LegacyLog, created: Date): NonNullable<DailyRecord['time']> {
+  const day = Utils.formatDateObj(created), date = Utils.normalizeDateStr(log.date), title = '记录时间：' + day + ' ' + timeLabel(created);
+  const nextDay = day === Utils.shiftDaysFromDate(date, 1) && created.getHours() < FEEDING_DAY_START_HOUR;
+  return { label: day === date || nextDay ? timeLabel(created) : '补记', title, nextDay };
 }

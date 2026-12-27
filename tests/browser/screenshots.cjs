@@ -287,6 +287,7 @@ async function captureAll(directory, only, save) {
         }
         cleared = name === '档案-创建';
         await app.reload();
+        await app.tab('pantry'); // 打开时会回到上次的页面
         await shoot(name, prepare, true);
         if (name === '喂食-按克') await app.feedUnit('can'); // 单位会被记住，改回去
         if (name.startsWith('粮仓-极简') || name === '粮仓-批次详情') { // 视图偏好会被记住，改回去

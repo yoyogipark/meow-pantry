@@ -2678,15 +2678,16 @@ body .app-header .header-settings-btn:hover, body .app-header .header-settings-b
 body .app-header .header-settings-btn .settings-icon { width: 24px; height: 24px; }
 body .app-header .backup-notice-dot { inset-block-start: 2px; inset-inline-end: 2px; }
 
+/* 色条两头的圆角用底色收边，不用 transparent：手机长截图里透明的角会变成小黑点；竖条写在最前面，盖住圆头朝里的一半 */
 :is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag {
   --tag-stripe: var(--color-primary);
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-6);
   border: 1px solid var(--tag-border);
   box-shadow: var(--tag-shadow);
   background:
-    radial-gradient(circle at 50% 50%, var(--tag-stripe) 2px, transparent 2.2px) left 9px top 13px / 4px 4px no-repeat,
-    radial-gradient(circle at 50% 50%, var(--tag-stripe) 2px, transparent 2.2px) left 9px bottom 13px / 4px 4px no-repeat,
     linear-gradient(var(--tag-stripe), var(--tag-stripe)) left 9px top 15px / 4px calc(100% - 30px) no-repeat,
+    radial-gradient(circle at 50% 50%, var(--tag-stripe) 2px, var(--tag-bg) 2.2px) left 9px top 13px / 4px 4px no-repeat,
+    radial-gradient(circle at 50% 50%, var(--tag-stripe) 2px, var(--tag-bg) 2.2px) left 9px bottom 13px / 4px 4px no-repeat,
     var(--tag-bg);
   box-sizing: border-box;
   min-height: var(--hang-tag-min-height);
@@ -2792,7 +2793,7 @@ html body .app-shell > #sampleBanner { margin: 0 0 var(--module-gap); }
 html body :is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile, #itemModalBackdrop, #mealPlanBackdrop) .hang-tag.hang-tag.hang-tag { margin: 0 0 var(--module-gap); }
 html body :is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile) :is(
   #unbackedBanner, .status-card-grid, #categoryBar, .pantry-filters, #pantryPaginationBar,
-  .calendar-tray, #dailyMedReminders, #dailyRestock, #dailyMealPlan, #dailyQuickFeedBox, #dailyTotals, .daily-detail-card, #dailyHistoryFilters,
+  .calendar-tray, #dailyMedReminders, #dailyRestock, #dailyBeforeDawn, #dailyMealPlan, #dailyQuickFeedBox, #dailyTotals, .daily-detail-card, #dailyHistoryFilters,
   .feeding-tabs
 ) { margin-top: 0; margin-bottom: var(--module-gap); }
 html body #viewPantry #pantryList { margin: 0 0 var(--module-gap-tight); gap: var(--module-gap); }

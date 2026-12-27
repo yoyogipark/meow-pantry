@@ -1,7 +1,7 @@
 // 整理历史记录：每天吃了多少、是否达标、用药和护理。
 
 import type { HistoryBlock, HistoryDay, HistoryFilter, HistoryView, RecordType } from '../ui/daily/types';
-import { careReminder, clockSeconds, createdAt, feedingTime, isCareLog, knownBrand, mealCategory, nursingProjects, recordType, recordTypes, staples, timeLabel } from './daily-view';
+import { careReminder, careTime, clockSeconds, createdAt, feedingTime, isCareLog, knownBrand, mealCategory, nursingProjects, recordType, recordTypes, staples, timeLabel } from './daily-view';
 import { correctedAmount, countPieces, isFoodLog, logProduct } from './feeding-amount';
 import type { LegacyApp, LegacyLog } from './globals';
 import { dayTargets, isAway } from './meal-plan';
@@ -71,7 +71,10 @@ function clockLabel(app: LegacyApp, log: LegacyLog): string {
   const fed = feedingTime(app, log);
   if (fed) return fed.slice(11, 16);
   const created = createdAt(log);
-  return created ? timeLabel(created) : '';
+  if (!created) return '';
+  if (isFoodLog(app, log)) return timeLabel(created);
+  const { label, nextDay } = careTime(app, log, created);
+  return (nextDay ? '次日 ' : '') + label;
 }
 
 function foodSummary(app: LegacyApp, foods: LegacyLog[], date: string, today: string): HistoryDay['foods'] {

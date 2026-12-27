@@ -36,13 +36,23 @@ export function DailyPage({ home, reminders, history, showingHistory, actions }:
             </button>
           </header>
           <Week week={home.week} actions={actions} />
-          <Reminders view={reminders} onRecord={actions.recordReminder} />
+          {/* 提醒说的是现在，点「记录」也记到今天，所以看以前的日子时不放 */}
+          <Reminders view={home.isToday ? reminders : null} onRecord={actions.recordReminder} />
           <Restock view={home.restock} onOpen={actions.openRestock} onHide={actions.hideRestock} />
           {home.beforeDawn && (
-            <div className="daily-before-dawn"><UiIcon name="moon" size={18} /><span>{home.beforeDawn.text}</span><button id="seeFeedingDayBtn" type="button" className="ios-btn-text" onClick={() => actions.selectDay(home.beforeDawn!.date)}>去看 ›</button></div>
+            <section id="dailyBeforeDawn" className="meal-today" aria-labelledby="dailyBeforeDawnTitle">
+              <div className={cx('meal-pad', !home.beforeDawn.shop && 'meal-pad--bare')}>
+                {home.beforeDawn.shop && <i className="meal-awning" aria-hidden="true" />}
+                <div className="meal-today-head">
+                  <TitleIcon tone="night"><UiIcon name="moon" size={18} /></TitleIcon>
+                  <div className="daily-dawn-copy"><h3 id="dailyBeforeDawnTitle" className="meal-title">{home.beforeDawn.title}</h3><p className="meal-sub">{home.beforeDawn.text}</p></div>
+                  <button id="seeFeedingDayBtn" type="button" className="ios-btn-text" onClick={() => actions.selectDay(home.beforeDawn!.date)}>去看 ›</button>
+                </div>
+              </div>
+            </section>
           )}
           <TodayPlanCard view={home.mealPlan} actions={actions.plan} />
-          <QuickFeed items={home.quickFeed} onFeed={actions.feed} />
+          <QuickFeed title={home.quickFeedTitle} items={home.quickFeed} onFeed={actions.feed} />
           <Totals totals={home.totals} />
           <section className="daily-detail-card" aria-labelledby="dailyDetailTitle">
             <div className="daily-heading daily-detail-heading">
@@ -106,7 +116,7 @@ const Week = memo(function Week({ week, actions }: { week: WeekView; actions: Da
   );
 });
 
-const QuickFeed = memo(function QuickFeed({ items, onFeed }: { items: DailyHomeView['quickFeed']; onFeed(itemId: string): void }) {
+const QuickFeed = memo(function QuickFeed({ title, items, onFeed }: { title: string; items: DailyHomeView['quickFeed']; onFeed(itemId: string): void }) {
   const track = useRef<HTMLDivElement>(null);
   // 右边还有内容时加渐隐。类名直接写在元素上，滚动时不用重新渲染。
   const syncFade = () => {
@@ -119,7 +129,7 @@ const QuickFeed = memo(function QuickFeed({ items, onFeed }: { items: DailyHomeV
   return (
     <div id="dailyQuickFeedBox" className={cx(!items.length && 'hidden-view')}>
       {items.length > 0 && <>
-        <p className="daily-support">快捷投喂</p>
+        <p className="daily-support">{title}</p>
         <div className="daily-quick-feed-strip">
           <div id="dailyQuickFeedTrack" className="filter-chips no-scrollbar" ref={track} onScroll={syncFade}>
             {items.map(item => (

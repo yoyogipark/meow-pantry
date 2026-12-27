@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import { UiIcon } from '../components/UiIcon';
+import { cx } from '../cx';
 import { CalendarIcon } from '../feed/parts';
 import { FoodRow } from './FoodRow';
 import { Cross } from './TodayPlan';
@@ -29,8 +30,8 @@ export function MealSheet({ view, actions, shell }: { view: MealSheetView; actio
         {skip && (
           <section className="meal-card">
             <div className="meal-card-head"><h4 className="meal-title">{skip.heading}</h4><span className="meal-sub">只改今天，餐单不变</span></div>
-            <div className="trip-places meal-skip" role="group" aria-label={skip.heading}>
-              {skip.options.map(({ to, label, note, selected }) => <button key={to} type="button" data-skip-to={to} aria-pressed={selected} onClick={() => actions.chooseSkip(to)}><b>{label}</b><small>{note}</small></button>)}
+            <div className={cx('trip-places meal-skip', skip.options.length > 3 && 'meal-skip--four')} role="group" aria-label={skip.heading}>
+              {skip.options.map(({ to, label, note, selected }) => <button key={String(to)} type="button" data-skip-to={String(to)} aria-pressed={selected} onClick={() => actions.chooseSkip(to)}><b>{label}</b><small>{note}</small></button>)}
             </div>
           </section>
         )}

@@ -135,6 +135,15 @@ async function load(name) {
   assert.deepEqual(eats(), [['breakfast', 7], ['late_night', 21, 1]], '接着往后加');
   skipDay({ lunch: '' });
   assert.deepEqual(eats(), [['breakfast', 7], ['dinner', 7, 1], ['late_night', 7]], '今天少吃一顿');
+  skipDay({ breakfast: ['lunch', 'dinner'] });
+  assert.deepEqual(eats(), [['lunch', 11], ['dinner', 10, 1], ['late_night', 7]], '平均分，除不尽的多给前面的');
+  assert.deepEqual(eats(today, 'lunch'), [['lunch', 11], ['dinner', 10, 1], ['late_night', 7]], '喂过一顿以后，后面的不变');
+  assert.deepEqual(readBook(structuredClone(four4)), four4, '分到几顿的也能存');
+  skipDay({ breakfast: ['lunch', 'dinner'], dinner: ['late_night'] });
+  assert.deepEqual(eats(), [['lunch', 11], ['late_night', 17, 1]], '分到的那顿也不喂了，接着往后加');
+  assert.deepEqual(core.splitFoods([{ ...dry(7.5) }], 2).map(([food]) => food.amount), [4.5, 3]);
+  assert.deepEqual(core.splitFoods([can(1)], 2).map(foods => foods.length), [1, 0], '罐头不拆');
+  assert.deepEqual([core.canSplit([dry(7)], 3), core.canSplit([dry(2)], 3), core.canSplit([dry(7), can(1)], 2)], [true, false, false]);
   skipDay({ lunch: 'dinner', dinner: 'lunch' });
   assert.deepEqual(eats(), [['breakfast', 7], ['late_night', 7]], '互相指着也不会卡住');
   putDay(four4, { date: today, planId: '罐', targets: wet, slots: { breakfast: '四' }, skips: { lunch: 'breakfast' } });
@@ -144,7 +153,7 @@ async function load(name) {
   assert.deepEqual(core.dayEntry(four4, today).skips, { lunch: 'dinner' });
   core.skipMeal(four4, core.dayEntry(four4, today), 'lunch');
   assert.deepEqual(core.dayEntry(four4, today), day, '恢复后不留痕迹');
-  assert.equal(readBook({ version: 1, days: [{ ...day, skips: { lunch: 'lunch', snack: '', dinner: '早上' } }] }).days[0].skips, undefined);
+  assert.equal(readBook({ version: 1, days: [{ ...day, skips: { lunch: 'lunch', snack: '', dinner: '早上', breakfast: [], late_night: ['dinner', 'late_night'] } }] }).days[0].skips, undefined);
 
   // 一勺多重：整袋减去按克喂的，再除以勺数；记得太少不算，差太多只提醒
   const pack = { size: 1500, grams: 0, scoops: 118, current: 12, days: 30, recorded: 30 };
