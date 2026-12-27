@@ -43,9 +43,18 @@ function Ask({ ask, actions }: { ask: DailyAsk; actions: DailyActions }) {
   );
 }
 
+/** 6 个字以内；英文和数字两个算一个字。 */
+const isShort = (note: string) => !note.includes('\n') && Array.from(note).reduce((width, letter) => width + (letter < '\u0100' ? 0.5 : 1), 0) <= 6;
+
 function Record({ record, actions }: { record: DailyRecord; actions: DailyActions }) {
   const { type, amount, time, reminder } = record;
-  const name = <p className="daily-card-title daily-record-name" title={record.tooltip}>{record.name}</p>;
+  // 短备注跟在商品名后面，不多占一行；长的单独放在下面
+  const short = record.note && isShort(record.note);
+  const name = (
+    <p className="daily-card-title daily-record-name" title={record.tooltip}>
+      <span>{record.name}{short && <>{' '}<span className="daily-record-note daily-record-note--short">{record.note}</span></>}</span>
+    </p>
+  );
   return (
     <li className={cx('daily-record', type !== 'food' && 'daily-record--' + type)} data-slot={record.slot}>
       <Paw />
@@ -63,7 +72,7 @@ function Record({ record, actions }: { record: DailyRecord; actions: DailyAction
           {record.brand && <span className="daily-record-brand">{' · ' + record.brand}</span>}
           {reminder && <span className="daily-record-next" data-reminder-tone={reminder.tone}>{' · 下次 ' + reminder.date + (reminder.suffix && ' · ' + reminder.suffix)}</span>}
         </p>
-        {record.note && <p className="daily-record-note">{record.note}</p>}
+        {record.note && !short && <p className="daily-record-note">{record.note}</p>}
       </div>
       <div className="daily-record-amount">
         <strong>
