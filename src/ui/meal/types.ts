@@ -27,6 +27,8 @@ export interface MealMini {
   slot: RowSlot;
   label: string;
   fed: boolean;
+  /** 今天不喂；点一下可以恢复。 */
+  skipped: boolean;
   /** 后面的那顿已经开始了，这顿还没记。 */
   late: boolean;
   /** 打开了「照常喂不用记」：没记也会按餐单补上，不催。 */
@@ -96,7 +98,8 @@ export interface PlanPageView {
   /** 照常喂不用记。 */
   auto: boolean;
 }
-export interface MealSheetView { key: number; title: string; heading: string; late: string; time: string; timeText: string; foods: FoodRowView[]; saveLabel: string; ready: boolean }
+export interface MealSheetView { key: number; title: string; heading: string; late: string; time: string; timeText: string; foods: FoodRowView[]; saveLabel: string; ready: boolean; /** 零食没有「这顿今天不喂」。 */ canSkip: boolean; /** 正在选不喂的那顿份量加到哪儿。 */ skip: SkipView | null }
+export interface SkipView { heading: string; options: { to: PlanSlot | ''; label: string; note: string; selected: boolean }[] }
 export interface PickerView { key: number; title: string; message: string; options: { id: string; cover: Cover; name: string; detail: string }[]; chosen: string; ok: string }
 
 // ---- 出门 ----
@@ -146,7 +149,7 @@ export interface PlanCardActions {
   setUp(): void;
   closeHint(): void;
   choosePlan(id: string): void;
-  /** 点小卡：没喂的和零食换到大卡上，喂过的跳到当日明细。 */
+  /** 点小卡：没喂的和零食换到大卡上，喂过的跳到当日明细，今天不喂的问要不要恢复。 */
   view(slot: RowSlot): void;
   record(slot: RowSlot): void;
   adjust(slot: RowSlot): void;
@@ -178,7 +181,7 @@ export interface PlanPageActions extends FoodActions {
   setAuto(on: boolean): void;
   typeScoop(key: string, text: string): void;
 }
-export interface MealSheetActions extends FoodActions { close(): void; save(): void; changeTime(time: string): void; addFood(): void }
+export interface MealSheetActions extends FoodActions { close(): void; save(): void; changeTime(time: string): void; addFood(): void; /** 换到「今天不喂」，再点换回来。 */ toggleSkip(): void; chooseSkip(to: PlanSlot | ''): void }
 export interface PickerActions { choose(id: string): void; confirm(): void; close(): void }
 export interface MealShell {
   mountFloatBack(options: { button: HTMLElement; tag: HTMLElement; root: HTMLElement; onBack(): void }): { disconnect(): void } | null;

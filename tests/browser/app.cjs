@@ -202,6 +202,13 @@ function createApp(page) {
       await page.tap(`[data-meal-adjust=${slot}]`);
     },
     saveMealSheet: () => page.tap('#saveMealRecordBtn'),
+    /** 「有变化」里点「这顿今天不喂」，选份量加到哪一顿（空的是今天少吃）。 */
+    async skipMeal(slot, to) {
+      await app.adjustMeal(slot);
+      await page.tap('#skipMealBtn', '这顿今天不喂');
+      if (to !== undefined) await page.tap(`[data-skip-to="${to}"]`);
+      await app.saveMealSheet();
+    },
     mealSheetOpen: () => page.has('#mealRecordTitle'),
 
     // ---- 喂养分析 ----

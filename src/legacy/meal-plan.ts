@@ -3,7 +3,7 @@
 import { tookStock } from '../actions/logs';
 import type { FoodCategory } from '../core/forecast';
 import {
-  awayOn, closestPlan, dailyAverage, dayEntry, mealOn, mealSlots, noTargets, planCategories, planOn, planTargets, putDay, readBook, suggestPlans, targetsOn,
+  awayOn, closestPlan, dailyAverage, dayEntry, mealOn, mealSlots, noTargets, planCategories, planOn, planTargets, putDay, readBook, skipsOn, suggestPlans, targetsOn, withoutSkipped,
   type FedRow, type MealPlan, type PlanBook, type PlanFood, type PlanMeal, type PlanOption, type PlanSlot, type RowSlot, type Targets
 } from '../core/meal-plan';
 import { mealCategory } from './daily-view';
@@ -300,11 +300,19 @@ function pieceGrams(app: LegacyApp, food: PlanFood, fed: readonly LegacyLog[] = 
 }
 export const targetsOfPlan = (app: LegacyApp, plan: MealPlan): Targets => planTargets(plan.meals, food => pieceGrams(app, food));
 
-/** 今天要喂的几顿：现在这份餐单的，加上换之前已经喂过的。 */
+/** 今天要喂的几顿：现在这份餐单的，加上换之前已经喂过的；今天不喂的去掉，份量加到选好的那顿。 */
 export function mealsToday(app: LegacyApp, book: PlanBook, today: string): PlanMeal[] {
   const fed = fedOn(app, today), plan = planOn(book, today);
-  return mealSlots.map(slot => fed.has(slot) ? mealOn(book, today, slot) : plan?.meals.find(meal => meal.slot === slot)).filter(meal => meal != null);
+  const meals = mealSlots.map(slot => fed.has(slot) ? mealOn(book, today, slot) : plan?.meals.find(meal => meal.slot === slot)).filter(meal => meal != null);
+  return withoutSkipped(book, today, meals, Array.from(fed.keys()));
 }
+/** 今天不喂的几顿，只列现在这份餐单里有的。 */
+export function skippedToday(app: LegacyApp, book: PlanBook, today: string): PlanSlot[] {
+  const skips = skipsOn(book, today, Array.from(fedOn(app, today).keys())), plan = planOn(book, today);
+  return mealSlots.filter(slot => skips[slot] !== undefined && plan?.meals.some(meal => meal.slot === slot));
+}
+/** 今天排了哪几顿，不喂的也算：用来看这一顿是不是过了时间。 */
+export const slotsToday = (app: LegacyApp, book: PlanBook, today: string): PlanSlot[] => [...mealsToday(app, book, today).map(meal => meal.slot), ...skippedToday(app, book, today)];
 /** 今日餐单上的一格吃什么。 */
 export const rowToday = (app: LegacyApp, book: PlanBook, today: string, slot: RowSlot): PlanFood[] | undefined =>
   slot === 'snack' ? book.snacks.length ? book.snacks : undefined : mealsToday(app, book, today).find(meal => meal.slot === slot)?.foods;

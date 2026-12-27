@@ -120,6 +120,32 @@ async function load(name) {
   assert.deepEqual(readBook({ version: 1, auto }).auto, auto, '备份里带着');
   assert.equal(readBook({ version: 1, auto: { from: '昨天' } }).auto, undefined);
 
+  // 这顿今天不喂：只管当天，份量加到选好的那顿
+  const today = '2026-12-10', four4 = readBook({ version: 1, enabled: true, plans: [plan('四', ['breakfast', dry(7)], ['lunch', dry(7)], ['dinner', dry(7), can(1)], ['late_night', dry(7)]), plan('罐', ['breakfast', can(1)], ['lunch', can(1)])] });
+  const skipDay = skips => { putDay(four4, { date: today, planId: '四', targets, ...skips && { skips } }); };
+  const eats = (date = today, ...fed) => core.withoutSkipped(four4, date, planOn(four4, date).meals, fed).map(({ slot, foods }) => [slot, ...foods.map(food => food.amount)]);
+  skipDay({ lunch: 'dinner' });
+  assert.deepEqual(eats(), [['breakfast', 7], ['dinner', 14, 1], ['late_night', 7]]);
+  assert.deepEqual(eats('2026-12-11').length, 4, '第二天自动恢复');
+  assert.deepEqual(eats(today, 'lunch').map(([, amount]) => amount), [7, 7, 7, 7], '后来还是喂了，就不算不喂');
+  assert.deepEqual(missed(four4, today, 'breakfast'), ['dinner', 'late_night'], '第二天不补不喂的那顿');
+  assert.equal(core.missedMeals(four4, today, ['breakfast'])[0].foods[0].amount, 14, '补的时候带上加过来的份量');
+  assert.deepEqual(readBook(structuredClone(four4)), four4, '备份里带着');
+  skipDay({ lunch: 'dinner', dinner: 'late_night' });
+  assert.deepEqual(eats(), [['breakfast', 7], ['late_night', 21, 1]], '接着往后加');
+  skipDay({ lunch: '' });
+  assert.deepEqual(eats(), [['breakfast', 7], ['dinner', 7, 1], ['late_night', 7]], '今天少吃一顿');
+  skipDay({ lunch: 'dinner', dinner: 'lunch' });
+  assert.deepEqual(eats(), [['breakfast', 7], ['late_night', 7]], '互相指着也不会卡住');
+  putDay(four4, { date: today, planId: '罐', targets: wet, slots: { breakfast: '四' }, skips: { lunch: 'breakfast' } });
+  assert.deepEqual(core.withoutSkipped(four4, today, [mealOn(four4, today, 'breakfast')], ['breakfast']).map(meal => meal.foods.map(food => [food.category, food.amount])), [[['dry', 14]]], '喂过以后换餐单，加过来的份量仍按原来那份');
+  const day = { date: today, planId: '四', targets };
+  core.skipMeal(four4, day, 'lunch', 'dinner');
+  assert.deepEqual(core.dayEntry(four4, today).skips, { lunch: 'dinner' });
+  core.skipMeal(four4, core.dayEntry(four4, today), 'lunch');
+  assert.deepEqual(core.dayEntry(four4, today), day, '恢复后不留痕迹');
+  assert.equal(readBook({ version: 1, days: [{ ...day, skips: { lunch: 'lunch', snack: '', dinner: '早上' } }] }).days[0].skips, undefined);
+
   // 一勺多重：整袋减去按克喂的，再除以勺数；记得太少不算，差太多只提醒
   const pack = { size: 1500, grams: 0, scoops: 118, current: 12, days: 30, recorded: 30 };
   assert.deepEqual(weighScoop(pack), { grams: 12.7, far: false });
