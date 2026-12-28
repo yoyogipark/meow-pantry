@@ -1667,7 +1667,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 .forecast-package-status button:focus-visible { outline-offset: -1px; }
 
 /* Daily feeding and history */
-.daily-stack, .daily-history-days { display: grid; gap: var(--card-gap); min-width: 0; }
+.daily-stack { display: grid; gap: var(--card-gap); min-width: 0; }
 .daily-stack { grid-template-columns: minmax(0, 1fr); }
 .daily-heading {
   display: flex;
@@ -1773,19 +1773,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 .daily-record-menu summary::-webkit-details-marker { display: none; }
 .daily-record-menu .daily-record-menu-items { inset: calc(100% + 10px) 0 auto auto; z-index: 5; width: 148px; }
 .daily-record-menu[open] .daily-record-more { color: var(--text-title); }
-.daily-history-day {
-  grid-template-columns: var(--daily-history-date-width) minmax(0, 1fr) auto;
-}
-.daily-history-date, .daily-history-copy { min-width: 0; }
-.daily-history-date { justify-items: center; }
-.daily-history-date strong { color: var(--text-main); }
-.daily-history-copy > .daily-history-totals,
-.daily-history-copy > .daily-history-projects { white-space: normal; overflow-wrap: anywhere; }
-.daily-history-foods { gap: 3px; color: var(--text-muted); font-size: var(--fs-caption); }
-
-.daily-history-copy > .daily-history-today { justify-self: start; }
-.daily-history-day > :last-child { white-space: nowrap; }
-.daily-history-end { text-align: center; }
+.daily-history-end { margin: var(--space-16) 0 0; text-align: center; }
 
 .daily-quick-feed-strip { position: relative; min-width: 0; }
 .daily-quick-feed-strip.has-more::after {
@@ -2108,12 +2096,10 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 #dailyMedReminders { display: grid; gap: var(--space-6); margin: var(--space-4) 0 0; }
 
 [data-reminder-tone="warning"] {
-  --reminder-bg: var(--status-warning-bg);
   --reminder-ink: var(--status-warning-text);
   --reminder-edge: var(--theme-reminder-edge-1);
 }
 [data-reminder-tone="danger"] {
-  --reminder-bg: var(--status-danger-bg);
   --reminder-ink: var(--status-danger-text);
   --reminder-edge: var(--theme-reminder-edge-2);
 }
@@ -2190,12 +2176,10 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 
 @media (prefers-color-scheme: dark) {
   [data-reminder-tone="warning"] {
-    --reminder-bg: var(--theme-reminder-bg-1);
     --reminder-ink: var(--theme-reminder-ink-1);
     --reminder-edge: var(--theme-reminder-edge-3);
   }
   [data-reminder-tone="danger"] {
-    --reminder-bg: var(--theme-reminder-bg-2);
     --reminder-ink: var(--theme-reminder-ink-2);
     --reminder-edge: var(--theme-reminder-edge-4);
   }
@@ -2204,7 +2188,6 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
     --text-main: var(--theme-reminder-text-main-1);
     --text-muted: var(--theme-reminder-text-muted-1);
   }
-  .daily-reminder { background: var(--reminder-bg, transparent); }
   #dismissBackupBannerBtn > span { background: var(--card-bg); border-color: var(--accent-edge); }
 }
 

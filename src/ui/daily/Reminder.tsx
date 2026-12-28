@@ -1,4 +1,4 @@
-// 记录下面的「下次 12月10日 · 还有 8 天」。历史页的卡片整张是按钮，里面不能放 <p>，所以用 <span>。
+// 提醒的铃铛和「下次」日期。
 
 import type { RecordReminder } from './types';
 
@@ -10,12 +10,6 @@ export function BellIcon() {
   );
 }
 
-export function ReminderLine({ reminder, as: Tag }: { reminder: RecordReminder; as: 'p' | 'span' }) {
-  return (
-    <Tag className="daily-support daily-reminder" data-reminder-tone={reminder.tone}>
-      <BellIcon />
-      <span className="daily-reminder-date">{'下次 ' + reminder.date}</span>
-      {reminder.suffix && <span className="daily-reminder-suffix">{' · ' + reminder.suffix}</span>}
-    </Tag>
-  );
-}
+/** 历史记录里的「下次 12月30日」。 */
+export const NextDue = ({ reminder }: { reminder: RecordReminder }) =>
+  <span className="daily-history-next" data-reminder-tone={reminder.tone}>{'下次 ' + reminder.date + (reminder.suffix && ' · ' + reminder.suffix)}</span>;

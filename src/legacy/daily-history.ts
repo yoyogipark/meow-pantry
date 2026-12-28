@@ -1,7 +1,7 @@
-// 整理历史记录：每天吃了多少、是否达标、用药和护理。
+// 整理历史记录：每天吃了多少、是否达标、用药，护理排成月历。
 
-import type { HistoryBlock, HistoryDay, HistoryFilter, HistoryView, RecordType } from '../ui/daily/types';
-import { careReminder, careTime, clockSeconds, createdAt, feedingTime, isCareLog, knownBrand, mealCategory, nursingProjects, recordType, recordTypes, staples, timeLabel } from './daily-view';
+import type { CareDay, CareMonth, HistoryBlock, HistoryDay, HistoryFilter, HistoryView, RecordType } from '../ui/daily/types';
+import { careReminder, careTime, createdAt, feedingTime, isCareLog, knownBrand, mealCategory, nursingProjects, recordType, recordTypes, sortedRecords, staples, timeLabel } from './daily-view';
 import { correctedAmount, countPieces, isFoodLog, logProduct } from './feeding-amount';
 import type { LegacyApp, LegacyLog } from './globals';
 import { dayTargets, isAway } from './meal-plan';
@@ -16,28 +16,34 @@ export function buildHistoryView(app: LegacyApp, logsByDate: Map<string, LegacyL
   const days = all.map(([date, logs]) => ({ date, logs: filter === 'all' ? logs : logs.filter(log => recordType(app, log) === filter) }))
     .filter(day => day.logs.length);
   const typeName = filter === 'all' ? '' : recordTypes[filter];
-  const months = new Map<string, HistoryDay[]>();
-  for (const { date, logs } of days.slice(0, limit)) {
-    const month = date.slice(0, 7);
-    if (!months.has(month)) months.set(month, []);
-    months.get(month)!.push(historyDay(app, date, logs, filter, today));
+  const latest = latestCare(app, logsByDate);
+  const byMonth = new Map<string, typeof days>();
+  let shown = 0;
+  for (const day of days) {
+    const key = day.date.slice(0, 7);
+    // 护理是一整个月的月历，不从中间断开
+    if (shown >= limit && !(filter === 'nursing' && byMonth.has(key))) break;
+    byMonth.set(key, [...byMonth.get(key) ?? [], day]);
+    shown++;
   }
   return {
     count: filter === 'medication' ? `用药 · 共 ${days.reduce((sum, day) => sum + day.logs.length, 0)} 次`
       : `${typeName && typeName + ' · '}共 ${days.length} 天有记录`,
     filter,
     emptyTypes: (Object.keys(recordTypes) as RecordType[]).filter(type => !types.has(type)),
-    months: Array.from(months, ([key, shown]) => ({
-      key, title: Utils.formatMonthLabel(key), days: shown,
-      count: `${Utils.formatQuantity(days.filter(day => day.date.slice(0, 7) === key).length, '天')}有${typeName}记录`
+    months: Array.from(byMonth, ([key, month]) => ({
+      key, title: Utils.formatMonthLabel(key),
+      count: `${Utils.formatQuantity(days.filter(day => day.date.slice(0, 7) === key).length, '天')}有${typeName}记录`,
+      days: filter === 'nursing' ? [] : month.map(({ date, logs }) => historyDay(app, date, logs, filter, today, latest)),
+      care: filter === 'nursing' ? careMonth(app, key, month, today, latest) : null
     })),
     emptyText: `这段时间没有${typeName}记录`,
-    hasMore: days.length > limit
+    hasMore: days.length > shown
   };
 }
 
-function historyDay(app: LegacyApp, date: string, logs: LegacyLog[], filter: HistoryFilter, today: string): HistoryDay {
-  const foods = (filter === 'food' ? ordered(app, logs) : logs).filter(log => isFoodLog(app, log));
+function historyDay(app: LegacyApp, date: string, dayLogs: LegacyLog[], filter: HistoryFilter, today: string, latest: Map<string, LegacyLog>): HistoryDay {
+  const logs = sortedRecords(app, dayLogs), foods = logs.filter(log => isFoodLog(app, log));
   return {
     date,
     day: Number(date.slice(-2)),
@@ -45,52 +51,59 @@ function historyDay(app: LegacyApp, date: string, logs: LegacyLog[], filter: His
     isToday: date === today,
     // 旧记录里有营养品记在餐次上的：算喂食，但没有食品可以合计
     foods: foods.length || filter === 'food' ? foodSummary(app, foods, date, today) : null,
+    clock: filter === 'food' ? foods.map(log => clockLabel(app, log)).filter(Boolean) : [],
     medication: filter === 'all' ? careNames(app, logs, 'medication') : '',
     nursing: filter === 'all' ? careNames(app, logs, 'nursing') : '',
-    blocks: filter === 'medication' ? ordered(app, logs).map(log => medicationBlock(app, log))
-      : filter === 'nursing' ? ordered(app, logs).flatMap(log => nursingBlocks(app, log)) : []
+    blocks: filter === 'medication' ? logs.map(log => medicationBlock(app, log, latest)) : []
   };
 }
 
-/** 喂食在前；再按时间，没有时间的按餐次。存储里新的在前，先倒过来。 */
-function ordered(app: LegacyApp, logs: LegacyLog[]): LegacyLog[] {
-  const { Utils } = app;
-  const slots = Utils.mealSlotOptions().map(slot => slot.id).filter(id => id !== 'care').concat('other');
-  const meal = (log: LegacyLog) => { const index = slots.indexOf(Utils.normalizeMealSlot(log.mealSlot)); return index < 0 ? slots.length : index; };
-  return logs.slice().reverse().sort((a, b) => {
-    const care = Number(!isFoodLog(app, a)) - Number(!isFoodLog(app, b));
-    if (care) return care;
-    const [first, second] = [clockSeconds(a), clockSeconds(b)];
-    if (first !== null && second !== null) return first - second;
-    if (first !== null || second !== null) return first !== null ? -1 : 1;
-    return meal(a) - meal(b);
-  });
+/** 一条用药或护理记录里做的事：护理一次可以做几项。 */
+const careKeys = (app: LegacyApp, log: LegacyLog): string[] => {
+  if (recordType(app, log) === 'nursing') return nursingProjects(log);
+  const product = logProduct(app, log);
+  return [JSON.stringify([product.brand, product.name, log.category])];
+};
+
+/** 每种药、每项护理最近的那一条。「下次」只写在它上面：后来又做过的，以前写的下次就过时了。 */
+function latestCare(app: LegacyApp, logsByDate: Map<string, LegacyLog[]>): Map<string, LegacyLog> {
+  const latest = new Map<string, LegacyLog>();
+  for (const [, logs] of Array.from(logsByDate).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
+    for (const log of sortedRecords(app, logs.filter(row => !isFoodLog(app, row)))) {
+      for (const key of careKeys(app, log)) latest.set(key, log);
+    }
+  }
+  return latest;
 }
 
 function clockLabel(app: LegacyApp, log: LegacyLog): string {
   const fed = feedingTime(app, log);
-  if (fed) return fed.slice(11, 16);
+  if (fed) return (fed.slice(0, 10) === app.Utils.shiftDaysFromDate(log.date, 1) ? '次日 ' : '') + fed.slice(11, 16);
   const created = createdAt(log);
-  if (!created) return '';
+  // 按餐单补上的不知道几点喂的
+  if (!created || log.auto) return '';
   if (isFoodLog(app, log)) return timeLabel(created);
   const { label, nextDay } = careTime(app, log, created);
   return (nextDay ? '次日 ' : '') + label;
 }
 
 function foodSummary(app: LegacyApp, foods: LegacyLog[], date: string, today: string): HistoryDay['foods'] {
-  const names = new Map<string, string>();
+  const names = new Map<string, { name: string; count: number; meal: boolean }>();
   for (const log of foods) {
     const key = log.itemId ? 'id:' + log.itemId : JSON.stringify([log.brand || '', log.name || '']);
-    if (!names.has(key)) names.set(key, logProduct(app, log).name);
+    const entry = names.get(key) ?? { name: logProduct(app, log).name, count: 0, meal: mealCategory(app, log) !== 'treat' };
+    entry.count++;
+    names.set(key, entry);
   }
+  // 正餐在前、喂得多的在前，一样多的先喂的在前
+  const products = Array.from(names.values()).sort((a, b) => Number(b.meal) - Number(a.meal) || b.count - a.count);
   return {
     totals: foodTotals(app, foods),
     // 凌晨 2 点前，前一天还没喂完，先不下结论
     status: targetStatus(app, foods, date, date === app.Utils.getFeedingDate() ? date : today),
     times: app.Utils.formatQuantity(foods.length, '次'),
-    firstName: names.values().next().value ?? '',
-    more: names.size > 1 ? ` 等${names.size}种` : '',
-    clock: foods.map(log => clockLabel(app, log)).filter(Boolean).sort().join(' · ')
+    names: Array.from(new Set(products.map(product => product.name))),
+    kinds: products.length
   };
 }
 
@@ -132,7 +145,7 @@ function targetStatus(app: LegacyApp, foods: LegacyLog[], date: string, today: s
 /** 例如「梳毛 ×2 · 剪指甲」。 */
 function careNames(app: LegacyApp, logs: LegacyLog[], type: 'medication' | 'nursing'): string {
   const entries = new Map<string, { name: string; count: number }>();
-  for (const log of ordered(app, logs).filter(row => recordType(app, row) === type)) {
+  for (const log of logs.filter(row => recordType(app, row) === type)) {
     for (const name of new Set(type === 'nursing' ? nursingProjects(log) : [logProduct(app, log).name])) {
       const key = type === 'nursing' ? name : log.itemId ? 'id:' + log.itemId : JSON.stringify([log.brand || '', name]);
       const entry = entries.get(key);
@@ -143,20 +156,47 @@ function careNames(app: LegacyApp, logs: LegacyLog[], type: 'medication' | 'nurs
   return Array.from(entries.values(), ({ name, count }) => name + (count > 1 ? ' ×' + count : '')).join(' · ');
 }
 
-function medicationBlock(app: LegacyApp, log: LegacyLog): HistoryBlock {
+const nextDue = (app: LegacyApp, log: LegacyLog, type: RecordType, isLatest: boolean) =>
+  isLatest && !log.reminderDone ? careReminder(app, log, type, app.Utils.getTodayStr()) : null;
+
+function medicationBlock(app: LegacyApp, log: LegacyLog, latest: Map<string, LegacyLog>): HistoryBlock {
   const product = logProduct(app, log);
   return {
     name: product.name,
     outcome: log.medicationOutcome ? app.getMedicationOutcomeInfo(log.medicationOutcome) : null,
     amount: correctedAmount(app, log),
-    detail: [knownBrand(product) || String(log.note || '').trim(), clockLabel(app, log)].filter(Boolean).join(' · '),
-    time: '',
-    reminder: isCareLog(app, log) ? careReminder(app, log, 'medication', app.Utils.getTodayStr()) : null
+    detail: [clockLabel(app, log), knownBrand(product) || String(log.note || '').trim()].filter(Boolean).join(' · '),
+    reminder: isCareLog(app, log) ? nextDue(app, log, 'medication', latest.get(careKeys(app, log)[0]!) === log) : null
   };
 }
 
-function nursingBlocks(app: LegacyApp, log: LegacyLog): HistoryBlock[] {
-  return nursingProjects(log).map(name => ({
-    name, outcome: null, amount: '', detail: '', time: clockLabel(app, log), reminder: careReminder(app, log, 'nursing', app.Utils.getTodayStr())
-  }));
+/** 护理的月历：周一开头，一格一天。 */
+function careMonth(app: LegacyApp, month: string, days: { date: string; logs: LegacyLog[] }[], today: string, latest: Map<string, LegacyLog>): CareMonth {
+  const { Utils } = app;
+  const byDate = new Map(days.map(day => [day.date, sortedRecords(app, day.logs)]));
+  const [year, number] = month.split('-').map(Number) as [number, number];
+  const lead = (new Date(year, number - 1, 1).getDay() + 6) % 7, length = new Date(year, number, 0).getDate();
+  const cells = Array.from({ length: Math.ceil((lead + length) / 7) * 7 }, (_, index): CareDay | null => {
+    const day = index - lead + 1;
+    if (day < 1 || day > length) return null;
+    const date = `${month}-${String(day).padStart(2, '0')}`;
+    const items = (byDate.get(date) ?? []).flatMap(log => nursingProjects(log).map(name => ({
+      name, iconHtml: Utils.nursingProjectIcon(name), time: clockLabel(app, log), reminder: nextDue(app, log, 'nursing', latest.get(name) === log)
+    })));
+    return {
+      date, day, isToday: date === today, isFuture: date > today, title: Utils.formatSentenceDate(date) + ' ' + Utils.getWeekdayName(date), items,
+      // 同一项做了两次只盖一个
+      stamps: Array.from(new Map(items.map(item => [item.name, item.iconHtml])), ([name, iconHtml]) => ({ name, iconHtml }))
+    };
+  });
+  const totals = new Map<string, { name: string; iconHtml: string; count: number }>();
+  for (const { name, iconHtml } of cells.flatMap(cell => cell?.items ?? [])) {
+    const entry = totals.get(name) ?? { name, iconHtml, count: 0 };
+    entry.count++;
+    totals.set(name, entry);
+  }
+  return {
+    weeks: Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7)),
+    totals: Array.from(totals.values()).sort((a, b) => b.count - a.count).map(entry => ({ ...entry, count: Utils.formatQuantity(entry.count, '次') }))
+  };
 }

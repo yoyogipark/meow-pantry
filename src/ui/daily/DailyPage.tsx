@@ -5,6 +5,7 @@ import { UiIcon } from '../components/UiIcon';
 import { cx } from '../cx';
 import { TodayPlanCard } from '../meal/TodayPlan';
 import { useRemeasure } from '../useRemeasure';
+import { CalendarCat } from './CalendarCat';
 import { History } from './History';
 import { RecordList } from './RecordList';
 import { Reminders } from './Reminders';
@@ -25,9 +26,7 @@ export function DailyPage({ home, reminders, history, showingHistory, actions }:
               <h2 className="page-title">每日记录</h2>
               <p id="dailyDateLabel" className="daily-support">{home.dateLabel}</p>
             </div>
-            <span className="page-hero-cat" aria-hidden="true">
-              <svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg"><use href="#header-cat-face" /><use href="#header-cat-paws" /></svg>
-            </span>
+            <CalendarCat />
             <button id="openQuickFeedBtn" type="button" className="btn-feed page-hero-action" aria-label="记录" onClick={actions.add}>
               <svg className="btn-feed__icon" width="14" height="14" aria-hidden="true" viewBox="0 0 24 24">
                 <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />

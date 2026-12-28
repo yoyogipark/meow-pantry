@@ -40,7 +40,6 @@
   --card-gap: 8px;
   --action-height: 40px;
   --status-progress-height: 6px;
-  --daily-history-date-width: 44px;
   --inline-icon-size: 14px;
   --icon-tile-size: 28px;      /* 圆角方块图标：基本资料卡片标题、卡片 ⋮ 菜单、确认开封面板共用 */
   --icon-tile-radius: var(--radius-10);
@@ -168,8 +167,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --theme-reminder-edge-2: #E7AC9E;
   --theme-reminder-edge-3: #876A32;
   --theme-reminder-edge-4: #9B5B4F;
-  --theme-reminder-bg-1: #3C2D15;
-  --theme-reminder-bg-2: #432724;
   --theme-reminder-ink-1: #FFDF99;
   --theme-reminder-ink-2: #FFB8AA;
   --theme-reminder-card-bg-1: #302620;
@@ -841,7 +838,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-fff1e4: #fff1e4;
   --palette-b9a592: #b9a592;
   --palette-fbe3cc: #fbe3cc;
-  --palette-e8933f: #e8933f;
   --palette-5a3c1e: #5a3c1e;
   --palette-7a6652: #7a6652;
   --palette-f6ddc4: #f6ddc4;
@@ -912,8 +908,6 @@ html:has(#viewSettings:not(.hidden-view)) {
   --palette-f8dce3: #f8dce3;
   --palette-f5b5c0: #f5b5c0;
   --palette-ffe0e5: #ffe0e5;
-  --palette-b0868c: #b0868c;
-  --palette-a8444e: #a8444e;
 }
 
 /* 共通阴影 / 遮罩 / 蒙层 token（DESIGN-SYSTEM.md §2）：组件样式里不写 rgba()，只引用这里 */
@@ -972,13 +966,13 @@ html:has(#viewSettings:not(.hidden-view)) {
   }
 }
 
-/* 记录弹窗（自动记开封 / 扣减库存 / 开关）、每日记录的历史页（日期块按记录类型、状态胶囊）、档案首页就医卡文字 */
+/* 记录弹窗（自动记开封 / 扣减库存 / 开关）、每日记录的历史页（日期块按记录类型、用药和护理的小猫爪）、档案首页就医卡文字 */
 :root {
   --feed-open-bg: #EEF5E2; --feed-open-border: #D6E5BA; --feed-open-ink: #6B8A2E;
   --feed-deduct-bg: #FFF7EA; --feed-deduct-border: #F5E6CC;
   --history-food-bg: #FFF7EA; --history-today-bg: #FBE3CC; --history-med-bg: #EEF4DA;
-  --history-nursing-bg: #E5EFFB; --history-nursing-ink: #3F72B8; --history-danger-ink: #A8444E;
-  --history-ok-bg: #E1F0DD; --history-low-bg: #F9EBDA; --history-over-bg: #F9EDD0;
+  --history-danger-ink: #A8444E;
+  --history-med-paw: #A9C27A; --history-nursing-paw: #A5C2E5;
   --cp-medical-ink: #1F5A33;
 }
 @media (prefers-color-scheme: dark) {
@@ -986,8 +980,8 @@ html:has(#viewSettings:not(.hidden-view)) {
     --feed-open-bg: var(--tone-fresh-bg); --feed-open-border: var(--tone-fresh-border); --feed-open-ink: var(--tone-fresh-text);
     --feed-deduct-bg: #33281E; --feed-deduct-border: #5A3D22;
     --history-food-bg: #33281E; --history-today-bg: #4A3222; --history-med-bg: var(--tone-fresh-bg);
-    --history-nursing-bg: #22303F; --history-nursing-ink: #9CC0EE; --history-danger-ink: var(--tone-expired-text);
-    --history-ok-bg: var(--tone-fresh-bg); --history-low-bg: var(--tone-soon-bg); --history-over-bg: var(--tone-soon-bg);
+    --history-danger-ink: var(--tone-expired-text);
+    --history-med-paw: #8CA663; --history-nursing-paw: #7F9CBD;
     --cp-medical-ink: #B9D08A;
   }
 }

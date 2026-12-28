@@ -4888,18 +4888,28 @@ async function run() {
         log('summary-med-2', { date: '2026-12-01', category: 'med', name: '测试药品', amount: '2粒', note: '另一次' })
       ];
       ui.openDailyHistory();
-      assert.equal(historyDay('2026-12-01').querySelector('.daily-history-foods').textContent, '4次 · 同名食品 等3种');
+      assert.equal(historyDay('2026-12-01').querySelector('.daily-history-foods').textContent, '4次 · 同名食品、冻干食品 等3种', '同名的只写一次');
       assert.equal(historyDay('2026-12-01').querySelector('.daily-history-totals').textContent,
         '猫粮 68g · 湿粮 12g · 冻干 2g');
       assert.equal(historyDay('2026-12-01').querySelector('.daily-history-status').textContent, '超17g');
       assert.match(historyDay('2026-12-01').querySelector('.daily-history-cat[data-record-type="nursing"]').textContent, /梳毛 ×2/);
       assert.match(historyDay('2026-12-01').querySelector('.daily-history-cat[data-record-type="medication"]').textContent, /测试药品 ×2/);
       assert.equal(historyDay('2026-12-01').querySelector('.daily-history-today').textContent, '今天');
-      assert.equal(historyDay('2026-12-01').lastElementChild.textContent, '›');
       ui.filterDailyHistory('nursing');
       assert.equal(el('dailyHistoryCount').textContent, '护理 · 共 1 天有记录');
-      assert.match(historyDay('2026-12-01').textContent, /梳毛/);
-      assert.doesNotMatch(historyDay('2026-12-01').textContent, /测试药品/);
+      assert.equal(historyDay('2026-12-01'), null, '护理是月历，没有一天一行');
+      const careText = css => Array.from(el('dailyHistoryList').querySelectorAll(css), node => node.textContent);
+      assert.deepEqual(careText('.care-totals li'), ['梳毛2次', '剪指甲1次', '刷牙1次']);
+      const careDay = () => el('dailyHistoryList').querySelector('[data-care-day="2026-12-01"]');
+      assert.equal(careDay().getAttribute('aria-label'), '12月1日 周二，剪指甲、梳毛、刷牙', '同一项做了两次只盖一个图标');
+      assert.equal(el('dailyHistoryList').querySelectorAll('[data-care-day]').length, 1);
+      careDay().click();
+      await settle();
+      assert.deepEqual(careText('.care-items strong'), ['剪指甲', '梳毛', '梳毛', '刷牙'], '点一天，下面写那天的每一项');
+      assert.ok(historyDay('2026-12-01'), '从这里去那一天');
+      careDay().click();
+      await settle();
+      assert.equal(careText('.care-totals li').length, 3, '再点一次回到次数');
       ui.filterDailyHistory('medication');
       assert.equal(historyDay('2026-12-01').querySelector('.daily-history-med-name').textContent, '测试药品');
       assert.equal(el('dailyHistoryCount').textContent, '用药 · 共 2 次');
@@ -4919,7 +4929,7 @@ async function run() {
         log('unknown-amount', { date: '2026-12-01', category: 'can', name: '未知份量', amount: '1份' })
       ];
       ui.renderDailyView();
-      assert.equal(historyDay('2026-12-01').querySelector('.daily-history-foods').textContent, '4次 · 同名食品 等3种',
+      assert.equal(historyDay('2026-12-01').querySelector('.daily-history-foods').textContent, '4次 · 同名食品、未知份量 等3种',
         'without a food ID, brand and name identify a food independently of portions');
       assert.equal(historyDay('2026-12-01').querySelector('.daily-history-totals').textContent,
         '猫粮 30g · 湿粮（部分份量无法换算）');

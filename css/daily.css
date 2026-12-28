@@ -442,16 +442,17 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .daily-record-copy { display: contents; }
 .daily-record-copy > * { grid-column: 3; min-width: 0; margin: 0; }
 .daily-record:not(.daily-record--ask) .daily-record-copy > .daily-support { grid-column: 3 / span 2; grid-row: 2; }
-/* 品名和份量之间一排小点，像菜单上的价目；用药的表情跟着品名，点线排在表情后面 */
-.daily-record-copy > .daily-record-name, .daily-record-title-line { display: flex; align-items: baseline; gap: var(--space-8); }
-:is(.daily-record-copy > .daily-record-name, .daily-record-title-line)::after { content: ""; flex: 1; min-width: 14px; border-bottom: 2px dotted var(--note-dash); transform: translateY(-3px); }
-.daily-record--ask .daily-record-name::after { display: none; }
-.daily-record-title-line { grid-row: 1; }
+/* 品名和份量之间一排小点，像菜单上的价目；用药的表情跟着品名，点线排在表情后面。
+   点线铺满第一行，名字和份量各自盖住自己那一段；份量靠右浮动，名字从第二行起能用到它下面 */
+.daily-record-copy > .daily-record-title-line { position: relative; display: flow-root; grid-column: 3 / span 2; grid-row: 1; isolation: isolate; line-height: 19px; }
+.daily-record-title-line::before { content: ""; position: absolute; z-index: -1; top: 9px; right: 0; left: 0; border-bottom: 2px dotted var(--note-dash); }
+.daily-record-title-line > .daily-record-name { display: inline; }
+.daily-record-title-line > .daily-record-name > span, .daily-record-title-line > .daily-medication-outcome { padding-right: var(--space-8); background: linear-gradient(var(--page-card-bg), var(--page-card-bg)) 0 60% / 100% 6px no-repeat; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .daily-record-name.daily-card-title { grid-row: 1; min-width: 0; margin: 0; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); line-height: 19px; overflow-wrap: anywhere; }
 .daily-record-copy > .daily-support { margin-top: 1px; color: var(--text-muted); font-size: var(--fs-support); line-height: 17px; overflow-wrap: anywhere; }
 .daily-record-slot { font-weight: var(--fw-semibold); }
 .daily-record-next[data-reminder-tone="danger"] { color: var(--tone-expired-text); }
-.daily-record-amount { grid-column: 4; grid-row: 1; line-height: 19px; color: var(--record-amount); text-align: end; white-space: nowrap; }
+.daily-record-amount { float: right; height: 18px; margin-left: var(--space-14); padding-left: var(--space-8); background: var(--page-card-bg); line-height: 19px; color: var(--record-amount); text-align: end; white-space: nowrap; }
 .daily-record-amount strong { font-size: var(--fs-title); font-weight: var(--fw-heavy); line-height: 19px; }
 .daily-record-unit { margin-left: 1px; font-size: var(--fs-support); font-weight: var(--fw-bold); }
 .daily-record-conversion { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
@@ -467,6 +468,76 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   color: var(--text-title); font-size: var(--fs-label); line-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere; transform: rotate(-.6deg);
 }
 .daily-record--ask .ios-btn { grid-column: 4 / -1; grid-row: 1 / span 2; align-self: center; }
+/* ===== 历史记录：一个月一张白卡，日期块用虚线串起来，和当日明细同一种排法 ===== */
+.daily-history-card { padding: var(--space-14); }
+.daily-history-day {
+  position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr); column-gap: var(--space-12); width: 100%; margin: 0; padding: 0 0 var(--space-16); border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+.daily-history-day:last-child { padding-bottom: 0; }
+/* 从这一块接到下一块，不留空：两块离得近，留了空只剩两个点，像冒号 */
+.daily-history-day:not(:last-child)::before { content: ""; position: absolute; top: 46px; bottom: 0; left: 22px; border-left: 2px dashed var(--note-dash); }
+.daily-history-date { display: grid; box-sizing: border-box; width: 46px; height: 46px; place-content: center; justify-items: center; border-radius: var(--radius-14); background: var(--history-date-bg, var(--history-food-bg)); color: var(--text-muted); font-size: var(--fs-caption); line-height: 1.15; }
+.daily-history-date strong { color: var(--history-date-ink, var(--text-title)); font-size: var(--fs-heading); font-weight: var(--fw-heavy); line-height: 1.1; }
+.daily-history-day--medication { --history-date-bg: var(--history-med-bg); --history-date-ink: var(--tone-fresh-text); }
+.daily-history-day.is-today { --history-date-bg: var(--history-today-bg); --history-date-ink: var(--text-link); }
+/* 只有一行字时和日期块对齐居中 */
+.daily-history-copy { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 46px; align-content: center; }
+.daily-history-line { display: flex; align-items: baseline; gap: var(--space-8); line-height: 20px; }
+.daily-history-line::after { content: ""; order: 1; flex: 1; min-width: 14px; border-bottom: 2px dotted var(--note-dash); transform: translateY(-3px); }
+:is(.daily-history-totals, .daily-history-med-name) { min-width: 0; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); overflow-wrap: anywhere; }
+/* 右边对齐的：是否达标、今天、用药的份量 */
+:is(.daily-history-status, .daily-history-today, .daily-history-amount) { order: 2; flex: none; color: var(--tone-soon-text); font-size: var(--fs-support); font-weight: var(--fw-bold); white-space: nowrap; }
+.daily-history-status[data-status="ok"] { color: var(--tone-fresh-text); }
+.daily-history-status[data-status="away"] { color: var(--text-muted); }
+.daily-history-today { color: var(--text-link); }
+.daily-history-amount { color: var(--tone-fresh-text); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
+.daily-history-sub { display: block; margin-top: 1px; color: var(--text-muted); font-size: var(--fs-support); line-height: 17px; overflow-wrap: anywhere; }
+/* 每个时间左边带一个小点，整排往左移一格再裁掉：换行后行头、行尾都没有多余的点。间隔 7px：402 宽的手机一行放得下 7 次，再小数字就挤在一起了 */
+.daily-history-times { --dot: 7px; overflow: hidden; font-variant-numeric: tabular-nums; }
+.daily-history-times > span { display: flex; flex-wrap: wrap; margin-left: calc(var(--dot) * -1); }
+.daily-history-times > span > span { display: flex; white-space: nowrap; }
+.daily-history-times > span > span::before { content: "·"; width: var(--dot); text-align: center; }
+.daily-history-foods.is-one-line, .daily-history-more, .daily-history-next { white-space: nowrap; }
+/* 「6粒」不从中间断开 */
+.daily-history-totals { word-break: keep-all; }
+.daily-history-next[data-reminder-tone="danger"] { color: var(--history-danger-ink); }
+.daily-history-cat { display: flex; align-items: flex-start; gap: var(--space-4); margin-top: var(--space-2); }
+.daily-history-cat svg { flex: none; width: 13px; height: 13px; margin: var(--space-2) 0 0; fill: currentColor; color: var(--history-nursing-paw); }
+.daily-history-cat[data-record-type="medication"] svg { color: var(--history-med-paw); }
+.daily-history-block + .daily-history-block { margin-top: var(--space-8); }
+
+/* 只看护理：一天没几个字，排成月历，哪天做了什么就盖上小图标（src/ui/daily/CareCalendar.tsx） */
+.care-calendar { display: grid; gap: var(--space-4); }
+.care-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; }
+.care-week--names { color: var(--text-muted); font-size: var(--fs-caption); line-height: 18px; }
+.care-day {
+  display: grid; box-sizing: border-box; width: 100%; max-width: 48px; min-height: 26px; align-content: start; justify-items: center; gap: var(--space-2); margin: 0; padding: var(--space-4) 0; border: 0; border-radius: var(--radius-12); background: none;
+  color: var(--text-muted); font: inherit; font-size: var(--fs-caption); line-height: 15px; font-variant-numeric: tabular-nums;
+}
+.care-day strong { color: var(--text-title); font-weight: var(--fw-heavy); }
+.care-day.is-future { color: var(--text-faint); }
+.care-day.is-today, .care-day.is-today strong, .care-day[aria-pressed="true"] strong { color: var(--text-link); font-weight: var(--fw-heavy); }
+button.care-day { min-height: 44px; cursor: pointer; }
+.care-day[aria-pressed="true"] { background: var(--history-today-bg); }
+/* 两个一排，多了往下排，只有这一周变高 */
+.care-stamps { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); width: 100%; max-width: 42px; }
+.care-icon { display: grid; flex: none; width: 22px; height: 22px; place-items: center; border-radius: var(--radius-6); background: color-mix(in srgb, var(--meal-paper-blue) 80%, var(--page-card-bg)); color: var(--meal-ink-blue); }
+.care-icon svg { width: 13px; height: 13px; margin: 0; }
+.care-stamps .care-icon { width: min(20px, calc(50% - 1px)); height: auto; aspect-ratio: 1; }
+.care-day[aria-pressed="true"] .care-icon { background: var(--page-card-bg); }
+/* 月历下面：平时写每项几次，点了哪天就写那天的几项 */
+.care-foot { margin-top: var(--space-8); padding-top: var(--space-12); border-top: 1px dashed var(--note-dash); }
+.care-foot-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-8); margin-bottom: var(--space-8); color: var(--text-title); font-size: var(--fs-emph); line-height: 20px; }
+.care-foot-head strong { font-weight: var(--fw-heavy); }
+.care-totals, .care-items { display: grid; gap: var(--space-6) var(--space-14); margin: 0; padding: 0; list-style: none; }
+.care-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:is(.care-totals, .care-items) li { display: flex; align-items: center; gap: var(--space-6); min-width: 0; color: var(--text-title); font-size: var(--fs-body); line-height: 18px; }
+:is(.care-totals, .care-items) strong { min-width: 0; font-weight: var(--fw-bold); overflow-wrap: anywhere; }
+.care-copy { min-width: 0; }
+.care-copy .daily-history-next { margin-left: var(--space-2); color: var(--text-muted); font-size: var(--fs-support); }
+.care-copy .daily-history-next[data-reminder-tone="danger"] { color: var(--history-danger-ink); }
+.care-time { flex: none; margin-left: auto; color: var(--text-muted); font-size: var(--fs-support); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
 /* 照常喂不用记：昨天补了什么，看过就没有了 */
 .meal-news { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); margin-top: var(--space-10); color: var(--text-muted); font-size: var(--fs-support); line-height: 1.45; }
 .meal-news .ios-btn-text { flex: none; }

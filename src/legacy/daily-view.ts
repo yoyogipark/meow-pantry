@@ -220,7 +220,7 @@ function withAsks(app: LegacyApp, logs: LegacyLog[], date: string): (DailyRecord
 }
 
 /** 按时间先后；没有时间的排后面，按餐次排。 */
-function sortedRecords(app: LegacyApp, logs: LegacyLog[]): LegacyLog[] {
+export function sortedRecords(app: LegacyApp, logs: LegacyLog[]): LegacyLog[] {
   const { Utils } = app;
   const slots = Utils.mealSlotOptions().map(slot => slot.id).filter(id => id !== 'care').concat('other');
   const rank = (log: LegacyLog) => {
