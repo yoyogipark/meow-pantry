@@ -71,7 +71,7 @@
 
 ### 5. 将关键用户流程补充到真实浏览器测试（已完成）
 
-**现状（2026-12-28）**：`npm run test:flows` 在真实 Chrome 里跑 58 个操作流程，包括录入、喂食、核销、备份恢复、断网和餐单；每个 PR 会在 GitHub 上分 3 组自动跑（还不影响发布）。`npm run test:release-runtime:chrome` 验证安装、离线和版本更新，仍需要手动运行。iPhone 上的表现只能靠真机试。
+**现状（2026-12-28）**：`npm run test:flows` 在真实 Chrome 里跑 61 个操作流程，包括录入、喂食、核销、备份恢复、断网和餐单；每个 PR 会在 GitHub 上分 3 组自动跑，合并到 `main` 时也跑，不通过就不更新正式版。`npm run test:release-runtime:chrome` 验证安装、离线和版本更新，仍需要手动运行。iPhone 上的表现只能靠真机试。
 
 **入口**：[CI](./.github/workflows/test.yml)、[流程测试](./tests/browser/flows.cjs)、[PWA 测试](./tests/pwa-consistency.cjs)。
 

@@ -28,9 +28,8 @@ jobs:
       - run: npm ci
       - run: npm test
 
-  # 真实 Chrome 里的操作流程，分 3 组同时跑。只在 PR 上跑，先不影响发布。
+  # 真实 Chrome 里的操作流程，分 3 组同时跑。PR 和 main 都跑，有一组没通过就不发布（见 deploy 的 needs）。
   flows:
-    if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -56,8 +55,8 @@ jobs:
           retention-days: 7
 
   deploy:
-    needs: test
-    if: ${{ success() && needs.test.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs: [test, flows]
+    if: ${{ success() && needs.test.result == 'success' && needs.flows.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

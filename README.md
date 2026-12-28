@@ -164,7 +164,7 @@ npm run shots:save
 npm run shots:compare
 ```
 
-- 每个 PR 会在 GitHub 上自动跑全部流程测试（`.github/workflows/test.yml` 的 `flows`，分 3 组同时跑，`-- --shard=1/3` 只跑其中一组）。失败时的画面存在那次运行的 Artifacts 里，留 7 天。目前不影响发布。截图对比仍只在本机跑。
+- 每个 PR 会在 GitHub 上自动跑全部流程测试（`.github/workflows/test.yml` 的 `flows`，分 3 组同时跑，`-- --shard=1/3` 只跑其中一组）。失败时的画面存在那次运行的 Artifacts 里，留 7 天。合并到 `main` 时再跑一遍，和 `npm test` 都通过才更新正式版；偶尔误报时，在那次运行里点「Re-run failed jobs」重跑。截图对比仍只在本机跑。
 - 按钮的位置或名字变了，改 `tests/browser/app.cjs`；流程的期望结果在 `tests/browser/flows.cjs`。
 - 命令后加 `-- --dir=<目录>` 可以测其他目录里的构建结果，截图加 `-- --only=<名称>` 只处理部分画面。
 
