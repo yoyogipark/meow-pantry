@@ -1502,7 +1502,6 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   text-decoration: none;
 }
 .stock-form-link { color: var(--text-link); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
-.stock-form-photo .stock-form-link { white-space: nowrap; }
 .stock-form-price-row { align-items: center; }
 #itemForm #priceCurrencyUnit { padding-right: var(--space-24) !important; background-position: right 6px center; }
 /* 最窄的手机上，字比间距要紧 */
@@ -2945,10 +2944,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   .page-hero-header--action .page-hero-cat { width: 56px; }
 }
 
-/* Shared by the daily records and the medical history list; --timeline-gap bridges the gap between rows. */
-
-.medical-timeline-item:first-child .daily-record-timeline::before,
-.medical-timeline-item:last-child .daily-record-timeline::after { display: none; }
 
 @media (prefers-color-scheme: dark) {
   .daily-calendar-card .daily-icon-btn,

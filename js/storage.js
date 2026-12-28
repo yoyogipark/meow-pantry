@@ -4,7 +4,8 @@
   var MP = global.MeowPantry = global.MeowPantry || {};
   var Utils = MP.Utils;
   var Domain = MP.Domain;
-  var Storage = MP.Storage = {};
+  // bundle.js 先加载，已经放了导出和诊断的方法
+  var Storage = MP.Storage = MP.Storage || {};
   var MAX_BACKUP_STATE_BYTES = 64 * 1024 * 1024;
   var PHOTO_DECODE_CONCURRENCY = 4;
 
@@ -17,7 +18,6 @@
   var fullRevision = 0;
   var indexedFullRevision = 0;
   var referenceMirrorPresent = false;
-  var referenceMirrorMissing = false;
   var storageWarningTimer = null;
   var mirrorDiagnostic = {
     status: 'not-attempted',
@@ -2077,7 +2077,6 @@
                   committedRevision = publication.marker.operationalSettings.lastSavedAt;
                   indexedFullRevision = committedRevision;
                   referenceMirrorPresent = mirrored;
-                  referenceMirrorMissing = !mirrored;
                   MP.state.storageHealth.lsAvailable = mirrored;
                   lastFullContent = memoryContent(source);
                   finish(true, mirrored ? 'idb-with-reference' : 'idb-full');
@@ -2924,7 +2923,7 @@
       storageWarningTimer = null;
     }
     var text = message || '';
-    var mirrorWarning = /^(?:已完整保存至 IndexedDB|已迁移 IndexedDB 照片|IndexedDB 主库完整)，本地精简备用副本(?:更新失败|尚未更新)。$/.test(text);
+    var mirrorWarning = /^(?:已完整保存至 IndexedDB|已迁移 IndexedDB 照片)，本地精简备用副本更新失败。$/.test(text);
     if (mirrorWarning && isSilentMirrorReason()) return;
     if (mirrorWarning && !warning.classList.contains('hidden-view') &&
         !warning.classList.contains('storage-write-warning--transient')) {
@@ -4207,9 +4206,8 @@
           : '';
       }
       if (!photoReadOnly) {
-        showStorageWriteWarning(snapshotUnsafe ? '快照不可读取或已损坏，恢复及覆盖快照的操作已暂停。' :
-          // Without Web Locks (e.g. the http LAN preview) the optional mirror is skipped by design; not worth a banner.
-          referenceMirrorMissing && hasWebLocks() ? 'IndexedDB 主库完整，本地精简备用副本尚未更新。' : '');
+        // 主数据完整、只是备用副本没跟上时不提示：用户做不了什么，下次保存会补上。真的存不进去时另有警告。
+        showStorageWriteWarning(snapshotUnsafe ? '快照不可读取或已损坏，恢复及覆盖快照的操作已暂停。' : '');
       }
       externalState = '';
       recoveryRequiresConfirmation = false;
@@ -4411,7 +4409,6 @@
           referenceMirrorPresent = Boolean(existingMirror.status === 'valid' &&
             existingMirror.value.commitId === protocol2Marker.commitId && existingMirror.value.settings &&
             existingMirror.value.settings.lsSlimMode === true);
-          referenceMirrorMissing = !referenceMirrorPresent;
           st.storageHealth.lsAvailable = referenceMirrorPresent;
           snapshotUnsafe = false;
           var snapshotTx;
@@ -4653,7 +4650,6 @@
                   committedFingerprint = marker.fingerprint;
                   indexedFullRevision = sourceTimestamp(source);
                   referenceMirrorPresent = mirrored;
-                  referenceMirrorMissing = !mirrored;
                   st.storageHealth.lsAvailable = mirrored;
                   rememberIndexedCommit(source.items, source.settings, source.logs, source.stockHistory);
                   protocol2MigrationPending = true;
@@ -4831,7 +4827,6 @@
                   referenceMirrorPresent = Boolean(mirror && mirror.commitId === committedCommitId &&
                     mirror.settings && mirror.settings.schemaVersion === MP.SCHEMA_VERSION &&
                     mirror.settings.lsSlimMode === true);
-                  referenceMirrorMissing = !referenceMirrorPresent;
                   st.storageHealth.lsAvailable = referenceMirrorPresent;
                   if (!mainComplete) protectData('主数据引用的照片缺失，已暂停写入。请保留原数据。');
                   if (!snapshotComplete) snapshotUnsafe = true;
@@ -7080,290 +7075,12 @@
     return backup;
   }
 
-  Storage.getStorageUsage = async function () {
-    var st = MP.state;
-    var usage = await new Promise(function (resolve, reject) {
-      Storage.openIDB(function (db) {
-        if (!db) {
-          reject(new Error('无法读取 IndexedDB 容量统计。'));
-          return;
-        }
-        var tx;
-        var result = {photoBytes: 0, photoCount: 0, attachmentBytes: 0, attachmentCount: 0,
-          stagedBytes: 0, stagedPartCount: 0};
-        var remaining = 3;
-        function finishOne() {
-          if (--remaining === 0) resolve(result);
-        }
-        try {
-          tx = db.transaction([MP.IDB_CONFIG.PHOTOS, MP.IDB_CONFIG.ATTACHMENTS,
-            MP.IDB_CONFIG.RESTORE_PARTS], 'readonly');
-          tx.onabort = function () { reject(tx.error || new Error('容量统计事务失败。')); };
-          tx.onerror = function () { reject(tx.error || new Error('容量统计读取失败。')); };
-          var photos = tx.objectStore(MP.IDB_CONFIG.PHOTOS).openCursor();
-          photos.onsuccess = function () {
-            var cursor = photos.result;
-            if (!cursor) { finishOne(); return; }
-            if (!cursor.value || !Number.isSafeInteger(cursor.value.size) || cursor.value.size < 0) {
-              tx.abort();
-              return;
-            }
-            result.photoBytes += cursor.value.size;
-            result.photoCount++;
-            cursor.continue();
-          };
-          photos.onerror = function () { tx.abort(); };
-          var attachments = tx.objectStore(MP.IDB_CONFIG.ATTACHMENTS).openCursor();
-          attachments.onsuccess = function () {
-            var cursor = attachments.result;
-            if (!cursor) { finishOne(); return; }
-            var row = cursor.value;
-            if (!row || !row.blob || !Number.isSafeInteger(row.blob.size) || row.blob.size < 0 ||
-                row.byteSize !== row.blob.size) {
-              tx.abort();
-              return;
-            }
-            result.attachmentBytes += row.blob.size;
-            result.attachmentCount++;
-            cursor.continue();
-          };
-          attachments.onerror = function () { tx.abort(); };
-          var staged = tx.objectStore(MP.IDB_CONFIG.RESTORE_PARTS).openCursor();
-          staged.onsuccess = function () {
-            var cursor = staged.result;
-            if (!cursor) { finishOne(); return; }
-            var row = cursor.value;
-            if (!row || !row.blob || !Number.isSafeInteger(row.blob.size) || row.blob.size < 0) {
-              tx.abort();
-              return;
-            }
-            result.stagedBytes += row.blob.size;
-            result.stagedPartCount++;
-            cursor.continue();
-          };
-          staged.onerror = function () { tx.abort(); };
-        } catch (error) {
-          if (tx) {
-            try { tx.abort(); } catch (abortError) { reject(error || abortError); }
-          } else reject(error);
-        }
-      });
-    });
-    var business = {
-      items: st.items.map(function (item) {
-        var row = Object.assign({}, item);
-        delete row.images;
-        delete row.imageData;
-        delete row.image;
-        return row;
-      }),
-      logs: st.logs,
-      stockHistory: st.stockHistory,
-      cats: st.cats || [],
-      weightRecords: st.weightRecords || [],
-      medicalRecords: st.medicalRecords || [],
-      settings: st.settings
-    };
-    var quota = null;
-    if (global.navigator && global.navigator.storage &&
-        typeof global.navigator.storage.estimate === 'function') {
-      quota = await global.navigator.storage.estimate();
-    }
-    return Object.assign(usage, {
-      businessBytesEstimate: new global.Blob([JSON.stringify(business)]).size,
-      pendingCleanupBytes: usage.stagedBytes,
-      pendingCleanupCount: usage.stagedPartCount,
-      cleanupStatus: 'staged-only',
-      browserUsageEstimate: quota && Number.isFinite(quota.usage) ? quota.usage : null,
-      browserQuotaEstimate: quota && Number.isFinite(quota.quota) ? quota.quota : null
-    });
-  };
-
-  Storage.getStorageDiagnostics = async function () {
-    var maxPayloadNodes = 50000;
-    var mirror = {
-      status: 'unavailable',
-      integrity: 'unavailable',
-      revision: null,
-      bytes: null,
-      fieldBytes: [],
-      payloads: {count: 0, imageBytes: 0, pdfBytes: 0, otherBytes: 0, truncated: false},
-      readErrorName: ''
-    };
-    var localUsage = {status: 'unavailable', bytes: null, keyCount: null, readErrorName: ''};
-    var primary = {status: dbInstance ? 'reading' : 'not-open', revision: null, markerPresent: null};
-
-    function safeRevision(value) {
-      return Number.isSafeInteger(value) && value >= 0 ? value : null;
-    }
-
-    function labelForField(field) {
-      var labels = {
-        items: '库存记录',
-        logs: '喂养与护理记录',
-        stockHistory: '库存历史',
-        cats: '猫咪档案',
-        weightRecords: '体重记录',
-        medicalRecords: '就医记录',
-        settings: '设置与档案照片',
-        imageData: '旧版图片字段',
-        images: '图片字段',
-        image: '图片字段',
-        profileAvatar: '档案照片',
-        attachments: '附件字段',
-        pdfData: 'PDF字段',
-        data: '数据字段'
-      };
-      return labels[field] || '其他业务字段';
-    }
-
-    function inspectDataUrls(root) {
-      var totals = {count: 0, imageBytes: 0, pdfBytes: 0, otherBytes: 0, truncated: false};
-      var stack = [{value: root, top: ''}];
-      var visited = 0;
-      while (stack.length) {
-        if (++visited > maxPayloadNodes) {
-          totals.truncated = true;
-          break;
-        }
-        var current = stack.pop();
-        var value = current.value;
-        if (typeof value === 'string') {
-          var match = /^data:(image\/[a-z0-9.+-]+|application\/pdf|application\/octet-stream);base64,/i.exec(value);
-          if (!match) continue;
-          var encoded = value.slice(match[0].length).replace(/\s/g, '');
-          var padding = encoded.endsWith('==') ? 2 : (encoded.endsWith('=') ? 1 : 0);
-          var bytes = Math.max(0, Math.floor(encoded.length * 3 / 4) - padding);
-          totals.count++;
-          if (match[1].toLowerCase().indexOf('image/') === 0) totals.imageBytes += bytes;
-          else if (match[1].toLowerCase() === 'application/pdf') totals.pdfBytes += bytes;
-          else totals.otherBytes += bytes;
-          continue;
-        }
-        if (!value || typeof value !== 'object') continue;
-        Object.keys(value).forEach(function (key) {
-          stack.push({value: value[key], top: current.top || key});
-        });
-      }
-      return totals;
-    }
-
-    function readLocalUsage(storage) {
-      try {
-        if (!storage || typeof storage.length !== 'number' || typeof storage.key !== 'function') {
-          return {status: 'unsupported', bytes: null, keyCount: null, readErrorName: ''};
-        }
-        var bytes = 0;
-        var keyCount = storage.length;
-        for (var index = 0; index < keyCount; index++) {
-          var key = storage.key(index);
-          var value = key === null ? null : storage.getItem(key);
-          if (key !== null) bytes += utf8ByteLength(key);
-          if (value !== null) bytes += utf8ByteLength(value);
-        }
-        return {status: 'available', bytes: bytes, keyCount: keyCount, readErrorName: ''};
-      } catch (error) {
-        return {status: 'read-error', bytes: null, keyCount: null,
-          readErrorName: safeExceptionName(error)};
-      }
-    }
-
-    try {
-      var localStorage = global.localStorage;
-      localUsage = readLocalUsage(localStorage);
-      var raw = localStorage.getItem(MP.STORAGE_KEYS.LOCAL_STATE);
-      if (raw === null) {
-        mirror.status = 'absent';
-      } else {
-        mirror.bytes = utf8ByteLength(raw);
-        var parsed = readStoredValue(raw, 'object');
-        mirror.status = parsed.status;
-        if (parsed.status === 'valid') {
-          var value = parsed.value;
-          var integrity = Storage.inspectDataSource('state', parsed);
-          mirror.integrity = integrity.status;
-          mirror.revision = safeRevision(value.settings && value.settings.lastSavedAt);
-          mirror.payloads = inspectDataUrls(value);
-          var serializedFields = [];
-          Object.keys(value).forEach(function (field) {
-            try {
-              serializedFields.push({
-                label: labelForField(field),
-                bytes: utf8ByteLength(JSON.stringify(value[field]))
-              });
-            } catch (error) {
-              serializedFields.push({label: labelForField(field), bytes: null});
-            }
-          });
-          mirror.fieldBytes = serializedFields.filter(function (field) {
-            return field.bytes !== null;
-          }).sort(function (left, right) { return right.bytes - left.bytes; }).slice(0, 10);
-        } else {
-          mirror.integrity = parsed.problem || parsed.status;
-        }
-      }
-    } catch (error) {
-      mirror.status = 'read-error';
-      mirror.readErrorName = safeExceptionName(error);
-      localUsage = {status: 'read-error', bytes: null, keyCount: null,
-        readErrorName: safeExceptionName(error)};
-    }
-
-    if (dbInstance) {
-      await new Promise(function (resolve) {
-        var tx;
-        var settingsRequest;
-        var markerRequest;
-        try {
-          tx = dbInstance.transaction(MP.IDB_CONFIG.STORE, 'readonly');
-          settingsRequest = tx.objectStore(MP.IDB_CONFIG.STORE).get(MP.STORAGE_KEYS.SETTINGS);
-          markerRequest = tx.objectStore(MP.IDB_CONFIG.STORE).get(MP.STORAGE_KEYS.IDB_COMMIT);
-          tx.oncomplete = function () {
-            var settings = settingsRequest.result;
-            primary = {
-              status: settings && typeof settings === 'object' ? 'available' : 'settings-absent',
-              revision: safeRevision(settings && settings.lastSavedAt),
-              markerPresent: markerRequest.result !== undefined
-            };
-            resolve();
-          };
-          tx.onerror = tx.onabort = function () {
-            primary = {status: 'read-error', revision: null, markerPresent: null,
-              errorName: safeExceptionName(tx.error)};
-            resolve();
-          };
-        } catch (error) {
-          primary = {status: 'read-error', revision: null, markerPresent: null,
-            errorName: safeExceptionName(error)};
-          resolve();
-        }
-      });
-    }
-
-    var usage = null;
-    var usageErrorName = '';
-    try {
-      usage = await Storage.getStorageUsage();
-    } catch (error) {
-      usageErrorName = safeExceptionName(error);
-    }
-
+  // 给 src/legacy/csv-export.ts 和 storage-info.ts 看的内部状态，只读。
+  // photoReadOnly、previewSources 是原始值，和 isPhotoReadOnly()、getPreviewSources() 不完全一样：能不能导出要按原始值判断。
+  Storage.readState = function () {
     return {
-      capturedAt: Date.now(),
-      revisions: {
-        indexedDBObserved: primary.revision,
-        indexedDBStatus: primary.status,
-        indexedDBMarkerPresent: primary.markerPresent,
-        indexedDBValidatedInPage: safeRevision(indexedFullRevision),
-        memory: safeRevision(memoryRevision),
-        mirror: mirror.revision,
-        mirrorIntegrity: mirror.integrity
-      },
-      mirrorWrite: Object.assign({}, mirrorDiagnostic),
-      mirror: mirror,
-      localStorage: localUsage,
-      usage: usage,
-      usageErrorName: usageErrorName
+      loading: loading, photoReadOnly: photoReadOnly, previewSources: previewSources, database: dbInstance,
+      indexedRevision: indexedFullRevision, memoryRevision: memoryRevision, mirrorWrite: Object.assign({}, mirrorDiagnostic)
     };
   };
 
@@ -7610,130 +7327,5 @@
       if (typeof onAfter === 'function') onAfter(true,
         backupExportToken('complete', now.toISOString(), captured.revision, captured.commit, captured.content, name + '.json'));
     }
-  };
-
-  function rowsToCsv(rows) {
-    return '\uFEFF' + rows.map(function (r) {
-      return r.map(function (cell) {
-        var s = String(cell === null || cell === undefined ? '' : cell).replace(/"/g, '""');
-        return '"' + s + '"';
-      }).join(',');
-    }).join('\r\n');
-  }
-
-  function exportCsvRows(name, rows, part) {
-    if (loading) {
-      writeBlockMessage(false);
-      return false;
-    }
-    if (photoReadOnly) {
-      if (!previewSources || previewSources[part] === '无法核对') {
-        if (MP.UI && MP.UI.showToast) MP.UI.showToast('该分区无法核对，不能导出。');
-        return false;
-      }
-      rows.unshift(['数据不完整，仅供预览，不是备份', '来源：' + previewSources[part]]);
-      name = '不完整_' + name;
-    }
-    return Storage.triggerFileDownload(name, rowsToCsv(rows), 'text/csv;charset=utf-8');
-  }
-
-  Storage.exportItemsCsv = function () {
-    var headers = ['属性分组', '分类', '品牌', '品名/口味', '规格', '在库数量', '累计已核销', '单位', '币种', '单价', '生产日期', '保质期', '到期日期', '剩余天数', '是否开封', '开封日期', '拆封余量', '适口性/耐受度', '存放位置', '购入渠道', '备注', '各口味库存'];
-    var rows = [headers];
-    MP.state.items.forEach(function (it) {
-      if (it.sourceBatchId && (Number(it.quantity) || 0) <= 0) return; // avoid duplicating shadow row already counted on active batch's eatenCount
-      var ev = Domain.evaluateItem(it);
-      var catInfo = MP.CATEGORIES[it.category] || MP.CATEGORIES.dry;
-      var grpInfo = MP.CATEGORY_GROUPS[catInfo.group] || MP.CATEGORY_GROUPS.food;
-      var shelfStr = it.shelfLifeValue ? (it.shelfLifeValue + (it.shelfLifeUnit === 'days' ? '天' : '个月')) : '';
-      var palObj = MP.getPalatabilityBadgeInfo(it);
-      var palStr = it.flavors && it.flavors.length ? it.flavors.map(function (flavor) {
-        var badge = MP.getPalatabilityBadgeInfo({ category: it.category, palatability: flavor.palatability });
-        return flavor.name + '：' + (badge ? badge.label : '未测');
-      }).join('；') : palObj ? palObj.label : '';
-      var openedFlavors = (it.flavors || []).filter(function (flavor) {
-        return flavor.quantity > 0 && flavor.openedDate;
-      });
-      var eatenQty = (Number(it.quantity) || 0) > 0 ? (Number(it.eatenCount) || 0) : (Number(it.consumedCount) || Number(it.lastQuantity) || 1);
-      rows.push([
-        grpInfo.label,
-        catInfo.label,
-        it.brand || '',
-        it.name || '',
-        Utils.formatItemSpec(it),
-        String(it.quantity),
-        String(eatenQty),
-        it.unit || '',
-        it.currency === 'JPY' ? '日元(JPY)' : '人民币(CNY)',
-        it.price ? String(it.price) : '',
-        it.prodDate || '',
-        shelfStr,
-        it.expDate || '',
-        ev.expDays !== null ? String(ev.expDays) : '',
-        Domain.isStockOpened(it) ? '已开封' : '未开封',
-        openedFlavors.length ? openedFlavors.map(function (flavor) { return flavor.name + '：' + flavor.openedDate; }).join('；')
-          : it.openedDate || it.archivedOpenedDate || '',
-        openedFlavors.length ? openedFlavors.filter(function (flavor) { return flavor.openRemainFraction > 0; })
-          .map(function (flavor) { return flavor.name + '：' + Utils.formatRemainFractionText(flavor.openRemainFraction, it.unit); }).join('；')
-          : it.openRemainFraction ? Utils.formatRemainFractionText(it.openRemainFraction, it.unit) : '',
-        palStr,
-        it.location || '',
-        it.batchCode || '',
-        it.notes || '',
-        (it.flavors || []).map(function (flavor) {
-          return flavor.name + '：' + Utils.formatQuantity(flavor.quantity, it.unit || '件');
-        }).join('；')
-      ]);
-    });
-    return exportCsvRows('猫咪粮仓盘点表_' + Utils.getTodayStr() + '.csv', rows, 'items');
-  };
-
-  Storage.exportLogsCsv = function () {
-    var headers = ['归属日期', '星期', '记录时段', '属性分组', '分类', '品牌', '品名/口味', '份量/用量', '下次提醒日', '备注', '实际喂食时间'];
-    var rows = [headers];
-    var sorted = MP.state.logs.slice().sort(function (a, b) {
-      return String(b.date || '').localeCompare(String(a.date || ''));
-    });
-    sorted.forEach(function (lg) {
-      var product = previewSources && previewSources.mixed ? { brand: lg.brand, name: lg.name } : Domain.resolveLogProduct(lg);
-      var catInfo = MP.CATEGORIES[lg.category] || MP.CATEGORIES.dry;
-      var grpInfo = MP.CATEGORY_GROUPS[catInfo.group] || MP.CATEGORY_GROUPS.food;
-      rows.push([
-        lg.date || '',
-        Utils.getWeekdayName(lg.date || ''),
-        Utils.formatMealSlot(lg.mealSlot),
-        grpInfo.label,
-        catInfo.label,
-        product.brand || '',
-        product.name || '',
-        lg.amount || '',
-        lg.nextDueDate || '',
-        lg.note || '',
-        MP.isFoodCategory(lg.category) && !Domain.getCareType(lg) ? Utils.normalizeFeedingDateTime(lg.fedAt).replace('T', ' ') : ''
-      ]);
-    });
-    return exportCsvRows('猫咪每日记录_' + Utils.getTodayStr() + '.csv', rows, 'logs');
-  };
-
-  Storage.exportStockHistoryCsv = function () {
-    var headers = ['变动时间', '操作类型', '分类', '品牌', '品名', '数量变化', '变动前余量', '变动后余量', '单位', '说明备注'];
-    var rows = [headers];
-    MP.state.stockHistory.forEach(function (h) {
-      var actMeta = MP.STOCK_ACTION_META[h.action] || MP.STOCK_ACTION_META.adjust;
-      var catInfo = MP.CATEGORIES[h.category] || MP.CATEGORIES.dry;
-      rows.push([
-        h.timestamp || h.date || '',
-        actMeta.label,
-        catInfo.label,
-        h.brand || '',
-        h.name || '',
-        h.deltaText || '',
-        String(h.beforeQty),
-        String(h.afterQty),
-        h.unit || '',
-        Utils.formatStockHistoryNote(h.action, h.note)
-      ]);
-    });
-    return exportCsvRows('猫咪粮仓库存变动流水_' + Utils.getTodayStr() + '.csv', rows, 'stockHistory');
   };
 })(typeof window !== 'undefined' ? window : globalThis);

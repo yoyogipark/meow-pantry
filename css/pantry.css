@@ -1,6 +1,12 @@
 /* Pantry page — cute layer (see DESIGN-SYSTEM.md §6–7).
    Loaded after controls.css. Colors come from css/tokens.css only. */
 
+/* ---------- 以前放在 profile.css 里的库存样式 ---------- */
+html body #viewPantry #pantryList { margin: 0 0 var(--module-gap-tight); gap: var(--module-gap); }
+/* 极简模式和日用品列表：行与行更紧 */
+html body #viewPantry #pantryList.is-tight { gap: var(--space-8); }
+html body #viewPantry #pantryList:not(:has(+ #pantryPaginationBar:not(.hidden-view))) { margin-bottom: var(--module-gap); }
+
 /* ---------- Status panel: dotted note with washi tape and pins ---------- */
 :is(#viewPantry, #pantryDetailBackdrop) .status-card-grid::before {
   content: "";
@@ -502,7 +508,6 @@
 }
 #viewPantry #pantryList .redeemed-row-photo .redeemed-thumb::before { content: none; }
 #viewPantry #pantryList .redeemed-row-photo .redeemed-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
-#viewPantry #pantryList .redeemed-row-photo .redeemed-thumb .item-photo-count { display: none; }
 #viewPantry #pantryList .redeemed-row-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 #viewPantry #pantryList .redeemed-row-copy > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #viewPantry #pantryList .redeemed-row-meta { color: var(--head-muted-raw); font-size: var(--fs-caption); line-height: 1.4; }

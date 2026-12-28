@@ -44,6 +44,12 @@ export function StockPanel({ view, actions }: { view: StockView; actions: StatsA
             {view.miniNotes.map(note => <MiniNoteCard key={note.category} note={note} actions={actions} />)}
           </div>
         </div>
+        {view.sample && (
+          <p className="forecast-guess">
+            <span>这是示例，录入后按你家的算</span>
+            <button type="button" className="ios-btn-text" onClick={actions.addFirst}>录第一件 ›</button>
+          </p>
+        )}
         {view.guessed && (
           <p className="forecast-guess">
             <span>{view.guessed.text}</span>

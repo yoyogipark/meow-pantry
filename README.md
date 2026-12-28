@@ -68,6 +68,8 @@
 │   ├── tokens.css              # 共通变量：颜色、字号、间距、圆角、阴影，含深色模式
 │   ├── styles.css              # 基础布局、弹窗、喂养分析与设置页等通用样式
 │   ├── profile.css             # 猫咪档案、体重、就医记录与成长护照
+│   ├── feed.css                # 记喂食、用药、营养品、护理的弹窗
+│   ├── settings.css            # 设置页
 │   ├── controls.css            # 按钮、Tab、Chip、分段控件等共通控件
 │   ├── pantry.css              # 粮仓库存页
 │   ├── stock-form.css          # 录入 / 编辑商品表单
@@ -162,7 +164,7 @@ npm run shots:save
 npm run shots:compare
 ```
 
-- 每个 PR 会在 GitHub 上自动跑全部流程测试（`.github/workflows/test.yml` 的 `flows`，分 3 组同时跑，`-- --shard=1/3` 只跑其中一组）。失败时的画面存在那次运行的 Artifacts 里，留 7 天。目前不影响发布。截图对比仍只在本机跑。
+- 每个 PR 会在 GitHub 上自动跑全部流程测试（`.github/workflows/test.yml` 的 `flows`，分 3 组同时跑，`-- --shard=1/3` 只跑其中一组）。失败时的画面存在那次运行的 Artifacts 里，留 7 天。合并到 `main` 时再跑一遍，和 `npm test` 都通过才更新正式版；偶尔误报时，在那次运行里点「Re-run failed jobs」重跑。截图对比仍只在本机跑。
 - 按钮的位置或名字变了，改 `tests/browser/app.cjs`；流程的期望结果在 `tests/browser/flows.cjs`。
 - 命令后加 `-- --dir=<目录>` 可以测其他目录里的构建结果，截图加 `-- --only=<名称>` 只处理部分画面。
 

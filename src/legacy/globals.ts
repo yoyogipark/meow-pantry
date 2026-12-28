@@ -20,6 +20,8 @@ interface LegacyUtils {
   formatDateObj(date: Date): string;
   shiftDaysFromDate(date: string, days: number): string;
   getWeekdayName(date: string): string;
+  formatMealSlot(slot: string | undefined): string;
+  formatStockHistoryNote(action: string, note: string): string;
   formatSentenceDate(date: string): string;
   formatFeedingDate(date: string, reference?: string): string;
   formatRelativeYearDate(date: string | undefined, today: string): string;
@@ -569,6 +571,26 @@ export interface PendingBackupExport { token: BackupToken; name: string }
 
 export interface LegacyAttachment { blob: Blob; fileName?: string; mimeType: string; byteSize: number; sha256?: string }
 
+export interface StorageUsage {
+  photoBytes: number; photoCount: number; attachmentBytes: number; attachmentCount: number; stagedBytes: number; stagedPartCount: number;
+  businessBytesEstimate: number; pendingCleanupBytes: number; pendingCleanupCount: number; cleanupStatus: 'staged-only';
+  browserUsageEstimate: number | null; browserQuotaEstimate: number | null;
+}
+/** localStorage 里的精简副本。 */
+export interface MirrorInfo {
+  status: string; integrity: string; revision: number | null; bytes: number | null; fieldBytes: { label: string; bytes: number }[];
+  payloads: { count: number; imageBytes: number; pdfBytes: number; otherBytes: number; truncated: boolean }; readErrorName: string;
+}
+export interface StorageDiagnostics {
+  capturedAt: number;
+  revisions: {
+    indexedDBObserved: number | null; indexedDBStatus: string; indexedDBMarkerPresent: boolean | null; indexedDBValidatedInPage: number | null; memory: number | null;
+    mirror: number | null; mirrorIntegrity: string;
+  };
+  mirrorWrite: object; mirror: MirrorInfo;
+  localStorage: { status: string; bytes: number | null; keyCount: number | null; readErrorName: string };
+  usage: StorageUsage | null; usageErrorName: string;
+}
 export interface LegacyStorage {
   canMutate(): boolean;
   notifyWriteBlocked(): void;
@@ -596,9 +618,20 @@ export interface LegacyStorage {
   /** 保存时取走还没写入的显示偏好。 */
   takePendingViewPrefs?(): object | null;
   exportZipBackup(done: (handedOff: boolean, token: BackupToken | string) => void): void;
-  exportItemsCsv(): unknown;
-  exportLogsCsv(): unknown;
-  exportStockHistoryCsv(): unknown;
+  exportItemsCsv(): boolean;
+  exportLogsCsv(): boolean;
+  exportStockHistoryCsv(): boolean;
+  /** 返回 false 表示浏览器没有接下这次下载。 */
+  triggerFileDownload(name: string, content: string | Blob, mimeType: string): boolean;
+  openIDB(done: (db: IDBDatabase | null) => void): void;
+  inspectDataSource(kind: 'state', record: { status: string; value: unknown; raw?: string }): { status: string };
+  getStorageUsage(): Promise<StorageUsage>;
+  getStorageDiagnostics(): Promise<StorageDiagnostics>;
+  /** 内部状态，只读。photoReadOnly、previewSources 是原始值。 */
+  readState(): {
+    loading: boolean; photoReadOnly: boolean; previewSources: { items?: string; logs?: string; stockHistory?: string; mixed?: boolean } | null;
+    database: IDBDatabase | null; indexedRevision: number; memoryRevision: number; mirrorWrite: object;
+  };
   inspectMedicalMerge(backup: unknown, confirmation: Confirmation): { error?: string; token: unknown; conflicts: MedicalConflict[] };
   applyBackupData(backup: unknown, merge: boolean, done: ((ok: boolean, error?: string) => void) | undefined, confirmation: Confirmation,
     medical?: { token: unknown; choices: { id: string; choice: string }[] }): void;
@@ -843,6 +876,9 @@ export interface LegacyApp {
     conversionLayout?: 'none' | 'inline' | 'collapsible'; feedUnit?: string; /** 可以选的几种，先按品名猜。 */ feedUnits?: string[]; help?: string;
   }>>>;
   /** 流水的操作名、图标和归类。 */
+  CATEGORY_GROUPS: Record<CategoryGroup, { label: string }>;
+  STORAGE_KEYS: { LOCAL_STATE: string; SETTINGS: string; IDB_COMMIT: string };
+  IDB_CONFIG: { STORE: string; PHOTOS: string; ATTACHMENTS: string; RESTORE_PARTS: string };
   STOCK_ACTION_META: Partial<Record<string, { label: string; icon: string; group: string }>>;
   FEED_USAGE_UNITS: string[];
   FEED_PORTION_PRESETS: Partial<Record<string, string[]>>;

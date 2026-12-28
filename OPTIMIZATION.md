@@ -22,7 +22,7 @@
 - 同款真实用品与示例用品并存时，预测只使用真实库存及真实流水。
 - 旧备份、无关联商品的流水和备份恢复均有针对性测试，不误删或误归类真实记录。
 
-**入口**：[日用品估算](./js/domain.js)、[食品预测](./src/core/forecast.ts)、[分析页面](./js/stats.js)、[库存一致性测试](./tests/stock-consistency.cjs)。
+**入口**：[日用品估算](./js/domain.js)、[食品预测](./src/core/forecast.ts)、[分析页面](./js/stats.js)、[库存测试](./tests/stock)。
 
 ### 2. 明确商品分组与规格等价规则（已完成）
 
@@ -65,19 +65,31 @@
 - 用隔离数据验证失败提示、备份往返、恢复前快照及图片保留情况。
 - 不在用户共享浏览器中写入测试数据。
 
-**入口**：[存储实现](./js/storage.js)、[设置界面](./js/ui-settings.js)、[库存一致性测试](./tests/stock-consistency.cjs)。
+**入口**：[存储实现](./js/storage.js)、[设置界面](./js/ui-settings.js)、[库存测试](./tests/stock)。
 
 ## 第二阶段：测试和维护
 
 ### 5. 将关键用户流程补充到真实浏览器测试（已完成）
 
-**现状（2026-12-28）**：`npm run test:flows` 在真实 Chrome 里跑 58 个操作流程，包括录入、喂食、核销、备份恢复、断网和餐单；每个 PR 会在 GitHub 上分 3 组自动跑（还不影响发布）。`npm run test:release-runtime:chrome` 验证安装、离线和版本更新，仍需要手动运行。iPhone 上的表现只能靠真机试。
+**现状（2026-12-28）**：`npm run test:flows` 在真实 Chrome 里跑 62 个操作流程，包括录入、喂食、核销、备份恢复、断网和餐单；每个 PR 会在 GitHub 上分 3 组自动跑，合并到 `main` 时也跑，不通过就不更新正式版。`npm run test:release-runtime:chrome` 验证安装、离线和版本更新，仍需要手动运行。iPhone 上的表现只能靠真机试。
 
 **入口**：[CI](./.github/workflows/test.yml)、[流程测试](./tests/browser/flows.cjs)、[PWA 测试](./tests/pwa-consistency.cjs)。
 
-### 6. 逐步拆分大文件与集成测试（界面已拆，存储和测试没拆）
+### 6. 逐步拆分大文件与集成测试（界面和测试已拆，存储没拆）
 
-**现状（2026-12-28）**：界面已换成 React + TypeScript，分在 `src/` 里；`app.js` 约 770 行、`ui.js` 约 110 行。`storage.js` 约 7,700 行、`domain.js` 约 2,100 行、`stock-consistency.cjs` 约 8,000 行还没拆。
+**现状（2026-12-28）**：界面已换成 React + TypeScript，分在 `src/` 里；`app.js` 约 770 行、`ui.js` 约 110 行。`storage.js` 约 7,300 行、`domain.js` 约 2,100 行还没拆。
+
+原来 8,100 行的库存测试已拆成 `tests/stock/` 里的 8 份，各开各的 App，可以单独跑，也能同时跑；共用的准备在 `setup.cjs`。
+
+样式：记喂食弹窗和设置页已从 `profile.css` 分到 `css/feed.css`、`css/settings.css`。**启用分版本发布（`build-versioned`）之前要注意**：`scripts/release-runtime.js` 一次最多处理 34 个请求（2 个进行 + 32 个排队），打开 App 最多同时要 32 个文件，再加样式或脚本文件就会超过，要先调高上限或合并文件。现在的正式版用普通发布（`build`），不受影响。
+
+存储分三层，从外往里搬：
+
+1. **外圈（已完成，v974）**：三份 CSV 在 `src/legacy/csv-export.ts`，容量统计和诊断在 `src/legacy/storage-info.ts`，都只读数据。它们通过 `Storage.readState()` 看内部状态，不能改。备份的导出（ZIP、JSON、确认凭据）连着写入锁和版本号，留在核心。
+2. **备份检查和合并（没做）**：`validateAndParseBackup`、`planSmartMerge` 这些只做计算的部分，以后的 App 也用得上。
+3. **核心（不动）**：读取、保存、防冲突、损坏保护共用 58 个会变的状态，以后换数据库时重写。
+
+每次搬都要拿同一批数据（含怪数据、坏副本）给新旧两份代码各跑一遍，结果一样才算完成。
 
 **建议**：存储牵涉数据安全，不为了变短去拆；要改到的时候，再把那一块移出来。
 

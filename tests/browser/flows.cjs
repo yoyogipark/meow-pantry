@@ -47,6 +47,24 @@ const flows = {
     assert.equal(await app.firstItemOpen(), false);
   },
 
+  async '打开时备用副本没跟上：主数据是好的就不提示，下次保存自动补上'(app) {
+    const { page } = app;
+    const key = () => page.evaluate(() => MeowPantry.STORAGE_KEYS.LOCAL_STATE);
+    // 提示只闪几秒，从页面一打开就把出现过的都记下来
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.shownWarnings = [];
+      new MutationObserver(() => { const text = document.querySelector('#storageWriteWarning')?.textContent; if (text && !shownWarnings.includes(text)) shownWarnings.push(text); })
+        .observe(document, { subtree: true, childList: true, characterData: true });` });
+    const warnings = () => page.evaluate(() => window.shownWarnings);
+    assert.equal(await page.evaluate(() => Boolean(navigator.locks)), true, '只有能写备用副本的环境才会出现这种情况');
+    await page.evaluate(name => localStorage.removeItem(name), await key());
+    await app.reload();
+    assert.deepEqual(await warnings(), []);
+    assert.equal(await app.statusCount('stock'), 4, '数据照常');
+    await app.clearSamples();
+    assert.equal(await page.evaluate(name => localStorage.getItem(name) !== null, await key()), true, '保存后备用副本补上了');
+    assert.deepEqual(await warnings(), []);
+  },
+
   async '第一次用：以后再说也行；不算口粮的只写到期日期；什么都没有时说怎么开始'(app) {
     const { page } = app;
     await app.clearSamples();
@@ -75,6 +93,34 @@ const flows = {
     assert.equal(await page.has('#firstLasts'), false);
     await page.tap('#saveFirstItemBtn', '知道了');
     await page.waitGone('#firstItemBackdrop');
+  },
+
+  async '只有示例时，分析页也显示能吃几天，能直接去录第一件；录完就按自己的算'(app) {
+    const { page } = app;
+    const tile = async category => (await page.text(`.forecast-tile--${category}`)).replace(/\s+/g, ' ');
+    const daily = () => page.evaluate(() => MeowPantry.state.settings.dailyFeedGrams);
+    await page.evaluate(() => { MeowPantry.state.settings.dailyFeedGrams = { dry: null, can: null, freeze: null }; MeowPantry.UI.renderAll(); });
+    await app.tab('stats');
+    assert.match(await tile('dry'), /77 ?天.*70g\/天/);
+    assert.match(await tile('can'), /12 ?天.*1,020g.*85g\/天/);
+    assert.match(await tile('freeze'), /43 ?天.*640g.*15g\/天/);
+    assert.doesNotMatch(await page.text('#categoryStatsGrid'), /示例库存|设置每日量/);
+    assert.equal(await page.text('.forecast-guess span'), '这是示例，录入后按你家的算');
+    assert.deepEqual(await daily(), { dry: null, can: null, freeze: null }, '示例用的量不写进设置');
+    // 自己设过的那一类用设的
+    await page.evaluate(() => { MeowPantry.state.settings.dailyFeedGrams.can = 170; MeowPantry.UI.renderAll(); });
+    assert.match(await tile('can'), /6 ?天.*170g\/天/);
+    await page.tap('.forecast-guess button', '录第一件');
+    await page.waitFor('#itemForm');
+    await app.fillItem({ brand: '流程牌', name: '第一袋', grams: '1800', produced: '2026-09-01' });
+    await app.submitItem();
+    await page.waitFor('#firstItemTitle', '第一件录好了');
+    await page.tap('[data-first-daily="50"]');
+    await page.tap('#saveFirstItemBtn');
+    await page.waitGone('#firstItemBackdrop');
+    await app.tab('stats');
+    assert.match(await tile('dry'), /36 ?天.*50g\/天/);
+    assert.equal(await page.has('.forecast-guess'), false);
   },
 
   async '首次打开有示例，清空后重新打开不再出现'(app) {

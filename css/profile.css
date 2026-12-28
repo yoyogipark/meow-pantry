@@ -153,10 +153,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 .profile-photo-placeholder svg { max-width: 120px; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .profile-photo-add { inset-inline-end: 10px; inset-block-end: 10px;
     }
-.profile-empty-copy .ios-btn {
-  display: flex; width: fit-content; min-height: 46px; align-items: center;
-  justify-content: center; gap: var(--space-8); margin-inline: auto;
-}
 .profile-chart-line { opacity: .7; }
 .profile-chart-point { fill: var(--card-bg); stroke: var(--color-primary); stroke-width: 3; }
 .profile-chart-empty, .passport-empty {
@@ -795,8 +791,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 .medical-add-pill:active { opacity: .8; }
 .medical-timeline { display: grid; margin: 0; padding: 0; list-style: none; }
 .medical-timeline-item { display: grid; }
-.medical-timeline-item .daily-record-timeline { width: 12px; }
-.medical-timeline-item .daily-record-timeline svg { width: 12px; height: 12px; }
 .medical-record-card {
   display: flex; align-items: center; gap: var(--space-10); width: 100%; min-height: 44px; border: 0;
   border-radius: var(--md-radius); background: var(--card-bg); box-shadow: var(--md-shadow);
@@ -1680,34 +1674,11 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
-.profile-edit-sheet .profile-editor-page {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 0;
-  margin: 0;
-  padding: 0 var(--space-16) env(safe-area-inset-bottom);
-}
 .profile-edit-sheet .profile-editor-title-row {
   z-index: 3;
   top: 0;
 }
 .profile-edit-sheet .profile-editor-title-row h3 { margin: 0; }
-.profile-edit-sheet .profile-editor-card { padding: 0; }
-.profile-edit-sheet .profile-form-actions {
-  position: sticky;
-  z-index: 2;
-  bottom: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-10);
-  margin: var(--space-12) -16px 0;
-  padding: var(--space-10) var(--space-16) calc(var(--space-10) + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--bd);
-  background: color-mix(in srgb, var(--bg) 94%, transparent);
-  backdrop-filter: blur(12px);
-}
-.profile-edit-sheet .profile-form-actions .ios-btn { width: 100%; }
-.profile-edit-sheet .profile-save-button { width: 100%; }
 
 /* Cat profile weight + medical cards: passport (paw motif) and fridge (cat-ear block motif). */
 .cp-card {
@@ -1806,14 +1777,6 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 .profile-edit-sheet {
   max-height: 90vh; max-height: 90dvh; background: var(--fixed-white); overflow-y: auto;
 }
-.profile-edit-sheet .profile-editor-photo-card { margin-top: var(--space-16); }
-.profile-edit-sheet .profile-form-actions.compact-footer {
-  position: sticky; z-index: 5; bottom: 0; left: auto; transform: none;
-  width: auto; margin: var(--space-12) -16px 0; padding: var(--space-10) var(--space-16) calc(var(--space-10) + env(safe-area-inset-bottom, 0px));
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-10);
-  border-top: 1px solid var(--bd); background: var(--fixed-white); backdrop-filter: none;
-}
-.profile-edit-sheet .profile-form-actions.compact-footer .ios-btn { height: 48px; min-height: 48px; width: 100%; }
 
 /* Compact cat-profile cards (size-only pass; hit areas padded to 44pt). */
 .cp-card { margin-top: var(--space-12); padding: var(--space-12) var(--space-14) var(--space-10); border-radius: var(--radius-22); }
@@ -2690,7 +2653,6 @@ body .app-header .backup-notice-dot { inset-block-start: 2px; inset-inline-end: 
   font-family: var(--hang-tag-font);
 }
 #viewStats .hang-tag.hang-tag.hang-tag { --tag-stripe: var(--tag-stripe-stats); }
-#viewSettings .hang-tag.hang-tag.hang-tag { --tag-stripe: var(--tag-stripe-settings); }
 #viewProfile .hang-tag.hang-tag.hang-tag { --tag-stripe: var(--tag-stripe-profile); }
 .hang-tag .page-hero-copy .page-title, .hang-tag .profile-home-heading-title .page-title {
   margin: 0; color: var(--tag-title); font-size: 24px /* fs:keep */; font-weight: var(--fw-heavy); line-height: 1.2; white-space: nowrap;
@@ -2790,18 +2752,8 @@ html body :is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile) 
   .calendar-tray, #dailyMedReminders, #dailyRestock, #dailyBeforeDawn, #dailyMealPlan, #dailyQuickFeedBox, #dailyTotals, .daily-detail-card, #dailyHistoryFilters,
   .feeding-tabs
 ) { margin-top: 0; margin-bottom: var(--module-gap); }
-html body #viewPantry #pantryList { margin: 0 0 var(--module-gap-tight); gap: var(--module-gap); }
-/* 极简模式和日用品列表：行与行更紧 */
-html body #viewPantry #pantryList.is-tight { gap: var(--space-8); }
-html body #viewPantry #pantryList:not(:has(+ #pantryPaginationBar:not(.hidden-view))) { margin-bottom: var(--module-gap); }
-html body #viewDaily #dailyHome > .daily-stack, html body #viewDaily #dailyHistory.daily-stack { gap: 0; }
-html body #viewDaily #dailyHome :is(#dailyTotals, .daily-detail-card) { margin-top: 0; }
-html body #viewDaily #dailyQuickFeedBox > p { margin: 0; }
-html body #viewDaily #dailyQuickFeedBox .daily-quick-feed-strip { margin-top: var(--module-label-gap); }
 html body #viewStats :is(#statsSubViewStock, #statsSubViewPal, #statsSubViewBrand) { gap: var(--module-gap); }
 html body #viewStats :is(#statsSubViewStock, #statsSubViewPal, #statsSubViewBrand) > * { margin-block: 0; }
-html body #viewSettings .settings-panel { gap: var(--module-gap); margin-top: 0; }
-html body #viewSettings .settings-panel > * { margin-block: 0; }
 html body #viewProfile .profile-home { gap: var(--module-gap); }
 html body #viewProfile .profile-home > * { margin-block: 0; }
 html body #viewProfile .profile-home .hang-tag.hang-tag.hang-tag { margin-bottom: 0; }
@@ -2907,7 +2859,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewProfile .profile-form-actions.fm-bar .ios-btn-primary:disabled { background: var(--disabled-bg); color: var(--disabled-text); box-shadow: none; }
 /* sheet */
 #viewProfile .profile-edit-sheet { border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--profile-form-bg); }
-#viewProfile .profile-edit-sheet .profile-editor-page.fm-page { padding: 0; }
 /* 记录体重：和其他弹窗同一套（米色底栏、白卡、× 带圆底） */
 #viewProfile .weight-sheet .fm-page { --fm-gutter: var(--space-16); --fm-card: var(--page-card-bg); padding-bottom: calc(var(--fm-bar-height) + var(--space-16) + env(safe-area-inset-bottom, 0px)); }
 #viewProfile .weight-sheet .fm-card { border: 0; box-shadow: none; }
@@ -2915,10 +2866,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #viewProfile .profile-edit-sheet .sheet-grip { margin: var(--space-10) auto; }
 #viewProfile .profile-edit-sheet .profile-editor-title-row { position: static; min-height: 0; margin: 0 0 11px; padding: 0 var(--space-12) 0 var(--space-20); background: transparent; display: flex; align-items: center; justify-content: space-between; }
 #viewProfile .profile-edit-sheet .profile-editor-title-row h3 { color: var(--profile-title-ink); font-size: var(--fs-heading); font-weight: var(--fw-heavy); }
-#viewProfile .profile-edit-sheet .profile-editor-form { margin: 0 var(--space-16); }
-#viewProfile .profile-edit-sheet .profile-form-actions.fm-bar.compact-footer {
-  position: sticky; z-index: 5; bottom: 0; left: auto; width: auto; margin: 0 -16px; transform: none; grid-template-columns: 104px minmax(0, 1fr);
-}
 @media (prefers-color-scheme: dark) {
   #viewProfile .profile-edit-sheet { background: var(--bg-cream); }
   #viewProfile .profile-edit-sheet .profile-editor-title-row h3 { color: var(--text-main); }
@@ -2955,449 +2902,8 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
   #viewProfile .insurance-photo-tile img, #viewProfile .insurance-photo-loading { border-color: var(--card-bg); background: var(--control-bg); }
 }
 
-/* ===== Daily page: one neutral look for both profile themes ===== */
-#viewDaily .hang-tag.hang-tag.hang-tag { --tag-stripe: var(--tag-stripe-daily); }
-#viewDaily .daily-stack > section, #viewDaily .daily-stack > div { min-width: 0; }
-
-/* 护理提醒的样式在 css/daily.css 第 5 组，这里只有「查看全部」 */
-#dailyMedReminders .med-reminder-more > summary {
-  display: block; padding: var(--space-6) var(--space-4) var(--space-2); color: var(--text-link); font-size: var(--fs-body); font-weight: var(--fw-bold); text-align: center; cursor: pointer; list-style: none;
-}
-#dailyMedReminders .med-reminder-more > summary::-webkit-details-marker { display: none; }
-#dailyMedReminders .med-reminder-more[open] > summary { display: none; }
-#dailyMedReminders .med-reminder-more[open] { display: grid; }
-
-/* today totals */
-#dailyTotals .daily-total-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-#dailyTotals .daily-total-values strong { color: var(--text-title); }
-
-/* detail card */
-#viewDaily .daily-detail-card { padding: var(--space-14); background: var(--fixed-white); }
-
-
-@media (prefers-color-scheme: dark) {
-  #dailyTotals .daily-card-title, #viewDaily .daily-detail-card #dailyDetailTitle,
-  #dailyTotals .daily-total-values strong { color: var(--text-main); }
-  
-
-  }
-
-/* daily timeline: one unbroken dashed line, paws centred on it */
-
-/* daily calendar: dotted tray, see css/daily.css */
-
-/* quick-feed chips are not cards: full pill, as in the design */
-
-/* ===== daily page: fidelity fixes ===== */
-/* 1. record dots under the dates */
-#viewDaily .daily-calendar-card .daily-week-days button i { width: 5px; height: 5px; justify-self: center; }
-
-/* 2. quick-feed fade */
-#dailyQuickFeedBox .daily-quick-feed-strip.has-more::after { width: 44px; background: linear-gradient(to right, color-mix(in srgb, var(--quick-feed-fade) 0%, transparent), var(--quick-feed-fade)); }
-/* 4. care rows share the food row layout */
-
-/* 3. time line under the amount */
-
-/* 6. solid paws */
-
-@media (prefers-color-scheme: dark) { #dailyQuickFeedBox .daily-quick-feed-strip.has-more::after { background: linear-gradient(to right, transparent, var(--bg-cream)); } }
-/* time line sits in the flow under the amount, so shorter care rows never clip it */
-
-/* reminder hint in a record row stays on one line */
-
-/* ===== daily rows: thumbnail geometry, medication row, category colours ===== */
-
-/* past days keep the totals card the same height; only the bar is hidden */
-
-/* ===== v4: medication row = 3 lines, food/care rows = 2 lines ===== */
-
-/* reminder: icon + date always shown; the "· N days" part wraps out of sight when it does not fit */
-
-/* ===== v5: calendar type + past-day totals with status badges ===== */
-#viewDaily .daily-calendar-card .daily-icon-btn { color: var(--text-muted); }
-#viewDaily .daily-calendar-card #goTodayBtn { color: var(--text-link); }
-#viewDaily .daily-calendar-card .daily-week-days button { grid-template-rows: 13px 18px 5px; }
-#viewDaily .daily-calendar-card .daily-week-days button > span { color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-medium); opacity: 1; }
-#viewDaily .daily-calendar-card .daily-week-days button strong { color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); opacity: 1; }
-#viewDaily .daily-calendar-card .daily-date-unselected { fill: var(--fixed-white); stroke: var(--calendar-idle-line); }
-#viewDaily .daily-calendar-card .daily-week-days button .has-record { background: var(--color-primary); }
-
-#dailyTotals .daily-heading { margin-bottom: var(--space-10); align-items: center; justify-content: flex-start; gap: var(--space-8); }
-#dailyTotals .daily-total-datetag {
-  flex: none; background: var(--secondary-bg); color: var(--status-neutral-text);
-}
-#dailyTotals .daily-heading > .daily-total-meta { margin-left: auto; }
-
-/* ===== v6: header count text; rows share one two-column grid ===== */
-#viewDaily .daily-detail-card .daily-detail-heading { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-8); margin: 0 0 var(--space-12); }
-#viewDaily .daily-detail-card .daily-detail-count { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
-#viewDaily .daily-detail-card .daily-detail-count:empty { display: none; }
-
-/* ===== v7: reminder bar — identical header open/closed, page-scale rows ===== */
-#dailyMedReminders .med-reminder-group > .daily-care-reminder-summary {
-  box-sizing: border-box; align-items: center;
-}
-#dailyMedReminders .med-reminder-group > .daily-care-reminder-summary .med-reminder-copy { min-width: 0; }
-
-/* ===== v8: 历史记录 page ===== */
-
-#dailyHistoryFilters { margin: 0; padding: var(--space-2) 0; }
-#dailyHistoryFilters [data-daily-history-filter="medication"] { --filter-fill: var(--filter-medication); }
-#dailyHistoryFilters [data-daily-history-filter="nursing"] { --filter-fill: var(--filter-nursing); }
-
-#dailyHistoryList .daily-detail-heading { margin: var(--space-14) 0 var(--space-8); }
-#dailyHistoryList .daily-card-title { color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); }
-#dailyHistoryList .daily-detail-heading .daily-support { color: var(--text-muted); font-size: var(--fs-support); }
-#dailyHistoryMore {
-  width: calc(100% - 32px); min-height: 44px; margin: var(--module-gap) var(--space-16) 0; padding: 0 var(--space-16); border: 1px solid var(--card-border-warm); border-radius: var(--radius-22); background: var(--page-card-bg); color: var(--text-chip);
-  font-size: var(--fs-body); font-weight: var(--fw-heavy); box-shadow: none;
-}
-
-/* ===== v9: record modal — one orange accent, cards, title type switch ===== */
-#feedModalBackdrop .feed-form-sheet {
-  display: flex; flex-direction: column; height: min(92dvh, 780px); max-height: 92dvh; padding: var(--space-8) var(--space-16) 0; overflow: hidden;
-  border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--sheet-cream); box-shadow: 0 -8px 30px color-mix(in srgb, var(--shade-feed-sheet) 18%, transparent);
-}
-#feedModalBackdrop .feed-form-header {
-  position: relative; z-index: 3; display: flex; flex: none; align-items: center; justify-content: flex-start; gap: var(--space-10); margin: 0 0 var(--space-12); padding: 0;
-}
-#feedModalBackdrop .feed-title-icon {
-  display: grid; flex: none; place-items: center; width: 40px; height: 40px; border: 1px solid var(--card-border-warm); border-radius: var(--radius-14); background: var(--page-card-bg); color: var(--color-primary);
-}
-#feedModalBackdrop .feed-title-icon .ui-icon { width: 22px; height: 22px; }
-#feedModalBackdrop .feed-type-switch { position: relative; flex: 0 1 auto; min-width: 0; }
-#feedModalBackdrop #feedModalTitle { margin: 0; font-size: var(--fs-heading); font-weight: var(--fw-heavy); line-height: 1; }
-#feedModalBackdrop .feed-type-trigger::after { content: ""; position: absolute; inset: -4px -2px; }
-#feedModalBackdrop .feed-type-trigger { display: inline-flex; align-items: center; gap: var(--space-2); height: 36px; padding: 0 var(--space-8) 0 var(--space-12); border: 1px solid var(--card-border-warm); border-radius: var(--radius-18); background: var(--page-card-bg); color: var(--text-title); font: inherit; font-size: var(--fs-heading); font-weight: var(--fw-heavy); cursor: pointer; white-space: nowrap; position: relative; }
-#feedModalBackdrop .feed-type-caret { flex: none; color: var(--color-primary-text); }
-#feedModalBackdrop .feed-type-trigger[aria-expanded="true"] .feed-type-caret { transform: rotate(180deg); }
-#feedModalBackdrop .feed-type-menu {
-  position: absolute; top: calc(100% + 8px); left: 0; z-index: 10; display: grid; gap: var(--space-2); width: 190px; padding: var(--space-6); border: 1px solid var(--card-border-warm); border-radius: var(--radius-18); background: var(--page-card-bg);
-  box-shadow: 0 10px 28px color-mix(in srgb, var(--shade-feed-sheet) 22%, transparent);
-}
-#feedModalBackdrop .feed-type-menu button {
-  display: flex; align-items: center; gap: var(--space-10); width: 100%; height: 42px; padding: 0 var(--space-10); border: 0; border-radius: var(--radius-12); background: transparent; color: var(--text-title);
-  font: inherit; font-size: var(--fs-emph); font-weight: var(--fw-medium); text-align: left; cursor: pointer;
-}
-#feedModalBackdrop .feed-type-menu .feed-menu-icon { display: grid; flex: none; place-items: center; width: 18px; height: 18px; color: var(--text-faint); }
-#feedModalBackdrop .feed-type-menu .feed-menu-icon .ui-icon { width: 18px; height: 18px; }
-#feedModalBackdrop .feed-type-menu .feed-menu-check { display: none; margin-left: auto; color: var(--color-primary); }
-#feedModalBackdrop .feed-type-menu button[aria-checked="true"] { background: var(--color-primary-soft); color: var(--color-primary-text); font-weight: var(--fw-heavy); }
-#feedModalBackdrop .feed-type-menu button[aria-checked="true"] .feed-menu-icon { color: var(--color-primary); }
-#feedModalBackdrop .feed-type-menu button[aria-checked="true"] .feed-menu-check { display: block; }
-
-/* the old segmented control and the "record type" picker are replaced by the title menu */
-#feedModalBackdrop #feedCareTypeGroup { display: none !important; }
-
-#feedModalBackdrop #feedForm { display: flex; flex: 1 1 auto; flex-direction: column; gap: 0 !important; min-height: 0; }
-#feedModalBackdrop #feedForm .feed-form-fields {
-  display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--space-12); min-height: 0; padding: var(--space-2) 0 var(--space-14); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
-}
-#feedModalBackdrop #feedForm .feed-form-fields > * { flex: none; min-width: 0; }
-#feedModalBackdrop .feed-card {
-  display: flex; flex-direction: column; gap: var(--space-12); padding: var(--space-14); border: 1px solid var(--card-border-warm); border-radius: var(--radius-20); background: var(--page-card-bg);
-}
-#feedModalBackdrop .feed-card > * { min-width: 0; margin: 0; }
-#feedModalBackdrop .feed-card.hidden-view, #feedModalBackdrop .feed-care-mode .feed-card--time { display: none; }
-#feedModalBackdrop #feedForm:not(.feed-care-mode) .feed-card-head { display: none; }
-#feedModalBackdrop .feed-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: 22px; }
-#feedModalBackdrop .feed-card-title { color: var(--text-title); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
-#feedModalBackdrop #feedForm.feed-care-mode #feedStockLabel, #feedModalBackdrop #feedForm.feed-care-mode #feedNursingProjects legend { display: none; }
-#feedModalBackdrop .feed-card-date { position: relative; flex: none; margin: 0; }
-#feedModalBackdrop .feed-card-date label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
-#feedModalBackdrop #feedForm .feed-card-date .ios-date-wrap {
-  position: relative; display: inline-flex; align-items: center; gap: 5px; width: auto; height: auto; min-height: 0; max-height: none; padding: var(--space-6) 0; border: 0; border-radius: 0; background: transparent; overflow: visible;
-}
-#feedModalBackdrop .feed-card-date .ios-date-display { order: 1; padding: 0; color: var(--color-primary-text); font-size: var(--fs-body); font-weight: var(--fw-heavy); line-height: 1.2; }
-#feedModalBackdrop .feed-card-date .stock-date-icon { position: static; order: 2; width: 15px; height: 15px; color: var(--color-primary-text); transform: none; }
-#feedModalBackdrop .feed-card-date input[type="date"] { position: absolute; inset: 0; opacity: 0; }
-
-#feedModalBackdrop #feedForm label:not(.care-chip):not(.feed-auto-open), #feedModalBackdrop #feedForm .feed-meal-label, #feedModalBackdrop #feedForm #feedStockLabel,
-#feedModalBackdrop #feedForm #feedNursingProjects legend { margin: 0 0 var(--space-6); color: var(--text-title); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
-#feedModalBackdrop #feedForm :is([style*="accent-strong"], .required-mark) { color: var(--text-danger) !important; }
-/* 份量单位切换：和左边的输入框同高、同圆角、同描边 */
-#feedModalBackdrop #feedForm .feed-unit-switch > button { min-width: 40px; }
-#feedModalBackdrop #feedForm .feed-date-meal-row { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--space-10); }
-
-#feedModalBackdrop #feedForm .care-chip .care-chip-copy { color: inherit; }
-#feedModalBackdrop #feedForm #feedPortionChips, #feedModalBackdrop #feedForm .feed-outcome-choices, #feedModalBackdrop #feedForm .feed-nursing-options { display: flex; flex-wrap: wrap; gap: var(--space-6); }
-#feedModalBackdrop #feedForm :is(#feedPalatabilityChoices, #feedMedicationOutcomeChoices) { --chip-pad: var(--space-4); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-
-/* note + footer */
-#feedModalBackdrop .feed-form-footer {
-  display: flex; flex: none; gap: var(--space-10); margin: 0 -16px; padding: var(--space-12) var(--space-16) max(var(--space-14), env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--card-border-warm); background: var(--sheet-cream);
-}
-#feedModalBackdrop #saveFeedBtn { width: auto !important; height: 48px; min-height: 48px; padding: 0 var(--space-16); border: 0; border-radius: var(--radius-24); font-size: var(--fs-title);
-}
-#feedModalBackdrop #feedForm .feed-reminder-fields > label, #feedModalBackdrop #feedForm #feedReminderTitle, #feedModalBackdrop #feedForm #feedMedicationUsageModeWrap {
-  color: var(--text-title) !important; font-size: var(--fs-body) !important; font-weight: var(--fw-heavy) !important;
-}
-#feedModalBackdrop #feedForm #feedMedicationUsageModeWrap > div { margin-top: var(--space-6); outline: 0; }
-
-/* ===== v10: product card, amount input, deduct row, meal menu ===== */
-/* 1. batch card — one component for feeding / medication / supplement */
-#feedModalBackdrop #feedForm #feedStockPickerTrigger.has-stock-selection,
-#feedModalBackdrop #feedForm #feedStockPickerTrigger {
-  height: auto; min-height: 68px; max-height: none; padding: var(--space-8) var(--space-12) var(--space-8) var(--space-8);
-}
-#feedModalBackdrop #feedForm #feedStockPickerTrigger:not(.has-stock-selection) { min-height: var(--field-h); padding: 0 var(--space-12) 0 var(--space-14); }
-#feedModalBackdrop #feedForm #feedStockPickerTrigger::after { right: 10px; }
-#feedModalBackdrop .has-stock-selection #feedStockSelection { gap: var(--space-10); padding: 0 22px 0 0; min-width: 0; }
-#feedModalBackdrop .feed-batch-thumb { width: 52px; height: 52px; min-width: 52px; flex: 0 0 52px; border-radius: var(--radius-12); overflow: hidden; }
-#feedModalBackdrop .feed-batch-thumb img { width: 52px; height: 52px; object-fit: cover; flex-shrink: 0; }
-#feedModalBackdrop .feed-batch-copy { flex: 1 1 auto; min-width: 0; gap: var(--space-2); }
-#feedModalBackdrop .feed-batch-copy strong { color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); line-height: 20px; }
-#feedModalBackdrop .feed-batch-meta { color: var(--text-muted); font-size: var(--fs-support); line-height: 20px; }
-#feedModalBackdrop .feed-locked-product {
-  display: flex; align-items: center; gap: var(--space-10); min-height: 68px; padding: var(--space-8) var(--space-12) var(--space-8) var(--space-8); border: 1px solid var(--card-border-warm); border-radius: var(--field-radius); background: var(--record-bg);
-}
-#feedModalBackdrop .feed-locked-product img, #feedModalBackdrop .feed-locked-product > svg:first-child { width: 52px; height: 52px; flex: 0 0 52px; border-radius: var(--radius-12); object-fit: cover; }
-#feedModalBackdrop .feed-locked-copy { flex: 1 1 auto; min-width: 0; }
-#feedModalBackdrop .feed-locked-copy strong { display: block; overflow: hidden; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); text-overflow: ellipsis; white-space: nowrap; }
-#feedModalBackdrop .feed-locked-copy small { display: block; color: var(--text-muted); font-size: var(--fs-support); }
-
-/* 2. deduct row compact */
-#feedModalBackdrop #feedForm #feedPortionChips { margin-top: var(--space-8); padding-block: var(--space-2); }
-#feedModalBackdrop #feedForm #feedDeductLabel { align-items: center; gap: 5px; display: block; color: var(--text-title) !important; }
-#feedModalBackdrop :is(#feedSplitAutoInfo, #feedCareDeductHelp) { margin-top: 1px; }
-
-/* 3. meal slot menu — six slots, right-aligned under the field */
-#feedModalBackdrop #feedMealChoices {
-  inset: calc(100% + 8px) 0 auto auto; width: 168px; padding: var(--space-6); border: 1px solid var(--card-border-warm); border-radius: var(--radius-18); background: var(--page-card-bg); box-shadow: 0 10px 28px color-mix(in srgb, var(--shade-feed-sheet) 22%, transparent);
-}
-#feedModalBackdrop #feedMealChoices button[hidden] { display: none !important; }
-#feedModalBackdrop #feedMealChoices button {
-  gap: var(--space-8); min-height: 40px; height: 40px; padding: 0 var(--space-10); border-radius: var(--radius-12); color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-medium);
-}
-#feedModalBackdrop #feedMealChoices button[aria-pressed="true"] { background: var(--color-primary-soft); color: var(--color-primary-text); font-weight: var(--fw-heavy); }
-#feedModalBackdrop #feedMealChoices button[aria-pressed="true"]::after { content: "✓"; margin-left: auto; color: var(--color-primary); font-weight: var(--fw-heavy); }
-
-/* ===== v11: unified toggle bars, back-fill notice ===== */
-#feedModalBackdrop #feedAutoOpenBox, #feedModalBackdrop #feedDeductBox {
-  display: flex; align-items: center; gap: var(--space-10); min-height: 52px; margin: 0; padding: 7px var(--space-12); border: 1px solid; border-radius: var(--radius-16); cursor: pointer;
-}
-#feedModalBackdrop #feedAutoOpenBox.hidden-view, #feedModalBackdrop #feedDeductBox.hidden-view { display: none; }
-#feedModalBackdrop #feedForm #feedManualDeductLabelWrap { flex: 1 1 auto; min-width: 0; min-height: 0; align-items: center; display: contents !important; margin: 0 !important; }
-#feedModalBackdrop #feedForm :is(#feedAutoOpen, #feedDeductStock) { margin-left: auto; }
-#feedModalBackdrop #feedAutoOpen { --switch-on: var(--feed-open-switch); }
-#feedModalBackdrop .feed-bar-icon { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; }
-#feedModalBackdrop #feedAutoOpenBox > span { flex: 1 1 auto; display: grid; gap: 1px; min-width: 0; }
-#feedModalBackdrop #feedAutoOpenBox strong, #feedModalBackdrop #feedForm #feedDeductLabel { font-size: var(--fs-body) !important; font-weight: var(--fw-heavy) !important; line-height: 1.3; }
-#feedModalBackdrop #feedAutoOpenBox small, #feedModalBackdrop :is(#feedSplitAutoInfo, #feedCareDeductHelp) { font-size: var(--fs-support); line-height: 1.35; }
-/* green: opening */
-#feedModalBackdrop #feedAutoOpenBox { border-color: var(--feed-open-border); background: var(--feed-open-bg); color: var(--feed-open-ink); }
-/* warm orange: deduct stock */
-#feedModalBackdrop #feedDeductBox { padding: 7px var(--space-12); border-color: var(--feed-deduct-border); background: var(--feed-deduct-bg); color: var(--color-primary-text); }
-#feedModalBackdrop :is(#feedSplitAutoInfo, #feedCareDeductHelp) { color: var(--text-muted); }
-#feedModalBackdrop #feedAutoOpenBox + #feedDeductBox, #feedModalBackdrop #feedAutoOpenBox:not(.hidden-view) ~ #feedDeductBox { margin-top: 0; }
-#feedModalBackdrop .feed-card:has(#feedAutoOpenBox) { gap: var(--space-12); }
-
-/* back-fill notice */
-#feedModalBackdrop .feed-backfill-bar {
-  display: flex; flex: none; align-items: center; gap: var(--space-8); height: 38px; margin: 0 0 var(--space-12); padding: 0 var(--space-12); border: 1px solid var(--backup-due-border); border-radius: var(--radius-14); background: var(--backup-due-bg); color: var(--tone-soon-text);
-}
-#feedModalBackdrop .feed-backfill-icon { flex: none; }
-#feedModalBackdrop .feed-backfill-text { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: var(--fs-body); font-weight: var(--fw-heavy); text-overflow: ellipsis; white-space: nowrap; }
-#feedModalBackdrop .feed-backfill-today { position: relative; flex: none; padding: 0; border: 0; background: transparent; color: var(--color-primary-text); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-heavy); cursor: pointer; }
-#feedModalBackdrop .feed-backfill-today::after { content: ""; position: absolute; inset: -8px -6px; }
-#feedModalBackdrop #feedDeductBox .feed-deduct-copy { flex: 1 1 auto; min-width: 0; }
-#feedModalBackdrop #feedDeductBox small, #feedModalBackdrop #feedDeductBox :is(#feedSplitAutoInfo, #feedCareDeductHelp) {
-  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-/* 不知道一包几粒时，开关换成「换新包了 ›」 */
-#feedModalBackdrop .feed-swap-link { position: relative; flex: none; margin-left: auto; padding: 0; border: 0; background: transparent; color: var(--text-link); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-heavy); white-space: nowrap; cursor: pointer; }
-#feedModalBackdrop .feed-swap-link::after { content: ""; position: absolute; inset: -14px -12px; }
-
-/* ===== v12: nursing detail (last-done line, other project, reminder row) ===== */
-#feedModalBackdrop #feedAutoOpenBox strong, #feedModalBackdrop #feedAutoOpenBox:hover strong { color: var(--text-title); }
-#feedModalBackdrop #feedAutoOpenBox small { color: var(--text-muted); }
-
-#feedModalBackdrop #feedForm #feedNursingHint {
-  position: relative; margin: var(--space-8) 0 0 var(--space-2); padding: 0 0 0 18px; border: 0; background: transparent; color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-regular); line-height: 1.4;
-}
-#feedModalBackdrop #feedForm #feedNursingHint::before, #feedModalBackdrop #feedForm #feedReminderPreview::before, #feedModalBackdrop #feedForm .feed-last-note::before {
-  content: ""; position: absolute; left: 0; top: 1px; width: 13px; height: 13px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A7261' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-#feedModalBackdrop #feedForm #feedNursingHint::before { left: 0; top: 2px; }
-
-#feedModalBackdrop #feedForm .feed-nursing-other { display: grid; gap: 0; margin: var(--space-10) 0 0; }
-#feedModalBackdrop #feedForm .feed-nursing-other-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); margin: 0 0 7px; }
-#feedModalBackdrop #feedForm .feed-nursing-other-title { margin: 0; color: var(--text-title); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
-#feedModalBackdrop #feedForm .feed-required { color: var(--text-danger); }
-#feedModalBackdrop #feedForm .feed-last-note { position: relative; flex: none; padding-left: 18px; color: var(--text-muted); font-size: var(--fs-support); line-height: 1.4; }
-#feedModalBackdrop #feedForm .feed-last-note::before { top: 1px; }
-
-/* reminder block, nursing */
-#feedModalBackdrop #feedForm.feed-nursing-mode .feed-reminder-fields { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-#feedModalBackdrop #feedForm.feed-nursing-mode .feed-reminder-fields > * { grid-column: 1 / -1; }
-#feedModalBackdrop #feedForm.feed-nursing-mode .feed-reminder-fields > label:first-child { grid-column: 1; grid-row: 1; }
-#feedModalBackdrop #feedForm.feed-nursing-mode #feedNursingSuggestion { grid-column: 2; grid-row: 1; margin: 0; color: var(--text-muted); font-size: var(--fs-support); white-space: nowrap; }
-#feedModalBackdrop #feedForm.feed-nursing-mode #feedNursingReminderChoices { --chip-pad: 2px; grid-row: 2; display: grid; grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); gap: 5px; }
-#feedModalBackdrop #feedForm.feed-nursing-mode #feedNursingReminderChoices .care-chip-copy { min-width: 0; padding: 0; }
-/* 标题到选项的距离和「使用情况」一样（这里多了一道 grid 间距） */
-#feedModalBackdrop #feedForm .feed-reminder-fields > label:first-child { margin-bottom: var(--space-2); }
-/* 提醒日期：和录入商品同一个日期框 */
-#feedModalBackdrop #feedForm #feedCustomReminderDateField { min-width: 0; margin-top: var(--space-10); }
-#feedModalBackdrop #feedForm #feedCustomReminderDateField > label { display: block; }
-/* 用药：五个提醒选项排成一行 */
-#feedModalBackdrop #feedForm #feedMedicationReminderChoices:not(.hidden-view) { --chip-pad: var(--space-2); display: grid; grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); gap: 5px; }
-#feedModalBackdrop #feedForm #feedReminderPreview {
-  position: relative; display: block; margin: var(--space-8) 0 0; padding: 0 0 0 18px; border: 0; background: transparent; color: var(--text-muted); font-size: var(--fs-support); line-height: 1.4;
-}
-#feedModalBackdrop #feedForm #feedReminderPreview::before {
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A7261' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9'/%3E%3Cpath d='M13.7 21a2 2 0 0 1-3.4 0'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-
-/* ===== v13: settings page ===== */
-/* Shared button corner: the app-wide .ios-btn radius. */
-#viewSettings .settings-section, #viewSettings .settings-backup-card { gap: var(--space-12); padding: var(--space-16); background: var(--page-card-bg);
-}
-#viewSettings .settings-section + .settings-section { margin-top: 0; }
-
-/* card title row */
-#viewSettings .settings-card-head { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: var(--space-12); row-gap: 1px; align-items: center; min-width: 0; }
-#viewSettings .settings-card-head > h2.settings-card-title { display: contents; }
-#viewSettings .settings-card-head > h2.settings-card-title > svg.settings-icon {
-  grid-area: 1 / 1 / 3 / 2; box-sizing: border-box; width: 34px; height: 34px; padding: 7px; border-radius: var(--radius-12); background: var(--color-primary-soft); color: var(--color-primary);
-}
-#viewSettings .settings-card-head > h2.settings-card-title > span { grid-area: 1 / 2; color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); line-height: 1.25; }
-#viewSettings .settings-card-sub { grid-area: 2 / 2; margin: 0; color: var(--head-muted-raw); font-size: var(--fs-support); line-height: 1.3; }
-#viewSettings .settings-backup-heading { display: block; }
-
-/* backup status strips */
-#viewSettings .settings-backup-card :is(.backup-status-card, .backup-status-card.is-warning, .backup-status-card.needs-backup, .backup-latest-status) {
-  box-sizing: border-box; display: flex; align-items: center; width: 100%; max-width: none; height: 44px; min-height: 44px; padding: 0 var(--space-12);
-  border: 1px solid var(--backup-due-border); border-radius: var(--radius-16); background: var(--backup-due-bg); color: var(--backup-due-text); font-size: var(--fs-body);
-}
-#viewSettings .settings-backup-card :is(.backup-status-card, .backup-latest-status).hidden-view { display: none !important; }
-#viewSettings .settings-backup-card .backup-status-copy { grid-template-columns: minmax(0, 1fr) auto; display: flex; flex: 1; align-items: center; gap: var(--space-8); min-width: 0; font-size: var(--fs-body); }
-#viewSettings .settings-backup-card .backup-status-copy > svg { display: none; flex: none; width: 18px; height: 18px; }
-#viewSettings .settings-backup-card .backup-status-card:not(.is-stale) .backup-status-copy > .settings-backup-warning { display: block; }
-#viewSettings .settings-backup-card .backup-status-card.is-stale .backup-status-copy > .settings-backup-bell { display: block; }
-#viewSettings .settings-backup-card #backupStatusTitle { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; color: inherit; font-size: var(--fs-body); font-weight: var(--fw-heavy); text-overflow: ellipsis; white-space: nowrap; }
-#viewSettings .settings-backup-card #backupStatusTime { min-width: 0; max-width: 100%; flex: none; margin: 0 0 0 auto; color: inherit; font-size: var(--fs-support); font-weight: var(--fw-regular); white-space: nowrap; }
-#viewSettings .settings-backup-card .backup-status-card.is-stale.is-stale.is-stale { border-color: var(--backup-stale-border); background: var(--backup-stale-bg); color: var(--backup-stale-text); }
-#viewSettings .settings-backup-card .backup-latest-status.backup-latest-status.backup-latest-status { gap: var(--space-8); border-color: var(--backup-done-border); background: var(--backup-done-bg); color: var(--backup-done-text); justify-content: flex-start; }
-#viewSettings .settings-backup-card .backup-latest-status .settings-icon { flex: none; width: 18px; height: 18px; color: var(--backup-done-icon); }
-#viewSettings .settings-backup-card .backup-latest-status #backupLatestStatusText { flex: 1 1 auto; font-size: var(--fs-body); font-weight: var(--fw-heavy); text-align: left; white-space: nowrap; }
-#viewSettings .settings-backup-card .backup-latest-status #backupLatestStatusTime { flex: none; margin-left: auto; font-size: var(--fs-support); white-space: nowrap; }
-
-/* backup buttons */
-#viewSettings .settings-backup-card .settings-backup-actions { gap: var(--space-10); }
-#viewSettings .settings-backup-card .settings-backup-actions > .ios-btn {
-  box-sizing: border-box; height: 48px; min-height: 48px; border: 0; border-radius: var(--button-radius); box-shadow: none; color: var(--text-chip); font-size: var(--fs-emph); font-weight: var(--fw-heavy);
-}
-#viewSettings .settings-backup-card .settings-backup-actions > .ios-btn.settings-backup-primary { background: var(--accent-fill); color: var(--text-on-accent); }
-#viewSettings .settings-backup-card .settings-backup-actions > .ios-btn.settings-backup-primary.is-quiet { background: var(--secondary-bg); color: var(--text-chip); }
-#viewSettings .settings-backup-card .settings-backup-actions > .ios-btn.settings-backup-primary.is-quiet:active { background: var(--secondary-pressed); }
-#viewSettings .settings-backup-card .settings-backup-estimate, #viewSettings .settings-backup-card .settings-backup-help {
-  margin: 0; color: var(--head-muted-raw); font-size: var(--fs-support); font-weight: var(--fw-regular); line-height: 1.5;
-}
-#viewSettings .settings-backup-card .settings-backup-estimate:not(.hidden-view) + .settings-backup-help { margin-top: -8px; }
-#viewSettings .settings-backup-card #undoOverwriteWrap { margin: 0; padding: var(--space-12) 0 0; border-top: 1px solid var(--card-border-warm); }
-#viewSettings .settings-snapshot-icon { flex: none; }
-#viewSettings .settings-backup-card #undoSnapshotTimeText { color: var(--head-muted-raw); font-size: var(--fs-support); }
-#viewSettings .settings-backup-card #undoOverwriteBtn { border: 0; font-size: var(--fs-body); font-weight: var(--fw-heavy); border-radius: var(--radius-pill);
-}
-
-/* export grid */
-#viewSettings .settings-export-grid { gap: var(--space-10); }
-
-/* preferences */
-#viewSettings #dailyFeedSettings .daily-feed-value, #viewSettings #dailyFeedSettings input, #viewSettings #dailyFeedSettings .daily-feed-display { font-size: var(--fs-page); font-weight: var(--fw-heavy); }
-#viewSettings .settings-pref-sub { grid-row: 2; margin: 0 0 var(--space-8); color: var(--head-muted-raw); font-size: var(--fs-support); line-height: 1.3; }
-
-/* danger zone */
-#viewSettings .settings-panel > #clearAllDataBtn.settings-danger-action {
-  box-sizing: border-box; display: flex; align-items: center; justify-self: stretch; gap: var(--space-12); width: 100%; min-height: 66px; margin: 0; padding: var(--space-14) var(--space-16);
-  border: 1px solid var(--danger-border); border-radius: var(--radius-24); background: var(--page-card-bg); box-shadow: var(--page-card-shadow); color: var(--backup-stale-text); text-align: left; cursor: pointer;
-}
-#viewSettings .settings-danger-copy { display: grid; flex: 1; gap: var(--space-2); min-width: 0; }
-#viewSettings .settings-danger-copy small { color: var(--head-muted-raw); font-size: var(--fs-support); line-height: 1.35; }
-#viewSettings .settings-danger-chevron { flex: none; color: var(--danger-chevron-ink); }
-
 /* ===== v14: settings page aligned to the design board and the button spec ===== */
 :root { --button-radius: var(--radius-pill); }
-#viewSettings .settings-backup-card .settings-backup-actions > .ios-btn.settings-backup-primary:not(.is-quiet) { box-shadow: 0 6px 14px var(--color-primary-shadow); }
-#viewSettings .settings-backup-card .settings-backup-actions > .ios-btn > svg { color: currentColor; }
-#viewSettings .settings-backup-card .settings-backup-actions > .ios-btn:not(.settings-backup-primary) > svg,
-#viewSettings .settings-backup-card .settings-backup-actions > .ios-btn.is-quiet > svg { color: var(--color-primary-text); }
-#viewSettings .settings-export-grid > .ios-btn { border-radius: var(--button-radius); height: 46px; min-height: 46px; color: var(--secondary-text); font-size: var(--fs-body); font-weight: var(--fw-heavy); gap: 7px; }
-#viewSettings .settings-export-grid > .ios-btn > .settings-icon { color: var(--color-primary-text); }
-#viewSettings .settings-ext { color: var(--head-muted-raw); font-size: var(--fs-caption); font-weight: var(--fw-semibold); }
-
-/* snapshot row */
-#viewSettings .settings-snapshot-badge { display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--radius-10); background: var(--record-bg); grid-column: 1; grid-row: 1 / 3; }
-
-/* preferences: title + sub on one line, no dividers */
-#viewSettings .settings-preferences-card { gap: var(--space-16); }
-#viewSettings .settings-preferences-card > .settings-preference + .settings-preference { padding-top: 0; border-top: 0; }
-#viewSettings .settings-preferences-card .settings-preference-row { grid-template-columns: minmax(0, 1fr); display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-8); row-gap: 0; }
-#viewSettings .settings-preferences-card .settings-preference-row > h3.settings-card-title { grid-row: 1; margin: 0 0 var(--space-8) var(--space-2); color: var(--text-title); font-weight: var(--fw-heavy); margin-left: 0; }
-#viewSettings .settings-preferences-card .settings-preference-row > h3.settings-card-title > svg { display: none; }
-#viewSettings .settings-preferences-card .settings-preference-row > .settings-pref-sub { margin: 0 0 var(--space-8); }
-#viewSettings .settings-preferences-card .settings-preference-row > :is(.seg, .settings-warn-impact) { flex: 0 0 100%; }
-#viewSettings #dailyFeedSettings .daily-feed-heading { display: flex; align-items: baseline; gap: var(--space-8); margin: 0 var(--space-2) var(--space-8); margin-inline: 0; }
-#viewSettings #dailyFeedSettings .daily-feed-heading .settings-card-title { margin: 0; color: var(--text-title); font-weight: var(--fw-heavy); }
-#viewSettings #dailyFeedSettings .daily-feed-heading .settings-pref-sub { display: block; margin: 0; }
-#viewSettings #dailyFeedSettings .daily-feed-grid { gap: var(--space-10); }
-#viewSettings #dailyFeedSettings label { cursor: pointer; color: var(--text-chip); font-size: var(--fs-body); font-weight: var(--fw-bold); margin: 0; }
-#viewSettings #dailyFeedSettings .daily-feed-input > span { position: static; transform: none; color: var(--text-muted); font-size: var(--fs-body); }
-/* 宽度跟着位数走（--digits 由 CommitInput 写），单位紧跟在数字后面 */
-#viewSettings #dailyFeedSettings .daily-feed-value { color: var(--text-title); width: calc((var(--digits, 2) + .6) * 1ch); }
-#viewSettings #dailyFeedSettings input { grid-area: 1 / 1; width: 100%; height: auto; background: transparent; border: 0; border-radius: 0; box-shadow: none; outline: none; min-height: 0; padding: 0; color: var(--text-title); font-size: var(--fs-page); font-weight: var(--fw-heavy); }
-#viewSettings #dailyFeedSettings .daily-feed-display { padding: 0; }
-
-/* impact line under 临期预警 */
-#viewSettings .settings-warn-impact {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); box-sizing: border-box; width: 100%;
-  border: 0;
-  background: var(--tone-soon-bg); color: var(--tone-soon-text); font: inherit; text-align: left; cursor: pointer;
-  margin-top: var(--space-10);
-  padding: var(--space-6) var(--space-12);
-  border-radius: var(--radius-10);
-  font-size: var(--fs-support);
-}
-#viewSettings .settings-warn-impact-link { flex: none; font-weight: var(--fw-heavy); }
-#viewSettings .settings-warn-impact:disabled { cursor: default; }
-#viewSettings .settings-warn-impact.is-empty { background: var(--tone-fresh-bg); color: var(--tone-fresh-text); }
-#viewSettings .settings-warn-impact.is-empty .settings-warn-impact-link { display: none; }
-
-/* danger card */
-#viewSettings .settings-danger-icon { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: var(--radius-12); background: var(--backup-stale-bg); color: var(--danger); }
-#viewSettings .settings-danger-copy strong { font-weight: var(--fw-heavy); color: var(--danger); font-size: var(--fs-emph); }
-
-@media (prefers-color-scheme: dark) {
-  #viewSettings #dailyFeedSettings label { color: var(--text-muted); }
-  #viewSettings .settings-danger-icon { background: var(--danger-soft); }
-}
-#viewSettings .settings-preferences-card > .settings-preference { padding-block: var(--space-14); border: 0; padding-bottom: 0; }
-
-/* snapshot row: badge + two lines on the left, compact Tint button on the right */
-#viewSettings .settings-backup-card #undoOverwriteWrap { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: var(--space-10); padding-top: var(--space-12); }
-#viewSettings .settings-backup-card #undoOverwriteWrap .settings-snapshot-info { flex-wrap: nowrap; display: grid; flex: 1 1 auto; grid-template-columns: 30px minmax(0, 1fr); align-items: center; column-gap: var(--space-10); row-gap: 1px; min-width: 0; line-height: 1.3; }
-#viewSettings .settings-snapshot-badge > svg { width: 16px; height: 16px; color: var(--head-muted-raw); }
-#viewSettings .settings-backup-card #undoOverwriteWrap .settings-snapshot-info > strong { font-weight: var(--fw-heavy); font-size: var(--fs-body); grid-column: 2; grid-row: 1; color: var(--text-title); }
-#viewSettings .settings-backup-card #undoSnapshotTimeText { grid-column: 2; grid-row: 2; line-height: 1.3; }
-#viewSettings .settings-backup-card #undoOverwriteBtn.ios-btn { flex: none; width: auto; min-width: 0; height: 32px; min-height: 32px; padding: 0 var(--space-12); }
-
-/* daily feed: label centred over its value so each column reads as one unit */
-#viewSettings #dailyFeedSettings input, #viewSettings #dailyFeedSettings .daily-feed-display { text-align: center; }
-
-/* preferences sizing: match the 46–48px buttons above (segments 44, titles 14) */
-#viewSettings .settings-preferences-card .settings-preference-row > h3.settings-card-title,
-#viewSettings #dailyFeedSettings .daily-feed-heading .settings-card-title { font-size: var(--fs-emph); }
-#viewSettings .settings-warn-impact b { font-weight: var(--fw-heavy); font-size: var(--fs-body); }
-
-/* ---------- Type spec: daily page + feed sheet (DESIGN-SYSTEM.md §9 / §11) ---------- */
-#viewDaily .ios-btn-text { font-size: var(--fs-body); }
-#feedModalBackdrop #feedAttributionChange,
-#feedModalBackdrop #feedAttributionChange > span { color: var(--text-link); }
-#feedModalBackdrop .feed-stock-check { font-size: var(--fs-body); }
-#viewDaily :is(.daily-total-values strong, .daily-history-date strong, .daily-record-amount, .daily-week-days button) { font-variant-numeric: tabular-nums; }
-:is(#viewDaily, #feedModalBackdrop) :is(input, textarea)::placeholder { color: var(--text-faint); }
-#viewDaily .page-hero-copy :is(#dailyDateLabel, #dailyHistoryCount, .daily-support) { color: var(--text-muted); }
 
 /* ===== 整页表单共通（DESIGN-SYSTEM.md §21）：档案侧的创建 / 编辑资料、记录 / 编辑就医、就医详情 ===== */
 html body #viewProfile .form-hang-tag.form-hang-tag.form-hang-tag { --tag-stripe: var(--tag-stripe-profile); height: auto; margin: var(--subpage-gap) var(--page-gutter) var(--module-gap); }
@@ -3410,25 +2916,7 @@ html body #viewProfile .form-hang-tag.form-hang-tag.form-hang-tag { --tag-stripe
 }
 #viewProfile .fm-gic svg { width: 16px; height: 16px; }
 /* 选填分区右侧：未填写 / 已填 N 项 + 箭头 */
-#viewProfile .profile-editor-summary-end small[data-profile-summary][hidden] { display: inline; }
-
-/* 记录弹窗：所选批次已过期的红色提示条（DESIGN-SYSTEM.md §21） */
-#feedModalBackdrop .feed-expired-bar {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); box-sizing: border-box; min-height: 40px; padding: var(--space-6) var(--space-12);
-  border: 1px solid var(--tone-expired-border); border-radius: var(--radius-16); background: var(--tone-expired-bg); color: var(--tone-expired-text); font-size: var(--fs-support); font-weight: var(--fw-bold);
-}
-#feedModalBackdrop .feed-expired-bar .ios-btn-text { flex: none; min-height: 32px; padding: 0; border: 0; background: none; color: var(--tone-expired-text); font: inherit; font-weight: var(--fw-heavy); text-decoration: underline; text-underline-offset: 3px; }
-
-/* 护理项目：带图标的小胶囊，可多选，选中右上角带 ✓ */
-#feedModalBackdrop #feedForm .feed-nursing-options { gap: var(--space-10) var(--space-6); padding-top: var(--space-4); }
-#feedModalBackdrop #feedForm .feed-nursing-options .care-chip:has(:checked)::before {
-  content: ""; position: absolute; z-index: 1; top: -6px; right: -4px; width: 16px; height: 16px; border-radius: 50%; background: var(--color-primary);
-}
-#feedModalBackdrop #feedForm .feed-nursing-options .care-chip:has(:checked)::after {
-  content: ""; position: absolute; z-index: 2; top: -1px; right: 2px; width: 4px; height: 7px; border: solid var(--text-on-accent); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg);
-}
-
-#feedModalBackdrop .feed-form-header.has-scroll-divider { padding-bottom: var(--space-8); margin-bottom: 3px; } /* 加上 1px 分隔线共 4px */
+#viewProfile .profile-editor-summary-end small[data-profile-summary][hidden] { display: inline; } /* 加上 1px 分隔线共 4px */
 
 /* 选填分区收起行（共通：§21） */
 #viewProfile :is(.profile-editor-form > .fm-card:has(> details), #medicalForm .medical-group.fm-card) { padding: var(--space-12) var(--space-12) var(--space-12) var(--space-14); }

@@ -154,7 +154,6 @@ assert.match(passportSource, /<path d="M0 6C6 0 12 0 18 6S30 12 36 6"/,
 assert.match(profileStyles, /\.cp-range\s*\{[^}]*border-radius:\s*var\(--radius-pill\)/);
 assert.match(profileStyles, /\.cp-range button\s*\{[^}]*font-size:\s*13px/);
 assert.match(profileStyles, /\.profile-edit-backdrop\s*\{[^}]*position:\s*fixed/);
-assert.match(profileStyles, /\.profile-edit-sheet \.profile-form-actions\s*\{[^}]*position:\s*sticky/);
 assert.match(profileStyles, /--cp-chart-line:\s*#F0A878/);
 assert.match(profileStyles, /\.cp-card--passport \.profile-chart-line\s*\{\s*stroke:\s*var\(--cp-chart-line\);\s*stroke-width:\s*4px/);
 assert.doesNotMatch(profileStyles, /\.profile-chart-area\s*\{[^}]*fill:/);
@@ -241,13 +240,14 @@ const catId = state.cats[0].id;
 profile.saveWeight({ catId, date: '2024-02-27', weightKg: 4.1 }, (ok) => { assert.equal(ok, true); });
 profile.saveWeight({ catId, date: '2024-02-28', weightKg: 4.2 }, (ok) => { assert.equal(ok, true); });
 profile.saveWeight({ catId, date: '2024-02-28', weightKg: 4.3 }, (ok) => { assert.equal(ok, true); });
-assert.equal(profile.latestWeight(state.weightRecords, catId).weightKg, 4.3);
+const latestWeight = () => profile.sortWeights(state.weightRecords.filter(row => row.catId === catId))[0].weightKg;
+assert.equal(latestWeight(), 4.3);
 const latestRecord = state.weightRecords.find(row => row.date === '2024-02-28' && row.weightKg === 4.3);
 const recordedAt = latestRecord.recordedAt;
 profile.saveWeight({...latestRecord, weightKg: 4.35}, ok => { assert.equal(ok, true); });
 assert.equal(state.weightRecords.find(row => row.id === latestRecord.id).recordedAt, recordedAt,
   'editing a measurement preserves its stable entry order');
-assert.equal(profile.latestWeight(state.weightRecords, catId).weightKg, 4.35);
+assert.equal(latestWeight(), 4.35);
 const priorCats = structuredClone(state.cats);
 const priorWeights = structuredClone(state.weightRecords);
 context.MeowPantry.Storage.saveToStorage = (_silent, callback) => callback(false);

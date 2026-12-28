@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const files = ['css/controls.css', 'css/pantry.css', 'css/stock-form.css', 'css/daily.css', 'css/styles.css', 'css/profile.css'];
+const files = ['css/controls.css', 'css/pantry.css', 'css/stock-form.css', 'css/daily.css', 'css/styles.css', 'css/profile.css', 'css/feed.css', 'css/settings.css'];
 const allowedWeights = new Set(['400', '500', '600', '700', '800', 'inherit', 'normal', 'bold']);
 // 历史别名：随「设置」页切换字号，值不统一，暂不改写（DESIGN-SYSTEM.md §9.6）
 const legacyFontVars = /^var\(--(font-number|brand-title-size|hang-tag-(title|sub)-size)\)$/;
