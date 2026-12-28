@@ -15,6 +15,8 @@ export interface SettingsView {
   backup: BackupStatus;
   /** 例如「备份文件约 2 KB」；没算好时是空字符串。 */
   backupSize: string;
+  /** 主数据存好了，但 localStorage 里的备用副本放不下。 */
+  mirrorFull: boolean;
   /** 导出后还没确认保存的备份；没有时是空字符串。 */
   pendingExport: string;
   restoreJobs: string;
@@ -128,7 +130,7 @@ function BackupCard({ view, actions }: { view: SettingsView; actions: SettingsAc
           onChange={event => actions.importFile(event.currentTarget)} />
       </div>
       <p id="backupFileEstimate" className={cx('settings-backup-estimate', !view.backupSize && 'hidden-view')}>{view.backupSize}</p>
-      <p className="daily-support settings-backup-help">数据仅保存在本机，请定期备份到电脑或云盘。</p>
+      <p className="daily-support settings-backup-help">{view.mirrorFull ? '备用副本放不下了' : '数据仅保存在本机'}，请定期备份到电脑或云盘。</p>
       <Notice id="pendingBackupNotice" textId="pendingBackupText" title="刚才的备份待确认" text={view.pendingExport}>
         <button id="confirmPendingBackupBtn" type="button" className="ios-btn-text" onClick={actions.confirmPendingExport}>确认已保存</button>
       </Notice>

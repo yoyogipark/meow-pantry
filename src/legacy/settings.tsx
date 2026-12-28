@@ -60,11 +60,13 @@ export function installSettings(): void {
     const { state, Storage, Utils, Forecast } = app;
     const { settings, storageHealth } = state;
     const preview = Storage.getPreviewSources();
+    const { mirrorWrite } = Storage.readState();
     const missing = preview?.mixed ? [] : Forecast.compute(state.items, [], {}, undefined, Utils.getLocalTodayStr()).can.missing;
     const expiring = countExpiring(app);
     return {
       backup,
       backupSize,
+      mirrorFull: mirrorWrite.reason === 'quota-exceeded' && mirrorWrite.scope === 'state-mirror',
       pendingExport: pendingExportText(),
       restoreJobs,
       undoTime: storageHealth.hasPreRestoreSnapshot ? formatSnapshotTime(storageHealth.preRestoreSnapshotTime) : null,

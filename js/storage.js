@@ -230,8 +230,10 @@
   var webLocksLogged = false;
   // A missing Web Locks API only skips the optional backup copy; the primary IndexedDB write is unaffected.
   // It is a browser capability, not something a user can act on, so it is logged instead of shown.
+  // 备用副本放不下也不提示：主数据已经存好，导出备份也腾不出空间，提示会一直挂着。改在设置的备份卡片里写一句。
   function isSilentMirrorReason() {
-    return mirrorDiagnostic.reason === 'web-locks-unavailable';
+    return mirrorDiagnostic.reason === 'web-locks-unavailable' ||
+      (mirrorDiagnostic.reason === 'quota-exceeded' && mirrorDiagnostic.scope === 'state-mirror');
   }
 
   function recordMirrorLockSkip(scope) {
@@ -2918,13 +2920,13 @@
     var warning = global.document && global.document.getElementById('storageWriteWarning');
     if (!warning) return;
     if (photoReadOnly && (!message || message.indexOf(photoWarning) !== 0)) return;
+    var text = message || '';
+    var mirrorWarning = /^(?:已完整保存至 IndexedDB|已迁移 IndexedDB 照片)，本地精简备用副本更新失败。$/.test(text);
+    if (mirrorWarning && isSilentMirrorReason()) return;
     if (storageWarningTimer) {
       global.clearTimeout(storageWarningTimer);
       storageWarningTimer = null;
     }
-    var text = message || '';
-    var mirrorWarning = /^(?:已完整保存至 IndexedDB|已迁移 IndexedDB 照片)，本地精简备用副本更新失败。$/.test(text);
-    if (mirrorWarning && isSilentMirrorReason()) return;
     if (mirrorWarning && !warning.classList.contains('hidden-view') &&
         !warning.classList.contains('storage-write-warning--transient')) {
       if (MP.state && MP.state.activeTab === 'settings' && MP.UI && MP.UI.renderSettingsView) {

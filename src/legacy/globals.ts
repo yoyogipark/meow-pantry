@@ -630,7 +630,7 @@ export interface LegacyStorage {
   /** 内部状态，只读。photoReadOnly、previewSources 是原始值。 */
   readState(): {
     loading: boolean; photoReadOnly: boolean; previewSources: { items?: string; logs?: string; stockHistory?: string; mixed?: boolean } | null;
-    database: IDBDatabase | null; indexedRevision: number; memoryRevision: number; mirrorWrite: object;
+    database: IDBDatabase | null; indexedRevision: number; memoryRevision: number; mirrorWrite: { status: string; reason: string; scope: string };
   };
   inspectMedicalMerge(backup: unknown, confirmation: Confirmation): { error?: string; token: unknown; conflicts: MedicalConflict[] };
   applyBackupData(backup: unknown, merge: boolean, done: ((ok: boolean, error?: string) => void) | undefined, confirmation: Confirmation,

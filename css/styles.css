@@ -433,6 +433,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .save-protection {
   padding: var(--space-8) var(--space-12); background: var(--accent-soft); color: var(--accent-strong); font-size: var(--fs-support); text-align: center;
 }
+/* 按钮自带 display，会盖过 [hidden] */
+.save-protection [hidden] { display: none; }
 .save-protection--compact {
   display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 var(--space-4); padding: 0 var(--space-12);
 }

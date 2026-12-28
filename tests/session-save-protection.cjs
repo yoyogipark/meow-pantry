@@ -219,7 +219,8 @@ async function matrix() {
         } else assert.deepEqual([...f.env.local], f.baseline.local);
         assert.equal((await itemPhotos(f.w, f.state.items[0]))[0], originalPhoto);
         const mirrorFailed = idbFull && ['quota-both', 'denied'].includes(local);
-        assert.equal(f.el('sessionSaveProtection').classList.contains('hidden-view'), idbFull && !mirrorFailed);
+        // 只是备用副本放不下：主数据存好了，不提示
+        assert.equal(f.el('sessionSaveProtection').classList.contains('hidden-view'), idbFull && local !== 'denied');
         if (mirrorFailed) {
           const beforeDiagnosticDb = await readDb(f.env.db);
           const beforeDiagnosticLocal = [...f.env.local];
@@ -240,10 +241,10 @@ async function matrix() {
             'diagnostics do not mutate localStorage');
           assert.equal(f.localCalls.length, beforeDiagnosticWrites,
             'diagnostics do not issue localStorage writes');
-          if (local === 'quota-both') {
+          if (local === 'denied') {
             f.el('inspectStorageSourcesBtn').click();
             await waitForCondition(() =>
-              f.el('storageDiagnosticSummary').textContent.includes('QuotaExceededError'),
+              f.el('storageDiagnosticSummary').textContent.includes('SecurityError'),
             'the existing source inspector displays the sanitized mirror diagnosis');
             assert.equal(f.el('storageDiagnosticSummary').textContent.includes(originalPhoto), false,
               'diagnostic UI never exposes image contents');
