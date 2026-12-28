@@ -47,6 +47,24 @@ const flows = {
     assert.equal(await app.firstItemOpen(), false);
   },
 
+  async '打开时备用副本没跟上：主数据是好的就不提示，下次保存自动补上'(app) {
+    const { page } = app;
+    const key = () => page.evaluate(() => MeowPantry.STORAGE_KEYS.LOCAL_STATE);
+    // 提示只闪几秒，从页面一打开就把出现过的都记下来
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.shownWarnings = [];
+      new MutationObserver(() => { const text = document.querySelector('#storageWriteWarning')?.textContent; if (text && !shownWarnings.includes(text)) shownWarnings.push(text); })
+        .observe(document, { subtree: true, childList: true, characterData: true });` });
+    const warnings = () => page.evaluate(() => window.shownWarnings);
+    assert.equal(await page.evaluate(() => Boolean(navigator.locks)), true, '只有能写备用副本的环境才会出现这种情况');
+    await page.evaluate(name => localStorage.removeItem(name), await key());
+    await app.reload();
+    assert.deepEqual(await warnings(), []);
+    assert.equal(await app.statusCount('stock'), 4, '数据照常');
+    await app.clearSamples();
+    assert.equal(await page.evaluate(name => localStorage.getItem(name) !== null, await key()), true, '保存后备用副本补上了');
+    assert.deepEqual(await warnings(), []);
+  },
+
   async '第一次用：以后再说也行；不算口粮的只写到期日期；什么都没有时说怎么开始'(app) {
     const { page } = app;
     await app.clearSamples();

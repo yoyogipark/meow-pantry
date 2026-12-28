@@ -17,7 +17,6 @@
   var fullRevision = 0;
   var indexedFullRevision = 0;
   var referenceMirrorPresent = false;
-  var referenceMirrorMissing = false;
   var storageWarningTimer = null;
   var mirrorDiagnostic = {
     status: 'not-attempted',
@@ -2077,7 +2076,6 @@
                   committedRevision = publication.marker.operationalSettings.lastSavedAt;
                   indexedFullRevision = committedRevision;
                   referenceMirrorPresent = mirrored;
-                  referenceMirrorMissing = !mirrored;
                   MP.state.storageHealth.lsAvailable = mirrored;
                   lastFullContent = memoryContent(source);
                   finish(true, mirrored ? 'idb-with-reference' : 'idb-full');
@@ -2924,7 +2922,7 @@
       storageWarningTimer = null;
     }
     var text = message || '';
-    var mirrorWarning = /^(?:已完整保存至 IndexedDB|已迁移 IndexedDB 照片|IndexedDB 主库完整)，本地精简备用副本(?:更新失败|尚未更新)。$/.test(text);
+    var mirrorWarning = /^(?:已完整保存至 IndexedDB|已迁移 IndexedDB 照片)，本地精简备用副本更新失败。$/.test(text);
     if (mirrorWarning && isSilentMirrorReason()) return;
     if (mirrorWarning && !warning.classList.contains('hidden-view') &&
         !warning.classList.contains('storage-write-warning--transient')) {
@@ -4207,9 +4205,8 @@
           : '';
       }
       if (!photoReadOnly) {
-        showStorageWriteWarning(snapshotUnsafe ? '快照不可读取或已损坏，恢复及覆盖快照的操作已暂停。' :
-          // Without Web Locks (e.g. the http LAN preview) the optional mirror is skipped by design; not worth a banner.
-          referenceMirrorMissing && hasWebLocks() ? 'IndexedDB 主库完整，本地精简备用副本尚未更新。' : '');
+        // 主数据完整、只是备用副本没跟上时不提示：用户做不了什么，下次保存会补上。真的存不进去时另有警告。
+        showStorageWriteWarning(snapshotUnsafe ? '快照不可读取或已损坏，恢复及覆盖快照的操作已暂停。' : '');
       }
       externalState = '';
       recoveryRequiresConfirmation = false;
@@ -4411,7 +4408,6 @@
           referenceMirrorPresent = Boolean(existingMirror.status === 'valid' &&
             existingMirror.value.commitId === protocol2Marker.commitId && existingMirror.value.settings &&
             existingMirror.value.settings.lsSlimMode === true);
-          referenceMirrorMissing = !referenceMirrorPresent;
           st.storageHealth.lsAvailable = referenceMirrorPresent;
           snapshotUnsafe = false;
           var snapshotTx;
@@ -4653,7 +4649,6 @@
                   committedFingerprint = marker.fingerprint;
                   indexedFullRevision = sourceTimestamp(source);
                   referenceMirrorPresent = mirrored;
-                  referenceMirrorMissing = !mirrored;
                   st.storageHealth.lsAvailable = mirrored;
                   rememberIndexedCommit(source.items, source.settings, source.logs, source.stockHistory);
                   protocol2MigrationPending = true;
@@ -4831,7 +4826,6 @@
                   referenceMirrorPresent = Boolean(mirror && mirror.commitId === committedCommitId &&
                     mirror.settings && mirror.settings.schemaVersion === MP.SCHEMA_VERSION &&
                     mirror.settings.lsSlimMode === true);
-                  referenceMirrorMissing = !referenceMirrorPresent;
                   st.storageHealth.lsAvailable = referenceMirrorPresent;
                   if (!mainComplete) protectData('主数据引用的照片缺失，已暂停写入。请保留原数据。');
                   if (!snapshotComplete) snapshotUnsafe = true;
