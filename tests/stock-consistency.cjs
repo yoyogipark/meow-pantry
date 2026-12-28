@@ -89,8 +89,13 @@ const pass = number => console.log('T' + String(number).padStart(2, '0') + ' pas
 async function run() {
   const w = boot();
   await w.__appReady;
+  // 新用户没有每日喂食量
+  assert.deepEqual(JSON.parse(JSON.stringify(w.MeowPantry.state.settings.dailyFeedGrams)), { dry: null, freeze: null, can: null });
   const { Domain: domain, Utils: utils, Storage: storage, UI: ui, state } = w.MeowPantry;
   await waitForWritable(storage);
+  // 下面的用例都按设过每日喂食量的来；存下来，重新读取后还在
+  state.settings.dailyFeedGrams = { dry: 50, freeze: 10, can: 80 };
+  await new Promise(resolve => storage.saveToStorage(true, resolve));
   const toastHistory = [];
   const showToast = ui.showToast;
   ui.showToast = function (message, ...args) {
@@ -4202,9 +4207,9 @@ async function run() {
   state.items = [];
   state.catFilter = 'all';
   renderEveryTab();
-  assert.equal(chip('all').textContent.trim(), '全部 0');
-  assert.deepEqual(shownChips(), ['all']);
-  assert.ok(!chipBar.classList.contains('is-collapsed'));
+  assert.equal(el('categoryBar'), null, '一件商品都没有时不放分类和搜索');
+  assert.equal(el('resetFiltersBtn'), null);
+  assert.match(el('emptyStateDesc').textContent, /录第一件/);
   console.log('Pantry category chip visibility and status transitions pass');
 
   const statsRenderer = w.MeowPantry.Stats.renderStatsView;

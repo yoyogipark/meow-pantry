@@ -705,6 +705,10 @@ export interface LegacyUI {
   closeFlavorOpenModal?(): void;
   requestCloseTrip?(): void;
   closeGuide?(): void;
+  mountFirstItem?(): void;
+  /** 录好第一件自己的商品后打开；没有可说的就不打开，返回 false。 */
+  openFirstItem?(item: LegacyItem, samplesCleared: boolean): boolean;
+  closeFirstItem?(): void;
   mountLeftSheet?(): void;
   /** 打开「还剩多少？」。 */
   openLeftSheet?(item: LegacyItem, after?: () => void): void;

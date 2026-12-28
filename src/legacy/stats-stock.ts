@@ -212,10 +212,12 @@ function mainNote(app: LegacyApp, category: MainNote['category'], { catStats }: 
   const { tone } = Utils.formatDays(data.days);
   const resultTone = { expired: 'urgent', urgent: 'urgent', warning: 'low', fresh: 'enough', unknown: 'unknown' }[tone];
 
+  // 从没录过这一类：不算「0 天」，也不催着设置
+  const never = !items.length && !state.stockHistory.some(entry => entry.category === category && !entry.isSample);
   const perDay = (rate.average || rate.guessed.includes(category) ? '约' : '') + Utils.formatQuantity(data.dailyGrams, '克');
 
   const notices: MainNoteNotice[] = [];
-  if (data.days === null) {
+  if (data.days === null && !never) {
     if (!data.dailyGrams) notices.push(rate.planned ? { kind: 'text', text: rate.average ? '最近没有吃这一类' : '餐单里没有这一类' } : { kind: 'set-daily' });
     else if (!data.samples || data.realStock) notices.push({ kind: 'text', text: '暂无可换算库存' });
   }
@@ -231,10 +233,10 @@ function mainNote(app: LegacyApp, category: MainNote['category'], { catStats }: 
     category,
     label: CATEGORIES[category].label,
     iconHtml: Utils.getCategoryIcon(category, 16),
-    urgent: resultTone === 'urgent',
+    urgent: !never && resultTone === 'urgent',
     expiring: expiring ? Utils.formatNumber(expiring) : '',
     opened: opened ? Utils.formatNumber(opened) : '',
-    days: data.days === null ? null : {
+    days: data.days === null || never ? null : {
       value: Utils.formatNumber(Math.abs(Math.round(data.days))),
       text: Utils.formatDays(data.days).text,
       tone: resultTone,
@@ -244,7 +246,7 @@ function mainNote(app: LegacyApp, category: MainNote['category'], { catStats }: 
     total: data.grams > 0 ? `共 ${data.estimated ? '≈' : ''}${Utils.formatQuantity(Math.round(data.grams), '克')}${data.missing.length ? '（已换算）' : ''}`
       : data.samples && !data.realStock ? '示例库存' : data.missing.length ? '待补填' : formatUnits(app, stock.stockByUnit) || '无库存',
     totalHint: data.grams > 0 && data.estimated ? '有开封的没填余量，先按整件算' : '',
-    usage: Utils.formatQuantity(stock.skus, '批') + (data.dailyGrams ? ` · ${perDay}/天` : ''),
+    usage: never ? '' : Utils.formatQuantity(stock.skus, '批') + (data.dailyGrams ? ` · ${perDay}/天` : ''),
     average: Object.entries(stock.durationByUnit).map(([unit, { days, quantity }]) =>
       `每${unit}约 ${Utils.formatDays(Math.max(1, Math.round(days / quantity))).text}`).join(' · '),
     notices

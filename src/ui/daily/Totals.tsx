@@ -14,10 +14,10 @@ export const Totals = memo(function Totals({ totals }: { totals: DayTotals | str
           <TitleIcon tone="totals"><Markup html={totals.cells[0]!.iconHtml} /></TitleIcon>
           <h3 className="daily-card-title">{totals.title}</h3>
           {totals.dateTag && <span className="daily-total-datetag pill pill--m">{totals.dateTag}</span>}
-          <span className="daily-support daily-total-meta">{totals.compared}</span>
+          {!totals.noTargets && <span className="daily-support daily-total-meta">{totals.compared}</span>}
         </div>
         <div className="daily-total-grid">
-          {totals.cells.map(cell => <Cell key={cell.category} cell={cell} unset={totals.isToday && !totals.planned && !cell.target} compared={totals.cells.some(other => other.target)} />)}
+          {totals.cells.map(cell => <Cell key={cell.category} cell={cell} unset={totals.isToday && !totals.planned && !totals.noTargets && !cell.target} compared={totals.cells.some(other => other.target)} />)}
         </div>
         {totals.treats.length > 0 && (
           <div className="daily-total-treat" title="不设目标，不计入达标">

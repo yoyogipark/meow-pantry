@@ -53,9 +53,21 @@ function createApp(page) {
       if (produced !== undefined) await page.choose('#fieldProdDate', produced);
     },
     submitItem: () => page.tap('#saveItemBtn'),
+    // 每日喂食量：新用户没有，这里先设成大多数流程用的数；「第一次用」的流程不调用
+    presetDaily: () => page.evaluate(() => new Promise(resolve => {
+      MeowPantry.state.settings.dailyFeedGrams = { dry: 50, can: 80, freeze: 10 };
+      MeowPantry.Storage.saveToStorage(true, resolve);
+      MeowPantry.UI.renderAll();
+    })),
+    firstItemOpen: () => page.has('#firstItemBackdrop:not(.hidden-view)'),
     async saveItem() {
+      const first = await page.evaluate(() => { const { items, stockHistory } = MeowPantry.state; return items.every(item => item.isSample) && stockHistory.every(entry => entry.isSample); });
       await app.submitItem();
       await page.waitGone('#itemForm');
+      if (!first) return;
+      await page.waitFor('#firstItemTitle');
+      await page.tap('#saveFirstItemBtn', '知道了');
+      await page.waitGone('#firstItemBackdrop');
     },
     async addItem({ category = 'dry', ...fields }) {
       await app.openAddForm(category);

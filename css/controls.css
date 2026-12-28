@@ -907,6 +907,14 @@ html body .delete-row.delete-row.delete-row:active { background: var(--ghost-pre
 .left-sheet .confirm-field > :first-child { min-width: 0; }
 .left-sheet .confirm-field small.is-error { color: var(--danger-text); }
 .left-sheet .confirm-field .seg { flex: none; }
+/* 「第一件录好了」：每日喂食量一行，下面一排常见克数 */
+.first-daily.sheet-card-row { display: grid; align-content: center; gap: var(--space-10); padding-block: var(--space-12); }
+.first-daily .confirm-field { justify-content: space-between; }
+.first-daily .confirm-field > label { min-width: 0; }
+.first-daily .confirm-field small { text-wrap: balance; }
+.first-daily .confirm-field small.is-error { color: var(--danger-text); }
+.first-daily-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-8); }
+.first-daily-choices .choice-chip { justify-content: center; padding-inline: 0; }
 .left-amount { display: flex; flex: none; align-items: center; gap: var(--space-8); }
 html body .left-amount .seg.seg > button { min-width: 36px; }
 .left-unit { color: var(--text-muted); font-size: var(--fs-emph); }

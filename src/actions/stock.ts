@@ -100,11 +100,15 @@ export function expiredStock({ Domain }: LegacyApp, item: LegacyItem, flavorId: 
   return { shared, flavor, quantity: shared ? Number(item.quantity) : entry.quantity };
 }
 
-/** 清空示例商品，以及它们的记录和流水。 */
-export function removeSamples({ state, Storage, Domain }: LegacyApp, saved: Saved): void {
+/** 拿掉示例商品，以及它们的记录和流水。不保存；没有示例时返回 false。 */
+export function dropSamples({ state, Domain }: LegacyApp): boolean {
   const samples = Domain.getSampleItemIds(state.items), own = (entry: { isSample?: boolean; itemId: string }) => !entry.isSample && !samples.has(entry.itemId);
   state.items = state.items.filter(item => !samples.has(item.id));
   state.logs = state.logs.filter(own);
   state.stockHistory = state.stockHistory.filter(own);
-  Storage.saveToStorage(false, saved);
+  return samples.size > 0;
+}
+export function removeSamples(app: LegacyApp, saved: Saved): void {
+  dropSamples(app);
+  app.Storage.saveToStorage(false, saved);
 }

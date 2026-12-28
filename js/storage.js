@@ -4577,6 +4577,8 @@
               logs: Domain.buildSampleLogs(), stockHistory: [],
               settings: Object.assign(Domain.createDefaultSettings(), {
                 schemaVersion: Math.max(1, MP.SCHEMA_VERSION - 1),
+                // 新用户还没说过每天喂多少：不替他假设一个数
+                dailyFeedGrams: { dry: null, freeze: null, can: null },
                 lastSavedAt: Date.now(), lsSlimMode: false
               })
             };

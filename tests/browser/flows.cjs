@@ -11,6 +11,72 @@ const { launch, root, runParallel } = require('./harness.cjs');
 const { createApp } = require('./app.cjs');
 
 const flows = {
+  async '第一次用：录第一件时收走示例，填了每日喂食量马上看到能吃几天，和设置里是同一个数'(app) {
+    const { page } = app;
+    const goals = () => page.evaluate(() => MeowPantry.state.settings.dailyFeedGrams);
+    const names = () => page.evaluate(() => MeowPantry.state.items.map(item => item.name));
+    assert.deepEqual(await goals(), { dry: null, can: null, freeze: null }, '不替新用户假设每天喂多少');
+    await app.openAddForm();
+    await app.fillItem({ brand: '流程牌', name: '第一袋', grams: '1800', produced: '2026-09-01' });
+    await app.submitItem();
+    await page.waitFor('#firstItemTitle', '第一件录好了');
+    assert.deepEqual(await names(), ['第一袋'], '示例自动收走');
+    assert.equal(await page.evaluate(() => MeowPantry.state.logs.length), 0, '示例的喂食记录也收走');
+    assert.match(await page.text('#firstItemBackdrop'), /示例已经收走[\s\S]*2028-02-29[\s\S]*还有 454 天/);
+    assert.equal(await page.evaluate(() => document.querySelector('#saveFirstItemBtn').disabled), true);
+    await page.type('#firstDaily', '0');
+    assert.equal(await page.text('#firstDailyHint'), '请填大于 0 的整数');
+    await page.tap('[data-first-daily="50"]');
+    assert.match(await page.text('#firstLasts'), /36 天/);
+    await page.tap('#saveFirstItemBtn', '就这样');
+    await page.waitGone('#firstItemBackdrop');
+    await app.reload();
+    assert.deepEqual(await names(), ['第一袋'], '重新打开示例也不回来');
+    await app.tab('settings');
+    assert.equal(await page.evaluate(() => document.querySelector('[data-daily-feed=dry]').value), '50');
+    await app.tab('stats');
+    assert.match(await page.text('.forecast-tile--dry'), /36\s*天/);
+    assert.match((await page.text('.forecast-tile--can')).replace(/\s+/g, ' '), /— ?无库存$/, '从没录过的不写 0 天');
+
+    // 第二件不再问
+    await app.tab('pantry');
+    await app.openAddForm('can');
+    await app.fillItem({ brand: '流程牌', name: '第二罐', subtype: '罐头', grams: '85', produced: '2026-10-01' });
+    await app.submitItem();
+    await app.toast('新批次已入库');
+    assert.equal(await app.firstItemOpen(), false);
+  },
+
+  async '第一次用：以后再说也行；不算口粮的只写到期日期；什么都没有时说怎么开始'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    assert.equal(await page.text('#emptyStateDesc'), '录第一件，就能看到能吃几天、什么时候到期');
+    assert.equal(await page.has('#resetFiltersBtn'), false);
+    assert.equal(await page.has('.pantry-filters'), false);
+    await page.tap('#emptyAddBtn', '录第一件');
+    await page.waitFor('#itemForm');
+    await app.fillItem({ brand: '流程牌', name: '第一袋', grams: '1800', produced: '2026-09-01' });
+    await app.submitItem();
+    await page.waitFor('#firstItemTitle');
+    assert.doesNotMatch(await page.text('#firstItemBackdrop'), /示例/, '早就清掉示例的不提');
+    await page.tap('#closeFirstItemBtn', '以后再说');
+    await page.waitGone('#firstItemBackdrop');
+    await app.tab('stats');
+    assert.match(await page.text('.forecast-tile--dry'), /设置每日量，查看天数/);
+
+    await app.tab('settings');
+    await app.clearAll();
+    await app.tab('pantry');
+    await app.openAddForm('supp');
+    await app.fillItem({ brand: '流程牌', name: '营养膏', grams: '100', produced: '2026-09-01' });
+    await app.submitItem();
+    await page.waitFor('#firstItemTitle');
+    assert.equal(await page.has('#firstDaily'), false);
+    assert.equal(await page.has('#firstLasts'), false);
+    await page.tap('#saveFirstItemBtn', '知道了');
+    await page.waitGone('#firstItemBackdrop');
+  },
+
   async '首次打开有示例，清空后重新打开不再出现'(app) {
     assert.equal(await app.statusCount('stock'), 4);
     await app.clearSamples();
@@ -2468,7 +2534,9 @@ async function run() {
     const { page, close } = await launch({ directory, offlineCache: name.startsWith('断网') });
     try {
       await page.open();
-      await flows[name](createApp(page));
+      const app = createApp(page);
+      if (!name.startsWith('第一次用')) await app.presetDaily();
+      await flows[name](app);
       assert.deepEqual(page.errors, [], '页面里不能有未处理的错误');
       console.log(`ok    ${((Date.now() - started) / 1000).toFixed(1).padStart(5)}s  ${name}`);
     } catch (error) {

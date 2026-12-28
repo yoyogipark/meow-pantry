@@ -1,6 +1,8 @@
 // 把录入 / 编辑商品表单接到旧代码上：打开、关闭、照片，以及保存前要问用户的事。
 // 输入框以页面上的内容为准：每次操作先读出来，套用规则，再重画。
 
+import { dropSamples } from '../actions/stock';
+import { isFirstItem } from './first-item';
 import { runItemAction } from './item-actions';
 import { similarLocation } from '../core/stock-form';
 import { pageMounter } from '../ui/mountPage';
@@ -233,8 +235,10 @@ export function installStockForm(): void {
     // 更正单位会改到历史记录，没能完整保存就全部退回
     const { items, logs, stockHistory, settings, statusFilter } = app.state;
     const before = unitChanged ? structuredClone({ items, logs, stockHistory, settings, statusFilter }) : null;
+    const first = !original && isFirstItem(app);
     if (original) updateStock(app, original, record, adjustments, draft.flavorReason.trim());
     else addStock(app, record, draft.mode === 'restock');
+    const cleared = first && dropSamples(app);
     if (unitChanged) Domain.syncStockUnitCorrection(record, original!.unit!);
     const message = original ? '修改已保存' : draft.mode === 'restock' ? '同款新批次已复购入库' : '新批次已入库';
     const saving = Storage.getSaveState().memoryRevision;
@@ -245,7 +249,7 @@ export function installStockForm(): void {
         UI.renderAll();
         UI.showToast('保存失败，单位及历史记录已恢复原状。');
       } else if (ok) {
-        UI.showToast(message);
+        if (!first || !UI.openFirstItem!(record, cleared)) UI.showToast(message);
         if (unitChanged) close();
       }
     }, { requireComplete: unitChanged, snapshot: answers.snapshot === true ? null : answers.snapshot });
