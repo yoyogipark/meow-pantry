@@ -84,7 +84,6 @@ assert.equal(feedingBackup.logs[1].fedAt, '2026-12-01T00:17');
 assert.equal(Utils.addShelfLife('2024-01-31', 1, 'months'), '2024-02-29');
 assert.equal(Utils.addShelfLife('2023-01-31', 1, 'months'), '2023-02-28');
 assert.equal(Utils.addShelfLife('2024-02-29', 12, 'months'), '2025-02-28');
-assert.equal(Utils.subtractShelfLife('2024-02-29', 1, 'months'), '2024-01-29');
 for (const [production, value, unit, expected] of [
   ['2026-01-01', 12, 'months', '2026-12-31'],
   ['2026-03-15', 18, 'months', '2027-09-14'],
@@ -232,13 +231,6 @@ const sixPhotos = Array.from({ length: 6 }, (_, index) => photoA + index);
 const fullGallery = Storage.validateAndParseBackup(JSON.stringify({ items: [{ id: 'six', images: sixPhotos }] }));
 assert.equal(fullGallery.ok, true);
 assert.deepEqual(Array.from(fullGallery.items[0].images), sixPhotos);
-const archivePhoto = { imageData: photoB };
-Domain.copySharedMetadataToArchive(fullGallery.items[0], archivePhoto);
-assert.deepEqual(Array.from(archivePhoto.images), sixPhotos);
-assert.notEqual(archivePhoto.images, fullGallery.items[0].images);
-Domain.copySharedMetadataToArchive({ images: [] }, archivePhoto);
-assert.deepEqual(Array.from(archivePhoto.images), sixPhotos);
-assert.equal(archivePhoto.imageData, undefined);
 
 let originalWidth = 2560;
 let originalHeight = 1600;

@@ -103,11 +103,6 @@
         left.id.localeCompare(right.id);
     });
   };
-
-  Core.latestWeight = function (records, catId) {
-    return Core.sortWeights((records || []).filter(function (row) { return row.catId === catId; }))[0] || null;
-  };
-
   Core.ageAt = function (birthDate, today) {
     var birth = dateParts(birthDate);
     var currentDate = today || Utils.getLocalTodayStr();

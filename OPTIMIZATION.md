@@ -22,7 +22,7 @@
 - 同款真实用品与示例用品并存时，预测只使用真实库存及真实流水。
 - 旧备份、无关联商品的流水和备份恢复均有针对性测试，不误删或误归类真实记录。
 
-**入口**：[日用品估算](./js/domain.js)、[食品预测](./src/core/forecast.ts)、[分析页面](./js/stats.js)、[库存一致性测试](./tests/stock-consistency.cjs)。
+**入口**：[日用品估算](./js/domain.js)、[食品预测](./src/core/forecast.ts)、[分析页面](./js/stats.js)、[库存测试](./tests/stock)。
 
 ### 2. 明确商品分组与规格等价规则（已完成）
 
@@ -65,7 +65,7 @@
 - 用隔离数据验证失败提示、备份往返、恢复前快照及图片保留情况。
 - 不在用户共享浏览器中写入测试数据。
 
-**入口**：[存储实现](./js/storage.js)、[设置界面](./js/ui-settings.js)、[库存一致性测试](./tests/stock-consistency.cjs)。
+**入口**：[存储实现](./js/storage.js)、[设置界面](./js/ui-settings.js)、[库存测试](./tests/stock)。
 
 ## 第二阶段：测试和维护
 
@@ -75,9 +75,11 @@
 
 **入口**：[CI](./.github/workflows/test.yml)、[流程测试](./tests/browser/flows.cjs)、[PWA 测试](./tests/pwa-consistency.cjs)。
 
-### 6. 逐步拆分大文件与集成测试（界面已拆，存储和测试没拆）
+### 6. 逐步拆分大文件与集成测试（界面和测试已拆，存储没拆）
 
-**现状（2026-12-28）**：界面已换成 React + TypeScript，分在 `src/` 里；`app.js` 约 770 行、`ui.js` 约 110 行。`storage.js` 约 7,700 行、`domain.js` 约 2,100 行、`stock-consistency.cjs` 约 8,000 行还没拆。
+**现状（2026-12-28）**：界面已换成 React + TypeScript，分在 `src/` 里；`app.js` 约 770 行、`ui.js` 约 110 行。`storage.js` 约 7,700 行、`domain.js` 约 2,100 行还没拆。
+
+原来 8,100 行的库存测试已拆成 `tests/stock/` 里的 8 份，各开各的 App，可以单独跑，也能同时跑；共用的准备在 `setup.cjs`。
 
 **建议**：存储牵涉数据安全，不为了变短去拆；要改到的时候，再把那一块移出来。
 

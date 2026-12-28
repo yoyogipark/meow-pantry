@@ -181,14 +181,6 @@
     return Utils.formatDateObj(dt);
   };
 
-  Utils.subtractShelfLife = function (expStr, val, unit) {
-    var dt = Utils.parseLocalDate(expStr);
-    var num = parseInt(val, 10);
-    if (!dt || isNaN(num) || num <= 0) return '';
-    shiftShelfDate(dt, -num, unit);
-    return Utils.formatDateObj(dt);
-  };
-
   Utils.calculateExpiryDate = function (production, value, unit) {
     var dt = Utils.parseLocalDate(production);
     var amount = Number(value);

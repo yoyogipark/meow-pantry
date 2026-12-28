@@ -723,18 +723,6 @@
     archiveItem.batchCode = activeItem.batchCode;
   }
 
-  // Compatibility for callers constructing an archive draft from legacy data.
-  Domain.copySharedMetadataToArchive = function (activeItem, archiveItem) {
-    if (!activeItem || !archiveItem) return;
-    syncArchiveMetadata(activeItem, archiveItem);
-    if (!Array.isArray(archiveItem.photoIds) && !Array.isArray(archiveItem.images)) {
-      if (Array.isArray(activeItem.photoIds)) archiveItem.photoIds = activeItem.photoIds.slice();
-      else archiveItem.images = MP.getItemImages(activeItem);
-    }
-    delete archiveItem.imageData;
-    delete archiveItem.image;
-  };
-
   Domain.syncLinkedArchiveForActiveItem = function (activeItem, previousItem) {
     if (!activeItem) return;
     for (var i = 0; i < state.items.length; i++) {

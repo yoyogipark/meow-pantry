@@ -4,7 +4,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
-const files = ['sw.js'].concat(['js', 'scripts', 'tests'].flatMap(directory =>
+const files = ['sw.js'].concat(['js', 'scripts', 'tests', 'tests/stock', 'tests/browser'].flatMap(directory =>
   fs.readdirSync(path.join(root, directory))
     .filter(name => /\.(c|m)?js$/.test(name))
     .sort()

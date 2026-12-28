@@ -502,7 +502,6 @@
 }
 #viewPantry #pantryList .redeemed-row-photo .redeemed-thumb::before { content: none; }
 #viewPantry #pantryList .redeemed-row-photo .redeemed-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
-#viewPantry #pantryList .redeemed-row-photo .redeemed-thumb .item-photo-count { display: none; }
 #viewPantry #pantryList .redeemed-row-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 #viewPantry #pantryList .redeemed-row-copy > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #viewPantry #pantryList .redeemed-row-meta { color: var(--head-muted-raw); font-size: var(--fs-caption); line-height: 1.4; }
