@@ -198,7 +198,7 @@ export function Editor({ view, shell, actions }: { view: EditorView; shell: Form
               </Disclosure>
             </section>
             <section className="profile-editor-additional-card profile-editor-insurance-card compact-card fm-card" aria-label="保险资料">
-              <Disclosure className="profile-insurance-editor" title="保险资料" hint="保险公司 · 赔付比例 · 证券编号 · 保险期间" icon={<UiIcon name="lock" />} filled={filled(insuranceFields)}>
+              <Disclosure className="profile-insurance-editor" title="保险资料" hint="公司 · 赔付比例 · 编号 · 期间" icon={<UiIcon name="lock" />} filled={filled(insuranceFields)}>
                 <div className="profile-insurance-pair profile-field--full">
                   {text('insuranceCompany', '保险公司', 100)}
                   <label className="profile-field">

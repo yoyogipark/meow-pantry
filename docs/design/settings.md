@@ -13,6 +13,8 @@
 - 备份状态条三种颜色：该备份了 `--backup-stale-*`（红）、快到期 `--backup-due-*`（黄）、已备份 `--backup-done-*`（绿），深色下分别取 `--tone-expired / soon / fresh-*`。
 - **深浅色**：设置页只用会随深浅色切换的变量（卡片 `--page-card-*`、标题 `--text-title`、说明 `--head-muted-raw`、次按钮 `--secondary-bg` + `--text-chip`），不用固定色。改完两种模式都要截图核对。
 
+- **每日喂食量**三格（107×42）整格都能点，点数字旁边的空白也进入输入。
+
 ### 5.3 备份导入进度（`css/controls.css`）
 
 - 代码：弹窗在 `src/ui/dialogs/RestoreProgressSheet.tsx`，百分比和说明文字在 `src/core/restore-progress.ts`，导入流程在 `src/legacy/backup-import.ts`。

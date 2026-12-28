@@ -197,7 +197,7 @@ function PreferencesCard({ view, actions }: { view: SettingsView; actions: Setti
             {feedFields.map(({ category, name, label }) => (
               <div key={category} className="daily-feed-field">
                 <label htmlFor={'dailyFeed' + name}>{label}</label>
-                <div className="daily-feed-input">
+                <div className="daily-feed-input" onClick={event => event.currentTarget.querySelector('input')!.focus()}>
                   <div className="daily-feed-value">
                     <CommitInput id={'dailyFeed' + name} data-daily-feed={category} aria-describedby={'dailyFeedUnit' + name}
                       saved={view.dailyFeed[category]} onCommit={text => actions.commitDailyFeed(category, text)} />

@@ -665,7 +665,7 @@ html:has(#viewSettings:not(.hidden-view)) {
 /* 喂养分析页：类别图标块的底色 / 图标色成对使用（DESIGN-SYSTEM.md §19） */
 #viewStats {
   --cat-dry-ink: #9A5A1E;      --cat-dry-bg: #FCEBD6;
-  --cat-can-ink: #B07A16;      --cat-can-bg: #FBF0D3;
+  --cat-can-ink: #8F6212;      --cat-can-bg: #FBF0D3;
   --cat-freeze-ink: #3A6FB0;   --cat-freeze-bg: #E3EEF9;
   --cat-treat-ink: #A8444E;    --cat-treat-bg: #FBE3E8;
   --cat-supp-ink: #4F7A2A;     --cat-supp-bg: #E8F2DC;
@@ -709,7 +709,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   /* 今日合计的小猫爪：喂过以后的小磁铁色，比 --cat-head-* 淡 */
   --total-paw-dry: #F3B88C; --total-paw-can: #F6D483; --total-paw-freeze: #A5C2E5; --meal-check: 9%;
   --pack-body: #FFFDF8; --pack-food: #F3B56B; --pack-line: #B98A5A; --pack-top: #F3E3CB; --coin-bg: #F7D774; --coin-line: #E3B341; --coin-ink: var(--tone-soon-text);
-  --text-tab-idle: #A08C7A; --text-tab-count-idle: #B7A290; --text-tab-count-active: #B8531A;
+  --text-tab-idle: #806B5A; --text-tab-count-idle: #B7A290; --text-tab-count-active: #B8531A;
   --highlighter: #FFD39E;
   --mood-note-shadow: 0 2px 6px rgba(120, 80, 40, .08);
   --pad-bg: #FFF8F0; --pad-border: var(--card-border-warm); --pad-stitch: #F0D9BE;
@@ -731,7 +731,7 @@ html:has(#viewSettings:not(.hidden-view)) {
     --note-shadow: 0 4px 8px rgba(0, 0, 0, .4);
     --note-fold-color: rgba(0, 0, 0, .25);
     --pack-body: #3A312A; --pack-food: #C98645; --pack-line: #B8957A; --pack-top: #4B3E34; --coin-bg: #8A6A1E; --coin-line: #C9A03A;
-    --text-tab-idle: #8F8173; --text-tab-count-idle: #6F6157; --text-tab-count-active: #F7A56B;
+    --text-tab-idle: #A39485; --text-tab-count-idle: #6F6157; --text-tab-count-active: #F7A56B;
     --highlighter: rgba(240, 132, 58, .35);
     --mood-note-shadow: 0 2px 6px rgba(0, 0, 0, .3);
     --pad-bg: #2A231E; --pad-stitch: #4A3C30;

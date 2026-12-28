@@ -117,6 +117,8 @@ html body .seg.seg.hidden-view { display: none; }
 .seg--s { --seg-h: 28px; --seg-pad: 2px; }
 html body .seg.seg.seg--s { flex: none; grid-auto-columns: auto; gap: 0; }
 html body .seg.seg.seg--s > button { padding: 0 9px; border-radius: var(--radius-10); font-size: var(--fs-support); }
+/* 只有 28 高，上下各多 8 可以点 */
+html body .seg.seg.seg--s > button::after { content: ""; position: absolute; inset: -10px 0; }
 .seg--field { --seg-h: var(--field-h); --seg-radius: var(--field-radius); }
 html body .seg.seg.seg--field { border: 1px solid var(--field-border); }
 html body .seg.seg:is(.seg--field, .seg--l) > button { border-radius: var(--radius-10); font-size: var(--fs-emph); }

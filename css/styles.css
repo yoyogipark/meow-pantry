@@ -2683,6 +2683,8 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 .detail-card-information .detail-card-product-title--full { display: block; margin-inline-end: calc(-1 * var(--card-menu-space)); }
 .detail-card-information .detail-card-product-title--full .detail-card-product-name { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
 .detail-card-information .detail-card-line { margin-top: 0; }
+/* 小屏幕放不下时，从括号前换行，写全 */
+.detail-card-information .detail-card-line.detail-card-price { overflow: visible; white-space: normal; word-break: keep-all; }
 .detail-card-information .detail-card-line.detail-card-location { margin-top: auto; min-width: 0; }
 .detail-card-rating-wrap { height: 22px; margin-inline-start: auto; z-index: 9; }
 .detail-card:has(.detail-card-rating-tip:not([hidden])),
