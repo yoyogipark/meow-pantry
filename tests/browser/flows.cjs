@@ -1,7 +1,7 @@
 'use strict';
 // 核心流程测试：在真实 Chrome 里像用户一样点击，只检查看得见的结果和重新打开后的数据。
 // 用法：npm run test:flows [-- 名称的一部分]；失败时会存下当时的画面。
-// 测其他目录里的构建结果：npm run test:flows -- --dir=dist
+// 测其他目录里的构建结果：npm run test:flows -- --dir=dist；分组跑：-- --shard=1/3
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -2425,7 +2425,11 @@ async function run() {
   const args = process.argv.slice(2);
   const directory = path.resolve(root, args.find(arg => arg.startsWith('--dir='))?.slice(6) || '.');
   const filter = args.find(arg => !arg.startsWith('--')) || '';
-  const names = Object.keys(flows).filter(name => name.includes(filter));
+  // --shard=1/3：分成 3 组只跑第 1 组，GitHub 上几台机器同时跑
+  const shardArg = args.find(arg => arg.startsWith('--shard='));
+  const [, part, parts] = /^--shard=(\d+)\/(\d+)$/.exec(shardArg ?? '--shard=1/1') ?? [];
+  assert.ok(Number(part) >= 1 && Number(part) <= Number(parts), '分组要写成 --shard=1/3');
+  const names = Object.keys(flows).filter(name => name.includes(filter)).filter((_, index) => index % Number(parts) === Number(part) - 1);
   assert.ok(names.length, '没有名称包含「' + filter + '」的流程');
   const failures = [];
   await runParallel(names.map(name => async () => {

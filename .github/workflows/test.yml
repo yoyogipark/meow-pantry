@@ -28,6 +28,33 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  # 真实 Chrome 里的操作流程，分 3 组同时跑。只在 PR 上跑，先不影响发布。
+  flows:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22 # 浏览器测试要用自带的 WebSocket
+      - run: npm run test:flows -- --shard=${{ matrix.shard }}/3
+      - name: Keep screenshots of failed flows
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: flow-failures-${{ matrix.shard }}
+          path: /tmp/meow-flow-failure-*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
   deploy:
     needs: test
     if: ${{ success() && needs.test.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
