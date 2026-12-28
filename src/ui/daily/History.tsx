@@ -1,8 +1,11 @@
-// 历史记录：按月分组，每天一张卡片，点开回到那一天。
+// 历史记录：一个月一张卡片，每天一行，点了回到那一天。护理一天没几个字，排成月历。
 
-import { memo } from 'react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
 import { cx } from '../cx';
-import { ReminderLine } from './Reminder';
+import { useRemeasure } from '../useRemeasure';
+import { CalendarCat } from './CalendarCat';
+import { CareCalendar } from './CareCalendar';
+import { NextDue } from './Reminder';
 import type { DailyActions, HistoryBlock, HistoryDay, HistoryFilter, HistoryView, RecordType } from './types';
 
 const filters: { key: HistoryFilter; label: string }[] = [
@@ -23,9 +26,7 @@ export const History = memo(function History({ view, hidden, actions }: { view: 
         </div>
         <header className="page-header page-hero-card page-hero-header hang-tag subpage-tag">
           <div className="page-header__copy page-hero-copy"><h2 className="page-title">历史记录</h2><p id="dailyHistoryCount" className="daily-support">{view.count}</p></div>
-          <span className="page-hero-cat" aria-hidden="true">
-            <svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg"><use href="#header-cat-face" /><use href="#header-cat-paws" /></svg>
-          </span>
+          <CalendarCat />
         </header>
       </div>
       {/* 两端的渐隐由 UI.bindScrollFade 直接加在这个元素上 */}
@@ -39,8 +40,9 @@ export const History = memo(function History({ view, hidden, actions }: { view: 
         {unavailable ? months : months.length ? months.map(month => (
           <section key={month.key}>
             <div className="daily-heading daily-detail-heading"><h3 className="daily-card-title">{month.title}</h3><span className="daily-support">{month.count}</span></div>
-            <div className="daily-history-days">
-              {month.days.map(day => <DayCard key={day.date} day={day} filter={filter} onOpen={actions.openHistoryDay} />)}
+            <div className="daily-history-card">
+              {month.care ? <CareCalendar month={month.care} onOpen={actions.openHistoryDay} />
+                : month.days.map(day => <DayRow key={day.date} day={day} filter={filter} onOpen={actions.openHistoryDay} />)}
             </div>
           </section>
         )) : <p className="empty-state">{view.emptyText}</p>}
@@ -51,81 +53,66 @@ export const History = memo(function History({ view, hidden, actions }: { view: 
   );
 });
 
-function DayCard({ day, filter, onOpen }: { day: HistoryDay; filter: HistoryFilter; onOpen(date: string): void }) {
+function DayRow({ day, filter, onOpen }: { day: HistoryDay; filter: HistoryFilter; onOpen(date: string): void }) {
+  const { foods } = day;
   return (
     <button type="button" className={cx('daily-history-day daily-history-day--' + filter, day.isToday && 'is-today')} data-daily-history-date={day.date}
       onClick={() => onOpen(day.date)}>
       <span className="daily-history-date"><strong>{day.day}</strong><span>{day.weekday}</span></span>
       <span className="daily-history-copy">
-        {filter === 'all' ? <AllCopy day={day} /> : filter === 'food' ? <FoodCopy day={day} />
-          : day.blocks.map((block, index) => <Block key={index} block={block} nursing={filter === 'nursing'} />)}
+        {filter === 'medication' ? day.blocks.map((block, index) => <Block key={index} block={block} />) : <>
+          {(foods || day.isToday) && (
+            <span className="daily-history-line">
+              {foods && <span className="daily-history-totals">{foods.totals}</span>}
+              {foods?.status && <span className="daily-history-status" data-status={foods.status.key}>{foods.status.label}</span>}
+              {day.isToday && <span className="daily-history-today">今天</span>}
+            </span>
+          )}
+          {foods && <FoodNames key={foods.names.join('\n')} foods={foods} />}
+          {day.clock.length > 0 && (
+            <span className="daily-history-sub daily-history-times"><span>{day.clock.map((time, index) => <span key={index}>{time}</span>)}</span></span>
+          )}
+          <Care type="medication" names={day.medication} />
+          <Care type="nursing" names={day.nursing} />
+        </>}
       </span>
-      <span className="daily-history-chevron" aria-hidden="true">›</span>
     </button>
   );
 }
 
-const TodayPill = () => <span className="daily-history-today pill pill--m">今天</span>;
-
-function FoodLine({ day }: { day: HistoryDay }) {
-  const foods = day.foods!;
+/** 一行放得下就把吃的都写出来，放不下时能写几个写几个，后面写「等3种」。 */
+function FoodNames({ foods: { times, names, kinds } }: { foods: NonNullable<HistoryDay['foods']> }) {
+  const line = useRef<HTMLSpanElement>(null);
+  const [{ shown }, retry] = useState({ shown: names.length });
+  // 每次少写一个，直到放得下；只剩一个还放不下就换行写全
+  useLayoutEffect(() => {
+    if (shown > 1 && line.current!.scrollWidth > line.current!.clientWidth) retry({ shown: shown - 1 });
+  });
+  useRemeasure(() => retry({ shown: names.length }));
   return (
-    <span className="daily-history-line">
-      <span className="daily-history-totals">{foods.totals}</span>
-      {foods.status && <span className="daily-history-status pill pill--m" data-status={foods.status.key}>{foods.status.label}</span>}
-      {day.isToday && <TodayPill />}
+    <span ref={line} className={cx('daily-history-sub daily-history-foods', shown > 1 && 'is-one-line')}>
+      {times + ' · ' + names.slice(0, shown).join('、')}{shown < kinds && kinds > 1 && <>{' '}<span className="daily-history-more">{`等${kinds}种`}</span></>}
     </span>
   );
 }
 
-function FoodNames({ foods }: { foods: NonNullable<HistoryDay['foods']> }) {
-  return (
-    <span className="daily-history-text daily-history-foods">
-      <span className="daily-history-food-times">{foods.times + ' · '}</span>
-      <span className="daily-history-food-name" title={foods.firstName}>{foods.firstName}</span>
-      {foods.more && <span className="daily-history-food-count">{foods.more}</span>}
+function Care({ type, names }: { type: 'medication' | 'nursing'; names: string }) {
+  return names ? (
+    <span className="daily-history-sub daily-history-cat" data-record-type={type}>
+      <svg width="13" height="13" role="img" aria-label={type === 'nursing' ? '护理' : '用药'}><use href="#feed-paw-solid" /></svg><span>{names}</span>
     </span>
-  );
+  ) : null;
 }
 
-function AllCopy({ day }: { day: HistoryDay }) {
-  const category = (label: string) => <span className="daily-history-cat-label"><i className="daily-history-dot" aria-hidden="true" />{label}</span>;
-  return <>
-    {day.foods ? <FoodLine day={day} /> : day.isToday && <span className="daily-history-line"><TodayPill /></span>}
-    <span className="daily-history-cats">
-      {day.foods && <span className="daily-history-cat" data-record-type="food">{category('喂食')}<FoodNames foods={day.foods} /></span>}
-      {day.medication && (
-        <span className="daily-history-cat" data-record-type="medication">{category('用药')}<span className="daily-history-text daily-history-projects">{day.medication}</span></span>
-      )}
-      {day.nursing && (
-        <span className="daily-history-cat" data-record-type="nursing">{category('护理')}<span className="daily-history-text daily-history-projects">{day.nursing}</span></span>
-      )}
-    </span>
-  </>;
-}
-
-function FoodCopy({ day }: { day: HistoryDay }) {
-  const foods = day.foods!;
-  return <>
-    <FoodLine day={day} /><FoodNames foods={foods} />
-    {foods.clock && <span className="daily-history-times"><i className="daily-history-dot" aria-hidden="true" /><span>{foods.clock}</span></span>}
-  </>;
-}
-
-function Block({ block, nursing }: { block: HistoryBlock; nursing: boolean }) {
+function Block({ block: { name, outcome, amount, detail, reminder } }: { block: HistoryBlock }) {
   return (
     <span className="daily-history-block">
-      <span className="daily-history-block-row">
-        <span className="daily-history-med-title">
-          {nursing && <i className="daily-history-dot" aria-hidden="true" />}
-          <span className="daily-history-med-name">{block.name}</span>
-          {block.outcome && <span className="daily-medication-outcome" role="img" aria-label={block.outcome.label}>{block.outcome.emoji}</span>}
-        </span>
-        {block.amount && <strong className="daily-history-amount">{block.amount}</strong>}
-        {block.time && <span className="daily-history-time">{block.time}</span>}
+      <span className="daily-history-line">
+        <span className="daily-history-med-name">{name}</span>
+        {outcome && <span className="daily-medication-outcome" role="img" aria-label={outcome.label}>{outcome.emoji}</span>}
+        {amount && <strong className="daily-history-amount">{amount}</strong>}
       </span>
-      {block.detail && <span className="daily-history-block-sub">{block.detail}</span>}
-      {block.reminder && <ReminderLine reminder={block.reminder} as="span" />}
+      {(detail || reminder) && <span className="daily-history-sub">{detail}{detail && reminder && ' · '}{reminder && <NextDue reminder={reminder} />}</span>}
     </span>
   );
 }

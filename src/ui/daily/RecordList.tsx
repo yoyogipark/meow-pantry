@@ -61,11 +61,16 @@ function Record({ record, actions }: { record: DailyRecord; actions: DailyAction
       {record.cover ? <Thumb key={record.cover.photoId ?? record.cover.src} cover={record.cover} />
         : <span className="daily-record-thumb daily-record-thumb--nursing" aria-hidden="true"><Markup html={record.nursingIconHtml} /></span>}
       <div className="daily-record-copy">
-        {type === 'medication' ? (
-          <div className="daily-record-title-line">
-            {name}{record.outcome && <span className="daily-medication-outcome" role="img" aria-label={record.outcome.label}>{record.outcome.emoji}</span>}
+        {/* 份量写在名字前面、靠右浮动：名字换行后能用上份量下面的空位 */}
+        <div className="daily-record-title-line">
+          <div className="daily-record-amount">
+            <strong>
+              {amount.number}{amount.unit && <span className="daily-record-unit">{amount.unit}</span>}
+              {amount.converted && <span className="daily-record-conversion">{amount.converted}</span>}
+            </strong>
           </div>
-        ) : name}
+          {name}{type === 'medication' && record.outcome && <span className="daily-medication-outcome" role="img" aria-label={record.outcome.label}>{record.outcome.emoji}</span>}
+        </div>
         <p className="daily-support daily-record-meta">
           <span className="daily-record-slot">{record.slotLabel}</span>
           {time && <>{' '}<span className="daily-record-time" title={time.title}>{time.nextDay && <><span className="daily-record-next-day">次日</span>{' '}</>}{time.label}</span></>}
@@ -73,12 +78,6 @@ function Record({ record, actions }: { record: DailyRecord; actions: DailyAction
           {reminder && <span className="daily-record-next" data-reminder-tone={reminder.tone}>{' · 下次 ' + reminder.date + (reminder.suffix && ' · ' + reminder.suffix)}</span>}
         </p>
         {record.note && !short && <p className="daily-record-note">{record.note}</p>}
-      </div>
-      <div className="daily-record-amount">
-        <strong>
-          {amount.number}{amount.unit && <span className="daily-record-unit">{amount.unit}</span>}
-          {amount.converted && <span className="daily-record-conversion">{amount.converted}</span>}
-        </strong>
       </div>
       <RecordMenu logId={record.logId} actions={actions} />
     </li>

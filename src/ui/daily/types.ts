@@ -127,9 +127,18 @@ export interface HistoryView {
   filter: HistoryFilter;
   emptyTypes: RecordType[];
   /** 字符串表示记录读不出来。 */
-  months: { key: string; title: string; count: string; days: HistoryDay[] }[] | string;
+  months: HistoryMonth[] | string;
   emptyText: string;
   hasMore: boolean;
+}
+
+export interface HistoryMonth {
+  key: string;
+  title: string;
+  count: string;
+  days: HistoryDay[];
+  /** 只看护理时排成月历，其他是 null。 */
+  care: CareMonth | null;
 }
 
 export interface HistoryDay {
@@ -137,11 +146,13 @@ export interface HistoryDay {
   day: number;
   weekday: string;
   isToday: boolean;
-  foods: { totals: string; status: { key: 'ok' | 'low' | 'over' | 'away'; label: string } | null; times: string; firstName: string; more: string; clock: string } | null;
+  foods: { totals: string; status: { key: 'ok' | 'low' | 'over' | 'away'; label: string } | null; times: string; /** 正餐在前，喂得多的在前。 */ names: string[]; /** 一共几种；不同品牌的同名商品算两种，名字只写一次。 */ kinds: number } | null;
+  /** 只看喂食时，每次的时间。 */
+  clock: string[];
   /** 「全部」里的一行文字。 */
   medication: string;
   nursing: string;
-  /** 只看用药或护理时，每条单独显示。 */
+  /** 只看用药时，每条单独显示。 */
   blocks: HistoryBlock[];
 }
 
@@ -150,8 +161,24 @@ export interface HistoryBlock {
   outcome: Outcome | null;
   amount: string;
   detail: string;
-  time: string;
+  /** 只有这种药最近的那条才有。 */
   reminder: RecordReminder | null;
+}
+
+export interface CareMonth {
+  weeks: (CareDay | null)[][];
+  totals: { name: string; iconHtml: string; count: string }[];
+}
+
+export interface CareDay {
+  date: string;
+  day: number;
+  /** 「12月24日 周四」 */
+  title: string;
+  isToday: boolean;
+  isFuture: boolean;
+  stamps: { name: string; iconHtml: string }[];
+  items: { name: string; iconHtml: string; time: string; reminder: RecordReminder | null }[];
 }
 
 export interface DailyActions {

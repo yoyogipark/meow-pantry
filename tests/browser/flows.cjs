@@ -355,6 +355,17 @@ const flows = {
 
     await app.openHistory('nursing');
     assert.match(await page.text('#dailyHistoryCount'), /护理 · 共 1 天有记录/);
+    // 护理是月历：点有图标的一天，下面换成那天的几项，再从那里去那一天
+    const careFoot = () => page.text('.care-foot');
+    assert.match(await careFoot(), /梳毛 ?1次/);
+    await page.tap('[data-care-day]');
+    assert.match(await careFoot(), /查看这一天 › ?梳毛/);
+    await page.tap('[data-care-day]');
+    assert.match(await careFoot(), /1次/, '再点一次回到次数');
+    await page.tap('[data-care-day]');
+    await page.tap('.care-foot [data-daily-history-date]');
+    assert.match(await app.dailyRow('梳毛'), /护理/);
+    await app.openHistory('nursing');
     await page.tap('[data-daily-history-filter=food]');
     await page.tap('#dailyHistoryMore');
     assert.match(await page.text('#dailyHistoryEnd'), /已显示全部/);
@@ -901,7 +912,7 @@ const flows = {
     await app.toast('已记录早餐');
     assert.match(await app.todayMeal('breakfast'), /^早餐 12:\d\d$/, '喂过的只写时间');
     assert.equal(await app.fedMeals(), 1);
-    assert.match(await app.dailyRow('鸡肉猫粮'), /12:\d\d .*25 ?g/);
+    assert.match(await app.dailyRow('鸡肉猫粮'), /^25 ?g .*12:\d\d/);
 
     // 晚餐：默认开最先到期的，在「有变化」里换成另一罐
     assert.match(await app.todayMeal('dinner'), /鸡肉猫粮 .*先到期的罐 1 ?罐/);
@@ -1029,7 +1040,7 @@ const flows = {
     await app.saveMealSheet();
     await app.toast('已记录晚餐');
     assert.match(await app.todayMeal('dinner'), /^晚餐 11:45$/);
-    assert.match(await app.dailyRow('三文鱼罐'), /11:45.*半 ?罐/);
+    assert.match(await app.dailyRow('三文鱼罐'), /^半 ?罐 .*11:45/);
     await app.openMealPlan();
     await app.page.tap('[data-plan-tab]', '罐头', { exact: true });
     assert.match(await app.planMeal('dinner'), /1罐/, '餐单不变');
@@ -1292,6 +1303,19 @@ const flows = {
     }
     await give(['2026-12-02T09:25', '鸡肉猫粮'], ['2026-12-03T00:21', '鸡肉猫粮']);
     assert.match(await app.todayMeal('breakfast'), /^早餐 ?×2 00:21$/, '过了零点的排在后面');
+    await app.openHistory('food');
+    assert.equal(await page.text('.daily-history-times'), '09:25 次日 00:21', '历史里也排在最后');
+    await page.tap('#dailyHistoryBack');
+    // 吃的一行放得下就都写出来，放不下时能写几个写几个
+    const eaten = async (...names) => {
+      await give(...names.map(name => ['2026-12-02T09:25', name]));
+      await app.openHistory('food');
+      const text = await page.text('.daily-history-foods');
+      await page.tap('#dailyHistoryBack');
+      return text;
+    };
+    assert.equal(await eaten('鸡肉猫粮', '三文鱼罐'), '2次 · 鸡肉猫粮、三文鱼罐');
+    assert.equal(await eaten('鸡肉猫粮', '三文鱼罐', 'SMOOTH PATE SELECTION · Lamb'), '3次 · 鸡肉猫粮、三文鱼罐 等3种');
     // 短备注跟在商品名后面，长的单独一行
     const place = note => page.evaluate(text => {
       MeowPantry.state.logs[0].note = text;
@@ -1301,6 +1325,13 @@ const flows = {
     }, note);
     assert.deepEqual(await place('泡水'), [['泡水', true]]);
     assert.deepEqual(await place('只吃了一半，剩下的睡前再喂'), [['只吃了一半，剩下的睡前再喂', false]]);
+    // 名字换行后能用上份量下面的空位，短备注跟在最后一个字后面
+    await give(['2026-12-02T09:25', 'SMOOTH PATE SELECTION · Lamb']);
+    await place('兑了点热水');
+    assert.equal(await page.evaluate(() => {
+      const line = document.querySelector('#dailyFeedTimeline .daily-record-title-line');
+      return Math.round(line.getBoundingClientRect().height / parseFloat(getComputedStyle(line).lineHeight));
+    }), 2, '名字和短备注一共两行');
   },
 
   async '餐单：零食写一次，每份都有；不算正餐，能记好几次'(app) {
@@ -1335,7 +1366,7 @@ const flows = {
     assert.match(await app.todayMeal('snack'), /零食 .*1 ?块 三文鱼块 记零食/);
     await app.recordMeal('snack');
     await app.toast('已记录零食 · 1样');
-    assert.match(await app.dailyRow('三文鱼块'), /零食 \d\d:\d\d · 奖励牌 约7 ?g/);
+    assert.match(await app.dailyRow('三文鱼块'), /^约7 ?g .*零食 \d\d:\d\d · 奖励牌/);
     assert.match(await app.dailyTotal('冻干'), /^冻干 0 ?g 没有目标$/, '零食冻干不混进冻干合计');
     assert.match(await app.page.text('#dailyTotals'), /零食 .*7 ?g/);
     assert.match(await app.todayMeal('snack'), /^零食 12:\d\d$/);
@@ -1505,8 +1536,8 @@ const flows = {
     await page.tap('#seeMealNewsBtn');
     const rows = () => page.evaluate(() => Array.from(document.querySelectorAll('#dailyFeedTimeline .daily-record'), row => row.innerText.replace(/\s+/g, ' ').trim()));
     const [breakfast, lunch, dinner, ...more] = await rows();
-    assert.match(breakfast, /07:40.* 25 ?g/);
-    assert.match(lunch, /按餐单补.* 25 ?g/);
+    assert.match(breakfast, /^25 ?g .*07:40/);
+    assert.match(lunch, /^25 ?g .*按餐单补/);
     assert.match(dinner, /晚餐的罐头 还没选是哪一罐，没扣库存 选一罐/);
     assert.deepEqual(more, []);
     const stock = () => page.evaluate(() => MeowPantry.state.items.filter(item => item.quantity > 0).map(item => [item.name, item.quantity, Math.round((item.openRemainFraction || 0) * 100)]));

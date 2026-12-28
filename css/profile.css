@@ -2772,7 +2772,7 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
    White cards also share border and shadow; themed boards (dotted trays, fridge boards, the reminder bar) keep their own colours. ===== */
 html body :is(#viewPantry, #viewDaily, #viewStats, #viewSettings, #viewProfile) :is(
   .pantry-filters, #pantryList .detail-card, #pantryList .archive-card, #pantryList .compact-list,
-  #dailyTotals, .daily-detail-card, #dailyHistory .daily-history-day,
+  #dailyTotals, .daily-detail-card, #dailyHistory .daily-history-card,
   .feeding-attention, .feeding-extra, .stats-panel,
   .settings-section, #clearAllDataBtn.settings-danger-action,
   .profile-empty-card
@@ -2980,7 +2980,6 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 /* detail card */
 #viewDaily .daily-detail-card { padding: var(--space-14); background: var(--palette-ffffff); }
 
-#viewDaily .daily-detail-card .daily-reminder { color: var(--palette-a8444e); }
 
 @media (prefers-color-scheme: dark) {
   #dailyTotals .daily-card-title, #viewDaily .daily-detail-card #dailyDetailTitle,
@@ -3055,68 +3054,8 @@ body:has(#viewProfile[data-profile-mode="edit"]:not(.hidden-view)) .app-shell { 
 #dailyHistoryList .daily-detail-heading { margin: var(--space-14) 0 var(--space-8); }
 #dailyHistoryList .daily-card-title { color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); }
 #dailyHistoryList .daily-detail-heading .daily-support { color: var(--text-muted); font-size: var(--fs-support); }
-#dailyHistory .daily-history-days { display: grid; gap: var(--space-8); }
-
-#dailyHistory .daily-history-day {
-  display: flex; align-items: center; gap: var(--space-10); min-width: 0; padding: 9px var(--space-12) 9px 9px;
-  background: var(--page-card-bg); color: inherit; text-align: left; font: inherit; cursor: pointer;
-}
-#dailyHistory .daily-history-date {
-  display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 46px; height: 50px; border-radius: var(--radius-14); background: var(--history-food-bg); color: var(--text-muted); font-size: var(--fs-caption); line-height: 1.1;
-}
-#dailyHistory .daily-history-date strong { color: var(--text-title); font-size: var(--fs-heading); font-weight: var(--fw-heavy); line-height: 1.1; }
-#dailyHistory .daily-history-day.is-today .daily-history-date { background: var(--history-today-bg); }
-#dailyHistory .daily-history-day.is-today .daily-history-date strong { color: var(--text-link); }
-#dailyHistory .daily-history-day--medication .daily-history-date { background: var(--history-med-bg); }
-#dailyHistory .daily-history-day--medication .daily-history-date strong { color: var(--tone-fresh-text); }
-#dailyHistory .daily-history-day--nursing .daily-history-date { background: var(--history-nursing-bg); }
-#dailyHistory .daily-history-day--nursing .daily-history-date strong { color: var(--history-nursing-ink); }
-#dailyHistory .daily-history-chevron { flex: none; color: var(--text-faint); font-size: var(--fs-title); line-height: 1; }
-
-#dailyHistory .daily-history-copy { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--space-2); min-width: 0; overflow: visible; }
-#dailyHistory .daily-history-copy > span { overflow: visible; text-overflow: clip; white-space: nowrap; }
-#dailyHistory .daily-history-line { display: flex; align-items: center; gap: var(--space-6); min-width: 0; margin-bottom: var(--space-2); }
-#dailyHistory .daily-history-totals { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
-#dailyHistory .daily-history-status, #dailyHistory .daily-history-today { flex: none;
-}
-#dailyHistory .daily-history-status[data-status="ok"] { background: var(--history-ok-bg); color: var(--tone-fresh-text); }
-#dailyHistory .daily-history-status[data-status="away"] { background: var(--secondary-bg); color: var(--secondary-text); }
-#dailyHistory .daily-history-status[data-status="low"] { background: var(--history-low-bg); color: var(--tone-soon-text); }
-#dailyHistory .daily-history-status[data-status="over"] { background: var(--history-over-bg); color: var(--tone-soon-text); }
-#dailyHistory .daily-history-today { background: var(--history-today-bg); color: var(--text-link); }
-
-#dailyHistory .daily-history-cats { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-#dailyHistory .daily-history-cat { display: flex; align-items: center; min-width: 0; font-size: var(--fs-support); line-height: 16px; }
-#dailyHistory .daily-history-cat-label { display: inline-flex; flex: none; align-items: center; gap: 5px; width: 50px; color: var(--text-body); font-weight: var(--fw-bold); }
-#dailyHistory .daily-history-dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--palette-e8933f); }
-#dailyHistory .daily-history-cat[data-record-type="medication"] .daily-history-dot { background: var(--palette-7fa03f); }
-#dailyHistory .daily-history-cat[data-record-type="nursing"] .daily-history-dot { background: var(--palette-6ea3e0); }
-#dailyHistory .daily-history-text { flex: 1 1 auto; min-width: 0; color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-regular); }
-#dailyHistory .daily-history-projects, #dailyHistory .daily-history-foods { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
-#dailyHistory .daily-history-foods { display: flex; }
-#dailyHistory .daily-history-food-times, #dailyHistory .daily-history-food-count { flex: none; }
-#dailyHistory .daily-history-food-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#dailyHistory .daily-history-day--food .daily-history-foods, #dailyHistory .daily-history-times { color: var(--text-muted); font-size: var(--fs-support); line-height: 16px; }
-#dailyHistory .daily-history-times { display: flex; align-items: center; gap: 5px; min-width: 0; }
-#dailyHistory .daily-history-times > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-
-#dailyHistory .daily-history-block { display: flex; flex-direction: column; gap: 0; min-width: 0; }
-#dailyHistory .daily-history-block + .daily-history-block { margin-top: var(--space-6); }
-#dailyHistory .daily-history-block-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-width: 0; line-height: 20px; }
-#dailyHistory .daily-history-med-title { display: flex; flex: 0 1 auto; align-items: center; gap: var(--space-6); min-width: 0; }
-#dailyHistory .daily-history-med-name { min-width: 0; overflow: hidden; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); text-overflow: ellipsis; white-space: nowrap; }
-#dailyHistory .daily-history-med-title .daily-medication-outcome { flex: none; font-size: var(--fs-emph); line-height: 1; }
-#dailyHistory .daily-history-amount { flex: none; color: var(--tone-fresh-text); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
-#dailyHistory .daily-history-time { flex: none; color: var(--text-muted); font-size: var(--fs-support); }
-#dailyHistory .daily-history-med-title .daily-history-dot { width: 6px; height: 6px; background: var(--palette-6ea3e0); }
-#dailyHistory .daily-history-block-sub { overflow: hidden; color: var(--text-muted); font-size: var(--fs-support); line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
-#dailyHistory .daily-history-block .daily-reminder { display: flex; align-items: center; gap: var(--space-4); max-height: 16px; margin: 0; overflow: hidden; color: var(--text-muted); font-size: var(--fs-support); line-height: 16px; flex-wrap: wrap; }
-#dailyHistory .daily-history-block .daily-reminder svg { flex: none; width: 12px; height: 12px; color: var(--palette-b0868c); }
-#dailyHistory .daily-history-block .daily-reminder[data-reminder-tone="danger"] { color: var(--history-danger-ink); }
-#dailyHistory .daily-history-day--nursing .daily-history-block .daily-reminder { padding-left: var(--space-12); }
-
 #dailyHistoryMore {
-  width: calc(100% - 32px); min-height: 44px; margin: var(--space-4) var(--space-16) 0; padding: 0 var(--space-16); border: 1px solid var(--card-border-warm); border-radius: var(--radius-22); background: var(--page-card-bg); color: var(--text-chip);
+  width: calc(100% - 32px); min-height: 44px; margin: var(--module-gap) var(--space-16) 0; padding: 0 var(--space-16); border: 1px solid var(--card-border-warm); border-radius: var(--radius-22); background: var(--page-card-bg); color: var(--text-chip);
   font-size: var(--fs-body); font-weight: var(--fw-heavy); box-shadow: none;
 }
 
