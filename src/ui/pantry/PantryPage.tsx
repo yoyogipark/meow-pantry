@@ -177,22 +177,21 @@ function HistoryButton({ hint, actions }: { hint: boolean; actions: PantryAction
 }
 
 export function PantryPage({ view, ui, actions }: { view: PantryView; ui: PantryTransient; actions: PantryActions }) {
-  const { list } = view;
+  const { list, fresh } = view;
   const tight = list.kind === 'compact' || list.kind === 'redeemed-rows' || (list.kind === 'cards' && list.tight);
   return (
     <>
       <Header summary={view.summary} onAdd={actions.add} />
       <StatusCards view={view} actions={actions} />
-      <Categories view={view} actions={actions} />
-      <Filters view={view} actions={actions} />
+      {!fresh && <><Categories view={view} actions={actions} /><Filters view={view} actions={actions} /></>}
       <FilterResult id="activeFilterSummaryBar" textId="filterResultCountText" buttonId="clearPantryFiltersBtn" text={view.result} onClear={actions.clearFilters} />
       <section id="pantryList" className={cx('form-stack', tight && 'is-tight')}><ListContent list={list} ui={ui} actions={actions} /></section>
       <Pager id="pantryPaginationBar" label="库存列表分页" ids={pagerIds} view={view.pager} onPage={actions.turnPage} sizes={{ options: pageSizes, pick: actions.pickPageSize }} />
       <div id="emptyStateBox" className={cx('empty-state-actions', list.kind !== 'empty' && 'hidden-view')}>
-        <p id="emptyStateDesc" className="empty-state">当前筛选下暂无记录</p>
+        <p id="emptyStateDesc" className="empty-state">{fresh ? '录第一件，就能看到能吃几天、什么时候到期' : '当前筛选下暂无记录'}</p>
         <div className="empty-actions">
-          <button id="resetFiltersBtn" type="button" className="ios-btn-text" onClick={actions.clearFilters}>清除筛选</button>
-          <button id="emptyAddBtn" type="button" className="ios-btn ios-btn-secondary empty-add-btn" onClick={actions.add}>+ 立即录入</button>
+          {!fresh && <button id="resetFiltersBtn" type="button" className="ios-btn-text" onClick={actions.clearFilters}>清除筛选</button>}
+          <button id="emptyAddBtn" type="button" className="ios-btn ios-btn-secondary empty-add-btn" onClick={actions.add}>{fresh ? '+ 录第一件' : '+ 立即录入'}</button>
         </div>
       </div>
     </>

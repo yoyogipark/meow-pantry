@@ -665,7 +665,7 @@ html:has(#viewSettings:not(.hidden-view)) {
 /* 喂养分析页：类别图标块的底色 / 图标色成对使用（DESIGN-SYSTEM.md §19） */
 #viewStats {
   --cat-dry-ink: #9A5A1E;      --cat-dry-bg: #FCEBD6;
-  --cat-can-ink: #B07A16;      --cat-can-bg: #FBF0D3;
+  --cat-can-ink: #8F6212;      --cat-can-bg: #FBF0D3;
   --cat-freeze-ink: #3A6FB0;   --cat-freeze-bg: #E3EEF9;
   --cat-treat-ink: #A8444E;    --cat-treat-bg: #FBE3E8;
   --cat-supp-ink: #4F7A2A;     --cat-supp-bg: #E8F2DC;
@@ -709,7 +709,7 @@ html:has(#viewSettings:not(.hidden-view)) {
   /* 今日合计的小猫爪：喂过以后的小磁铁色，比 --cat-head-* 淡 */
   --total-paw-dry: #F3B88C; --total-paw-can: #F6D483; --total-paw-freeze: #A5C2E5; --meal-check: 9%;
   --pack-body: #FFFDF8; --pack-food: #F3B56B; --pack-line: #B98A5A; --pack-top: #F3E3CB; --coin-bg: #F7D774; --coin-line: #E3B341; --coin-ink: var(--tone-soon-text);
-  --text-tab-idle: #A08C7A; --text-tab-count-idle: #B7A290; --text-tab-count-active: #B8531A;
+  --text-tab-idle: #806B5A; --text-tab-count-idle: #B7A290; --text-tab-count-active: #B8531A;
   --highlighter: #FFD39E;
   --mood-note-shadow: 0 2px 6px rgba(120, 80, 40, .08);
   --pad-bg: #FFF8F0; --pad-border: var(--card-border-warm); --pad-stitch: #F0D9BE;
@@ -731,7 +731,7 @@ html:has(#viewSettings:not(.hidden-view)) {
     --note-shadow: 0 4px 8px rgba(0, 0, 0, .4);
     --note-fold-color: rgba(0, 0, 0, .25);
     --pack-body: #3A312A; --pack-food: #C98645; --pack-line: #B8957A; --pack-top: #4B3E34; --coin-bg: #8A6A1E; --coin-line: #C9A03A;
-    --text-tab-idle: #8F8173; --text-tab-count-idle: #6F6157; --text-tab-count-active: #F7A56B;
+    --text-tab-idle: #A39485; --text-tab-count-idle: #6F6157; --text-tab-count-active: #F7A56B;
     --highlighter: rgba(240, 132, 58, .35);
     --mood-note-shadow: 0 2px 6px rgba(0, 0, 0, .3);
     --pad-bg: #2A231E; --pad-stitch: #4A3C30;
@@ -792,122 +792,60 @@ html:has(#viewSettings:not(.hidden-view)) {
   }
 }
 
-/* ---------- 固定色板（2026-12 从组件样式里收拢的写死色值；不随深色模式变化，值与迁移前完全一致） ----------
-   组件里不要再写 #hex：有语义的颜色用上面的语义变量，新颜色先在这里或语义区加变量。 */
+/* ---------- 深浅色一样的固定色 ----------
+   多是照片、胶带、冰箱贴、护照这些画出来的东西，按用在哪里起名。带 -dark 的只在深色规则里用。
+   会随深浅色切换的颜色用上面的语义变量，不要加到这里。 */
 :root {
-  --palette-000000: #000000;
-  --palette-ffffff: #ffffff;
-  --palette-fbeae8: #fbeae8;
-  --palette-c9a59f: #c9a59f;
-  --palette-f0d8d0: #f0d8d0;
-  --palette-f27a4a: #f27a4a;
-  --palette-a0451f: #a0451f;
-  --palette-7a3b1d: #7a3b1d;
-  --palette-a8481a: #a8481a;
-  --palette-3a2a22: #3a2a22;
-  --palette-b34a15: #b34a15;
-  --palette-e8804a: #e8804a;
-  --palette-d9895e: #d9895e;
-  --palette-4a3022: #4a3022;
-  --palette-b25a2a: #b25a2a;
-  --palette-b8602e: #b8602e;
-  --palette-f5b48e: #f5b48e;
-  --palette-c9794a: #c9794a;
-  --palette-f0955e: #f0955e;
-  --palette-9a5a33: #9a5a33;
-  --palette-7a6558: #7a6558;
-  --palette-7a4524: #7a4524;
-  --palette-d98b5a: #d98b5a;
-  --palette-7d5f4c: #7d5f4c;
-  --palette-6b3e21: #6b3e21;
-  --palette-5a3319: #5a3319;
-  --palette-f0a878: #f0a878;
-  --palette-ffe3d0: #ffe3d0;
-  --palette-f2be9a: #f2be9a;
-  --palette-79573f: #79573f;
-  --palette-8a7261: #8a7261;
-  --palette-9a8372: #9a8372;
-  --palette-9a7b64: #9a7b64;
-  --palette-c28f68: #c28f68;
-  --palette-6b5e54: #6b5e54;
-  --palette-d3ac8e: #d3ac8e;
-  --palette-8a6e58: #8a6e58;
-  --palette-795d45: #795d45;
-  --palette-f3c9a4: #f3c9a4;
-  --palette-776e66: #776e66;
-  --palette-fff1e4: #fff1e4;
-  --palette-b9a592: #b9a592;
-  --palette-fbe3cc: #fbe3cc;
-  --palette-5a3c1e: #5a3c1e;
-  --palette-7a6652: #7a6652;
-  --palette-f6ddc4: #f6ddc4;
-  --palette-5a4a3a: #5a4a3a;
-  --palette-4a423a: #4a423a;
-  --palette-f2a24f: #f2a24f;
-  --palette-9d8061: #9d8061;
-  --palette-a98b68: #a98b68;
-  --palette-ebcfae: #ebcfae;
-  --palette-e3d8cb: #e3d8cb;
-  --palette-75634d: #75634d;
-  --palette-907b61: #907b61;
-  --palette-f6f2ed: #f6f2ed;
-  --palette-b89b76: #b89b76;
-  --palette-3b342b: #3b342b;
-  --palette-ead9c3: #ead9c3;
-  --palette-b9afa2: #b9afa2;
-  --palette-f1e4d3: #f1e4d3;
-  --palette-e7d4bb: #e7d4bb;
-  --palette-e3c9a6: #e3c9a6;
-  --palette-c6a77d: #c6a77d;
-  --palette-d7be9c: #d7be9c;
-  --palette-ffd7a0: #ffd7a0;
-  --palette-bcaf9d: #bcaf9d;
-  --palette-e9e2d8: #e9e2d8;
-  --palette-e9d9c2: #e9d9c2;
-  --palette-f7f3ed: #f7f3ed;
-  --palette-f7f1e8: #f7f1e8;
-  --palette-fffdfa: #fffdfa;
-  --palette-c1a77f: #c1a77f;
-  --palette-f7f0e5: #f7f0e5;
-  --palette-f5eee3: #f5eee3;
-  --palette-a18b68: #a18b68;
-  --palette-d0b88f: #d0b88f;
-  --palette-f3dc96: #f3dc96;
-  --palette-fbf0ca: #fbf0ca;
-  --palette-fffefa: #fffefa;
-  --palette-eef3d3: #eef3d3;
-  --palette-e6edc6: #e6edc6;
-  --palette-c9db94: #c9db94;
-  --palette-8fa84a: #8fa84a;
-  --palette-4a5c26: #4a5c26;
-  --palette-7fa03f: #7fa03f;
-  --palette-edf2e6: #edf2e6;
-  --palette-e4f1d9: #e4f1d9;
-  --palette-9cc38a: #9cc38a;
-  --palette-4f7650: #4f7650;
-  --palette-ddf0e2: #ddf0e2;
-  --palette-a9b8ad: #a9b8ad;
-  --palette-7a8e80: #7a8e80;
-  --palette-1f5a33: #1f5a33;
-  --palette-8cddab: #8cddab;
-  --palette-3f6b50: #3f6b50;
-  --palette-23392c: #23392c;
-  --palette-eaf4fb: #eaf4fb;
-  --palette-e3f0fa: #e3f0fa;
-  --palette-bfd8ec: #bfd8ec;
-  --palette-6f97c2: #6f97c2;
-  --palette-8fb4dc: #8fb4dc;
-  --palette-6ea3e0: #6ea3e0;
-  --palette-3f6490: #3f6490;
-  --palette-4e3b7a: #4e3b7a;
-  --palette-cfc2e8: #cfc2e8;
-  --palette-f1ecfa: #f1ecfa;
-  --palette-7a3f52: #7a3f52;
-  --palette-e8b0c0: #e8b0c0;
-  --palette-d6708c: #d6708c;
-  --palette-f8dce3: #f8dce3;
-  --palette-f5b5c0: #f5b5c0;
-  --palette-ffe0e5: #ffe0e5;
+  /* 白和黑：照片白边、彩色底上的字、手绘高光 */
+  --fixed-black: #000000; --fixed-white: #FFFFFF;
+  /* 影子的底色（配 color-mix 加透明度） */
+  --shade-accent-button: #C86428; --shade-cp-magnet: #7A3B1D; --shade-feed-sheet: #3C230F; --shade-fridge-green: #3C6446;
+  --shade-fridge-note: #A07828; --shade-fridge-note-fold: #A08228; --shade-magnet: #783C14; --shade-magnet-soft: #493421; --shade-paper: #785028;
+  --shade-passport-page: #422F1B; --shade-passport-spine: #674E30; --shade-passport-tab: #3C281E; --shade-polaroid: #432D1B;
+  --shade-profile-button: #2D1F14; --shade-profile-sheet: #221811; --shade-stat: #A0643C; --shade-stat-fold: #78461E; --shade-sticky: #5A3C1E;
+  --shade-sticky-fold: #785A14;
+  /* 照片、拍立得、看大图 */
+  --insurance-add-ink: #A8481A; --insurance-add-line: #E3C9A6; --photo-add-bg: #F7F0E5; --photo-add-ink: #A98B68; --photo-empty-bg: #F1E4D3;
+  --photo-fed-ink: #7A6652; --photo-picture-bg: #F7F1E8; --photo-placeholder-ink: #C28F68; --photo-remove-bg: #5A3319; --photo-viewer-bg: #0A0806;
+  --polaroid-caption-ink: #9D8061; --polaroid-edge: #5F462F; --polaroid-picture-bg: #E9D9C2; --polaroid-tape: #E0C292;
+  --profile-polaroid-bg: #FFFEFA; --profile-polaroid-bg-dark: #F5EEE3;
+  /* 档案空状态 */
+  --profile-empty-bg: #FFFDFA; --profile-empty-cat-line: #B89B76; --profile-empty-dot: #D7BE9C; --profile-empty-spark: #C6A77D;
+  --profile-empty-title-ink: #795D45;
+  /* 档案、就医、设置的文字和表单 */
+  --danger-chevron-ink: #C9A59F; --medical-type-bg: #FFE3D0; --medical-type-ink: #B34A15; --profile-accent-ink: #B34A15;
+  --profile-accent-ink-dark: #F5B48E; --profile-accent-tint-dark: #F09A6B; --profile-form-bg: #F7F1E8; --profile-form-line: #EAD9C3;
+  --profile-ghost-ink: #6B3E21; --profile-hint-ink: #9A8372; --profile-menu-scrim: #5A3319; --profile-note-ink: #8A7261;
+  --profile-note-ink-dark: #BCAF9D; --profile-title-ink: #5A3319; --profile-title-ink-dark: #E7D4BB; --settings-gear-ink: #9A7B64;
+  /* 体重卡、就医卡 */
+  --cp-fixed-ink: #3A2A22; --cp-medical-fixed-bg: #DDF0E2; --cp-medical-fixed-ink: #1F5A33; --cp-range-ink: #7A6558; --cp-recent-date-ink: #3F6B50;
+  --cp-recent-ink: #7A8E80; --cp-weight-bg: #FFE3D0; --cp-weight-dot: #E8804A; --cp-weight-ink: #7A3B1D; --cp-weight-line: #F0955E;
+  --cp-weight-link: #A0451F; --cp-zero-ink: #A9B8AD;
+  /* 胶带 */
+  --tape-apricot-deep: #F3C9A4; --tape-apricot-light: #FBE3CC; --tape-butter-deep: #F3DC96; --tape-butter-light: #FBF0CA; --tape-leaf-deep: #9CC38A;
+  --tape-leaf-light: #E4F1D9; --tape-orange-deep: #F2A24F; --tape-orange-light: #FFD7A0; --tape-rose-deep: #F5B5C0; --tape-rose-light: #FFE0E5;
+  --tape-sky-deep: #BFD8EC; --tape-sky-light: #E3F0FA;
+  /* 冰箱贴主题 */
+  --fridge-age-deep: #C9794A; --fridge-age-ink-dark: #F0D8D0; --fridge-age-light: #F27A4A; --fridge-birthday-ink: #B8602E;
+  --fridge-birthday-ink-dark: #F0A878; --fridge-clip-deep: #B9AFA2; --fridge-clip-light: #E9E2D8; --fridge-done-bg: #EEF3D3;
+  --fridge-done-bg-dark: #23392C; --fridge-done-ink: #4A5C26; --fridge-done-ink-dark: #8CDDAB; --fridge-followup-deep: #BFD8EC;
+  --fridge-followup-ink: #3F6490; --fridge-followup-light: #EAF4FB; --fridge-heart: #D6708C; --fridge-magnet-deep: #B25A2A;
+  --fridge-magnet-light: #D98B5A; --fridge-note-icon-bg: #E6EDC6; --fridge-pin-green-deep: #8FA84A; --fridge-pin-green-light: #C9DB94;
+  --fridge-pin-peach-deep: #D9895E; --fridge-pin-peach-light: #F2BE9A; --fridge-treating-deep: #CFC2E8; --fridge-treating-ink: #4E3B7A;
+  --fridge-treating-light: #F1ECFA; --fridge-year-deep: #E8B0C0; --fridge-year-ink: #7A3F52; --fridge-year-light: #F8DCE3;
+  /* 护照主题 */
+  --passport-back-bg-dark: #3B342B; --passport-band-line: #EBCFAE; --passport-band-line-dark: #5A4A3A; --passport-brand-ink: #7A4524;
+  --passport-chip-bg: #FBE3CC; --passport-chip-bg-dark: #4A3022; --passport-chip-ink: #9A5A33; --passport-code-ink: #9A8372;
+  --passport-code-ink-dark: #B9A592; --passport-label-ink: #A18B68; --passport-label-ink-dark: #C1A77F; --passport-note-ink: #907B61;
+  --passport-pager-dot: #E3D8CB; --passport-pager-ink-dark: #D0B88F; --passport-pager-line-dark: #75634D; --passport-photo-frame-dark: #4A423A;
+  --passport-stamp-line: #6F97C2; --passport-stamp-line-dark: #8FB4DC;
+  /* 主题菜单 */
+  --theme-menu-edit-bg: #FFF1E4; --theme-menu-edit-line: #F6DDC4; --theme-menu-ink: #7D5F4C; --theme-menu-line: #F1E4D3;
+  --theme-menu-sub-ink: #8A6E58;
+  /* 库存、每日记录、分析 */
+  --calendar-idle-line: #F1E4D3; --calendar-record-dot: #D3AC8E; --daily-page-bg: #F7F3ED; --feed-open-switch: #7FA03F; --filter-medication: #7FA03F;
+  --filter-nursing: #6EA3E0; --hero-title-ink: #79573F; --open-stock-fresh-bg: #EDF2E6; --open-stock-ink: #6B5E54; --open-stock-urgent-bg: #FBEAE8;
+  --quick-feed-fade: #F7F1E8; --stats-brand-page-bg: #F6F2ED; --stock-cat-opened-ink: #4F7650; --stock-cat-used-ink: #776E66;
 }
 
 /* 共通阴影 / 遮罩 / 蒙层 token（DESIGN-SYSTEM.md §2）：组件样式里不写 rgba()，只引用这里 */
@@ -984,29 +922,4 @@ html:has(#viewSettings:not(.hidden-view)) {
     --history-med-paw: #8CA663; --history-nursing-paw: #7F9CBD;
     --cp-medical-ink: #B9D08A;
   }
-}
-
-/* profile.css 里 rgba 色值迁移来的调色板（颜色 + 透明度用 color-mix 组合） */
-:root {
-  --palette-0a0806: #0a0806;
-  --palette-221811: #221811;
-  --palette-2d1f14: #2d1f14;
-  --palette-3c230f: #3c230f;
-  --palette-3c281e: #3c281e;
-  --palette-3c6446: #3c6446;
-  --palette-422f1b: #422f1b;
-  --palette-432d1b: #432d1b;
-  --palette-493421: #493421;
-  --palette-5f462f: #5f462f;
-  --palette-674e30: #674e30;
-  --palette-783c14: #783c14;
-  --palette-78461e: #78461e;
-  --palette-785028: #785028;
-  --palette-785a14: #785a14;
-  --palette-a0643c: #a0643c;
-  --palette-a07828: #a07828;
-  --palette-a08228: #a08228;
-  --palette-c86428: #c86428;
-  --palette-e0c292: #e0c292;
-  --palette-f09a6b: #f09a6b;
 }

@@ -292,10 +292,10 @@
   min-width: 17px;
   min-height: 17px;
   padding: 0;
-  border: 1.5px solid var(--palette-ffffff);
+  border: 1.5px solid var(--fixed-white);
   border-radius: 50%;
   background: var(--thumb-x);
-  color: var(--palette-ffffff);
+  color: var(--fixed-white);
   font-size: var(--fs-micro);
   line-height: 1;
 }

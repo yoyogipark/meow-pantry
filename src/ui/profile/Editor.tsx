@@ -29,7 +29,8 @@ function Disclosure({ title, hint, icon, filled, className, children }:
   );
 }
 
-/** 两个选项的分段按钮，再点一次取消。值放在隐藏的下拉框里，和其他栏一起保存；旧数据里的其他值也留得住。 */
+/** 两个选项的分段按钮。值放在隐藏的下拉框里，和其他栏一起保存；旧数据里的其他值也留得住。
+ *  原来就填了的，再点选中的那个不会变，免得误点把存过的清掉；原来没填的，点错了可以再点一次取消。 */
 function Segment({ name, label, value, initial, options, legacy = [], onChange }:
   { name: FieldName; label: string; value: string; initial: string; options: [string, string][]; legacy?: [string, string][]; onChange(): void }) {
   const select = useRef<HTMLSelectElement>(null);
@@ -43,7 +44,7 @@ function Segment({ name, label, value, initial, options, legacy = [], onChange }
       <div className="seg seg--field" role="group" aria-labelledby={`profile-${name}-label`}>
         {options.map(([id, text]) => (
           <button key={id} type="button" data-action="profile-segment" data-field={name} data-value={id} aria-pressed={value === id}
-            onClick={() => { select.current!.value = value === id ? '' : id; onChange(); }}>{text}</button>
+            onClick={() => { select.current!.value = value === id && !initial ? '' : id; onChange(); }}>{text}</button>
         ))}
       </div>
     </div>
@@ -197,7 +198,7 @@ export function Editor({ view, shell, actions }: { view: EditorView; shell: Form
               </Disclosure>
             </section>
             <section className="profile-editor-additional-card profile-editor-insurance-card compact-card fm-card" aria-label="保险资料">
-              <Disclosure className="profile-insurance-editor" title="保险资料" hint="保险公司 · 赔付比例 · 证券编号 · 保险期间" icon={<UiIcon name="lock" />} filled={filled(insuranceFields)}>
+              <Disclosure className="profile-insurance-editor" title="保险资料" hint="公司 · 赔付比例 · 编号 · 期间" icon={<UiIcon name="lock" />} filled={filled(insuranceFields)}>
                 <div className="profile-insurance-pair profile-field--full">
                   {text('insuranceCompany', '保险公司', 100)}
                   <label className="profile-field">

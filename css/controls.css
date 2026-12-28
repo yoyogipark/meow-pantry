@@ -117,6 +117,8 @@ html body .seg.seg.hidden-view { display: none; }
 .seg--s { --seg-h: 28px; --seg-pad: 2px; }
 html body .seg.seg.seg--s { flex: none; grid-auto-columns: auto; gap: 0; }
 html body .seg.seg.seg--s > button { padding: 0 9px; border-radius: var(--radius-10); font-size: var(--fs-support); }
+/* 只有 28 高，上下各多 8 可以点 */
+html body .seg.seg.seg--s > button::after { content: ""; position: absolute; inset: -10px 0; }
 .seg--field { --seg-h: var(--field-h); --seg-radius: var(--field-radius); }
 html body .seg.seg.seg--field { border: 1px solid var(--field-border); }
 html body .seg.seg:is(.seg--field, .seg--l) > button { border-radius: var(--radius-10); font-size: var(--fs-emph); }
@@ -554,9 +556,9 @@ html body .stepper-btn:disabled { color: var(--disabled-text); opacity: 1; curso
   color: var(--text-title); font-size: var(--fs-micro); font-style: normal; font-weight: var(--fw-heavy); line-height: 17px; text-align: center;
 }
 .effect-badge.is-selected .eb-disc { background-color: var(--eff-col); box-shadow: var(--eb-shadow), 0 0 0 2px var(--eb-select-ring); }
-.effect-badge.is-selected .eb-ring { border-color: var(--palette-ffffff); }
-.effect-badge.is-selected .eb-fill { fill: var(--palette-ffffff); fill-opacity: var(--eb-fill-opacity-selected); }
-.effect-badge.is-selected .eb-stroke { stroke: var(--palette-ffffff); }
+.effect-badge.is-selected .eb-ring { border-color: var(--fixed-white); }
+.effect-badge.is-selected .eb-fill { fill: var(--fixed-white); fill-opacity: var(--eb-fill-opacity-selected); }
+.effect-badge.is-selected .eb-stroke { stroke: var(--fixed-white); }
 .effect-badge--sm.is-selected .eb-disc { background-color: var(--eff-bg); box-shadow: var(--eb-shadow), 0 0 0 1.5px var(--eff-col); }
 .effect-badge--sm.is-selected .eb-ring { border-color: var(--eff-col); }
 .effect-badge--sm.is-selected .eb-fill { fill: var(--eff-col); fill-opacity: var(--eb-fill-opacity); }
@@ -564,7 +566,7 @@ html body .stepper-btn:disabled { color: var(--disabled-text); opacity: 1; curso
 .eb-check {
   position: absolute; top: -5px; right: -5px; width: 16px; height: 16px; border-radius: 50%; background: var(--color-primary);
 }
-.eb-check::after { content: ""; position: absolute; left: 5px; top: 3px; width: 4px; height: 7px; border: solid var(--palette-ffffff); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); }
+.eb-check::after { content: ""; position: absolute; left: 5px; top: 3px; width: 4px; height: 7px; border: solid var(--fixed-white); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); }
 .effect-badge-grid > :nth-child(5n + 1) .effect-badge { --eb-rot: var(--eb-rot-1); }
 .effect-badge-grid > :nth-child(5n + 2) .effect-badge { --eb-rot: var(--eb-rot-2); }
 .effect-badge-grid > :nth-child(5n + 3) .effect-badge { --eb-rot: var(--eb-rot-3); }
@@ -581,8 +583,8 @@ html body .stepper-btn:disabled { color: var(--disabled-text); opacity: 1; curso
 }
 .ec-dot { display: grid; flex: none; place-items: center; width: var(--ec-dot); height: var(--ec-dot); border-radius: 50%; background: var(--eff-col); }
 .ec-icon { width: var(--ec-icon); height: var(--ec-icon); overflow: visible; }
-.ec-icon .eb-fill { fill: var(--palette-ffffff); fill-opacity: var(--eb-fill-opacity-selected); }
-.ec-icon .eb-stroke { stroke: var(--palette-ffffff); stroke-width: 2; }
+.ec-icon .eb-fill { fill: var(--fixed-white); fill-opacity: var(--eb-fill-opacity-selected); }
+.ec-icon .eb-stroke { stroke: var(--fixed-white); stroke-width: 2; }
 
 /* ---------- 26 · 返回胶囊（整页表单左上角，唯一关闭入口；DESIGN-SYSTEM.md §21） ---------- */
 .back-pill {
@@ -907,6 +909,14 @@ html body .delete-row.delete-row.delete-row:active { background: var(--ghost-pre
 .left-sheet .confirm-field > :first-child { min-width: 0; }
 .left-sheet .confirm-field small.is-error { color: var(--danger-text); }
 .left-sheet .confirm-field .seg { flex: none; }
+/* 「第一件录好了」：每日喂食量一行，下面一排常见克数 */
+.first-daily.sheet-card-row { display: grid; align-content: center; gap: var(--space-10); padding-block: var(--space-12); }
+.first-daily .confirm-field { justify-content: space-between; }
+.first-daily .confirm-field > label { min-width: 0; }
+.first-daily .confirm-field small { text-wrap: balance; }
+.first-daily .confirm-field small.is-error { color: var(--danger-text); }
+.first-daily-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-8); }
+.first-daily-choices .choice-chip { justify-content: center; padding-inline: 0; }
 .left-amount { display: flex; flex: none; align-items: center; gap: var(--space-8); }
 html body .left-amount .seg.seg > button { min-width: 36px; }
 .left-unit { color: var(--text-muted); font-size: var(--fs-emph); }

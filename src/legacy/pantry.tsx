@@ -85,7 +85,7 @@ export function installPantry(): void {
     return {
       ...summary, ...(unreadable && { summary: '商品数据无法核对', statusCards: null }), categories, categoriesCollapsed, ...sorting(app), brands, brand: state.brandFilter,
       search: state.searchQuery, display: state.pantryDisplayMode,
-      showStatusHint: !state.settings.pantryStatusHintSeen, result: unreadable ? '' : resultText(app, entries, items), list, pager, historyHint
+      showStatusHint: !state.settings.pantryStatusHintSeen, result: unreadable ? '' : resultText(app, entries, items), list, fresh: !unreadable && !state.items.length, pager, historyHint
     };
   }
 
@@ -277,7 +277,7 @@ function buildViewSkeleton(app: ReturnType<typeof legacyApp>): PantryView {
     categories: [{ id: 'all', label: '全部', iconHtml: '', count: '', hidden: false, active: true },
       ...categoryIds.map(id => ({ id, label: app.CATEGORIES[id].label, iconHtml: app.Utils.getCategoryIcon(id, 20), count: '', hidden: false, active: false }))],
     categoriesCollapsed: false, search: '', brands: [], brand: 'all', sort: 'exp_asc',
-    sortOptions: ['exp_asc', 'exp_desc', 'prod_desc', 'qty_desc', 'brand_asc'], display: 'card', showStatusHint: false, result: '', list: { kind: 'cards', tight: false, cards: [], months: [] },
+    sortOptions: ['exp_asc', 'exp_desc', 'prod_desc', 'qty_desc', 'brand_asc'], display: 'card', showStatusHint: false, result: '', list: { kind: 'cards', tight: false, cards: [], months: [] }, fresh: false,
     pager: hiddenPager, historyHint: false
   };
 }

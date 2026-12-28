@@ -43,7 +43,7 @@
 - 同一个检查也拦组件声明里的 `rgba()` / `rgb()` / `hsl()`（阴影、遮罩也算）。新写的阴影、遮罩一律先在 `css/tokens.css` 定义变量再引用。
 - **阴影 / 遮罩 token**（`css/tokens.css`，含深色值）：`--shadow-hairline / -chip / -pressed / -raised / -soft / -small-neutral / -float / -faint / -photo / -nav / -accent / -sheet / -toast`、`--magnet-bevel`、`--drop-shadow-icon / -magnet`、`--overlay-bg`（所有弹窗背后的遮罩，暖棕）、`--scrim`、`--surface-glass`；卡片阴影用 `--page-card-shadow`。深色模式下这些阴影统一改为黑色基调。6 个样式文件现已全部无死 rgba（基线为 0）。需要「颜色 + 透明度」时写 `color-mix(in srgb, var(--palette-xxxxxx) 18%, transparent)`，`--palette-*` 在 `css/tokens.css` 里定义；阴影优先用上面的 `--shadow-*`。
 - 没人用的变量不留：`npm run check:typography` 会列出 CSS、JS、HTML 都没有引用的变量，删掉即可；成套配色里暂时用不到的（如 `--cat-med-bg`）写进脚本的 `keepVars`。
-- `css/tokens.css` 的「固定色板」`--palette-<hex>` 是 2026-12 从组件样式里收拢的旧色值，值与迁移前一致、**不随深色模式变化**。这些地方在深色模式下仍是浅色写法，以后按页面改成语义变量（如 `--text-title`）时要同时核对深色模式。新代码不要再引用 `--palette-*`，用语义变量。
+- `css/tokens.css` 的「深浅色一样的固定色」只给照片、胶带、冰箱贴、护照这类画出来的东西用，按用在哪里起名（`--polaroid-tape`、`--fridge-heart`）；带 `-dark` 的只在深色规则里用。文字、底色、边框一律用会切换的语义变量。以前按色值起名的 `--palette-<hex>` 已全部换掉（2026-12-28），再出现检查就会失败。
 - **只许减少的旧写法**：`rgba()` 等颜色函数、`--palette-*`、中间字号（`TYPOGRAPHY.md` §1）的现有数量按文件记在 `scripts/style-baseline.json`。新增会让检查失败；减少后运行 `npm run check:typography -- --update-baseline` 收紧。
 - **改了颜色要看深色模式**：浅色、深色各截一张图，包括平时看不到的状态（提醒、空状态、选中项、展开后的内容）。
 - **渐变里不用 `transparent`，也不用镂空蒙版画小图形**：手机长截图会把透明的地方画成黑色或小黑点。圆点、圆角收边用所在底色（如吊牌色条两头用 `--tag-bg`）；半透明的叠色先用 `color-mix` 调成实色。已有的点点托盘在长截图里正常，不用改。
@@ -81,6 +81,8 @@
 
 ### 对比度
 
+- 要读的字对比度不低于 4.5：没选中的标签、规格、说明这类浅字用 `--text-tab-idle`（#806B5A / #A39485），湿粮的黄字在浅色下用 #8F6212（2026-12-28 加深）。
+- 看着小的按钮用 `::after` 把点按范围放大到 40 左右，外观不变（分段 `seg--s`、`.meal-remove`、文字链接）。
 - 五档文字在各自底色上的对比度为 4.84–5.88，都达到 4.5 的标准。
 - 白字在亮橙、亮红实心按钮上只有 2.7–3.6，低于 4.5。这是为了颜色明亮做的取舍。所以实心按钮的文字一律用 800 粗体，字号按 §3.2：L / M 14px，整页表单底栏 16px，只有 S 可以用 12px。
 

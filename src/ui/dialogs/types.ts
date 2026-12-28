@@ -72,6 +72,17 @@ export interface LightboxView { key: number; brand: string; name: string; photos
 
 export interface RestoreProgressView { title: string; step: string; percent: number }
 
+/** 「第一件录好了」弹窗。 */
+export interface FirstItemView {
+  message: string;
+  expiry: { date: string; note: string } | null;
+  /** 已经设过、或不算口粮时不问。 */
+  daily: { value: string; choices: number[]; hint: string; error: string } | null;
+  /** 「36 天」；还没填是空字符串，不适用是 null。 */
+  lasts: string | null;
+  ready: boolean;
+}
+
 /** 「还剩多少？」弹窗。 */
 export interface LeftView {
   cover: Cover;

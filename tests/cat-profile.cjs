@@ -5,14 +5,16 @@ const openProfile = require('./profile-fixture.cjs');
 const { JSDOM } = require('jsdom');
 
 let id = 0;
-// 样式已改用 --fs-* / --fw-* / --palette-* 变量；断言按原像素、数字和色值写，这里先还原再匹配
+// 样式已改用 --fs-* / --fw-* 和固定色变量；断言按原像素、数字和色值写，这里先还原再匹配
 const FONT_PX = { micro: '10.5px', caption: '11px', support: '12px', body: '13px', emph: '14px', title: '16px', heading: '18px', page: '22px', display: '26px' };
 const FONT_WEIGHT = { regular: '400', medium: '500', semibold: '600', bold: '700', heavy: '800' };
+const fixedBlock = fs.readFileSync('css/tokens.css', 'utf8').split('深浅色一样的固定色')[1].split('\n}')[0];
+const FIXED_COLOR = Object.fromEntries(Array.from(fixedBlock.matchAll(/--([\w-]+): (#[0-9A-F]{6});/g), ([, name, hex]) => [name, hex]));
 const denormalizeFonts = (css) => css
   .replace(/var\(--fs-(\w+)\)/g, (all, name) => FONT_PX[name] || all)
   .replace(/var\(--fw-(\w+)\)/g, (all, name) => FONT_WEIGHT[name] || all)
   .replace(/ \/\* fs:keep \*\//g, '')
-  .replace(/var\(--palette-([0-9a-f]{6,8})\)/g, (all, hex) => '#' + hex.toUpperCase());
+  .replace(/var\(--([\w-]+)\)/g, (all, name) => FIXED_COLOR[name] || all);
 const profileStyles = denormalizeFonts(fs.readFileSync('css/profile.css', 'utf8'));
 const sharedStyles = denormalizeFonts(fs.readFileSync('css/styles.css', 'utf8'));
 const controlStyles = denormalizeFonts(fs.readFileSync('css/controls.css', 'utf8'));
@@ -456,7 +458,7 @@ for (const [field, values] of [['sex', ['male', 'female']], ['sterilized', ['fal
   }
   const selected = profileForm.querySelector(`[data-field="${field}"][aria-pressed="true"]`);
   selected.click();
-  assert.equal(profileForm.elements.namedItem(field).value, '', 'clicking the selected segment clears the optional value');
+  assert.equal(profileForm.elements.namedItem(field).value, '', 'a value picked by mistake in an empty field can be cleared');
   assert.equal(profileForm.querySelectorAll(`[data-field="${field}"][aria-pressed="true"]`).length, 0);
 }
 sterilizedControl.value = 'true';

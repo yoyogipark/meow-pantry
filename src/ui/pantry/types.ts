@@ -172,6 +172,8 @@ export interface PantryView {
   /** 有筛选时的结果说明；没有筛选时为空。 */
   result: string;
   list: PantryList;
+  /** 一件商品都没有：说怎么开始，不放搜索和筛选。 */
+  fresh: boolean;
   pager: PagerView;
   /** 正在显示「出入库流水」的说明气泡。 */
   historyHint: boolean;
