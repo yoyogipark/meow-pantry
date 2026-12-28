@@ -2,7 +2,7 @@
 
 > 从 `DESIGN-SYSTEM.md` 拆出，§ 编号不变；通用规则（颜色、按钮、弹窗、间距、滚动等）仍以 `DESIGN-SYSTEM.md` 和 `TYPOGRAPHY.md` 为准。
 
-页面结构在 `src/ui/settings/SettingsPage.tsx`（React），样式仍在 `css/`。
+页面结构在 `src/ui/settings/SettingsPage.tsx`（React），样式在 `css/settings.css`，较早的一部分还在 `css/styles.css`。
 
 ## 7. 页面卡片（设置页为例）
 

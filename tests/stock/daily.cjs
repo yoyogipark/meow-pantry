@@ -1010,6 +1010,7 @@ async function run() {
   assert.equal(el('settingsBackupTitle').textContent.trim(), '备份与恢复');
   // The rule that takes effect is in profile.css: a 32px gear with a 44px tap area.
   const profileCss = fs.readFileSync(path.join(root, 'css/profile.css'), 'utf8');
+  const settingsPageCss = fs.readFileSync(path.join(root, 'css/settings.css'), 'utf8');
   assert.match(profileCss, /body \.app-header \.header-settings-btn\s*\{[^}]*width:\s*32px;[^}]*height:\s*32px;/);
   assert.match(profileCss, /body \.app-header \.header-settings-btn::before\s*\{[^}]*inset:\s*-6px/);
   const backupButtons = [...w.document.querySelectorAll('#viewSettings .settings-backup-actions > button')];
@@ -1018,11 +1019,11 @@ async function run() {
   ]);
   assert.equal(backupButtons.filter(button => button.classList.contains('ios-btn-primary')).length, 1);
   assert.ok(backupButtons[1].classList.contains('ios-btn-secondary'));
-  assert.match(profileCss, /#viewSettings \.settings-backup-card \.settings-backup-actions > \.ios-btn\s*\{[^}]*height:\s*48px/);
+  assert.match(settingsPageCss, /#viewSettings \.settings-backup-card \.settings-backup-actions > \.ios-btn\s*\{[^}]*height:\s*48px/);
   assert.match(settingsCss, /\.settings-backup-actions \.settings-backup-action-icon\s*\{[^}]*width:\s*18px;[^}]*height:\s*18px;/);
   assert.match(settingsCss,
     /#viewSettings \.settings-backup-actions > \.settings-backup-primary\s*\{[^}]*background:\s*var\(--color-primary\);[^}]*color:\s*var\(--text-on-accent\);/);
-  assert.match(profileCss, /#viewSettings \.settings-export-grid > \.ios-btn\s*\{[^}]*height:\s*46px/);
+  assert.match(settingsPageCss, /#viewSettings \.settings-export-grid > \.ios-btn\s*\{[^}]*height:\s*46px/);
   assert.match(settingsCss, /\.settings-export-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
   assert.doesNotMatch(settingsCss, /settings-export-grid #settingsOpenHistoryBtn\s*\{\s*grid-column/);
   assert.equal(el('viewSettings').querySelector('.settings-backup-help').textContent.trim(),

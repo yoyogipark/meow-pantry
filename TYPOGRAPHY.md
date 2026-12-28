@@ -88,6 +88,6 @@
    npm run check:typography
    ```
 
-   它会扫描已经迁移干净的样式文件（`css/controls.css`、`css/pantry.css`、`css/stock-form.css`、`css/daily.css`、`css/styles.css`、`css/profile.css`），出现 `font-size` 字面值、规定以外的字重、写死的颜色，或新增 `--palette-*`、中间字号就失败；规范里的 § 引用失效也会失败。
+   它会扫描已经迁移干净的样式文件（`css/controls.css`、`css/pantry.css`、`css/stock-form.css`、`css/daily.css`、`css/styles.css`、`css/profile.css`、`css/feed.css`、`css/settings.css`），出现 `font-size` 字面值、规定以外的字重、写死的颜色，或新增 `--palette-*`、中间字号就失败；规范里的 § 引用失效也会失败。
 3. 脚本放行带 `/* fs:keep */` 的行（SVG 用户单位文字、护照装饰字，见 `DESIGN-SYSTEM.md` §9.6），新代码不要用它。
 4. 规范有变化时同步更新本文件、`DESIGN-SYSTEM.md` 或对应的 `docs/design/*.md`。

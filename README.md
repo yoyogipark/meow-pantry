@@ -68,6 +68,8 @@
 │   ├── tokens.css              # 共通变量：颜色、字号、间距、圆角、阴影，含深色模式
 │   ├── styles.css              # 基础布局、弹窗、喂养分析与设置页等通用样式
 │   ├── profile.css             # 猫咪档案、体重、就医记录与成长护照
+│   ├── feed.css                # 记喂食、用药、营养品、护理的弹窗
+│   ├── settings.css            # 设置页
 │   ├── controls.css            # 按钮、Tab、Chip、分段控件等共通控件
 │   ├── pantry.css              # 粮仓库存页
 │   ├── stock-form.css          # 录入 / 编辑商品表单

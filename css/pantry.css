@@ -1,6 +1,12 @@
 /* Pantry page — cute layer (see DESIGN-SYSTEM.md §6–7).
    Loaded after controls.css. Colors come from css/tokens.css only. */
 
+/* ---------- 以前放在 profile.css 里的库存样式 ---------- */
+html body #viewPantry #pantryList { margin: 0 0 var(--module-gap-tight); gap: var(--module-gap); }
+/* 极简模式和日用品列表：行与行更紧 */
+html body #viewPantry #pantryList.is-tight { gap: var(--space-8); }
+html body #viewPantry #pantryList:not(:has(+ #pantryPaginationBar:not(.hidden-view))) { margin-bottom: var(--module-gap); }
+
 /* ---------- Status panel: dotted note with washi tape and pins ---------- */
 :is(#viewPantry, #pantryDetailBackdrop) .status-card-grid::before {
   content: "";

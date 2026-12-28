@@ -2,6 +2,114 @@
    Loaded last. Colors come from css/tokens.css (#viewDaily palette); sizes from --fs-* / --fw-*.
    Scoped to #viewDaily #dailyHome so the history sub-page keeps its own look. */
 
+/* ---------- 以前放在 profile.css 里的每日记录样式，后面的规则可以盖掉它们 ---------- */
+html body #viewDaily #dailyHome > .daily-stack, html body #viewDaily #dailyHistory.daily-stack { gap: 0; }
+html body #viewDaily #dailyHome :is(#dailyTotals, .daily-detail-card) { margin-top: 0; }
+html body #viewDaily #dailyQuickFeedBox > p { margin: 0; }
+html body #viewDaily #dailyQuickFeedBox .daily-quick-feed-strip { margin-top: var(--module-label-gap); }
+
+/* ===== Daily page: one neutral look for both profile themes ===== */
+#viewDaily .hang-tag.hang-tag.hang-tag { --tag-stripe: var(--tag-stripe-daily); }
+#viewDaily .daily-stack > section, #viewDaily .daily-stack > div { min-width: 0; }
+
+/* 护理提醒的样式在 css/daily.css 第 5 组，这里只有「查看全部」 */
+#dailyMedReminders .med-reminder-more > summary {
+  display: block; padding: var(--space-6) var(--space-4) var(--space-2); color: var(--text-link); font-size: var(--fs-body); font-weight: var(--fw-bold); text-align: center; cursor: pointer; list-style: none;
+}
+#dailyMedReminders .med-reminder-more > summary::-webkit-details-marker { display: none; }
+#dailyMedReminders .med-reminder-more[open] > summary { display: none; }
+#dailyMedReminders .med-reminder-more[open] { display: grid; }
+
+/* today totals */
+#dailyTotals .daily-total-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#dailyTotals .daily-total-values strong { color: var(--text-title); }
+
+/* detail card */
+#viewDaily .daily-detail-card { padding: var(--space-14); background: var(--fixed-white); }
+
+@media (prefers-color-scheme: dark) {
+  #dailyTotals .daily-card-title, #viewDaily .daily-detail-card #dailyDetailTitle,
+  #dailyTotals .daily-total-values strong { color: var(--text-main); }
+  
+
+  }
+
+/* daily timeline: one unbroken dashed line, paws centred on it */
+
+/* daily calendar: dotted tray, see css/daily.css */
+
+/* quick-feed chips are not cards: full pill, as in the design */
+
+/* ===== daily page: fidelity fixes ===== */
+/* 1. record dots under the dates */
+#viewDaily .daily-calendar-card .daily-week-days button i { width: 5px; height: 5px; justify-self: center; }
+
+/* 2. quick-feed fade */
+#dailyQuickFeedBox .daily-quick-feed-strip.has-more::after { width: 44px; background: linear-gradient(to right, color-mix(in srgb, var(--quick-feed-fade) 0%, transparent), var(--quick-feed-fade)); }
+/* 4. care rows share the food row layout */
+
+/* 3. time line under the amount */
+
+/* 6. solid paws */
+
+@media (prefers-color-scheme: dark) { #dailyQuickFeedBox .daily-quick-feed-strip.has-more::after { background: linear-gradient(to right, transparent, var(--bg-cream)); } }
+/* time line sits in the flow under the amount, so shorter care rows never clip it */
+
+/* reminder hint in a record row stays on one line */
+
+/* ===== daily rows: thumbnail geometry, medication row, category colours ===== */
+
+/* past days keep the totals card the same height; only the bar is hidden */
+
+/* ===== v4: medication row = 3 lines, food/care rows = 2 lines ===== */
+
+/* reminder: icon + date always shown; the "· N days" part wraps out of sight when it does not fit */
+
+/* ===== v5: calendar type + past-day totals with status badges ===== */
+#viewDaily .daily-calendar-card .daily-icon-btn { color: var(--text-muted); }
+#viewDaily .daily-calendar-card #goTodayBtn { color: var(--text-link); }
+#viewDaily .daily-calendar-card .daily-week-days button { grid-template-rows: 13px 18px 5px; }
+#viewDaily .daily-calendar-card .daily-week-days button > span { color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-medium); opacity: 1; }
+#viewDaily .daily-calendar-card .daily-week-days button strong { color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); opacity: 1; }
+#viewDaily .daily-calendar-card .daily-date-unselected { fill: var(--fixed-white); stroke: var(--calendar-idle-line); }
+#viewDaily .daily-calendar-card .daily-week-days button .has-record { background: var(--color-primary); }
+
+#dailyTotals .daily-heading { margin-bottom: var(--space-10); align-items: center; justify-content: flex-start; gap: var(--space-8); }
+#dailyTotals .daily-total-datetag {
+  flex: none; background: var(--secondary-bg); color: var(--status-neutral-text);
+}
+#dailyTotals .daily-heading > .daily-total-meta { margin-left: auto; }
+
+/* ===== v6: header count text; rows share one two-column grid ===== */
+#viewDaily .daily-detail-card .daily-detail-heading { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-8); margin: 0 0 var(--space-12); }
+#viewDaily .daily-detail-card .daily-detail-count { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
+#viewDaily .daily-detail-card .daily-detail-count:empty { display: none; }
+
+/* ===== v7: reminder bar — identical header open/closed, page-scale rows ===== */
+#dailyMedReminders .med-reminder-group > .daily-care-reminder-summary {
+  box-sizing: border-box; align-items: center;
+}
+#dailyMedReminders .med-reminder-group > .daily-care-reminder-summary .med-reminder-copy { min-width: 0; }
+
+/* ===== v8: 历史记录 page ===== */
+
+#dailyHistoryFilters { margin: 0; padding: var(--space-2) 0; }
+#dailyHistoryFilters [data-daily-history-filter="medication"] { --filter-fill: var(--filter-medication); }
+#dailyHistoryFilters [data-daily-history-filter="nursing"] { --filter-fill: var(--filter-nursing); }
+
+#dailyHistoryList .daily-detail-heading { margin: var(--space-14) 0 var(--space-8); }
+#dailyHistoryList .daily-card-title { color: var(--text-title); font-size: var(--fs-title); font-weight: var(--fw-heavy); }
+#dailyHistoryList .daily-detail-heading .daily-support { color: var(--text-muted); font-size: var(--fs-support); }
+#dailyHistoryMore {
+  width: calc(100% - 32px); min-height: 44px; margin: var(--module-gap) var(--space-16) 0; padding: 0 var(--space-16); border: 1px solid var(--card-border-warm); border-radius: var(--radius-22); background: var(--page-card-bg); color: var(--text-chip);
+  font-size: var(--fs-body); font-weight: var(--fw-heavy); box-shadow: none;
+}
+
+/* ---------- Type spec: daily page + feed sheet (DESIGN-SYSTEM.md §9 / §11) ---------- */
+#viewDaily .ios-btn-text { font-size: var(--fs-body); }
+#viewDaily :is(.daily-total-values strong, .daily-history-date strong, .daily-record-amount, .daily-week-days button) { font-variant-numeric: tabular-nums; }
+#viewDaily .page-hero-copy :is(#dailyDateLabel, #dailyHistoryCount, .daily-support) { color: var(--text-muted); }
+
 /* ---------- 2. Page background (incl. the area below the last card) ---------- */
 html:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)),
 body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background: var(--page-bg); }
