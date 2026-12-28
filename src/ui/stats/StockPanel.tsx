@@ -14,7 +14,6 @@ import { CardIcon } from './CardHeading';
 import { MiniQuantity } from './MiniQuantity';
 import type { EffectReserve, ExpiredTask, FeedGroup, FeedItem, MainNote, MainNoteNotice, MiniNote, StatsActions, StockView, Timeline, TimelineProduct } from './types';
 
-const estimateHint = '有开封余量未填写，预测按整件估算';
 const timelinePreview = 5;
 const attentionPreview = 3;
 
@@ -234,7 +233,7 @@ function MainNoteCard({ note, actions }: { note: MainNote; actions: StatsActions
             </span>
           ) : <strong className="forecast-quantity">—</strong>}
         </span>
-        <span className="fnote-total">{note.total}</span>
+        <span className="fnote-total" title={note.totalHint || undefined}>{note.total}</span>
         <span className="fnote-usage" title={note.average || undefined}>{note.usage}</span>
       </button>
       {note.notices.length > 0 && (
@@ -256,31 +255,6 @@ function Notice({ notice, category }: { notice: MainNoteNotice; category: string
         <div className="forecast-missing">
           <span>{notice.text}</span><button type="button" data-forecast-action="weight" data-batch-id={notice.firstId}>去补填</button>
         </div>
-      );
-    case 'freeze-estimate':
-      return (
-        <span className="forecast-rate forecast-estimate-text">
-          {notice.rate && <><span>{'每天' + notice.rate}</span><span aria-hidden="true">·</span></>}
-          <span className="forecast-estimate-summary">整件估算
-            <button type="button" className="forecast-estimate-info" data-forecast-action="estimate" title={estimateHint} aria-label={estimateHint}>
-              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-                <circle cx="8" cy="8" r="6" /><path d="M8 7v4M8 4.5v.5" strokeLinecap="round" />
-              </svg>
-            </button>
-          </span>
-        </span>
-      );
-    case 'dry-estimate':
-      return (
-        <button type="button" className="forecast-rate forecast-estimate-line" data-forecast-action="estimate" title={estimateHint} aria-description={estimateHint}>
-          {(notice.rate && `按每天${notice.rate} · `) + '按整件估算'}
-        </button>
-      );
-    case 'remainder':
-      return (
-        <button type="button" className="forecast-remainder-link" data-forecast-action="remainder" data-batch-id={notice.itemId}>
-          有开封余量未填写，按整件估算 <span aria-hidden="true">→</span>
-        </button>
       );
   }
 }

@@ -1050,14 +1050,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 
 .forecast-notices { min-width: 0; }
 
-.forecast-days small, .forecast-rate { font-size: var(--fs-support); }
-.forecast-rate { color: var(--text-muted); }
-.forecast-tile--can .forecast-rate { display: block; }
-.forecast-remainder-link {
-  position: relative; z-index: 1; align-self: flex-start; max-width: 100%; padding: 0;
-  border: 0; background: transparent; color: var(--accent-strong); font: inherit;
-  text-align: start; text-decoration: underline; cursor: pointer; overflow-wrap: anywhere;
-}
+.forecast-days small { font-size: var(--fs-support); }
 .feeding-extra { font-size: var(--fs-support); }
 .feeding-extra summary { cursor: pointer; color: var(--feeding-ink); }
 .feeding-extra summary span { min-width: 0; font-weight: var(--fw-medium); }
@@ -1642,20 +1635,11 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 }
 .stock-form-clone-icon, .stock-form-clone-title { color: var(--accent-strong); }
 .stock-form-clone-title { display: block; font-size: var(--fs-body); font-weight: var(--fw-medium); }
-.forecast-package-status,
-.forecast-estimate-line {
+.forecast-package-status {
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.forecast-tile .forecast-estimate-line {
-  display: block;
-  padding: 0;
-  color: var(--text-muted);
-  font-size: var(--fs-support);
-  font-weight: var(--fw-regular);
-  text-align: start;
 }
 .forecast-package-status button {
   padding: 0;
@@ -2833,7 +2817,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   font-size: var(--fs-support);
   pointer-events: none;
 }
-#categoryStatsGrid :is(.forecast-rate, .forecast-package-status, .forecast-result) {
+#categoryStatsGrid :is(.forecast-package-status, .forecast-result) {
   color: var(--text-support);
   color: color-mix(in srgb, var(--text-main) 27%, var(--text-muted));
 }
@@ -3028,10 +3012,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewStats #statsSubViewStock #categoryStatsGrid .forecast-tile--urgent { box-shadow: inset 0 0 0 1.5px var(--status-danger-progress); }
 #statsSubViewStock .forecast-category > strong { display: inline-flex; align-items: center; gap: var(--space-4); min-width: 0; font-size: var(--fs-body); }
 
-.forecast-estimate-text { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1px; }
-.forecast-estimate-summary { display: inline-flex; align-items: center; white-space: nowrap; }
-.forecast-estimate-info { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 24px; margin: -4px 0; padding: 0; border: 0; background: transparent; color: inherit; vertical-align: middle; cursor: pointer; }
-.forecast-estimate-info::after { content: ""; position: absolute; inset: 0 -5px; }
 #statsSubViewStock .feeding-timeline { padding: var(--space-14); }
 #statsSubViewStock .feeding-timeline > summary { gap: var(--space-8); min-height: 22px; color: var(--text-main); }
 #statsSubViewStock .feeding-timeline > summary > .analysis-card-title { white-space: nowrap; }
@@ -3471,7 +3451,7 @@ html body #viewStats .feeding-tabs.feeding-tabs:has(> #statsSubTabSwitch) { disp
 /* 没设每日量时的说明：便签下面统一写一行 */
 #viewStats .forecast-guess { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); margin: var(--space-10) var(--space-2) 0; color: var(--text-muted); font-size: var(--fs-support); line-height: 1.4; }
 #viewStats .forecast-guess span { text-wrap: balance; }
-#viewStats .forecast-guess .ios-btn-text { position: relative; flex: none; }
+#viewStats .forecast-guess .ios-btn-text { position: relative; flex: none; min-height: 0; padding: 0; font-size: inherit; line-height: inherit; }
 #viewStats .forecast-guess .ios-btn-text::after { content: ""; position: absolute; inset: -12px -8px; }
 /* 开封 / 临期小标签：右上角歪着贴 */
 #viewStats #categoryStatsGrid .forecast-package-status {
@@ -3482,8 +3462,8 @@ html body #viewStats .feeding-tabs.feeding-tabs:has(> #statsSubTabSwitch) { disp
 #viewStats #categoryStatsGrid .forecast-package-status button { position: relative; color: inherit; font-weight: inherit; }
 #viewStats #categoryStatsGrid .forecast-package-status button::after { content: ""; position: absolute; inset: -8px -3px; }
 #viewStats #categoryStatsGrid .forecast-notices { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); margin-top: var(--space-6); padding: 0; color: var(--text-muted); font-size: var(--fs-micro); line-height: 1.35; text-align: center; }
-#viewStats #categoryStatsGrid .forecast-notices :is(.forecast-result, .forecast-missing, .forecast-link, .forecast-remainder-link, .forecast-rate, .forecast-estimate, summary) { max-width: 100%; margin: 0; font-size: var(--fs-micro); color: inherit; white-space: normal; overflow-wrap: anywhere; }
-#viewStats #categoryStatsGrid .forecast-notices :is(.forecast-link, .forecast-remainder-link, .forecast-estimate-line) { min-height: 30px; padding: 0; border: 0; background: none; color: var(--text-link); font-weight: var(--fw-heavy); text-align: center; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; align-self: center; }
+#viewStats #categoryStatsGrid .forecast-notices :is(.forecast-result, .forecast-missing, .forecast-link) { max-width: 100%; margin: 0; font-size: var(--fs-micro); color: inherit; white-space: normal; overflow-wrap: anywhere; }
+#viewStats #categoryStatsGrid .forecast-notices .forecast-link { min-height: 30px; padding: 0; border: 0; background: none; color: var(--text-link); font-weight: var(--fw-heavy); text-align: center; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; align-self: center; }
 
 /* 已过期汇总块：每条压成一行 */
 

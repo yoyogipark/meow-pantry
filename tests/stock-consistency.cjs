@@ -3642,40 +3642,18 @@ async function run() {
     name: '同名余量商品', unit_net_weight_g: 85, isOpened: true, openedDate: today
   });
   reset(noRemainder);
-  let remainderLink = el('categoryStatsGrid').querySelector('[data-forecast-action="remainder"]');
-  assert.equal(remainderLink.dataset.batchId, 'no-remainder');
+  const wetTotal = () => el('categoryStatsGrid').querySelector('.forecast-tile--can .fnote-total').textContent;
+  assert.equal(wetTotal(), '共 ≈85g');
   noRemainder.openRemainFraction = 0.5;
-  renderEveryTab();
-  assert.equal(el('categoryStatsGrid').querySelector('[data-forecast-action="remainder"]'), null);
-  noRemainder.openRemainFraction = 0;
+  // 示例、没填净含量、过期的不算在合计里，没填余量也不影响
   state.items.unshift(
     make('sample-open', 1, '杯', { isSample: true, isOpened: true, openedDate: today, unit_net_weight_g: 85 }),
-    make('unweighted-open', 1, '杯', { isOpened: true, openedDate: today }),
     make('expired-pack-open', 1, '杯', { isOpened: true, openedDate: today, unit_net_weight_g: 85, expDate: yesterday }),
     make('expired-open', 2, '杯', { isOpened: true, openedDate: utils.shiftDaysFromToday(-5), openDaysLimit: 2, unit_net_weight_g: 85 })
   );
   renderEveryTab();
-  assert.equal(el('categoryStatsGrid').querySelector('[data-forecast-action="remainder"]').dataset.batchId, 'no-remainder');
-  state.items = [noRemainder];
-  state.items.unshift(...Array.from({ length: 8 }, (_, index) =>
-    make('same-name-' + index, 1, '杯', { name: noRemainder.name, unit_net_weight_g: 85 })));
-  state.pantryPageSize = 5;
-  renderEveryTab();
-  remainderLink = el('categoryStatsGrid').querySelector('[data-forecast-action="remainder"]');
-  remainderLink.click();
-  assert.equal(state.activeTab, 'pantry');
-  assert.ok(el('pantryList').querySelector('[data-action="item-history"][data-id="no-remainder"]'));
-  ui.switchTab('stats');
-  // compact rows have no history button: the link must still land on the page with that batch
-  state.pantryDisplayMode = 'compact';
-  renderEveryTab();
-  const toastsBefore = el('toastEl').textContent;
-  el('categoryStatsGrid').querySelector('[data-forecast-action="remainder"]').click();
-  assert.ok(el('pantryList').querySelector('[data-compact-detail="no-remainder"]'));
-  assert.equal(el('toastEl').textContent, toastsBefore);
-  state.pantryDisplayMode = 'card';
-  ui.switchTab('stats');
-  console.log('Feeding analysis warnings, timeline and remainder links pass');
+  assert.equal(wetTotal(), '共 128g');
+  console.log('Feeding analysis warnings, timeline and estimated totals pass');
   reset(make('brand-food', 2, '杯', { brand: '普通品牌' }),
     make('brand-supp', 1, '袋', { brand: '营养品牌', category: 'supp' }));
   const brandScope = key => el('brandScopeBar').querySelector('[data-brand-scope="' + key + '"]').click();
@@ -4412,12 +4390,17 @@ async function run() {
   assert.equal(statusRow('freeze').textContent, '开封 1');
   assert.equal(statusRow('can'), null);
   assert.equal(statusRow('treat'), null);
-  const estimate = el('categoryStatsGrid').querySelector('.forecast-tile--freeze .forecast-estimate-text');
-  assert.equal(estimate.textContent, '每天10g·整件估算');
-  const estimateInfo = estimate.querySelector('.forecast-estimate-info');
-  assert.match(estimateInfo.getAttribute('aria-label'), /开封余量未填写/);
-  estimateInfo.click();
-  assert.match(el('toastEl').textContent, /开封余量未填写，预测按整件估算/);
+  // 开封的没填余量：克数写成大概，不另外写字；填了就没有「≈」
+  const totalOf = key => el('categoryStatsGrid').querySelector('.forecast-tile--' + key + ' .fnote-total');
+  assert.equal(totalOf('freeze').textContent, '共 ≈200g');
+  assert.match(totalOf('freeze').title, /没填余量/);
+  assert.equal(el('categoryStatsGrid').querySelector('.forecast-tile--freeze .forecast-notices'), null);
+  freezePackage.openRemainFraction = 0.5;
+  renderEveryTab();
+  assert.equal(totalOf('freeze').textContent, '共 150g');
+  assert.equal(totalOf('freeze').title, '');
+  delete freezePackage.openRemainFraction;
+  renderEveryTab();
   statusRow('dry').querySelector('[data-package-status="expiring"]').click();
   assert.equal(state.activeTab, 'pantry');
   assert.equal(state.catFilter, 'dry');

@@ -78,10 +78,7 @@ export interface ExpiredTask {
 export type MainNoteNotice =
   | { kind: 'set-daily' }
   | { kind: 'text'; text: string }
-  | { kind: 'missing-weight'; text: string; firstId: string }
-  /** rate 是「按每天 N 克」的量；算不出天数时是空字符串。 */
-  | { kind: 'freeze-estimate' | 'dry-estimate'; rate: string }
-  | { kind: 'remainder'; itemId: string };
+  | { kind: 'missing-weight'; text: string; firstId: string };
 
 export interface MainNote {
   category: 'dry' | 'can' | 'freeze';
@@ -92,6 +89,8 @@ export interface MainNote {
   opened: string;
   days: { value: string; text: string; tone: string; level: 'ok' | 'soon' | 'urgent' } | null;
   total: string;
+  /** 写成「≈」时说明原因。 */
+  totalHint: string;
   usage: string;
   average: string;
   notices: MainNoteNotice[];
