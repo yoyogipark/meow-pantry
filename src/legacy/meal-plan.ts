@@ -363,11 +363,11 @@ function liveTargets(app: LegacyApp, book: PlanBook, today: string): Targets {
   return targets;
 }
 
-/** 合计和历史拿来比较的目标。没有餐单的日子用设置里的每日喂食量。 */
+/** 合计和历史拿来比较的目标。没有餐单的日子用当时的每日喂食量。 */
 export function dayTargets(app: LegacyApp, date: string): Partial<Record<FoodCategory, number>> {
   const book = bookOf(app), planned = targetsOn(book, date);
   if (awayOn(book, date)) return {};
-  if (!planned) return app.state.settings.dailyFeedGrams || {};
+  if (!planned) return app.Domain.feedGramsOn(app.state.settings, date);
   return book.enabled && date === app.Utils.getFeedingDate() ? liveTargets(app, book, date) : closestOn(app, book, date)?.targets ?? {};
 }
 /** 过去这一天和哪份餐单比；没有相符的是空字符串。 */

@@ -4966,6 +4966,28 @@ async function run() {
       assert.equal(judged(['dry', '28g'], ['freeze', '15g']), '', '猫粮才吃一半多，不写超5g');
       state.settings.dailyFeedGrams = { dry: 0, can: 100, freeze: 30 };
       assert.equal(judged(['dry', '40g'], ['freeze', '1g']), '', '主要吃的没设目标就不判断');
+      // 改每日喂食量：从今天起生效，以前的日子仍和当时的比
+      const setDry = value => {
+        ui.renderSettingsView();
+        set('dailyFeedDry', value);
+      };
+      state.settings.dailyFeedGrams = { dry: 50, can: 80, freeze: 10 };
+      state.logs = [];
+      setDry('52');
+      assert.equal(state.settings.pastFeedGrams, undefined, '以前没有记录，不用留');
+      setDry('50');
+      assert.equal(judged(['dry', '50g']), '达标');
+      setDry('70');
+      setDry('80');
+      const yesterday = utils.shiftDaysFromDate(utils.getFeedingDate(), -1);
+      assert.deepEqual(json(state.settings.pastFeedGrams), [{ until: yesterday, grams: { dry: 50, can: 80, freeze: 10 } }], '同一天改几次，只留改之前的');
+      assert.equal(judged(['dry', '50g']), '达标', '改了每日量，以前的结论不变');
+      assert.equal(w.MeowPantry.Domain.feedGramsOn(state.settings, yesterday).dry, 50);
+      assert.equal(w.MeowPantry.Domain.feedGramsOn(state.settings, utils.getFeedingDate()).dry, 80, '今天按新的');
+      // 改过几次：每一段用各自的
+      state.settings.pastFeedGrams = [{ until: '2026-11-28', grams: { dry: 40 } }, { until: '坏的' }, { until: '2026-11-20', grams: { dry: 30 } }];
+      assert.deepEqual(['2026-11-20', '2026-11-21', '2026-11-28', '2026-11-29'].map(date => w.MeowPantry.Domain.feedGramsOn(state.settings, date).dry), [30, 40, 40, 80]);
+      delete state.settings.pastFeedGrams;
       state.settings.dailyFeedGrams = dailyGrams;
       ui.closeDailyHistory();
     } finally {
@@ -7321,6 +7343,27 @@ async function run() {
   assert.equal(el('dailyFeedCan').value, '85');
   await persisted(s => assert.deepEqual(json(s.settings.dailyFeedGrams), { dry: 57, freeze: 0, can: 85 }));
   const legacySettingsBackup = (await backup());
+  // 合并备份：本机以前的日子保留原来的目标；本机没留过的才用备份里的
+  {
+    const until = utils.shiftDaysFromDate(utils.getFeedingDate(), -1), logs = state.logs;
+    const incoming = JSON.parse(JSON.stringify(legacySettingsBackup));
+    incoming.settings.pastFeedGrams = [{ until: '2026-01-05', grams: { dry: 33, freeze: 0, can: 0 } }];
+    assert.ok((await restore(incoming)).ok);
+    assert.deepEqual(json(state.settings.pastFeedGrams), incoming.settings.pastFeedGrams, '目标没变，只带入备份里的');
+    state.logs = [{ id: 'past-goal-log', date: '2026-01-06', mealSlot: 'breakfast', category: 'dry', brand: '', name: '猫粮', amount: '50g', note: '' }];
+    assert.ok(await save());
+    incoming.settings.dailyFeedGrams = { dry: 60, freeze: 0, can: 85 };
+    incoming.settings.pastFeedGrams = [{ until: '2026-01-07', grams: { dry: 1, freeze: 1, can: 1 } }];
+    assert.ok((await restore(incoming)).ok);
+    const kept = [{ until: '2026-01-05', grams: { dry: 33, freeze: 0, can: 0 } }, { until, grams: { dry: 57, freeze: 0, can: 85 } }];
+    assert.deepEqual(json(state.settings.pastFeedGrams), kept);
+    await persisted(s => assert.deepEqual(json(s.settings.pastFeedGrams), kept));
+    assert.deepEqual((await backup()).settings.pastFeedGrams, kept, '备份里也有');
+    delete state.settings.pastFeedGrams;
+    state.settings.dailyFeedGrams = { dry: 57, freeze: 0, can: 85 };
+    state.logs = logs;
+    assert.ok(await save());
+  }
   delete legacySettingsBackup.settings.dailyFeedGrams;
   assert.ok((await restore(legacySettingsBackup)).ok);
   assert.deepEqual(json(state.settings.dailyFeedGrams), { dry: 57, freeze: 0, can: 85 });

@@ -2333,6 +2333,13 @@ const flows = {
     const mealPlans = () => app.page.evaluate(() => MeowPantry.state.settings.mealPlans);
     const plans = await mealPlans();
     assert.equal(plans.enabled, true);
+    // 以前的每日喂食量跟餐单一样：清空时清掉，撤销和从 ZIP 恢复时回来
+    const pastGoals = () => app.page.evaluate(() => MeowPantry.state.settings.pastFeedGrams);
+    const goals = [{ until: '2026-01-05', grams: { dry: 33, can: 80, freeze: 10 } }];
+    await app.page.evaluate(past => new Promise(resolve => {
+      MeowPantry.state.settings.pastFeedGrams = past;
+      MeowPantry.Storage.saveToStorage(false, resolve);
+    }), goals);
 
     const everything = async () => {
       await app.reload();
@@ -2360,6 +2367,7 @@ const flows = {
     assert.equal(await app.statusCount('stock'), 0);
     await app.reload();
     assert.equal(await mealPlans(), undefined, '餐单也清空');
+    assert.equal(await pastGoals(), undefined);
 
     await app.tab('settings');
     await app.undoOverwrite();
@@ -2367,6 +2375,7 @@ const flows = {
     await app.toast('已撤销上次操作');
     assert.deepEqual(await everything(), before, '撤销清空后和清空前一样');
     assert.deepEqual(await mealPlans(), plans);
+    assert.deepEqual(await pastGoals(), goals);
 
     await app.tab('settings');
     await app.clearAll();
@@ -2374,6 +2383,7 @@ const flows = {
     await app.toast('恢复');
     assert.deepEqual(await everything(), before, '从 ZIP 恢复后和备份前一样');
     assert.deepEqual(await mealPlans(), plans);
+    assert.deepEqual(await pastGoals(), goals);
   }
 };
 

@@ -272,6 +272,10 @@ export interface StockEvent {
 type Packaging = NonNullable<LegacyItem['purchasePackaging']>;
 
 export interface LegacyDomain {
+  /** 这一天当时的每日喂食量。 */
+  feedGramsOn(settings: LegacySettings, date: string): Partial<Record<FoodCategory, number>>;
+  /** 改每日喂食量之前调用，返回要存进 pastFeedGrams 的列表。 */
+  keepPastFeedGrams(settings: LegacySettings, logs: LegacyLog[]): NonNullable<LegacySettings['pastFeedGrams']>;
   /** 这次份量怎么扣库存；不能扣时 error 说明原因。 */
   planFeedingPortion(item: LegacyItem, flavor: LegacyFlavor | undefined, portion: Portion, options?: { sealedOnly: boolean }): FeedingPlan;
   feedBatchPortion(item: LegacyItem, plan: FeedingPlan, date: string, amount: string, usageMode: string): FeedingChange | null;
@@ -392,6 +396,8 @@ export interface LegacySettings {
   warnDays: number;
   defaultCurrency: Currency;
   dailyFeedGrams: Record<FoodCategory, number>;
+  /** 以前的每日喂食量，用到 until 那天为止；用 Domain.feedGramsOn 读取。 */
+  pastFeedGrams?: { until: string; grams: Partial<Record<FoodCategory, number>> }[];
   profileTheme?: string;
   /** 喂食餐单，由 src/core/meal-plan.ts 的 readBook 读取。 */
   mealPlans?: unknown;

@@ -6181,6 +6181,7 @@
       items: Domain.reconcileBatches(items, true), logs: logs, stockHistory: history,
       cats: cats, weightRecords: weightRecords, medicalRecords: medicalRecords,
       dailyFeedGrams: backup.settings && backup.settings.dailyFeedGrams,
+      pastFeedGrams: backup.settings && backup.settings.pastFeedGrams,
       mealPlans: backup.settings && backup.settings.mealPlans
     };
   }
@@ -6291,10 +6292,16 @@
           mergedFeedGrams = mergedSettings.settings.dailyFeedGrams;
           changed = changed || JSON.stringify(mergedFeedGrams) !== JSON.stringify(st.settings.dailyFeedGrams);
         }
+        // 以前的每日喂食量保留本机的，本机没有才用备份里的；合并后目标变了，本机以前的日子仍按原来的。
+        var mergedPast = plan.settings || (st.settings.pastFeedGrams || []).length ? st.settings.pastFeedGrams : plan.pastFeedGrams;
+        if (JSON.stringify(mergedFeedGrams) !== JSON.stringify(st.settings.dailyFeedGrams)) {
+          mergedPast = Domain.keepPastFeedGrams({ pastFeedGrams: mergedPast, dailyFeedGrams: st.settings.dailyFeedGrams }, st.logs);
+        }
+        changed = changed || JSON.stringify(mergedPast || []) !== JSON.stringify(st.settings.pastFeedGrams || []);
         // 喂食餐单整份带入，不逐顿合并；本机已经有餐单就保留本机的。
         var mergedMealPlans = !st.settings.mealPlans && plan.mealPlans ? { mealPlans: plan.mealPlans } : null;
         changed = changed || Boolean(mergedMealPlans);
-        var mergeSettings = Object.assign({}, st.settings, mergedMealPlans, {
+        var mergeSettings = Object.assign({}, st.settings, mergedMealPlans, mergedPast && { pastFeedGrams: mergedPast }, {
           dailyFeedGrams: mergedFeedGrams,
           unsavedChangesCount: (Number(st.settings.unsavedChangesCount) || 0) + (changed ? 1 : 0)
         });

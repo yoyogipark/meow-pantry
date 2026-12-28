@@ -15,11 +15,13 @@ export function setDefaultCurrency({ state, Storage }: LegacyApp, currency: Curr
   Storage.saveToStorage(false, saved);
 }
 
-/** 只接受不带符号和小数点的整数克数。 */
-export function setDailyFeed({ state, Storage }: LegacyApp, category: FoodCategory, text: string): 'invalid' | 'unchanged' | 'changed' {
+/** 只接受不带符号和小数点的整数克数。从今天起生效，以前的日子仍和当时的目标比。 */
+export function setDailyFeed({ state, Storage, Domain }: LegacyApp, category: FoodCategory, text: string): 'invalid' | 'unchanged' | 'changed' {
   const grams = Number(text);
   if (!/^[0-9]+$/.test(text) || !Number.isSafeInteger(grams)) return 'invalid';
   if (grams === state.settings.dailyFeedGrams[category]) return 'unchanged';
+  const past = Domain.keepPastFeedGrams(state.settings, state.logs);
+  if (past.length) state.settings.pastFeedGrams = past;
   state.settings.dailyFeedGrams[category] = grams;
   Storage.saveToStorage();
   return 'changed';
@@ -52,6 +54,8 @@ export function clearAllData({ state, Storage, UI }: LegacyApp, confirmation: Co
     state.medicalRecords = [];
     // 餐单里写着商品、出门日期和给帮忙的人的留言，不是偏好设置
     delete state.settings.mealPlans;
+    // 以前的每日喂食量是给以前的记录看的，记录没了就不用留
+    delete state.settings.pastFeedGrams;
     // 备份记录说的是被清空的数据，一起清掉（撤销时恢复）。预警天数、币种、每日喂食量保留。
     Object.assign(state.settings, {
       lastBackupDate: '', lastCompleteBackupAt: '', lastJsonExportAt: '', lastLightweightBackupAt: '', unsavedChangesCount: 0
