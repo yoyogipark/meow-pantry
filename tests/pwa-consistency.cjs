@@ -23,7 +23,10 @@ const sandbox = {
   Request,
   URL,
   Promise,
-  Response
+  Response,
+  AbortController,
+  setTimeout: (run, ms) => setTimeout(run, ms / 100), // 不用真的等 4 秒
+  clearTimeout
 };
 vm.createContext(sandbox);
 vm.runInContext(swSource + '\nthis.__coreAssets = CORE_ASSETS; this.__cacheName = CACHE_NAME; this.__version = APP_VERSION;', sandbox);
@@ -114,7 +117,35 @@ async function checkNetworkResponse() {
       respondWith(promise) { responsePromise = promise; } });
     assert.equal(await (await responsePromise).text(), expected, asset);
   }
+  // 有本机副本时：服务器出错、断网、网络卡住都用副本；版本指针没有副本，回答 Offline。
+  const online = sandbox.fetch;
+  const hang = (request, { signal }) => new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(new Error('aborted'))));
+  const ask = async asset => {
+    let responsePromise;
+    listeners.fetch({ request: new Request(new URL(asset, sandbox.self.location)), respondWith(promise) { responsePromise = promise; } });
+    return responsePromise;
+  };
+  for (const [name, fetch] of [['server error', async () => new Response('', { status: 503 })],
+    ['offline', async () => { throw new Error('offline'); }], ['hanging', hang],
+    ['hanging body', async (request, { signal }) => new Response(new ReadableStream({
+      start(controller) { signal.addEventListener('abort', () => controller.error(new Error('aborted'))); } }))]]) {
+    vm.runInContext('slowUntil = 0', sandbox);
+    sandbox.fetch = fetch;
+    assert.equal(await (await ask('index.html')).text(), 'cached', name);
+    assert.equal(await (await ask('js/protocol2-reader.mjs')).text(), 'cached', name);
+  }
+  // 等不到一次以后，后面的文件不再逐个等
+  let requests = 0;
+  sandbox.fetch = (...args) => { requests++; return hang(...args); };
+  assert.equal(await (await ask('js/protocol2-writer.mjs')).text(), 'cached');
+  assert.equal(requests, 0, 'a slow network is not retried for every file');
+  vm.runInContext('slowUntil = 0', sandbox);
+  sandbox.caches.open = async () => ({ match: async () => undefined });
+  const pointer = await ask('release-current.json');
+  assert.deepEqual([pointer.status, pointer.statusText], [504, 'Offline'], 'the release check never hangs');
+  sandbox.fetch = online;
   sandbox.caches.open = open;
+  console.log('Slow, failing and offline networks fall back to this release cache');
   console.log('Versioned code is served from this release cache; everything else stays network-first');
 }
 

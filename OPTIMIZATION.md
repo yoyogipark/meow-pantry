@@ -52,7 +52,7 @@
 
 ### 4. 补强备份与存储异常验证（大部分已完成）
 
-**进度（2026-12-23）**：跨页面冲突、存储不可用、空间不足、恢复中断、旧版恢复和 ZIP 往返都已有自动化测试（`session-save-protection`、`cross-page-concurrency`、`startup-safety`、`backup-workflow`、`photo-protection` 等）；README 已去掉「100% 保留」这类说法。没做的：清理不再被引用的照片。
+**进度（2026-12-23）**：跨页面冲突、存储不可用、空间不足、恢复中断、旧版恢复和 ZIP 往返都已有自动化测试（`session-save-protection`、`cross-page-concurrency`、`startup-safety`、`backup-workflow`、`photo-protection` 等）；README 已去掉「100% 保留」这类说法。不再使用的商品照片满 30 天自动清理（2026-12-28）；猫咪档案和就医照片还没有。
 
 **现状**：已有 IndexedDB/LocalStorage 双写、冲突检测、快照和故障测试；本地浏览器存储仍可能被清理、遇到空间不足，或在多页面同时修改时产生冲突。
 

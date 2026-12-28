@@ -852,7 +852,7 @@ const flows = {
     assert.equal(await page.has('#brandStatsList', '这个币种还没有品牌'), true);
   },
 
-  async '断网：能打开、能保存；版本检查出错时仍然拦住'(app) {
+  async '断网：断网、服务器出错、网络卡住都能打开和保存；版本包仍要核验'(app) {
     const { page } = app;
     const blocked = () => page.has('#releaseStartupPanel', '无法安全启动');
     await page.offlineReady();
@@ -860,16 +860,20 @@ const flows = {
     await app.addCan();
     await app.reload();
 
-    // 服务器报错不等于断网。
+    // 数据都在本机：服务器出错或者网络卡住，都用本机的完整版本打开。
     page.serverErrors.set('/release-current.json', 500);
     await app.reload();
-    assert.equal(await blocked(), true, '服务器返回 500 时要拦住');
-    page.serverErrors.set('/release-current.json', 504);
-    await app.reload();
-    assert.equal(await blocked(), true, '服务器自己返回 504 时也要拦住');
-    page.serverErrors.clear();
-    await page.tap('#releaseStartupRetry');
     await app.cardShows('三文鱼罐', '在库 3');
+    page.serverErrors.set('*', 503);
+    await app.reload();
+    await app.cardShows('三文鱼罐', '在库 3');
+    page.serverErrors.set('*', 'hang');
+    const started = Date.now();
+    await app.reload();
+    await app.cardShows('三文鱼罐', '在库 3');
+    assert.ok(Date.now() - started < 12000, '网络卡住时最多多等几秒，用了 ' + (Date.now() - started) + 'ms');
+    assert.equal(await blocked(), false);
+    page.serverErrors.clear();
 
     await page.goOffline();
     await app.reload();

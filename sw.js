@@ -1,5 +1,5 @@
 // 全 App 唯一的版本号。升级用 npm run version:pwa（自动 +1，并同步 index.html），其他地方不要手写版本号。
-const APP_VERSION = 958;
+const APP_VERSION = 960;
 const CACHE_PREFIX = 'meow-pantry-pwa-';
 const CACHE_NAME = CACHE_PREFIX + 'v' + APP_VERSION;
 const CORE_ASSETS = [
@@ -72,6 +72,47 @@ self.addEventListener('message', (event) => {
   }
 });
 
+// 有本机副本时最多等网络这么久；等不到以后，接下来一小段时间直接用本机副本，不用每个文件都等一遍。
+const NETWORK_WAIT = 4000;
+const SLOW_NETWORK_PERIOD = 30000;
+let slowUntil = 0;
+
+const offlineResponse = () => new Response('', { status: 504, statusText: 'Offline' });
+
+async function savedCopy(request) {
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    return await cache.match(request) ||
+      (request.mode === 'navigate' ? await cache.match(new URL('./index.html', self.location.href).href) : undefined);
+  } catch (e) {
+    return undefined;
+  }
+}
+
+// 本机副本只在安装时整套写入，这里不逐个更新：否则断网时可能拿到新旧混在一起的文件。
+async function networkFirst(request, isReleasePointer) {
+  const saved = await savedCopy(request);
+  // 版本指针没有本机副本，问不到就回答「Offline」，由页面决定怎么打开
+  const fallback = saved || (isReleasePointer ? offlineResponse() : undefined);
+  if (fallback && Date.now() < slowUntil) return fallback;
+  const controller = new AbortController();
+  const timer = fallback && setTimeout(() => {
+    slowUntil = Date.now() + SLOW_NETWORK_PERIOD;
+    controller.abort();
+  }, NETWORK_WAIT);
+  try {
+    const response = await fetch(request, { cache: 'no-cache', signal: controller.signal });
+    if (saved && response.status >= 500) return saved;
+    // 等内容也收完：可能收到开头以后才卡住
+    if (fallback) await response.clone().arrayBuffer();
+    return response;
+  } catch (e) {
+    return fallback || offlineResponse();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
@@ -102,30 +143,9 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Network-First for all other local HTML/JS/CSS/JSON so GitHub Pages updates take effect immediately without version skew;
-  // falls back to offline cache seamlessly when disconnected!
+  // falls back to the offline copy when disconnected, when the server fails, or when the network is too slow.
   if (isAppCodeOrDoc) {
-    event.respondWith(
-      fetch(event.request, { cache: 'no-cache' })
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            return caches.open(CACHE_NAME)
-              .then((cache) => cache.put(event.request, copy))
-              .catch(() => { /* Keep the network response if caching fails. */ })
-              .then(() => res);
-          }
-          return res;
-        })
-        .catch(() =>
-          caches.match(event.request).then((exact) => {
-            if (exact) return exact;
-            if (event.request.mode === 'navigate') {
-              return caches.match('./index.html');
-            }
-            return new Response('', { status: 504, statusText: 'Offline' });
-          })
-        )
-    );
+    event.respondWith(networkFirst(event.request, reqUrl.pathname.endsWith('/release-current.json')));
     return;
   }
 
