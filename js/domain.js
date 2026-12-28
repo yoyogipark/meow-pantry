@@ -75,6 +75,28 @@
   };
 
   // ==================== SCHEMA SANITIZERS & MIGRATORS (NON-DESTRUCTIVE) ====================
+  /** 以前的每日喂食量：[{ until, grams }]，用到 until 那天为止。看不懂的不要，按日期从早到晚。 */
+  function pastFeedGrams(settings) {
+    return (Array.isArray(settings.pastFeedGrams) ? settings.pastFeedGrams : []).filter(function (row) {
+      return row && typeof row === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(row.until) && row.grams && typeof row.grams === 'object';
+    }).sort(function (a, b) { return a.until < b.until ? -1 : a.until > b.until ? 1 : 0; });
+  }
+
+  /** 这一天当时的每日喂食量。 */
+  Domain.feedGramsOn = function (settings, date) {
+    var past = pastFeedGrams(settings).find(function (row) { return row.until >= date; });
+    return (past ? past.grams : settings.dailyFeedGrams) || {};
+  };
+
+  /** 改每日喂食量之前调用：现在这份留给以前的日子，新的从今天算起。同一天改几次只留第一次改之前的。返回要存的列表。 */
+  Domain.keepPastFeedGrams = function (settings, logs) {
+    var past = pastFeedGrams(settings), today = Utils.getFeedingDate(), until = Utils.shiftDaysFromDate(today, -1);
+    // 以前没有记录，就没有要留的
+    if (!logs.some(function (log) { return log.date < today; })) return past;
+    if (past.length && past[past.length - 1].until >= until) return past;
+    return past.concat({ until: until, grams: Object.assign({}, settings.dailyFeedGrams) });
+  };
+
   // Only units with an unambiguous package meaning enter the headline total.
   Domain.isPackageUnit = function (unit) {
     return /^(袋|罐|包|盒|箱|支|瓶|件|桶|杯|听|袋装)$/.test(unit);

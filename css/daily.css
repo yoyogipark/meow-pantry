@@ -483,7 +483,8 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 /* 只有一行字时和日期块对齐居中 */
 .daily-history-copy { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 46px; align-content: center; }
 .daily-history-line { display: flex; align-items: baseline; gap: var(--space-8); line-height: 20px; }
-.daily-history-line::after { content: ""; order: 1; flex: 1; min-width: 14px; border-bottom: 2px dotted var(--note-dash); transform: translateY(-3px); }
+/* 右边没有字（不下结论的日子）就不画点，不然像漏了字 */
+.daily-history-line:has(> :nth-child(2))::after { content: ""; order: 1; flex: 1; min-width: 14px; border-bottom: 2px dotted var(--note-dash); transform: translateY(-3px); }
 :is(.daily-history-totals, .daily-history-med-name) { min-width: 0; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); overflow-wrap: anywhere; }
 /* 右边对齐的：是否达标、今天、用药的份量 */
 :is(.daily-history-status, .daily-history-today, .daily-history-amount) { order: 2; flex: none; color: var(--tone-soon-text); font-size: var(--fs-support); font-weight: var(--fw-bold); white-space: nowrap; }

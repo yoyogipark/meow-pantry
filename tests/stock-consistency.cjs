@@ -3538,7 +3538,7 @@ async function run() {
   assert.equal(surplus().querySelectorAll('img').length, 2);
   surplus().click();
   assert.equal(surplus().getAttribute('aria-expanded'), 'true');
-  assert.equal(surplus().textContent, '猫粮加起来吃不完会剩 ≈3,450g收起');
+  assert.equal(surplus().textContent, '猫粮加起来吃不完会剩 ≈3,450g');
   assert.deepEqual(rowTexts().slice(3), ['爱肯拿 Acana 草原盛宴14 天后到期会剩 ≈1,450g记喂食', '另一个品牌 更高风险20 天后到期会剩 ≈2,000g记喂食']);
   assert.equal(w.localStorage.getItem('mp_feed_surplus_expanded'), 'dry', '下次打开还是展开的');
   el('priorityFeedList').querySelector('[data-priority-feed="grassland-risk"]').click();
@@ -3642,40 +3642,18 @@ async function run() {
     name: '同名余量商品', unit_net_weight_g: 85, isOpened: true, openedDate: today
   });
   reset(noRemainder);
-  let remainderLink = el('categoryStatsGrid').querySelector('[data-forecast-action="remainder"]');
-  assert.equal(remainderLink.dataset.batchId, 'no-remainder');
+  const wetTotal = () => el('categoryStatsGrid').querySelector('.forecast-tile--can .fnote-total').textContent;
+  assert.equal(wetTotal(), '共 ≈85g');
   noRemainder.openRemainFraction = 0.5;
-  renderEveryTab();
-  assert.equal(el('categoryStatsGrid').querySelector('[data-forecast-action="remainder"]'), null);
-  noRemainder.openRemainFraction = 0;
+  // 示例、没填净含量、过期的不算在合计里，没填余量也不影响
   state.items.unshift(
     make('sample-open', 1, '杯', { isSample: true, isOpened: true, openedDate: today, unit_net_weight_g: 85 }),
-    make('unweighted-open', 1, '杯', { isOpened: true, openedDate: today }),
     make('expired-pack-open', 1, '杯', { isOpened: true, openedDate: today, unit_net_weight_g: 85, expDate: yesterday }),
     make('expired-open', 2, '杯', { isOpened: true, openedDate: utils.shiftDaysFromToday(-5), openDaysLimit: 2, unit_net_weight_g: 85 })
   );
   renderEveryTab();
-  assert.equal(el('categoryStatsGrid').querySelector('[data-forecast-action="remainder"]').dataset.batchId, 'no-remainder');
-  state.items = [noRemainder];
-  state.items.unshift(...Array.from({ length: 8 }, (_, index) =>
-    make('same-name-' + index, 1, '杯', { name: noRemainder.name, unit_net_weight_g: 85 })));
-  state.pantryPageSize = 5;
-  renderEveryTab();
-  remainderLink = el('categoryStatsGrid').querySelector('[data-forecast-action="remainder"]');
-  remainderLink.click();
-  assert.equal(state.activeTab, 'pantry');
-  assert.ok(el('pantryList').querySelector('[data-action="item-history"][data-id="no-remainder"]'));
-  ui.switchTab('stats');
-  // compact rows have no history button: the link must still land on the page with that batch
-  state.pantryDisplayMode = 'compact';
-  renderEveryTab();
-  const toastsBefore = el('toastEl').textContent;
-  el('categoryStatsGrid').querySelector('[data-forecast-action="remainder"]').click();
-  assert.ok(el('pantryList').querySelector('[data-compact-detail="no-remainder"]'));
-  assert.equal(el('toastEl').textContent, toastsBefore);
-  state.pantryDisplayMode = 'card';
-  ui.switchTab('stats');
-  console.log('Feeding analysis warnings, timeline and remainder links pass');
+  assert.equal(wetTotal(), '共 128g');
+  console.log('Feeding analysis warnings, timeline and estimated totals pass');
   reset(make('brand-food', 2, '杯', { brand: '普通品牌' }),
     make('brand-supp', 1, '袋', { brand: '营养品牌', category: 'supp' }));
   const brandScope = key => el('brandScopeBar').querySelector('[data-brand-scope="' + key + '"]').click();
@@ -4412,12 +4390,17 @@ async function run() {
   assert.equal(statusRow('freeze').textContent, '开封 1');
   assert.equal(statusRow('can'), null);
   assert.equal(statusRow('treat'), null);
-  const estimate = el('categoryStatsGrid').querySelector('.forecast-tile--freeze .forecast-estimate-text');
-  assert.equal(estimate.textContent, '每天10g·整件估算');
-  const estimateInfo = estimate.querySelector('.forecast-estimate-info');
-  assert.match(estimateInfo.getAttribute('aria-label'), /开封余量未填写/);
-  estimateInfo.click();
-  assert.match(el('toastEl').textContent, /开封余量未填写，预测按整件估算/);
+  // 开封的没填余量：克数写成大概，不另外写字；填了就没有「≈」
+  const totalOf = key => el('categoryStatsGrid').querySelector('.forecast-tile--' + key + ' .fnote-total');
+  assert.equal(totalOf('freeze').textContent, '共 ≈200g');
+  assert.match(totalOf('freeze').title, /没填余量/);
+  assert.equal(el('categoryStatsGrid').querySelector('.forecast-tile--freeze .forecast-notices'), null);
+  freezePackage.openRemainFraction = 0.5;
+  renderEveryTab();
+  assert.equal(totalOf('freeze').textContent, '共 150g');
+  assert.equal(totalOf('freeze').title, '');
+  delete freezePackage.openRemainFraction;
+  renderEveryTab();
   statusRow('dry').querySelector('[data-package-status="expiring"]').click();
   assert.equal(state.activeTab, 'pantry');
   assert.equal(state.catFilter, 'dry');
@@ -4891,7 +4874,7 @@ async function run() {
       assert.equal(historyDay('2026-12-01').querySelector('.daily-history-foods').textContent, '4次 · 同名食品、冻干食品 等3种', '同名的只写一次');
       assert.equal(historyDay('2026-12-01').querySelector('.daily-history-totals').textContent,
         '猫粮 68g · 湿粮 12g · 冻干 2g');
-      assert.equal(historyDay('2026-12-01').querySelector('.daily-history-status').textContent, '超17g');
+      assert.equal(historyDay('2026-12-01').querySelector('.daily-history-status').textContent, '超18g');
       assert.match(historyDay('2026-12-01').querySelector('.daily-history-cat[data-record-type="nursing"]').textContent, /梳毛 ×2/);
       assert.match(historyDay('2026-12-01').querySelector('.daily-history-cat[data-record-type="medication"]').textContent, /测试药品 ×2/);
       assert.equal(historyDay('2026-12-01').querySelector('.daily-history-today').textContent, '今天');
@@ -4947,13 +4930,47 @@ async function run() {
       const judged = (...amounts) => {
         state.logs = amounts.map(([category, amount], index) => log('judge-' + index, { date: '2026-11-29', category, name: category, amount }));
         ui.renderDailyView();
-        return historyDay('2026-11-29').querySelector('.daily-history-status').textContent;
+        return historyDay('2026-11-29').querySelector('.daily-history-status')?.textContent ?? '';
       };
       // 没用餐单时，主要吃的那种够了就行，顺手加一点别的不算少
       assert.equal(judged(['dry', '55g'], ['freeze', '1g']), '达标');
       assert.equal(judged(['dry', '59g'], ['freeze', '1g']), '超4g', '和只吃 59g 猫粮的那天一样');
-      assert.equal(judged(['dry', '21g'], ['freeze', '9g']), '偏少');
-      assert.equal(judged(['dry', '47g'], ['freeze', '1g']), '偏少');
+      // 混着吃、主要那种没到量：不下结论
+      assert.equal(judged(['dry', '21g'], ['freeze', '9g']), '');
+      assert.equal(judged(['dry', '47g'], ['freeze', '1g']), '');
+      assert.equal(judged(['dry', '28g'], ['can', '50g']), '', '猫粮、湿粮各吃一半，不写偏少');
+      assert.equal(judged(['dry', '10g'], ['freeze', '30g']), '达标', '主要吃冻干的日子看冻干');
+      assert.equal(judged(['dry', '55g'], ['can', '60g']), '达标', '湿粮水多，克数大也不算主要吃的');
+      assert.equal(judged(['dry', '10g'], ['can', '110g']), '超10g');
+      // 只吃一种：照旧
+      assert.equal(judged(['dry', '40g']), '偏少');
+      assert.equal(judged(['can', '95g']), '达标');
+      state.settings.dailyFeedGrams = { dry: 50, can: 80, freeze: 10 };
+      assert.equal(judged(['dry', '28g'], ['freeze', '15g']), '', '猫粮才吃一半多，不写超5g');
+      state.settings.dailyFeedGrams = { dry: 0, can: 100, freeze: 30 };
+      assert.equal(judged(['dry', '40g'], ['freeze', '1g']), '', '主要吃的没设目标就不判断');
+      // 改每日喂食量：从今天起生效，以前的日子仍和当时的比
+      const setDry = value => {
+        ui.renderSettingsView();
+        set('dailyFeedDry', value);
+      };
+      state.settings.dailyFeedGrams = { dry: 50, can: 80, freeze: 10 };
+      state.logs = [];
+      setDry('52');
+      assert.equal(state.settings.pastFeedGrams, undefined, '以前没有记录，不用留');
+      setDry('50');
+      assert.equal(judged(['dry', '50g']), '达标');
+      setDry('70');
+      setDry('80');
+      const yesterday = utils.shiftDaysFromDate(utils.getFeedingDate(), -1);
+      assert.deepEqual(json(state.settings.pastFeedGrams), [{ until: yesterday, grams: { dry: 50, can: 80, freeze: 10 } }], '同一天改几次，只留改之前的');
+      assert.equal(judged(['dry', '50g']), '达标', '改了每日量，以前的结论不变');
+      assert.equal(w.MeowPantry.Domain.feedGramsOn(state.settings, yesterday).dry, 50);
+      assert.equal(w.MeowPantry.Domain.feedGramsOn(state.settings, utils.getFeedingDate()).dry, 80, '今天按新的');
+      // 改过几次：每一段用各自的
+      state.settings.pastFeedGrams = [{ until: '2026-11-28', grams: { dry: 40 } }, { until: '坏的' }, { until: '2026-11-20', grams: { dry: 30 } }];
+      assert.deepEqual(['2026-11-20', '2026-11-21', '2026-11-28', '2026-11-29'].map(date => w.MeowPantry.Domain.feedGramsOn(state.settings, date).dry), [30, 40, 40, 80]);
+      delete state.settings.pastFeedGrams;
       state.settings.dailyFeedGrams = dailyGrams;
       ui.closeDailyHistory();
     } finally {
@@ -7309,6 +7326,27 @@ async function run() {
   assert.equal(el('dailyFeedCan').value, '85');
   await persisted(s => assert.deepEqual(json(s.settings.dailyFeedGrams), { dry: 57, freeze: 0, can: 85 }));
   const legacySettingsBackup = (await backup());
+  // 合并备份：本机以前的日子保留原来的目标；本机没留过的才用备份里的
+  {
+    const until = utils.shiftDaysFromDate(utils.getFeedingDate(), -1), logs = state.logs;
+    const incoming = JSON.parse(JSON.stringify(legacySettingsBackup));
+    incoming.settings.pastFeedGrams = [{ until: '2026-01-05', grams: { dry: 33, freeze: 0, can: 0 } }];
+    assert.ok((await restore(incoming)).ok);
+    assert.deepEqual(json(state.settings.pastFeedGrams), incoming.settings.pastFeedGrams, '目标没变，只带入备份里的');
+    state.logs = [{ id: 'past-goal-log', date: '2026-01-06', mealSlot: 'breakfast', category: 'dry', brand: '', name: '猫粮', amount: '50g', note: '' }];
+    assert.ok(await save());
+    incoming.settings.dailyFeedGrams = { dry: 60, freeze: 0, can: 85 };
+    incoming.settings.pastFeedGrams = [{ until: '2026-01-07', grams: { dry: 1, freeze: 1, can: 1 } }];
+    assert.ok((await restore(incoming)).ok);
+    const kept = [{ until: '2026-01-05', grams: { dry: 33, freeze: 0, can: 0 } }, { until, grams: { dry: 57, freeze: 0, can: 85 } }];
+    assert.deepEqual(json(state.settings.pastFeedGrams), kept);
+    await persisted(s => assert.deepEqual(json(s.settings.pastFeedGrams), kept));
+    assert.deepEqual((await backup()).settings.pastFeedGrams, kept, '备份里也有');
+    delete state.settings.pastFeedGrams;
+    state.settings.dailyFeedGrams = { dry: 57, freeze: 0, can: 85 };
+    state.logs = logs;
+    assert.ok(await save());
+  }
   delete legacySettingsBackup.settings.dailyFeedGrams;
   assert.ok((await restore(legacySettingsBackup)).ok);
   assert.deepEqual(json(state.settings.dailyFeedGrams), { dry: 57, freeze: 0, can: 85 });

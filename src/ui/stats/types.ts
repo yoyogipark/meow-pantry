@@ -27,6 +27,8 @@ export interface StockView {
   values: { currency: Currency; amount: string; unit: string }[];
   mainNotes: MainNote[];
   miniNotes: MiniNote[];
+  /** 没设每日量、按最近吃的估算时写一行；category 是点「去设置」停在哪一类。 */
+  guessed: { category: string; text: string } | null;
   effects: EffectReserve;
   timeline: Timeline;
 }
@@ -76,10 +78,7 @@ export interface ExpiredTask {
 export type MainNoteNotice =
   | { kind: 'set-daily' }
   | { kind: 'text'; text: string }
-  | { kind: 'missing-weight'; text: string; firstId: string }
-  /** rate 是「按每天 N 克」的量；算不出天数时是空字符串。 */
-  | { kind: 'freeze-estimate' | 'dry-estimate'; rate: string }
-  | { kind: 'remainder'; itemId: string };
+  | { kind: 'missing-weight'; text: string; firstId: string };
 
 export interface MainNote {
   category: 'dry' | 'can' | 'freeze';
@@ -90,6 +89,8 @@ export interface MainNote {
   opened: string;
   days: { value: string; text: string; tone: string; level: 'ok' | 'soon' | 'urgent' } | null;
   total: string;
+  /** 写成「≈」时说明原因。 */
+  totalHint: string;
   usage: string;
   average: string;
   notices: MainNoteNotice[];

@@ -45,9 +45,10 @@ function identity(marker) {
 }
 
 // The adapter reads a whole batch in one readonly transaction and returns owned
-// snapshots only after completion. No deletes may run without a root lease.
-// A future lease hook must atomically check the captured marker while acquiring
-// the pin, protect its full graph, and fence queued reads if revoked.
+// snapshots only after completion. Superseded pages are deleted after a grace
+// period (see sweepOldPages in storage.js). A read that outlives it, such as one
+// suspended with its page, finds a page missing: if the marker has moved on, that
+// is a changed baseline to retry, not damage.
 export function createProtocol2Reader(adapter, {
   budget: overrides = {}, subtle = globalThis.crypto?.subtle, retries = 1
 } = {}) {
@@ -150,6 +151,13 @@ export function createProtocol2Reader(adapter, {
         return values;
       }
 
+      async function confirmBaseline() {
+        const final = await readAuthority('final');
+        if (final[0] !== captured[0] || final[1] !== captured[1] || final[2] !== captured[2]) {
+          throw new ReadFailure('baseline-changed', 'Authority changed during verification');
+        }
+      }
+
       const captured = await readAuthority('initial');
       stats.authorityParses++;
       const marker = parseRawJSON(captured[1]);
@@ -231,6 +239,7 @@ export function createProtocol2Reader(adapter, {
             let index = 0;
             for (const [batchKey, expected] of batch) {
               const bytes = values[index++];
+              if (bytes === undefined) await confirmBaseline();
               if (!(bytes instanceof Uint8Array) || (expected !== undefined && expected !== bytes.byteLength)) {
                 throw new ReadFailure('integrity-error', 'Missing immutable bytes or invalid length: ' + batchKey);
               }
@@ -270,10 +279,7 @@ export function createProtocol2Reader(adapter, {
           }
         });
         pending.clear();
-        const final = await readAuthority('final');
-        if (final[0] !== captured[0] || final[1] !== captured[1] || final[2] !== captured[2]) {
-          throw new ReadFailure('baseline-changed', 'Authority changed during verification');
-        }
+        await confirmBaseline();
         completed = true;
         return {root, state, authority};
       } finally {

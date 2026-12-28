@@ -759,7 +759,7 @@ async function startupHandoff(authority) {
           }
           const added = Array.from(after.keys()).filter(key => !before.has(key));
           assert.ok(name === 'kv'
-            ? added.every(key => typeof key === 'string' && /^mp2\/(root|segment)\//.test(key))
+            ? added.every(key => typeof key === 'string' && (/^mp2\/(root|segment)\//.test(key) || key === 'mp2/page-cleanup'))
             : added.length === 0, `${name} only receives new immutable root resources`);
         }
       }

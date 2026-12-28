@@ -18,6 +18,8 @@
   var releaseRegistration = null;
   var releaseStartupId = null;
   var releaseScopeUrl = null;
+  // 比 sw.js 里等网络的时间长一点
+  var RELEASE_CHECK_TIMEOUT = 6000;
 
   function releaseIdFromPath() {
     var match = location.pathname.match(/\/releases\/((?:workspace-|git-[0-9a-f]{40}-)[0-9a-f]{64})(?:\/|\/index\.html)$/);
@@ -67,21 +69,29 @@
 
   async function fetchReleasePointer(scopeUrl, allowMissing) {
     var pointerUrl = new URL('release-current.json', scopeUrl);
-    var response = await fetch(pointerUrl.href, {
-      cache: 'no-store', redirect: 'error', credentials: 'same-origin'
-    });
+    // unreachable：没拿到答复（断网、网络卡住、服务器出错），和拿到了但内容不对分开
+    function unreachable(message) { return Object.assign(new Error(message), { unreachable: true }); }
+    var controller = new AbortController();
+    var timer = window.setTimeout(function () { controller.abort(); }, RELEASE_CHECK_TIMEOUT);
+    var response;
+    var text;
+    try {
+      response = await fetch(pointerUrl.href, {
+        cache: 'no-store', redirect: 'error', credentials: 'same-origin', signal: controller.signal
+      });
+      if (response.status === 200) text = await boundedText(response);
+    } catch (error) {
+      if (response && !controller.signal.aborted) throw new Error('发布指针格式无效：' + error.message);
+      throw unreachable('网络不通或太慢，无法检查发布指针');
+    } finally { window.clearTimeout(timer); }
     if (response.status === 404 && allowMissing) return null;
-    // sw.js 在断网时用 504「Offline」代替响应；服务器自己返回的 504 没有这个标记。
-    if (response.status === 504 && response.statusText === 'Offline') {
-      var offline = new Error('当前没有网络，无法检查发布指针');
-      offline.offline = true;
-      throw offline;
-    }
+    // sw.js 在断网或网络太慢时用 504「Offline」代替响应
+    if (response.status >= 500) throw unreachable('服务器暂时没有答复（' + response.status + '），无法检查发布指针');
     if (response.status !== 200 || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '')) {
       throw new Error('发布指针响应未通过状态或 MIME 检查');
     }
     var pointer;
-    try { pointer = JSON.parse(await boundedText(response)); }
+    try { pointer = JSON.parse(text); }
     catch (error) { throw new Error('发布指针格式无效：' + error.message); }
     var keys = pointer && Object.keys(pointer).sort().join(',');
     if (!pointer || pointer.formatVersion !== 1 ||
@@ -239,7 +249,8 @@
       document.getElementById('releaseUpdateMessage').textContent =
         '候选发布包已完成安装；选择“保存并更新”切换，或稍后继续使用当前版本。';
     } catch (error) {
-      if (error && error.offline && controlledByPlainWorker()) {
+      // 本机就有完整的普通版本，问不到有没有新版也照常打开；不支持离线缓存的环境（局域网 http）用不上版本包
+      if (error && error.unreachable && (!('serviceWorker' in navigator) || controlledByPlainWorker())) {
         setLaunchScreen(false, '', '', false);
         App.init();
         return;
@@ -677,6 +688,7 @@
     if (today === lastActiveDayStr && feedingDay === lastFeedingDayStr) return false;
     // 过了零点日历多一天，但喂食还算前一天：到凌晨 2 点才换过去
     var wasFollowing = followToday;
+    if (today !== lastActiveDayStr) window.setTimeout(Storage.sweepUnused, 5000); // 一直开着没关的，每天清一次
     lastActiveDayStr = today;
     lastFeedingDayStr = feedingDay;
     if (wasFollowing) {
@@ -719,6 +731,11 @@
       if (Storage.sweepOrphanRestoreJobs) Storage.sweepOrphanRestoreJobs().then(function (removed) {
         if (removed) UI.renderSettingsView();
       }).catch(function () { /* The Settings notice still offers a manual clear. */ });
+      if (Storage.canMutate()) {
+        Storage.requestPersistence();
+        // 等画面出来、照片核对得差不多了再清
+        window.setTimeout(Storage.sweepUnused, 5000);
+      }
       if (Storage.canMutate() && !st.settings.pantryHistoryHintSeen && st.activeTab === 'pantry') {
         UI.showPantryHistoryHint();
         st.settings.pantryHistoryHintSeen = true;

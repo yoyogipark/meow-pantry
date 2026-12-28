@@ -107,12 +107,13 @@ async function launch({ directory = root, width = 393, height = 852, scale = 1, 
   const downloads = path.join(temporary, 'downloads');
   fs.mkdirSync(downloads);
   const server = createPreviewServer(directory);
-  // 让某个地址返回错误状态：page.serverErrors.set('/release-current.json', 500)
+  // 让某个地址返回错误状态：page.serverErrors.set('/release-current.json', 500)；'hang' 是一直不回答，'*' 是所有地址
   const serverErrors = new Map();
   const [serve] = server.listeners('request');
   server.removeAllListeners('request');
   server.on('request', (request, response) => {
-    const status = serverErrors.get(request.url.split('?')[0]);
+    const status = serverErrors.get(request.url.split('?')[0]) ?? serverErrors.get('*');
+    if (status === 'hang') return;
     if (status) response.writeHead(status).end();
     else serve(request, response);
   });

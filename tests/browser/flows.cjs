@@ -784,6 +784,40 @@ const flows = {
     await says('约剩 猫粮 6 天');
   },
 
+  async '没设每日量：按最近吃的估算能吃几天，设了就用设的，记录太少或份量不清楚时不估'(app) {
+    const { page } = app;
+    await app.tab('settings');
+    await app.restoreZip(path.join(__dirname, 'fixtures/pantry-backup.zip'), 'replace');
+    const goals = grams => page.evaluate(value => { MeowPantry.state.settings.dailyFeedGrams = value; MeowPantry.UI.renderAll(); }, grams);
+    const tile = async category => (await page.text(`.forecast-tile--${category}`)).replace(/\s+/g, ' ');
+    await app.tab('stats');
+    assert.equal(await page.has('.forecast-guess'), false, '都设了就不写');
+    await goals({ dry: 0, can: null, freeze: 0 });
+    // 13 天的记录：猫粮共 324g，湿粮 378g，冻干 60g
+    assert.match(await tile('dry'), /310 ?天.*约25g\/天/);
+    assert.match(await tile('can'), /34 ?天.*约29g\/天/);
+    assert.match(await tile('freeze'), /139 ?天.*约5g\/天/);
+    assert.equal(await page.text('.forecast-guess span'), '没设每日量，按最近 14 天吃的估算');
+    await page.tap('.forecast-guess button');
+    await page.waitFor('#viewSettings [data-daily-feed="dry"]');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.dailyFeed), 'dry');
+
+    await goals({ dry: 50, can: 80, freeze: 0 });
+    await app.tab('stats');
+    assert.equal(await page.text('.forecast-guess span'), '冻干没设每日量，按最近 14 天吃的估算');
+    assert.match(await tile('dry'), / 50g\/天/);
+
+    // 有一次份量换不成克：那一类不估
+    await page.evaluate(() => { MeowPantry.state.logs.find(log => log.category === 'freeze').amount = '一些'; MeowPantry.UI.renderAll(); });
+    assert.match(await tile('freeze'), /设置每日量，查看天数/);
+    assert.equal(await page.has('.forecast-guess'), false);
+    // 只有两天的记录：不估
+    await goals({ dry: 0, can: 0, freeze: 0 });
+    await page.evaluate(() => { const { state, UI } = MeowPantry; state.logs = state.logs.filter(log => log.date >= '2026-11-30'); UI.renderAll(); });
+    assert.match(await tile('dry'), /设置每日量，查看天数/);
+    assert.equal(await page.has('.forecast-guess'), false);
+  },
+
   async '喂养分析：处理过期、记喂食、跳转、评价和品牌筛选'(app) {
     const { page } = app;
     await app.tab('settings');
@@ -852,7 +886,7 @@ const flows = {
     assert.equal(await page.has('#brandStatsList', '这个币种还没有品牌'), true);
   },
 
-  async '断网：能打开、能保存；版本检查出错时仍然拦住'(app) {
+  async '断网：断网、服务器出错、网络卡住都能打开和保存；版本包仍要核验'(app) {
     const { page } = app;
     const blocked = () => page.has('#releaseStartupPanel', '无法安全启动');
     await page.offlineReady();
@@ -860,16 +894,20 @@ const flows = {
     await app.addCan();
     await app.reload();
 
-    // 服务器报错不等于断网。
+    // 数据都在本机：服务器出错或者网络卡住，都用本机的完整版本打开。
     page.serverErrors.set('/release-current.json', 500);
     await app.reload();
-    assert.equal(await blocked(), true, '服务器返回 500 时要拦住');
-    page.serverErrors.set('/release-current.json', 504);
-    await app.reload();
-    assert.equal(await blocked(), true, '服务器自己返回 504 时也要拦住');
-    page.serverErrors.clear();
-    await page.tap('#releaseStartupRetry');
     await app.cardShows('三文鱼罐', '在库 3');
+    page.serverErrors.set('*', 503);
+    await app.reload();
+    await app.cardShows('三文鱼罐', '在库 3');
+    page.serverErrors.set('*', 'hang');
+    const started = Date.now();
+    await app.reload();
+    await app.cardShows('三文鱼罐', '在库 3');
+    assert.ok(Date.now() - started < 12000, '网络卡住时最多多等几秒，用了 ' + (Date.now() - started) + 'ms');
+    assert.equal(await blocked(), false);
+    page.serverErrors.clear();
 
     await page.goOffline();
     await app.reload();
@@ -2329,6 +2367,13 @@ const flows = {
     const mealPlans = () => app.page.evaluate(() => MeowPantry.state.settings.mealPlans);
     const plans = await mealPlans();
     assert.equal(plans.enabled, true);
+    // 以前的每日喂食量跟餐单一样：清空时清掉，撤销和从 ZIP 恢复时回来
+    const pastGoals = () => app.page.evaluate(() => MeowPantry.state.settings.pastFeedGrams);
+    const goals = [{ until: '2026-01-05', grams: { dry: 33, can: 80, freeze: 10 } }];
+    await app.page.evaluate(past => new Promise(resolve => {
+      MeowPantry.state.settings.pastFeedGrams = past;
+      MeowPantry.Storage.saveToStorage(false, resolve);
+    }), goals);
 
     const everything = async () => {
       await app.reload();
@@ -2356,6 +2401,7 @@ const flows = {
     assert.equal(await app.statusCount('stock'), 0);
     await app.reload();
     assert.equal(await mealPlans(), undefined, '餐单也清空');
+    assert.equal(await pastGoals(), undefined);
 
     await app.tab('settings');
     await app.undoOverwrite();
@@ -2363,6 +2409,7 @@ const flows = {
     await app.toast('已撤销上次操作');
     assert.deepEqual(await everything(), before, '撤销清空后和清空前一样');
     assert.deepEqual(await mealPlans(), plans);
+    assert.deepEqual(await pastGoals(), goals);
 
     await app.tab('settings');
     await app.clearAll();
@@ -2370,6 +2417,7 @@ const flows = {
     await app.toast('恢复');
     assert.deepEqual(await everything(), before, '从 ZIP 恢复后和备份前一样');
     assert.deepEqual(await mealPlans(), plans);
+    assert.deepEqual(await pastGoals(), goals);
   }
 };
 

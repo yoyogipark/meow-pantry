@@ -72,32 +72,10 @@ export function installNavigation(): void {
     }
   }
 
-  /** 库存列表翻到这件商品，滚到屏幕中间。 */
-  function showInPantry(id: string): void {
-    const { state, UI } = app, item = state.items.find(entry => entry.id === id);
-    if (!item) { UI.showToast('未找到对应的库存批次'); return; }
-    clearPantryFilters(app);
-    state.catFilter = 'can';
-    state.searchQuery = item.name;
-    renderAll();
-    switchTab('pantry');
-    // 详细卡片认「历史记录」按钮，极简行认整行按钮
-    const button = () => Array.from(find('pantryList').querySelectorAll<HTMLElement>('[data-action="item-history"], [data-compact-detail]'))
-      .find(({ dataset }) => (dataset.compactDetail || dataset.id) === id);
-    while (!button() && !(find('nextPageBtn') as HTMLButtonElement).disabled) {
-      state.pantryPage++;
-      UI.renderPantry!();
-    }
-    const found = button();
-    if (found) found.closest('article, .compact-stock-card')?.scrollIntoView?.({ block: 'center' });
-    else UI.showToast('未找到对应的库存批次');
-  }
-
-  /** 天数预测里的链接：设置喂食量、补填净含量、看剩余的那件、去补货。 */
-  function followLink({ dataset, title }: HTMLElement): void {
+  /** 天数预测里的链接：设置喂食量、补填净含量。 */
+  function followLink({ dataset }: HTMLElement): void {
     const { forecastAction, forecastCategory: category = '', batchId = '' } = dataset, { UI } = app;
-    if (forecastAction === 'estimate') UI.showToast(title);
-    else if (forecastAction === 'settings') {
+    if (forecastAction === 'settings') {
       switchTab('settings');
       // 用餐单时没有这几个输入框，停在餐单那一行
       const input = document.querySelector<HTMLElement>(`[data-daily-feed="${category}"]`) ?? document.getElementById('settingsMealPlanBtn')!;
@@ -107,7 +85,7 @@ export function installNavigation(): void {
       if (!app.state.items.some(item => item.id === batchId)) return;
       switchTab('pantry');
       UI.openEditModal!(batchId, 'fieldNetWeight');
-    } else if (forecastAction === 'remainder') showInPantry(batchId);
+    }
   }
 
   app.UI ??= {} as typeof app.UI;

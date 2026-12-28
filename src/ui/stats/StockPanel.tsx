@@ -14,7 +14,6 @@ import { CardIcon } from './CardHeading';
 import { MiniQuantity } from './MiniQuantity';
 import type { EffectReserve, ExpiredTask, FeedGroup, FeedItem, MainNote, MainNoteNotice, MiniNote, StatsActions, StockView, Timeline, TimelineProduct } from './types';
 
-const estimateHint = '有开封余量未填写，预测按整件估算';
 const timelinePreview = 5;
 const attentionPreview = 3;
 
@@ -45,6 +44,12 @@ export function StockPanel({ view, actions }: { view: StockView; actions: StatsA
             {view.miniNotes.map(note => <MiniNoteCard key={note.category} note={note} actions={actions} />)}
           </div>
         </div>
+        {view.guessed && (
+          <p className="forecast-guess">
+            <span>{view.guessed.text}</span>
+            <button type="button" className="ios-btn-text" data-forecast-action="settings" data-forecast-category={view.guessed.category}>去设置 ›</button>
+          </p>
+        )}
       </div>
 
       <section className="ios-card stats-panel effect-reserve tape-card tape-card--pink" aria-labelledby="effectReserveTitle">
@@ -61,6 +66,7 @@ export function StockPanel({ view, actions }: { view: StockView; actions: StatsA
           {' '}<small id="expiryTimelineCountBadge" className="analysis-card-meta">
             {view.timeline.nearest}<span className={cx(view.timeline.nearest && 'feeding-timeline-total')}>{(view.timeline.nearest && ' · ') + view.timeline.total}</span>
           </small>
+          <UiIcon name="chevron-down" className="fold-arrow" />
         </summary>
         <div id="expiryMonthTimelineList"><TimelineList timeline={view.timeline} onToggle={actions.toggleTimeline} /></div>
       </details>
@@ -153,16 +159,17 @@ function SurplusGroup({ group, actions }: { group: FeedGroup; actions: StatsActi
     <div className={cx('attention-surplus', expanded && 'is-open')}>
       <button type="button" className={expanded ? 'attention-surplus-head' : 'attention-row attention-row--soon'} data-surplus={group.category}
         aria-expanded={expanded} onClick={() => actions.toggleSurplus(group.category)}>
-        {expanded ? <>{title}{leftover}<span className="attention-fold">收起<UiIcon name="chevron-down" size={12} /></span></> : (
+        {expanded ? <>{title}{leftover}</> : (
           <>
             <span className="attention-photo attention-photo--stack">{group.covers.map((cover, index) => <Photo key={index} cover={cover} />)}</span>
             <span className="attention-copy">
               <span className="attention-name">{title}</span>
               <span className="attention-facts"><Pill text={group.deadline} />{leftover}</span>
             </span>
-            <UiIcon name="chevron-down" />
           </>
         )}
+        {/* 收起、展开是同一个箭头，才会原地转过去 */}
+        <UiIcon name="chevron-down" className="fold-arrow" />
       </button>
       {expanded && divided(group.items.map(item => <FeedRow key={item.key} item={item} actions={actions} inGroup />))}
     </div>
@@ -228,7 +235,7 @@ function MainNoteCard({ note, actions }: { note: MainNote; actions: StatsActions
             </span>
           ) : <strong className="forecast-quantity">—</strong>}
         </span>
-        <span className="fnote-total">{note.total}</span>
+        <span className="fnote-total" title={note.totalHint || undefined}>{note.total}</span>
         <span className="fnote-usage" title={note.average || undefined}>{note.usage}</span>
       </button>
       {note.notices.length > 0 && (
@@ -250,31 +257,6 @@ function Notice({ notice, category }: { notice: MainNoteNotice; category: string
         <div className="forecast-missing">
           <span>{notice.text}</span><button type="button" data-forecast-action="weight" data-batch-id={notice.firstId}>去补填</button>
         </div>
-      );
-    case 'freeze-estimate':
-      return (
-        <span className="forecast-rate forecast-estimate-text">
-          {notice.rate && <><span>{'每天' + notice.rate}</span><span aria-hidden="true">·</span></>}
-          <span className="forecast-estimate-summary">整件估算
-            <button type="button" className="forecast-estimate-info" data-forecast-action="estimate" title={estimateHint} aria-label={estimateHint}>
-              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-                <circle cx="8" cy="8" r="6" /><path d="M8 7v4M8 4.5v.5" strokeLinecap="round" />
-              </svg>
-            </button>
-          </span>
-        </span>
-      );
-    case 'dry-estimate':
-      return (
-        <button type="button" className="forecast-rate forecast-estimate-line" data-forecast-action="estimate" title={estimateHint} aria-description={estimateHint}>
-          {(notice.rate && `按每天${notice.rate} · `) + '按整件估算'}
-        </button>
-      );
-    case 'remainder':
-      return (
-        <button type="button" className="forecast-remainder-link" data-forecast-action="remainder" data-batch-id={notice.itemId}>
-          有开封余量未填写，按整件估算 <span aria-hidden="true">→</span>
-        </button>
       );
   }
 }

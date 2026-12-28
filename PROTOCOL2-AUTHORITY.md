@@ -8,6 +8,8 @@ IndexedDB 物理版本为 v6（`MP.IDB_CONFIG.VERSION`），业务 schema 为 6�
 | `meow_pantry_internal_commit` | 协议 2 标记须为 JSON 文本，指向唯一有效根。 |
 | `mp2/migration/p1-evidence` | 独立 JSON 文本，记录首次发布提交 ID 和协议 1 来源证明。 |
 | `mp2/root/<sha256>`、`mp2/segment/<sha256>` | 既有的内容寻址紧凑字节表示。单独存在时不构成发布证据。 |
+| `mp2/page-cleanup` | 旧页清理的记账，和提交在同一个事务里更新。不是权威数据，丢了或对不上只会让清理重新计时。 |
+| `mp2/photo-cleanup` | 没用的商品照片第一次被发现的时间，丢了只会重新计时。 |
 
 标记包含 `protocolVersion: 2`、`schemaVersion: 6`、`commitId`、`parentCommitId`、正整数 `revision`、`rootId`、`rootDigest`、`migrationEvidenceDigest`、`operationalSettings`、`mirror` 和 `markerDigest`。根的格式、格式版本及规范编码版本由冻结根格式校验。标记及证据的附加字段受完整摘要保护。标记中的 `operationalSettings` 包含 `lastSavedAt`、`lastBackupDate`、`lastJsonExportAt`、`lastCompleteBackupAt`、`lastLightweightBackupAt`、`unsavedChangesCount`、`schemaVersion` 和 `lsSlimMode`；八项均不进入业务根摘要，并从已核验标记交付。`lastCompleteBackupAt` 和 `lastLightweightBackupAt` 是后加的，读取时允许缺少。
 
@@ -21,7 +23,20 @@ IndexedDB 物理版本为 v6（`MP.IDB_CONFIG.VERSION`），业务 schema 为 6�
 
 页面恢复或收到跨页面通知时，会重新运行有界协议 2 权威读取。提交 ID 改变且页面没有未保存修改时，页面重新读取当前权威；存在草稿时则保留草稿并阻止写入，直到用户确认重读。相同提交 ID 却出现不同标记、证据或根身份视为身份冲突，进入只读保护，不把重新计算出的摘要当作授权。
 
-本阶段没有历史根删除器。以后启用清理前必须先实现持久化 pin 和删除围栏。iPhone Safari、主屏幕 PWA、Service Worker 混合版本和实际内存容量仍需实机验收。
+## 分页与旧页清理
+
+记录、流水这类数组从最旧的一头开始分页。新记录加在最前面，所以旧的页内容不变，一次保存只写最前面变动的几页。分页方式不影响读取，旧数据照样能读。
+
+被新提交取代的页由 `Storage.sweepOldPages()` 删除，只碰 `mp2/root/` 和 `mp2/segment/`，不碰附件和恢复快照。打开后 5 秒、以及保存后到了时间就清一次，每批最多 500 个键。防止误删靠这几条：
+
+- **宽限**：`mp2/page-cleanup` 记下开始计时的时间 `markedAt`、从那时起用过的所有页 `keep` 和最新提交的页 `current`。满 10 分钟才删，而且只删 `keep` 以外的；计时以后才淘汰的页留到下一轮。
+- **围栏**：每一批都在自己的读写事务里核对 `commitId` 和当前标记一致，不一致就停。不会记账的旧版本页面保存过以后，下一次保存会重新计时。
+- **写入**：每次提交都在事务里检查自己用到的每一页，缺了就补写，所以内容相同的旧页被删掉也没关系。
+- **读取**：读到一半发现缺页时重新核对标记。标记换了就按 `baseline-changed` 重读，没换才算损坏。
+
+没用的商品照片由 `Storage.sweepUnusedPhotos()` 删除，规则见 [BACKUP-RESTORE.md](BACKUP-RESTORE.md) 的「删除后的孤儿数据」。
+
+iPhone Safari、主屏幕 PWA、Service Worker 混合版本和实际内存容量仍需实机验收。
 
 ## 协议 2 业务提交与附件原子性
 

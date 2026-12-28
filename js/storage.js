@@ -1487,6 +1487,14 @@
   var mainFields = Object.keys(mainKeys);
   var authorityFloorKey = 'mp2/authority-floor';
   var migrationEvidenceKey = 'mp2/migration/p1-evidence';
+  // 每次提交都会淘汰几页旧内容。淘汰满这么久才删，让别的页面有时间读完。
+  var pageCleanupKey = 'mp2/page-cleanup';
+  var PAGE_CLEANUP_GRACE = 10 * 60 * 1000;
+  var PAGE_CLEANUP_BATCH = 500;
+  var pageCleanupRunning = false;
+  // 没用的商品照片，和手机相册的「最近删除」一样留 30 天。
+  var photoCleanupKey = 'mp2/photo-cleanup';
+  var PHOTO_CLEANUP_GRACE = 30 * 24 * 60 * 60 * 1000;
   var protocol1Fenced = false;
   var protocol2Writable = false;
   var protocol2MigrationPending = false;
@@ -1499,6 +1507,139 @@
   var authorityReadController;
   var authorityReadResult;
   var startupReadGeneration = 0;
+
+  function validPageCleanup(record) {
+    return Boolean(record && record.version === 1 && typeof record.commitId === 'string' &&
+      Number.isFinite(record.markedAt) && Array.isArray(record.keep) && Array.isArray(record.current));
+  }
+
+  // 删掉早就没有提交在用的旧页。只碰 mp2/root/ 和 mp2/segment/，不碰照片、附件和恢复快照。
+  // 分批删；每一批都在同一个事务里重新核对当前提交，别的页面（包括旧版本）刚保存过就停手，下次再说。
+  Storage.sweepOldPages = function () {
+    if (pageCleanupRunning || !protocol2Writable || !dbInstance) return Promise.resolve(0);
+    pageCleanupRunning = true;
+    var db = dbInstance;
+    var ranges = ['mp2/root/', 'mp2/segment/'];
+    var removed = 0;
+
+    function batch(index, after) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(MP.IDB_CONFIG.STORE, 'readwrite');
+        var store = tx.objectStore(MP.IDB_CONFIG.STORE);
+        var marker = store.get(MP.STORAGE_KEYS.IDB_COMMIT);
+        var cleanup = store.get(pageCleanupKey);
+        var next = null;
+        var deleting = 0;
+        cleanup.onsuccess = function () {
+          var record = cleanup.result;
+          if (!validPageCleanup(record) || (record.swept && record.keep.length === record.current.length)) return;
+          var committed = readCommitId(marker.result);
+          if (!committed || committed !== record.commitId) return;
+          var age = Date.now() - record.markedAt;
+          if (age < 0) {
+            store.put(Object.assign({}, record, {markedAt: Date.now()}), pageCleanupKey);
+            return;
+          }
+          if (age < PAGE_CLEANUP_GRACE) return;
+          if (index === ranges.length) {
+            store.put(Object.assign({}, record, {markedAt: Date.now(), swept: true, keep: record.current}), pageCleanupKey);
+            return;
+          }
+          var prefix = ranges[index];
+          var keep = new Set(record.keep.map(function (key) { return 'mp2/' + key; }));
+          var keys = store.getAllKeys(global.IDBKeyRange.bound(after || prefix, prefix + '\uffff', Boolean(after)), PAGE_CLEANUP_BATCH);
+          keys.onsuccess = function () {
+            keys.result.forEach(function (key) {
+              if (keep.has(key)) return;
+              store.delete(key);
+              deleting++;
+            });
+            next = keys.result.length === PAGE_CLEANUP_BATCH ? [index, keys.result[keys.result.length - 1]] : [index + 1, null];
+          };
+        };
+        tx.oncomplete = function () { removed += deleting; resolve(next); };
+        tx.onabort = function () { reject(tx.error || new Error('Page cleanup aborted')); };
+      });
+    }
+    function run(position) {
+      return batch(position[0], position[1]).then(function (next) { return next ? run(next) : removed; });
+    }
+    return Promise.resolve([0, null]).then(run).catch(function (error) {
+      // 没删成不影响数据，下次保存或打开时再清
+      console.warn('[Meow Pantry] 旧数据页没有清理完', error);
+      return removed;
+    }).then(function (count) {
+      pageCleanupRunning = false;
+      return count;
+    });
+  };
+
+  // 删掉没用满 30 天的商品照片；不碰猫咪档案和就医照片（在 attachments 里）。
+  // 当前数据、页面里还没存的、恢复快照（含精简副本）里，只要还写着这张照片的 ID 就算在用。
+  // 第一次发现没用时记下时间，中途又用上就取消；全部在一个事务里核对和删除，核对不了就不删。
+  Storage.sweepUnusedPhotos = function () {
+    if (!protocol2Writable || !dbInstance || !protocol2Data || !Storage.canMutate()) return Promise.resolve(0);
+    var db = dbInstance;
+    var used = new Set();
+    function collect(text) {
+      for (var match of text.matchAll(/"([0-9a-z-]+:[1-9][0-9]*)"/g)) used.add(match[1]);
+    }
+    return new Promise(function (resolve, reject) {
+      collect(JSON.stringify(protocol2Data));
+      collect(JSON.stringify(MP.state.items));
+      [MP.STORAGE_KEYS.LOCAL_STATE, MP.STORAGE_KEYS.PRE_RESTORE_SNAPSHOT].forEach(function (key) {
+        collect(global.localStorage.getItem(key) || '');
+      });
+      var markerText = protocol2MarkerText;
+      var removed = 0;
+      var tx = db.transaction([MP.IDB_CONFIG.STORE, MP.IDB_CONFIG.PHOTOS], 'readwrite');
+      var store = tx.objectStore(MP.IDB_CONFIG.STORE);
+      var photos = tx.objectStore(MP.IDB_CONFIG.PHOTOS);
+      var marker = store.get(MP.STORAGE_KEYS.IDB_COMMIT);
+      var snapshot = requestSnapshot(tx, store);
+      var cleanup = store.get(photoCleanupKey);
+      var keys = photos.getAllKeys();
+      keys.onsuccess = function () {
+        // 别的页面刚保存过，或者快照读不懂：不知道哪些还在用，这次不动
+        if (marker.result !== markerText || !['undefined', 'string'].includes(typeof snapshot.result)) return;
+        collect(snapshot.result || '');
+        var record = cleanup.result;
+        var before = record && record.version === 1 && record.unused && typeof record.unused === 'object' ? record.unused : {};
+        var unused = {};
+        var now = Date.now();
+        keys.result.forEach(function (id) {
+          if (!MP.isPhotoId(id) || used.has(id)) return;
+          var since = Number.isFinite(before[id]) && before[id] <= now ? before[id] : now;
+          if (now - since < PHOTO_CLEANUP_GRACE) { unused[id] = since; return; }
+          photos.delete(id);
+          removed++;
+        });
+        if (JSON.stringify(unused) !== JSON.stringify(before)) store.put({version: 1, unused: unused}, photoCleanupKey);
+      };
+      tx.oncomplete = function () { resolve(removed); };
+      tx.onabort = function () { reject(tx.error || new Error('Photo cleanup aborted')); };
+    }).catch(function (error) {
+      console.warn('[Meow Pantry] 没用的照片没有清理完', error);
+      return 0;
+    });
+  };
+
+  Storage.sweepUnused = function () {
+    return Storage.sweepOldPages().then(Storage.sweepUnusedPhotos);
+  };
+
+  function readCommitId(markerText) {
+    try { return JSON.parse(markerText).commitId; }
+    catch (error) { return ''; }
+  }
+
+  // 请浏览器不要在空间紧张时清掉数据。不支持或没同意都照常使用。
+  Storage.requestPersistence = async function () {
+    var manager = global.navigator && global.navigator.storage;
+    if (!manager || typeof manager.persist !== 'function') return false;
+    try { return (typeof manager.persisted === 'function' && await manager.persisted()) || await manager.persist(); }
+    catch (error) { return false; }
+  };
 
   function invalidateAuthorityRead() {
     if (authorityReadController) authorityReadController.abort();
@@ -1587,6 +1728,18 @@
           };
           request.onerror = function () { abort(request.error || new Error('Could not inspect immutable protocol 2 key')); };
         });
+      }
+
+      // keep：从 markedAt 起用过的所有页；current：最新提交用的页。
+      // 上一次提交不是由会记账的版本写的（commitId 接不上）就重新开始计时，不会误删它用到的页。
+      function nextPageCleanup(record, baseCommitId, publication) {
+        var current = publication.rootEntries.map(function (entry) { return entry[0]; });
+        var commitId = publication.marker.commitId;
+        if (!validPageCleanup(record) || record.commitId !== baseCommitId) {
+          return {version: 1, commitId: commitId, markedAt: Date.now(), swept: false, keep: current, current: current};
+        }
+        return {version: 1, commitId: commitId, markedAt: record.markedAt, swept: record.swept,
+          keep: Array.from(new Set(record.keep.concat(current))), current: current};
       }
 
       function writeProtocol2Attachments(tx, rows, finish, abort) {
@@ -1734,6 +1887,7 @@
             }).then(function (publication) {
               var tx;
               var settled = false;
+              var cleanupDue = false;
               var abortReason = null;
               var conflictReason = null;
               function finish(ok, outcome, error) {
@@ -1837,7 +1991,16 @@
                         writePhotos(tx, blobs, allPhotos, previousItems || [], function () {
                           if (options && options.snapshot) writeSnapshot(tx, JSON.stringify(options.snapshot));
                           function publish() {
-                            store.put(publication.markerText, MP.STORAGE_KEYS.IDB_COMMIT);
+                            var cleanup = store.get(pageCleanupKey);
+                            cleanup.onsuccess = function () {
+                              try {
+                                var record = nextPageCleanup(cleanup.result, baseMarker.commitId, publication);
+                                cleanupDue = Date.now() - record.markedAt >= PAGE_CLEANUP_GRACE;
+                                store.put(record, pageCleanupKey);
+                                store.put(publication.markerText, MP.STORAGE_KEYS.IDB_COMMIT);
+                              } catch (error) { abort(error); }
+                            };
+                            cleanup.onerror = function () { abort(cleanup.error || new Error('Could not read the page cleanup record')); };
                           }
                           if (options && options.restoreJobId) {
                             finalizeRestoreJob(tx, options.restoreJobId, options.restoreJobDigest,
@@ -1918,6 +2081,7 @@
                   MP.state.storageHealth.lsAvailable = mirrored;
                   lastFullContent = memoryContent(source);
                   finish(true, mirrored ? 'idb-with-reference' : 'idb-full');
+                  if (cleanupDue) Storage.sweepOldPages();
                 };
                 tx.onabort = function () {
                   finish(false, conflictReason ? 'conflict' : 'failed',
@@ -6017,6 +6181,7 @@
       items: Domain.reconcileBatches(items, true), logs: logs, stockHistory: history,
       cats: cats, weightRecords: weightRecords, medicalRecords: medicalRecords,
       dailyFeedGrams: backup.settings && backup.settings.dailyFeedGrams,
+      pastFeedGrams: backup.settings && backup.settings.pastFeedGrams,
       mealPlans: backup.settings && backup.settings.mealPlans
     };
   }
@@ -6127,10 +6292,16 @@
           mergedFeedGrams = mergedSettings.settings.dailyFeedGrams;
           changed = changed || JSON.stringify(mergedFeedGrams) !== JSON.stringify(st.settings.dailyFeedGrams);
         }
+        // 以前的每日喂食量保留本机的，本机没有才用备份里的；合并后目标变了，本机以前的日子仍按原来的。
+        var mergedPast = plan.settings || (st.settings.pastFeedGrams || []).length ? st.settings.pastFeedGrams : plan.pastFeedGrams;
+        if (JSON.stringify(mergedFeedGrams) !== JSON.stringify(st.settings.dailyFeedGrams)) {
+          mergedPast = Domain.keepPastFeedGrams({ pastFeedGrams: mergedPast, dailyFeedGrams: st.settings.dailyFeedGrams }, st.logs);
+        }
+        changed = changed || JSON.stringify(mergedPast || []) !== JSON.stringify(st.settings.pastFeedGrams || []);
         // 喂食餐单整份带入，不逐顿合并；本机已经有餐单就保留本机的。
         var mergedMealPlans = !st.settings.mealPlans && plan.mealPlans ? { mealPlans: plan.mealPlans } : null;
         changed = changed || Boolean(mergedMealPlans);
-        var mergeSettings = Object.assign({}, st.settings, mergedMealPlans, {
+        var mergeSettings = Object.assign({}, st.settings, mergedMealPlans, mergedPast && { pastFeedGrams: mergedPast }, {
           dailyFeedGrams: mergedFeedGrams,
           unsavedChangesCount: (Number(st.settings.unsavedChangesCount) || 0) + (changed ? 1 : 0)
         });

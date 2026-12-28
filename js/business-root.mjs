@@ -209,7 +209,8 @@ export async function buildBusinessRoot(source, {previous, subtle, allowMedicalR
     const overhead = utf8(canonicalJSON({kind: 'leaf', module, records: []})).length;
     let nodes = [];
     for (const group of alignGroups(entries, oldLevels[0] ?? [], node => node.rows, row => row.key)) {
-      const chunks = splitByLimit(group.entries, row => row.size + 1, byteLimit - overhead + 1, countLimit, group.prepend);
+      // 没有上一次的分页可以对照时，也从最旧的一头开始切：新记录加在最前面，旧的页内容不变，不用重写。
+      const chunks = splitByLimit(group.entries, row => row.size + 1, byteLimit - overhead + 1, countLimit, group.prepend || !group.old);
       for (const [index, chunk] of chunks.entries()) {
         const prior = group.old;
         const identity = index === (group.prepend ? chunks.length - 1 : 0) ? prior : undefined;
@@ -231,7 +232,7 @@ export async function buildBusinessRoot(source, {previous, subtle, allowMedicalR
     for (let depth = 1; nodes.length > 1; depth++) {
       const parents = [];
       for (const group of alignGroups(nodes, oldLevels[depth] ?? [], node => node.children, node => node.previous, node => node)) {
-        const chunks = splitByLimit(group.entries, () => 0, 0, fanout, group.prepend);
+        const chunks = splitByLimit(group.entries, () => 0, 0, fanout, group.prepend || !group.old);
         for (const [index, children] of chunks.entries()) {
           const prior = group.old;
           const previousNode = index === (group.prepend ? chunks.length - 1 : 0) ? prior : undefined;

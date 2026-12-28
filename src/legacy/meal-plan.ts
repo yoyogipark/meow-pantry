@@ -3,7 +3,7 @@
 import { tookStock } from '../actions/logs';
 import type { FoodCategory } from '../core/forecast';
 import {
-  awayOn, closestPlan, dailyAverage, dayEntry, foodGrams, mealOn, mealSlots, noTargets, planCategories, planOn, planTargets, putDay, readBook, skipsOn, suggestPlans, targetsOn, withoutSkipped,
+  awayOn, closestPlan, dailyAverage, dayEntry, foodGrams, mealOn, mealSlots, noTargets, planCategories, planOn, planTargets, putDay, readBook, recentAverage, skipsOn, suggestPlans, targetsOn, withoutSkipped,
   type FedRow, type MealPlan, type PlanBook, type PlanFood, type PlanMeal, type PlanOption, type PlanSlot, type RowSlot, type Targets
 } from '../core/meal-plan';
 import { mealCategory } from './daily-view';
@@ -363,11 +363,11 @@ function liveTargets(app: LegacyApp, book: PlanBook, today: string): Targets {
   return targets;
 }
 
-/** 合计和历史拿来比较的目标。没有餐单的日子用设置里的每日喂食量。 */
+/** 合计和历史拿来比较的目标。没有餐单的日子用当时的每日喂食量。 */
 export function dayTargets(app: LegacyApp, date: string): Partial<Record<FoodCategory, number>> {
   const book = bookOf(app), planned = targetsOn(book, date);
   if (awayOn(book, date)) return {};
-  if (!planned) return app.state.settings.dailyFeedGrams || {};
+  if (!planned) return app.Domain.feedGramsOn(app.state.settings, date);
   return book.enabled && date === app.Utils.getFeedingDate() ? liveTargets(app, book, date) : closestOn(app, book, date)?.targets ?? {};
 }
 /** 过去这一天和哪份餐单比；没有相符的是空字符串。 */
@@ -421,19 +421,27 @@ export function rememberToday(app: LegacyApp, book: PlanBook): void {
   else if (planCategories.some(category => targets[category] !== entry.targets[category])) putDay(book, { date: today, planId: entry.planId, targets: entry.targets, dayTargets: targets });
 }
 
-/** 预测库存用的每天克数。average：按最近实际吃的平均。 */
-export function dailyRate(app: LegacyApp): { grams: Partial<Record<FoodCategory, number>>; planned: boolean; average: boolean } {
-  const book = bookOf(app);
-  if (!book.enabled) return { grams: app.state.settings.dailyFeedGrams, planned: false, average: false };
-  const today = app.Utils.getFeedingDate(), from = app.Utils.shiftDaysFromDate(today, -14), eaten = new Map<string, Targets>();
+/** 预测库存用的每天克数。average：几份餐单，按最近实际吃的平均；guessed：没设每日量，按最近吃的估算的几类。 */
+export function dailyRate(app: LegacyApp): { grams: Partial<Record<FoodCategory, number>>; planned: boolean; average: boolean; guessed: FoodCategory[] } {
+  const book = bookOf(app), { eaten, unclear } = recentlyEaten(app, book);
+  if (book.enabled) return { grams: dailyAverage(book.plans.map(plan => targetsOfPlan(app, plan)), eaten), planned: true, average: book.plans.length > 1, guessed: [] };
+  const set = app.state.settings.dailyFeedGrams, recent = recentAverage(eaten);
+  // 有份量换不成克的，算出来会偏少，天数就说长了：不估
+  const guessed = planCategories.filter(category => !(Number(set[category]) > 0) && recent[category] > 0 && !unclear.has(category));
+  return { grams: { ...set, ...Object.fromEntries(guessed.map(category => [category, recent[category]])) }, planned: false, average: false, guessed };
+}
+/** 最近 14 天每天吃了多少，今天和出门的日子不算。unclear：有份量换不成克的几类。 */
+function recentlyEaten(app: LegacyApp, book: PlanBook): { eaten: Targets[]; unclear: Set<FoodCategory> } {
+  const today = app.Utils.getFeedingDate(), from = app.Utils.shiftDaysFromDate(today, -14), eaten = new Map<string, Targets>(), unclear = new Set<FoodCategory>();
   for (const log of app.state.logs) {
     const category = log.date >= from && log.date < today && !awayOn(book, log.date) ? staple(app, log) : '';
     if (!category) continue;
-    const day = eaten.get(log.date) ?? noTargets();
-    day[category] += app.UI.getFeedingAmount(log).grams ?? 0;
+    const day = eaten.get(log.date) ?? noTargets(), { grams } = app.UI.getFeedingAmount(log);
+    if (grams === null) unclear.add(category);
+    day[category] += grams ?? 0;
     eaten.set(log.date, day);
   }
-  return { grams: dailyAverage(book.plans.map(plan => targetsOfPlan(app, plan)), Array.from(eaten.values())), planned: true, average: book.plans.length > 1 };
+  return { eaten: Array.from(eaten.values()), unclear };
 }
 
 // ---- 先填好 ----
