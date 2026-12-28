@@ -123,7 +123,10 @@ function foodTotals(app: LegacyApp, foods: LegacyLog[]): string {
   }).join(' · ');
 }
 
-/** 和每日目标比较。只要有一笔份量不确定就不判断；零食不算，目标只加当天喂过的类别。 */
+/** 比哪一类吃得多用：湿粮大部分是水，约四克才抵一克猫粮。只用来挑，不用来算是否达标。 */
+const dryWeight = (category: string, grams: number) => category === 'can' ? grams / 4 : grams;
+
+/** 和每日目标比较。只要有一笔份量不确定就不判断；零食不算。用餐单的日子把喂过的几类加起来比，没用餐单的只看主要吃的那一类。 */
 function targetStatus(app: LegacyApp, foods: LegacyLog[], date: string, today: string): { key: 'ok' | 'low' | 'over' | 'away'; label: string } | null {
   if (isAway(app, date)) return { key: 'away', label: '出门' };
   const targets: Partial<Record<string, number>> = dayTargets(app, date);
@@ -134,17 +137,18 @@ function targetStatus(app: LegacyApp, foods: LegacyLog[], date: string, today: s
     if (grams === null || estimated) return null;
     eaten.set(log.category, (eaten.get(log.category) ?? 0) + grams);
   }
-  const each = Array.from(eaten, ([category, grams]) => ({ grams, target: Math.max(0, Number(targets[category]) || 0) }));
-  const total = each.reduce((sum, { grams, target }) => ({ grams: sum.grams + grams, target: sum.target + target }), { grams: 0, target: 0 });
-  if (!(total.target > 0)) return null;
-  const judge = ({ grams, target }: typeof total) =>
-    grams > target ? { key: 'over' as const, label: '超' + app.Utils.formatQuantity(grams - target, '克') }
+  const each = Array.from(eaten, ([category, grams]) => ({ category, grams, target: Math.max(0, Number(targets[category]) || 0) }));
+  const judge = ({ grams, target }: { grams: number; target: number }) =>
+    !(target > 0) ? null : grams > target ? { key: 'over' as const, label: '超' + app.Utils.formatQuantity(grams - target, '克') }
       : date === today ? null : grams >= target * 0.9 ? { key: 'ok' as const, label: '达标' } : { key: 'low' as const, label: '偏少' };
-  const status = judge(total);
-  if (status?.key !== 'low' || plannedOn(app, date)) return status;
-  // 没用餐单的日子，设置里每一类的量是各自的：猫粮够了、顺手加一点冻干，不因为冻干没吃满就算少
-  const [main] = each.filter(({ target }) => target > 0).sort((a, b) => b.grams / b.target - a.grams / a.target);
-  return judge(main!);
+  if (plannedOn(app, date)) {
+    return judge(each.reduce((sum, { grams, target }) => ({ grams: sum.grams + grams, target: sum.target + target }), { grams: 0, target: 0 }));
+  }
+  // 没用餐单的日子不知道打算怎么搭配，几类的目标不能加在一起比
+  const [main] = each.sort((a, b) => dryWeight(b.category, b.grams) - dryWeight(a.category, a.grams));
+  const status = main ? judge(main) : null;
+  // 混着吃、主要那类没到量：可能是别的补上了，不下结论
+  return each.length > 1 && status?.key === 'low' ? null : status;
 }
 
 /** 例如「梳毛 ×2 · 剪指甲」。 */

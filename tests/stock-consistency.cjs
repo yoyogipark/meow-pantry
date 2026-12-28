@@ -4891,7 +4891,7 @@ async function run() {
       assert.equal(historyDay('2026-12-01').querySelector('.daily-history-foods').textContent, '4次 · 同名食品、冻干食品 等3种', '同名的只写一次');
       assert.equal(historyDay('2026-12-01').querySelector('.daily-history-totals').textContent,
         '猫粮 68g · 湿粮 12g · 冻干 2g');
-      assert.equal(historyDay('2026-12-01').querySelector('.daily-history-status').textContent, '超17g');
+      assert.equal(historyDay('2026-12-01').querySelector('.daily-history-status').textContent, '超18g');
       assert.match(historyDay('2026-12-01').querySelector('.daily-history-cat[data-record-type="nursing"]').textContent, /梳毛 ×2/);
       assert.match(historyDay('2026-12-01').querySelector('.daily-history-cat[data-record-type="medication"]').textContent, /测试药品 ×2/);
       assert.equal(historyDay('2026-12-01').querySelector('.daily-history-today').textContent, '今天');
@@ -4947,13 +4947,25 @@ async function run() {
       const judged = (...amounts) => {
         state.logs = amounts.map(([category, amount], index) => log('judge-' + index, { date: '2026-11-29', category, name: category, amount }));
         ui.renderDailyView();
-        return historyDay('2026-11-29').querySelector('.daily-history-status').textContent;
+        return historyDay('2026-11-29').querySelector('.daily-history-status')?.textContent ?? '';
       };
       // 没用餐单时，主要吃的那种够了就行，顺手加一点别的不算少
       assert.equal(judged(['dry', '55g'], ['freeze', '1g']), '达标');
       assert.equal(judged(['dry', '59g'], ['freeze', '1g']), '超4g', '和只吃 59g 猫粮的那天一样');
-      assert.equal(judged(['dry', '21g'], ['freeze', '9g']), '偏少');
-      assert.equal(judged(['dry', '47g'], ['freeze', '1g']), '偏少');
+      // 混着吃、主要那种没到量：不下结论
+      assert.equal(judged(['dry', '21g'], ['freeze', '9g']), '');
+      assert.equal(judged(['dry', '47g'], ['freeze', '1g']), '');
+      assert.equal(judged(['dry', '28g'], ['can', '50g']), '', '猫粮、湿粮各吃一半，不写偏少');
+      assert.equal(judged(['dry', '10g'], ['freeze', '30g']), '达标', '主要吃冻干的日子看冻干');
+      assert.equal(judged(['dry', '55g'], ['can', '60g']), '达标', '湿粮水多，克数大也不算主要吃的');
+      assert.equal(judged(['dry', '10g'], ['can', '110g']), '超10g');
+      // 只吃一种：照旧
+      assert.equal(judged(['dry', '40g']), '偏少');
+      assert.equal(judged(['can', '95g']), '达标');
+      state.settings.dailyFeedGrams = { dry: 50, can: 80, freeze: 10 };
+      assert.equal(judged(['dry', '28g'], ['freeze', '15g']), '', '猫粮才吃一半多，不写超5g');
+      state.settings.dailyFeedGrams = { dry: 0, can: 100, freeze: 30 };
+      assert.equal(judged(['dry', '40g'], ['freeze', '1g']), '', '主要吃的没设目标就不判断');
       state.settings.dailyFeedGrams = dailyGrams;
       ui.closeDailyHistory();
     } finally {
