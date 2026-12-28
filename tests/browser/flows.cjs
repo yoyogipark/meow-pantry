@@ -1271,6 +1271,38 @@ const flows = {
     assert.deepEqual(await quick(), [], '餐单里都有，整块不显示');
   },
 
+  async '餐单：同一顿多喂了一次，小卡写次数和最近的时间；一起记的几样算一次'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addDry();
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.saveMealPlan();
+    const give = (...logs) => page.evaluate(added => new Promise(resolve => {
+      const { state, Storage, UI } = MeowPantry;
+      state.logs = [...added.map(([fedAt, name], index) => ({ id: 'more-' + index, date: '2026-12-02', category: 'dry', brand: '流程牌', name, amount: '5g', mealSlot: 'breakfast', fedAt })), ...state.logs.filter(log => !log.id.startsWith('more-'))];
+      Storage.saveToStorage(false, () => { UI.renderAll(); resolve(); });
+    }), logs);
+    await give(['2026-12-02T08:10', '鸡肉猫粮'], ['2026-12-02T08:10', '牛肉猫粮']);
+    assert.match(await app.todayMeal('breakfast'), /^早餐 08:10$/, '一起记的两样算一次');
+    // 不管哪条先存进来，都写最近一次
+    for (const times of [['08:10', '09:25'], ['09:25', '08:10']]) {
+      await give(...times.map(time => ['2026-12-02T' + time, '鸡肉猫粮']));
+      assert.match(await app.todayMeal('breakfast'), /^早餐 ?×2 09:25$/);
+    }
+    await give(['2026-12-02T09:25', '鸡肉猫粮'], ['2026-12-03T00:21', '鸡肉猫粮']);
+    assert.match(await app.todayMeal('breakfast'), /^早餐 ?×2 00:21$/, '过了零点的排在后面');
+    // 短备注跟在商品名后面，长的单独一行
+    const place = note => page.evaluate(text => {
+      MeowPantry.state.logs[0].note = text;
+      MeowPantry.UI.renderAll();
+      const shown = Array.from(document.querySelectorAll('#dailyFeedTimeline .daily-record-note'));
+      return shown.map(label => [label.textContent, Boolean(label.closest('.daily-record-name'))]);
+    }, note);
+    assert.deepEqual(await place('泡水'), [['泡水', true]]);
+    assert.deepEqual(await place('只吃了一半，剩下的睡前再喂'), [['只吃了一半，剩下的睡前再喂', false]]);
+  },
+
   async '餐单：零食写一次，每份都有；不算正餐，能记好几次'(app) {
     await app.clearSamples();
     await app.addDry();

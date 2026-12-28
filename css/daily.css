@@ -141,7 +141,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   font-size: var(--fs-label-sm); font-weight: var(--fw-heavy); line-height: 14px; white-space: nowrap;
 }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary .med-reminder-copy > p {
-  margin-top: var(--space-2); color: var(--muted); font-size: var(--fs-support); line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  margin-top: var(--space-2); color: var(--muted); font-size: var(--fs-support); line-height: 16px; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance;
 }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-arrow { flex: 0 0 18px; width: 18px; height: 18px; color: var(--muted); }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-arrow > span { width: 8px; height: 8px; border-width: 0 2px 2px 0; }
@@ -460,6 +460,8 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .daily-record .daily-record-more { color: var(--record-faint); }
 .daily-record .daily-record-more svg { width: 16px; height: 16px; }
 /* 自己写的备注贴成小便签，有多少字就多长 */
+/* 6 个字以内的跟在商品名后面，小一点，不多占一行 */
+.daily-record-note--short { display: inline-block; margin-left: var(--space-2); padding: 0 var(--space-6); border-radius: var(--radius-4) var(--radius-4) var(--radius-6) var(--radius-4); background: var(--meal-paper-yellow); box-shadow: var(--mood-note-shadow); font-size: var(--fs-caption); font-weight: var(--fw-regular); line-height: 17px; vertical-align: 1px; white-space: nowrap; transform: rotate(-.6deg); }
 .daily-record-copy > .daily-record-note {
   grid-column: 3 / -1; grid-row: 3; box-sizing: border-box; max-width: 100%; margin-top: var(--space-6); justify-self: start; padding: 3px var(--space-10) var(--space-4); border-radius: var(--radius-4) var(--radius-4) var(--radius-10) var(--radius-4); background: var(--meal-paper-yellow); box-shadow: var(--mood-note-shadow);
   color: var(--text-title); font-size: var(--fs-label); line-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere; transform: rotate(-.6deg);

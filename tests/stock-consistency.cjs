@@ -4958,7 +4958,7 @@ async function run() {
   renderEveryTab();
   assert.equal(el('dailyMedReminders').querySelectorAll('.med-reminder-card').length, 1);
   assert.ok(!el('dailyMedReminders').querySelector('details').open);
-  assert.equal(el('dailyMedReminders').querySelector('summary .med-reminder-copy p').textContent, '另 1 项');
+  assert.equal(el('dailyMedReminders').querySelector('summary .med-reminder-copy p').textContent, '外驱 7天后');
   assert.match(el('dailyMedReminders').textContent, /大宠爱 外驱还有 7 天/);
   assert.ok(el('dailyMedReminders').querySelector('[data-reminder-tone="warning"]'));
   assert.equal(el('pantryOverdueMedReminder'), null);
@@ -5007,7 +5007,7 @@ async function run() {
   ];
   ui.renderMedReminderBanner();
   assert.equal(el('dailyMedReminders').querySelector('summary .med-reminder-copy strong').textContent, '2 项护理提醒');
-  assert.equal(el('dailyMedReminders').querySelector('summary .med-reminder-copy p').textContent, '另 2 项');
+  assert.equal(el('dailyMedReminders').querySelector('summary .med-reminder-copy p').textContent, '梳毛 3天后 · 刷牙 4天后');
   assert.deepEqual(Array.from(el('dailyMedReminders').querySelectorAll('.med-reminder-list .med-reminder-icon use'),
     use => use.getAttribute('href')), ['#nursing-comb', '#nursing-toothbrush']);
   assert.ok(!el('dailyMedReminders').querySelector('details').open);
@@ -5256,7 +5256,7 @@ async function run() {
   assert.equal(nursing.deductedFrac, 0);
   assert.equal(nursing.note, '状态配合');
   const nursingRows = Array.from(el('dailyFeedTimeline').querySelectorAll('.daily-record--nursing'));
-  assert.deepEqual(nursingRows.map(row => row.querySelector('.daily-record-name').textContent), ['梳毛', '擦脚']);
+  assert.deepEqual(nursingRows.map(row => row.querySelector('.daily-record-name').textContent), ['梳毛 状态配合', '擦脚 状态配合'], '短备注跟在名字后面');
   assert.deepEqual(nursingRows.map(row => row.querySelector('.daily-record-amount strong').textContent), ['1次', '1次']);
   assert.ok(nursingRows.every(row => /^\d{2}:\d{2}$/.test(row.querySelector('.daily-record-time').textContent)));
   assert.ok(nursingRows.every(row => !row.querySelector('.daily-record-amount svg') &&

@@ -6,7 +6,7 @@ import type { FoodRowView, MealMini, SkipView, TodayPlan, TodayFood } from '../u
 import { newsText } from './auto-feed';
 import { countPieces } from './feeding-amount';
 import type { LegacyApp, LegacyItem, LegacyLog } from './globals';
-import { amountText, bookOf, choiceName, choicesFor, fedExtra, fedOn, hasStarted, isLate, mealsToday, pieceText, sameProduct, skippedToday, slotNames, slotsToday, snacksOn, stockChoices, targetsOfPlan, whyMissing, type StockChoice } from './meal-plan';
+import { amountText, bookOf, choiceName, choicesFor, fedExtra, fedOn, hasStarted, isLate, mealsToday, pieceText, sameProduct, skippedToday, slotNames, slotsToday, snacksOn, stockChoices, targetsOfPlan, timesFed, whyMissing, type StockChoice } from './meal-plan';
 import { countsWhole, unitGrams, usageUnitOf } from './feed-portion';
 import { coverOf } from './pantry-cards';
 
@@ -102,7 +102,7 @@ export function buildPlanCard(app: LegacyApp, viewing: RowSlot | '', trip: strin
         slot, label: slotNames[slot], fed: !!logs, skipped: false, late,
         // 罐头要选是哪一罐，不会自动补，照旧提醒
         usual: late && !!book.auto && [food, ...more].every(one => one && (one.category !== 'can' || one.name)),
-        times: slot === 'snack' && given.length > 1 ? given.length : undefined,
+        times: logs && timesFed(logs) > 1 ? timesFed(logs) : undefined,
         value: logs || !food ? { number: time || '已喂', unit: '' } : more.length ? { number: String(more.length + 1), unit: '样' } : splitAmount(amountText(app, food, choicesFor(app, food)[0]?.item.unit))
       };
     }),
@@ -114,8 +114,8 @@ export function buildPlanCard(app: LegacyApp, viewing: RowSlot | '', trip: strin
 
 /** 大卡上写今天给过几次、一共多少。要短，份量到两位数也不截断。 */
 function givenText(app: LegacyApp, given: readonly LegacyLog[]): string {
-  const total = givenTotal(app, given), times = app.Utils.formatQuantity(given.length, '次');
-  return !total ? '已给 ' + times : given.length === 1 ? '已给 ' + total : `${times} · 共 ${total}`;
+  const total = givenTotal(app, given), count = timesFed(given), times = app.Utils.formatQuantity(count, '次');
+  return !total ? '已给 ' + times : count === 1 ? '已给 ' + total : `${times} · 共 ${total}`;
 }
 
 /** 今天给的零食一共多少；几种单位加不起来，或者有份量不清楚的，不写。 */

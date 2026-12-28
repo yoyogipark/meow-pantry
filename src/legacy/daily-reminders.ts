@@ -36,14 +36,14 @@ export function buildRemindersView(app: LegacyApp, due: Due[]): RemindersView | 
   if (!due.length) return null;
   const today = app.Utils.getTodayStr();
   const nursing = due.filter(entry => app.Domain.getCareType(entry.log) === 'nursing').length;
-  const urgent = due.filter(entry => entry.days <= 0).slice(0, 2)
-    .map(({ product, days }) => `${product.name} ${days < 0 ? `逾期 ${-days} 天` : '今天'}`);
-  const others = due.length - urgent.length;
+  // 收起时写最近的两项，不管到没到日子；再多的写「另 N 项」
+  const nearest = due.slice(0, 2).map(({ product, days }) => `${product.name} ${days < 0 ? `逾期 ${-days} 天` : days ? days + '天后' : '今天'}`);
+  const others = due.length - nearest.length;
   const overdue = due.filter(entry => entry.days < 0).length;
   return {
     title: `${due.length} 项${nursing === due.length ? '护理' : nursing ? '待办' : '用药'}提醒`,
     overdue: overdue ? overdue + '项逾期' : '',
-    summary: [...urgent, ...(others ? [`另 ${others} 项`] : [])].join(' · '),
+    summary: [...nearest, ...(others ? [`另 ${others} 项`] : [])].join(' · '),
     tone: reminderTone(due[0]!.days),
     entries: due.map(entry => reminder(app, entry, today))
   };

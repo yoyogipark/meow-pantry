@@ -33,7 +33,7 @@ export interface MealMini {
   late: boolean;
   /** 打开了「照常喂不用记」：没记也会按餐单补上，不催。 */
   usual: boolean;
-  /** 今天给了几次：零食两次以上才有，写在名字旁边。 */
+  /** 今天喂了几次：两次以上才有，写在名字旁边。 */
   times?: number;
   /** 喂过的写最近一次几点，没喂的写份量。 */
   value: { number: string; unit: string };

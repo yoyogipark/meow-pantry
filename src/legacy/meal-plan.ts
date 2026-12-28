@@ -60,12 +60,24 @@ export function fedOn(app: LegacyApp, date: string): Map<PlanSlot, LegacyLog[]> 
     const slot = app.Utils.normalizeMealSlot(log.mealSlot) as PlanSlot;
     if (log.date === date && mealSlots.includes(slot) && staple(app, log)) fed.set(slot, [log, ...fed.get(slot) ?? []]);
   }
+  for (const logs of fed.values()) logs.sort(latestFirst);
   return fed;
+}
+const latestFirst = (a: LegacyLog, b: LegacyLog) => String(b.fedAt || '').localeCompare(String(a.fedAt || ''));
+
+/** 喂了几次：同一时间一起记的几样算一次；同一款记了两条，就是两次。 */
+export function timesFed(logs: readonly LegacyLog[]): number {
+  const byTime = new Map<string, Map<string, number>>();
+  for (const { fedAt, brand, name } of logs) {
+    const foods = byTime.get(fedAt || '') ?? new Map<string, number>(), key = JSON.stringify([brand, name]);
+    byTime.set(fedAt || '', foods.set(key, (foods.get(key) ?? 0) + 1));
+  }
+  return Array.from(byTime.values()).reduce((sum, foods) => sum + Math.max(...foods.values()), 0);
 }
 
 /** 这一天给过的零食，最近的在前。不管记在哪个时段；多喂的正餐不算。 */
 export const snacksOn = (app: LegacyApp, date: string): LegacyLog[] => app.state.logs.filter(log => log.date === date && isFoodLog(app, log) && mealCategory(app, log) === 'treat')
-  .sort((a, b) => String(b.fedAt).localeCompare(String(a.fedAt)));
+  .sort(latestFirst);
 
 /** 下一顿的时段已经开始：这一顿是补记，时间要用户确认。 */
 export function isLate(app: LegacyApp, slot: RowSlot, slots: readonly PlanSlot[]): boolean {
