@@ -4,7 +4,7 @@ import type { CareDay, CareMonth, HistoryBlock, HistoryDay, HistoryFilter, Histo
 import { careReminder, careTime, createdAt, feedingTime, isCareLog, knownBrand, mealCategory, nursingProjects, recordType, recordTypes, sortedRecords, staples, timeLabel } from './daily-view';
 import { correctedAmount, countPieces, isFoodLog, logProduct } from './feeding-amount';
 import type { LegacyApp, LegacyLog } from './globals';
-import { dayTargets, isAway } from './meal-plan';
+import { dayTargets, isAway, plannedOn } from './meal-plan';
 
 export function buildHistoryView(app: LegacyApp, logsByDate: Map<string, LegacyLog[]>, filter: HistoryFilter, limit: number, today: string): HistoryView {
   const { Utils, Storage } = app;
@@ -126,20 +126,25 @@ function foodTotals(app: LegacyApp, foods: LegacyLog[]): string {
 /** 和每日目标比较。只要有一笔份量不确定就不判断；零食不算，目标只加当天喂过的类别。 */
 function targetStatus(app: LegacyApp, foods: LegacyLog[], date: string, today: string): { key: 'ok' | 'low' | 'over' | 'away'; label: string } | null {
   if (isAway(app, date)) return { key: 'away', label: '出门' };
-  const targets = dayTargets(app, date);
-  const meals = foods.filter(log => mealCategory(app, log) !== 'treat');
-  let eaten = 0;
-  for (const log of meals) {
+  const targets: Partial<Record<string, number>> = dayTargets(app, date);
+  const eaten = new Map<string, number>();
+  for (const log of foods) {
+    if (mealCategory(app, log) === 'treat') continue;
     const { grams, estimated } = app.UI.getFeedingAmount(log);
     if (grams === null || estimated) return null;
-    eaten += grams;
+    eaten.set(log.category, (eaten.get(log.category) ?? 0) + grams);
   }
-  const target = Array.from(new Set(meals.map(log => log.category)))
-    .reduce((sum, category) => sum + Math.max(0, Number((targets as Partial<Record<string, number>>)[category]) || 0), 0);
-  if (!(target > 0)) return null;
-  if (eaten > target) return { key: 'over', label: '超' + app.Utils.formatQuantity(eaten - target, '克') };
-  if (date === today) return null;
-  return eaten >= target * 0.9 ? { key: 'ok', label: '达标' } : { key: 'low', label: '偏少' };
+  const each = Array.from(eaten, ([category, grams]) => ({ grams, target: Math.max(0, Number(targets[category]) || 0) }));
+  const total = each.reduce((sum, { grams, target }) => ({ grams: sum.grams + grams, target: sum.target + target }), { grams: 0, target: 0 });
+  if (!(total.target > 0)) return null;
+  const judge = ({ grams, target }: typeof total) =>
+    grams > target ? { key: 'over' as const, label: '超' + app.Utils.formatQuantity(grams - target, '克') }
+      : date === today ? null : grams >= target * 0.9 ? { key: 'ok' as const, label: '达标' } : { key: 'low' as const, label: '偏少' };
+  const status = judge(total);
+  if (status?.key !== 'low' || plannedOn(app, date)) return status;
+  // 没用餐单的日子，设置里每一类的量是各自的：猫粮够了、顺手加一点冻干，不因为冻干没吃满就算少
+  const [main] = each.filter(({ target }) => target > 0).sort((a, b) => b.grams / b.target - a.grams / a.target);
+  return judge(main!);
 }
 
 /** 例如「梳毛 ×2 · 剪指甲」。 */

@@ -4942,6 +4942,19 @@ async function run() {
       ui.renderDailyView();
       assert.equal(historyDay('2026-12-01').querySelector('.daily-history-totals').textContent, '零食 15g、6粒、半根',
         'snacks that cannot be weighed are counted in their own unit');
+      const dailyGrams = state.settings.dailyFeedGrams;
+      state.settings.dailyFeedGrams = { dry: 55, can: 100, freeze: 30 };
+      const judged = (...amounts) => {
+        state.logs = amounts.map(([category, amount], index) => log('judge-' + index, { date: '2026-11-29', category, name: category, amount }));
+        ui.renderDailyView();
+        return historyDay('2026-11-29').querySelector('.daily-history-status').textContent;
+      };
+      // 没用餐单时，主要吃的那种够了就行，顺手加一点别的不算少
+      assert.equal(judged(['dry', '55g'], ['freeze', '1g']), '达标');
+      assert.equal(judged(['dry', '59g'], ['freeze', '1g']), '超4g', '和只吃 59g 猫粮的那天一样');
+      assert.equal(judged(['dry', '21g'], ['freeze', '9g']), '偏少');
+      assert.equal(judged(['dry', '47g'], ['freeze', '1g']), '偏少');
+      state.settings.dailyFeedGrams = dailyGrams;
       ui.closeDailyHistory();
     } finally {
       w.Date = OriginalDate;
