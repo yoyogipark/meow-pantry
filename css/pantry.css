@@ -399,7 +399,7 @@
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-thumb .item-photo-count {
   position: absolute; inset: auto 9px 18px auto; display: inline-flex; align-items: center; gap: var(--space-2);
   box-sizing: border-box; height: 18px; min-width: 0; padding: 0 5px; border-radius: var(--radius-pill);
-  background: var(--photo-count-bg); color: var(--palette-ffffff); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 18px;
+  background: var(--photo-count-bg); color: var(--fixed-white); font-size: var(--fs-micro); font-weight: var(--fw-heavy); line-height: 18px;
 }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-thumb .item-photo-count svg,
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-thumb .item-photo-count .ui-icon { width: 11px; height: 11px; margin: 0; }

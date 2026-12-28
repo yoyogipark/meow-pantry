@@ -13,7 +13,7 @@ const baselinePath = path.join(__dirname, 'style-baseline.json');
 // 只许减少的旧写法，按文件计数
 const legacy = {
   colorFunctions: {label: 'rgba()/rgb()/hsl() 死色值（阴影、遮罩也要用 tokens.css 的变量）', counts: {}},
-  palette: {label: 'var(--palette-*)（不随深色模式变化，改用语义变量，DESIGN-SYSTEM.md §2）', counts: {}},
+  palette: {label: 'var(--palette-*)（按色值起的名，改用语义变量，DESIGN-SYSTEM.md §2）', counts: {}},
   midFontSizes: {label: '中间字号（--fs-label、--fs-stat 等只在现有地方保留，TYPOGRAPHY.md §1）', counts: {}}
 };
 const count = (kind, file, amount) => { if (amount) legacy[kind].counts[file] = (legacy[kind].counts[file] || 0) + amount; };

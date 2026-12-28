@@ -114,13 +114,13 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   width: 36px; height: 66px; overflow: visible; color: var(--cat-orange); pointer-events: none;
 }
 #viewDaily #dailyHome .calendar-tray .daily-week-days [aria-current="date"] > span {
-  color: var(--palette-ffffff); font-size: var(--fs-caption); font-weight: var(--fw-bold);
+  color: var(--fixed-white); font-size: var(--fs-caption); font-weight: var(--fw-bold);
 }
 #viewDaily #dailyHome .calendar-tray .daily-week-days [aria-current="date"] strong {
-  color: var(--palette-ffffff); font-size: var(--fs-title-lg); font-weight: var(--fw-heavy);
+  color: var(--fixed-white); font-size: var(--fs-title-lg); font-weight: var(--fw-heavy);
 }
 #viewDaily #dailyHome .calendar-tray .daily-week-days [aria-current="date"] i.has-record {
-  width: 6px; height: 6px; margin-top: var(--space-2); background: var(--palette-ffffff);
+  width: 6px; height: 6px; margin-top: var(--space-2); background: var(--fixed-white);
 }
 
 /* ---------- 5. 护理提醒：白卡，标题一条淡黄；收起时只看到淡黄这条，展开后一行一项、虚线隔开 ---------- */

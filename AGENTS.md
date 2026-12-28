@@ -23,7 +23,7 @@
 | 功效徽章、功效选择 | 另读 `docs/design/effects.md` |
 
 - 改共通组件时，用到它的每一页的规范都要读。
-- 颜色只用 `css/tokens.css` 里会随深浅色切换的变量，不用 `--palette-*`；字号和字重只用 `--fs-*` / `--fw-*`；按钮和控件样式写在 `css/controls.css`，不写行内样式或死色值。
+- 颜色只用 `css/tokens.css` 里会随深浅色切换的变量，不按色值起变量名（`--palette-*`）；字号和字重只用 `--fs-*` / `--fw-*`；按钮和控件样式写在 `css/controls.css`，不写行内样式或死色值。
 - 整页表单、弹窗的固定与滚动（底栏、顶部细栏、键盘、弹窗分隔线）用共通组件：`UI.mountFormFloatBack`、`UI.enterPage` / `UI.leavePage`、`UI.bindScrollDivider`、`UI.bindFormKeyboard`、`UI.bindSheetSwipeClose`（`js/modal.js`，`DESIGN-SYSTEM.md` §21、§22）。不要每页单独写一套。
 - 规范有变化时，通用规则改 `DESIGN-SYSTEM.md` 或 `TYPOGRAPHY.md`，单页细节改对应的 `docs/design/*.md`。§ 编号不重排，代码注释里引用了它们。
 

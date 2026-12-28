@@ -439,6 +439,37 @@ const flows = {
     for (const part of ['团子·3岁7个月', '较上次+0.2kg', '脚趾发红', '1本年就诊', '1待复诊']) assert.ok(text.includes(part), '档案页应有「' + part + '」：' + text);
   },
 
+  async '猫咪档案：性别和绝育存过以后，再点一次不会清掉；原来没填的点错了能取消'(app) {
+    const { page } = app;
+    const tap = (field, value) => page.tap(`[data-field=${field}][data-value=${value}]`);
+    const chosen = () => page.evaluate(() => Array.from(document.querySelectorAll('.profile-segment-pair [aria-pressed=true]'), button => button.textContent));
+    const saved = () => page.evaluate(() => { const [cat] = MeowPantry.state.cats; return [cat.sex, cat.sterilized]; });
+    await app.clearSamples();
+    await app.tab('profile');
+    await app.createCat({ name: '团子' });
+    await app.openProfileEditor();
+    await tap('sterilized', 'true');
+    await tap('sterilized', 'true');
+    assert.deepEqual(await chosen(), [], '原来没填，点错了再点一次取消');
+    await tap('sex', 'female');
+    await tap('sterilized', 'true');
+    await page.tap('.profile-save-button');
+    await app.toast('猫咪档案已保存');
+    assert.deepEqual(await saved(), ['female', true]);
+
+    await app.openProfileEditor();
+    await tap('sex', 'female');
+    await tap('sterilized', 'true');
+    assert.deepEqual(await chosen(), ['母猫', '已绝育'], '存过的，误点不会清掉');
+    await tap('sterilized', 'false');
+    assert.deepEqual(await chosen(), ['母猫', '未绝育'], '照样可以改成另一个');
+    await tap('sterilized', 'false');
+    assert.deepEqual(await chosen(), ['母猫', '未绝育']);
+    await page.tap('.profile-save-button');
+    await app.toast('猫咪档案已保存');
+    assert.deepEqual(await saved(), ['female', false]);
+  },
+
   async '猫咪档案：照片、系统返回、护照、改体重、删除'(app) {
     const { page } = app;
     const value = css => page.evaluate(selector => document.querySelector(selector).value, css);

@@ -11,7 +11,7 @@
 - 卡片内的小标题和说明写在同一行，不加分隔线。小标题 `--fs-body` 13px / 800，说明 `--fs-support` 12px，按基线对齐。
 - 危险入口卡片：描边用 `--danger-border`，标题用 `--danger`，图标底色 `--backup-stale-bg`（深色 `--danger-soft`）。
 - 备份状态条三种颜色：该备份了 `--backup-stale-*`（红）、快到期 `--backup-due-*`（黄）、已备份 `--backup-done-*`（绿），深色下分别取 `--tone-expired / soon / fresh-*`。
-- **深浅色**：设置页只用会随深浅色切换的变量（卡片 `--page-card-*`、标题 `--text-title`、说明 `--head-muted-raw`、次按钮 `--secondary-bg` + `--text-chip`），不用 `--palette-*`。改完两种模式都要截图核对。
+- **深浅色**：设置页只用会随深浅色切换的变量（卡片 `--page-card-*`、标题 `--text-title`、说明 `--head-muted-raw`、次按钮 `--secondary-bg` + `--text-chip`），不用固定色。改完两种模式都要截图核对。
 
 ### 5.3 备份导入进度（`css/controls.css`）
 
