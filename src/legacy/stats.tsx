@@ -15,7 +15,7 @@ import { buildPalView } from './stats-pal';
 import { buildStockView, type StockToggles } from './stats-stock';
 
 const emptyStats = {
-  stock: { attentionCount: '', expired: [], feedNext: { urgent: [], surplus: [], rest: [] }, values: [], mainNotes: [], miniNotes: [], guessed: null,
+  stock: { attentionCount: '', expired: [], feedNext: { urgent: [], surplus: [], rest: [] }, values: [], mainNotes: [], miniNotes: [], sample: false, guessed: null,
     effects: { count: '', badges: [], selected: null }, timeline: { open: false, nearest: '', total: '', months: [], expanded: false, totalText: '' } },
   pal: { total: '', groups: [], tiers: [], distributionLabel: '', filter: null, reviewCount: '', records: [], pager: { ...hiddenPager, total: '' }, empty: null },
   brand: { feedCount: '', feedEmpty: null, foods: [], care: { med: null, nursing: null, supp: null, none: '', count: '0' }, shown: 'food', scopes: [], sortingByStock: false, currency: 'CNY', note: '', total: '',
@@ -66,6 +66,7 @@ export function installStats(): void {
   const actions: StatsActions = {
     turnRatingPage(page) { turnPage(app, 'tierPage', page, 'palTierCardsList', update); },
     selectTab(tab) { app.state.statsSubTab = tab; update(); },
+    addFirst: () => app.UI.openAddModal?.(),
     feed(itemId, flavorId) {
       app.UI.openFeedModal?.(itemId);
       if (!flavorId) return;

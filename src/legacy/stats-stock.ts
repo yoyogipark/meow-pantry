@@ -1,7 +1,8 @@
 // 整理「消耗与到期」要显示的内容。库存和效期的规则在旧的 domain.js 里，这里只做挑选、排序和措辞。
 
-import { leftoversInOrder } from '../core/forecast';
+import { leftoversInOrder, type FoodCategory } from '../core/forecast';
 import type { FeedItem, MainNote, MainNoteNotice, MiniNote, StockView, TimelineProduct } from '../ui/stats/types';
+import { isFirstItem } from './first-item';
 import type { LegacyApp, LegacyFlavor, LegacyItem, StockEntry } from './globals';
 import { dailyRate } from './meal-plan';
 import { coverOf } from './pantry-cards';
@@ -16,6 +17,8 @@ const effectOrder = ['日常营养', '排毛', '美毛', '补水', '泌尿', '�
 const effectListPreview = 5;
 /** 几天内到期或要吃完才算「需要处理」；更晚的看「未来到期」。 */
 const urgentDays = 7;
+/** 只有示例时，便签按这个每日量算给人看；不存进设置，别的地方也不用。 */
+const sampleDaily: Record<FoodCategory, number> = { dry: 70, can: 85, freeze: 15 };
 
 /** 开封余量填了一个 0 到 1 之间的数才算知道。 */
 const knownFraction = (fraction: number | undefined): fraction is number => fraction !== undefined && fraction > 0 && fraction < 1;
@@ -31,14 +34,16 @@ export function buildStockView(app: LegacyApp, metrics: Metrics, today: string, 
   const expired = expiredTasks(app);
   const next = feedNext(app, forecasts, today, toggles.surplusExpanded);
   const attention = expired.length + next.urgent.length + next.surplus.length;
+  const sample = state.items.length > 0 && isFirstItem(app), shown = sample ? sampleForecasts(app, rate, today) : { forecasts, rate };
   return {
     attentionCount: attention ? Utils.formatQuantity(attention, '项') : '',
     expired,
     feedNext: next,
     values: stockValues(app, metrics),
-    mainNotes: mainCategories.map(category => mainNote(app, category, metrics, forecasts, rate)),
+    mainNotes: mainCategories.map(category => mainNote(app, category, metrics, shown.forecasts, shown.rate)),
     miniNotes: miniNotes(app, metrics),
-    guessed: rate.guessed.length ? {
+    sample,
+    guessed: !sample && rate.guessed.length ? {
       category: rate.guessed[0]!,
       text: (rate.guessed.length < mainCategories.length ? rate.guessed.map(category => app.CATEGORIES[category].label).join('、') : '') + '没设每日量，按最近 14 天吃的估算'
     } : null,
@@ -200,6 +205,13 @@ function feedNext(app: LegacyApp, forecasts: Forecasts, today: string, expanded:
 }
 
 // ---- 粮仓储备 ----
+
+/** 还没录过自己的商品：把示例当成真的算一遍，让人先看到「能吃几天」。自己设过每日量的那几类用设的。 */
+function sampleForecasts({ state, Forecast }: LegacyApp, rate: ReturnType<typeof dailyRate>, today: string): { forecasts: Forecasts; rate: ReturnType<typeof dailyRate> } {
+  const own = Object.fromEntries(Object.entries(rate.guessed.length ? state.settings.dailyFeedGrams : rate.grams).filter(([, grams]) => Number(grams) > 0));
+  const grams = { ...sampleDaily, ...own };
+  return { forecasts: Forecast.compute(state.items.map(item => ({ ...item, isSample: false })), [], grams, today, today), rate: { grams, planned: false, average: false, guessed: [] } };
+}
 
 function mainNote(app: LegacyApp, category: MainNote['category'], { catStats }: Metrics, forecasts: Forecasts, rate: ReturnType<typeof dailyRate>): MainNote {
   const { state, Domain, Utils, CATEGORIES } = app;

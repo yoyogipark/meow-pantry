@@ -1054,6 +1054,14 @@ async function run() {
 
   const sampleForecast = make('sample-forecast', 2, '罐', { isSample: true, unit_net_weight_g: 100 });
   reset(sampleForecast);
+  // 只有示例：照常显示天数，设过每日量的用设的（200g ÷ 80g）
+  assert.equal(state.settings.dailyFeedGrams.can, 80);
+  assert.equal(el('categoryStatsGrid').querySelector('.forecast-tile--can .forecast-days b').textContent, '3');
+  assert.doesNotMatch(el('categoryStatsGrid').textContent, /示例库存未计入预测|设置每日量/);
+  assert.match(el('viewStats').querySelector('.forecast-guess').textContent, /这是示例/);
+  // 录过自己的：示例不算进去
+  reset(sampleForecast, make('own-treat', 1, '盒', { category: 'treat' }));
+  assert.equal(el('viewStats').querySelector('.forecast-guess'), null);
   assert.match(el('categoryStatsGrid').querySelector('.forecast-tile--can').textContent, /示例库存未计入预测/);
   assert.equal(el('categoryStatsGrid').querySelector('.forecast-tile--can .forecast-days'), null);
   assert.equal(el('categoryStatsGrid').querySelector('.forecast-tile--can .forecast-quantity').textContent, '—');

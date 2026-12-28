@@ -27,6 +27,8 @@ export interface StockView {
   values: { currency: Currency; amount: string; unit: string }[];
   mainNotes: MainNote[];
   miniNotes: MiniNote[];
+  /** 只有示例：天数是按示例算的，下面写一行说明，能去录第一件。 */
+  sample: boolean;
   /** 没设每日量、按最近吃的估算时写一行；category 是点「去设置」停在哪一类。 */
   guessed: { category: string; text: string } | null;
   effects: EffectReserve;
@@ -240,6 +242,7 @@ export interface BrandEntry {
 export interface StatsActions {
   turnRatingPage(page: number): void;
   selectTab(tab: StatsTab): void;
+  addFirst(): void;
   feed(itemId: string, flavorId?: string): void;
   discardExpired(itemId: string, flavorId: string, opened: boolean): void;
   showCategory(category: string, status?: 'expiring' | 'opened'): void;
