@@ -3538,7 +3538,7 @@ async function run() {
   assert.equal(surplus().querySelectorAll('img').length, 2);
   surplus().click();
   assert.equal(surplus().getAttribute('aria-expanded'), 'true');
-  assert.equal(surplus().textContent, '猫粮加起来吃不完会剩 ≈3,450g收起');
+  assert.equal(surplus().textContent, '猫粮加起来吃不完会剩 ≈3,450g');
   assert.deepEqual(rowTexts().slice(3), ['爱肯拿 Acana 草原盛宴14 天后到期会剩 ≈1,450g记喂食', '另一个品牌 更高风险20 天后到期会剩 ≈2,000g记喂食']);
   assert.equal(w.localStorage.getItem('mp_feed_surplus_expanded'), 'dry', '下次打开还是展开的');
   el('priorityFeedList').querySelector('[data-priority-feed="grassland-risk"]').click();

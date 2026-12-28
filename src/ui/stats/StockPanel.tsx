@@ -66,6 +66,7 @@ export function StockPanel({ view, actions }: { view: StockView; actions: StatsA
           {' '}<small id="expiryTimelineCountBadge" className="analysis-card-meta">
             {view.timeline.nearest}<span className={cx(view.timeline.nearest && 'feeding-timeline-total')}>{(view.timeline.nearest && ' · ') + view.timeline.total}</span>
           </small>
+          <UiIcon name="chevron-down" className="fold-arrow" />
         </summary>
         <div id="expiryMonthTimelineList"><TimelineList timeline={view.timeline} onToggle={actions.toggleTimeline} /></div>
       </details>
@@ -158,16 +159,17 @@ function SurplusGroup({ group, actions }: { group: FeedGroup; actions: StatsActi
     <div className={cx('attention-surplus', expanded && 'is-open')}>
       <button type="button" className={expanded ? 'attention-surplus-head' : 'attention-row attention-row--soon'} data-surplus={group.category}
         aria-expanded={expanded} onClick={() => actions.toggleSurplus(group.category)}>
-        {expanded ? <>{title}{leftover}<span className="attention-fold">收起<UiIcon name="chevron-down" size={12} /></span></> : (
+        {expanded ? <>{title}{leftover}</> : (
           <>
             <span className="attention-photo attention-photo--stack">{group.covers.map((cover, index) => <Photo key={index} cover={cover} />)}</span>
             <span className="attention-copy">
               <span className="attention-name">{title}</span>
               <span className="attention-facts"><Pill text={group.deadline} />{leftover}</span>
             </span>
-            <UiIcon name="chevron-down" />
           </>
         )}
+        {/* 收起、展开是同一个箭头，才会原地转过去 */}
+        <UiIcon name="chevron-down" className="fold-arrow" />
       </button>
       {expanded && divided(group.items.map(item => <FeedRow key={item.key} item={item} actions={actions} inGroup />))}
     </div>

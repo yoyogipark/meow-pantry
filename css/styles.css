@@ -1022,11 +1022,6 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 .feeding-timeline > summary { list-style: none;
 }
 .feeding-timeline > summary::-webkit-details-marker { display: none; }
-.feeding-timeline > summary::after {
-  content: ""; flex: none; width: 5px; height: 5px; margin-inline-start: auto; margin-inline-end: var(--space-2);
-  border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg);
-}
-.feeding-timeline[open] > summary::after { transform: rotate(225deg); }
 #viewStats #categoryStatsGrid .metric-card {
   display: flex;
   flex-direction: column;
@@ -3015,9 +3010,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #statsSubViewStock .feeding-timeline { padding: var(--space-14); }
 #statsSubViewStock .feeding-timeline > summary { gap: var(--space-8); min-height: 22px; color: var(--text-main); }
 #statsSubViewStock .feeding-timeline > summary > .analysis-card-title { white-space: nowrap; }
-#statsSubViewStock .feeding-timeline > summary > svg { flex: none; margin: 3px 0 0 auto; }
 #statsSubViewStock .feeding-timeline > summary > small { margin-inline-start: 0; text-align: right; }
-#statsSubViewStock .feeding-timeline > summary::after { margin: var(--space-8) var(--space-2) 0 0; }
 
 .effect-reserve { min-width: 0; padding: var(--space-14) var(--space-14) var(--space-8); }
 .effect-reserve-heading > span { color: var(--text-muted); font-size: var(--fs-support); white-space: nowrap; }
@@ -3230,16 +3223,18 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewStats .attention-surplus.is-open::before { content: ""; position: absolute; top: 9px; bottom: 9px; left: 7px; width: 4px; border-radius: var(--radius-2); background: var(--tone-soon-bar); }
 #viewStats .attention-surplus.is-open .attention-row::before { content: none; }
 #viewStats .attention-surplus-head {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 3px var(--space-8); box-sizing: border-box; width: 100%; min-height: 36px; padding: 7px 76px 3px 17px;
+  display: flex; align-items: flex-start; gap: var(--space-8); box-sizing: border-box; width: 100%; min-height: 32px; padding: 7px var(--space-8) 3px 17px; line-height: 18px;
   position: relative; border: 0; background: none; color: var(--text-title); font: inherit; font-size: var(--fs-support); text-align: start; cursor: pointer;
 }
 #viewStats .attention-surplus-head strong { font-size: var(--fs-body); font-weight: var(--fw-heavy); }
 #viewStats .attention-surplus-head .attention-waste { color: var(--tone-expired-text); font-weight: var(--fw-bold); }
-#viewStats .attention-fold {
-  position: absolute; top: 7px; right: var(--space-8); display: inline-flex; align-items: center; gap: var(--space-2); height: 24px; padding: 0 var(--space-10);
-  border-radius: var(--radius-pill); background: var(--secondary-bg); color: var(--secondary-text); font-size: var(--fs-caption); font-weight: var(--fw-heavy);
-}
-#viewStats .attention-fold .ui-icon { transform: rotate(180deg); }
+/* 点标题行展开的箭头（加起来吃不完、未来到期）：点开时位置不动，原地转成朝上 */
+#viewStats .fold-arrow { flex: none; color: var(--text-muted); transition: transform 150ms ease; }
+#viewStats :is([aria-expanded="true"], [open] > summary) > .fold-arrow { transform: rotate(180deg); }
+#viewStats [data-surplus] > .fold-arrow { align-self: flex-start; margin: 1px 0 0 auto; }
+/* 图标两侧各有 4px 空白，收回来：月份多时标题行才放得下 */
+#viewStats .feeding-timeline > summary > .fold-arrow { margin: 0 calc(-1 * var(--space-4)); }
+@media (prefers-reduced-motion: reduce) { #viewStats .fold-arrow { transition: none; } }
 #viewStats .attention-toggle {
   display: block; width: calc(100% - 2 * var(--space-10)); min-height: 36px; margin: 0 var(--space-10); padding: 0; border: 0; border-top: 1px dashed var(--list-divider);
   background: none; color: var(--text-link); font: inherit; font-size: var(--fs-support); font-weight: var(--fw-heavy); cursor: pointer;
@@ -3347,7 +3342,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewStats .brand-list-spend { font-size: var(--fs-body); font-weight: var(--fw-heavy); }
 #viewStats #statsSubViewStock .feeding-timeline > summary > small { flex: 0 1 auto; margin: 0; padding: 0 var(--space-8); height: 20px; display: inline-flex; align-items: center; border-radius: var(--radius-10); background: var(--secondary-bg); color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-heavy); line-height: 1; white-space: nowrap; }
 #viewStats #statsSubViewStock .feeding-timeline > summary { align-items: center; }
-#viewStats #statsSubViewStock .feeding-timeline > summary > svg, #viewStats #statsSubViewStock .feeding-timeline > summary::after { margin-top: 0; }
 #viewStats #statsSubViewStock .feeding-timeline > summary > .analysis-card-title { flex: 1 0 auto; }
 #viewStats #statsSubViewStock .feeding-timeline > summary > small > span { color: inherit; font: inherit; white-space: pre; }
 /* 窄屏放不下「· 共 N 个月」，只留最近的月份，标题才不会被盖住 */
