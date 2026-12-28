@@ -618,7 +618,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   margin-top: 7px;
 }
 
-.purchase-packaging-preview, .purchase-packaging-note {
+.purchase-packaging-preview {
   margin: var(--space-6) 0 0;
   overflow-wrap: anywhere;
 }
@@ -1389,7 +1389,6 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   gap: var(--space-8);
   margin-top: var(--stock-pack-gap);
 }
-#stockPackSealMode { margin-top: var(--space-4); }
 #purchasePackagingPreview { color: var(--status-warning-text); font-size: var(--fs-support); }
 #itemForm #fieldQty[readonly] { text-align: start; }
 #stockPackSizeUnit:empty, #stockQuantityUnit:empty { display: none; }

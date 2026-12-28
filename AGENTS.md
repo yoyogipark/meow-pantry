@@ -3,9 +3,9 @@
 用户要求每次改修完成后自动更新局域网预览。应用文件有改动时，在本轮验证通过后、回复完成前执行发布，无需再等用户单独要求。
 
 - 如果本轮还没有更新 PWA 版本，执行 `npm run version:pwa`（自动 +1），让浏览器刷新后能获取新资源。版本号只定义在 `sw.js` 的 `APP_VERSION`，其他地方不手写。
-- 局域网服务使用端口 8000。目前的发布目录为 `/private/tmp/meow-pantry-publish.9bMfxV`。同步前确认它仍是服务目录。使用 `rsync -r --checksum index.html sw.js manifest.json icon-192.png icon-512.png css js <发布目录>/` 同步静态资源。
-- 预览服务的脚本是 `scripts/serve-preview.cjs`（gzip 压缩，文件没变时返回 304）。端口 8000 没有服务时（例如电脑重启后），先确认发布目录存在并同步文件，再运行 `nohup npm run -s serve:preview -- <发布目录> >/dev/null 2>&1 &`。
-- 从 `http://127.0.0.1:8000/` 验证新版确实在提供服务，并在完成回复中报告版本。服务无法验证时，说明实际状态。这条流程仅针对局域网预览，Git 提交、推送和合并按当轮用户要求执行。
+- 局域网服务使用端口 8002，发布目录为 `/private/tmp/meow-pantry-react-preview-8002`。同步前确认它仍是服务目录（`ps -axo command | grep serve-preview`）。使用 `rsync -r --checksum index.html sw.js manifest.json icon-192.png icon-512.png css js <发布目录>/` 同步静态资源。
+- 预览服务的脚本是 `scripts/serve-preview.cjs`（gzip 压缩，文件没变时返回 304）。端口 8002 没有服务时（例如电脑重启后），先确认发布目录存在并同步文件，再运行 `nohup npm run -s serve:preview -- <发布目录> 8002 >/dev/null 2>&1 &`。
+- 从 `http://127.0.0.1:8002/` 验证新版确实在提供服务，并在完成回复中报告版本。服务无法验证时，说明实际状态。这条流程仅针对局域网预览，Git 提交、推送和合并按当轮用户要求执行。
 
 # 设计规范
 

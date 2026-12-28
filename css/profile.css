@@ -399,7 +399,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
 .profile-sticky--age > strong > small { font-size: var(--fs-caption); font-weight: var(--fw-medium); white-space: normal; }
 
 .profile-chart-point:focus { stroke: var(--accent-strong); stroke-width: 5; outline: none; }
-.profile-chart-point:focus .profile-chart-point-hit { stroke: var(--accent-strong); stroke-width: 2; }
 .profile-chart-single { padding-bottom: var(--space-2); text-align: center; }
 .profile-chart-empty {
   display: grid; font-size: var(--fs-body); text-align: center;
@@ -433,8 +432,6 @@ body:has(#viewProfile[data-profile-mode="medical-edit"]:not(.hidden-view)) .bott
   line-height: 1.2; overflow-wrap: anywhere;
 }
 
-.profile-passport-field--wide { grid-column: 1 / -1; }
-.profile-passport-empty-slot { min-width: 0; }
 .profile-passport-stamp span, .profile-passport-stamp small { font-size: 4px /* fs:keep */; letter-spacing: .08em; line-height: 1; }
 .profile-passport-stamp strong { font-size: 7px /* fs:keep */; line-height: 1; }
 .profile-passport-mrz {
@@ -1732,8 +1729,6 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 .profile-chart { display: block; height: auto; overflow: visible; }
 .profile-chart-line { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .profile-chart-point { cursor: pointer; outline: none; }
-.profile-chart-point-hit { fill: transparent; stroke: none; }
-.profile-chart-point:focus-visible .profile-chart-point-hit { stroke: currentColor; stroke-width: 3; }
 .profile-chart-value { fill: var(--cp-fixed-ink); stroke: none; font-weight: var(--fw-heavy); }
 .cp-card--passport .profile-chart-point-dot { stroke: none; }
 .cp-footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
@@ -1785,7 +1780,6 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 
 .cp-card--fridge .profile-chart-line { stroke: var(--cp-weight-line); stroke-width: 4px; }
 .cp-card--fridge .profile-chart-point-dot { fill: var(--fixed-white); stroke: var(--cp-weight-line); vector-effect: non-scaling-stroke; }
-.cp-card--fridge .profile-chart-point-dot--last { fill: var(--cp-weight-dot); stroke: var(--cp-weight-dot); }
 .cp-card--fridge .cp-range { background: color-mix(in srgb, var(--fixed-white) 60%, transparent); }
 .cp-card--fridge .cp-range button { color: var(--cp-weight-ink); }
 .cp-card--fridge .cp-link { color: var(--cp-weight-link); }
