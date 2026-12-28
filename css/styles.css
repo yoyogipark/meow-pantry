@@ -3468,6 +3468,11 @@ html body #viewStats .feeding-tabs.feeding-tabs:has(> #statsSubTabSwitch) { disp
 #viewStats .fnote-mini-line .fnote-mini-more { margin-inline-start: var(--space-2); }
 #viewStats .fnote-name .fnote-sub { color: var(--text-muted); font-size: var(--fs-micro); font-weight: inherit; white-space: nowrap; }
 #viewStats .fnote-usage { max-width: 100%; color: var(--text-muted); font-size: var(--fs-micro); white-space: nowrap; }
+/* 没设每日量时的说明：便签下面统一写一行 */
+#viewStats .forecast-guess { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); margin: var(--space-10) var(--space-2) 0; color: var(--text-muted); font-size: var(--fs-support); line-height: 1.4; }
+#viewStats .forecast-guess span { text-wrap: balance; }
+#viewStats .forecast-guess .ios-btn-text { position: relative; flex: none; }
+#viewStats .forecast-guess .ios-btn-text::after { content: ""; position: absolute; inset: -12px -8px; }
 /* 开封 / 临期小标签：右上角歪着贴 */
 #viewStats #categoryStatsGrid .forecast-package-status {
   position: absolute; z-index: 3; top: calc(3px - var(--space-8)); right: -8px; align-self: auto; margin: 0; padding: var(--space-2) var(--space-6); overflow: visible;

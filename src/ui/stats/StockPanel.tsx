@@ -45,6 +45,12 @@ export function StockPanel({ view, actions }: { view: StockView; actions: StatsA
             {view.miniNotes.map(note => <MiniNoteCard key={note.category} note={note} actions={actions} />)}
           </div>
         </div>
+        {view.guessed && (
+          <p className="forecast-guess">
+            <span>{view.guessed.text}</span>
+            <button type="button" className="ios-btn-text" data-forecast-action="settings" data-forecast-category={view.guessed.category}>去设置 ›</button>
+          </p>
+        )}
       </div>
 
       <section className="ios-card stats-panel effect-reserve tape-card tape-card--pink" aria-labelledby="effectReserveTitle">

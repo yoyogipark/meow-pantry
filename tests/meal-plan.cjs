@@ -20,7 +20,7 @@ async function load(name) {
 
 (async () => {
   const core = await load('meal-plan'), { weighScoop } = await load('scoop');
-  const { readBook, putDay, planOn, mealOn, targetsOn, planTargets, dailyAverage, suggestPlans, starterPlan } = core;
+  const { readBook, putDay, planOn, mealOn, targetsOn, planTargets, dailyAverage, recentAverage, suggestPlans, starterPlan } = core;
 
   // 没有、坏掉、更新版本的数据都当作没设置，不报错
   for (const raw of [undefined, null, '', 5, [], {}, { version: 2, enabled: true, plans: [plan('a', ['breakfast', dry(25)])] }]) assert.equal(readBook(raw).enabled, false);
@@ -174,6 +174,9 @@ async function load(name) {
   assert.deepEqual(dailyAverage([targets, wet], [wet, wet]), { dry: 25, can: 85, freeze: 0 }, '记录不到 3 天，取几份的平均');
   assert.deepEqual(dailyAverage([targets, wet], [targets, targets, wet, wet]), { dry: 25, can: 85, freeze: 0 });
   assert.deepEqual(dailyAverage([targets, wet], [targets, targets, targets, wet]), { dry: 37.5, can: 42.5, freeze: 0 });
+
+  assert.deepEqual(recentAverage([targets, wet]), { dry: 0, can: 0, freeze: 0 }, '没设每日量：不到 3 天不估');
+  assert.deepEqual(recentAverage([targets, targets, targets, wet]), { dry: 37.5, can: 42.5, freeze: 0 });
 
   // 按最近的记录先填好：每种日子一份
   const fed = (date, slot, category, grams, pieces = null, name = category) => ({ date, slot, category, brand: '牌', name, grams, pieces });

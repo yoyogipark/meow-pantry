@@ -330,8 +330,13 @@ export function closestPlan(options: readonly PlanOption[], eaten: Partial<Recor
 // ---- 每天大约吃多少 ----
 
 /** 只有一份餐单就按它算；有几份时按最近实际吃的平均，记录不到 3 天就取几份餐单的平均。eaten 每天一条。 */
-export function dailyAverage(plans: readonly Targets[], eaten: readonly Targets[]): Targets {
-  const rows = plans.length > 1 && eaten.length >= 3 ? eaten : plans, average = noTargets();
+export const dailyAverage = (plans: readonly Targets[], eaten: readonly Targets[]): Targets =>
+  averageOf(plans.length > 1 && eaten.length >= fewestDays ? eaten : plans);
+/** 没设每日量时，按最近实际吃的估算；记录不到 3 天就不估，全是 0。 */
+export const recentAverage = (eaten: readonly Targets[]): Targets => averageOf(eaten.length >= fewestDays ? eaten : []);
+const fewestDays = 3;
+function averageOf(rows: readonly Targets[]): Targets {
+  const average = noTargets();
   if (rows.length) for (const category of planCategories) average[category] = Math.round(rows.reduce((sum, row) => sum + row[category], 0) / rows.length * 10) / 10;
   return average;
 }

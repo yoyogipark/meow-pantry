@@ -784,6 +784,40 @@ const flows = {
     await says('约剩 猫粮 6 天');
   },
 
+  async '没设每日量：按最近吃的估算能吃几天，设了就用设的，记录太少或份量不清楚时不估'(app) {
+    const { page } = app;
+    await app.tab('settings');
+    await app.restoreZip(path.join(__dirname, 'fixtures/pantry-backup.zip'), 'replace');
+    const goals = grams => page.evaluate(value => { MeowPantry.state.settings.dailyFeedGrams = value; MeowPantry.UI.renderAll(); }, grams);
+    const tile = async category => (await page.text(`.forecast-tile--${category}`)).replace(/\s+/g, ' ');
+    await app.tab('stats');
+    assert.equal(await page.has('.forecast-guess'), false, '都设了就不写');
+    await goals({ dry: 0, can: null, freeze: 0 });
+    // 13 天的记录：猫粮共 324g，湿粮 378g，冻干 60g
+    assert.match(await tile('dry'), /310 ?天.*约25g\/天/);
+    assert.match(await tile('can'), /34 ?天.*约29g\/天/);
+    assert.match(await tile('freeze'), /139 ?天.*约5g\/天/);
+    assert.equal(await page.text('.forecast-guess span'), '没设每日量，按最近 14 天吃的估算');
+    await page.tap('.forecast-guess button');
+    await page.waitFor('#viewSettings [data-daily-feed="dry"]');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.dailyFeed), 'dry');
+
+    await goals({ dry: 50, can: 80, freeze: 0 });
+    await app.tab('stats');
+    assert.equal(await page.text('.forecast-guess span'), '冻干没设每日量，按最近 14 天吃的估算');
+    assert.match(await tile('dry'), / 50g\/天/);
+
+    // 有一次份量换不成克：那一类不估
+    await page.evaluate(() => { MeowPantry.state.logs.find(log => log.category === 'freeze').amount = '一些'; MeowPantry.UI.renderAll(); });
+    assert.match(await tile('freeze'), /设置每日量，查看天数/);
+    assert.equal(await page.has('.forecast-guess'), false);
+    // 只有两天的记录：不估
+    await goals({ dry: 0, can: 0, freeze: 0 });
+    await page.evaluate(() => { const { state, UI } = MeowPantry; state.logs = state.logs.filter(log => log.date >= '2026-11-30'); UI.renderAll(); });
+    assert.match(await tile('dry'), /设置每日量，查看天数/);
+    assert.equal(await page.has('.forecast-guess'), false);
+  },
+
   async '喂养分析：处理过期、记喂食、跳转、评价和品牌筛选'(app) {
     const { page } = app;
     await app.tab('settings');

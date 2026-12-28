@@ -38,6 +38,10 @@ export function buildStockView(app: LegacyApp, metrics: Metrics, today: string, 
     values: stockValues(app, metrics),
     mainNotes: mainCategories.map(category => mainNote(app, category, metrics, forecasts, today, rate)),
     miniNotes: miniNotes(app, metrics),
+    guessed: rate.guessed.length ? {
+      category: rate.guessed[0]!,
+      text: (rate.guessed.length < mainCategories.length ? rate.guessed.map(category => app.CATEGORIES[category].label).join('、') : '') + '没设每日量，按最近 14 天吃的估算'
+    } : null,
     effects: effects(app, toggles),
     timeline: { open: toggles.timelineOpen, ...timeline(app, today, toggles.timelineExpanded) }
   };
@@ -208,6 +212,9 @@ function mainNote(app: LegacyApp, category: MainNote['category'], { catStats }: 
   const { tone } = Utils.formatDays(data.days);
   const resultTone = { expired: 'urgent', urgent: 'urgent', warning: 'low', fresh: 'enough', unknown: 'unknown' }[tone];
 
+  const guessed = rate.guessed.includes(category);
+  const perDay = (guessed || rate.average ? '约' : '') + Utils.formatQuantity(data.dailyGrams, '克');
+
   const notices: MainNoteNotice[] = [];
   if (data.days === null) {
     if (!data.dailyGrams) notices.push(rate.planned ? { kind: 'text', text: rate.average ? '最近没有吃这一类' : '餐单里没有这一类' } : { kind: 'set-daily' });
@@ -225,7 +232,7 @@ function mainNote(app: LegacyApp, category: MainNote['category'], { catStats }: 
       const missing = missingWetRemainder(app, today);
       if (missing) notices.push({ kind: 'remainder', itemId: missing.id });
     } else {
-      notices.push({ kind: `${category}-estimate`, rate: data.days === null ? '' : Utils.formatQuantity(data.dailyGrams, '克') });
+      notices.push({ kind: `${category}-estimate`, rate: data.days === null ? '' : perDay });
     }
   }
 
@@ -244,7 +251,7 @@ function mainNote(app: LegacyApp, category: MainNote['category'], { catStats }: 
     },
     total: data.grams > 0 ? `共 ${Utils.formatQuantity(Math.round(data.grams), '克')}${data.missing.length ? '（已换算）' : ''}`
       : data.samples && !data.realStock ? '示例库存' : data.missing.length ? '待补填' : formatUnits(app, stock.stockByUnit) || '无库存',
-    usage: Utils.formatQuantity(stock.skus, '批') + (data.dailyGrams ? ` · ${rate.average ? '约' : ''}${Utils.formatQuantity(data.dailyGrams, '克')}/天` : ''),
+    usage: Utils.formatQuantity(stock.skus, '批') + (data.dailyGrams ? ` · ${perDay}/天` : ''),
     average: Object.entries(stock.durationByUnit).map(([unit, { days, quantity }]) =>
       `每${unit}约 ${Utils.formatDays(Math.max(1, Math.round(days / quantity))).text}`).join(' · '),
     notices

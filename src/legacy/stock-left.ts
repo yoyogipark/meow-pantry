@@ -31,7 +31,7 @@ export function leftText(app: LegacyApp, item: LegacyItem): string {
 export const canChangeLeft = (app: LegacyApp, item: LegacyItem, openedPieces: number) =>
   Number(item.quantity) > 0 && Boolean(item.isOpened) && !item.flavors && openedPieces === 1 && ['food', 'supp'].includes(app.getCategoryGroup(item.category));
 
-/** 按现在的吃法够吃几天。过期的、零食、没填净含量或每日喂食量的不算，返回 null。 */
+/** 按现在的吃法够吃几天。过期的、零食、没填净含量、不知道每天吃多少的不算，返回 null。 */
 export function daysLeft(app: LegacyApp, item: LegacyItem, fraction: number, dailyGrams: number): number | null {
   const { Utils } = app, grams = unitGrams(app, item) * fraction, today = Utils.getTodayStr();
   const opened = Utils.openShelfDaysRemaining(item.openedDate, item.openDaysLimit), shelf = item.expDate ? Utils.diffDaysBetween(today, item.expDate) : null;

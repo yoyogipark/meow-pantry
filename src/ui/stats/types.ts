@@ -27,6 +27,8 @@ export interface StockView {
   values: { currency: Currency; amount: string; unit: string }[];
   mainNotes: MainNote[];
   miniNotes: MiniNote[];
+  /** 没设每日量、按最近吃的估算时写一行；category 是点「去设置」停在哪一类。 */
+  guessed: { category: string; text: string } | null;
   effects: EffectReserve;
   timeline: Timeline;
 }
