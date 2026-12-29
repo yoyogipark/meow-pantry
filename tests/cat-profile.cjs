@@ -52,7 +52,7 @@ assert.match(profileStyles, /#viewProfile\[data-profile-theme="fridge"\] \.profi
 assert.doesNotMatch(profileStyles, /\.profile-danger-arrow/);
 assert.match(profileStyles, /\.profile-edit-backdrop\s*\{[^}]*z-index:\s*50;/,
   'the weight sheet stays level with other sheets so confirmations open above it');
-assert.match(profileStyles, /\.profile-fridge-layout\s*\{[^}]*align-items:\s*stretch/);
+assert.match(profileStyles, /\[data-profile-theme="fridge"\] \.profile-fridge-layout\s*\{[^}]*align-items:\s*flex-start/);
 assert.match(profileStyles, /\.profile-chart-empty\s*\{[^}]*min-height:\s*58px/);
 assert.match(profileStyles, /\.profile-editor-photo-card,\s*\.profile-editor-basic-card,\s*\.profile-editor-additional-card\s*\{/);
 assert.match(profileStyles, /\.profile-editor-additional-card \.profile-editor-disclosure \+ \.profile-editor-disclosure\s*\{[^}]*border-top/);
@@ -116,7 +116,7 @@ assert.match(passportSource, /underlay\.style\.height = height/);
 assert.doesNotMatch(profileStyles, /\.profile-home-shortcuts/);
 assert.match(profileStyles, /--bg:\s*#FBF7F2;[\s\S]*?--hero:\s*linear-gradient\(135deg,\s*#FFF6EC,\s*#FFFFFF\)/);
 assert.match(profileStyles, /--bg:\s*#1E1A17;[\s\S]*?--hero:\s*linear-gradient\(135deg,\s*#33281F,\s*#2A2521\)/);
-assert.match(profileStyles, /\.profile-fridge-photo\s*\{[^}]*height:\s*150px/);
+assert.match(profileStyles, /\[data-profile-theme="fridge"\] \.profile-fridge-photo\s*\{[^}]*aspect-ratio:\s*1\.09 \/ 1/);
 const effectivePassportPhotoStyle = profileStyles.slice(profileStyles.lastIndexOf('.profile-passport-photo {'));
 assert.match(effectivePassportPhotoStyle, /^\.profile-passport-photo\s*\{[^}]*width:\s*96px;[^}]*height:\s*112px/);
 assert.match(profileStyles, /\.profile-passport-photo-label\s*\{[^}]*font-size:\s*9px;[^}]*letter-spacing:\s*1px/);
@@ -135,17 +135,16 @@ assert.match(profileStyles, /\.profile-passport-stamp \{ mix-blend-mode: normal;
 assert.match(profileStyles, /--st:\s*#3F68A0;[\s\S]*?--st:\s*#8FB5E6;/);
 assert.match(profileStyles, /--ts:\s*#5F4F44;[\s\S]*?--ts:\s*#E4D8CC;/);
 assert.match(profileStyles, /--s2d:\s*#F4B5C0;[\s\S]*?--s2d:\s*#6B3F4B;/);
-assert.match(profileStyles, /--s2t:\s*#6A2F3F;[\s\S]*?--s2t:\s*#F2C6D0;/);
 assert.match(profileStyles, /\.profile-passport-mrz\s*\{[^}]*font-size:\s*clamp\(8px,\s*2\.4vw,\s*10\.5px\)/);
 assert.match(profileStyles, /\.profile-passport-mrz\s*\{[^}]*margin-top:\s*17px/);
 assert.match(profileStyles, /\.profile-passport-mrz > span\s*\{[^}]*display:\s*flex;[^}]*justify-content:\s*space-between/);
 assert.match(profileStyles, /\.profile-passport-pattern \{ opacity:\s*\.16; \}/);
-assert.match(profileStyles, /\.profile-sticky-stack \{ gap:\s*var\(--space-12\); \}/);
-assert.match(profileStyles, /\.profile-sticky\s*\{[^}]*height:\s*100px;[^}]*min-height:\s*100px;[^}]*flex:\s*0 0 100px/);
+assert.match(profileStyles, /\[data-profile-theme="fridge"\] \.profile-sticky-stack\s*\{[^}]*gap:\s*var\(--space-12\)/);
+assert.match(profileStyles, /\[data-profile-theme="fridge"\] \.profile-sticky\s*\{[^}]*height:\s*auto;[^}]*min-height:\s*0;[^}]*flex:\s*none/);
 assert.match(profileStyles, /\.profile-sticky--age\s*\{[^}]*transform:\s*rotate\(1\.5deg\)/);
 assert.match(profileStyles, /\.profile-sticky--birthday\s*\{[^}]*transform:\s*rotate\(-1\.5deg\)/);
 assert.match(profileStyles, /\.profile-sticky\s*\{[^}]*box-shadow:\s*0 4px 10px color-mix\(in srgb, #5A3C1E 14%, transparent\)/);
-assert.match(profileStyles, /\.profile-magnet--age\s*\{[^}]*width:\s*12px;[^}]*background:\s*radial-gradient/);
+assert.match(profileStyles, /\[data-profile-theme="fridge"\] \.profile-magnet--age\s*\{[^}]*width:\s*18px;[^}]*background:\s*radial-gradient/);
 assert.match(profileStyles, /@media \(max-width: 380px\) \{[\s\S]*?\.profile-passport-stamp \{ right:\s*12px; bottom:\s*6px; width:\s*52px; height:\s*52px; \}/);
 assert.match(profileStyles, /@media \(max-width: 380px\) \{[\s\S]*?\.profile-passport-mrz-line \{ padding-right:\s*var\(--space-8\); \}/);
 assert.match(passportSource, /padEnd\(44, '<'\)/);
@@ -158,7 +157,7 @@ assert.match(profileStyles, /--cp-chart-line:\s*#F0A878/);
 assert.match(profileStyles, /\.cp-card--passport \.profile-chart-line\s*\{\s*stroke:\s*var\(--cp-chart-line\);\s*stroke-width:\s*4px/);
 assert.doesNotMatch(profileStyles, /\.profile-chart-area\s*\{[^}]*fill:/);
 assert.doesNotMatch(profileStyles, /data-profile-mode="home"[^{]*\.(bottom-nav|nav-tab)/); // 底部导航用共通样式，档案页不单独换色
-assert.match(profileStyles, /#viewProfile\[data-profile-mode="home"\]\[data-has-cat="true"\] > \.page-header\s*\{\s*display:\s*none/);
+assert.match(profileStyles, /#viewProfile\[data-has-cat="true"\] > \.page-header\.hang-tag\.hang-tag\.hang-tag,[^{]*\{\s*display:\s*none/);
 assert.doesNotMatch(profileStyles, /body:has\(#viewProfile\[data-profile-mode="home"\]\[data-has-cat="true":not\(\.hidden-view\)\)\) \.app-header\s*\{\s*display:\s*none/);
 assert.match(profileStyles, /@media \(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.profile-empty-card:active\s*\{\s*transform:\s*none/);
 // 所有 max-width: 380px 区块合在一起检查（重复规则去重后，部分声明只留在后面的区块）

@@ -1,7 +1,7 @@
 /* 记喂食、用药、营养品、护理的弹窗（#feedModalBackdrop）。紧跟在 profile.css 后面加载，先后不要换。 */
 /* ===== v9: record modal — one orange accent, cards, title type switch ===== */
 #feedModalBackdrop .feed-form-sheet {
-  display: flex; flex-direction: column; height: min(92dvh, 780px); max-height: 92dvh; padding: var(--space-8) var(--space-16) 0; overflow: hidden;
+  display: flex; flex-direction: column; height: min(92dvh, 780px); max-height: 92dvh; padding: var(--sheet-top) var(--sheet-gutter) 0; overflow: hidden;
   border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--sheet-cream); box-shadow: 0 -8px 30px color-mix(in srgb, var(--shade-feed-sheet) 18%, transparent);
 }
 #feedModalBackdrop .feed-form-header {
@@ -50,7 +50,7 @@
 #feedModalBackdrop .feed-card-title { color: var(--text-title); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
 #feedModalBackdrop #feedForm.feed-care-mode #feedStockLabel, #feedModalBackdrop #feedForm.feed-care-mode #feedNursingProjects legend { display: none; }
 #feedModalBackdrop .feed-card-date { position: relative; flex: none; margin: 0; }
-#feedModalBackdrop .feed-card-date label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
+#feedModalBackdrop .feed-card-date label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 #feedModalBackdrop #feedForm .feed-card-date .ios-date-wrap {
   position: relative; display: inline-flex; align-items: center; gap: 5px; width: auto; height: auto; min-height: 0; max-height: none; padding: var(--space-6) 0; border: 0; border-radius: 0; background: transparent; overflow: visible;
 }
@@ -99,8 +99,8 @@
 #feedModalBackdrop .feed-batch-thumb { width: 52px; height: 52px; min-width: 52px; flex: 0 0 52px; border-radius: var(--radius-12); overflow: hidden; }
 #feedModalBackdrop .feed-batch-thumb img { width: 52px; height: 52px; object-fit: cover; flex-shrink: 0; }
 #feedModalBackdrop .feed-batch-copy { flex: 1 1 auto; min-width: 0; gap: var(--space-2); }
-#feedModalBackdrop .feed-batch-copy strong { color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); line-height: 20px; }
-#feedModalBackdrop .feed-batch-meta { color: var(--text-muted); font-size: var(--fs-support); line-height: 20px; }
+#feedModalBackdrop .feed-batch-copy strong { color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); line-height: var(--row-title-lh); }
+#feedModalBackdrop .feed-batch-meta { color: var(--text-muted); font-size: var(--fs-support); line-height: var(--row-sub-lh); }
 #feedModalBackdrop .feed-locked-product {
   display: flex; align-items: center; gap: var(--space-10); min-height: 68px; padding: var(--space-8) var(--space-12) var(--space-8) var(--space-8); border: 1px solid var(--card-border-warm); border-radius: var(--field-radius); background: var(--record-bg);
 }
@@ -111,8 +111,8 @@
 
 /* 2. deduct row compact */
 #feedModalBackdrop #feedForm #feedPortionChips { margin-block: calc(var(--field-quick-gap) - var(--space-2)) -2px; padding-block: var(--space-2); } /* 上下各留 2px 给描边，外边距减掉 */
-#feedModalBackdrop #feedForm #feedDeductLabel { align-items: center; gap: 5px; display: block; color: var(--text-title) !important; }
-#feedModalBackdrop :is(#feedSplitAutoInfo, #feedCareDeductHelp) { margin-top: 1px; }
+#feedModalBackdrop #feedForm #feedDeductLabel { display: block; color: var(--text-title) !important; }
+#feedModalBackdrop :is(#feedSplitAutoInfo, #feedCareDeductHelp) { margin-top: var(--space-2); }
 
 /* 3. meal slot menu — six slots, right-aligned under the field */
 #feedModalBackdrop #feedMealChoices {
@@ -127,27 +127,27 @@
 
 /* ===== v11: unified toggle bars, back-fill notice ===== */
 #feedModalBackdrop #feedAutoOpenBox, #feedModalBackdrop #feedDeductBox {
-  display: flex; align-items: center; gap: var(--space-10); min-height: 52px; margin: 0; padding: 7px var(--space-12); border: 1px solid; border-radius: var(--radius-16); cursor: pointer;
+  display: flex; align-items: center; gap: var(--space-10); min-height: 52px; margin: 0; padding: var(--space-8) var(--space-12); border: 1px solid; border-radius: var(--radius-16); cursor: pointer;
 }
 #feedModalBackdrop #feedAutoOpenBox.hidden-view, #feedModalBackdrop #feedDeductBox.hidden-view { display: none; }
 #feedModalBackdrop #feedForm #feedManualDeductLabelWrap { flex: 1 1 auto; min-width: 0; min-height: 0; align-items: center; display: contents !important; margin: 0 !important; }
 #feedModalBackdrop #feedForm :is(#feedAutoOpen, #feedDeductStock) { margin-left: auto; }
 #feedModalBackdrop #feedAutoOpen { --switch-on: var(--feed-open-switch); }
 #feedModalBackdrop .feed-bar-icon { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; }
-#feedModalBackdrop #feedAutoOpenBox > span { flex: 1 1 auto; display: grid; gap: 1px; min-width: 0; }
-#feedModalBackdrop #feedAutoOpenBox strong, #feedModalBackdrop #feedForm #feedDeductLabel { font-size: var(--fs-body) !important; font-weight: var(--fw-heavy) !important; line-height: 1.3; }
-#feedModalBackdrop #feedAutoOpenBox small, #feedModalBackdrop :is(#feedSplitAutoInfo, #feedCareDeductHelp) { font-size: var(--fs-support); line-height: 1.35; }
+#feedModalBackdrop #feedAutoOpenBox > span { flex: 1 1 auto; display: grid; gap: var(--space-2); min-width: 0; }
+#feedModalBackdrop #feedAutoOpenBox strong, #feedModalBackdrop #feedForm #feedDeductLabel { font-size: var(--fs-body) !important; font-weight: var(--fw-heavy) !important; line-height: var(--row-title-lh); }
+#feedModalBackdrop #feedAutoOpenBox small, #feedModalBackdrop :is(#feedSplitAutoInfo, #feedCareDeductHelp) { font-size: var(--fs-support); line-height: var(--row-sub-lh); }
 /* green: opening */
 #feedModalBackdrop #feedAutoOpenBox { border-color: var(--feed-open-border); background: var(--feed-open-bg); color: var(--feed-open-ink); }
 /* warm orange: deduct stock */
-#feedModalBackdrop #feedDeductBox { padding: 7px var(--space-12); border-color: var(--feed-deduct-border); background: var(--feed-deduct-bg); color: var(--color-primary-text); }
+#feedModalBackdrop #feedDeductBox { border-color: var(--feed-deduct-border); background: var(--feed-deduct-bg); color: var(--color-primary-text); }
 #feedModalBackdrop :is(#feedSplitAutoInfo, #feedCareDeductHelp) { color: var(--text-muted); }
 #feedModalBackdrop #feedAutoOpenBox + #feedDeductBox, #feedModalBackdrop #feedAutoOpenBox:not(.hidden-view) ~ #feedDeductBox { margin-top: 0; }
 #feedModalBackdrop .feed-card:has(#feedAutoOpenBox) { gap: var(--space-12); }
 
-/* back-fill notice */
+/* back-fill notice：标题行自带 10px、表单自带 2px，上下加起来都是 12 */
 #feedModalBackdrop .feed-backfill-bar {
-  display: flex; flex: none; align-items: center; gap: var(--space-8); height: 38px; margin: 0 0 var(--space-12); padding: 0 var(--space-12); border: 1px solid var(--backup-due-border); border-radius: var(--radius-14); background: var(--backup-due-bg); color: var(--tone-soon-text);
+  display: flex; flex: none; align-items: center; gap: var(--space-8); height: 38px; margin: var(--space-2) 0 var(--space-10); padding: 0 var(--space-12); border: 1px solid var(--backup-due-border); border-radius: var(--radius-14); background: var(--backup-due-bg); color: var(--tone-soon-text);
 }
 #feedModalBackdrop .feed-backfill-icon { flex: none; }
 #feedModalBackdrop .feed-backfill-text { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: var(--fs-body); font-weight: var(--fw-heavy); text-overflow: ellipsis; white-space: nowrap; }
@@ -219,4 +219,4 @@
   content: ""; position: absolute; z-index: 2; top: -1px; right: 2px; width: 4px; height: 7px; border: solid var(--text-on-accent); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg);
 }
 
-#feedModalBackdrop .feed-form-header.has-scroll-divider { padding-bottom: var(--space-8); margin-bottom: 3px; }
+#feedModalBackdrop .feed-form-header.has-scroll-divider { padding-bottom: var(--space-8); margin-bottom: 1px; } /* 加 1px 分隔线和表单自带的 2px = 12 */

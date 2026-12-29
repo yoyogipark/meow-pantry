@@ -243,7 +243,7 @@ html body #viewPantry #pantryList:not(:has(+ #pantryPaginationBar:not(.hidden-vi
 
 /* the add button follows the shared hang-tag action (40px circle, see DESIGN-SYSTEM.md §13) */
 
-:is(#viewPantry, #pantryDetailBackdrop) .status-card-grid { position: relative; background: radial-gradient(circle, var(--note-dot) 1.4px, transparent 1.6px) 0 0 / 16px 16px, var(--note-surface); gap: 7px; padding: 18px var(--space-10) var(--space-10); border: 1px solid var(--note-border); border-radius: var(--radius-24); }
+:is(#viewPantry, #pantryDetailBackdrop) .status-card-grid { position: relative; background: radial-gradient(circle, var(--note-dot) 1.4px, transparent 1.6px) 0 0 / 16px 16px, var(--note-surface); gap: var(--space-8); padding: 18px var(--space-10) var(--space-10); border: 1px solid var(--note-border); border-radius: var(--radius-24); }
 :is(#viewPantry, #pantryDetailBackdrop) .status-card {
   position: relative;
   padding: var(--space-12) var(--space-8) 9px var(--space-10);
@@ -330,7 +330,7 @@ html body #viewPantry #pantryList:not(:has(+ #pantryPaginationBar:not(.hidden-vi
   color: var(--secondary-text);
   font-size: var(--fs-body);
   font-weight: var(--fw-heavy);
-  gap: 5px;
+  gap: var(--space-6);
 }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons > button::before { content: none; }
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-action-buttons > button::after { content: ""; position: absolute; inset: -4px; }
@@ -440,7 +440,7 @@ html body #viewPantry #pantryList:not(:has(+ #pantryPaginationBar:not(.hidden-vi
 /* one record per batch */
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-batches { display: grid; gap: var(--space-8); margin-top: var(--space-12); padding: 0; border: 0; border-radius: 0; background: none; }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-batch {
-  position: relative; display: block; min-width: 0; padding: 9px 34px 9px var(--space-12);
+  position: relative; display: block; min-width: 0; padding: var(--space-10) 34px var(--space-10) var(--space-12);
   border: 1px solid var(--card-border-warm); border-radius: var(--radius-14); background: var(--record-bg);
 }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-batch-main {
@@ -480,7 +480,7 @@ html body #viewPantry #pantryList:not(:has(+ #pantryPaginationBar:not(.hidden-vi
 }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-history-btn svg { width: 17px; height: 17px; }
 :is(#viewPantry #pantryList, #pantryDetailBody) .redeemed-card .redeemed-restock-btn {
-  display: inline-flex; align-items: center; gap: 5px; box-sizing: border-box; width: auto; height: 36px; min-height: 36px; margin: 0; padding: 0 var(--space-14);
+  display: inline-flex; align-items: center; gap: var(--space-6); box-sizing: border-box; width: auto; height: 36px; min-height: 36px; margin: 0; padding: 0 var(--space-14);
   border: 0; border-radius: var(--radius-18); background: var(--secondary-bg); color: var(--text-chip); box-shadow: none;
   font-size: var(--fs-body); font-weight: var(--fw-heavy); white-space: nowrap;
 }
@@ -492,7 +492,7 @@ html body #viewPantry #pantryList:not(:has(+ #pantryPaginationBar:not(.hidden-vi
 /* ---------- 已核销 · 极简 C: month header outside, one white card per month, tappable rows ---------- */
 #viewPantry #pantryList .redeemed-month { display: block; margin: 0; padding: 0; border: 0; background: none; }
 #viewPantry #pantryList .redeemed-month-head {
-  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-8); margin: var(--space-2) var(--space-6) 7px;
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-8); margin: var(--space-2) var(--space-6) var(--space-8);
 }
 #viewPantry #pantryList .redeemed-month-head h3 { margin: 0; color: var(--head-muted-raw); font-size: var(--fs-body); font-weight: var(--fw-heavy); white-space: nowrap; }
 #viewPantry #pantryList .redeemed-month-head > span { color: var(--text-faint-raw); font-size: var(--fs-label-sm); white-space: nowrap; }
@@ -500,7 +500,7 @@ html body #viewPantry #pantryList:not(:has(+ #pantryPaginationBar:not(.hidden-vi
   overflow: hidden; border: var(--page-card-border); border-radius: var(--radius-22); background: var(--page-card-bg); box-shadow: var(--page-card-shadow);
 }
 #viewPantry #pantryList .redeemed-row {
-  display: flex; align-items: center; gap: 11px; box-sizing: border-box; width: 100%; min-height: 0; margin: 0; padding: var(--space-10) var(--space-12);
+  display: flex; align-items: center; gap: var(--space-12); box-sizing: border-box; width: 100%; min-height: 0; margin: 0; padding: var(--space-10) var(--space-12);
   border: 0; border-bottom: 1px solid var(--row-divider); border-radius: 0; background: transparent; box-shadow: none;
   color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
@@ -516,8 +516,9 @@ html body #viewPantry #pantryList:not(:has(+ #pantryPaginationBar:not(.hidden-vi
 #viewPantry #pantryList .redeemed-row-photo .redeemed-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 #viewPantry #pantryList .redeemed-row-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 #viewPantry #pantryList .redeemed-row-copy > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#viewPantry #pantryList .redeemed-row-meta { color: var(--head-muted-raw); font-size: var(--fs-caption); line-height: 1.4; }
-#viewPantry #pantryList .redeemed-row-name { display: flex !important; align-items: baseline; gap: var(--space-4); line-height: 1.35; }
+#viewPantry #pantryList .redeemed-row-meta { color: var(--head-muted-raw); font-size: var(--fs-caption); line-height: var(--row-sub-lh); }
+#viewPantry #pantryList .redeemed-row-name + .redeemed-row-meta { margin-top: var(--space-2); }
+#viewPantry #pantryList .redeemed-row-name { display: flex !important; align-items: baseline; gap: var(--space-4); line-height: var(--row-title-lh); }
 #viewPantry #pantryList .redeemed-row-title {
   min-width: 0; overflow: hidden; color: var(--ink); font-size: var(--fs-row-title); font-weight: var(--fw-heavy); text-overflow: ellipsis; white-space: nowrap;
 }
@@ -542,18 +543,18 @@ html body #viewPantry #pantryList:not(:has(+ #pantryPaginationBar:not(.hidden-vi
 
 /* ---------- Detail sheet (批次详情 / 核销记录): cream sheet like the add / edit sheets ---------- */
 :is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-sheet {
-  box-sizing: border-box; padding: 0 var(--space-14) calc(22px + env(safe-area-inset-bottom, 0px)); border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--sheet-cream);
+  box-sizing: border-box; padding: 0 var(--sheet-gutter) calc(22px + env(safe-area-inset-bottom, 0px)); border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--sheet-cream);
 }
-:is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-grip-area { height: auto; padding: 9px 0 0; }
+:is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-grip-area { height: auto; padding: var(--sheet-top) 0 0; }
 .pantry-detail-grip-area .sheet-grip { margin: 0; }
-:is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-header { margin-top: var(--space-12); padding: 0; }
+:is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-header { margin-top: var(--sheet-head-gap); padding: 0; }
 :is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-title { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
 :is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-header h2 { color: var(--ink); font-size: var(--fs-heading); font-weight: var(--fw-heavy); white-space: nowrap; }
 :is(#pantryDetailBackdrop, #historyModalBackdrop) .pantry-detail-tag {
   display: inline-flex;
   background: var(--status-used-bg); color: var(--status-used-text);
 }
-#pantryDetailBackdrop #pantryDetailBody { padding: var(--space-12) 0 0; }
+#pantryDetailBackdrop #pantryDetailBody { padding: var(--sheet-head-gap) 0 0; }
 /* month to month: the list's own 8px gap + 6px = 14px above each later month header */
 #viewPantry #pantryList .redeemed-month + .redeemed-month .redeemed-month-head { margin-top: var(--space-6); }
 
