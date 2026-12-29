@@ -222,6 +222,9 @@ async function launch({ directory = root, width = 393, height = 852, scale = 1, 
       async ready() {
         await poll(() => page.evaluate(() => document.readyState === 'complete' &&
           Boolean(document.querySelector('.bottom-nav'))).catch(() => false), '页面打开');
+        // 导航先画出来，数据后读完；读完之前 App 会挡住所有操作，太早点会点空。启动被拦住时不读数据，不用等。
+        await poll(() => page.evaluate(() => window.MeowPantry?.Storage?.isLoading() === false ||
+          Boolean(document.querySelector('#releaseStartupRetry')?.checkVisibility())).catch(() => false), '数据读完', 20000);
         await page.settle();
         // 首次打开时，顶部的存储提示显示约 4 秒后消失，整页会上移；等它消失再操作，否则可能点空。
         await page.waitGone('#storageWriteWarning');
