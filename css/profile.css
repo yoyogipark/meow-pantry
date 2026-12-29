@@ -2126,6 +2126,11 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 #viewProfile .wh-item--note .wh-when { line-height: 48px; }
 #viewProfile .wh-item--note .note-view { flex: 0 0 100%; box-sizing: border-box; margin: -12px 0 0; padding-left: 27px; }
 #viewProfile .wh-item--note .note-view > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 375 宽以下一行放不下「11 个月前 · 首次」和体重：多久以前放到日期下面，行高不变 */
+@media (max-width: 389px) {
+  #viewProfile .wh-when { flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+  #viewProfile .wh-item--note .wh-when { height: 48px; justify-content: center; line-height: normal; }
+}
 #viewProfile .wh-list:has(> .wh-item--note:last-child)::before { bottom: 38px; }
 #viewProfile .wh-empty { margin: var(--space-24) 0; color: var(--cp-muted); font-size: var(--fs-emph); }
 #viewProfile .wh-footnote {
@@ -2373,11 +2378,13 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 #viewProfile[data-profile-theme="fridge"] .cp-medical .cp-empty button { border: 0; border-radius: var(--radius-pill); background: var(--fh-gbtn); color: var(--fixed-white); }
 #viewProfile[data-profile-theme="fridge"] .fh-note-wrap { padding: var(--space-16) var(--space-4) var(--space-4); }
 #viewProfile[data-profile-theme="fridge"] .cp-recent {
-  position: relative; display: flex; width: 100%; align-items: center; gap: var(--space-10); box-sizing: border-box; padding: var(--space-14) var(--space-14) var(--space-12); border: 0;
+  position: relative; display: flex; width: 100%; align-items: center; gap: var(--space-10); box-sizing: border-box; height: auto; padding: var(--space-4) var(--space-14) var(--space-2); border: 0;
   border-radius: var(--radius-14) var(--radius-14) var(--radius-4) var(--radius-14); background: var(--fh-note); box-shadow: 0 2px 6px color-mix(in srgb, var(--shade-fridge-note) 22%, transparent); color: var(--fh-text);
   font: inherit; text-align: left; transform: rotate(-.8deg); cursor: pointer;
 }
 #viewProfile[data-profile-theme="fridge"] .cp-recent .fh-tape--note { top: -9px; left: 20px; width: 56px; height: 18px; transform: rotate(-3deg); }
+/* 窄屏「待复诊」换到下一行，就诊原因往上移：胶带让开，不盖住字 */
+@media (max-width: 389px) { #viewProfile[data-profile-theme="fridge"] .cp-recent .fh-tape--note { left: 8px; width: 44px; } }
 #viewProfile[data-profile-theme="fridge"] .cp-recent .fh-fold { width: 16px; height: 16px; border-radius: 0 0 var(--radius-4) 0; background: linear-gradient(135deg, var(--fh-note) 50%, color-mix(in srgb, var(--shade-fridge-note-fold) 30%, transparent) 50%); }
 #viewProfile[data-profile-theme="fridge"] .fh-note-icon { display: flex; width: 34px; height: 34px; flex: none; align-items: center; justify-content: center; border-radius: var(--radius-pill); background: var(--fridge-note-icon-bg); }
 #viewProfile[data-profile-theme="fridge"] .cp-recent-text { display: block; min-width: 0; flex: 1; }
@@ -2609,10 +2616,11 @@ body:has(#viewProfile[data-profile-mode="weight"]:not(.hidden-view)) .bottom-nav
   padding: 0 var(--space-6) 0 var(--space-14); border: 1px solid var(--field-border); border-radius: var(--field-radius); background: var(--field-bg); color: var(--fm-ink); font-size: var(--fs-emph); gap: var(--space-8);
 }
 #viewProfile #medicalForm .medical-reminder-note, #viewProfile #medicalForm .medical-note { margin: 0; color: var(--fm-muted); font-size: var(--fs-caption); }
-#viewProfile .fm-orig-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: 44px; }
+#viewProfile .fm-orig-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-8); min-height: 44px; }
 #viewProfile .fm-orig-row .medical-attachment-original { display: flex; min-width: 0; align-items: center; gap: var(--space-6); margin: 0; font-size: var(--fs-body); color: var(--fm-ink); white-space: nowrap; }
 #viewProfile .fm-orig-row .medical-attachment-original span { color: var(--fm-ink); }
 #viewProfile .fm-orig-row .medical-attachment-hint { margin: 0; flex: none; color: var(--fm-muted); font-size: var(--fs-caption); white-space: nowrap; }
+@media (max-width: 359px) { #viewProfile .fm-orig-row .medical-attachment-hint { padding-left: 26px; } } /* 换到下一行时和上面的字对齐 */
 
 /* Medical form controls: beat the older #medicalForm field styling */
 

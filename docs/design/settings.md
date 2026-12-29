@@ -10,6 +10,7 @@
 - 卡片标题行：左侧图标放在 34px 淡橙圆角方块里，右侧是标题（`--fs-title` / 800，`--text-title`）和说明（`--fs-support` 12px，`--head-muted-raw`）。
 - 卡片内的小标题和说明写在同一行，不加分隔线。小标题 `--fs-body` 13px / 800，说明 `--fs-support` 12px，按基线对齐。
 - 危险入口卡片：描边用 `--danger-border`，标题用 `--danger`，图标底色 `--backup-stale-bg`（深色 `--danger-soft`）。
+- 备份卡片里的说明平时写「数据仅保存在本机，请定期备份到电脑或云盘。」；主数据存好了、只是 localStorage 的备用副本放不下时，换成「备用副本放不下了，请定期备份到电脑或云盘。」，不多加一行，页面顶部也不提示。这次打开后保存过才知道放不下，重新打开后先写平时那句。其他原因写不进备用副本，顶部照旧提示。
 - 备份状态条三种颜色：该备份了 `--backup-stale-*`（红）、快到期 `--backup-due-*`（黄）、已备份 `--backup-done-*`（绿），深色下分别取 `--tone-expired / soon / fresh-*`。
 - **深浅色**：设置页只用会随深浅色切换的变量（卡片 `--page-card-*`、标题 `--text-title`、说明 `--head-muted-raw`、次按钮 `--secondary-bg` + `--text-chip`），不用固定色。改完两种模式都要截图核对。
 

@@ -65,6 +65,50 @@ const flows = {
     assert.deepEqual(await warnings(), []);
   },
 
+  async '备用副本放不下：顶部不提示，只在备份卡片里写一句；数据照常保存，放得下了就恢复'(app) {
+    const { page } = app;
+    const help = () => page.text('.settings-backup-help');
+    await page.evaluate(() => {
+      window.shownWarnings = [];
+      new MutationObserver(() => { for (const id of ['storageWriteWarning', 'sessionSaveProtection']) { const el = document.getElementById(id); if (!el.classList.contains('hidden-view')) shownWarnings.push(el.innerText); } })
+        .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+      const write = window.realSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === MeowPantry.STORAGE_KEYS.LOCAL_STATE) throw new DOMException('full', window.failWith || 'QuotaExceededError');
+        return write.call(this, key, value);
+      };
+    });
+    const save = note => page.evaluate(text => new Promise(done => { MeowPantry.state.logs[0].note = text; MeowPantry.Storage.saveToStorage(true, done); }), note);
+    await app.tab('settings');
+    assert.equal(await help(), '数据仅保存在本机，请定期备份到电脑或云盘。');
+    await save('放不下时记的');
+    assert.equal(await page.evaluate(() => MeowPantry.Storage.readState().mirrorWrite.reason), 'quota-exceeded');
+    await app.tab('daily');
+    await app.tab('settings');
+    assert.equal(await help(), '备用副本放不下了，请定期备份到电脑或云盘。');
+    assert.deepEqual(await page.evaluate(() => window.shownWarnings), [], '顶部一直没有提示');
+    // 别的原因写不进，照旧提示；藏起来的按钮不能露出来
+    await page.evaluate(() => { window.failWith = 'SecurityError'; });
+    await save('被浏览器拦下时记的');
+    await page.waitFor('#sessionSaveProtection', '浏览器限制写入备用副本');
+    assert.equal(await page.has('#retryFullSaveBtn'), false);
+    assert.equal(await page.has('#inspectStorageSourcesBtn'), true);
+    // 短提示还没消失时又遇到放不下：照样会自己消失
+    await page.evaluate(() => { window.failWith = ''; });
+    await save('又放不下时记的');
+    await page.waitGone('#sessionSaveProtection');
+    await page.waitGone('#storageWriteWarning');
+    // 放得下了
+    await page.evaluate(() => { Storage.prototype.setItem = window.realSetItem; });
+    await save('又放得下了');
+    await page.waitGone('#sessionSaveProtection');
+    await app.tab('daily');
+    await app.tab('settings');
+    assert.equal(await help(), '数据仅保存在本机，请定期备份到电脑或云盘。');
+    await app.reload();
+    assert.equal(await page.evaluate(() => MeowPantry.state.logs[0].note), '又放得下了');
+  },
+
   async '第一次用：以后再说也行；不算口粮的只写到期日期；什么都没有时说怎么开始'(app) {
     const { page } = app;
     await app.clearSamples();

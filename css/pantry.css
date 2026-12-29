@@ -122,6 +122,12 @@ html body #viewPantry #pantryList:not(:has(+ #pantryPaginationBar:not(.hidden-vi
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-expiry-days {
   border: 0;
 }
+/* 屏幕 320 宽时一行放不下日期和天数：天数放到「到期日期」这几个字右边 */
+@media (max-width: 359px) {
+  :is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-dates--3 { grid-template-columns: max-content max-content minmax(0, 1fr); column-gap: var(--space-6); }
+  :is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-dates--3 > div:has(> .detail-card-date-expiry) { position: relative; }
+  :is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-dates--3 .detail-card-expiry-days { position: absolute; top: -3px; right: -8px; padding: 0 var(--space-6); }
+}
 /* Grey box: 4px bar glued to the bottom edge, no paw */
 :is(#viewPantry, #pantryDetailBackdrop) .detail-card-shelf .detail-card-track {
   position: absolute;
