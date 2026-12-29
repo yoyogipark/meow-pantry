@@ -27,7 +27,7 @@ function useFlash(times: number) {
 export function Quantity({ view, actions }: { view: StockFormView; actions: StockActions }) {
   const { values, quantity, packLocked, category } = view, { packaged } = values;
   const box = useFlash(quantity.flash);
-  const unit = <Select id="fieldUnit" value={values.unit} choices={view.units} disabled={view.unitLocked} />;
+  const unit = <Select id="fieldUnit" label={packaged ? '内包装' : undefined} value={values.unit} choices={view.units} disabled={view.unitLocked} />;
   return (
     <>
       <div id="stockPurchasePackaging" className="purchase-packaging stock-form-card">

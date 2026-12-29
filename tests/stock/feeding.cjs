@@ -166,7 +166,7 @@ async function run() {
   ui.openFeedModal(automaticBatch.id, today);
   assert.equal(el('feedDeductStock').checked, true);
   set('feedAmountInput', '25g');
-  assert.equal(el('feedSplitAutoInfo').textContent, '开封新杯，扣25g，余200g → 175g');
+  assert.equal(el('feedSplitAutoInfo').textContent, '扣25g，余200g → 175g');
   el('feedDeductStock').click();
   assert.equal(el('feedSplitAutoInfo').textContent, '仅记录喂食，库存和开封余量保持原样');
   el('feedAmountInput').dispatchEvent(new w.Event('change', { bubbles: true }));
@@ -222,7 +222,7 @@ async function run() {
   assert.equal(el('feedAutoOpen').checked, true);
   set('feedAmountInput', '半杯');
   el('feedDeductStock').click();
-  assert.equal(el('feedSplitAutoInfo').textContent, '开封新杯，【鸡】扣25g，余50g → 25g');
+  assert.equal(el('feedSplitAutoInfo').textContent, '扣25g，鸡余50g → 25g');
   el('feedForm').requestSubmit();
   await settle();
   assert.equal(openingMix.flavors[0].openedDate, yesterday);

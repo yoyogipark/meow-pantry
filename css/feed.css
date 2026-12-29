@@ -154,9 +154,6 @@
 #feedModalBackdrop .feed-backfill-today { position: relative; flex: none; padding: 0; border: 0; background: transparent; color: var(--color-primary-text); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-heavy); cursor: pointer; }
 #feedModalBackdrop .feed-backfill-today::after { content: ""; position: absolute; inset: -8px -6px; }
 #feedModalBackdrop #feedDeductBox .feed-deduct-copy { flex: 1 1 auto; min-width: 0; }
-#feedModalBackdrop #feedDeductBox small, #feedModalBackdrop #feedDeductBox :is(#feedSplitAutoInfo, #feedCareDeductHelp) {
-  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
 /* 不知道一包几粒时，开关换成「换新包了 ›」 */
 #feedModalBackdrop .feed-swap-link { position: relative; flex: none; margin-left: auto; padding: 0; border: 0; background: transparent; color: var(--text-link); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-heavy); white-space: nowrap; cursor: pointer; }
 #feedModalBackdrop .feed-swap-link::after { content: ""; position: absolute; inset: -14px -12px; }

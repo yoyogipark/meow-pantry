@@ -60,7 +60,7 @@ export function Amount({ view, actions, openIcon }: { view: FeedView; actions: F
           instead={only ? only.swap ? <button id="feedSwapPackBtn" type="button" className="feed-swap-link" onClick={actions.swapPack}>{only.swap}</button> : null : undefined}>
           <span className="feed-deduct-copy">
             <span id="feedDeductLabel" className="feed-deduct-title">{only ? '这次只记录，不扣库存' : '同步扣减库存'}</span>
-            <small id="feedCareDeductHelp" className={cx(!care && 'hidden-view')}>{message}</small><small id="feedSplitAutoInfo" className={cx(care && 'hidden-view')} title={message}>{message}</small>
+            <small id="feedCareDeductHelp" className={cx(!care && 'hidden-view')}>{message}</small><small id="feedSplitAutoInfo" className={cx(care && 'hidden-view')}>{message}</small>
           </span>
         </SwitchRow>
       </div>
