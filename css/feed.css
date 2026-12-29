@@ -68,6 +68,13 @@
 #feedModalBackdrop #feedForm .care-chip .care-chip-copy { color: inherit; }
 #feedModalBackdrop #feedForm #feedPortionChips, #feedModalBackdrop #feedForm .feed-outcome-choices, #feedModalBackdrop #feedForm .feed-nursing-options { display: flex; flex-wrap: wrap; gap: var(--space-6); }
 #feedModalBackdrop #feedForm :is(#feedPalatabilityChoices, #feedMedicationOutcomeChoices) { --chip-pad: var(--space-4); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* 屏幕 320 宽：时间写全到分，适口性一行两个 */
+@media (max-width: 359px) {
+  #feedModalBackdrop #feedForm .feed-date-meal-row { grid-template-columns: minmax(0, 1fr) 100px; }
+  #feedModalBackdrop #feedForm .feed-datetime-wrap.ios-input { padding-inline: var(--space-10) 32px; }
+  #feedModalBackdrop #feedForm .feed-datetime-wrap .stock-date-icon { right: 10px; }
+  #feedModalBackdrop #feedForm :is(#feedPalatabilityChoices, #feedMedicationOutcomeChoices) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 /* note + footer */
 #feedModalBackdrop .feed-form-footer {
