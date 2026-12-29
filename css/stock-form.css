@@ -145,7 +145,7 @@
   display: flex;
   align-items: baseline;
   gap: 3px;
-  margin: 11px var(--space-2) var(--space-6);
+  margin: var(--field-gap) var(--space-2) var(--field-label-gap);
   color: var(--ink);
   font-size: var(--fs-body);
   font-weight: var(--fw-heavy);
@@ -339,7 +339,7 @@
   font-weight: var(--fw-heavy);
 }
 #itemModalBackdrop #itemForm #stockPurchasePackaging > .purchase-packaging-toggle svg { display: none; }
-/* 开关、分段到下面内容的距离全表单一样（11–12px）：下面第一行标签自带 11px，容器不再另加 */
+/* 开关、分段到下面内容的距离全表单一样（--field-gap）：下面第一行标签自带，容器不再另加 */
 #itemModalBackdrop #itemForm .purchase-packaging { --stock-pack-gap: 0px; }
 #itemModalBackdrop #itemForm .stock-pack-flavor-card .stock-form-flavor-heading { min-height: 28px; }
 #itemModalBackdrop #itemForm #flavorFields:not(.hidden-view) { padding: 0; display: flex; flex-direction: column; }
@@ -659,7 +659,9 @@
 #itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig)[open] > summary { margin: 0 -13px; } /* 和收起时一样大，点开标题和箭头不动 */
 /* 标题行比其他卡片高 6px，内容往上收回来，间距和其他卡片一样 */
 #itemModalBackdrop #itemForm :is(#stockFormMore, #stockUsageConfig:not(.stock-usage-inline))[open] > summary + * { margin-top: calc(var(--space-6) * -1); }
-#itemModalBackdrop #itemForm #palatabilityGroup { --chip-pad: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+#itemModalBackdrop #itemForm #palatabilityGroup { --chip-pad: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-6); }
+/* 屏幕 320 宽：四个放不下，一行两个（和记喂食的适口性一样） */
+@media (max-width: 359px) { #itemModalBackdrop #itemForm #palatabilityGroup { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 #itemModalBackdrop #itemForm #palatabilityFieldTitle svg { display: none; }
 
 /* ---------- Footer ---------- */
@@ -724,7 +726,7 @@
 #itemModalBackdrop #itemForm #flavorReasonWrap { order: 5; }
 #itemModalBackdrop #itemForm .stock-form-missing-text { overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; min-width: 0; white-space: nowrap; }
 #itemModalBackdrop [data-form-mode="edit"] #itemForm #stockFormDates :is(#stockProductionField, #stockExpiryField) .stock-date-star { display: none; }
-/* 字段标签自带 11px 上边距，行与行之间不再另加 */
+/* 字段标签自带上边距 --field-gap，行与行之间不再另加 */
 #itemModalBackdrop #itemForm #stockFormMore .stock-form-more-body { gap: 0; padding: 0; }
 #itemModalBackdrop #itemForm #stockFormMore .stock-form-more-body > :is(#stockFormDates, #stockEffectTagsField, :has(> #stockEffectTagsField)) { margin-top: var(--space-12); }
 

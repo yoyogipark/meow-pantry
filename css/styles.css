@@ -1315,7 +1315,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   border: 0;
   border-radius: 0;
 }
-#stockUsageHelp { margin: var(--space-4) 0 0; }
+#stockUsageHelp { margin: var(--field-note-gap) 0 0; }
 
 .stock-form-grid { display: grid; gap: var(--space-10); min-width: 0; }
 .stock-form-grid > * { min-width: 0; }
@@ -2297,7 +2297,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 #itemForm .flavor-rating-options button[aria-pressed="true"] {
   background: var(--selection-bg); color: var(--accent-strong);
 }
-#fieldSpecHelp { margin-top: var(--space-4); }
+#fieldSpecHelp { margin-top: var(--field-note-gap); }
 
 .flavor-stock-rating { flex: none; font-size: var(--fs-title); line-height: 1.25; }
 
@@ -2450,15 +2450,12 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 .feed-locked-copy small, .feed-remaining-hint { color: var(--text-muted); font-size: var(--fs-support); }
 .feed-locked-product > .ui-icon { flex: none; margin: 0; color: var(--text-muted); }
 #feedStockArea:has(> #feedStockField.hidden-view):has(> #feedFlavorFields.hidden-view) { display: none; }
-#feedStockArea { --feed-flavor-section-gap: 16px; }
-#feedStockArea:has(> #feedFlavorFields:not(.hidden-view)) { padding-bottom: var(--space-4); }
-#feedFlavorFields { min-width: 0; margin-top: var(--feed-flavor-section-gap); }
-#feedStockField.hidden-view + #feedFlavorFields { margin-top: var(--space-4); }
+#feedFlavorFields { min-width: 0; margin-top: var(--field-gap); }
+#feedStockField.hidden-view + #feedFlavorFields { margin-top: 0; }
 .feed-flavor-heading {
   display: flex; justify-content: space-between; align-items: center; gap: var(--space-8);
-  margin-bottom: var(--space-8); white-space: nowrap;
+  white-space: nowrap;
 }
-#feedForm .feed-flavor-heading label { margin: 0; }
 /* 选口味、品类：和商品批次、餐次时段同样的展开列表 */
 #feedForm .feed-choice > summary { padding-right: 34px; }
 #feedForm .feed-choice > summary.is-placeholder { color: var(--text-faint); font-weight: var(--fw-regular); }
@@ -2489,8 +2486,8 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 .feed-amount-input-wrap #feedAmountInput.is-long { font-size: var(--fs-body); }
 .feed-amount-input-wrap.has-default-unit #feedAmountInput { padding-right: 92px; }
 .feed-amount-default-unit { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: var(--fs-support); pointer-events: none; }
-.feed-amount-error { margin: 5px 0 0; color: var(--status-danger-text); font-size: var(--fs-support); }
-.feed-amount-hint { margin: 5px 0 0; color: var(--text-muted); font-size: var(--fs-support); }
+.feed-amount-error { margin: var(--field-note-gap) 0 0; color: var(--status-danger-text); font-size: var(--fs-support); }
+.feed-amount-hint { margin: var(--field-note-gap) 0 0; color: var(--text-muted); font-size: var(--fs-support); }
 
 #feedForm .feed-remaining-hint { min-width: 0; text-align: right; }
 #feedPortionChips:empty { display: none; }
@@ -2571,7 +2568,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 .feed-stock-manual-option :is(strong, small) { display: block; line-height: 18px; }
 .feed-stock-manual-option strong { font-size: var(--fs-body); font-weight: var(--fw-medium); }
 .feed-stock-manual-option small { color: var(--text-muted); font-size: var(--fs-caption); }
-.feed-manual-product { display: grid; gap: var(--space-10); }
+.feed-manual-product { display: grid; gap: var(--field-gap); }
 .feed-manual-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
 #feedForm .feed-manual-heading .feed-meal-label { margin: 0; }
 #feedReturnToStock {

@@ -827,7 +827,7 @@ html body .delete-row.delete-row.delete-row:active { background: var(--ghost-pre
 .empty-add-btn { align-self: center; padding: 0 var(--space-16); }
 .required-mark { color: var(--accent-strong); }
 .ios-input--card { background-color: var(--card-bg); }
-.feed-amount-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); margin-bottom: var(--space-4); }
+.feed-amount-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-6); }
 .feed-scoop-row { display: flex; align-items: center; gap: var(--space-6); margin-top: var(--space-8); color: var(--text-body); font-size: var(--fs-body); }
 #feedScoopGrams { flex: none; width: 64px; padding: 0 var(--space-6); text-align: center; }
 .feed-scoop-total { margin-inline-start: auto; color: var(--text-muted); font-size: var(--fs-support); }

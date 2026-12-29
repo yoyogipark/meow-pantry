@@ -2580,8 +2580,8 @@ body:has(#viewProfile[data-profile-mode="weight"]:not(.hidden-view)) .bottom-nav
   width: fit-content; margin: 0; padding: var(--space-6) var(--space-12); border-radius: var(--radius-4); background: var(--fm-sticky); color: var(--fm-sticky-ink);
   font-size: var(--fs-support); font-weight: var(--fw-semibold); transform: rotate(-1deg); box-shadow: 0 2px 4px color-mix(in srgb, var(--shade-sticky-fold) 15%, transparent);
 }
-#viewProfile .fm-row, #viewProfile #medicalForm .medical-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-10); align-items: end; }
-#viewProfile .fm-page .profile-field { display: grid; gap: var(--space-6); margin: 0; min-width: 0; }
+#viewProfile .fm-row, #viewProfile #medicalForm .medical-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--field-col-gap); align-items: end; }
+#viewProfile .fm-page .profile-field { display: grid; gap: var(--field-label-gap); margin: 0; min-width: 0; }
 #viewProfile .fm-page .profile-field > span:first-child, #viewProfile #medicalForm .medical-field > span:first-child { color: var(--text-title); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
 #viewProfile .fm-page .profile-field b, #viewProfile #medicalForm .medical-field > span b { color: var(--text-danger); font-weight: var(--fw-bold); }
 #viewProfile .fm-page .profile-date-icon { color: var(--fm-muted); }
@@ -2609,7 +2609,7 @@ body:has(#viewProfile[data-profile-mode="weight"]:not(.hidden-view)) .bottom-nav
 #viewProfile #medicalForm .medical-group > summary { justify-content: space-between; }
 #viewProfile #medicalForm .medical-group > summary::-webkit-details-marker { display: none; }
 #viewProfile .fm-gic { display: flex; flex: none; align-items: center; justify-content: center; color: var(--profile-accent-ink); }
-#viewProfile #medicalForm .profile-editor-disclosure-content { display: grid; gap: var(--space-12); padding: var(--space-8) 0 0; }
+#viewProfile #medicalForm .profile-editor-disclosure-content { display: grid; gap: var(--field-gap); padding: var(--space-8) 0 0; }
 #viewProfile #medicalForm .medical-capsules { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 #viewProfile #medicalForm .medical-checkbox {
   display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; box-sizing: border-box; height: var(--field-h); min-height: var(--field-h);
@@ -2965,7 +2965,7 @@ html body #viewProfile .profile-editor-disclosure[open] > summary .medical-group
 html body #viewProfile #medicalForm .medical-group { scroll-margin-top: var(--space-16); }
 
 /* --- 编辑页：字段（短字段两列、长字段整行；下拉框右侧向下箭头；单位 / 货币符号在框内）--- */
-html body #viewProfile #medicalForm .medical-grid { align-items: start; gap: var(--space-12) var(--space-10); }
+html body #viewProfile #medicalForm .medical-grid { align-items: start; gap: var(--field-gap) var(--field-col-gap); }
 html body #viewProfile #medicalForm .medical-field textarea.ios-input { overflow: hidden; white-space: pre-wrap; }
 html body #viewProfile #medicalForm .medical-select { position: relative; display: block; min-width: 0; }
 html body #viewProfile #medicalForm .medical-select select.ios-input { text-overflow: ellipsis; }
@@ -2975,8 +2975,8 @@ html body #viewProfile #medicalForm .medical-select select option { color: var(-
 html body #viewProfile #medicalForm .medical-affix input { font-variant-numeric: tabular-nums; }
 html body #viewProfile #medicalForm .medical-affix input[readonly] { color: var(--text-muted); }
 html body #viewProfile #medicalForm .medical-divider { margin: var(--space-2) 0; border: 0; border-top: 1px dashed var(--ghost-border); }
-html body #viewProfile #medicalForm .medical-field-hint { margin: 0; color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); line-height: 1.45; }
-html body #viewProfile #medicalForm .medical-followup-extra { display: grid; gap: var(--space-8); }
+html body #viewProfile #medicalForm .medical-field-hint { margin: calc(var(--field-note-gap) - var(--field-gap)) 0 0; color: var(--text-muted); font-size: var(--fs-support); font-weight: var(--fw-medium); line-height: 1.45; }
+html body #viewProfile #medicalForm .medical-followup-extra { display: grid; gap: var(--field-note-gap); }
 html body #viewProfile #medicalForm .medical-followup-extra .medical-reminder-note { margin: 0; color: var(--text-muted); font-size: var(--fs-support); }
 html body #viewProfile #medicalForm .medical-grid > .medical-checkbox { align-self: end; }
 
