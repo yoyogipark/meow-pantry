@@ -7,5 +7,15 @@
     "css/stock-form.css": 1,
     "css/daily.css": 6,
     "css/styles.css": 10
+  },
+  "oddSpacing": {
+    "css/controls.css": 10,
+    "css/pantry.css": 20,
+    "css/stock-form.css": 5,
+    "css/daily.css": 6,
+    "css/styles.css": 69,
+    "css/profile.css": 40,
+    "css/feed.css": 1,
+    "css/settings.css": 1
   }
 }

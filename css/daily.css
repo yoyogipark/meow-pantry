@@ -24,9 +24,6 @@ html body #viewDaily #dailyQuickFeedBox .daily-quick-feed-strip { margin-top: va
 #dailyTotals .daily-total-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #dailyTotals .daily-total-values strong { color: var(--text-title); }
 
-/* detail card */
-#viewDaily .daily-detail-card { padding: var(--space-14); background: var(--fixed-white); }
-
 @media (prefers-color-scheme: dark) {
   #dailyTotals .daily-card-title, #viewDaily .daily-detail-card #dailyDetailTitle,
   #dailyTotals .daily-total-values strong { color: var(--text-main); }
@@ -122,7 +119,6 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
   --text-muted: var(--muted);
   --text-support: var(--muted);
 }
-#viewDaily #dailyHome > .daily-stack { gap: 0; }
 
 /* Module spacing: shared rule in css/profile.css (--module-gap), no margins between modules here. */
 /* ---------- 3. Title tag: shared hang tag only (css/profile.css + --hang-tag-* tokens), no page overrides ---------- */
@@ -235,7 +231,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewDaily #dailyHome #dailyMedReminders .med-reminder-group {
   overflow: hidden; border: 1px solid var(--tone-soon-border); border-radius: var(--page-card-radius); background: var(--page-card-bg); box-shadow: var(--page-card-shadow);
 }
-#viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary { height: auto; min-height: 54px; padding: 9px var(--space-14); gap: var(--space-8); background: var(--remind-bg); }
+#viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary { height: auto; min-height: 54px; padding: var(--space-10) var(--space-14); gap: var(--space-8); background: var(--remind-bg); }
 #viewDaily #dailyHome #dailyMedReminders .daily-care-reminder-summary .med-reminder-icon {
   display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: var(--radius-10); background: var(--remind-tile); color: var(--text-title);
 }
@@ -256,7 +252,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 #viewDaily #dailyHome #dailyMedReminders .med-reminder-list, #viewDaily #dailyHome #dailyMedReminders .med-reminder-more[open] { display: grid; gap: 0; }
 #viewDaily #dailyHome #dailyMedReminders .med-reminder-list { padding: 0 var(--space-14) var(--space-4); }
 #viewDaily #dailyHome #dailyMedReminders .med-reminder-card {
-  display: flex; align-items: center; gap: var(--space-10); min-height: 0; padding: 9px 0; border: 0; border-radius: 0; background: transparent;
+  display: flex; align-items: center; gap: var(--space-10); min-height: 0; padding: var(--space-10) 0; border: 0; border-radius: 0; background: transparent;
 }
 #viewDaily #dailyHome #dailyMedReminders .med-reminder-card + :is(.med-reminder-card, .med-reminder-more) { border-top: 1px dashed var(--note-dash); }
 #viewDaily #dailyHome #dailyMedReminders .med-reminder-card > .med-reminder-icon { flex: none; width: 36px; height: 36px; border-radius: var(--radius-12); background: var(--note-paper-blue); color: var(--text-title); }
@@ -526,7 +522,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 /* ===== 当日明细：猫爪足迹串起一天，按时间排，不给每条加框 ===== */
 .daily-records { margin: 0; padding: 0; list-style: none; }
 .daily-record {
-  --paw: var(--record-paw); position: relative; display: grid; grid-template-columns: 26px 38px minmax(0, 1fr) auto 18px; column-gap: var(--space-8); align-items: start; padding-bottom: 15px;
+  --paw: var(--record-paw); position: relative; display: grid; grid-template-columns: 26px 38px minmax(0, 1fr) auto 18px; column-gap: var(--space-8); align-items: start; padding-bottom: var(--space-14);
 }
 .daily-record:last-child { padding-bottom: 0; }
 /* 猫爪的颜色跟今日餐单的磁铁一样，只有它带颜色 */
@@ -590,7 +586,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .daily-history-day.is-today { --history-date-bg: var(--history-today-bg); --history-date-ink: var(--text-link); }
 /* 只有一行字时和日期块对齐居中 */
 .daily-history-copy { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 46px; align-content: center; }
-.daily-history-line { display: flex; align-items: baseline; gap: var(--space-8); line-height: 20px; }
+.daily-history-line { display: flex; align-items: baseline; gap: var(--space-8); line-height: var(--row-title-lh); }
 /* 右边没有字（不下结论的日子）就不画点，不然像漏了字 */
 .daily-history-line:has(> :nth-child(2))::after { content: ""; order: 1; flex: 1; min-width: 14px; border-bottom: 2px dotted var(--note-dash); transform: translateY(-3px); }
 :is(.daily-history-totals, .daily-history-med-name) { min-width: 0; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); overflow-wrap: anywhere; }
@@ -600,7 +596,7 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .daily-history-status[data-status="away"] { color: var(--text-muted); }
 .daily-history-today { color: var(--text-link); }
 .daily-history-amount { color: var(--tone-fresh-text); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
-.daily-history-sub { display: block; margin-top: 1px; color: var(--text-muted); font-size: var(--fs-support); line-height: 17px; overflow-wrap: anywhere; }
+.daily-history-sub { display: block; margin-top: var(--space-2); color: var(--text-muted); font-size: var(--fs-support); line-height: var(--row-sub-lh); overflow-wrap: anywhere; }
 /* 每个时间左边带一个小点，整排往左移一格再裁掉：换行后行头、行尾都没有多余的点。间隔 7px：402 宽的手机一行放得下 7 次，再小数字就挤在一起了 */
 .daily-history-times { --dot: 7px; overflow: hidden; font-variant-numeric: tabular-nums; }
 .daily-history-times > span { display: flex; flex-wrap: wrap; margin-left: calc(var(--dot) * -1); }
@@ -755,11 +751,11 @@ html body #mealPlanBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin:
 :is(.meal-page-footer, .meal-sheet-footer) .ios-btn { flex: 1; height: 48px; min-height: 48px; font-size: var(--fs-title); }
 
 /* 「有变化」：和记录弹窗同一套外框（css/profile.css #feedModalBackdrop） */
-#mealRecordBackdrop .meal-sheet { display: flex; box-sizing: border-box; max-width: 480px; max-height: 92dvh; flex-direction: column; padding: var(--space-8) var(--space-16) 0; overflow: hidden; border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--sheet-cream); }
+#mealRecordBackdrop .meal-sheet { display: flex; box-sizing: border-box; max-width: 480px; max-height: 92dvh; flex-direction: column; padding: var(--sheet-top) var(--sheet-gutter) 0; overflow: hidden; border-radius: var(--radius-28) var(--radius-28) 0 0; background: var(--sheet-cream); }
 .meal-sheet-head { display: flex; flex: none; align-items: center; gap: var(--space-10); padding-bottom: var(--space-8); }
 .meal-sheet-head h3 { flex: 1; margin: 0; color: var(--text-title); font-size: var(--fs-heading); font-weight: var(--fw-heavy); }
 .meal-sheet-icon { display: grid; flex: none; width: 40px; height: 40px; place-items: center; border: 1px solid var(--card-border-warm); border-radius: var(--radius-14); background: var(--page-card-bg); color: var(--color-primary); }
-.meal-sheet-fields { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; gap: var(--space-12); padding: var(--space-4) 0 var(--space-14); overflow-y: auto; overscroll-behavior: contain; }
+.meal-sheet-fields { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; gap: var(--space-12); padding: 3px 0 var(--space-14); overflow-y: auto; overscroll-behavior: contain; } /* 标题行 8px + 1px 分隔线 + 3px = 12 */ /* space:keep */
 .meal-sheet-fields > * { flex: none; }
 .meal-sheet-fields .meal-card-head { margin-bottom: var(--space-8); }
 .meal-sheet-fields .meal-food--edit { padding: var(--space-6) 0; border-top: 1px solid var(--field-border); }
@@ -780,7 +776,8 @@ html body #mealPlanBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin:
 /* 设置页的入口 */
 .meal-settings { display: flex; align-items: center; justify-content: space-between; gap: var(--space-10); }
 .meal-settings > div { min-width: 0; }
-#viewSettings #dailyFeedSettings .meal-settings .settings-card-title { margin: 0; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
+#viewSettings #dailyFeedSettings .meal-settings .settings-card-title { margin: 0; line-height: var(--row-title-lh); color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); }
+#viewSettings #dailyFeedSettings .meal-settings .settings-pref-sub { margin-top: var(--space-2); line-height: var(--row-sub-lh); }
 .meal-settings .ios-btn-text { flex: none; min-height: 0; padding: 0; font-size: var(--fs-body); }
 .meal-settings--link { align-items: baseline; margin-top: var(--space-10); }
 
@@ -815,7 +812,7 @@ html body #mealPlanBackdrop .form-hang-tag.form-hang-tag.form-hang-tag { margin:
 .trip-row input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer; }
 .trip-days { --chip-pad: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-8); padding: var(--space-10) 0 var(--space-12); border-bottom: 1px solid var(--field-border); }
 .trip-places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-8); padding: var(--space-12) 0; border-bottom: 1px solid var(--field-border); }
-.trip-places button { display: grid; justify-items: center; gap: 1px; min-width: 0; margin: 0; padding: 9px 0 var(--space-8); border: 1.5px solid transparent; border-radius: var(--radius-14); background: var(--record-bg); color: var(--text-title); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-bold); cursor: pointer; touch-action: manipulation; }
+.trip-places button { display: grid; justify-items: center; gap: 1px; min-width: 0; margin: 0; padding: var(--space-8) 0; border: 1.5px solid transparent; border-radius: var(--radius-14); background: var(--record-bg); color: var(--text-title); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-bold); cursor: pointer; touch-action: manipulation; }
 .trip-places button[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-primary-soft); }
 .trip-places button:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
 .trip-places small { color: var(--text-muted); font-size: var(--fs-caption); font-weight: var(--fw-medium); white-space: nowrap; }

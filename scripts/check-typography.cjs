@@ -14,7 +14,8 @@ const baselinePath = path.join(__dirname, 'style-baseline.json');
 const legacy = {
   colorFunctions: {label: 'rgba()/rgb()/hsl() 死色值（阴影、遮罩也要用 tokens.css 的变量）', counts: {}},
   palette: {label: 'var(--palette-*)（按色值起的名，改用语义变量，DESIGN-SYSTEM.md §2）', counts: {}},
-  midFontSizes: {label: '中间字号（--fs-label、--fs-stat 等只在现有地方保留，TYPOGRAPHY.md §1）', counts: {}}
+  midFontSizes: {label: '中间字号（--fs-label、--fs-stat 等只在现有地方保留，TYPOGRAPHY.md §1）', counts: {}},
+  oddSpacing: {label: '奇数或带小数的间距（改用 var(--space-*)；凑 1px 分隔线、装饰位置的在行尾写 /* space:keep */，DESIGN-SYSTEM.md §15.2）', counts: {}}
 };
 const count = (kind, file, amount) => { if (amount) legacy[kind].counts[file] = (legacy[kind].counts[file] || 0) + amount; };
 
@@ -45,6 +46,8 @@ for (const file of files) {
     for (const match of code.matchAll(/(?<![\w-])((?:padding|margin|gap|row-gap|column-gap)(?:-[a-z]+)*)\s*:\s*([^;{}]*)/g)) {
       const raw = match[2].match(/(?<![\w.#-])(?:2|4|6|8|10|12|14|16|20|24)px\b/);
       if (raw) problems.push(file + ':' + (index + 1) + '  ' + match[1] + ': ' + match[2].trim() + '（' + raw[0] + ' 要写 var(--space-' + parseInt(raw[0], 10) + ')）');
+      // 刻度外的奇数：旧值按文件记在基线里，只许减少（±1px 是描边、对齐用的，不算）
+      if (!line.includes('space:keep')) count('oddSpacing', file, (match[2].match(/(?<![\w.#-])-?(?:\d*[13579]|\d+\.\d+)px\b/g) || []).filter(value => Math.abs(parseFloat(value)) !== 1).length);
     }
     // 圆角：只用 var(--radius-*) 或 calc(外框变量 - 内边距)（DESIGN-SYSTEM.md §15.5）；手绘笔触形状用行内标记 `/* radius:keep */`
     for (const match of line.includes('radius:keep') ? [] : code.matchAll(/(border(?:-[a-z]+)*-radius)\s*:\s*([^;{}]*)/g)) {
