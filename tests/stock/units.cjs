@@ -463,7 +463,7 @@ async function run() {
   ui.openFeedModal(undoMix.id, today);
   set('feedFlavorSelect', 'chicken');
   set('feedAmountInput', '半杯');
-  assert.equal(el('feedSplitAutoInfo').textContent, '【鸡】扣25g，余38g → 13g');
+  assert.equal(el('feedSplitAutoInfo').textContent, '扣25g，鸡余38g → 13g');
   el('feedForm').requestSubmit();
   await settle();
   assert.equal(undoMix.flavors[0].openRemainFraction, 0.25);

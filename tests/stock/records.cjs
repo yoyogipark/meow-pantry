@@ -1164,7 +1164,7 @@ async function run() {
   assert.equal(el('feedAmountUnitSwitch').classList.contains('hidden-view'), false);
   el('feedPortionChips').querySelector('[data-frac="0.34"]').click();
   assert.equal(el('feedAmountInput').value, '1/3罐（约28g）');
-  assert.equal(el('feedSplitAutoInfo').textContent, '开封新罐，扣28g，余510g → 482g');
+  assert.equal(el('feedSplitAutoInfo').textContent, '扣28g，余510g → 482g');
   el('feedForm').requestSubmit();
   await settle();
   assert.equal(state.logs[0].amount, '1/3罐');

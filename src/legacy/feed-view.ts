@@ -242,7 +242,7 @@ function recordOnly(app: LegacyApp, draft: FeedDraft, item: LegacyItem): FeedVie
   const unit = item.unit || '件', swap = canSwapPack(app, draft);
   return { help: swap ? `吃完这${unit}，点右边减 1 ${unit}` : `吃完一${unit}时再扣库存`, swap: swap ? `换新${unit}了 ›` : '' };
 }
-/** 保存后库存会怎么变，用一句话说明。 */
+/** 保存后库存会怎么变，用一句话说明。新开封的不在这里重复，上面「同时记为今天开封」已经写了。 */
 function deductMessage(app: LegacyApp, draft: FeedDraft): string {
   const { Utils, Domain } = app;
   const { item, flavor, opening, dose, plan, unit, reason } = deduction(app, draft);
@@ -258,11 +258,11 @@ function deductMessage(app: LegacyApp, draft: FeedDraft): string {
   const measure = measureOf(item);
   if (measure && !(measure.unit === 'ml' && Number.isInteger(used))) {
     const count = (value: number) => Utils.formatNumber(value * measure.size, 2) + measure.unit;
-    return `${opens ? `开封新${unit}，` : ''}扣 ${count(used)}，余 ${count(before)} → ${count(Math.max(0, before - used))}`;
+    return `扣 ${count(used)}，余 ${count(before)} → ${count(Math.max(0, before - used))}`;
   }
   // 都先取整再相减，页面上的数字才能互相对上
   const gramsUsed = grams > 0 ? Math.round(used * grams) : 0, gramsBefore = grams > 0 ? Math.round(before * grams) : 0;
-  if (gramsUsed) return `${opens ? `开封新${unit}，` : ''}${name}扣${gramsUsed}g，余${gramsBefore}g → ${Math.max(0, gramsBefore - gramsUsed)}g`;
+  if (gramsUsed) return `扣${gramsUsed}g，${flavor?.name ?? ''}余${gramsBefore}g → ${Math.max(0, gramsBefore - gramsUsed)}g`;
   if (opens) return '将从新开封的这份扣 ' + usedText;
   return opened ? `将从${name}开封余量扣 ${usedText}${leftText}` : `将从${name}在库扣 ${usedText}`;
 }
