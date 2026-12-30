@@ -1519,6 +1519,8 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 #itemForm :is(.purchase-packaging-toggle small, .flavor-ratio) { color: var(--text-muted); }
 #flavorSummary { color: var(--text-muted); }
 #flavorSummary[data-allocation="incomplete"] { color: var(--status-danger-text); }
+#itemForm .flavor-row [data-remove-flavor] { position: relative; }
+#itemForm .flavor-row [data-remove-flavor]::after { content: ""; position: absolute; inset: -8px -14px -8px -4px; } /* 点按范围：左边挨着加号，右边到卡片边 */
 #itemForm .flavor-row button:where(:not(.stepper-btn)) {
   border: var(--border-default-width) solid var(--border-warm);
   border-radius: var(--radius-input);
@@ -2545,7 +2547,9 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 .feed-stock-manual-option small { color: var(--text-muted); font-size: var(--fs-caption); }
 .feed-manual-product { display: grid; gap: var(--field-gap); }
 .feed-manual-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
+#feedReturnToStock::after { content: ""; position: absolute; inset: -14px -14px -12px; } /* 点按范围 */
 #feedReturnToStock {
+  position: relative;
   padding: 0; border: 0; background: none;
   color: var(--accent-strong); font-size: var(--fs-body); cursor: pointer; white-space: nowrap;
 }
