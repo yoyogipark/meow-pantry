@@ -156,7 +156,8 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 }
 #viewDaily #dailyHome .calendar-tray .daily-week-title span { white-space: nowrap; }
 #viewDaily #dailyHome .calendar-tray .daily-week-title svg { flex: none; width: 16px; height: 16px; color: var(--muted); stroke-width: 2; }
-#viewDaily #dailyHome .calendar-tray #goTodayBtn { white-space: nowrap; }
+#viewDaily #dailyHome .calendar-tray #goTodayBtn { position: relative; white-space: nowrap; }
+#viewDaily #dailyHome .calendar-tray #goTodayBtn::after { content: ""; position: absolute; inset: -8px -10px -8px -4px; }
 
 /* ---------- 4.3 Date pills ---------- */
 #viewDaily #dailyHome .calendar-tray .daily-week-days {
@@ -482,6 +483,9 @@ body:has(#viewDaily:not(.hidden-view) #dailyHome:not(.hidden-view)) { background
 .meal-line b { flex: none; color: var(--text-title); font-size: var(--fs-heading); font-weight: var(--fw-heavy); font-variant-numeric: tabular-nums; }
 .meal-line small { font-size: var(--fs-support); font-weight: var(--fw-semibold); }
 .meal-actions { display: grid; justify-items: center; gap: var(--space-10); }
+/* 点按范围：餐单的「＋ 加一样」、出门中的「改日期」 */
+:is(.meal-section-head, .meal-head) > .ios-btn-text, #editTripBtn { position: relative; }
+:is(.meal-section-head, .meal-head) > .ios-btn-text::after, #editTripBtn::after { content: ""; position: absolute; inset: -13px -14px; }
 .meal-today .meal-actions .ios-btn-text { position: relative; }
 .meal-today .meal-actions .ios-btn-text::after { content: ""; position: absolute; inset: -5px -14px -10px; }
 /* 商品名放不下（TodayPlan.tsx useFit）：字小一点、多一行，高度不变 */

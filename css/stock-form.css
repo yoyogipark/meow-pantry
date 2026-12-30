@@ -298,6 +298,8 @@
   font-size: var(--fs-micro);
   line-height: 1;
 }
+/* 点按范围：往上和照片里面放大，右边只到下一张照片为止 */
+#itemModalBackdrop #itemForm .stock-photo-remove::after { content: ""; position: absolute; inset: -14px -2px -12px -12px; }
 #itemModalBackdrop #itemForm .stock-photo-strip #pickPhotoBtn {
   display: inline-flex;
   flex-direction: column;
@@ -690,7 +692,10 @@
 }
 #itemModalBackdrop #itemForm .stock-form-missing-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--orange); }
 #itemModalBackdrop #itemForm .stock-form-missing-text b { color: var(--chip-ink); font-weight: var(--fw-heavy); }
+/* 点按范围：下面离保存按钮 10px，只放大 6 */
+#itemModalBackdrop #itemForm .stock-form-missing-go::after { content: ""; position: absolute; inset: -10px -14px -6px; }
 #itemModalBackdrop #itemForm .stock-form-missing-go {
+  position: relative;
   flex: none;
   margin-left: auto;
   min-height: 28px;
