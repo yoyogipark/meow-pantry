@@ -1,6 +1,7 @@
 // 正在填写的记录（喂食、用药、营养品、护理）：打开时带入什么，以及份量、开封、扣库存怎么互相影响。
 // 这里只改草稿，不碰页面。
 
+import { tookStock } from '../actions/logs';
 import type { CareType, FeedMode, FeedValues } from '../ui/feed/types';
 import { scoopOf } from '../core/meal-plan';
 import { countsBySticks, canPortion, fractionText, inCurrentUnit, isUsageUnit, normalizeAmount, numberOf, parsePortion, pillUnit, unitGrams, usageUnitOf, withGrams, type Portion } from './feed-portion';
@@ -257,6 +258,14 @@ function suggestedUsageMode(app: LegacyApp, draft: FeedDraft): string {
 export const usesWhole = (item: LegacyItem) => !['片', '粒', 'ml', '毫升'].includes(item.unit ?? '');
 
 // ---- 选商品 ----
+
+/** 正在编辑的这条扣过口味的库存。 */
+export const tookFlavorStock = (app: LegacyApp, draft: FeedDraft) => app.state.logs.some(log => log.id === draft.editId && tookStock(log));
+/** 编辑时能不能换口味：那批还在，而且有别的口味可以换。 */
+export function canSwitchFlavor(app: LegacyApp, draft: FeedDraft): boolean {
+  const flavors = chosenItem(app, draft)?.flavors, old = draft.oldFlavor?.id;
+  return Boolean(old && flavors?.some(flavor => flavor.id === old) && flavors.some(flavor => flavor.id !== old && (Number(flavor.quantity) > 0 || !tookFlavorStock(app, draft))));
+}
 
 function useRating(draft: FeedDraft, item: LegacyItem | undefined, flavor: LegacyFlavor | undefined): void {
   if (!draft.ratingChosen) draft.rating = (item?.flavors ? flavor?.palatability : item?.palatability) || '';

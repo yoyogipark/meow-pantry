@@ -2438,7 +2438,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 #feedForm .feed-choice > summary { padding-right: 34px; }
 #feedForm .feed-choice > summary.is-placeholder { color: var(--text-faint); font-weight: var(--fw-regular); }
 #feedForm .feed-choice > summary[aria-disabled="true"] { cursor: default; }
-#feedForm .feed-choice > summary[aria-disabled="true"]::after { display: none; }
+#feedForm .feed-meal-picker > summary[aria-disabled="true"]::after { display: none; }
 .feed-choice-row { display: flex; align-items: center; gap: var(--space-8); width: 100%; min-width: 0; }
 :is(.feed-choice-row, .feed-choice-list button) > strong { min-width: 0; font-weight: var(--fw-heavy); line-height: 1.35; overflow-wrap: anywhere; }
 .feed-choice-left { flex: none; margin-left: auto; font-size: var(--fs-body); font-weight: var(--fw-bold); white-space: nowrap; }

@@ -1,5 +1,6 @@
 // 保存一条记录：检查内容、找出要再确认的地方、扣库存和记开封。询问用户的部分在 feed-form.tsx。
 
+import { tookStock } from '../actions/logs';
 import { openItem } from '../actions/stock';
 import type { FeedMode } from '../ui/feed/types';
 import { setScoop, scoopOf } from '../core/meal-plan';
@@ -128,7 +129,32 @@ export function saveNursing(app: LegacyApp, draft: FeedDraft, feed: CheckedFeed)
   return true;
 }
 
-/** 改旧记录：库存不动。返回份量是不是改了、但原来的扣减还留着。 */
+/** 编辑时换口味：原来扣的退回去，按现在的份量从新口味里扣。换不了时什么都不动，返回原因。 */
+export function moveFlavor(app: LegacyApp, draft: FeedDraft, feed: CheckedFeed): { problem: string } | { problem?: undefined; moved: boolean } {
+  const { Domain, state } = app, log = state.logs.find(entry => entry.id === draft.editId), item = chosenItem(app, draft), flavor = chosenFlavor(app, draft, item);
+  if (!log?.flavorId || !item || !flavor || flavor.id === log.flavorId) return { moved: false };
+  if (tookStock(log)) {
+    const short = { problem: `「${flavor.name}」剩下的不够扣这次的份量` }, portion = portionInUse(app, draft, item, flavor);
+    if (!portion.valid || Domain.planFeedingPortion(item, flavor, portion).error) return short;
+    const before = structuredClone({ items: state.items, stockHistory: state.stockHistory });
+    if (!Domain.revertConsumedFromLog({ ...log })) return { problem: `「${log.flavorName}」后来又喂过或改过` };
+    const change = Domain.feedFlavor(item, flavor, portion.fraction, portion.finish, feed.date, false, false);
+    if (!change) {
+      Object.assign(state, before);
+      return short;
+    }
+    Object.assign(log, { flavorChange: change, deductedUnit: change.units, deductedFrac: change.fraction, consumeHistoryId: change.units ? state.stockHistory[0]?.id : undefined });
+  }
+  Object.assign(log, { flavorId: flavor.id, flavorName: flavor.name });
+  return { moved: true };
+}
+/** 只改口味的名字，库存由用户自己核对：这条记录不再和原来的扣减绑在一起，删除时也不会退错口味。 */
+export function renameFlavor(app: LegacyApp, draft: FeedDraft): void {
+  const log = app.state.logs.find(entry => entry.id === draft.editId), flavor = chosenFlavor(app, draft, chosenItem(app, draft));
+  if (log && flavor) Object.assign(log, { flavorId: flavor.id, flavorName: flavor.name, flavorChange: undefined, deductedUnit: 0, deductedFrac: 0, consumeHistoryId: undefined });
+}
+
+/** 改旧记录：库存不动（换口味先用 moveFlavor）。返回份量是不是改了、但原来的扣减还留着。 */
 export function updateFeed(app: LegacyApp, draft: FeedDraft, feed: CheckedFeed): boolean {
   const { Domain } = app;
   const log = app.state.logs.find(entry => entry.id === draft.editId);

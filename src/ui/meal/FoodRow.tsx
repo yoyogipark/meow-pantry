@@ -16,7 +16,9 @@ export function FoodRow({ food, actions }: { food: FoodRowView; actions: FoodAct
       <div className="meal-food-name">
         <span className="meal-food-title">
           <span className="meal-name" title={food.name}>{food.name}</span>
-          {food.soaked !== null && <button type="button" className="meal-soak" aria-pressed={food.soaked} onClick={() => actions.soak(key)}><LineIcon name={food.soaked ? 'check' : 'plus'} size={10} /><span>泡水</span></button>}
+          {food.notes && <button type="button" className={cx('meal-how', food.notes.length > 0 && 'is-on')} aria-haspopup="dialog" aria-label={`${food.name}怎么喂：${food.notes.join('、') || '没写'}`} onClick={() => actions.note(key)}>
+            <LineIcon name={food.notes.length ? 'check' : 'plus'} size={10} /><span>{food.notes.join(' · ') || '备注'}</span>
+          </button>}
         </span>
         <button type="button" className="meal-remove" aria-label={'去掉' + food.name} onClick={() => actions.remove(key)}><Cross /></button>
       </div>

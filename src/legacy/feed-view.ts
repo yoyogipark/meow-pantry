@@ -2,7 +2,7 @@
 
 import type { BatchView, ChipView, ChoiceRow, FeedOption, FeedView, PortionChip, RatingChip } from '../ui/feed/types';
 import {
-  canSwapPack, canUseGrams, canUseScoops, chosenItem, defaultUnit, deduction, feedMode, homemadeId, inGrams, inScoops, otherProject, selectableBatches, suggestedReminder, type FeedDraft
+  canSwapPack, canSwitchFlavor, canUseGrams, canUseScoops, chosenItem, defaultUnit, deduction, feedMode, homemadeId, inGrams, inScoops, otherProject, selectableBatches, suggestedReminder, tookFlavorStock, type FeedDraft
 } from './feed-draft';
 import { countsBySticks, countsWhole, inCurrentUnit, measureOf, normalizeAmount, parsePortion, pillUnit, portionDetail, stockLeft, unitGrams, usageUnitOf, withGrams } from './feed-portion';
 import type { LegacyApp, LegacyItem, LegacyLog } from './globals';
@@ -74,8 +74,10 @@ export const buildBatches = (app: LegacyApp, draft: FeedDraft): BatchView[] => s
 /** 混合口味里喂的是哪种：剩多少、开没开封。 */
 function flavorChoices(app: LegacyApp, draft: FeedDraft, item: LegacyItem | undefined): Pick<FeedView['flavor'], 'options' | 'rows'> {
   const { Utils, Domain } = app, none = plain('', '请选择口味');
-  if (draft.oldFlavor) return { options: [none, plain(draft.oldFlavor.id, draft.oldFlavor.name)], rows: [{ value: draft.oldFlavor.id, label: draft.oldFlavor.name }] };
+  if (draft.oldFlavor && !canSwitchFlavor(app, draft)) return { options: [none, plain(draft.oldFlavor.id, draft.oldFlavor.name)], rows: [{ value: draft.oldFlavor.id, label: draft.oldFlavor.name }] };
   const entries = item ? Domain.stockExpiryEntries(item) : [], unit = item?.unit ?? '';
+  // 编辑时：原来那种喂完了也还能选回去；没扣过库存的，喂完了的也能选
+  const free = Boolean(draft.oldFlavor) && !tookFlavorStock(app, draft);
   const flavors = (item?.flavors ?? []).map(flavor => {
     const open = entries.find(entry => entry.flavor === flavor && entry.opened), stale = (open?.evaluation.openRemaining ?? 0) < 0;
     // 开着的那件只写实际剩的，和没分口味的商品一样：「余1罐 + 1/2罐」
@@ -86,7 +88,7 @@ function flavorChoices(app: LegacyApp, draft: FeedDraft, item: LegacyItem | unde
   return {
     options: [none, ...flavors.map(({ flavor, left, stale }) => plain(flavor.id, flavor.name + ' · ' + left + (stale ? ' · 开封已过期，请先处理' : '')))],
     rows: flavors.slice().sort((a, b) => Number(a.empty) - Number(b.empty) || Number(b.opened) - Number(a.opened)).map(({ flavor, left, stale, opened, empty }): ChoiceRow => ({
-      value: flavor.id, label: flavor.name, left: empty ? '喂完了' : left, disabled: empty,
+      value: flavor.id, label: flavor.name, left: empty ? '喂完了' : left, disabled: empty && !free && flavor.id !== draft.oldFlavor?.id,
       badge: empty ? null : stale ? { label: '开封已过期', tone: 'danger' } : opened ? { label: '已开封', tone: 'opened' } : null
     }))
   };
@@ -97,6 +99,12 @@ function cover(app: LegacyApp, item: LegacyItem) {
   return found.src ? found : null;
 }
 
+/** 过期提醒：整批到期和只是开封的放久了分开写。 */
+function expiredText(app: LegacyApp, { category, unit }: LegacyItem, food: boolean, wholeBatch: boolean): string {
+  if (!food) return wholeBatch ? '这一批已过期，不建议继续使用' : '开封后使用期限已过，不建议继续使用';
+  return (wholeBatch ? `这批${unit === '罐' ? '罐头' : app.CATEGORIES[category].label}已过期` : `开封的这${unit || '件'}已过保鲜期`) + '，不建议继续喂食';
+}
+
 function buildStock(app: LegacyApp, draft: FeedDraft, batches: BatchView[]): Parts<'stock' | 'flavor' | 'expired' | 'manual'> {
   const { Utils, Domain } = app, { care, careType, locked, homemade } = draft;
   const mode = feedMode(draft), item = chosenItem(app, draft), supplement = careType === 'supplement';
@@ -104,7 +112,8 @@ function buildStock(app: LegacyApp, draft: FeedDraft, batches: BatchView[]): Par
   const fixed = draft.fixedProduct && item, manual = !draft.itemId && draft.manual;
   const selected = item ? buildBatch(app, item) : null;
   const food = mode === 'food', status = item && item.quantity > 0 ? Domain.evaluateItem(item) : null;
-  const expired = status?.status === 'expired', openExpired = !expired && status !== null && status.openRemaining !== null && status.openRemaining < 0;
+  // status.status 是 'expired' 时，整批到期和开封的放久了都有可能，要看天数
+  const expired = status !== null && status.expDays !== null && status.expDays < 0, openExpired = !expired && status !== null && status.openRemaining !== null && status.openRemaining < 0;
   const hasFlavor = Boolean(draft.oldFlavor || item?.flavors);
   return {
     stock: {
@@ -122,9 +131,9 @@ function buildStock(app: LegacyApp, draft: FeedDraft, batches: BatchView[]): Par
       ]
     },
     flavor: {
-      shown: hasFlavor, fixed: Boolean(draft.oldFlavor), ...flavorChoices(app, draft, item)
+      shown: hasFlavor, fixed: Boolean(draft.oldFlavor) && !canSwitchFlavor(app, draft), ...flavorChoices(app, draft, item)
     },
-    expired: { shown: expired || openExpired, text: !food ? expired ? '这一批已过期，不建议继续使用' : '开封后使用期限已过，不建议继续使用' : expired ? '这一袋已过期，不建议继续喂食' : '这一袋开封保鲜期已过，不建议继续喂食', canSwap: !draft.fixedProduct },
+    expired: { shown: expired || openExpired, text: item && (expired || openExpired) ? expiredText(app, item, food, expired) : '', canSwap: !draft.fixedProduct },
     manual: {
       shown: manual, homemade, title: homemade ? '记录自制 / 无品牌食物' : care ? supplement ? '记录未入库营养品' : '记录未入库药品' : '记录未入库商品',
       brandRequired: !care && !homemade, brandPlaceholder: care ? '例如：辉瑞 / 勃林格殷格翰' : '例如：喵梵思',

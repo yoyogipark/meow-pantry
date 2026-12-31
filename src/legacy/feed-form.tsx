@@ -8,11 +8,11 @@ import { FeedForm } from '../ui/feed/FeedForm';
 import type { BatchView, FeedActions, FeedMode, FeedShell, FeedValues } from '../ui/feed/types';
 import {
   backToStock, backToToday, canSwapPack, canUseGrams, canUseScoops, changeBatch, changeCareType, changeSlot, chooseNoPortion, choosePortion, chosenFlavor, chosenItem, editFeedDraft, feedMode, inGrams,
-  isCurrentEntry, limitGrams, newFeedDraft, reminderDraft, setReminder, settleDate, settleKind, settlePortion, suggestedReminder, switchScoops, switchUnit, useFlavor, portionInUse,
+  isCurrentEntry, limitGrams, newFeedDraft, reminderDraft, setReminder, settleDate, settleKind, settlePortion, suggestedReminder, switchScoops, switchUnit, tookFlavorStock, useFlavor, portionInUse,
   type FeedDraft, type FeedStart
 } from './feed-draft';
 import { parsePortion } from './feed-portion';
-import { addFeed, checkFeed, feedRisks, saveNursing, updateFeed, type FinishedPack } from './feed-save';
+import { addFeed, checkFeed, feedRisks, moveFlavor, renameFlavor, saveNursing, updateFeed, type FinishedPack } from './feed-save';
 import { buildBatches, buildFeedForm } from './feed-view';
 import { legacyApp, type LegacyLog } from './globals';
 import { countPack, countSwitch, keepCount } from './piece-count';
@@ -139,9 +139,17 @@ export function installFeedForm(): void {
       return;
     }
     if (draft.editId) {
-      const keepsDeduction = updateFeed(app, draft, feed);
-      Storage.saveToStorage(false, ok => { if (ok) tell(keepsDeduction ? '份量已修改，原库存扣减仍保留' : '每日记录修改已保存'); });
-      done();
+      const finish = (message: string) => {
+        const keepsDeduction = updateFeed(app, draft, feed);
+        Storage.saveToStorage(false, ok => { if (ok) tell(message || (keepsDeduction ? '份量已修改，原库存扣减仍保留' : '每日记录修改已保存')); });
+        done();
+      };
+      const took = tookFlavorStock(app, draft), result = moveFlavor(app, draft, feed);
+      if (result.problem === undefined) { finish(result.moved && took ? '口味已改，库存也换过来了' : ''); return; }
+      UI.openConfirm('只改口味，库存不动？', `${result.problem}，库存没法自动换。保存后请到粮仓核对这两种口味的数量。`, '只改口味', () => {
+        renameFlavor(app, draft);
+        finish('口味已改，请到粮仓核对库存');
+      }, { confirmTone: 'accent' });
       return;
     }
     const result = addFeed(app, draft, feed);

@@ -91,7 +91,7 @@ export function FeedForm({ view, actions, shell }: { view: FeedView; actions: Fe
     shell.bindSwipeClose(sheet.current!, actions.close);
   }, []);
 
-  /** 点别处时收起选择框；「换一袋」不算改动。 */
+  /** 点别处时收起选择框；「换一批」不算改动。 */
   const onClick = (event: MouseEvent) => {
     const target = event.target as Element;
     if (event.nativeEvent.isTrusted && target.closest('button:not(#feedExpiredSwap)')) actions.pressed();
@@ -142,7 +142,7 @@ export function FeedForm({ view, actions, shell }: { view: FeedView; actions: Fe
             <StockArea view={view} actions={actions} />
             <div id="feedExpiredBar" className={cx('feed-expired-bar', !expired.shown && 'hidden-view')} role="alert">
               <span id="feedExpiredText">{expired.text}</span>
-              <button id="feedExpiredSwap" type="button" className={cx('ios-btn-text', !expired.canSwap && 'hidden-view')} onClick={swap}>换一袋 ›</button>
+              <button id="feedExpiredSwap" type="button" className={cx('ios-btn-text', !expired.canSwap && 'hidden-view')} onClick={swap}>换一批 ›</button>
             </div>
             <ManualProduct view={view} actions={actions} />
             <Amount view={view} actions={actions} openIcon={shell.openIcon} />

@@ -282,7 +282,7 @@ export interface LegacyDomain {
   planFeedingPortion(item: LegacyItem, flavor: LegacyFlavor | undefined, portion: Portion, options?: { sealedOnly: boolean }): FeedingPlan;
   feedBatchPortion(item: LegacyItem, plan: FeedingPlan, date: string, amount: string, usageMode: string): FeedingChange | null;
   feedFlavor(item: LegacyItem, flavor: LegacyFlavor, fraction: number | undefined, finish: boolean | undefined, date: string, inventoryOnly: boolean, sealedOnly: boolean,
-    plan: FeedingPlan): FeedingChange | null;
+    plan?: FeedingPlan): FeedingChange | null;
   openFlavor(item: LegacyItem, flavor: LegacyFlavor, date: string): boolean;
   /** 整理好、放进记录列表，返回放进去的那一条。 */
   appendFeedingLog(entry: object): LegacyLog;

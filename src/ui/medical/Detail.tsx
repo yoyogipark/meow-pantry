@@ -136,7 +136,7 @@ function FollowUpCard({ view, actions }: { view: FollowUpView; actions: MedicalA
       </section>
     );
   }
-  const headline = done ? '已复诊 ' + date.slice(5) : days === null ? '复诊' : days > 0 ? '复诊 · 还有 ' + days + ' 天'
+  const headline = done ? '已复诊 ' + view.shortDate : days === null ? '复诊' : days > 0 ? '复诊 · 还有 ' + days + ' 天'
     : days === 0 ? '复诊 · 就是今天' : '复诊 · 已逾期 ' + -days + ' 天';
   return (
     <Card id="followup" title="复诊与康复" icon="calendar" end={recovery}>

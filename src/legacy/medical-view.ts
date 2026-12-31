@@ -91,7 +91,7 @@ export function buildMedicalDetail(app: LegacyApp, cat: LegacyCat, row: LegacyVi
     diagnosis: filled(row.diagnosis), examItems: filled(row.examItems), examResults: filled(row.examResults), treatment: filled(row.treatment),
     prescriptions: filled(row.prescriptions), advice: filled(row.advice), fee: buildFee(app, row),
     followUp: {
-      id: row.id, date: followUpDate, weekday: followUpDate && Utils.getWeekdayName(followUpDate), daysLeft: Number.isFinite(daysLeft) ? daysLeft : null,
+      id: row.id, date: followUpDate, shortDate: followUpDate.slice(0, 4) === Utils.getLocalTodayStr().slice(0, 4) ? followUpDate.slice(5) : followUpDate, weekday: followUpDate && Utils.getWeekdayName(followUpDate), daysLeft: Number.isFinite(daysLeft) ? daysLeft : null,
       done: Boolean(row.reminderCompleted), reminder: reminderText(row.reminderDays), notes: text(row.notes).trim(),
       recovery: row.recoveryStatus && row.recoveryStatus !== '不适用' ? row.recoveryStatus : ''
     }

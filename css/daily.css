@@ -695,7 +695,7 @@ button.care-day { min-height: 44px; cursor: pointer; }
 .meal-section .meal-food--edit + .meal-food--edit { margin-top: var(--space-6); }
 .meal-food--edit .meal-thumb { grid-row: 1 / 3; width: 44px; height: 44px; }
 .meal-food-name, .meal-food-amount { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: var(--space-8); }
-.meal-food-title { display: flex; min-width: 0; align-items: center; gap: var(--space-6); }
+.meal-food-title { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); }
 /* 看起来不变，点按范围放大到 40 左右 */
 .meal-remove::after { content: ""; position: absolute; inset: -8px -6px; }
 :is(#jumpToAllDatesBtn, #settingsMealPlanBtn) { position: relative; }
@@ -703,11 +703,18 @@ button.care-day { min-height: 44px; cursor: pointer; }
 #viewSettings .daily-feed-input { cursor: text; }
 .meal-food-name .meal-remove { margin-right: calc(-1 * var(--space-6)); }
 .meal-food-notes { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); }
-.meal-soak { position: relative; display: inline-flex; flex: none; align-items: center; gap: 3px; height: 22px; padding: 0 var(--space-8); border: 1px dashed var(--note-dash); border-radius: var(--radius-pill); background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-caption); font-weight: var(--fw-bold); line-height: 1; white-space: nowrap; cursor: pointer; }
-.meal-soak svg { flex: none; stroke-width: 3; }
-.meal-soak span { text-box: trim-both cap alphabetic; }
-.meal-soak::after { content: ""; position: absolute; inset: -6px -2px; }
-.meal-soak[aria-pressed="true"] { border: 1px solid var(--color-primary); background: var(--color-primary-soft); color: var(--color-primary-text); }
+.meal-how { position: relative; display: inline-flex; box-sizing: border-box; flex: none; align-items: center; gap: 3px; max-width: 100%; min-height: 22px; padding: var(--space-4) var(--space-8); border: 1px dashed var(--note-dash); border-radius: var(--radius-12); background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-caption); font-weight: var(--fw-bold); line-height: 1.4; text-align: start; cursor: pointer; }
+.meal-how svg { flex: none; stroke-width: 3; }
+.meal-how span { min-width: 0; overflow-wrap: anywhere; text-box: trim-both cap alphabetic; }
+.meal-how::after { content: ""; position: absolute; inset: -6px -2px; }
+.meal-how.is-on { border: 1px solid var(--color-primary); background: var(--color-primary-soft); color: var(--color-primary-text); }
+/* 「怎么喂？」 */
+.meal-how-options { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-top: var(--space-12); }
+.meal-how-own { display: flex; align-items: center; gap: var(--space-12); margin-top: var(--space-12); }
+.meal-how-own .ios-input { flex: 1; min-width: 0; }
+.meal-how-own .ios-btn-text { flex: none; }
+.meal-how-own .ios-btn-text:disabled { opacity: .4; }
+.meal-how-tip { margin-top: var(--space-12); }
 .meal-stepper { display: inline-flex; flex: none; align-items: center; gap: var(--space-4); }
 .meal-stepper-value { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: 60px; color: var(--text-title); font-size: var(--fs-emph); font-weight: var(--fw-heavy); font-variant-numeric: tabular-nums; }
 .meal-stepper-value > input { box-sizing: content-box; width: auto; min-width: 0; padding: var(--space-4) 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; text-align: right; field-sizing: content; }

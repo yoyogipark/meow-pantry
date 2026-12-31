@@ -167,15 +167,17 @@ export const choiceName = ({ item, flavor }: StockChoice) => item.name + (flavor
 // ---- 份量 ----
 
 export const pieceText = ({ Utils }: LegacyApp, amount: number, unit: string) => (amount === 0.5 ? '半' : Utils.formatPortionNumber(amount)) + unit;
+/** 按件喂时跟着会挑中的那批写：罐、杯、包。 */
+const pieceUnitOf = (app: LegacyApp, food: PlanFood) => food.unit === 'piece' && choicesFor(app, food)[0]?.item.unit || '罐';
 /** 「25克」「2勺」「半罐」。 */
-export const amountText = (app: LegacyApp, food: PlanFood, pieceUnit = '罐') =>
+export const amountText = (app: LegacyApp, food: PlanFood, pieceUnit = pieceUnitOf(app, food)) =>
   food.unit === 'piece' ? pieceText(app, food.amount, pieceUnit) : food.unit === 'count' ? pieceText(app, food.amount, food.countUnit!) : app.Utils.formatQuantity(food.amount, food.unit === 'g' ? '克' : '勺');
 /** 「猫粮 25克」「湿粮 半罐」。 */
 export const foodText = (app: LegacyApp, food: PlanFood, pieceUnit?: string) => `${app.CATEGORIES[food.category].label} ${amountText(app, food, pieceUnit)}`;
 
 /** 新选的零食先放多少：按块、粒喂的放 1 块，其他照记录弹窗的默认份量。 */
 export function snackFood(app: LegacyApp, item: LegacyItem): PlanFood {
-  const countUnit = usageUnitOf(app, item), base = { category: item.category as PlanFood['category'], brand: item.brand, name: item.name, scoopGrams: 0, soaked: false, snack: true as const };
+  const countUnit = usageUnitOf(app, item), base = { category: item.category as PlanFood['category'], brand: item.brand, name: item.name, scoopGrams: 0, notes: [], snack: true as const };
   if (countUnit && countUnit !== item.unit && !/^(g|克|ml|毫升)$/i.test(countUnit)) return { ...base, amount: 1, unit: 'count', countUnit };
   const [, number = '', unit = ''] = /^(半|\d+(?:\.\d+)?)\s*([^\d\s（(]*)/.exec(newFeedDraft(app, { itemId: item.id, fromDaily: true }).amount) ?? [];
   const amount = number === '半' ? 0.5 : Number(number);
@@ -201,7 +203,7 @@ function draftFor(app: LegacyApp, slot: RowSlot, food: PlanFood, choice: StockCh
     draft.flavorId = choice.flavor.id;
     useFlavor(app, draft);
   }
-  Object.assign(draft, { slot, slotChosen: true, lastFoodSlot: slot, amount, scoop: false, automatic: false, deduct: true, note: food.soaked ? '泡水' : '' });
+  Object.assign(draft, { slot, slotChosen: true, lastFoodSlot: slot, amount, scoop: false, automatic: false, deduct: true, note: food.notes.join('、') });
   if (time) draft.time = time;
   if (past) Object.assign(draft, { time: '', timeDate: '', date: past.date, dateChosen: true });
   settleDate(app, draft);

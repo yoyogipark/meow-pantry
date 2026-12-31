@@ -73,8 +73,8 @@ export interface FoodRowView {
   canLess: boolean;
   unit: PlanUnit;
   units: { value: PlanUnit; label: string }[];
-  /** 只有冻干能选泡水。 */
-  soaked: boolean | null;
+  /** 怎么喂的备注；零食没有。 */
+  notes: string[] | null;
 }
 export interface MealCardView { slot: PlanSlot; label: string; icon: string; foods: FoodRowView[] }
 
@@ -103,6 +103,9 @@ export interface PlanPageView {
 export interface MealSheetView { key: number; title: string; heading: string; late: string; time: string; timeText: string; foods: FoodRowView[]; saveLabel: string; ready: boolean; /** 零食没有「这顿今天不喂」。 */ canSkip: boolean; /** 正在选不喂的那顿份量加到哪儿。 */ skip: SkipView | null }
 export interface SkipView { heading: string; options: { to: SkipTo; label: string; note: string; selected: boolean }[] }
 export interface PickerView { key: number; title: string; message: string; options: { id: string; cover: Cover; name: string; detail: string }[]; chosen: string; ok: string }
+
+/** options：先列好的和以前自己写过的。 */
+export interface NoteSheetView { message: string; options: string[]; chosen: string[] }
 
 // ---- 出门 ----
 
@@ -162,7 +165,7 @@ export interface FoodActions {
   step(key: string, direction: 1 | -1): void;
   type(key: string, text: string): void;
   selectUnit(key: string, unit: PlanUnit): void;
-  soak(key: string): void;
+  note(key: string): void;
   pick(key: string): void;
   remove(key: string): void;
 }

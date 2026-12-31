@@ -1,8 +1,9 @@
 // 喂食餐单的三个画面：餐单页、「有变化」弹窗、选择弹窗；以及每日记录卡片上的操作。
 
-import { dayEntry, dayKinds, inOrder, kindNames, maxNameLength, maxPlans, mealSlots, planCategories, planOn, putDay, scoopOf, setScoop, skipMeal, starterPlan, type AskedCan, type MealPlan, type PlanFood, type PlanSlot, type RowSlot, type SkipTo } from '../core/meal-plan';
+import { dayEntry, dayKinds, inOrder, kindNames, maxNameLength, maxNotes, maxPlans, mealSlots, planCategories, planOn, putDay, scoopOf, setScoop, skipMeal, soakNote, starterPlan, usualNotes, type AskedCan, type MealPlan, type PlanFood, type PlanSlot, type RowSlot, type SkipTo } from '../core/meal-plan';
 import type { FoodCategory } from '../core/forecast';
 import { MealSheet } from '../ui/meal/MealSheet';
+import { NoteSheet } from '../ui/meal/NoteSheet';
 import { Picker } from '../ui/meal/Picker';
 import { PlanPage } from '../ui/meal/PlanPage';
 import type { FoodActions, MealShell, PickerView, PlanCardActions, PlanCardView, PlanPageActions, PlanPageView } from '../ui/meal/types';
@@ -25,7 +26,7 @@ interface EditPlan { id: string; name: string; meals: EditMeal[] }
 interface Answered { asked: AskedCan; result: RecordedMeal | null }
 interface PickOption { id: string; apply(): void; view: PickerView['options'][number] }
 
-const wetFood: PlanFood = { category: 'can', brand: '', name: '', amount: 1, unit: 'piece', scoopGrams: 0, soaked: false };
+const wetFood: PlanFood = { category: 'can', brand: '', name: '', amount: 1, unit: 'piece', scoopGrams: 0, notes: [] };
 
 export interface MealPlanCard { view(): PlanCardView; actions: PlanCardActions }
 
@@ -89,6 +90,24 @@ export function installMealPlan(): MealPlanCard {
     picker.cancelled?.();
   }
 
+  /** 写这样食物怎么喂；别的几顿自己写过的也列出来，不用再打一遍。 */
+  function openNotes(food: EditFood, slotName: string, others: readonly PlanFood[], refresh: () => void): void {
+    key++;
+    picker = { title: '', message: '', ok: '', options: [], chosen: '' };
+    const saved = bookOf(app).plans.flatMap(entry => entry.meals).flatMap(meal => meal.foods);
+    const options = Array.from(new Set([...usualNotes, ...[...others, ...saved].flatMap(other => other.notes)]));
+    mountPicker(<NoteSheet key={key} shell={shell} view={{ message: `${food.name || app.CATEGORIES[food.category].label} · ${slotName}，可以选几样`, options, chosen: food.notes }} actions={{
+      save(notes) {
+        if (notes.length > maxNotes) { tell(`最多选 ${maxNotes} 样`); return; }
+        closePicker();
+        food.notes = notes;
+        refresh();
+      },
+      close: closePicker
+    }} />);
+    app.UI.showModal('mealPickerBackdrop');
+  }
+
   /** 列出这一类的每一批。 */
   function batchOptions(category: FoodCategory, apply: (id: string, food: { brand: string; name: string }) => void): PickOption[] {
     return stockChoices(app, category).map(choice => ({
@@ -132,7 +151,7 @@ export function installMealPlan(): MealPlanCard {
 
   const amountOf = (category: FoodCategory): number => category === 'dry' ? 25 : 15;
   const productFood = (category: FoodCategory, product: { brand: string; name: string }): PlanFood =>
-    ({ category, brand: product.brand, name: product.name, amount: amountOf(category), unit: 'g', scoopGrams: 0, soaked: category === 'freeze' });
+    ({ category, brand: product.brand, name: product.name, amount: amountOf(category), unit: 'g', scoopGrams: 0, notes: category === 'freeze' ? [soakNote] : [] });
 
   /** 餐单页上的一勺多重，每款粮一处；打开页面时从餐单读出来。 */
   let scoops = new Map<string, { text: string; measured: boolean; known: boolean }>();
@@ -156,7 +175,7 @@ export function installMealPlan(): MealPlanCard {
           changeUnit(app, food, unit);
         });
       },
-      soak(id) { change(id, food => { food.soaked = !food.soaked; }); },
+      note(id) { change(id, (food, meal) => openNotes(food, slotNames[meal.slot], meals().flatMap(entry => entry.foods), refresh)); },
       pick(id) { change(id, pick); },
       remove(id) { change(id, (food, meal) => { meal.foods = meal.foods.filter(entry => entry !== food); }); }
     };
@@ -325,7 +344,7 @@ export function installMealPlan(): MealPlanCard {
         showPage();
       };
       const options: PickOption[] = [
-        ...stockChoices(app, 'can').slice(0, 1).map(({ item }) => ({ id: 'can', apply: () => add(wetFood), view: { id: 'can', cover: coverOf(app, item), name: '湿粮', detail: '每次选哪一罐，不写死是哪款' } })),
+        ...stockChoices(app, 'can').slice(0, 1).map(({ item }) => ({ id: 'can', apply: () => add(wetFood), view: { id: 'can', cover: coverOf(app, item), name: '湿粮', detail: `每次选哪一${item.unit || '罐'}，不写死是哪款` } })),
         ...(['dry', 'freeze'] as const).flatMap(category => productOptions(category, product => add(productFood(category, product))))
       ];
       openPicker({ title: '加哪一样？', message: '零食请加在下面的「零食」里。', ok: '加进去', options, chosen: '' });
