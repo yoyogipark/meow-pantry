@@ -21,8 +21,8 @@ export interface PlanFood {
   unit: PlanUnit;
   /** 一勺约多少克。 */
   scoopGrams: number;
-  /** 冻干泡水吃；份量仍按干重。 */
-  soaked: boolean;
+  /** 怎么喂：泡水、加水、加冻干末……只是备注，份量仍按干重。 */
+  notes: string[];
   /** 零食：不算正餐目标，只从零食库存里挑。 */
   snack?: true;
   /** 按投喂单位时，单位叫什么（块、粒）。 */
@@ -71,6 +71,11 @@ export interface PlanBook { version: 1; enabled: boolean; hintClosed: boolean; p
 
 export const maxPlans = 5;
 export const maxNameLength = 6;
+export const soakNote = '泡水';
+/** 「怎么喂？」里先列好的几种，也可以自己写。 */
+export const usualNotes: readonly string[] = [soakNote, '加水', '加热', '加冻干末', '加益生菌'];
+export const maxNoteLength = 8;
+export const maxNotes = 6;
 const maxDays = 3000;
 const maxFoods = 8;
 const maxTrips = 100;
@@ -85,16 +90,21 @@ export const noTargets = (): Targets => ({ dry: 0, can: 0, freeze: 0 });
 
 // ---- 读取 ----
 
+/** 以前只有冻干能选泡水，存的是 soaked。 */
+function readNotes({ category, notes, soaked }: Record<string, unknown>): string[] {
+  if (!Array.isArray(notes)) return category === 'freeze' && soaked === true ? [soakNote] : [];
+  return Array.from(new Set(notes.map(note => text(note).slice(0, maxNoteLength)))).filter(Boolean).slice(0, maxNotes);
+}
 function readFood(raw: unknown): PlanFood | null {
   if (!object(raw) || !isCategory(raw.category) || !positive(raw.amount)) return null;
   const wet = raw.category === 'can', scoopGrams = positive(raw.scoopGrams);
   const unit: PlanUnit = wet ? raw.unit === 'g' ? 'g' : 'piece' : raw.unit === 'scoop' && scoopGrams ? 'scoop' : 'g';
-  return { category: raw.category, brand: text(raw.brand), name: text(raw.name), amount: positive(raw.amount), unit, scoopGrams, soaked: raw.category === 'freeze' && raw.soaked === true };
+  return { category: raw.category, brand: text(raw.brand), name: text(raw.name), amount: positive(raw.amount), unit, scoopGrams, notes: readNotes(raw) };
 }
 function readSnack(raw: unknown): PlanFood | null {
   if (!object(raw) || !(isCategory(raw.category) && raw.category !== 'dry' || raw.category === 'treat') || !text(raw.name) || !positive(raw.amount)) return null;
   const countUnit = text(raw.countUnit).slice(0, 4), unit: PlanUnit = raw.unit === 'piece' ? 'piece' : raw.unit === 'count' && countUnit ? 'count' : 'g';
-  return { category: raw.category, brand: text(raw.brand), name: text(raw.name), amount: positive(raw.amount), unit, scoopGrams: 0, soaked: false, snack: true, ...countUnit && { countUnit } };
+  return { category: raw.category, brand: text(raw.brand), name: text(raw.name), amount: positive(raw.amount), unit, scoopGrams: 0, notes: [], snack: true, ...countUnit && { countUnit } };
 }
 function readPlan(raw: unknown): MealPlan | null {
   if (!object(raw) || !text(raw.id) || !Array.isArray(raw.meals)) return null;
@@ -286,7 +296,9 @@ export function byVisit(meals: readonly PlanMeal[], visits: 1 | 2): PlanMeal[] {
   const groups: [PlanSlot, readonly PlanMeal[]][] = visits === 1 ? [['breakfast', meals]] : early.length && late.length ? [['breakfast', early], ['dinner', late]]
     // 几顿都在上午或都在晚上：一顿就一次，几顿就对半分
     : [['breakfast', meals.slice(0, Math.ceil(meals.length / 2))], ['dinner', meals.slice(Math.ceil(meals.length / 2))]];
-  return groups.filter(([, group]) => group.length).map(([slot, group]) => ({ slot, foods: addUp(group, true) }));
+  return groups.filter(([, group]) => group.length).map(([slot, group]) => ({
+    slot, foods: addUp(group, true).map(food => ({ ...food, notes: Array.from(new Set(group.flatMap(meal => meal.foods).filter(other => sameFood(other, food)).flatMap(other => other.notes))) }))
+  }));
 }
 
 // ---- 目标 ----
@@ -370,7 +382,7 @@ function usualFood(category: FoodCategory, rows: FedRow[]): PlanFood | null {
   // 新的记录在前：次数一样时取最近的那款
   const [product] = Array.from(groupBy(rows, row => row.brand + '\n' + row.name).values()).sort((a, b) => b.length - a.length);
   const { brand, name } = category === 'can' ? { brand: '', name: '' } : product![0]!;
-  return { category, brand, name, amount, unit: byPiece ? 'piece' : 'g', scoopGrams: 0, soaked: false };
+  return { category, brand, name, amount, unit: byPiece ? 'piece' : 'g', scoopGrams: 0, notes: [] };
 }
 
 /** 每种日子（全天猫粮、全天罐头、全天冻干、混着吃）各写一份。rows 从新到旧。latest 是最近一天属于哪一份。 */
@@ -402,7 +414,7 @@ export function starterPlan(id: string, kind: DayKind, products: Partial<Record<
   const food = (category: FoodCategory): PlanFood => ({
     category, ...category === 'can' ? { brand: '', name: '' } : products[category] ?? { brand: '', name: '' },
     amount: category === 'can' ? 1 : category === 'dry' ? Math.max(5, Math.round(dryGrams / 2)) : 15,
-    unit: category === 'can' ? 'piece' : 'g', scoopGrams: 0, soaked: category === 'freeze'
+    unit: category === 'can' ? 'piece' : 'g', scoopGrams: 0, notes: category === 'freeze' ? [soakNote] : []
   });
   const [first, second]: [FoodCategory, FoodCategory] = kind === 'mixed' ? ['dry', 'can'] : [kind, kind];
   return { id, name: kindNames[kind], meals: [{ slot: 'breakfast', foods: [food(first)] }, { slot: 'dinner', foods: [food(second)] }] };

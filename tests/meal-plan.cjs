@@ -5,8 +5,8 @@ const os = require('node:os');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const dry = (amount, extra) => ({ category: 'dry', brand: '山野牌', name: '鸡肉粮', amount, unit: 'g', scoopGrams: 0, soaked: false, ...extra });
-const can = (amount, extra) => ({ category: 'can', brand: '', name: '', amount, unit: 'piece', scoopGrams: 0, soaked: false, ...extra });
+const dry = (amount, extra) => ({ category: 'dry', brand: '山野牌', name: '鸡肉粮', amount, unit: 'g', scoopGrams: 0, notes: [], ...extra });
+const can = (amount, extra) => ({ category: 'can', brand: '', name: '', amount, unit: 'piece', scoopGrams: 0, notes: [], ...extra });
 const plan = (id, ...meals) => ({ id, name: id, meals: meals.map(([slot, ...foods]) => ({ slot, foods })) });
 
 async function load(name) {
@@ -36,8 +36,15 @@ async function load(name) {
   assert.equal(readBook({ version: 1, enabled: true, plans: [] }).enabled, false, '没有内容就不算启用');
   assert.deepEqual(readBook(JSON.parse(JSON.stringify(messy))), messy, '存下来再读一样');
 
+  // 怎么喂的备注：每样都能写；以前冻干的「泡水」照旧
+  const notesOf = foods => readBook({ version: 1, enabled: true, plans: [plan('a', ['breakfast', ...foods])] }).plans[0].meals[0].foods.map(food => food.notes);
+  const { notes: _, ...old } = dry(8);
+  assert.deepEqual(notesOf([{ ...old, category: 'freeze', soaked: true }, { ...old, category: 'freeze' }, { ...old, soaked: true }]), [['泡水'], [], []]);
+  assert.deepEqual(notesOf([can(1, { notes: [' 加水 ', '加水', '', 3, '拌一点点南瓜泥和鸡肉'] }), dry(8, { notes: 'x' })]), [['加水', '拌一点点南瓜泥和'], []]);
+  assert.deepEqual(core.byVisit([{ slot: 'breakfast', foods: [dry(5, { notes: ['加水'] })] }, { slot: 'lunch', foods: [dry(5, { notes: ['加热', '加水'] })] }], 1)[0].foods.map(food => [food.amount, food.notes]), [[10, ['加水', '加热']]], '合到一次喂时，几顿的备注都写上');
+
   // 零食：每份餐单共用一份，要写明是哪款；不算进正餐目标
-  const treat = (extra = {}) => ({ category: 'treat', brand: '牌', name: '猫条', amount: 1, unit: 'piece', scoopGrams: 0, soaked: false, snack: true, ...extra });
+  const treat = (extra = {}) => ({ category: 'treat', brand: '牌', name: '猫条', amount: 1, unit: 'piece', scoopGrams: 0, notes: [], snack: true, ...extra });
   const rewarded = readBook({
     version: 1, enabled: true, plans: [plan('a', ['breakfast', dry(25)])],
     snacks: [treat(), treat({ category: 'freeze', name: '三文鱼', unit: 'count', countUnit: '块' }), treat({ name: '' }), treat({ category: 'dry' }), treat({ amount: 0 }), treat({ unit: 'count' }), null, 3]

@@ -52,6 +52,8 @@ export interface Money {
 export interface FollowUpView {
   id: string;
   date: string;
+  /** 今年的只写月日。 */
+  shortDate: string;
   weekday: string;
   daysLeft: number | null;
   done: boolean;

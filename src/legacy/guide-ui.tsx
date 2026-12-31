@@ -1,6 +1,6 @@
 // 喂养说明图：收集这趟要写的内容，画成图片，交给系统分享。图片只在本机生成，不上传。
 
-import { addUp, byVisit, kindNames, mealSlots, planOn, type PlanBook, type PlanFood, type Trip } from '../core/meal-plan';
+import { addUp, byVisit, kindNames, mealSlots, planOn, soakNote, type PlanBook, type PlanFood, type Trip } from '../core/meal-plan';
 import type { Cover } from '../ui/components/Photo';
 import { GuideSheet, type GuideActions } from '../ui/guide/GuideSheet';
 import { drawGuide, type GuidePicture, type GuideProduct, type GuideSnack } from '../ui/guide/draw';
@@ -56,7 +56,7 @@ export function installGuide(app: LegacyApp) {
     const place = atHome && places && String(first?.item.location ?? '').trim();
     return {
       name: any ? '罐头，哪款都行' : food.name || (first ? choiceName(first) : app.CATEGORIES[food.category].label),
-      note: [food.soaked && '加温水喂', food.unit === 'scoop' && `1 勺约 ${Utils.formatNumber(food.scoopGrams, 0)}g`, any && '开着的先喂', place && '在' + place, total].filter((text): text is string => Boolean(text)),
+      note: [...food.notes.map(note => note === soakNote ? '加温水喂' : note), food.unit === 'scoop' && `1 勺约 ${Utils.formatNumber(food.scoopGrams, 0)}g`, any && '开着的先喂', place && '在' + place, total].filter((text): text is string => Boolean(text)),
       photo: await photoOf(foodCover(app, food, first?.item))
     };
   }

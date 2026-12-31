@@ -48,7 +48,7 @@ function todayFood(app: LegacyApp, food: PlanFood, key: string): TodayFood {
     };
   }
   return {
-    key, cover: foodCover(app, food, choice.item), name: choiceName(choice) + (food.soaked ? ' · 泡水' : ''), amount: splitAmount(amountText(app, food, choice.item.unit)), missing: '', warning: choice.expired && 'expired',
+    key, cover: foodCover(app, food, choice.item), name: choiceName(choice) + (food.notes.length ? ' · ' + food.notes.join('、') : ''), amount: splitAmount(amountText(app, food, choice.item.unit)), missing: '', warning: choice.expired && 'expired',
     note: stockNote(app, food, choice, choices)
   };
 }
@@ -215,8 +215,8 @@ let lastKey = 0;
 export const editFood = (food: PlanFood, picked = ''): EditFood => ({ ...food, key: 'food' + ++lastKey, text: String(food.amount), scoopText: food.scoopGrams ? String(food.scoopGrams) : '', picked });
 export const editMeals = (meals: readonly PlanMeal[]): EditMeal[] => meals.map(({ slot, foods }) => ({ slot, foods: foods.map(food => editFood(food)) }));
 const number = (text: string) => /^\d+(?:\.\d+)?$/.test(text.trim()) ? Number(text) : 0;
-export function plainFood({ category, brand, name, amount, unit, text, scoopText, soaked, snack, countUnit }: EditFood): PlanFood {
-  return { category, brand, name, amount: unit === 'piece' ? amount : number(text), unit, scoopGrams: number(scoopText), soaked, ...snack && { snack }, ...countUnit && { countUnit } };
+export function plainFood({ category, brand, name, amount, unit, text, scoopText, notes, snack, countUnit }: EditFood): PlanFood {
+  return { category, brand, name, amount: unit === 'piece' ? amount : number(text), unit, scoopGrams: number(scoopText), notes, ...snack && { snack }, ...countUnit && { countUnit } };
 }
 /** 填得不对时说明原因。 */
 export function foodProblem(app: LegacyApp, food: EditFood): string {
@@ -271,7 +271,7 @@ function snackRow(app: LegacyApp, food: EditFood, once: boolean): FoodRowView {
     key: food.key, cover: foodCover(app, food, item), name: once && choice ? choiceName(choice) : food.name, canPick: true, warning: !choice || !!choice.expired,
     detail: !choice ? whyMissing(app, plainFood(food)) + '，换一款' : choice.expired ? choice.expired + ' · 换一款' : once ? '换一款' : kind,
     amount: food.unit === 'piece' ? pieceText(app, food.amount, item?.unit || '件') : food.text, typed: food.unit !== 'piece',
-    canLess: food.unit === 'piece' ? food.amount > pieceSteps[0]! : number(food.text) > stepSize(food), unit: food.unit, units, soaked: null
+    canLess: food.unit === 'piece' ? food.amount > pieceSteps[0]! : number(food.text) > stepSize(food), unit: food.unit, units, notes: null
   };
 }
 
@@ -282,13 +282,13 @@ export function foodRow(app: LegacyApp, food: EditFood, once: boolean): FoodRowV
   const pieceUnit = choice?.item.unit || '罐', any = wet && !food.name;
   const others = once && (wet ? choices.length > 1 : true);
   const expired = choice?.expired && choice.expired + ' · ';
-  const detail = !choice ? wet ? '没有库存了' : food.name ? whyMissing(app, plain) + '，换一款' : '选哪一款' : once && wet ? others ? expired + `换一${pieceUnit}` : choiceDetail(app, choice) : any ? '每次选哪一罐' : once || expired ? expired + '换一款' : label;
+  const detail = !choice ? wet ? '没有库存了' : food.name ? whyMissing(app, plain) + '，换一款' : '选哪一款' : once && wet ? others ? expired + `换一${pieceUnit}` : choiceDetail(app, choice) : any ? `每次选哪一${pieceUnit}` : once || expired ? expired + '换一款' : label;
   return {
     key: food.key, cover: foodCover(app, food, choice?.item), name: once && choice ? choiceName(choice) : food.name || label, detail,
     canPick: once ? others || (!choice && !wet) : !wet, warning: !choice || (!!choice.expired && !any),
     amount: food.unit === 'piece' ? pieceText(app, food.amount, pieceUnit) : food.text, typed: food.unit !== 'piece',
     canLess: food.unit === 'piece' ? food.amount > pieceSteps[0]! : number(food.text) > stepSize(food), unit: food.unit,
     units: wet ? [{ value: 'piece', label: pieceUnit }, { value: 'g', label: 'g' }] : [{ value: 'g', label: 'g' }, { value: 'scoop', label: '勺' }],
-    soaked: food.category === 'freeze' ? food.soaked : null
+    notes: food.notes
   };
 }

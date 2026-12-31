@@ -161,6 +161,22 @@ async function run() {
   });
   pass(20);
 
+  // 过期提醒：整批到期和只是开封的放久了分开写，单位跟商品
+  const oldDate = '2020-01-01', farDate = '2099-01-01';
+  for (const [extra, unit, expected] of [
+    [{ expDate: oldDate }, '罐', '这批罐头已过期，不建议继续喂食'],
+    [{ expDate: oldDate }, '杯', '这批湿粮已过期，不建议继续喂食'],
+    [{ expDate: farDate, isOpened: true, openedDate: oldDate, openDaysLimit: 3 }, '罐', '开封的这罐已过保鲜期，不建议继续喂食'],
+    [{ expDate: oldDate, isOpened: true, openedDate: oldDate, openDaysLimit: 3 }, '罐', '这批罐头已过期，不建议继续喂食'],
+    [{ expDate: farDate }, '罐', null]
+  ]) {
+    const batch = make('expiry-text', 2, unit, extra);
+    reset(batch);
+    ui.openFeedModal(batch.id, today);
+    assert.equal(el('feedExpiredBar').classList.contains('hidden-view'), expected === null);
+    if (expected) assert.equal(el('feedExpiredText').textContent, expected);
+  }
+
   const automaticBatch = make('auto-deduction', 2, '杯', { unit_net_weight_g: 100 });
   reset(automaticBatch);
   ui.openFeedModal(automaticBatch.id, today);
@@ -455,6 +471,68 @@ async function run() {
   assert.equal(separateMix.flavors[0].openedDate, yesterday);
   assert.equal(separateMix.flavors[0].openRemainFraction, 0.5);
   assert.equal(separateMix.flavors[1].quantity, 1);
+
+  // 编辑时换口味：原来的退回去，从新口味里扣；删除时退的也是新口味
+  const flavorState = () => json(byId('separate-rollover').flavors.map(({ quantity, openedDate, openRemainFraction }) => [quantity, openedDate || '', openRemainFraction || 0]));
+  const editFlavor = async (index, flavorId, amount) => {
+    ui.openEditFeedModal(state.logs[index].id);
+    set('feedFlavorSelect', flavorId);
+    if (amount) set('feedAmountInput', amount);
+    el('feedForm').requestSubmit();
+    await settle();
+  };
+  const beforeFeeding = flavorState();
+  feed(separateMix, '25g', { flavor: 'one' });
+  await settle();
+  assert.deepEqual(flavorState(), [[1, '', 0], [1, '', 0]]);
+  await editFlavor(0, 'two');
+  assert.deepEqual(flavorState(), [beforeFeeding[0], [1, today, 0.5]]);
+  assert.equal(byId('separate-rollover').quantity, 3);
+  assert.deepEqual([state.logs.length, state.logs[0].flavorId, state.logs[0].flavorName, state.logs[0].deductedUnit, state.logs[0].deductedFrac], [1, 'two', '鱼', 0, 0.5]);
+  assert.ok(domain.validateFlavorLog(state.logs[0]));
+  assert.ok(storage.validateAndParseBackup(JSON.stringify((await backup()))).ok);
+  // 份量一起改：按改后的扣
+  await editFlavor(0, 'one', '半杯');
+  assert.deepEqual(flavorState(), [[1, '', 0], [1, '', 0]]);
+  await editFlavor(0, 'two', '1杯');
+  assert.deepEqual(flavorState(), [beforeFeeding[0], [0, '', 0]]);
+  assert.equal(byId('separate-rollover').quantity, 2);
+  assert.ok(domain.revertConsumedFromLog(state.logs[0]));
+  assert.deepEqual(flavorState(), beforeFeeding);
+  assert.equal(byId('separate-rollover').quantity, 3);
+  state.logs = [];
+
+  // 原来那种后来又喂过：不猜，先问；取消时什么都不动，确认后只改名字
+  feed(separateMix, '10g', { flavor: 'one' });
+  await settle();
+  feed(separateMix, '5g', { flavor: 'one' });
+  await settle();
+  const fedTwice = flavorState(), firstLog = json(state.logs[1]);
+  await editFlavor(1, 'two');
+  assert.match(el('confirmModalBackdrop').textContent, /只改口味，库存不动？.*「鸡」后来又喂过或改过/);
+  assert.deepEqual([flavorState(), json(state.logs[1])], [fedTwice, firstLog]);
+  el('confirmOkBtn').click();
+  await settle();
+  assert.deepEqual(flavorState(), fedTwice);
+  assert.deepEqual([state.logs[1].flavorName, state.logs[1].deductedFrac, state.logs[1].flavorChange], ['鱼', 0, undefined]);
+  assert.ok(domain.validateFlavorLog(state.logs[1]));
+  // 新口味不够扣
+  ui.closeFeedModal();
+  state.logs = [];
+  separateMix.flavors[0].openRemainFraction = 0.5;
+  separateMix.flavors[0].openedDate = today;
+  separateMix.flavors[1].openRemainFraction = 0.2;
+  separateMix.flavors[1].openedDate = today;
+  feed(separateMix, '半杯', { flavor: 'one' });
+  await settle();
+  const notEnough = flavorState();
+  await editFlavor(0, 'two');
+  assert.match(el('confirmModalBackdrop').textContent, /「鱼」剩下的不够扣这次的份量/);
+  assert.deepEqual(flavorState(), notEnough);
+  el('confirmCancelBtn').click();
+  await settle();
+  assert.equal(state.logs[0].flavorName, '鸡');
+  ui.closeFeedModal();
 
   const shortage = make('rollover-shortage', 1, '包', {
     isOpened: true, openedDate: yesterday, openRemainFraction: 0.25
