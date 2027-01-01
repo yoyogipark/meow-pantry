@@ -585,12 +585,15 @@ button.meal-flavor { color: var(--text-link); font-family: inherit; }
 .daily-record .daily-record-more { color: var(--record-faint); }
 .daily-record .daily-record-more svg { width: 16px; height: 16px; }
 /* 自己写的备注贴成小便签，有多少字就多长 */
-/* 6 个字以内的跟在商品名后面，小一点，不多占一行 */
+/* 右边放得下就跟在商品名后面，小一点，不多占一行；放不下的整个放到下面（RecordList.tsx 量） */
 .daily-record-note--short { display: inline-block; margin-left: var(--space-2); padding: 0 var(--space-6); border-radius: var(--radius-4) var(--radius-4) var(--radius-6) var(--radius-4); background: var(--meal-paper-yellow); box-shadow: var(--mood-note-shadow); font-size: var(--fs-caption); font-weight: var(--fw-regular); line-height: 17px; vertical-align: 1px; white-space: nowrap; transform: rotate(-.6deg); }
 .daily-record-copy > .daily-record-note {
   grid-column: 3 / -1; grid-row: 3; box-sizing: border-box; max-width: 100%; margin-top: var(--space-6); justify-self: start; padding: 3px var(--space-10) var(--space-4); border-radius: var(--radius-4) var(--radius-4) var(--radius-10) var(--radius-4); background: var(--meal-paper-yellow); box-shadow: var(--mood-note-shadow);
   color: var(--text-title); font-size: var(--fs-label); line-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere; transform: rotate(-.6deg);
 }
+/* 只差一点就放得下时，点线缩短一些 */
+.daily-record--note-tight .daily-record-amount { margin-left: var(--space-8); }
+.daily-record--note-below .daily-record-note--short, .daily-record:not(.daily-record--note-below) .daily-record-copy > .daily-record-note { display: none; }
 .daily-record--ask .ios-btn { grid-column: 4 / -1; grid-row: 1 / span 2; align-self: center; }
 /* ===== 历史记录：一个月一张白卡，日期块用虚线串起来，和当日明细同一种排法 ===== */
 .daily-history-card { padding: var(--space-14); }

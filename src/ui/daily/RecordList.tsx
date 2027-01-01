@@ -1,6 +1,6 @@
 // 当日明细：猫爪足迹串起一天，按时间先后。
 
-import { memo, type MouseEvent } from 'react';
+import { memo, useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { Markup } from '../components/Markup';
 import type { Cover } from '../components/Photo';
 import { UiIcon } from '../components/UiIcon';
@@ -8,8 +8,9 @@ import { cx } from '../cx';
 import type { DailyActions, DailyAsk, DailyRecord } from './types';
 
 export const RecordList = memo(function RecordList({ records, isToday, actions }: { records: (DailyRecord | DailyAsk)[] | string; isToday: boolean; actions: DailyActions }) {
+  const ref = usePlacedNotes();
   return (
-    <div id="dailyFeedTimeline">
+    <div id="dailyFeedTimeline" ref={ref}>
       {typeof records === 'string' ? records : records.length ? (
         <ul className="daily-records">{records.map(record => 'ask' in record ? <Ask key={record.key} ask={record} actions={actions} /> : <Record key={record.key} record={record} actions={actions} />)}</ul>
       ) : (
@@ -43,20 +44,47 @@ function Ask({ ask, actions }: { ask: DailyAsk; actions: DailyActions }) {
   );
 }
 
-/** 6 个字以内；英文和数字两个算一个字。 */
-const isShort = (note: string) => !note.includes('\n') && Array.from(note).reduce((width, letter) => width + (letter < '\u0100' ? 0.5 : 1), 0) <= 6;
+/**
+ * 备注跟在商品名后面，不多占一行；右边放不下时整个放到下面（daily-record--note-below）。
+ * 只差一点时先把点线缩短（daily-record--note-tight）。藏着的页面量不出来，等显示出来再量。
+ */
+function usePlacedNotes() {
+  const ref = useRef<HTMLDivElement>(null);
+  function place(): void {
+    for (const note of ref.current!.querySelectorAll('.daily-record-note--short')) {
+      const { classList } = note.closest('.daily-record')!;
+      const line = note.closest<HTMLElement>('.daily-record-title-line')!;
+      classList.remove('daily-record--note-tight');
+      classList.add('daily-record--note-below');
+      const height = line.offsetHeight;
+      classList.remove('daily-record--note-below');
+      if (line.offsetHeight <= height) continue;
+      classList.add('daily-record--note-tight');
+      if (line.offsetHeight <= height) continue;
+      classList.replace('daily-record--note-tight', 'daily-record--note-below');
+    }
+  }
+  useLayoutEffect(place);
+  useLayoutEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(place);
+    observer.observe(ref.current!);
+    return () => observer.disconnect();
+  }, []);
+  return ref;
+}
 
 function Record({ record, actions }: { record: DailyRecord; actions: DailyActions }) {
   const { type, amount, time, reminder } = record;
-  // 短备注跟在商品名后面，不多占一行；长的单独放在下面
-  const short = record.note && isShort(record.note);
+  // 两个位置都写好，由 usePlacedNotes 按空间选一个显示；自己换了行的只放下面
+  const multiline = record.note.includes('\n');
   const name = (
     <p className="daily-card-title daily-record-name" title={record.tooltip}>
-      <span>{record.name}{short && <>{' '}<span className="daily-record-note daily-record-note--short">{record.note}</span></>}</span>
+      <span>{record.name}{record.note && !multiline && <>{' '}<span className="daily-record-note daily-record-note--short">{record.note}</span></>}</span>
     </p>
   );
   return (
-    <li className={cx('daily-record', type !== 'food' && 'daily-record--' + type)} data-slot={record.slot}>
+    <li className={cx('daily-record', type !== 'food' && 'daily-record--' + type, multiline && 'daily-record--note-below')} data-slot={record.slot}>
       <Paw />
       {record.cover ? <Thumb key={record.cover.photoId ?? record.cover.src} cover={record.cover} />
         : <span className="daily-record-thumb daily-record-thumb--nursing" aria-hidden="true"><Markup html={record.nursingIconHtml} /></span>}
@@ -77,7 +105,7 @@ function Record({ record, actions }: { record: DailyRecord; actions: DailyAction
           {record.brand && <span className="daily-record-brand">{' · ' + record.brand}</span>}
           {reminder && <span className="daily-record-next" data-reminder-tone={reminder.tone}>{' · 下次 ' + reminder.date + (reminder.suffix && ' · ' + reminder.suffix)}</span>}
         </p>
-        {record.note && !short && <p className="daily-record-note">{record.note}</p>}
+        {record.note && <p className="daily-record-note">{record.note}</p>}
       </div>
       <RecordMenu logId={record.logId} actions={actions} />
     </li>
