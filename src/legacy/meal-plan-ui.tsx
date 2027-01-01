@@ -17,6 +17,7 @@ import {
 import {
   buildPlanCard, changeUnit, choiceDetail, dayOf, editFood, editMeals, foodCover, foodKey, foodProblem, foodRow, mealTextToday, plainFood, restoreText, skipView, slotIcon, stepFood, usualSkip, type EditFood, type EditMeal
 } from './meal-plan-view';
+import { knownBrand } from './daily-view';
 import { coverOf } from './pantry-cards';
 import { keepFeeding, runningOut, weighPack, type RunningOut } from './scoop';
 import { shortDate } from './trip';
@@ -24,7 +25,7 @@ import { shortDate } from './trip';
 interface EditPlan { id: string; name: string; meals: EditMeal[] }
 /** 已经选好的一顿；result 为空是那顿没喂罐头。 */
 interface Answered { asked: AskedCan; result: RecordedMeal | null }
-interface PickOption { id: string; apply(): void; view: PickerView['options'][number] }
+interface PickOption { id: string; apply(): void; /** 库存里的商品才写。 */ brand?: string; view: PickerView['options'][number] }
 
 const wetFood: PlanFood = { category: 'can', brand: '', name: '', amount: 1, unit: 'piece', scoopGrams: 0, notes: [] };
 
@@ -68,10 +69,15 @@ export function installMealPlan(): MealPlanCard {
 
   // ---- 选一样 ----
 
+  /** 列表里不止一个牌子时，每一项的小字前面写品牌；只有一个牌子就不写。 */
+  function withBrands(options: readonly PickOption[]): PickerView['options'] {
+    const mixed = new Set(options.flatMap(({ brand }) => brand ?? [])).size > 1;
+    return options.map(({ brand, view }) => mixed && brand ? { ...view, detail: brand + ' · ' + view.detail } : view);
+  }
   let picker: { title: string; message: string; ok: string; options: PickOption[]; chosen: string; /** 没选就关掉。 */ cancelled?(): void } = { title: '', message: '', ok: '', options: [], chosen: '' };
   function showPicker(): void {
     const { title, message, ok, options, chosen } = picker;
-    mountPicker(<Picker key={key} shell={shell} view={{ key, title, message, ok, chosen, options: options.map(option => option.view) }} actions={{
+    mountPicker(<Picker key={key} shell={shell} view={{ key, title, message, ok, chosen, options: withBrands(options) }} actions={{
       choose(id) { picker.chosen = id; showPicker(); },
       confirm() {
         const option = picker.options.find(entry => entry.id === picker.chosen);
@@ -115,22 +121,22 @@ export function installMealPlan(): MealPlanCard {
   /** 列出这一类的每一批。 */
   function batchOptions(category: FoodCategory, apply: (id: string, food: { brand: string; name: string }) => void): PickOption[] {
     return stockChoices(app, category).map(choice => ({
-      id: choice.id, apply: () => apply(choice.id, choice.item), view: { id: choice.id, cover: coverOf(app, choice.item), name: choiceName(choice), detail: choiceDetail(app, choice) }
+      id: choice.id, brand: knownBrand(choice.item), apply: () => apply(choice.id, choice.item), view: { id: choice.id, cover: coverOf(app, choice.item), name: choiceName(choice), detail: choiceDetail(app, choice) }
     }));
   }
   /** 列出这一类的每一款，同款几批只列一次。 */
   function productOptions(category: FoodCategory, apply: (product: { brand: string; name: string }) => void): PickOption[] {
     const { label } = app.CATEGORIES[category];
     return stockChoices(app, category).filter((choice, index, all) => all.findIndex(other => sameProduct(other.item, choice.item)) === index).map(({ item }) => ({
-      id: item.id, apply: () => apply({ brand: item.brand, name: item.name }), view: { id: item.id, cover: coverOf(app, item), name: item.name, detail: [item.subtype || (category === 'freeze' ? '冻干（没填类型）' : label), item.brand].filter(Boolean).join(' · ') }
+      id: item.id, brand: knownBrand(item), apply: () => apply({ brand: item.brand, name: item.name }), view: { id: item.id, cover: coverOf(app, item), name: item.name, detail: item.subtype || (category === 'freeze' ? '冻干（没填类型）' : label) }
     }));
   }
   /** 零食：列出每一款（餐单页）或每一批（只改这一次）。 */
   function snackOptions(apply: (food: PlanFood, id: string) => void, batches: boolean): PickOption[] {
     const all = stockChoices(app, 'snack');
     return all.filter((choice, index) => batches || all.findIndex(other => sameProduct(other.item, choice.item)) === index).map(choice => ({
-      id: choice.id, apply: () => apply(snackFood(app, choice.item), choice.id),
-      view: { id: choice.id, cover: coverOf(app, choice.item), name: batches ? choiceName(choice) : choice.item.name, detail: batches ? choiceDetail(app, choice) : [choice.item.subtype || app.CATEGORIES[choice.item.category].label, choice.item.brand].filter(Boolean).join(' · ') }
+      id: choice.id, brand: knownBrand(choice.item), apply: () => apply(snackFood(app, choice.item), choice.id),
+      view: { id: choice.id, cover: coverOf(app, choice.item), name: batches ? choiceName(choice) : choice.item.name, detail: batches ? choiceDetail(app, choice) : choice.item.subtype || app.CATEGORIES[choice.item.category].label }
     }));
   }
   /** 换一款零食，份量跟着换成新的这款常用的。 */
@@ -663,7 +669,7 @@ export function installMealPlan(): MealPlanCard {
       openPicker({
         title: '这次喂哪一种？', message: '只换这一次，餐单不变。', ok: '就喂这个', chosen: current?.id ?? '',
         options: usual.map(choice => ({
-          id: choice.id, view: { id: choice.id, cover: coverOf(app, choice.item), name: choiceName(choice), detail: choiceDetail(app, choice) },
+          id: choice.id, brand: knownBrand(choice.item), view: { id: choice.id, cover: coverOf(app, choice.item), name: choiceName(choice), detail: choiceDetail(app, choice) },
           apply() {
             if (picksDay !== today()) picks.clear();
             picksDay = today();

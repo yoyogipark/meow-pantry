@@ -79,7 +79,7 @@ function Mini({ meal, onView }: { meal: MealMini; onView(): void }) {
   );
 }
 
-/** 商品名放不下时加上 meal-now--long：字小一点、多一行，名字写全。藏着的页面量不出来，等显示出来再量。 */
+/** 商品名放不下时加上 meal-now--long：字小一点、多一行（几样时收起照片、名字换行），名字写全。藏着的页面量不出来，等显示出来再量。 */
 function useFit() {
   const ref = useRef<HTMLDivElement>(null);
   function fit(): void {
@@ -105,7 +105,7 @@ function Current({ meal, actions }: { meal: CurrentMeal; actions: PlanCardAction
   const detail = only && (only.flavor || only.how) ? only : null;
   const ref = useFit();
   return (
-    <div ref={ref} className={cx('meal-now', !only && 'meal-now--pair', detail && 'meal-now--detail')} data-meal-card={slot}>
+    <div ref={ref} className={cx('meal-now', !only && 'meal-now--pair', !only && foods.some(food => food.flavor) && 'meal-now--flavors', detail && 'meal-now--detail')} data-meal-card={slot}>
       <CatMagnet />
       {/* 按位置复用：换餐单或换一顿时，同一张照片不重新加载 */}
       <div className={cx('meal-photos', !only && 'meal-photos--pair')}>{foods.slice(0, 2).map((food, index) => <span key={index}><Photo cover={food.cover} instant /></span>)}</div>
@@ -117,9 +117,7 @@ function Current({ meal, actions }: { meal: CurrentMeal; actions: PlanCardAction
             {detail
               ? <>
                 <div className={cx('meal-product', detail.flavor && 'meal-product--of')} title={detail.name}>{detail.product}</div>
-                {detail.flavor && (detail.flavor.canSwitch
-                  ? <button type="button" className="ios-btn-text meal-flavor" data-meal-flavor={slot} aria-label={`${detail.flavor.name}，换一种`} onClick={() => actions.switchFlavor(slot, detail.key)}>{detail.flavor.name} ›</button>
-                  : <div className="meal-flavor">{detail.flavor.name}</div>)}
+                <Flavor food={detail} slot={slot} actions={actions} />
                 {detail.how && <div className="meal-how-text">{detail.how}</div>}
               </>
               : <>
@@ -128,7 +126,13 @@ function Current({ meal, actions }: { meal: CurrentMeal; actions: PlanCardAction
               </>}
           </>
           : foods.map((food, index) => (
-            <div key={index} className="meal-line"><span title={food.name}>{food.name}</span>{food.warning === 'missing' ? <Note food={food} /> : <b>{food.amount.number}<small>{food.amount.unit}</small></b>}</div>
+            <div key={index} className="meal-line-group">
+              <div className="meal-line">
+                <span title={food.name}>{food.product}{!food.flavor && food.how && <span className="meal-line-how">{food.how}</span>}</span>
+                {food.warning === 'missing' ? <Note food={food} /> : <b>{food.amount.number}<small>{food.amount.unit}</small></b>}
+              </div>
+              {food.flavor && <div className="meal-line-sub"><Flavor food={food} slot={slot} actions={actions} />{food.how && <span>{food.how}</span>}</div>}
+            </div>
           ))}
       </div>
       <div className="meal-actions">
@@ -139,6 +143,14 @@ function Current({ meal, actions }: { meal: CurrentMeal; actions: PlanCardAction
       </div>
     </div>
   );
+}
+
+/** 混合口味这次喂的那种；还有别的能选时点一下换。 */
+function Flavor({ food: { key, flavor }, slot, actions }: { food: TodayFood; slot: CurrentMeal['slot']; actions: PlanCardActions }) {
+  if (!flavor) return null;
+  return flavor.canSwitch
+    ? <button type="button" className="ios-btn-text meal-flavor" data-meal-flavor={slot} aria-label={`${flavor.name}，换一种`} onClick={() => actions.switchFlavor(slot, key)}>{flavor.name} ›</button>
+    : <div className="meal-flavor">{flavor.name}</div>;
 }
 
 /** below：大卡窄的时候（和小卡并排、小屏手机），说明换到商品名下面。两处只显示一处。 */

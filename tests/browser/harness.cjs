@@ -102,6 +102,34 @@ function pageFind({ css, text, exact, index }) {
 
 const describe = target => (target.text === undefined ? '' : `「${target.text}」`) + target.css;
 
+// Chrome 偶尔启动不了（GitHub 的机器上遇到过），换一份全新的资料再启动一次；还是不行才算失败。
+async function startChrome(temporary) {
+  for (let attempt = 1; ; attempt++) {
+    const chrome = spawn(findChrome(), [
+      '--headless=new', '--user-data-dir=' + path.join(temporary, 'profile-' + attempt), '--remote-debugging-port=0',
+      '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
+      '--force-color-profile=srgb', '--font-render-hinting=none', '--lang=zh-CN',
+      '--disable-gpu', '--disable-partial-raster', '--disable-skia-runtime-opts', '--disable-lcd-text', // 让每次截图的抗锯齿一致
+      ...(process.env.CI ? ['--no-sandbox'] : []), 'about:blank'
+    ], { stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    chrome.stderr.on('data', data => { stderr += data; });
+    const exited = new Promise(resolve => chrome.once('exit', resolve));
+    try {
+      const endpoint = await poll(() => {
+        if (chrome.exitCode !== null) throw new Error('Chrome 启动后马上退出了');
+        return /DevTools listening on (ws:\S+)/.exec(stderr)?.[1];
+      }, 'Chrome 启动', 20000);
+      return { chrome, exited, endpoint };
+    } catch (error) {
+      chrome.kill('SIGKILL');
+      await exited;
+      if (attempt === 2) throw new Error(`${error.message}\n${stderr.slice(-2000)}`);
+      console.error(`${error.message}，再试一次`);
+    }
+  }
+}
+
 async function launch({ directory = root, width = 393, height = 852, scale = 1, dark = false, resetClock = false, offlineCache = false } = {}) {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'meow-browser-'));
   const downloads = path.join(temporary, 'downloads');
@@ -127,16 +155,14 @@ async function launch({ directory = root, width = 393, height = 852, scale = 1, 
     server.listen(0, '127.0.0.1', resolve);
   });
   const origin = 'http://127.0.0.1:' + server.address().port + '/';
-  const chrome = spawn(findChrome(), [
-    '--headless=new', '--user-data-dir=' + path.join(temporary, 'profile'), '--remote-debugging-port=0',
-    '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
-    '--force-color-profile=srgb', '--font-render-hinting=none', '--lang=zh-CN',
-    '--disable-gpu', '--disable-partial-raster', '--disable-skia-runtime-opts', '--disable-lcd-text', // 让每次截图的抗锯齿一致
-    ...(process.env.CI ? ['--no-sandbox'] : []), 'about:blank'
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
-  let stderr = '';
-  chrome.stderr.on('data', data => { stderr += data; });
-  const exited = new Promise(resolve => chrome.once('exit', resolve));
+  let started;
+  try { started = await startChrome(temporary); }
+  catch (error) {
+    await stopServer();
+    fs.rmSync(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    throw error;
+  }
+  const { chrome, exited, endpoint } = started;
   let client;
 
   async function close() {
@@ -153,7 +179,6 @@ async function launch({ directory = root, width = 393, height = 852, scale = 1, 
   }
 
   try {
-    const endpoint = await poll(() => /DevTools listening on (ws:\S+)/.exec(stderr)?.[1], 'Chrome 启动', 20000);
     client = await connect(endpoint);
     const { targetInfos } = await client.send('Target.getTargets');
     const { sessionId } = await client.send('Target.attachToTarget',

@@ -111,7 +111,7 @@ function Footer({ view }: { view: StockFormView }) {
     <div className={cx('stock-form-footer', missing.length > 0 && 'is-incomplete')}>
       <div id="stockFormMissing" className={cx('stock-form-missing', !missing.length && 'hidden-view')} role="status">
         <span className="stock-form-missing-dot" aria-hidden="true" />
-        <span className="stock-form-missing-text">{'还差 '}<span id="stockFormMissingCount">{missing.length}</span>{' 项：'}<b id="stockFormMissingList">{missing.map(field => field.label).join(' · ')}</b></span>
+        <span className="stock-form-missing-text">{'还差 '}<span id="stockFormMissingCount">{missing.length}</span>{' 项：'}<b id="stockFormMissingList">{missing.map(field => field.label).join('\u00a0· ')}</b></span>
         <button id="stockFormMissingGo" type="button" className="stock-form-missing-go" onClick={goToFirst}>去填写 ›</button>
       </div>
       <button id="saveItemBtn" type="submit" className="ios-btn ios-btn-primary" disabled={view.photos.pending}>{view.saveLabel}</button>

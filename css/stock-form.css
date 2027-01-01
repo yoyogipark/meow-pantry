@@ -729,7 +729,8 @@
 #itemModalBackdrop #itemForm #flavorRows { order: 3; margin-top: var(--space-4); }
 #itemModalBackdrop #itemForm #flavorRows:has(.flavor-row--stock) { gap: 0; }
 #itemModalBackdrop #itemForm #flavorReasonWrap { order: 5; }
-#itemModalBackdrop #itemForm .stock-form-missing-text { overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+/* 放不下就换行，字段名不从中间断开 */
+#itemModalBackdrop #itemForm .stock-form-missing-text { flex: 1 1 auto; min-width: 0; white-space: normal; word-break: keep-all; }
 #itemModalBackdrop [data-form-mode="edit"] #itemForm #stockFormDates :is(#stockProductionField, #stockExpiryField) .stock-date-star { display: none; }
 /* 字段标签自带上边距 --field-gap，行与行之间不再另加 */
 #itemModalBackdrop #itemForm #stockFormMore .stock-form-more-body { gap: 0; padding: 0; }

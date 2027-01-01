@@ -77,7 +77,7 @@ export interface StockFormView {
   nameLabel: string;
   namePlaceholder: string;
   nameHasSpec: boolean;
-  subtype: { label: string; hidden: boolean; required: boolean; choices: Choice[] };
+  subtype: { label: string; customLabel: string; hidden: boolean; required: boolean; choices: Choice[] };
   weight: { label: string; required: boolean; placeholder: string; units: Choice[] | null; /** 不能选单位时写在框里；能选时为空。 */ fixedUnit: string;
     /** 片剂、胶囊：不填净含量，填每盒几片。 */ pieces: '' | { label: string; unit: string; value: string }; presets: { /** 选的是单位，不是数字。 */ byUnit: boolean; label: string; choices: { value: string; label: string; active: boolean }[] } };
 
