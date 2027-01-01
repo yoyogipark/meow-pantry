@@ -39,16 +39,17 @@ export function splitAmount(text: string): { number: string; unit: string } {
   return { number, unit };
 }
 
-function todayFood(app: LegacyApp, food: PlanFood, key: string): TodayFood {
-  const choices = choicesFor(app, food), [choice] = choices, { label } = app.CATEGORIES[food.category];
+function todayFood(app: LegacyApp, food: PlanFood, key: string, picked = ''): TodayFood {
+  const choices = choicesFor(app, food, picked), [choice] = choices, { label } = app.CATEGORIES[food.category];
   if (!choice) {
     return {
-      key, cover: foodCover(app, food), name: food.name || label, amount: { number: '', unit: '' }, note: whyMissing(app, food), warning: 'missing',
+      key, cover: foodCover(app, food), name: food.name || label, product: food.name || label, flavor: null, how: '', amount: { number: '', unit: '' }, note: whyMissing(app, food), warning: 'missing',
       missing: food.category === 'can' && !food.snack ? '' : food.name ? '换一款' : '选' + label
     };
   }
   return {
-    key, cover: foodCover(app, food, choice.item), name: choiceName(choice) + (food.notes.length ? ' · ' + food.notes.join('、') : ''), amount: splitAmount(amountText(app, food, choice.item.unit)), missing: '', warning: choice.expired && 'expired',
+    key, cover: foodCover(app, food, choice.item), name: choiceName(choice) + (food.notes.length ? ' · ' + food.notes.join('、') : ''),
+    product: choice.item.name, flavor: choice.flavor ? { name: choice.flavor.name, canSwitch: choices.length > 1 } : null, how: food.notes.join(' · '), amount: splitAmount(amountText(app, food, choice.item.unit)), missing: '', warning: choice.expired && 'expired',
     note: stockNote(app, food, choice, choices)
   };
 }
@@ -70,9 +71,8 @@ function planPhotos(app: LegacyApp, plans: readonly MealPlan[], snacks: readonly
   return Array.from(photos.values()).slice(0, 12);
 }
 
-/** viewing：用户点开的那一顿。 */
-/** trip：「出门」按钮上的字。 */
-export function buildPlanCard(app: LegacyApp, viewing: RowSlot | '', trip: string): TodayPlan | 'setup' | null {
+/** viewing：用户点开的那一顿。trip：「出门」按钮上的字。picks：点口味换过的，foodKey → 哪一批。 */
+export function buildPlanCard(app: LegacyApp, viewing: RowSlot | '', trip: string, picks: ReadonlyMap<string, string>): TodayPlan | 'setup' | null {
   const { Utils } = app, book = bookOf(app);
   if (!book.enabled) return !book.hintClosed && planCategories.some(category => stockChoices(app, category).length) ? 'setup' : null;
   const today = Utils.getFeedingDate(), current = planOn(book, today)!, fed = fedOn(app, today), meals = mealsToday(app, book, today);
@@ -86,7 +86,7 @@ export function buildPlanCard(app: LegacyApp, viewing: RowSlot | '', trip: strin
   const skipped = skippedToday(app, book, today), slots = slotsToday(app, book, today);
   const rows: { slot: RowSlot; foods: PlanFood[] }[] = mealSlots.map(slot => meals.find(meal => meal.slot === slot) ?? (fed.has(slot) || skipped.includes(slot) ? { slot, foods: [] } : null)).filter(meal => meal !== null);
   if (snack) rows.push(snack);
-  const foods = shown?.foods.map((food, index) => todayFood(app, food, foodKey(shown.slot, index)));
+  const foods = shown?.foods.map((food, index) => todayFood(app, food, foodKey(shown.slot, index), picks.get(foodKey(shown.slot, index))));
   if (shown === snack && foods?.length === 1 && !foods[0]!.note && given.length) foods[0]!.note = givenText(app, given);
   return {
     kind: 'today', trip, news: newsText(app, book),

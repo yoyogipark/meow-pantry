@@ -1202,7 +1202,7 @@ const flows = {
     await app.toast('喂食餐单已保存');
     await app.reload();
     await app.tab('daily');
-    assert.match(await page.text('.meal-now'), /加水、加冻干末、拌南瓜泥/);
+    assert.match(await page.text('.meal-now'), /加水 · 加冻干末 · 拌南瓜泥/);
     await app.recordMeal('lunch');
     await app.toast('已记录午餐');
     assert.deepEqual(await page.evaluate(() => MeowPantry.state.logs.map(log => [log.note, log.amount.slice(0, 2)])), [['加水、加冻干末、拌南瓜泥', '半杯']]);
@@ -1217,6 +1217,41 @@ const flows = {
     await app.toast('已记录早餐');
     assert.equal(await page.evaluate(() => MeowPantry.state.logs.find(log => log.mealSlot === 'breakfast').note), '加热');
     assert.deepEqual(await page.evaluate(() => MeowPantry.state.settings.mealPlans.plans[0].meals[0].foods[0].notes), []);
+  },
+
+  async '餐单：混合口味在大卡上单独一行，点一下只换这一次喂的'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addCan({ name: '混合口味湿粮' });
+    await page.evaluate(() => new Promise(resolve => {
+      const { state, Storage, UI } = MeowPantry, food = { category: 'can', brand: '', name: '', amount: 0.5, unit: 'piece', scoopGrams: 0, notes: ['加水'] };
+      Object.assign(state.items[0], { quantity: 4, purchasePackaging: { count: 1, outerUnit: '盒', size: 4 }, flavors: [{ id: 'a', name: '火鸡', perPack: 2, quantity: 2 }, { id: 'b', name: '羊肉', perPack: 2, quantity: 2 }] });
+      state.settings.mealPlans = { version: 1, enabled: true, days: [], plans: [{ id: 'a', name: '罐头', meals: [{ slot: 'lunch', foods: [food] }, { slot: 'dinner', foods: [food] }] }] };
+      Storage.saveToStorage(false, () => { UI.renderAll(); resolve(); });
+    }));
+    await app.tab('daily');
+    const lines = () => page.evaluate(() => ['.meal-product', '.meal-flavor', '.meal-how-text'].map(name => document.querySelector('.meal-now ' + name).innerText.trim()));
+    assert.deepEqual(await lines(), ['混合口味湿粮', '火鸡 ›', '加水']);
+    // 取消不换
+    await page.tap('.meal-flavor');
+    await page.tap('.meal-picker-option', '羊肉');
+    await page.tap('#closeMealPickerBtn');
+    await page.waitGone('#mealPickerTitle');
+    assert.equal((await lines())[1], '火鸡 ›');
+    await page.tap('.meal-flavor');
+    await app.pickMealOption('羊肉');
+    assert.equal((await lines())[1], '羊肉 ›');
+    // 「有变化」里也是换过的那种
+    await app.adjustMeal('lunch');
+    assert.match(await page.text('#mealRecordBackdrop .meal-food--edit'), /羊肉/);
+    await page.tap('#closeMealRecordBtn');
+    await page.waitGone('#mealRecordTitle');
+    await app.recordMeal('lunch');
+    await app.toast('已记录午餐 · 羊肉');
+    const stock = () => page.evaluate(() => MeowPantry.state.items[0].flavors.map(flavor => [flavor.name, flavor.openRemainFraction || 0]));
+    assert.deepEqual(await stock(), [['火鸡', 0], ['羊肉', 0.5]], '只扣选中的那种');
+    assert.equal(await page.evaluate(() => MeowPantry.state.logs[0].flavorName), '羊肉');
+    assert.deepEqual(await page.evaluate(() => MeowPantry.state.settings.mealPlans.plans[0].meals.map(meal => meal.foods[0].name)), ['', ''], '餐单不变');
   },
 
   async '餐单：换餐单后，合计里没有的种类只写克数，不和自己比'(app) {

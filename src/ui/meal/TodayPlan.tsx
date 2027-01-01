@@ -85,6 +85,7 @@ function useFit() {
   function fit(): void {
     const note = ref.current!;
     note.classList.remove('meal-now--long');
+    if (note.classList.contains('meal-now--detail')) return;
     const cut = Array.from(note.querySelectorAll('.meal-product, .meal-line > span:first-child')).some(name => name.scrollHeight > name.clientHeight + 1 || name.scrollWidth > name.clientWidth + 1);
     note.classList.toggle('meal-now--long', cut);
   }
@@ -100,9 +101,11 @@ function useFit() {
 
 function Current({ meal, actions }: { meal: CurrentMeal; actions: PlanCardActions }) {
   const { slot, foods } = meal, only = foods.length === 1 ? foods[0]! : null, missing = foods.find(food => food.missing);
+  // 有口味或备注：商品名、口味、备注各占一行
+  const detail = only && (only.flavor || only.how) ? only : null;
   const ref = useFit();
   return (
-    <div ref={ref} className={cx('meal-now', !only && 'meal-now--pair')} data-meal-card={slot}>
+    <div ref={ref} className={cx('meal-now', !only && 'meal-now--pair', detail && 'meal-now--detail')} data-meal-card={slot}>
       <CatMagnet />
       {/* 按位置复用：换餐单或换一顿时，同一张照片不重新加载 */}
       <div className={cx('meal-photos', !only && 'meal-photos--pair')}>{foods.slice(0, 2).map((food, index) => <span key={index}><Photo cover={food.cover} instant /></span>)}</div>
@@ -111,8 +114,18 @@ function Current({ meal, actions }: { meal: CurrentMeal; actions: PlanCardAction
         {only
           ? <>
             {only.amount.number && <div className={cx('meal-amount', only.amount.number.length > 2 && 'meal-amount--long')}>{only.amount.number}<small>{only.amount.unit}</small></div>}
-            <div className={cx('meal-product', only.note && only.amount.number && 'meal-product--noted')} title={only.name}>{only.name}</div>
-            {only.note && <Note food={only} below />}
+            {detail
+              ? <>
+                <div className={cx('meal-product', detail.flavor && 'meal-product--of')} title={detail.name}>{detail.product}</div>
+                {detail.flavor && (detail.flavor.canSwitch
+                  ? <button type="button" className="ios-btn-text meal-flavor" data-meal-flavor={slot} aria-label={`${detail.flavor.name}，换一种`} onClick={() => actions.switchFlavor(slot, detail.key)}>{detail.flavor.name} ›</button>
+                  : <div className="meal-flavor">{detail.flavor.name}</div>)}
+                {detail.how && <div className="meal-how-text">{detail.how}</div>}
+              </>
+              : <>
+                <div className={cx('meal-product', only.note && only.amount.number && 'meal-product--noted')} title={only.name}>{only.name}</div>
+                {only.note && <Note food={only} below />}
+              </>}
           </>
           : foods.map((food, index) => (
             <div key={index} className="meal-line"><span title={food.name}>{food.name}</span>{food.warning === 'missing' ? <Note food={food} /> : <b>{food.amount.number}<small>{food.amount.unit}</small></b>}</div>

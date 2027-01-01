@@ -1812,6 +1812,7 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
   font-size: var(--fs-caption); font-weight: var(--fw-bold); white-space: nowrap;
 }
 #viewProfile[data-profile-theme="passport"] .cp-state--done { background: var(--cp-green-bg); color: var(--cp-green-ink); }
+#viewProfile[data-profile-theme="passport"] .cp-state--overdue { background: var(--tone-expired-bg); color: var(--tone-expired-text); }
 #viewProfile[data-profile-theme="passport"] .cp-state--none { background: var(--cp-state-none-bg); color: var(--cp-state-none-ink); }
 #viewProfile[data-profile-theme="passport"] .cp-medical .cp-stats {
   display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: var(--space-6); margin: 0 -16px 0 0;
@@ -1913,6 +1914,7 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 #viewProfile .medical-type-pill--other { background: var(--cp-type-other-bg); color: var(--cp-type-other-ink); }
 #viewProfile .medical-status-pill--none { background: var(--cp-state-none-bg); color: var(--cp-state-none-ink); }
 #viewProfile .medical-status-pill--pending { background: var(--cp-state-treating-bg); color: var(--cp-state-treating-ink); }
+#viewProfile .medical-status-pill--overdue { background: var(--tone-expired-bg); color: var(--tone-expired-text); }
 #viewProfile .medical-status-pill--paid { background: var(--cp-green-bg); color: var(--cp-green-ink); }
 #viewProfile .medical-status-pill--denied,
 #viewProfile .medical-status-pill--reminder { background: var(--cp-type-illness-bg); color: var(--cp-type-illness-ink); }
@@ -2251,6 +2253,7 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 #viewProfile[data-profile-theme="fridge"] .cp-recent > svg { flex: none; color: var(--fh-sticky-ink); }
 #viewProfile[data-profile-theme="fridge"] .cp-state { padding: 1px var(--space-8); border-radius: var(--radius-pill); font-size: var(--fs-caption); font-weight: var(--fw-bold); white-space: nowrap; background: var(--cp-state-treating-bg); color: var(--cp-state-treating-ink); }
 #viewProfile[data-profile-theme="fridge"] .cp-state--done { background: var(--fridge-done-bg); color: var(--fridge-done-ink); }
+#viewProfile[data-profile-theme="fridge"] .cp-state--overdue { background: var(--tone-expired-bg); color: var(--tone-expired-text); }
 #viewProfile[data-profile-theme="fridge"] .cp-state--none { background: var(--cp-state-none-bg); color: var(--cp-state-none-ink); }
 @media (prefers-color-scheme: dark) { #viewProfile[data-profile-theme="fridge"] .cp-state--done { background: var(--fridge-done-bg-dark); color: var(--fridge-done-ink-dark); } }
 #viewProfile[data-profile-theme="fridge"] .cp-medical-foot { display: flex; justify-content: flex-end; padding: 0 var(--space-14) var(--space-6); margin: 0; }

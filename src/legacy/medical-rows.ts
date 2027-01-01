@@ -21,11 +21,13 @@ export function medicalReminder(app: LegacyApp, row: LegacyVisit): string {
   return days < 0 ? '复诊已逾期 ' + -days + ' 天' : days === 0 ? '今天复诊' : days + ' 天后复诊';
 }
 
-/** 列表上的小标签：有没完成的复诊就显示日期（跨年带年份），否则显示康复状态；「不适用」不显示。 */
-export function medicalListTag(app: LegacyApp, row: LegacyVisit): { text: string; tone: string; pill: string } | null {
+/** 列表上的小标签：有没完成的复诊就显示日期（跨年带年份），过了日子写逾期几天；否则显示康复状态，「不适用」不显示。
+    reminded：旁边的提醒已经写了逾期几天，标签照旧写日期。 */
+export function medicalListTag(app: LegacyApp, row: LegacyVisit, reminded = false): { text: string; tone: string; pill: string } | null {
   if (awaitsFollowUp(row)) {
-    const date = String(row.followUpDate);
-    const sameYear = date.slice(0, 4) === app.Utils.getLocalTodayStr().slice(0, 4);
+    const date = String(row.followUpDate), today = app.Utils.getLocalTodayStr(), days = daysUntil(date, today);
+    if (days < 0 && !reminded) return { text: '复诊已逾期 ' + -days + ' 天', tone: 'overdue', pill: 'overdue' };
+    const sameYear = date.slice(0, 4) === today.slice(0, 4);
     return { text: '待复诊 ' + (sameYear ? date.slice(5) : date), tone: 'treating', pill: 'reminder' };
   }
   const status = row.recoveryStatus;
@@ -44,6 +46,6 @@ export function buildMedicalCard(app: LegacyApp, cat: LegacyCat): MedicalCardVie
     followUps: pending.length,
     reminders: pending.filter(row => row.reminderDays != null).map(row => ({ row, text: medicalReminder(app, row) }))
       .filter(entry => entry.text).map(({ row, text }) => ({ id: row.id, text: text + ' · ' + row.title })),
-    latest: latest ? { id: latest.id, title: latest.title, date: latest.visitDate, tag: medicalListTag(app, latest) } : null
+    latest: latest ? { id: latest.id, title: latest.title, date: latest.visitDate, tag: medicalListTag(app, latest, latest.reminderDays != null && !!medicalReminder(app, latest)) } : null
   };
 }
