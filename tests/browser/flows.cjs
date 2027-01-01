@@ -1697,7 +1697,7 @@ const flows = {
     };
     assert.equal(await eaten('鸡肉猫粮', '三文鱼罐'), '2次 · 鸡肉猫粮、三文鱼罐');
     assert.equal(await eaten('鸡肉猫粮', '三文鱼罐', 'SMOOTH PATE SELECTION · Lamb'), '3次 · 鸡肉猫粮、三文鱼罐 等3种');
-    // 备注按空间放：右边放得下就跟在商品名后面，放不下整个放到下面
+    // 备注按空间放：右边放得下就跟在商品名后面，放不下整个放到下面。云端机器没有中文字体，字窄约四分之一，例子要留够余量
     const place = note => page.evaluate(text => {
       MeowPantry.state.logs[0].note = text;
       MeowPantry.UI.renderAll();
@@ -1706,11 +1706,11 @@ const flows = {
     }, note);
     assert.deepEqual(await place('泡水'), [['泡水', true]]);
     await give(['2026-12-02T09:25', '主食慕斯罐头鸡肉口味']);
-    assert.deepEqual(await place('捏碎加在罐头上'), [['捏碎加在罐头上', false]], '名字长，右边放不下');
+    assert.deepEqual(await place('捏碎以后加在罐头最上面再喂它'), [['捏碎以后加在罐头最上面再喂它', false]], '名字长，右边放不下');
     assert.deepEqual(await place('加水\n加热'), [['加水\n加热', false]], '自己换了行的放下面');
     await give(['2026-12-02T09:25', '小白鸡']);
     assert.deepEqual(await place('捏碎加在罐头上'), [['捏碎加在罐头上', true]], '名字短，右边放得下');
-    assert.deepEqual(await place('只吃了一半，剩下的睡前再喂一点点'), [['只吃了一半，剩下的睡前再喂一点点', false]]);
+    assert.deepEqual(await place('只吃了一半，剩下的睡前再喂一点点，没吃完的收起来'), [['只吃了一半，剩下的睡前再喂一点点，没吃完的收起来', false]]);
     // 名字换行后能用上份量下面的空位，短备注跟在最后一个字后面
     await give(['2026-12-02T09:25', 'SMOOTH PATE SELECTION · Lamb']);
     await place('兑了点热水');
