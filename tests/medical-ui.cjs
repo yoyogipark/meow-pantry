@@ -366,8 +366,15 @@ assert.equal(stat('total', 'CNY'), '100CNY');
 assert.equal(stat('self', 'CNY'), '70CNY');
 Object.assign(MP.state.medicalRecords.find(r => r.currency === 'CNY'), {paidAmount: null, insuranceStatus: '审核中'});
 assert.equal(stat('total', 'JPY'), '200JPY');
-// 列表标签：有未完成复诊 → 待复诊 MM-DD（同年）；否则康复状态；「不适用」不显示
-assert.match(root.textContent, /待复诊 06-14/);
+// 列表标签：有未完成复诊 → 待复诊 MM-DD（同年），过了日子写逾期几天；否则康复状态；「不适用」不显示
+assert.match(root.querySelector('.medical-status-pill--overdue').textContent, /^复诊已逾期 1 天$/);
+const awaiting = MP.state.medicalRecords.find(r => r.followUpDate === '2024-06-14');
+for (const [date, text] of [['2024-06-20', '待复诊 06-20'], ['2025-01-03', '待复诊 2025-01-03'], ['2024-06-14', '复诊已逾期 1 天']]) {
+  awaiting.followUpDate = date;
+  click('medical-home');
+  click('medical-history');
+  assert.ok(root.textContent.includes(text), text);
+}
 assert.equal(root.querySelector('.medical-timeline button').textContent.includes('治疗中'), true, 'recovery status shows when there is no pending follow-up');
 let timeline = [...root.querySelectorAll('.medical-timeline button')];
 assert.match(timeline.find(item => item.textContent.includes('虚构检查 <测试>')).textContent, /虚构医院 · CN¥100/);

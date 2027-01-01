@@ -49,6 +49,12 @@ export interface TodayFood {
   key: string;
   cover: Cover;
   name: string;
+  /** 只有商品名，不带口味和备注。 */
+  product: string;
+  /** 混合口味这次挑中的口味，其他商品是空的。 */
+  flavor: { name: string; /** 还有别的能选：点一下换。 */ canSwitch: boolean } | null;
+  /** 怎么喂的备注。name 里也有，给一顿几样时用。 */
+  how: string;
   /** 「开封余半罐」「开封的已过期」；没什么要提醒的就是空的，喂不了时写原因。 */
   note: string;
   amount: { number: string; unit: string };
@@ -158,6 +164,8 @@ export interface PlanCardActions {
   view(slot: RowSlot): void;
   record(slot: RowSlot): void;
   adjust(slot: RowSlot): void;
+  /** 点大卡上的口味：只换这一次喂的。 */
+  switchFlavor(slot: RowSlot, key: string): void;
   /** 这款没有了，换一款。 */
   replace(slot: RowSlot, key: string): void;
 }
