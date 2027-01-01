@@ -43,7 +43,7 @@ function buildProduct(app: LegacyApp, draft: StockDraft): Parts<'categoryNote' |
     brands: unique(items.filter(item => !supplies || item.category === 'supplies').map(item => item.brand).concat(supplies ? [] : app.COMMON_BRANDS)).slice(0, quickPickLimit),
     nameLabel: draft.packaged && draft.mixed ? '品名 / 系列' : '品名 / 口味配方', namePlaceholder: '例如：' + nameExamples[category], nameHasSpec: mentionsWeight(draft.name),
     subtype: {
-      label: config.label, hidden: Boolean(config.hidden), required: !config.optional && !editing,
+      label: config.label, customLabel: customLabel(config.label), hidden: Boolean(config.hidden), required: !config.optional && !editing,
       choices: [
         { value: '', label: editing ? '未指定' : '请选择' + config.label }, ...config.options.map(plain),
         ...config.custom ? [{ value: '__custom__', label: '自定义…' }] : [], ...draft.oldSubtype ? [{ value: draft.oldSubtype, label: draft.oldSubtype + '（历史）' }] : []
@@ -233,6 +233,9 @@ function buildEffects(app: LegacyApp, draft: StockDraft): EffectsView {
   };
 }
 
+/** 「药品形态」选了自定义后，右边输入框的名字。 */
+const customLabel = (label: string) => label.replace(/^(药品|商品)/, '自定义');
+
 /** 必填项里哪些还没填，按页面从上到下的顺序。 */
 function buildProgress(app: LegacyApp, draft: StockDraft, flavors: StockFormView['flavors']): StockFormView['progress'] {
   const { category, subtype, produced, expires } = draft;
@@ -241,14 +244,15 @@ function buildProgress(app: LegacyApp, draft: StockDraft, flavors: StockFormView
   const checks: { done: unknown; label: string; target: string }[] = [
     { done: draft.brand.trim(), label: '品牌', target: 'fieldBrand' }, { done: draft.name.trim(), label: '品名', target: 'fieldName' }
   ];
+  if ((!config.optional && !config.hidden) || subtype === '__custom__') {
+    const custom = subtype === '__custom__';
+    checks.push({ done: custom ? draft.customSubtype.trim() : subtype, label: custom ? customLabel(config.label) : config.label, target: custom ? 'fieldSubtypeCustom' : 'fieldSubtype' });
+  }
+  if (weightRequired(app, draft)) checks.push({ done: Number(draft.weight) > 0, label: weightLabel(draft), target: 'fieldNetWeight' });
   if (draft.packaged) {
     checks.push({ done: wholeNumber(draft.packCount), label: '购买数量', target: 'fieldPackCount' },
       { done: wholeNumber(draft.packSize), label: `每${draft.packOuter}件数`, target: 'fieldPackSize' }, { done: draft.unit, label: '内包装单位', target: 'fieldUnit' });
   } else checks.push({ done: Number(draft.quantity) > 0 && fitsNumber(draft.quantity, { min: 0, step: 0.01 }), label: '入库数量', target: 'fieldQty' });
-  if ((!config.optional && !config.hidden) || subtype === '__custom__') {
-    checks.push({ done: subtype && (subtype !== '__custom__' || draft.customSubtype.trim()), label: config.label, target: 'fieldSubtype' });
-  }
-  if (weightRequired(app, draft)) checks.push({ done: Number(draft.weight) > 0, label: weightLabel(draft), target: 'fieldNetWeight' });
   const dated = Boolean(expires && (!produced || expires >= produced));
   if (!supplies) checks.push({ done: dated, label: '日期', target: draft.dateMode === 'expiry' ? 'fieldExpDate' : 'fieldProdDate' });
 

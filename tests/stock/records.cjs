@@ -1059,6 +1059,9 @@ async function run() {
   assert.equal(el('fieldQty').value, '');
   assert.match(el('stockFormMissingList').textContent, /每盒件数/);
   assert.ok(!/组合包装/.test(el('stockFormMissingList').textContent));
+  assert.equal(el('stockFormMissingList').textContent.replace(/\s/g, ''), '品牌·品名·包装类型·每罐净含量·每盒件数·日期', '和页面从上到下的顺序一样');
+  const starred = id => Boolean(w.document.querySelector(`label[for="${id}"] .stock-form-required:not(.hidden-view)`));
+  assert.ok(starred('fieldSubtype'), '包装类型必选，要有红色 *');
   set('fieldSubtype', '餐盒');
   assert.equal(el('fieldPackOuterUnit').value, '盒', '餐盒默认一盒几杯');
   assert.equal(el('fieldUnit').value, '杯');

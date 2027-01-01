@@ -83,11 +83,11 @@ export function Product({ view, actions, shell }: { view: StockFormView; actions
 
       <div id="itemPackageWeight" className="stock-form-grid stock-form-two">
         <div id="itemSubtypeWrap" className={cx(subtype.hidden && 'hidden-view')}>
-          <label htmlFor="fieldSubtype"><span id="itemSubtypeLabel">{subtype.label}</span></label>
+          <label htmlFor="fieldSubtype"><span id="itemSubtypeLabel">{subtype.label}</span>{subtype.required && <>{' '}<Required /></>}</label>
           <Select id="fieldSubtype" value={values.subtype} choices={subtype.choices} required={subtype.required} />
         </div>
         <div id="customSubtypeField" className={cx(!custom && 'hidden-view')}>
-          <label htmlFor="fieldSubtypeCustom">{subtype.label.replace(/^(药品|商品)/, '自定义')}</label>
+          <label htmlFor="fieldSubtypeCustom">{subtype.customLabel + ' '}<Required /></label>
           <input id="fieldSubtypeCustom" className="ios-input" type="text" maxLength={60} placeholder="例如：滴耳液" disabled={!custom} value={values.customSubtype} />
         </div>
         {weight.pieces && (

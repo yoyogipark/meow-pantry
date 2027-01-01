@@ -1254,6 +1254,72 @@ const flows = {
     assert.deepEqual(await page.evaluate(() => MeowPantry.state.settings.mealPlans.plans[0].meals.map(meal => meal.foods[0].name)), ['', ''], '餐单不变');
   },
 
+  async '餐单：一顿吃几样时，口味也能直接点，只换那一样'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addDry({ name: '鸡肉猫粮' });
+    await app.addCan({ name: '混合口味湿粮' });
+    await page.evaluate(() => new Promise(resolve => {
+      const { state, Storage, UI } = MeowPantry, can = state.items.find(item => item.category === 'can'), dry = state.items.find(item => item.category === 'dry');
+      const foods = [
+        { category: 'dry', brand: dry.brand, name: dry.name, amount: 20, unit: 'g', scoopGrams: 0, notes: ['泡水'] },
+        { category: 'can', brand: '', name: '', amount: 0.5, unit: 'piece', scoopGrams: 0, notes: ['加水', '加冻干末'] }
+      ];
+      Object.assign(can, { quantity: 4, purchasePackaging: { count: 1, outerUnit: '盒', size: 4 }, flavors: [{ id: 'a', name: '火鸡', perPack: 2, quantity: 2 }, { id: 'b', name: '羊肉', perPack: 2, quantity: 2 }] });
+      state.settings.mealPlans = { version: 1, enabled: true, days: [], plans: [{ id: 'a', name: '混合', meals: [{ slot: 'lunch', foods }, { slot: 'dinner', foods }] }] };
+      Storage.saveToStorage(false, () => { UI.renderAll(); resolve(); });
+    }));
+    await app.tab('daily');
+    const lines = () => page.evaluate(() => Array.from(document.querySelectorAll('.meal-now .meal-line-group'), row => row.textContent));
+    assert.deepEqual(await lines(), ['鸡肉猫粮泡水20g', '混合口味湿粮半罐火鸡 ›加水 · 加冻干末']);
+    await page.tap('.meal-flavor');
+    await app.pickMealOption('羊肉');
+    assert.deepEqual(await lines(), ['鸡肉猫粮泡水20g', '混合口味湿粮半罐羊肉 ›加水 · 加冻干末']);
+    await app.recordMeal('lunch');
+    await app.toast('已记录午餐');
+    assert.deepEqual(await page.evaluate(() => MeowPantry.state.items.find(item => item.category === 'can').flavors.map(flavor => [flavor.name, flavor.openRemainFraction || 0])), [['火鸡', 0], ['羊肉', 0.5]], '只扣选中的那种');
+    assert.equal(await page.evaluate(() => MeowPantry.state.logs.filter(log => log.mealSlot === 'lunch').length), 2);
+  },
+
+  async '餐单：选择弹窗里不止一个牌子时，每一项都写品牌'(app) {
+    const { page } = app;
+    await app.clearSamples();
+    await app.addCan({ name: '鸡肉主食罐' });
+    await app.addDry();
+    await app.tab('daily');
+    await app.openMealPlan();
+    await app.addMealPlan('can');
+    await app.saveMealPlan();
+    await app.choosePlan('罐头');
+    const openCans = async () => {
+      await app.adjustMeal('breakfast');
+      await page.tap('#mealRecordBackdrop [data-meal-pick]');
+      return page.evaluate(() => Array.from(document.querySelectorAll('.meal-picker-option .meal-sub'), detail => detail.textContent));
+    };
+    const closeCans = async () => {
+      await page.tap('#closeMealPickerBtn');
+      await page.waitGone('#mealPickerTitle');
+      await page.tap('#closeMealRecordBtn');
+      await page.waitGone('#mealRecordTitle');
+    };
+    await app.tab('pantry');
+    await app.addCan({ name: '鸡肉主食罐', produced: '2026-09-01' });
+    await app.tab('daily');
+    const same = await openCans();
+    assert.equal(same.length, 2);
+    for (const detail of same) assert.match(detail, /^在库 3罐 · /, '只有一个牌子时不写');
+    await closeCans();
+    await app.tab('pantry');
+    await app.addCan({ brand: '另一家', name: '鸡肉主食罐' });
+    await app.tab('daily');
+    const mixed = await openCans();
+    assert.equal(mixed.length, 3);
+    for (const detail of mixed) assert.match(detail, /^(流程牌|另一家) · 在库 3罐 · /);
+    assert.equal(mixed.filter(detail => detail.startsWith('另一家')).length, 1);
+    await closeCans();
+    assert.doesNotMatch(await app.todayPlan(), /流程牌|另一家/, '大卡上不写品牌');
+  },
+
   async '餐单：换餐单后，合计里没有的种类只写克数，不和自己比'(app) {
     await app.clearSamples();
     await app.addDry();
@@ -2088,6 +2154,7 @@ const flows = {
     await app.addCan();
     await app.openAddForm('med');
     await page.choose('#fieldSubtype', '__custom__');
+    assert.match(await app.missingFields(), /自定义形态/, '没写自定义形态时提示这一格');
     const boxes = await page.evaluate(() => ['fieldSubtype', 'fieldSubtypeCustom', 'fieldNetWeight', 'stockWeightPresets'].map(id => { const { left, top } = document.getElementById(id).getBoundingClientRect(); return [Math.round(left), Math.round(top)]; }));
     assert.ok(boxes[1][1] === boxes[0][1] && boxes[1][0] > boxes[0][0], '自定义形态和形态同一行，在右边');
     assert.ok(boxes[2][1] > boxes[0][1] && boxes[3][1] > boxes[2][1], '净含量在下一行，常用规格跟着它');
@@ -2601,7 +2668,8 @@ const flows = {
     await app.tab('daily');
     await app.openMealPlan();
     await app.page.tap('[data-add-food=dinner]');
-    assert.match(await app.page.text('.meal-picker-options'), /主食冻干块 主食冻干 · 流程牌/);
+    assert.match(await app.page.text('.meal-picker-options'), /主食冻干块 主食冻干/);
+    assert.doesNotMatch(await app.page.text('.meal-picker-options'), /流程牌/, '只有一个牌子时不写品牌');
     assert.doesNotMatch(await app.page.text('.meal-picker-options'), /零食小鱼干/, '零食不放进餐单');
     await app.page.tap('#closeMealPickerBtn');
     await app.page.tap('[data-plan-meal=breakfast] [data-meal-pick]');
