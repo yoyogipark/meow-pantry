@@ -857,7 +857,10 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
   background: var(--card-bg); white-space: nowrap;
 }
 .list-pagination-size, .list-pagination-jump { position: relative; }
+/* 库存页只有一页时只剩「每页 N」：不画白底，放在中间 */
+.list-pagination:not(.is-archive):has(> .list-pagination-jump.hidden-view) { display: flex; justify-content: center; background: transparent; }
 .list-pagination-size { justify-self: start; margin-inline-start: var(--space-4); }
+.list-pagination:not(.is-archive):has(> .list-pagination-jump.hidden-view) > .list-pagination-size { margin: 0; }
 /* 胶囊按钮：可见高 32，点击高 44 */
 .list-pagination-trigger {
   position: relative; display: flex; align-items: center; justify-content: center; gap: var(--space-6);

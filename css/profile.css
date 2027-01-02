@@ -2210,6 +2210,8 @@ body:has(#viewProfile[data-profile-mode="home"][data-has-cat="true"]:not(.hidden
 #viewProfile[data-profile-theme="fridge"] .cp-card--fridge .cp-link {
   display: flex; height: 44px; align-items: center; gap: var(--space-2); padding: 0; background: none; color: var(--fh-chip-w-ink); font-size: var(--fs-body); font-weight: var(--fw-bold);
 }
+/* 左边三个按钮上面多 6px，这里下移一半才对齐 */
+#viewProfile[data-profile-theme="fridge"] .cp-card--fridge .cp-footer .cp-link { top: 3px; }
 #viewProfile[data-profile-theme="fridge"] .cp-medical .cp-link { height: 40px; color: var(--fh-green-ink); }
 
 /* Medical card: magnet counters + sticky note */
