@@ -236,7 +236,7 @@ export function stockChanges(app: LegacyApp, draft: StockDraft, tell: Tell) {
       if (usageRules(app, draft).pieceUnits.includes(draft.usageUnit)) return;
       if (!previous.usageUnit || previous.usageUnit === draft.usageUnit || !draft.usageAmount) return;
       draft.usageAmount = '';
-      tell('投喂单位已更改，请重新填写换算数量');
+      tell('喂食单位已更改，请重新填写换算数量');
     },
     fieldIsOpened() { if (draft.opened) draft.openedDate ||= Utils.getTodayStr(); },
     fieldProdDate: changeProduced,

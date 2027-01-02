@@ -1,4 +1,4 @@
-// 整理每日记录首页要显示的内容：日历、快捷投喂、合计、明细。
+// 整理每日记录首页要显示的内容：日历、快捷喂食、合计、明细。
 
 import { parseAttributes } from '../ui/components/Markup';
 import type { PlanFood, PlanSlot } from '../core/meal-plan';
@@ -89,7 +89,7 @@ export function buildHomeView(app: LegacyApp, logsByDate: Map<string, LegacyLog[
   const beforeDawn = selected === today && feeding < today && !preview ? dawnView(app, feeding, selected) : null;
   // 只有今天放着餐单时，才把餐单里有的去掉；看以前的日子可能要补记，照样都列
   const planned = selected === feeding && !preview ? foodsToday(app, feeding) : null;
-  const home = { dateLabel: dateLabel(app, selected), week: weekView(app, logsByDate, selected, today, weekEnd), isToday, beforeDawn, quickFeedTitle: !isToday ? '补记' : planned ? '临时加喂' : '快捷投喂' };
+  const home = { dateLabel: dateLabel(app, selected), week: weekView(app, logsByDate, selected, today, weekEnd), isToday, beforeDawn, quickFeedTitle: !isToday ? '补记' : planned ? '临时加喂' : '快捷喂食' };
   if (preview?.logs === '无法核对') {
     return { ...home, week: { ...home.week, hidden: true }, quickFeed: [], totals: unreadable, counts: '无法核对', records: unreadable };
   }

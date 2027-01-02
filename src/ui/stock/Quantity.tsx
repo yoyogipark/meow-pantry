@@ -1,4 +1,4 @@
-// 「数量与价格」：数量、总价、组合包装；以及投喂单位换算。
+// 「数量与价格」：数量、总价、组合包装；以及喂食单位换算。
 
 import { useLayoutEffect, useRef } from 'react';
 import { UiIcon } from '../components/UiIcon';
@@ -99,7 +99,7 @@ export function UsageConfig({ view, values, countAbove }: { view: StockFormView[
       <summary id="stockUsageSummary" className={cx(view.inline && 'hidden-view')}><span>使用单位与换算</span><span id="stockUsageStatus" className="stock-form-more-hint">{view.status}</span></summary>
       <div className="stock-form-grid stock-form-two">
         <div id="stockUsageUnitField" className={cx(view.unitFixed && 'hidden-view')}>
-          {!view.pieces && <><label htmlFor="fieldUsageUnit">投喂单位</label><Select id="fieldUsageUnit" value={values.usageUnit} choices={view.units} /></>}
+          {!view.pieces && <><label htmlFor="fieldUsageUnit">喂食单位</label><Select id="fieldUsageUnit" value={values.usageUnit} choices={view.units} /></>}
         </div>
         <div>
           <label id="stockUsageAmountLabel" htmlFor="fieldUsagePerItem">{view.amountLabel}</label>

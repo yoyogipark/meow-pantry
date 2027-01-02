@@ -63,7 +63,7 @@ export interface HistoryView {
   product: { cover: Cover | null; iconHtml: string; meta: string; name: string; stock: { quantity: string; label: string } | null } | null;
   search: string;
   type: string;
-  list: { kind: 'unreadable' } | { kind: 'empty' } | { kind: 'timeline'; rows: HistoryRow[] } | { kind: 'days'; days: { day: string; label: string; count: number; rows: HistoryRow[] }[] };
+  list: { kind: 'unreadable' } | { kind: 'empty'; filtered: boolean } | { kind: 'timeline'; rows: HistoryRow[] } | { kind: 'days'; days: { day: string; label: string; count: number; rows: HistoryRow[] }[] };
   notice: string;
   pager: PagerView;
 }

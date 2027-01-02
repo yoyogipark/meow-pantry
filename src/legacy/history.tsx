@@ -22,7 +22,7 @@ function buildRow(app: LegacyApp, entry: LegacyHistory, day: string | null): His
   const { Utils } = app, meta = metaOf(app, entry.action), single = day !== null;
   const time = /\d{2}:\d{2}/.exec(String(entry.timestamp || ''))?.[0] ?? '';
   // 「余96.84%包」写成「余 96.84%」，减号用真正的负号
-  const delta = String(entry.deltaText || '—').replace(/^单件剩余 /, '余').replace(/^余([\d.]+%).*$/, '余 $1').replace(/^余(?=\d)/, '余 ').replace(/^-(?=\d)/, '−').replace('恢复该口味的开封余量', '恢复余量');
+  const delta = Utils.stockHistoryWords(entry.deltaText || '—').replace(/^单件剩余 /, '余').replace(/^余([\d.]+%).*$/, '余 $1').replace(/^余(?=\d)/, '余 ').replace(/^-(?=\d)/, '−').replace('恢复该口味的开封余量', '恢复余量');
   return {
     id: entry.id, action: app.STOCK_ACTION_META[entry.action] ? entry.action : 'adjust', icon: meta.icon, title: single ? meta.label : entry.name, brand: single ? '' : entry.brand || '',
     note: [single ? [day, time].filter(Boolean).join(' ') : time, single ? '' : meta.label, Utils.shortStockHistoryNote(entry.action, entry.note)].filter(Boolean).join(' · '),
@@ -48,12 +48,12 @@ function buildProduct(app: LegacyApp): HistoryView['product'] {
 }
 
 function findEntries(app: LegacyApp): LegacyHistory[] {
-  const { state, Domain } = app, { historyItemFilter: itemId, historyProductFilter: product, historyTypeFilter: type } = state;
+  const { state, Domain, Utils } = app, { historyItemFilter: itemId, historyProductFilter: product, historyTypeFilter: type } = state;
   const query = (state.historySearchQuery || '').trim().toLowerCase();
   const productIds = product ? new Set(state.items.filter(item => Domain.getProductGroupKey(item) === product).flatMap(item => [item.id, item.sourceBatchId])) : null;
   return state.stockHistory.filter(entry => (productIds ? productIds.has(entry.itemId) : !itemId || entry.itemId === itemId) &&
     (type === 'all' || metaOf(app, entry.action).group === type) &&
-    (!query || [entry.brand, entry.name, entry.note, entry.deltaText, entry.timestamp].join(' ').toLowerCase().includes(query)));
+    (!query || [entry.brand, entry.name, entry.note, entry.deltaText, entry.timestamp, metaOf(app, entry.action).label, Utils.stockHistoryWords(entry.note), Utils.stockHistoryWords(entry.deltaText)].join(' ').toLowerCase().includes(query)));
 }
 
 function buildHistory(app: LegacyApp): HistoryView {
@@ -64,7 +64,7 @@ function buildHistory(app: LegacyApp): HistoryView {
   }
   const entries = findEntries(app), count = `共 ${entries.length} 条`;
   if (!entries.length) {
-    return { ...base, count, notice: '', list: { kind: 'empty' } };
+    return { ...base, count, notice: '', list: { kind: 'empty', filtered: Boolean(base.search.trim()) || base.type !== 'all' } };
   }
   const { rows: page, ...info } = takePage(entries, state.historyPage, Number(state.historyPageSize)), pager = { ...info, hidden: info.pages === 1 };
   state.historyPage = info.page;

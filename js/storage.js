@@ -477,7 +477,7 @@
     if (settings && settings.dailyFeedGrams != null && (typeof settings.dailyFeedGrams !== 'object' ||
         Array.isArray(settings.dailyFeedGrams) || ['dry', 'freeze', 'can'].some(function (key) {
           return invalidNumber(settings.dailyFeedGrams[key]);
-        }))) return '存在无法无损转换的每日投喂设置。';
+        }))) return '存在无法无损转换的每日喂食设置。';
     if (settings && ['__proto__', 'constructor', 'prototype'].some(function (key) { return Object.hasOwn(settings, key); })) {
       return '存在无法安全透传的设置字段。';
     }
@@ -5705,15 +5705,15 @@
         return { ok: false, error: '备份中存在无效的用药核销记录' };
       }
       if (item.feedUsageUnit && !MP.FEED_USAGE_UNITS.includes(item.feedUsageUnit)) {
-        return { ok: false, error: '备份中存在无效的投喂单位' };
+        return { ok: false, error: '备份中存在无效的喂食单位' };
       }
       if (item.feedUsagePerItem != null && (!item.feedUsageUnit || !Number.isFinite(Number(item.feedUsagePerItem)) || Number(item.feedUsagePerItem) <= 0)) {
-        return { ok: false, error: '备份中存在无效的投喂单位换算' };
+        return { ok: false, error: '备份中存在无效的喂食单位换算' };
       }
       if (item.feedUsagePerItem != null && ((item.feedUsageUnit === item.unit && Number(item.feedUsagePerItem) !== 1) ||
           (item.feedUsageUnit === 'g' && Number(item.unit_net_weight_g) > 0 &&
            Math.abs(Number(item.feedUsagePerItem) - Number(item.unit_net_weight_g)) > 1e-9))) {
-        return { ok: false, error: '备份中的投喂单位换算与库存规格不一致' };
+        return { ok: false, error: '备份中的喂食单位换算与库存规格不一致' };
       }
       if (item.purchasePackaging && !Domain.validatePackaging(item.purchasePackaging, String(item.unit || '').trim())) {
         return { ok: false, error: '备份中存在无效的购买包装，请检查数量、单位和密封方式' };

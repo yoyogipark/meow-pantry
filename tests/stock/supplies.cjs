@@ -100,8 +100,8 @@ async function run() {
   ['historyProductCard', 'historySearchInput', 'historyTypeFilterBar', 'historyPaginationBar'].forEach(id => assert.ok(flowScroller.contains(el(id)), id + ' scrolls with the list'));
   assert.ok(!flowScroller.contains(el('closeHistoryModalBtn')), 'The title row stays fixed');
   assert.deepEqual(flowText('.stock-history-day-head'), ['2025-03-04 周二2 条', '2025-03-01 周六2 条']);
-  assert.deepEqual(flowText('.stock-history-note'), ['21:36 · 分顿投喂 · 4g', '08:15 · 拆封启用 · 建议 3 天内吃完', '09:00 · 手动改库存', '08:00 · 新增入库']);
-  assert.deepEqual(flowText('.stock-history-delta'), ['余 96.84%', '拆封 1罐', '−2罐', '+1罐']);
+  assert.deepEqual(flowText('.stock-history-note'), ['21:36 · 分顿喂食 · 4g', '08:15 · 开封 · 建议 3 天内吃完', '09:00 · 手动改库存', '08:00 · 新增入库']);
+  assert.deepEqual(flowText('.stock-history-delta'), ['余 96.84%', '开封 1罐', '−2罐', '+1罐']);
   assert.deepEqual(flowText('.stock-history-qty'), ['库存 6罐', '库存 6罐', '8 → 6罐', '0 → 1罐']);
   assert.equal(el('stockHistoryList').querySelector('b'), null);
   assert.equal(el('historyRetentionNotice').classList.contains('hidden-view'), false, 'The last page carries the notice');
@@ -111,15 +111,24 @@ async function run() {
   assert.equal(el('historyModalTitle').textContent, '商品流水');
   assert.match(el('historyProductCard').textContent, /流水牌 · 湿粮流水罐/);
   assert.ok(el('historySearchField').classList.contains('hidden-view'));
-  assert.deepEqual(flowText('.stock-history-name'), ['分顿投喂', '拆封启用', '手动改库存']);
+  assert.deepEqual(flowText('.stock-history-name'), ['分顿喂食', '开封', '手动改库存']);
   assert.deepEqual(flowText('.stock-history-note'), ['2025-03-04 21:36 · 4g', '08:15 · 建议 3 天内吃完', '2025-03-01 09:00']);
   el('clearHistoryItemFilterBtn').click();
   assert.equal(el('historyModalTitle').textContent, '库存流水');
   assert.equal(flowText('.stock-history-row').length, 4);
+  // 存下的还是原来的字，显示统一成「开封」；新旧两种叫法都搜得到
+  assert.equal(state.stockHistory.find(entry => entry.id === 'f2').deltaText, '拆封 1罐');
+  for (const word of ['开封', '拆封']) {
+    state.historySearchQuery = word;
+    ui.renderStockHistoryModal();
+    assert.ok(flowText('.stock-history-delta').includes('开封 1罐'), word);
+  }
+  state.historySearchQuery = '';
+  ui.renderStockHistoryModal();
   state.stockHistory = [flow('f5', '2025-03-05 10:52', 'partial', { deltaText: '单件剩余 50%', note: '口味：Chicken' })];
   ui.renderStockHistoryModal();
   assert.deepEqual(flowText('.stock-history-delta'), ['余 50%']);
-  assert.deepEqual(flowText('.stock-history-note'), ['10:52 · 分顿投喂 · Chicken']);
+  assert.deepEqual(flowText('.stock-history-note'), ['10:52 · 分顿喂食 · Chicken']);
   state.stockHistory = [domain.sanitizeStockHistoryEntry({ id: 'history-date-label', action: 'create', note: originalHistoryNote })];
   let historyCsv = '';
   storage.triggerFileDownload = (_name, content) => { historyCsv = content; };
@@ -837,7 +846,7 @@ async function run() {
   assert.match(el('historyRetentionNotice').textContent, /不设条数上限/);
   state.historySearchQuery = '不存在的记录';
   ui.renderStockHistoryModal();
-  assert.match(el('stockHistoryList').textContent, /暂无匹配/);
+  assert.match(el('stockHistoryList').textContent, /没有符合条件的流水/);
   assert.ok(el('historyRetentionNotice').classList.contains('hidden-view'), '没有结果时不显示说明');
   ui.closeStockHistoryModal();
   console.log('Supply batch filters, operations, CSV and usage estimates pass');

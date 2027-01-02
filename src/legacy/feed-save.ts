@@ -61,10 +61,10 @@ export function checkFeed(app: LegacyApp, draft: FeedDraft): FeedProblem | Check
     return nursingProjects(draft).length || oldEmpty ? { ...checked, amount } : { message: '请选择至少一个护理项目' };
   }
   if ((food && !homemade && !brand) || !name || !amount) {
-    return { message: !food ? `请填写${careName}名称和用量` : homemade ? '请填写食物名称和投喂份量' : '请填写品牌、品名和投喂份量' };
+    return { message: !food ? `请填写${careName}名称和用量` : homemade ? '请填写食物名称和喂食份量' : '请填写品牌、品名和喂食份量' };
   }
   if (food) {
-    const { value, error } = draft.needsUnit && draft.automatic ? { value: '', error: '请选择或输入投喂单位' } : amountInUse(app, { ...draft, care: false }, chosenItem(app, draft));
+    const { value, error } = draft.needsUnit && draft.automatic ? { value: '', error: '请选择或输入喂食单位' } : amountInUse(app, { ...draft, care: false }, chosenItem(app, draft));
     if (error) return { message: error, target: 'feedAmountInput', amount: true };
     amount = value;
   }

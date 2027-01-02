@@ -167,7 +167,7 @@ async function run() {
     ]
   });
   reset(expiredFlavor);
-  assert.match(el('dailyQuickFeedBox').textContent, /快捷投喂/);
+  assert.match(el('dailyQuickFeedBox').textContent, /快捷喂食/);
   const forecastBeforeDiscard = w.MeowPantry.Forecast.compute(state.items, state.stockHistory, state.settings.dailyFeedGrams, today).can;
   assert.equal(el('priorityFeedList').querySelector('[data-discard-item]'), null);
   // 页面还没刷新、口味已经没了：不能当成「不分口味」继续丢弃
@@ -805,8 +805,8 @@ async function run() {
   set('feedStockSelect', '__unstocked__');
   set('feedNameInput', '自制鲜食');
   assert.ok(el('feedAmountDefaultUnit').classList.contains('hidden-view'));
-  for (const [amount, error] of [['12', /请选择或输入投喂单位/], ['0', /大于 0/],
-    ['-1克', /有效的正数份量/], ['1/0罐', /大于 0/], ['2胡椒', /有效的投喂单位/]]) {
+  for (const [amount, error] of [['12', /请选择或输入喂食单位/], ['0', /大于 0/],
+    ['-1克', /有效的正数份量/], ['1/0罐', /大于 0/], ['2胡椒', /有效的喂食单位/]]) {
     set('feedAmountInput', amount);
     el('feedForm').requestSubmit();
     assert.equal(state.logs.length, 0);
@@ -851,7 +851,7 @@ async function run() {
   assert.equal(el('feedAmountInput').value, '40g');
   ui.openEditFeedModal(historicalUnitless.id);
   el('feedForm').requestSubmit();
-  assert.match(el('feedAmountError').textContent, /请选择或输入投喂单位/);
+  assert.match(el('feedAmountError').textContent, /请选择或输入喂食单位/);
   assert.equal(historicalUnitless.amount, '12');
   assert.equal(unitDry.openRemainFraction, remainingAfterDeduction);
   set('feedAmountInput', '12克');
@@ -880,7 +880,7 @@ async function run() {
   ui.openEditFeedModal(historicalUnitless.id);
   set('feedAmountInput', '2');
   el('feedForm').requestSubmit();
-  assert.match(el('feedAmountError').textContent, /请选择或输入投喂单位/);
+  assert.match(el('feedAmountError').textContent, /请选择或输入喂食单位/);
   assert.equal(historicalUnitless.amount, '0');
   set('feedAmountInput', '2克');
   el('feedForm').requestSubmit();

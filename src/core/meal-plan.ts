@@ -7,7 +7,7 @@ export type PlanSlot = typeof mealSlots[number];
 /** 今日餐单上的一格：几顿正餐，加上零食。 */
 export type RowSlot = PlanSlot | 'snack';
 export const planCategories = ['dry', 'can', 'freeze'] as const satisfies readonly FoodCategory[];
-/** piece：按件（罐、盒、支）。count：按投喂单位（块、粒），只有零食用。 */
+/** piece：按件（罐、盒、支）。count：按喂食单位（块、粒），只有零食用。 */
 export type PlanUnit = 'g' | 'scoop' | 'piece' | 'count';
 export type Targets = Record<FoodCategory, number>;
 
@@ -25,7 +25,7 @@ export interface PlanFood {
   notes: string[];
   /** 零食：不算正餐目标，只从零食库存里挑。 */
   snack?: true;
-  /** 按投喂单位时，单位叫什么（块、粒）。 */
+  /** 按喂食单位时，单位叫什么（块、粒）。 */
   countUnit?: string;
 }
 export interface PlanMeal { slot: PlanSlot; foods: PlanFood[] }

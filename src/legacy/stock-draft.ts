@@ -344,7 +344,7 @@ export function unitChoices(app: LegacyApp, draft: StockDraft, reset = false): {
   return { unit, choices: units.map(value => ({ unit: value, old: !formOptions(app, draft).units.includes(value) })) };
 }
 
-// ---- 投喂单位换算 ----
+// ---- 喂食单位换算 ----
 
 export function usageRules(app: LegacyApp, draft: StockDraft) {
   const { category, subtype, source, usageUnit, usageAmount } = draft;

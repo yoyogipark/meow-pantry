@@ -88,8 +88,8 @@ function foodPreferences(app: LegacyApp, logs: LegacyLog[], today: string): Food
       count,
       share: `${Utils.formatQuantity(count, '次')}·${percent}%`,
       summary: isStaple ? `${total}·吃${Utils.formatNumber(dates.size)}天${average && '·日均' + average}`
-        : `${missing === count ? '投喂量不完整' : total}·日均${average || '—'}·按${Utils.formatNumber(days.length)}天计`,
-      summaryTitle: missing ? '有记录无法准确换算克数，未计入' : '近30天累计投喂量',
+        : `${missing === count ? '喂食量不完整' : total}·日均${average || '—'}·按${Utils.formatNumber(days.length)}天计`,
+      summaryTitle: missing ? '有记录无法准确换算克数，未计入' : '近30天累计喂食量',
       products: productRows(app, group.products)
     };
   });

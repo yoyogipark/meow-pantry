@@ -1049,7 +1049,7 @@ async function run() {
     assert.equal(el('feedItemId').value, '');
     assert.ok(!el('feedReturnToStock').closest('[data-feed-manual]').classList.contains('hidden-view'));
     el('feedReturnToStock').click();
-    assert.equal(el('feedStockPicker').open, true, '「改选仓库商品」会展开批次列表');
+    assert.equal(el('feedStockPicker').open, true, '「改选在库商品」会展开批次列表');
     assert.equal(el('feedStockResults').querySelector('.feed-stock-archive-group'), null);
     assert.deepEqual(searchBatches('同名湿粮'), []);
     searchBatches('');

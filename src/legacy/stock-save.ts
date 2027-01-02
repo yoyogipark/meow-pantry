@@ -38,7 +38,7 @@ export function checkProduct(app: LegacyApp, draft: StockDraft): Problem | null 
   const unknown = mode === 'add' && !config.custom && subtype && !config.options.includes(subtype);
   if (mode !== 'edit' && ((!config.optional && !subtype) || unknown)) return { target: 'fieldSubtype', message: '请选择' + config.label };
   const usageUnit = usageUnitOf(draft);
-  if (draft.usageAmount !== '' && !(usageUnit && Number(draft.usageAmount) > 0)) return { target: 'fieldUsagePerItem', message: '请选择投喂单位并填写大于 0 的换算数量' };
+  if (draft.usageAmount !== '' && !(usageUnit && Number(draft.usageAmount) > 0)) return { target: 'fieldUsagePerItem', message: '请选择喂食单位并填写大于 0 的换算数量' };
   if ((draft.weight || weightRequired(app, draft)) && !(Number(draft.weight) > 0)) {
     return { target: 'fieldNetWeight', message: category === 'supplies' ? '请填写大于 0 的每份规格' : '请填写大于 0 的单件净含量' };
   }
@@ -75,7 +75,7 @@ export function checkStock(app: LegacyApp, draft: StockDraft): Problem | Checked
   if (original && original.quantity <= 0 && quantity > 0) return { message: '请使用复购新建批次，历史归档的库存数量保持为 0。' };
 
   const usageUnit = usageUnitOf(draft), usageAmount = draft.usageAmount === '' ? null : Number(draft.usageAmount);
-  if (usageAmount !== null && usageUnit === unit && usageAmount !== 1) return { target: 'fieldUsagePerItem', message: '投喂单位与库存单位相同时，每件数量应为 1' };
+  if (usageAmount !== null && usageUnit === unit && usageAmount !== 1) return { target: 'fieldUsagePerItem', message: '喂食单位与库存单位相同时，每件数量应为 1' };
   // 片剂、胶囊填的是每盒几片；换形态前填过的净含量不要
   const weight = !id && piecesOf(app, draft) ? 0 : Number(draft.weight), volume = measuredByVolume(category) && weightUnit === '毫升', milligrams = category === 'med' && weightUnit === '毫克';
   const grams = milligrams ? weight / 1000 : weight, ownUnit = supplies || volume || milligrams;
