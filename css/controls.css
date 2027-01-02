@@ -272,10 +272,11 @@ html body input[type="checkbox"][role="switch"]:disabled { opacity: .45; cursor:
 .restore-mode-choices small { margin-top: var(--space-2); line-height: var(--row-sub-lh); color: var(--text-muted); font-size: var(--fs-body); }
 
 /* ---------- 15 · Home backup banner (yellow reminder) ---------- */
-#unbackedBanner .unbacked-banner-icon { color: var(--tone-soon-bar); }
-#unbackedBannerText { min-width: 0; overflow: hidden; font-size: var(--fs-body); font-weight: var(--fw-bold); text-overflow: ellipsis; white-space: nowrap; }
+#unbackedBanner .unbacked-banner-icon { width: 20px; height: 20px; color: var(--tone-soon-bar); }
+#unbackedBannerText { min-width: 0; overflow: hidden; font-size: var(--fs-emph); font-weight: var(--fw-heavy); text-overflow: ellipsis; white-space: nowrap; }
 #quickBackupNowBtn.ios-btn { font-weight: var(--fw-heavy); min-height: 32px; height: 32px; padding: 0 var(--space-14); background: var(--color-primary); color: var(--text-on-accent); font-size: var(--fs-body); }
-#dismissBackupBannerBtn.ios-btn-text { min-width: 40px; min-height: 40px; padding: 0 var(--space-4); color: var(--tone-soon-text); font-size: var(--fs-body); font-weight: var(--fw-bold); }
+/* 点按范围 40 高，用负边距抵掉，不把横幅撑高 */
+#dismissBackupBannerBtn.ios-btn-text { min-width: 40px; min-height: 40px; margin-block: -4px; padding: 0 var(--space-4); color: var(--tone-soon-text); font-size: var(--fs-body); font-weight: var(--fw-bold); }
 #dismissBackupBannerBtn.ios-btn-text:active { color: var(--tone-soon-text); text-decoration: underline; }
 /* Only the home page shows the banner; other pages rely on the gear's red dot. */
 :is(#viewDaily, #viewStats, #viewProfile) > #unbackedBanner,
@@ -971,6 +972,7 @@ html body .left-amount .seg.seg > button { min-width: 36px; }
 }
 .page-popover.is-below { bottom: auto; top: 100%; }
 .page-popover--size { left: 0; transform: none; }
+.list-pagination:not(.is-archive):has(> .list-pagination-jump.hidden-view) .page-popover--size { left: 50%; transform: translateX(-50%); }
 .page-popover-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-6); }
 /* 不到 5 个数字：浮窗按个数收窄 */
 .page-popover.is-few { width: max-content; }
