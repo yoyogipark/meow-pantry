@@ -293,14 +293,14 @@ function buildAmount(app: LegacyApp, draft: FeedDraft): Parts<'amount' | 'openin
     if (editId) warnings.push(`填了每${unit}几${usageUnitOf(app, item)}才能换算成 g`);
   } else if (!care && dose) {
     const { grams: converted } = app.UI.getFeedingAmount(amountLog(app, dose, item, item?.category ?? draft.category));
-    if (converted === null) warnings.push('无法换算为克数，请检查商品净含量及投喂单位设置');
-    if (item && !(portion!.valid && portion!.fraction! > 0)) warnings.push('无法换算库存扣减量，请检查商品规格及投喂单位换算');
+    if (converted === null) warnings.push('无法换算为克数，请检查商品净含量及喂食单位设置');
+    if (item && !(portion!.valid && portion!.fraction! > 0)) warnings.push('无法换算库存扣减量，请检查商品规格及喂食单位换算');
   }
   const only = !care && !editId && uncounted ? recordOnly(app, draft, item!) : null;
   const today = Utils.getTodayStr(), day = date === today ? '今天' : !Utils.normalizeDateStr(date) ? ' 所选日期 ' : ` ${date.slice(0, 4) === today.slice(0, 4) ? date.slice(5) : date} `;
   return {
     amount: {
-      label: care ? '用量' : '投喂份量', required: feedMode(draft) !== 'nursing', left, error: draft.amountError, invalid: draft.amountInvalid, long: draft.amountLong,
+      label: care ? '用量' : '喂食份量', required: feedMode(draft) !== 'nursing', left, error: draft.amountError, invalid: draft.amountInvalid, long: draft.amountLong,
       placeholder: scoops ? '例如：1、2、0.5' : pillUnit(app, item) ? `例如：1${pillUnit(app, item)}、2${pillUnit(app, item)}` : care ? measureOf(item ?? {})?.unit === 'ml' ? '例如：1ml、2ml' : careType === 'supplement' ? '例如：1勺、2粒' : '例如：1/2支、1支' : !item ? '例如：1/2、1/3、40g' : sticks ? '例如：半支、1支、2支' : `例如：25g、半${item.unit}、1${item.unit}`,
       scoop: scoops ? { total: dose && '共约 ' + dose } : null,
       unit: scoopable ? { text: scoops ? '勺' : '', fixed: scoops } : switchable ? { text: grams ? 'g' : '', fixed: grams } : { text: usual && '默认：' + usual, fixed: false },

@@ -141,9 +141,9 @@ function buildQuantity(app: LegacyApp, draft: StockDraft): Parts<'units' | 'unit
       status: usageUnit && Number(usageAmount) > 0 ? `每${usage.stockUnit} ${usageAmount} ${usageUnit}` : '未设置',
       amountLabel: `每${usage.stockUnit}含几` + (usageUnit || '个使用单位'),
       help: usage.oldUnit ? '沿用原有换算单位；如需更改，请确认换算数量。'
-        : usage.conflicting ? '库存单位与投喂单位相同，请清空换算数量或改为 1。'
+        : usage.conflicting ? '库存单位与喂食单位相同，请清空换算数量或改为 1。'
         : usage.oldStick ? `旧商品按${draft.source!.unit}入库，可核对原有换算数量。`
-        : usage.help || (usageUnit && usageUnit === usage.stockUnit ? `库存单位与投喂单位相同，按 1 ${usage.stockUnit}计算，无需填写。` : app.isFoodCategory(draft.category) ? `不知道可以不填，吃完一${usage.stockUnit}后会帮你算。` : '未填写换算时仅记录，不按该单位扣库存。')
+        : usage.help || (usageUnit && usageUnit === usage.stockUnit ? `库存单位与喂食单位相同，按 1 ${usage.stockUnit}计算，无需填写。` : app.isFoodCategory(draft.category) ? `不知道可以不填，吃完一${usage.stockUnit}后会帮你算。` : '未填写换算时仅记录，不按该单位扣库存。')
     }
   };
 }

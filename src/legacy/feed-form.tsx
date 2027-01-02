@@ -344,7 +344,7 @@ export function installFeedForm(): void {
         draft.reminder = value;
       });
     },
-    amountInvalid(field) { act(() => { draft.amountError = field.validity.valueMissing ? '请填写投喂份量或选择下方快捷份量' : field.validationMessage; }); }
+    amountInvalid(field) { act(() => { draft.amountError = field.validity.valueMissing ? '请填写喂食份量或选择下方快捷份量' : field.validationMessage; }); }
   };
 
   const start = (options: FeedStart) => open(newFeedDraft(app, options));

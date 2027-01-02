@@ -150,7 +150,7 @@
 | 分段控件 | 容器加 `seg`；选中项用 `aria-pressed="true"` 或 `.active`。尺寸只有四种：默认 36；`seg--s` 28（卡片标题行里的用途、日期类型）；`seg--field` 和输入框同高（份量单位、性别、绝育）；`seg--l` 44（设置页） | 高 36；米色凹槽 `--seg-track`，圆角 12，内边距 3 | 白色滑块加柔和投影，文字 `--seg-ink` 粗体；未选中为 `--seg-muted`、600 | 临期预警、默认币种、记录弹窗的用药 / 营养品 / 护理、所有二选一的表单项（喂养分析的顶部 Tab 用索引签 §20.2，适口性类别用文字 Tab §20.3） |
 | 图标分段 | — | 每格 36×36 | 白底，橙色图标 | 库存视图的详细 / 极简切换 |
 | 筛选按钮 | `.filter-chip`，外面一行 `.filter-chips` | 和选择 Chip 同尺寸（高 32、13px / 700），`--card-bg` 底、1px `--field-border`；图标 15，数量用 `<small>` 11px；没有内容的加 `is-empty` 变淡 | 实心橙、白字（`aria-pressed="true"`）；历史记录的用药绿、护理蓝只设 `--filter-fill` | 库存分类、历史记录、库存流水、品牌分类、功效分组 |
-| 选择 Chip | `.choice-chip`（`css/controls.css` 9b）；添加用 `.choice-chip--add`（虚线） | 高 32、圆角胶囊、左右 12、13px / 700、`--field-bg` 底、1px `--field-border`、`--text-chip` 字；几个等宽铺满时容器设 `--chip-pad`；就医筛选用自己的颜色，只设 `--choice-*`。各页不另写尺寸和颜色；横滑的行要比 chip 高 4px，不然 iPhone 会切掉底边 | `--color-primary-soft` 底 + `--color-primary` 描边（内阴影加粗，宽度不变）+ `--text-link` 字 | 品牌、规格、保质期、位置、口味、适口性、份量、用药方式、下次提醒、日期快捷、几天、餐单、就医筛选、快捷投喂。录入商品最上面的类别（`.category-chip`，带图标，高 36，只有这一处）和下面的筛选按钮是另外两种 |
+| 选择 Chip | `.choice-chip`（`css/controls.css` 9b）；添加用 `.choice-chip--add`（虚线） | 高 32、圆角胶囊、左右 12、13px / 700、`--field-bg` 底、1px `--field-border`、`--text-chip` 字；几个等宽铺满时容器设 `--chip-pad`；就医筛选用自己的颜色，只设 `--choice-*`。各页不另写尺寸和颜色；横滑的行要比 chip 高 4px，不然 iPhone 会切掉底边 | `--color-primary-soft` 底 + `--color-primary` 描边（内阴影加粗，宽度不变）+ `--text-link` 字 | 品牌、规格、保质期、位置、口味、适口性、份量、用药方式、下次提醒、日期快捷、几天、餐单、就医筛选、快捷喂食。录入商品最上面的类别（`.category-chip`，带图标，高 36，只有这一处）和下面的筛选按钮是另外两种 |
 | 带数量的 Chip | — | 数量放在右上角 20px 小圆里 | 橙底白字；数量为 0 时变灰 | 适口性分档、分类计数 |
 | 状态卡 | — | 整张卡可点 | 1.5px 橙描边，不改底色；数量为 0 时整卡变淡，但仍可点 | 库存页的库存 / 临期 / 过期 / 用完 |
 | 开关 | `<input type="checkbox" role="switch">`，样式只有 `css/controls.css` 9c 一条，不另写；换颜色只设 `--switch-on`；弹窗、卡片里一行开关用 `.date-sheet-switch` | 46×28，圆点 22；开关到下面内容 11–12px | 打开时为橙色 | 所有开关，不另做小号 |
@@ -244,7 +244,7 @@
 
 ### 5.2 「开封」图标、圆角方块图标与卡片 ⋮ 菜单（`css/controls.css`）
 
-- **「开封」只有一个图标**：`MP.ICON_OPEN`（`js/constants.js`，剪刀 `scissors`）。卡片菜单「记开封」、确认开封面板、库存流水「拆封启用」、归档批次的「开封日期」、记喂食里的「自动记开封」都引用它；静态 HTML 用 `data-icon-open`，启动时按 `MP.ICON_OPEN` 换图标。不要再用锁或盒子表示开封。「冻干」分类的立方体图标表示分类，不改。「取消拆封」仍用锁。
+- **「开封」只有一个图标**：`MP.ICON_OPEN`（`js/constants.js`，剪刀 `scissors`）。卡片菜单「记开封」、确认开封面板、库存流水「开封」、归档批次的「开封日期」、记喂食里的「自动记开封」都引用它；静态 HTML 用 `data-icon-open`，启动时按 `MP.ICON_OPEN` 换图标。不要再用锁或盒子表示开封。「冻干」分类的立方体图标表示分类，不改。「取消拆封」仍用锁。
 - **圆角方块图标 `.icon-tile`**（HTML 类名 `icon-tile icon-tile--色调`）：尺寸、圆角和「编辑资料 › 基本资料」卡片标题图标相同（`--icon-tile-size` 28 / `--icon-tile-radius` 10，两处都引用这两个变量），图标 20。三种色调：`accent` 主题橙浅底 + 主题橙图标；`neutral` `--secondary-bg` 底 + `--secondary-text` 图标；`danger` `--danger-soft` 底 + `--danger` 图标。
 - **卡片 ⋮ 菜单**：外框和「猫咪档案 › ⋮」弹窗同一套变量：近白奶油底 `--popover-bg`、1px `--popover-border`、圆角 `--popover-radius`（20）、阴影 `--popover-shadow`（深色模式在 `css/tokens.css` 里换值）；内边距 8、行间距 2。每行 = 图标方块 + 标题（14px / 700）+ 可选副标题（12px `--text-muted`），图标与文字间距 12，行高 ≥ 44，行圆角同图标方块。文字只用棕色系变量（标题 `--text-title`），不用系统黑或灰。
   - 「记开封」（日用品为「开封」）放第一行，主要操作：`accent` 方块，整行浅桃底 `--menu-primary-row-bg`，和外框底色要一眼能分开；副标题「从在库拆 1 袋」（单位跟商品；整盒共用密封时用外包装单位）。没有未开封的（含已归档批次）时**不显示**这一行，菜单从「标记已吃完」（或「编辑」）开始：编辑 → 分隔线 → 删除，不放置灰行、不写提示文案。
@@ -396,7 +396,7 @@ JS 里还有少量没迁移的行内样式，按页面逐页改，改完用截�
 | `--module-gap` | 12px | **任意两个页面模块之间**都是 12，包括：示例横幅 → 吊牌、吊牌 → 第一个模块、托盘、分类栏、Tab、横幅、各种卡片之间，以及商品卡与商品卡之间 |
 | `--module-gap-tight` | 8px | 依附于上一个模块的窄条，目前只有「商品列表 → 翻页栏」 |
 | `#pantryList.is-tight` | `--space-8` | 极简模式和日用品列表的行距。JS 只切换类名，不写行内 `gap` |
-| `--module-label-gap` | 6px | 模块的小标题（如「快捷投喂」）→ 它下面的内容；小标题本身不再带上边距 |
+| `--module-label-gap` | 6px | 模块的小标题（如「快捷喂食」）→ 它下面的内容；小标题本身不再带上边距 |
 
 - 选 12 而不是 14：卡片本身有 1px 描边和阴影，12 已经足够分开；比原来平均省 2px，档案页省了约 26px。
 - **实现方式只有一种**：模块只设下边距 `margin-bottom: var(--module-gap)`、上边距为 0；成列的容器（喂养分析的子页、设置面板、档案首页、商品列表）用 `gap: var(--module-gap)`，子元素上下边距为 0。两种不要叠加。共通规则写在 `css/profile.css` 的「Shared module spacing」，各页不得再给模块写上下外边距。新增模块时把它加进那条规则。列表子页（§23）同样：标题卡 → 第一个模块、模块之间都是 12；护照主题的卡片也一样。
@@ -467,7 +467,7 @@ JS 里还有少量没迁移的行内样式，按页面逐页改，改完用截�
 
 - **只能左右滑**：`overflow: auto hidden`，不能上下拖（按钮的点按范围比这一排高几像素，不锁住就会被拖偏、底边切平）；到头不回弹（`overscroll-behavior-x: none`）。
 - **`.hscroll` 三层组件**（`css/controls.css`，`UI.bindHScroll`，`js/modal.js`）：外层 `.hscroll`（relative、不滚动、负 margin 出血，左右渐隐 `::before` / `::after` 挂在这一层）、中层 `.hscroll-track`（`overflow-x: auto` 的 flex 行）、内容首尾各一个宽 `--hscroll-inset` 的占位元素（不用 padding-right，iOS Safari 的 flex 滚动容器会忽略它），首尾哨兵在占位元素外侧；`IntersectionObserver`（root 为 track，threshold 0.99）切换外层 `.fade-left` / `.fade-right`。录入商品里的品牌、常用规格、常用保质期、存放位置、购入渠道都用它（`--fade-bg` 为 `--page-card-bg`，出血量 = 卡片内边距）；带标签的行（`.quick-pick--labeled`）标签在外层左侧不参与滚动，左侧不出血。其余横滑行（`.filter-chips` 等）暂用上面的 `::before` / `::after` 方式。
-- 目前适用：库存页分类 Tab（`#categoryBar`）、每日记录的快捷投喂、全部历史的筛选、录入弹窗的最近品牌、记录弹窗的份量 chip（以及所有 `.filter-chips`）。新加横滑行时把选择器加进共通规则。
+- 目前适用：库存页分类 Tab（`#categoryBar`）、每日记录的快捷喂食、全部历史的筛选、录入弹窗的最近品牌、记录弹窗的份量 chip（以及所有 `.filter-chips`）。新加横滑行时把选择器加进共通规则。
 - 会**换行**而不是横滑的 chip 组（录入弹窗的口味建议、护理模式的份量 chip）不属于横滑行：不渐隐、不留结尾空白。
 - 一行内能放下时也保持同样规则（结尾 28px 留白落在空白处，看不出区别）。
 

@@ -21,6 +21,7 @@ interface LegacyUtils {
   shiftDaysFromDate(date: string, days: number): string;
   getWeekdayName(date: string): string;
   formatMealSlot(slot: string | undefined): string;
+  stockHistoryWords(text: string): string;
   formatStockHistoryNote(action: string, note: string): string;
   formatSentenceDate(date: string): string;
   formatFeedingDate(date: string, reference?: string): string;

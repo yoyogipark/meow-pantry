@@ -223,7 +223,7 @@ const flows = {
     assert.equal(await app.statusCount('stock'), 0);
   },
 
-  async '投喂：拆封扣余量、撤销、改份量、删除退回'(app) {
+  async '喂食：开封扣余量、撤销、改份量、删除退回'(app) {
     await app.clearSamples();
     await app.addCan();
     await app.openFeedFromCard();
@@ -1648,7 +1648,7 @@ const flows = {
     await app.addItem({ category: 'treat', brand: '奖励牌', name: '鱼片', grams: '30', quantity: '1', produced: '2026-11-01' });
     await app.tab('daily');
     const quick = () => page.evaluate(() => { const box = document.querySelector('#dailyQuickFeedBox'); return box.checkVisibility() ? [box.querySelector('p').textContent, ...Array.from(box.querySelectorAll('button'), button => button.textContent).sort()] : []; });
-    const all = ['快捷投喂', '鱼片', '鸡肉猫粮'].sort();
+    const all = ['快捷喂食', '鱼片', '鸡肉猫粮'].sort();
     assert.deepEqual((await quick()).sort(), all, '还没设餐单');
     await app.openMealPlan();
     await app.saveMealPlan();
@@ -2291,7 +2291,7 @@ const flows = {
         document.querySelector('.daily-total-datetag')?.textContent ?? '', document.querySelector('.daily-dawn-copy')?.innerText.replace(/\s*\n\s*/g, '，') ?? '', Boolean(document.querySelector('[data-quick-feed-item]'))]);
       assert.deepEqual(await look(), ['2026-12-02', true, '今日合计', '算到凌晨 2 点', '', true], '还算 12 月 2 日');
       await page.tap('[data-daily-date="2026-12-03"]');
-      assert.deepEqual(await look(), ['2026-12-03', false, '今日合计', '', '凌晨 2 点开门，现在喂的还算 12月2日的', false], '日历上的今天不放同一张餐单，也先收起快捷投喂');
+      assert.deepEqual(await look(), ['2026-12-03', false, '今日合计', '', '凌晨 2 点开门，现在喂的还算 12月2日的', false], '日历上的今天不放同一张餐单，也先收起快捷喂食');
       await page.tap('#seeFeedingDayBtn');
       assert.equal((await look())[0], '2026-12-02');
       // 到了 2 点自动换到新的一天

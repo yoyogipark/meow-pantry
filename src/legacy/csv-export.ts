@@ -57,7 +57,7 @@ function itemRow(app: LegacyApp, item: LegacyItem): CsvCell[] {
   ];
 }
 
-const itemHeaders = ['属性分组', '分类', '品牌', '品名/口味', '规格', '在库数量', '累计已核销', '单位', '币种', '单价', '生产日期', '保质期', '到期日期', '剩余天数', '是否开封', '开封日期', '拆封余量', '适口性/耐受度', '存放位置',
+const itemHeaders = ['属性分组', '分类', '品牌', '品名/口味', '规格', '在库数量', '累计已核销', '单位', '币种', '单价', '生产日期', '保质期', '到期日期', '剩余天数', '是否开封', '开封日期', '开封余量', '适口性/耐受度', '存放位置',
   '购入渠道', '备注', '各口味库存'];
 const logHeaders = ['归属日期', '星期', '记录时段', '属性分组', '分类', '品牌', '品名/口味', '份量/用量', '下次提醒日', '备注', '实际喂食时间'];
 const historyHeaders = ['变动时间', '操作类型', '分类', '品牌', '品名', '数量变化', '变动前余量', '变动后余量', '单位', '说明备注'];
@@ -99,7 +99,7 @@ function exportHistory(app: LegacyApp): boolean {
     categoryOf(app, entry.category).label,
     entry.brand || '',
     entry.name || '',
-    entry.deltaText || '',
+    Utils.stockHistoryWords(entry.deltaText || ''),
     String(entry.beforeQty),
     String(entry.afterQty),
     entry.unit || '',

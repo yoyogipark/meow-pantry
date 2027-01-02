@@ -454,13 +454,21 @@
     return rounded === 0 ? '开封保鲜期今天到期' : '开封保鲜期剩 ' + Utils.formatNumber(rounded) + ' 天';
   };
 
+  // 存下的流水写的是「拆封」「投喂」，显示时统一成「开封」「喂食」；存的字不改，旧记录和备份照样能对上
+  Utils.stockHistoryWords = function (text) {
+    return String(text).replace(/^拆封 (?=\d)/, '开封 ')
+      .replace(/^开启拆封保鲜倒计时/, '开始开封保鲜倒计时')
+      .replace(/^分顿投喂 /, '分顿喂食 ')
+      .replace('恢复拆封余量', '恢复开封余量');
+  };
+
   Utils.formatStockHistoryNote = function (action, note) {
     if (typeof note !== 'string') return '';
     if ((action === 'create' || action === 'restock') &&
         /^(新录入库存批次|同款复购新建批次) · 到期 \d{4}-\d{2}-\d{2}(?= · |$)/.test(note)) {
       return note.replace(' · 到期 ', ' · 到期日期 ');
     }
-    return note;
+    return Utils.stockHistoryWords(note);
   };
 
   // 流水行里的说明：操作名已经写在旁边，去掉重复的开头（导出 CSV 仍用完整说明）
@@ -469,8 +477,8 @@
     var text = Utils.formatStockHistoryNote(action, note);
     if (REDUNDANT_HISTORY_NOTES.includes(text)) return '';
     return text.replace(/^(新录入库存批次|同款复购新建批次) · /, '')
-      .replace(/^(?:开启拆封保鲜倒计时|开始计算使用期限)（(.+)）$/, '$1')
-      .replace(/^分顿投喂 (?=\S)/, '')
+      .replace(/^(?:开始开封保鲜倒计时|开始计算使用期限)（(.+)）$/, '$1')
+      .replace(/^分顿喂食 (?=\S)/, '')
       .replace(/^口味：/, '');
   };
 

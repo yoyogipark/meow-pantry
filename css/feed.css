@@ -61,6 +61,8 @@
 #feedModalBackdrop #feedForm label:not(.care-chip):not(.feed-auto-open), #feedModalBackdrop #feedForm .feed-meal-label, #feedModalBackdrop #feedForm #feedStockLabel,
 #feedModalBackdrop #feedForm #feedNursingProjects legend { margin: 0 0 var(--field-label-gap); color: var(--text-title); font-size: var(--fs-body); font-weight: var(--fw-heavy); }
 #feedModalBackdrop #feedForm :is([style*="accent-strong"], .required-mark) { color: var(--text-danger) !important; }
+/* 标题行右边有链接：间距交给这一行，两边才对齐 */
+#feedModalBackdrop #feedForm .feed-manual-heading .feed-meal-label { margin: 0; }
 /* 份量单位切换：和左边的输入框同高、同圆角、同描边 */
 #feedModalBackdrop #feedForm .feed-unit-switch > button { min-width: 40px; }
 #feedModalBackdrop #feedForm .feed-date-meal-row { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--field-col-gap); }

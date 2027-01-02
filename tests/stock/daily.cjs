@@ -42,7 +42,7 @@ async function run() {
   assert.equal(el('openQuickFeedBtn').getAttribute('aria-label'), '记录');
   assert.equal(el('dailyMedReminders').previousElementSibling, el('unbackedBanner'));
   assert.ok(el('unbackedBanner').previousElementSibling.classList.contains('daily-calendar-card'));
-  assert.equal(el('dailyMedReminders').nextElementSibling.id, 'dailyMealPlan', '餐单在提醒和快捷投喂之间');
+  assert.equal(el('dailyMedReminders').nextElementSibling.id, 'dailyMealPlan', '餐单在提醒和快捷喂食之间');
   assert.equal(el('dailyMealPlan').nextElementSibling.id, 'dailyQuickFeedBox');
   const selectedDay = el('dailyWeekDays').querySelector('[aria-current="date"]');
   assert.equal(selectedDay.querySelector('.daily-date-background').getAttribute('viewBox'), '0 0 48 88');
@@ -779,7 +779,7 @@ async function run() {
   el('feedCareTypeGroup').querySelector('[data-feed-care-type="medication"]').click();
   assert.deepEqual(Array.from(el('feedMedicationOutcomeChoices').children, button => button.textContent),
     ['😊顺利', '🥺需哄喂', '😣抗拒', '🤮吐了']);
-  assert.equal(el('feedAmountError').textContent, '请填写投喂份量或选择下方快捷份量');
+  assert.equal(el('feedAmountError').textContent, '请填写喂食份量或选择下方快捷份量');
   assert.equal(el('feedNextReminderDays').value, '0');
   el('feedCareTypeGroup').querySelector('[data-feed-care-type="supplement"]').click();
   el('feedStockChoices').querySelector('[data-feed-stock-id="' + supplementBatch.id + '"]').click();

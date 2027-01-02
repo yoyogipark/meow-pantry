@@ -136,7 +136,7 @@ export function ManualProduct({ view, actions }: { view: FeedView; actions: Feed
           actions.backToStock();
           document.querySelector<HTMLDetailsElement>('#feedStockPicker')!.open = true;
           document.getElementById('feedStockPickerTrigger')!.focus();
-        }}>改选仓库商品 ›</button>
+        }}>改选在库商品 ›</button>
       </div>
       <div id="feedManualBrandField" className={cx(manual.homemade && 'hidden-view')}>
         <label htmlFor="feedBrandInput">{'品牌 '}<span className="feed-food-required required-mark">*</span></label>

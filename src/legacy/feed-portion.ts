@@ -37,13 +37,13 @@ export const guessPieceUnit = (name: string | undefined) => /粒/.test(name ?? '
 export const pieceUnitSettled = (item: PortionItem) => Boolean(item.feedUnitChosen || Number(item.feedUsagePerItem) > 0 ||
   (item.feedUsageUnit && !['块', guessPieceUnit(item.name)].includes(item.feedUsageUnit)));
 
-/** 投喂时用的单位（勺、块、滴）；没有时为空。 */
+/** 喂食时用的单位（勺、块、滴）；没有时为空。 */
 export function usageUnitOf(app: LegacyApp, item: PortionItem | null | undefined): string {
   if (!item) return '';
   if (pieceUnitsOf(app, item).length && !pieceUnitSettled(item)) return guessPieceUnit(item.name);
   return item.feedUsageUnit || usageRule(app, item)?.feedUnit || '';
 }
-/** 是不是这个商品的投喂单位。以前零食冻干都写「块」，换成粒、根以后，旧的「1块」还算 1 粒、1 根。 */
+/** 是不是这个商品的喂食单位。以前零食冻干都写「块」，换成粒、根以后，旧的「1块」还算 1 粒、1 根。 */
 export const isUsageUnit = (app: LegacyApp, item: PortionItem | null | undefined, unit: string | undefined) => {
   const current = usageUnitOf(app, item), pieces = pieceUnitsOf(app, item);
   return Boolean(unit) && (unit === current || (pieces.includes(unit!) && pieces.includes(current)));
@@ -114,14 +114,14 @@ export function normalizeAmount(app: LegacyApp, amount: string | undefined, item
   const text = String(amount || '').trim();
   const problem = (error: string) => ({ value: '', error });
   const match = /^(半|\d+(?:\.\d+)?(?:整)?|\d+\s*\/\s*\d+)\s*([^\d\s/（）()]*)$/.exec(text.replace(amountHint, '').trim());
-  if (!match) return problem(text ? '请输入有效的正数份量及单位' : '请填写投喂份量或选择下方快捷份量');
+  if (!match) return problem(text ? '请输入有效的正数份量及单位' : '请填写喂食份量或选择下方快捷份量');
   let written = match[1]!;
   const value = numberOf(written.replace(/整$/, ''));
   if (!Number.isFinite(value) || value <= 0) return problem('请输入大于 0 的有效份量');
   const unit = match[2] || defaultUnit;
-  if (!unit) return problem('请选择或输入投喂单位');
+  if (!unit) return problem('请选择或输入喂食单位');
   const known = [...app.FEED_USAGE_UNITS, ...app.ITEM_FORM_DEFAULTS.units, '件', '克', 'kg', '千克', '毫升', item?.unit, usageUnitOf(app, item)];
-  if (!known.some(allowed => allowed?.toLowerCase() === unit.toLowerCase())) return problem('请输入有效的投喂单位');
+  if (!known.some(allowed => allowed?.toLowerCase() === unit.toLowerCase())) return problem('请输入有效的喂食单位');
   if (/^(g|克|kg|千克|ml|毫升)$/i.test(unit) && (written === '半' || written.includes('/'))) written = String(value);
   return { value: written.replace(/\s+/g, '').replace(/整$/, '') + unit, error: '' };
 }

@@ -2549,7 +2549,7 @@ body.pantry-detail-open { position: fixed; top: var(--pantry-detail-scroll); wid
 .feed-stock-manual-option strong { font-size: var(--fs-body); font-weight: var(--fw-medium); }
 .feed-stock-manual-option small { color: var(--text-muted); font-size: var(--fs-caption); }
 .feed-manual-product { display: grid; gap: var(--field-gap); }
-.feed-manual-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.feed-manual-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: 24px; }
 #feedReturnToStock::after { content: ""; position: absolute; inset: -14px -14px -12px; } /* 点按范围 */
 #feedReturnToStock {
   position: relative;

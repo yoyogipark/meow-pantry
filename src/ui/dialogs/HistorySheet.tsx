@@ -21,7 +21,7 @@ export interface HistoryActions {
   bindScrollDivider(scroller: HTMLElement, header: HTMLElement): void;
 }
 
-const types = [['all', '全部'], ['in', '入库'], ['consume', '拆封消耗'], ['adjust', '调整退库']] as const;
+const types = [['all', '全部'], ['in', '入库'], ['consume', '开封消耗'], ['adjust', '调整退库']] as const;
 const pagerIds = { jump: 'historyPageJumpBtn', previous: 'prevHistoryPageBtn', next: 'nextHistoryPageBtn' };
 
 /** 说明里的日期不折行。 */
@@ -60,7 +60,7 @@ function Product({ view }: { view: HistoryView['product'] }) {
 function List({ list }: { list: HistoryView['list'] }) {
   if (list.kind === 'unreadable') return '库存流水无法核对。';
   if (list.kind === 'empty') {
-    return <EmptyNote icon={<UiIcon name="inbox" size={20} />} variant="card">暂无匹配的库存变动流水（后续入库、拆封、分顿投喂、核销吃完或撤回退库都会自动记录在这里）</EmptyNote>;
+    return <EmptyNote icon={<UiIcon name="inbox" size={20} />} variant="card">{list.filtered ? '没有符合条件的流水' : '还没有库存变动，入库、开封、喂食后会自动记在这里'}</EmptyNote>;
   }
   if (list.kind === 'timeline') return <div className="stock-history-card is-timeline">{list.rows.map(row => <Row key={row.id} row={row} single />)}</div>;
   return list.days.map(({ day, label, count, rows }, index) => (
